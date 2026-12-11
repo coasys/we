@@ -2689,6 +2689,18 @@
       "group": "library",
       "kind": "state"
     },
+    "bundleStore.examples": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.exampleDetails": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.installExample": {
+      "group": "library",
+      "kind": "action"
+    },
     "interpretationStore.capable": {
       "wiring": true
     },

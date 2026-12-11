@@ -1569,6 +1569,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     publishSpace: action('library'),
     installFromMarketplace: action('library'),
     marketplaceLoading: state('library'),
+    examples: state('library'),
+    exampleDetails: state('library'),
+    installExample: action('library'),
   },
 
   interpretationStore: {
