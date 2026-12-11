@@ -138,6 +138,37 @@ describe('call config — store integration', () => {
     expect(store.callConfigSupported()).toBe(true);
   });
 
+  // A save made in space B must never carry space A's relay, which a late read of A would put back.
+  it("drops a policy read of a space left meanwhile, and offers no edit before the open space's is read", async () => {
+    const { effect, flush } = createEffectRunner();
+    const [datasetUri, setDatasetUri] = signal<string | null>('neighbourhood://a');
+    const reads: { uri: string | null; resolve: (raw: CallConfigState) => void }[] = [];
+    const config = vi.fn(() => new Promise<CallConfigState>((resolve) => reads.push({ uri: datasetUri(), resolve })));
+
+    const store = createCallStore({
+      ...baseDeps,
+      signal,
+      effect,
+      dataset: () => ({ id: 'space' }) as never,
+      datasetUri,
+      ...withCall({ config, configurable: () => true }),
+    });
+
+    flush();
+    setDatasetUri('neighbourhood://b');
+    flush();
+    expect(reads.map((read) => read.uri)).toEqual(['neighbourhood://a', 'neighbourhood://b']);
+    expect(store.callConfigSupported()).toBe(false);
+
+    reads[1].resolve({ ...SFU_CONFIG, service: 'wss://b.example' });
+    await new Promise((r) => setTimeout(r, 0));
+    reads[0].resolve({ ...SFU_CONFIG, service: 'wss://a.example' });
+    await new Promise((r) => setTimeout(r, 0));
+
+    expect(store.callConfig()).toEqual({ ...SFU_CONFIG, service: 'wss://b.example' });
+    expect(store.callConfigSupported()).toBe(true);
+  });
+
   it('falls back to mesh defaults when the policy read rejects', async () => {
     const { effect, flush } = createEffectRunner();
 

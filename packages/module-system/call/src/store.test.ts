@@ -2050,6 +2050,39 @@ describe('transport and device lifetime', () => {
         expect(store.problem()).toMatch(/connected as before/);
       });
 
+      it('offers the mesh when the way back to its room is refused too', async () => {
+        const sessions: ReturnType<typeof fakeSession>[] = [];
+        const harness = callable({
+          backend: () => {
+            const fake = fakeSession();
+            const index = sessions.push(fake) - 1;
+            if (index === 1) {
+              fake.session.join = async () => {
+                throw new Error('timed out');
+              };
+            }
+            if (index === 2) {
+              fake.session.join = async () => {
+                throw Object.assign(new Error('refused'), { refusal: 'sfu-unreachable' });
+              };
+            }
+            return fake.session;
+          },
+        });
+        await harness.store.startCall();
+        await settle();
+        sessions[0]!.fire('topology-changed', 'sfu', room);
+        const id = harness.store.callId() as string;
+
+        harness.publishesCall('did:someone', id, {
+          topology: { mode: 'sfu', sfu: otherRoom, at: Date.now() + 1000 },
+        });
+        await settle();
+
+        expect(harness.backendArgs).toHaveLength(3);
+        expect(harness.store.roomRefusal()).toMatch(/Switch the call to mesh/);
+      });
+
       it('does not try the room it lost a second time', async () => {
         const { store, backendArgs, sessions } = await inRoomWithFailingJoins((n) => n > 0);
 

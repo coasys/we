@@ -204,17 +204,20 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
 
   /**
    * Write keys to the config file, then read it back. A key the backend will not write is said in
-   * the error slot, in its own words, with the key it is about. True when every key was written.
+   * the error slot, in its own words, with the key it is about. True when every key was written and
+   * the file was read back, so the rows show what it holds.
    */
   async function writeExecutorConfig(set: Record<string, unknown>, unset: string[] = []): Promise<boolean> {
     const written = await run('writeExecutorSettings', () => runtime()?.setExecutorConfig?.(set, unset));
     if (!written.ok || !written.value) return false;
     const { refused } = written.value;
+    const before = executorConfig();
     await loadExecutorConfig();
     if (refused.length) {
       setError(refused.map(({ key, reason, detail }) => `${key}: ${reason}${detail ? ` (${detail})` : ''}`).join('; '));
     }
-    return !refused.length;
+    // A failed read back leaves the old config: held values stay on screen until a read shows them.
+    return !refused.length && executorConfig() !== before;
   }
 
   /** A write of the pair: its rows take no edit until it ends (see `executorConfigRows`). */

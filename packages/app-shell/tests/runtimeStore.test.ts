@@ -612,6 +612,21 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         editable: true,
         note: "Can't be changed remotely",
       });
+
+      // A pair written but not read back stays on screen: the rows never show empty for a saved pair.
+      runtime.setExecutorConfig = write;
+      await store.setExecutorConfigValue('sfu_service_listen', '');
+      expect(file).toEqual({});
+      const read = runtime.executorConfig;
+      runtime.executorConfig = async () => {
+        throw new Error('read failed');
+      };
+      await store.setExecutorConfigValue('sfu_service_public_url', 'wss://sfu.example');
+      await store.setExecutorConfigValue('sfu_service_listen', '0.0.0.0:12010');
+      expect(file).toEqual({ sfu_service_public_url: 'wss://sfu.example', sfu_service_listen: '0.0.0.0:12010' });
+      expect(row('sfu_service_public_url')).toMatchObject({ value: 'wss://sfu.example' });
+      expect(row('sfu_service_listen')).toMatchObject({ value: '0.0.0.0:12010' });
+      runtime.executorConfig = read;
     });
 
     it('says which key the backend refused, and why', async () => {

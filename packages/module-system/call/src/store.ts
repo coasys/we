@@ -510,8 +510,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
   /** Per-neighbourhood SFU configuration — topology defaults set by a moderator.
    *  Always non-null — defaults to pure mesh before the real config loads. */
   const [callConfig, setCallConfig] = signal<CallConfigState>(MESH_POLICY);
-  /** Whether the backend supports call configuration at all. */
+  /**
+   * Whether the backend supports call configuration, and the open space's config is read. Until it
+   * is read, the controls stay hidden, so an edit cannot write another space's policy here.
+   */
   const [callConfigSupported, setCallConfigSupported] = signal(false);
+  /** Counts the config reads, so a read for a space left meanwhile is dropped. */
+  let configRead = 0;
   /** Whether a config save operation runs right now. */
   const [callConfigSaving, setCallConfigSaving] = signal(false);
   /** The public URL of the relay this agent's executor uses. `null` when others cannot reach it. */
@@ -1568,6 +1573,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
           }
         } catch (fallbackErr) {
           console.error('call: going back to the previous topology failed', fallbackErr);
+          // The way back can be refused too, and then the call settings must offer the mesh.
+          showRoomRefusal(fallbackErr);
           message =
             previous === mode
               ? 'Could not reconnect the call. Leave and rejoin.'
@@ -2226,26 +2233,25 @@ export function createCallStore(deps: ModuleStoreDeps) {
 
     // Probe synchronously — avoids a wasted async round trip on personal spaces.
     const supported = !!ds && !!uri && !!calls?.configurable();
-    setCallConfigSupported(supported);
+    const read = ++configRead;
+    // Hidden until this space's config is read (see `callConfigSupported`).
+    setCallConfigSupported(false);
+    setCallConfig(MESH_POLICY);
+    setExecutorService(null);
+    if (!supported) return;
 
-    if (!supported) {
-      setCallConfig(MESH_POLICY);
-      setExecutorService(null);
-      return;
-    }
-
-    // Fire-and-forget the async reads.  Signal writes happen on completion;
-    // stale responses from a previous dataset are safe because the signals
-    // are overwritten next time this effect fires.
+    // A read that ends after the space changed again belongs to the space left, and is dropped.
     void calls
       ?.config()
       .then((raw) => {
+        if (read !== configRead) return;
         setCallConfig(callPolicy(raw));
         setExecutorService((raw as { executorService?: string } | null)?.executorService ?? null);
+        setCallConfigSupported(true);
       })
       .catch(() => {
-        setCallConfig(MESH_POLICY);
-        setExecutorService(null);
+        if (read !== configRead) return;
+        setCallConfigSupported(true);
       });
   });
 
@@ -3220,7 +3226,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
     ),
     callConfigSupported: state(
       callConfigSupported,
-      'Whether the backend can read and write call configuration. False on executors without SFU support.',
+      "Whether the backend can read and write call configuration, and the open space's config is read. False on executors without SFU support, and until the read of the open space ends.",
     ),
     callConfigSaving: state(callConfigSaving, 'Whether a call config write is in flight.'),
 
