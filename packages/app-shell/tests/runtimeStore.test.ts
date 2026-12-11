@@ -656,6 +656,34 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       ports = { runtime };
     });
 
+    // A's read back can end after the settings moved to B and B was read: B's settings stay B's.
+    it('drops a read of a backend the settings moved away from', async () => {
+      const a = configBackend();
+      const b = configBackend();
+      executorHost = a.host;
+      ports = { runtime: a.runtime };
+      const store = mount();
+
+      let answerA!: () => void;
+      const readA = a.runtime.executorConfig!;
+      a.runtime.executorConfig = async () => {
+        await new Promise<void>((resolve) => (answerA = resolve));
+        return readA();
+      };
+      const writingA = store.setMcpEnabled(true);
+      await vi.waitFor(() => expect(answerA).toBeDefined());
+
+      ports = { runtime: b.runtime };
+      await store.setMcpPort(3005);
+      expect(store.mcpPort()).toBe(3005);
+      expect(store.mcpEnabled()).toBe(false);
+
+      answerA();
+      await writingA;
+      expect(store.mcpEnabled(), 'A’s late read does not land on B').toBe(false);
+      expect(store.mcpPort()).toBe(3005);
+    });
+
     it('says which key the backend refused, and why', async () => {
       const { runtime, host } = configBackend();
       executorHost = host;

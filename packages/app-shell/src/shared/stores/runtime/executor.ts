@@ -186,9 +186,18 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
       .sort((a, b) => a.crate.localeCompare(b.crate)),
   );
 
-  /** Read the config file, and MCP and log levels out of it. */
+  /** Counts the config reads, so a read that a newer one overtook is dropped. */
+  let configLoad = 0;
+
+  /**
+   * Read the config file, and MCP and log levels out of it. A read that a newer read overtook, or
+   * that ends after the settings moved to another backend, is dropped: it belongs to nobody.
+   */
   async function loadExecutorConfig(): Promise<void> {
-    const loaded = await run('loadExecutorConfig', () => runtime()?.executorConfig?.());
+    const load = ++configLoad;
+    const target = runtime();
+    const loaded = await run('loadExecutorConfig', () => target?.executorConfig?.());
+    if (load !== configLoad || runtime() !== target) return;
     if (!loaded.ok || !loaded.value) return;
     const config = loaded.value;
     const value = (key: string) => config.entries.find((entry) => entry.key === key)?.value;
@@ -208,17 +217,21 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
    *
    * When the read back fails, the rows take what the backend said it wrote, so they never show a
    * saved key as unsaved (and clearing it unsets it). Only while that backend is still the one the
-   * rows show: a write that ends after the settings moved to another backend changes nothing there.
+   * rows show: a write that ends after the settings moved to another backend changes nothing there,
+   * and says nothing there.
    */
   async function writeExecutorConfig(set: Record<string, unknown>, unset: string[] = []): Promise<boolean> {
     const target = runtime();
     const written = await run('writeExecutorSettings', () => target?.setExecutorConfig?.(set, unset));
     if (!written.ok || !written.value) return false;
     const { refused } = written.value;
+    // The settings moved to another backend meanwhile: nothing of this write belongs on screen.
+    if (runtime() !== target) return !refused.length;
     const before = executorConfig();
     await loadExecutorConfig();
+    if (runtime() !== target) return !refused.length;
     const current = executorConfig();
-    if (current && current === before && runtime() === target) {
+    if (current && current === before) {
       const refusedKeys = new Set(refused.map(({ key }) => key));
       setExecutorConfig({
         ...current,
