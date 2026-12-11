@@ -626,6 +626,11 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(file).toEqual({ sfu_service_public_url: 'wss://sfu.example', sfu_service_listen: '0.0.0.0:12010' });
       expect(row('sfu_service_public_url')).toMatchObject({ value: 'wss://sfu.example' });
       expect(row('sfu_service_listen')).toMatchObject({ value: '0.0.0.0:12010' });
+      // It is saved, so clearing it unsets the pair in the file, not only on screen.
+      await store.setExecutorConfigValue('sfu_service_listen', '');
+      expect(writes.at(-1)).toEqual([{}, ['sfu_service_listen', 'sfu_service_public_url']]);
+      expect(file).toEqual({});
+      expect(row('sfu_service_public_url')).toMatchObject({ value: '' });
       runtime.executorConfig = read;
     });
 

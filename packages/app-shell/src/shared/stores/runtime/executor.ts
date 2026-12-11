@@ -204,8 +204,10 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
 
   /**
    * Write keys to the config file, then read it back. A key the backend will not write is said in
-   * the error slot, in its own words, with the key it is about. True when every key was written and
-   * the file was read back, so the rows show what it holds.
+   * the error slot, in its own words, with the key it is about. True when every key was written.
+   *
+   * When the read back fails, the rows take what the backend said it wrote, so they never show a
+   * saved key as unsaved (and clearing it unsets it).
    */
   async function writeExecutorConfig(set: Record<string, unknown>, unset: string[] = []): Promise<boolean> {
     const written = await run('writeExecutorSettings', () => runtime()?.setExecutorConfig?.(set, unset));
@@ -213,11 +215,26 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     const { refused } = written.value;
     const before = executorConfig();
     await loadExecutorConfig();
+    const current = executorConfig();
+    if (current && current === before) {
+      const refusedKeys = new Set(refused.map(({ key }) => key));
+      setExecutorConfig({
+        ...current,
+        entries: current.entries.map((entry) =>
+          refusedKeys.has(entry.key)
+            ? entry
+            : entry.key in set
+              ? { ...entry, value: set[entry.key] }
+              : unset.includes(entry.key)
+                ? { ...entry, value: null }
+                : entry,
+        ),
+      });
+    }
     if (refused.length) {
       setError(refused.map(({ key, reason, detail }) => `${key}: ${reason}${detail ? ` (${detail})` : ''}`).join('; '));
     }
-    // A failed read back leaves the old config: held values stay on screen until a read shows them.
-    return !refused.length && executorConfig() !== before;
+    return !refused.length;
   }
 
   /** A write of the pair: its rows take no edit until it ends (see `executorConfigRows`). */

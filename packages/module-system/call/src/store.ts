@@ -1574,6 +1574,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
           }
         } catch (fallbackErr) {
           console.error('call: going back to the previous topology failed', fallbackErr);
+          // Left, or in another call, while the way back ran: this call's words belong to no call.
+          if (callId() !== id || controller !== media) return;
           // The way back can be refused too, and then the call settings must offer the mesh.
           showRoomRefusal(fallbackErr);
           message =
@@ -1582,6 +1584,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
               : `Could not reconnect the call ${topologyWords(mode)}, or go back ${topologyWords(previous)}. Try switching again, or leave and rejoin.`;
         }
       }
+      if (callId() !== id || controller !== media) return;
       switchProblem = message;
       setProblem(message);
     } finally {
