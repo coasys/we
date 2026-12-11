@@ -66,7 +66,6 @@ const cover: SchemaNode = withValue(
       aspectRatio: '2.24',
       r: '6px',
       overflow: 'hidden',
-      bg: 'surface-sunken',
       mdUpProps: { height: TOP, aspectRatio: 'auto' },
     },
     children: [

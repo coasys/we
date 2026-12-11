@@ -1552,7 +1552,6 @@
                                   "aspectRatio": "2.24",
                                   "r": "6px",
                                   "overflow": "hidden",
-                                  "bg": "surface-sunken",
                                   "mdUpProps": { "height": "clamp(245px, 21.1cqi, 390px)", "aspectRatio": "auto" }
                                 },
                                 "children": [
@@ -3438,7 +3437,6 @@
                               "aspectRatio": "2.24",
                               "r": "6px",
                               "overflow": "hidden",
-                              "bg": "surface-sunken",
                               "mdUpProps": { "height": "clamp(245px, 21.1cqi, 390px)", "aspectRatio": "auto" }
                             },
                             "children": [
