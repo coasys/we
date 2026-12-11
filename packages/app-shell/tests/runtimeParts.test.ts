@@ -155,7 +155,11 @@ describe.each(reactivityPorts)('the runtime store parts under %s', (_name, makeP
     expect(writes.at(-1)).toEqual({ sfu_service_public_url: 'wss://b.example' });
     expect(held()).toBe('wss://b.example');
 
+    // A fresh draft, then another backend: its rows start without it.
     file = {};
+    await executor.loadExecutorSettings();
+    await executor.members.setExecutorConfigValue('sfu_service_public_url', 'wss://draft.example');
+    expect(held()).toBe('wss://draft.example');
     port = b;
     await executor.loadExecutorSettings();
     expect(held()).toBe('');
