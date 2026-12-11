@@ -303,6 +303,7 @@ function main() {
 
   validateSpaceStarter(seed);
   validateBundles(seed);
+  validateExamples(seed);
 
   /*
     Content sources: the same check the build makes, so a bad entry fails here first.
@@ -536,6 +537,36 @@ function validateBundles(seed) {
       error(`bundles/${id}.bundle.json is not a we-bundle 1 or 2`);
     else if (bundle.id !== id) error(`bundles/${id}.bundle.json says its id is "${bundle.id}"`);
     else success(`bundle ${id} ${bundle.version}`);
+  }
+}
+
+/*
+  The examples a deployment offers in its library: each id names `bundles/examples/<id>.example.json`,
+  written from a cartridge by the cartridges' bundle script.
+*/
+function validateExamples(seed) {
+  if (seed.examples === undefined) return;
+  console.log('\n🖼️  Checking examples...');
+  if (!Array.isArray(seed.examples)) {
+    error('examples: must be a list of example ids');
+    return;
+  }
+  for (const id of seed.examples) {
+    const file = path.join(WORKSPACE_ROOT, 'bundles', 'examples', `${id}.example.json`);
+    if (!fs.existsSync(file)) {
+      error(`examples: "${id}" names no file — expected bundles/examples/${id}.example.json`);
+      continue;
+    }
+    let example;
+    try {
+      example = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (err) {
+      error(`bundles/examples/${id}.example.json is not valid JSON: ${err.message}`);
+      continue;
+    }
+    if (example.format !== 'we-example') error(`bundles/examples/${id}.example.json is not a we-example`);
+    else if (example.id !== id) error(`bundles/examples/${id}.example.json says its id is "${example.id}"`);
+    else success(`example ${id}`);
   }
 }
 

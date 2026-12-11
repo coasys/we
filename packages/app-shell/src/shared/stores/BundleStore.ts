@@ -25,7 +25,14 @@ import { saveFile } from '@we/design-utils';
 import { asFileField, BundleListing, decodeJsonFile, encodeJsonFileData } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import { type Bundle, type BundleRecordType, readBundle, type TemplateSchema } from '@we/schema-shared';
+import {
+  type Bundle,
+  type BundleRecordType,
+  type ExampleEntry,
+  type ExampleSummary,
+  readBundle,
+  type TemplateSchema,
+} from '@we/schema-shared';
 
 import { selectBootSnapshot, writeBootSnapshot } from '../bundles/bootSnapshot';
 import { currentProductName } from '../bundles/brand';
@@ -46,6 +53,7 @@ import { setUpForApp } from '../bundles/setUpForApp';
 import { distinctSignal } from '../distinctSignal';
 import { type FileTable, isFileToken, type PickedFile } from '../fileTable';
 import type { PlatformPort } from '../platform/port';
+import { exampleSummaries, loadExamples } from '../registries/examples';
 import { moduleRegistry } from '../registries/moduleRegistry';
 import { seedBundlePieces } from '../registries/seedBundles';
 import type { Toasts } from '../toasts';
@@ -160,6 +168,16 @@ export interface BundleStore {
   installFromMarketplace: (listingId: string) => Promise<void>;
   /** What a long marketplace action is doing — `publish-marketplace`, `marketplace-install:<id>` — or null. */
   marketplaceLoading: Accessor<string | null>;
+  /** WE's examples this deployment offers, as their cards need them. */
+  examples: Accessor<readonly ExampleSummary[]>;
+  /**
+   * The examples whole — their parts, themes, note and pictures — once they have been read; empty
+   * until then. Reading it is what asks for them: they are a module of their own, kept off the app's
+   * first load, and the Examples shelf is the first thing that wants one.
+   */
+  exampleDetails: Accessor<readonly ExampleEntry[]>;
+  /** Raise the install prompt for an example's design, as for an app from a file. */
+  installExample: (exampleId: string) => Promise<void>;
 }
 
 /** What setting a space up needs to know of a bundle, wherever it came from. */
@@ -861,6 +879,33 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     }
   }
 
+  const [exampleDetails, setExampleDetails] = signal<readonly ExampleEntry[]>([]);
+  let askedForExamples = false;
+  const readExamples = () => {
+    if (askedForExamples) return;
+    askedForExamples = true;
+    loadExamples().then(setExampleDetails, (error: unknown) => {
+      askedForExamples = false;
+      console.warn('The examples could not be read:', error);
+    });
+  };
+
+  async function installExample(exampleId: string): Promise<void> {
+    flow.setOperationLoading(`example-install:${exampleId}`);
+    try {
+      const example = (await loadExamples()).find((e) => e.id === exampleId);
+      if (!example) {
+        toasts.error('That example is not in this version of the app');
+        return;
+      }
+      await holdBundle(example.bundle, `${example.name}, one of the examples`, `“${example.name}”`);
+    } catch (error) {
+      toasts.error(explain(error, 'The example could not be read'));
+    } finally {
+      flow.setOperationLoading(null);
+    }
+  }
+
   const store: BundleStore = {
     pendingInstall: () => pending()?.view ?? null,
     installed,
@@ -886,6 +931,12 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     publishSpace,
     installFromMarketplace,
     marketplaceLoading: flow.operationLoading,
+    examples: () => exampleSummaries,
+    exampleDetails: () => {
+      readExamples();
+      return exampleDetails();
+    },
+    installExample,
   };
 
   return store;

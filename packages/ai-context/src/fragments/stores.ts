@@ -2165,7 +2165,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setUpPicker:
         '{ id, name, icon } | null — the app the set-up picker is open for. Its non-nullness is what mounts the picker',
       marketplaceLoading:
-        "string | null — what a marketplace action is doing: 'publish-marketplace', or 'marketplace-install:<listing id>' for the row whose install prompt is being raised. Compare to the row's own key so one spinner does not appear on every card",
+        "string | null — what a marketplace action is doing: 'publish-marketplace', 'marketplace-install:<listing id>' for the row whose install prompt is being raised, or 'example-install:<example id>'. Compare to the row's own key so one spinner does not appear on every card",
+      examples:
+        "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], kinds[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and kinds of record) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
+      exampleDetails:
+        "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(bundleStore.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
     },
     actions: {
       installFromFile:
@@ -2185,6 +2189,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(options?: { name?, description? }): publishes the space on screen to the marketplace as an app — what exportSpace saves to a file — under the id its name gives it, updating this agent’s own listing there. Lists as BundleListing records in the marketplace dataset. Resolves to whether it was published',
       installFromMarketplace:
         '(listingId: string): reads an app out of a BundleListing in the marketplace and raises the install prompt for it, exactly as installFromFile does for a file. Writes nothing',
+      installExample:
+        '(exampleId: string): raises the install prompt for an example’s design — its space template, views, themes, kinds of record and flows — exactly as installFromFile does for a file. Its sample content does not come with it. Writes nothing',
       exportSpace:
         '(): saves the space on screen as an app file someone else can install: its own template and sections, its theme, its record types, its flows, and a starter for a space like it. Not its records, members or rules of its own (a preset travels). A toast says what was left out',
     },

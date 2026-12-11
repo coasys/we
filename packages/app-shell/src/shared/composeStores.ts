@@ -45,6 +45,7 @@ import { createLibrary } from './library/library';
 import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
+import { exampleSummaries, loadExamples } from './registries/examples';
 import { decideSafeMode } from './safeMode';
 import { createAccountStore } from './stores/AccountStore';
 import { createAppearance } from './stores/appearance';
@@ -419,6 +420,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       return themeStore.createTheme(name, 'paint-bucket', worn, 'personal');
     },
     now: () => Date.now(),
+    examples: { summaries: () => [...exampleSummaries], load: loadExamples },
   });
   const assistantStore = createAssistantStore({
     reactivity,
