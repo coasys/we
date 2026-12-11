@@ -30,7 +30,7 @@ import {
   ROLE_RELATIVE_FALLBACK,
   SCOPED_FONT_SCALE_VAR,
   STATE_STEPS,
-  type SurfaceImageRole,
+  SURFACE_IMAGE_ROLES,
   surfaceImageVar,
   THEME_DERIVED_VARIABLES,
 } from '@we/tokens';
@@ -429,10 +429,17 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
   writeTypeStyles(theme, style);
   writeComponentOverrides(theme, style);
 
-  // Surface images: gradients only, since a theme comes from other people and a URL would report
-  // who opened it. Anything that is not a gradient list is dropped rather than written.
-  for (const [role, image] of Object.entries(theme.surfaceImages ?? {}) as [SurfaceImageRole, string][]) {
-    if (image && isGradientList(image)) style[surfaceImageVar(role)] = image;
+  /*
+    Surface images: gradients only, since a theme comes from other people and a URL would report
+    who opened it. Anything that is not a gradient list is dropped rather than written.
+
+    Every role is written, `none` where this theme has no image for it. A theme applied below the
+    document — a card drawn in the theme it shows — otherwise inherited the images of the theme
+    around it, and a plain light theme inside a glowing app was drawn wearing the app's glow.
+  */
+  for (const role of SURFACE_IMAGE_ROLES) {
+    const image = theme.surfaceImages?.[role];
+    style[surfaceImageVar(role)] = image && isGradientList(image) ? image : 'none';
   }
 
   // The texture over everything: variables the token stylesheet's texture layer reads. A texture with
