@@ -225,15 +225,49 @@
                                 },
                                 "children": [
                                   {
-                                    "type": "Row",
-                                    "props": {
-                                      "width": "2rem",
-                                      "height": "2rem",
-                                      "ax": "center",
-                                      "ay": "center",
-                                      "flexShrink": "0"
-                                    },
-                                    "children": [{ "type": "we-icon", "props": { "name": "magic-wand", "size": "sm" } }]
+                                    "type": "Column",
+                                    "props": { "position": "relative", "flex": "0 0 auto" },
+                                    "children": [
+                                      {
+                                        "type": "Row",
+                                        "props": {
+                                          "width": "2rem",
+                                          "height": "2rem",
+                                          "ax": "center",
+                                          "ay": "center",
+                                          "flexShrink": "0"
+                                        },
+                                        "children": [
+                                          { "type": "we-icon", "props": { "name": "magic-wand", "size": "sm" } }
+                                        ]
+                                      },
+                                      {
+                                        "type": "$if",
+                                        "props": {
+                                          "condition": { "$": "shell.assistantNotice" },
+                                          "then": {
+                                            "type": "Column",
+                                            "props": {
+                                              "position": "absolute",
+                                              "top": "-3px",
+                                              "right": "-3px",
+                                              "width": {
+                                                "$": "(shell.assistantNotice == 'waiting') ? '14px' : '12px'"
+                                              },
+                                              "height": {
+                                                "$": "(shell.assistantNotice == 'waiting') ? '14px' : '12px'"
+                                              },
+                                              "r": "full",
+                                              "bg": {
+                                                "$": "(shell.assistantNotice == 'waiting') ? 'warning' : 'accent'"
+                                              },
+                                              "border": "2px solid chrome",
+                                              "pointerEvents": "none"
+                                            }
+                                          }
+                                        }
+                                      }
+                                    ]
                                   },
                                   {
                                     "type": "$if",

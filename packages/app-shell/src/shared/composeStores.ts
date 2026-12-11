@@ -537,7 +537,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       return id;
     },
     ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
-    pointTargets: () => assistantPointTargets(spaceStore.moduleLaunchers()),
+    pointTargets: () => assistantPointTargets(),
     layoutEditing,
     library,
     // The ones a person picks from in the rail's picker, and the space's own: what a card can be.

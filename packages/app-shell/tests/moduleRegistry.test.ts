@@ -88,6 +88,8 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:safeModeBanner',
       'core:assistantSpotlight',
       'core:sidebar',
+      // The assistant holds the right edge: before every other dock (`ASSISTANT_DOCK_ORDER`).
+      'dock:shell:assistant',
       'core:templateEditor',
       'core:chromeRail',
       'dock:editor:inspector',
@@ -95,7 +97,6 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'dock:editor:ai',
       'dock:editor:theme',
       'dock:shell:space-settings',
-      'dock:shell:assistant',
       'call',
     ]);
   });

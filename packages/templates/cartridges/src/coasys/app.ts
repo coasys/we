@@ -61,9 +61,9 @@ const rail: SchemaNode = railShell({
             onClick: { $invoke: 'shell.openChat' },
           }),
           /*
-            The space's own assistant, beside the chat while the two are tried side by side: the
-            chat answers about every space, the assistant builds the one on screen. Outside a space
-            there is no assistant to open, and pressing it does nothing.
+            The assistant, beside the chat while the two are tried side by side: the chat answers
+            about every space, the assistant builds the one on screen and holds the person's own
+            conversations besides. Its dot says a reply came back where the person was not looking.
           */
           {
             ...railItem({
@@ -71,6 +71,7 @@ const rail: SchemaNode = railShell({
               label: 'Assistant',
               active: { $: 'shell.assistantOpen' },
               onClick: { $invoke: 'shell.toggleAssistant' },
+              notice: { when: { $: 'shell.assistantNotice' }, urgent: { $: "shell.assistantNotice == 'waiting'" } },
             }),
             // What the assistant points at it by, as it does the chrome rail's own button.
             key: 'assistant',

@@ -394,6 +394,53 @@ export interface RailItemOptions {
    * only while the rail is open: closed there is no room for it, and the row is a face to press.
    */
   action?: { icon: string; label: string; onClick: SchemaProp };
+  /**
+   * A dot on the row's face: something new is there that the person has not seen — a reply that came
+   * back while they were elsewhere. `urgent` is something there waits on them (a question to answer),
+   * drawn in the warning colour and a step larger.
+   *
+   * On the face rather than beside the label, for the reason `live` is: a label-side badge is not
+   * drawn while the rail is closed, which is when a cue that something happened elsewhere is worth
+   * most. Unlike `live` it marks icon rows too: a destination can have news as well as a place.
+   */
+  notice?: { when: SchemaProp; urgent?: SchemaProp };
+}
+
+/**
+ * The face with a dot at its top corner while `when` holds. The dot is outside the face's box (a
+ * wrapper the face's size), so a ringed avatar keeps its ring and an icon keeps its centre.
+ */
+function withNotice(face: SchemaNode, notice: NonNullable<RailItemOptions['notice']>): SchemaNode {
+  const urgent = notice.urgent ?? false;
+  return {
+    type: 'Column',
+    props: { position: 'relative', flex: '0 0 auto' },
+    children: [
+      face,
+      {
+        type: '$if',
+        props: {
+          condition: notice.when,
+          then: {
+            type: 'Column',
+            props: {
+              position: 'absolute',
+              top: '-3px',
+              right: '-3px',
+              // The border is inside the box: a 2px ring round an 8px dot, or a 10px one.
+              width: expr`${urgent} ? '14px' : '12px'`,
+              height: expr`${urgent} ? '14px' : '12px'`,
+              r: 'full',
+              bg: expr`${urgent} ? 'warning' : 'accent'`,
+              // A ring of the rail's own ground, so the dot reads against any face it sits on.
+              border: '2px solid chrome',
+              pointerEvents: 'none',
+            },
+          },
+        },
+      },
+    ],
+  };
 }
 
 /** Whether a label can also be an accessible name: a string, or an expression that reads one. */
@@ -466,6 +513,8 @@ export function railItem(opts: RailItemOptions): SchemaNode {
         }
       : face;
 
+  const noticed = opts.notice ? withNotice(mark, opts.notice) : mark;
+
   const button: SchemaNode = {
     type: 'we-button',
     props: {
@@ -514,7 +563,7 @@ export function railItem(opts: RailItemOptions): SchemaNode {
       activeProps: expr`${active} ? { bg: 'surface-active', color: 'accent-text' } : { bg: 'surface-active', color: 'text' }`,
     },
     children: [
-      mark,
+      noticed,
       /*
         The label is mounted only while the rail is open, and arrives by opening sideways from
         nothing rather than by fading in at full width.

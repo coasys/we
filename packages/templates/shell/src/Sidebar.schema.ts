@@ -6,7 +6,7 @@ import { brandMark } from './brandMark';
 /**
  * Shell Sidebar
  *
- * Persistent app chrome sidebar that wraps around the active template: the marketplace, the spaces
+ * Persistent app chrome sidebar that wraps around the active template: the assistant, the marketplace, the spaces
  * with the ways to create or join one beneath them (and each space's settings, a cog beside it while
  * the rail is open), installed apps, and at its foot Settings and the person, a menu behind their own
  * face. The foot and the ways to a new space are the Coasys rail's too, drawn from the same fragments
@@ -134,6 +134,23 @@ const rail: SchemaNode = railShell({
     ],
   },
   children: [
+    /*
+      The assistant, first: one conversation panel for the whole app, opened from here wherever the
+      person is, as the Coasys rail opens it. A dot on it says a reply came back somewhere the person
+      was not looking — the warning colour when one waits on them — and the space it came back in
+      carries the same dot on its face below.
+    */
+    {
+      ...railItem({
+        icon: 'sparkle',
+        label: 'Assistant',
+        active: { $: 'shell.assistantOpen' },
+        onClick: { $invoke: 'shell.toggleAssistant' },
+        notice: { when: { $: 'shell.assistantNotice' }, urgent: { $: "shell.assistantNotice == 'waiting'" } },
+      }),
+      // What the assistant points at it by (`point_at`'s `assistant_button`).
+      key: 'assistant',
+    },
     // Only where the seed names a marketplace: without one the overlay is a dead end saying so.
     {
       type: '$if',
@@ -211,6 +228,11 @@ const rail: SchemaNode = railShell({
               live: {
                 when: { $: 'modules.call.active && `neighbourhood://${space.spaceId}` == modules.call.callSpace.uri' },
                 icon: 'phone-call',
+              },
+              // The assistant's news in this space: a reply that came back, or one waiting on the person.
+              notice: {
+                when: { $: 'shell.assistantNotices[space.id]' },
+                urgent: { $: "shell.assistantNotices[space.id] == 'waiting'" },
               },
             }),
           ],
