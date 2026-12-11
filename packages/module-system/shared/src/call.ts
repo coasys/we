@@ -18,6 +18,10 @@
  * so the module never touches a backend type and the backend never depends on a module.
  */
 
+import type { CallRoom, CallRoomRefusal } from '@we/backend-shared';
+
+export type { CallRoom, CallRoomRefusal };
+
 /** Quality layer the backend can forward (SFU simulcast). */
 export type CallQuality = 'high' | 'medium' | 'low';
 
@@ -59,7 +63,9 @@ export interface CallSession {
    * Session events. `ended` says the session ended the call itself: it is idle, and it does not
    * rejoin by itself. `{ reason }` is `replaced` when this device joined the call again from
    * another tab, `gave-up` when the backend's rebuilds ran out, `refused` when the call server
-   * disowned the session.
+   * disowned the session, `sfu-lost` when the SFU service refused the call's room on a resume.
+   * `topology-changed` is `('mesh')`, or `('sfu', room)` with the {@link CallRoom} the session
+   * joined (`null` when the backend did not name one).
    */
   on(event: string, cb: (...args: unknown[]) => void): void;
   off(event: string, cb?: (...args: unknown[]) => void): void;
@@ -78,6 +84,11 @@ export interface CallSessionRequest {
   /** The topology a running call is on, which wins over the space's policy. */
   topology?: 'mesh' | 'sfu';
   /**
+   * The SFU room the call runs in, as a participant's session reported it. The session joins that
+   * room. Absent, a session on the SFU opens a new room.
+   */
+  sfu?: CallRoom;
+  /**
    * The shared uri of the space the call is in, which is not always the space on screen — somebody
    * following a switch from another space reconnects into the call's own. Absent, the space on screen.
    */
@@ -89,6 +100,11 @@ export interface CallKernel {
   available: () => boolean;
   /** Build the backend's session for one call. Rejects where the call's space is not joined. */
   session: (callId: string, request?: CallSessionRequest) => Promise<CallSession>;
+  /**
+   * Why a session's join failed, when the backend refused the call's SFU room. `null` for any other
+   * error.
+   */
+  roomRefusal: (error: unknown) => CallRoomRefusal | null;
   /**
    * The space on screen's call policy — its creator's topology decisions — for the module to parse.
    * Rejects where there is none to read; fall back to mesh.

@@ -123,9 +123,9 @@ function referenceFiles(sections: ReturnType<typeof referenceSections>): Referen
       path: CALL,
       title: 'Call module',
       audience: 'codebase',
-      about: 'Looking at a call without a second person.',
+      about: 'How a call’s members find its SFU room, and looking at a call without a second person.',
       source: [DEV_PATTERNS],
-      parts: [dev.syntheticParticipants],
+      parts: [dev.callRoomHandoff, dev.syntheticParticipants],
     },
     {
       path: E2E,

@@ -50,8 +50,11 @@ export function createCallKernel({ port, current, byUri }: CallKernelDeps): Call
       // contract's `unknown` is read as the module's shape. See `@we/module-shared`'s `call.ts`.
       return (await calls.createSession(dataset, callId, {
         ...(request?.topology ? { topology: request.topology } : {}),
+        ...(request?.sfu ? { sfu: request.sfu } : {}),
       })) as CallSession;
     },
+    // Without a port no session was built, so no error is a refusal of a room.
+    roomRefusal: (error) => port()?.roomRefusal(error) ?? null,
     config: async () => requirePort().config(requireCurrent()),
     setConfig: async (config) => requirePort().setConfig(requireCurrent(), config),
     configurable() {

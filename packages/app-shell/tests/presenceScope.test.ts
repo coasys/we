@@ -109,6 +109,17 @@ describe('unionPeers', () => {
     expect(unionPeers({})).toEqual([]);
   });
 
+  it('keeps what this agent’s other clients are doing, whichever source heard them', () => {
+    const call = { type: 'call', id: 'call-1' };
+    const editing = { type: 'edit', nodeId: 'post-1' };
+    const [me] = unionPeers({
+      [CALL]: [{ ...peer('me', 10), activities: [call], siblingActivities: [call] }],
+      [HOME]: [{ ...peer('me', 20), activities: [editing], siblingActivities: [editing] }],
+      [OTHER]: [{ ...peer('me', 30), siblingActivities: [] }],
+    });
+    expect(me!.siblingActivities).toEqual([call, editing]);
+  });
+
   /*
     The case that was seen: this agent in a call in one space, reading another. The call's space
     carries the call; the space on screen carries nothing. Taking whichever beat was fresher made

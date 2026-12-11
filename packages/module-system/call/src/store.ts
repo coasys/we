@@ -32,13 +32,14 @@ import type {
   CallDataMessage,
   CallParticipant,
   CallQuality,
+  CallRoom,
   CallSession,
   DockAspect,
   MediaDevice,
   MediaSettings,
   PanelBid,
 } from '@we/module-shared';
-import type { Focus, ModuleStoreDeps, Peer } from '@we/module-shared';
+import type { Activity, Focus, ModuleStoreDeps, Peer } from '@we/module-shared';
 import type { EphemeralScope } from '@we/module-shared';
 import { activitiesOfType } from '@we/module-shared';
 import { planEphemeral } from '@we/module-shared';
@@ -193,9 +194,17 @@ export type CallDockEdge = 'left' | 'right' | 'top' | 'bottom';
 /** The call topology in use — mesh (peer-to-peer) or sfu (relay server). */
 export type CallTopology = 'mesh' | 'sfu';
 
-/** The topology a running call agreed on: since when, and who switched it, if somebody did. */
+/**
+ * The topology a running call agreed on: since when, and who switched it, if somebody did. On the
+ * SFU, also the room the call runs in, so that every member joins the same room.
+ */
 export interface CallTopologyChoice {
   mode: CallTopology;
+  /**
+   * The SFU room, as the session that opened it reported it. Only on `sfu`. Absent until that
+   * session joined: a switch to the SFU publishes its room when the switcher's session reports it.
+   */
+  sfu?: CallRoom;
   /** Milliseconds since the epoch; the newest choice wins. */
   at: number;
   /** The agent who switched the call by hand. Absent for the topology the call started on. */
@@ -206,8 +215,47 @@ export interface CallTopologyChoice {
 export function parseTopologyChoice(raw: unknown): CallTopologyChoice | null {
   const value = raw as Partial<CallTopologyChoice> | null | undefined;
   if (!value || (value.mode !== 'mesh' && value.mode !== 'sfu') || typeof value.at !== 'number') return null;
-  return { mode: value.mode, at: value.at, ...(typeof value.by === 'string' ? { by: value.by } : {}) };
+  const room = value.mode === 'sfu' ? parseCallRoom(value.sfu) : null;
+  return {
+    mode: value.mode,
+    ...(room ? { sfu: room } : {}),
+    at: value.at,
+    ...(typeof value.by === 'string' ? { by: value.by } : {}),
+  };
 }
+
+/** An SFU room out of a session event or a peer's call activity, or null when it is not one. */
+export function parseCallRoom(raw: unknown): CallRoom | null {
+  const value = raw as Partial<CallRoom> | null | undefined;
+  if (!value || typeof value.executor !== 'string' || typeof value.roomKey !== 'string') return null;
+  if (!value.executor || !value.roomKey) return null;
+  return {
+    ...(typeof value.url === 'string' && value.url ? { url: value.url } : {}),
+    executor: value.executor,
+    roomKey: value.roomKey,
+  };
+}
+
+/** Whether two SFU rooms are the same room. No room is the same as no other room. */
+export function sameCallRoom(a: CallRoom | null | undefined, b: CallRoom | null | undefined): boolean {
+  return a?.roomKey === b?.roomKey && a?.executor === b?.executor && a?.url === b?.url;
+}
+
+/**
+ * Whether choice `a` outranks choice `b`. A switch made by hand (`by`) outranks a choice nobody made,
+ * whenever each was made. Otherwise the newer one does. Two sessions can open a room each in the same
+ * millisecond, and then the greater room key does, so that every member picks the same one.
+ *
+ * The one ordering of choices: it picks the choice to join on and decides which one to move to, so
+ * that two members who heard the same choices end on the same one.
+ */
+function outranks(a: CallTopologyChoice, b: CallTopologyChoice): boolean {
+  if (!a.by !== !b.by) return !!a.by;
+  return a.at > b.at || (a.at === b.at && (a.sfu?.roomKey ?? '') > (b.sfu?.roomKey ?? ''));
+}
+
+/** What the call settings say when this agent cannot reach the service that holds the call's room. */
+export const ROOM_UNREACHABLE = "You can't reach this call's relay from here. Switch the call to mesh to join it.";
 
 /** Topology modes a moderator can choose from. */
 export type CallConfigMode = 'mesh' | 'designated' | 'gateway' | 'cascaded';
@@ -222,6 +270,27 @@ export type CallConfigMode = 'mesh' | 'designated' | 'gateway' | 'cascaded';
 export interface CallConfigState {
   mode: CallConfigMode;
   maxMeshParticipants: number;
+  /**
+   * The relay the space's rooms are on, a `ws://` or `wss://` URL. Absent, a new room is on the
+   * relay of whoever opens it.
+   */
+  service?: string;
+}
+
+/** The relay choice in the space's settings: nobody's in particular, this executor's, or a URL. */
+export type CallRelayChoice = 'first' | 'mine' | 'other';
+
+/** What the relay field says for an address that is not a `ws://` or `wss://` URL. */
+export const RELAY_URL_INVALID = 'Enter an address that starts with wss:// or ws://';
+
+/** Whether `value` is an address a call policy can name as its relay. */
+export function isRelayUrl(value: string): boolean {
+  try {
+    const url = new URL(value);
+    return (url.protocol === 'ws:' || url.protocol === 'wss:') && !!url.hostname;
+  } catch {
+    return false;
+  }
 }
 
 const MESH_POLICY: CallConfigState = { mode: 'mesh', maxMeshParticipants: 6 };
@@ -232,6 +301,7 @@ export function callPolicy(raw: unknown): CallConfigState {
   return {
     mode: config.mode ?? MESH_POLICY.mode,
     maxMeshParticipants: config.maxMeshParticipants ?? MESH_POLICY.maxMeshParticipants,
+    ...(config.service ? { service: config.service } : {}),
   };
 }
 
@@ -413,6 +483,17 @@ export function createCallStore(deps: ModuleStoreDeps) {
   const [problem, setProblem] = signal<string | null>(null);
   /** Whether this call runs through the SFU relay or the peer-to-peer mesh. */
   const [topology, setTopology] = signal<CallTopology>('mesh');
+  /**
+   * This agent's session cannot reach the service that holds the call's room, so it could not join.
+   * The call settings say so beside the switch to mesh, which is the way back into the call.
+   * Cleared when a session joins.
+   */
+  const [roomRefused, setRoomRefused] = signal(false);
+  /**
+   * The SFU room this agent's session is in, as it reported it. A switch that fails goes back to it.
+   * `null` on a mesh, and on the SFU before the session reports a room.
+   */
+  let sessionRoom: CallRoom | null = null;
   /** Whether this call uses a Session backend (as opposed to pure-mesh fallback). */
   const [hasSessionBackend, setHasSessionBackend] = signal(false);
   /** The SFU quality layer this agent prefers. Only meaningful when `topology() === 'sfu'`. */
@@ -433,6 +514,11 @@ export function createCallStore(deps: ModuleStoreDeps) {
   const [callConfigSupported, setCallConfigSupported] = signal(false);
   /** Whether a config save operation runs right now. */
   const [callConfigSaving, setCallConfigSaving] = signal(false);
+  /** The public URL of the relay this agent's executor uses. `null` when others cannot reach it. */
+  const [executorService, setExecutorService] = signal<string | null>(null);
+  /** "Another host" is chosen and its address is not stored yet. */
+  const [enteringRelayUrl, setEnteringRelayUrl] = signal(false);
+  const [callRelayError, setCallRelayError] = signal<string | null>(null);
 
   /**
    * Store a call config, saying so when the executor refuses it.
@@ -454,6 +540,33 @@ export function createCallStore(deps: ModuleStoreDeps) {
     } finally {
       setCallConfigSaving(false);
     }
+  }
+
+  function callRelay(): CallRelayChoice {
+    const { service } = callConfig();
+    if (enteringRelayUrl()) return 'other';
+    if (!service) return 'first';
+    return service === executorService() ? 'mine' : 'other';
+  }
+
+  /** Choosing "Another host" only shows its address field: the address is what gets stored. */
+  async function chooseCallRelay(choice: CallRelayChoice): Promise<void> {
+    setCallRelayError(null);
+    setEnteringRelayUrl(choice === 'other');
+    if (choice === 'other') return;
+    const { service: _replaced, ...policy } = callConfig();
+    const service = choice === 'mine' ? executorService() : null;
+    await writeCallConfig({ ...policy, ...(service ? { service } : {}) });
+  }
+
+  async function setCallRelayUrl(value: string): Promise<void> {
+    const service = value.trim();
+    const valid = isRelayUrl(service);
+    setCallRelayError(service && !valid ? RELAY_URL_INVALID : null);
+    if (!valid) return;
+    await writeCallConfig({ ...callConfig(), service });
+    // A refused write leaves the field open, on what was typed.
+    if (callConfig().service === service) setEnteringRelayUrl(false);
   }
 
   /**
@@ -659,7 +772,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * each device sends its own picture. Keyed by agent, the second device's stream overwrote the
    * first's and one of them was never shown. On the mesh the participant id is the DID, so there it
    * is still one entry per agent. `hasAudio`/`hasVideo` are what the session reports, and are read
-   * only for this agent's own other devices, which publish no presence of their own.
+   * only for this agent's own other devices, which have no presence entry of their own.
    */
   let remoteSessions = new Map<string, RemoteSession>();
   let peerStates = new Map<string, RTCPeerConnectionState>();
@@ -942,7 +1055,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
 
     /*
       This agent's own other devices, which the roster above can never list: presence holds one
-      entry per agent, and for this agent that entry is this tab. What they send is read off the
+      entry per agent, and the one for this agent is drawn as this tab. What they send is read off the
       session instead.
     */
     if (me) {
@@ -1123,17 +1236,45 @@ export function createCallStore(deps: ModuleStoreDeps) {
   /** A switch is tearing the session down and building the next one. */
   const [switchingTopology, setSwitchingTopology] = signal(false);
 
-  /** The newest topology another participant of call `id` publishes; only hand-made switches when `switchesOnly`. */
-  function newestCallTopology(id: string, switchesOnly = false): CallTopologyChoice | null {
+  /**
+   * The highest-ranked topology (see `outranks`) another session in call `id` publishes: another
+   * participant's, or this agent's own on another device or tab. Never this session's own.
+   *
+   * An agent's other clients are folded into its one presence entry, where this session's activity
+   * for the call covers theirs, so theirs are read from `siblingActivities`. They are how a second
+   * device of one agent learns the call's room when nobody else is in the call.
+   *
+   * A switch to the SFU without a room is left out: the switcher's session has not reported its
+   * room yet, and a session that joined without it would open a room of its own and split the call.
+   */
+  function newestCallTopology(id: string): CallTopologyChoice | null {
     const me = selfId?.() ?? null;
     let newest: CallTopologyChoice | null = null;
-    for (const { peer, activity } of liveCallActivities()) {
-      if (activity.id !== id || peer.agentId === me) continue;
+    const published = liveCallActivities()
+      .filter(({ peer }) => peer.agentId !== me)
+      .map(({ activity }): Activity => activity);
+    const mine = presence?.peers().find((peer) => peer.agentId === me);
+    for (const activity of [...published, ...(mine?.siblingActivities ?? [])]) {
+      if (activity.type !== 'call' || (activity as { id?: unknown }).id !== id) continue;
       const choice = parseTopologyChoice((activity as { topology?: unknown }).topology);
-      if (!choice || (switchesOnly && !choice.by)) continue;
-      if (!newest || choice.at > newest.at) newest = choice;
+      if (!choice || (choice.mode === 'sfu' && choice.by && !choice.sfu)) continue;
+      if (!newest || outranks(choice, newest)) newest = choice;
     }
     return newest;
+  }
+
+  /**
+   * Whether this agent follows `next`, a choice another participant published, from `mine`: when it
+   * outranks `mine` (see `outranks`) and is either a switch somebody made by hand (`by`) or another
+   * SFU room.
+   *
+   * Another room without `by` is how two members who joined at the same moment, each into a room of
+   * its own, end up in one. A choice nobody made is stamped when the session joins, which can be
+   * after a switch published while it joined; that is why a switch outranks it however new it is.
+   */
+  function followsChoice(next: CallTopologyChoice, mine: CallTopologyChoice | null): boolean {
+    if (mine && !outranks(next, mine)) return false;
+    return !!next.by || (mine?.mode === 'sfu' && !!next.sfu && !sameCallRoom(next.sfu, mine.sfu));
   }
 
   /**
@@ -1191,14 +1332,19 @@ export function createCallStore(deps: ModuleStoreDeps) {
       recovering.set(peerId, attempt as { rung: RecoveryRung; attempts: number });
       rebuildTiles();
     });
-    on('topology-changed', (topo) => {
+    on('topology-changed', (topo, rawRoom) => {
       if (topo !== 'mesh' && topo !== 'sfu') return;
       setTopology(topo);
-      // The first to run a call says what it runs on; a joiner adopted it already.
-      if (!callTopology()) {
-        setCallTopology({ mode: topo, at: Date.now() });
-        publishActivity();
-      }
+      const room = topo === 'sfu' ? parseCallRoom(rawRoom) : null;
+      sessionRoom = room;
+      const pin = callTopology();
+      /*
+        The first to run a call says what it runs on, and in which room; a joiner adopted that
+        already. A switch to the SFU gets its room here, from the switcher's own session.
+      */
+      if (pin && !(room && pin.mode === 'sfu' && !pin.sfu)) return;
+      setCallTopology({ at: Date.now(), ...pin, mode: topo, ...(room ? { sfu: room } : {}) });
+      publishActivity();
     });
     /*
       The session ended the call itself, and says why in `reason`. The session is already stopped —
@@ -1211,12 +1357,21 @@ export function createCallStore(deps: ModuleStoreDeps) {
       - `gave-up`: the backend's rebuilds ran out.
       - `refused`: the call server said this session is another agent's.
 
+      `sfu-lost` is not an end of the call: on a resume, the service that holds the room could not
+      be reached. This agent joins the call's room again on the same devices, and a service still
+      out of reach shows as a refused room.
+
       `teardown` also takes this tab's call activity out of presence. That is this tab's own record,
       not the agent's: the other tab holds its own, and the tab coordinator hands publishing to it
       when this tab stops holding a call (see `setPinned` in the app shell's `tabCoordinator`).
     */
     on('ended', (event) => {
       const reason = (event as { reason?: unknown } | null)?.reason;
+      if (reason === 'sfu-lost') {
+        const pin = callTopology();
+        void reconnectSession(pin?.mode ?? 'sfu', pin?.sfu);
+        return;
+      }
       teardown();
       setProblem(
         reason === 'replaced'
@@ -1244,17 +1399,35 @@ export function createCallStore(deps: ModuleStoreDeps) {
   }
 
   /**
-   * What a session for this call is built with: the topology when one is decided, and the space the
-   * call is in.
+   * What a session for this call is built with: the topology when one is decided, the SFU room when
+   * the call has one, and the space the call is in.
    *
    * The space travels because the host's factory otherwise reads whichever space is on screen. That
    * is the call's own at the moment of joining, but a switch is followed wherever the agent is —
    * and somebody who had moved to another space reconnected into a session in that one, a call with
    * nobody in it.
+   *
+   * The room travels so that every member's session attaches to the room the call runs in, also
+   * when another executor holds it. Without a room, a session on the SFU opens a new one.
    */
-  function sessionOptions(mode?: CallTopology) {
+  function sessionOptions(mode?: CallTopology, room?: CallRoom | null) {
     const uri = anchor?.datasetUri;
-    return { ...(mode ? { topology: mode } : {}), ...(uri ? { datasetUri: uri } : {}) };
+    return {
+      ...(mode ? { topology: mode } : {}),
+      ...(room ? { sfu: room } : {}),
+      ...(uri ? { datasetUri: uri } : {}),
+    };
+  }
+
+  /**
+   * Show that `err` refused the call's SFU room, when it did, and answer whether it did. The call
+   * settings open, because the switch to mesh there is how this agent gets into the call.
+   */
+  function showRoomRefusal(err: unknown): boolean {
+    if (!calls?.roomRefusal(err)) return false;
+    setRoomRefused(true);
+    setSettingsOpen(true);
+    return true;
   }
 
   /** The words for a topology in a sentence about reconnecting: "…the call as a mesh". */
@@ -1303,8 +1476,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * been let go). Rejects when it could not be built or joined — with nothing left behind: a
    * session that failed to join is destroyed rather than kept as a `backend` that sends nothing.
    */
-  async function connectSession(id: string, media: MediaController, mode: CallTopology): Promise<boolean> {
-    const next = await calls!.session(id, sessionOptions(mode));
+  async function connectSession(
+    id: string,
+    media: MediaController,
+    mode: CallTopology,
+    room?: CallRoom | null,
+  ): Promise<boolean> {
+    const next = await calls!.session(id, sessionOptions(mode, room));
     // Left, or switched again, while the session was being built.
     if (callId() !== id || controller !== media || backend) {
       next.destroy().catch((err) => console.error('call: backend destroy', err));
@@ -1321,6 +1499,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
       throw err;
     }
     if (backend !== next) return false;
+    setRoomRefused(false);
     setBackendJoined(true);
     sendLate();
     if (qualityIsManual) await next.setQualityPreference(qualityPreference());
@@ -1349,36 +1528,50 @@ export function createCallStore(deps: ModuleStoreDeps) {
    *
    * ## When the new session cannot be had
    *
-   * It goes back to the topology it was on, and says so. Stopping at the message would leave the
+   * It goes back to the topology it was on, and to the SFU room when the move was to another one,
+   * and says so. Stopping at the message would leave the
    * person in a call with no media and no way out short of leaving. The call's published topology is left as the switch
    * made it, since that is what everyone else is on; asking again is how this agent joins them.
+   *
+   * `room` is the SFU room to join. Absent on the SFU, the new session opens a room. When the
+   * backend refuses the room, the call settings say so (see `showRoomRefusal`).
    */
-  async function reconnectSession(mode: CallTopology) {
+  async function reconnectSession(mode: CallTopology, room?: CallRoom | null) {
     const id = callId();
     const old = backend;
     const media = controller;
     if (!id || !media || !calls?.available()) return;
     const previous = topology();
+    const previousRoom = sessionRoom;
     setSwitchingTopology(true);
     detachSession();
     if (old) await old.destroy().catch((err) => console.error('call: backend destroy', err));
     try {
-      if (await connectSession(id, media, mode)) {
+      if (await connectSession(id, media, mode, room)) {
         if (switchProblem && problem() === switchProblem) setProblem(null);
         switchProblem = null;
       }
     } catch (err) {
       console.error('call: switching topology failed', err);
       if (callId() !== id || controller !== media) return;
+      showRoomRefusal(err);
       let message = `Could not reconnect the call ${topologyWords(mode)}. Try switching again, or leave and rejoin.`;
-      if (previous !== mode) {
+      // A move to another room on the SFU goes back too. A rejoin of the room that was lost does not.
+      const movedRoom = !!room && !!previousRoom && !sameCallRoom(room, previousRoom);
+      if (previous !== mode || movedRoom) {
         try {
-          if (await connectSession(id, media, previous)) {
-            message = `Could not reconnect the call ${topologyWords(mode)}, so you are still connected ${topologyWords(previous)}. Try switching again.`;
+          if (await connectSession(id, media, previous, previousRoom)) {
+            message =
+              previous === mode
+                ? 'Could not move you to the others, so you are still connected as before. Leave and rejoin to reach them.'
+                : `Could not reconnect the call ${topologyWords(mode)}, so you are still connected ${topologyWords(previous)}. Try switching again.`;
           }
         } catch (fallbackErr) {
           console.error('call: going back to the previous topology failed', fallbackErr);
-          message = `Could not reconnect the call ${topologyWords(mode)}, or go back ${topologyWords(previous)}. Try switching again, or leave and rejoin.`;
+          message =
+            previous === mode
+              ? 'Could not reconnect the call. Leave and rejoin.'
+              : `Could not reconnect the call ${topologyWords(mode)}, or go back ${topologyWords(previous)}. Try switching again, or leave and rejoin.`;
         }
       }
       switchProblem = message;
@@ -1420,13 +1613,16 @@ export function createCallStore(deps: ModuleStoreDeps) {
   effect?.(() => {
     const id = callId();
     const joined = backendJoined();
+    const refused = roomRefused();
     const switching = switchingTopology();
-    const next = id ? newestCallTopology(id, true) : null;
+    const next = id ? newestCallTopology(id) : null;
     const mine = callTopology();
-    if (!id || !joined || switching || !next || (mine?.by && next.at <= mine.at)) return;
+    if (!id || !(joined || refused) || switching || !next || !followsChoice(next, mine)) return;
     setCallTopology(next);
     publishActivity();
-    if (next.mode !== topology()) void reconnectSession(next.mode);
+    // Another room is a reconnect too, and so is any choice while this agent has no session.
+    const moves = refused || next.mode !== topology() || (!!next.sfu && !sameCallRoom(next.sfu, sessionRoom));
+    if (moves) void reconnectSession(next.mode, next.sfu);
   });
 
   function teardown() {
@@ -1455,6 +1651,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
     if (id) presence?.clearActivity('call', id);
     setCallId(null);
     setTopology('mesh');
+    sessionRoom = null;
+    setRoomRefused(false);
     setCallTopology(null);
     setSwitchingTopology(false);
     joiningSession = false;
@@ -1822,12 +2020,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
     // one, the call runs on this module's own mesh below.
     if (calls?.available()) {
       // A call already running keeps its topology: a joiner adopts it rather than the space's
-      // setting, which may have changed since, so the call cannot split.
+      // setting, which may have changed since, so the call cannot split. On the SFU it also joins
+      // the call's room, which can be on another executor's service.
       const adopted = newestCallTopology(id);
       setCallTopology(adopted);
       joiningSession = true;
       try {
-        const created = await calls.session(id, sessionOptions(adopted?.mode));
+        const created = await calls.session(id, sessionOptions(adopted?.mode, adopted?.sfu));
         // Left while the session was being built: `teardown` has run and will not see this one.
         if (controller !== started) {
           created.destroy().catch((err) => console.error('call: backend destroy', err));
@@ -1863,6 +2062,19 @@ export function createCallStore(deps: ModuleStoreDeps) {
         await acquire();
         if (controller !== started) return;
         sendLate = await joinSession(session, started);
+      } catch (err) {
+        if (controller !== started || backend !== session) return;
+        /*
+          The session could not join. The call stays open on this agent's devices, without a
+          session, so that the switch in the call settings can take this agent into the call.
+          A refused room says so beside that switch; any other error says it here.
+        */
+        console.error('call: joining the session failed', err);
+        detachSession();
+        session.destroy().catch((e) => console.error('call: backend destroy', e));
+        if (showRoomRefusal(err)) setTopology('sfu');
+        else setProblem('Could not connect to the call server.');
+        return;
       } finally {
         if (controller === started) joiningSession = false;
       }
@@ -2008,12 +2220,17 @@ export function createCallStore(deps: ModuleStoreDeps) {
     const ds = dataset?.();
     const uri = datasetUri?.();
 
+    // The relay field belongs to the space it was typed in.
+    setEnteringRelayUrl(false);
+    setCallRelayError(null);
+
     // Probe synchronously — avoids a wasted async round trip on personal spaces.
     const supported = !!ds && !!uri && !!calls?.configurable();
     setCallConfigSupported(supported);
 
     if (!supported) {
       setCallConfig(MESH_POLICY);
+      setExecutorService(null);
       return;
     }
 
@@ -2022,8 +2239,14 @@ export function createCallStore(deps: ModuleStoreDeps) {
     // are overwritten next time this effect fires.
     void calls
       ?.config()
-      .then((raw) => setCallConfig(callPolicy(raw)))
-      .catch(() => setCallConfig(MESH_POLICY));
+      .then((raw) => {
+        setCallConfig(callPolicy(raw));
+        setExecutorService((raw as { executorService?: string } | null)?.executorService ?? null);
+      })
+      .catch(() => {
+        setCallConfig(MESH_POLICY);
+        setExecutorService(null);
+      });
   });
 
   /*
@@ -2298,6 +2521,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
     topologySwitchedBy: state(
       () => callTopology()?.by ?? null,
       'The DID of whoever switched this call to its topology by hand, or null if it runs on the one it started with.',
+    ),
+    roomRefusal: state(
+      () => (roomRefused() ? ROOM_UNREACHABLE : null),
+      "Why this agent could not join the call's SFU relay, as a sentence to show beside the switch to mesh, or null.",
     ),
     switchTopology: action(
       (mode: CallTopology) => switchTopology(mode),
@@ -2989,7 +3216,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
 
     callConfig: state(
       callConfig,
-      "This space's call policy — { mode, maxMeshParticipants } — as its creator stored it in the neighbourhood.",
+      "This space's call policy — { mode, maxMeshParticipants, service? } — as its creator stored it in the neighbourhood.",
     ),
     callConfigSupported: state(
       callConfigSupported,
@@ -3011,6 +3238,29 @@ export function createCallStore(deps: ModuleStoreDeps) {
     setNewCallsUseSfu: action(
       (on: boolean) => writeCallConfig({ ...callConfig(), mode: on ? 'designated' : 'mesh' }),
       "Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.",
+    ),
+
+    callRelay: state(
+      callRelay,
+      "What the relay picker shows: 'first' (that of whoever opens the room), 'mine' (this executor's) or 'other' (an address). Choosing 'other' saves nothing until an address is entered: the saved address is callConfig.service.",
+    ),
+    callRelayOptions: state(
+      () => [
+        { label: 'First to join', value: 'first' },
+        ...(executorService() ? [{ label: 'My relay', value: 'mine' }] : []),
+        { label: 'Another host', value: 'other' },
+      ],
+      "The relay choices as picker options. This executor's relay is offered only when others can reach it.",
+    ),
+    callRelayUrl: state(() => callConfig().service ?? '', "The address of the space's relay, or empty."),
+    callRelayError: state(callRelayError, 'Why the typed relay address was not stored, or null.'),
+    chooseCallRelay: action(
+      (choice: CallRelayChoice) => chooseCallRelay(choice),
+      "Choose which relay this space's calls use.",
+    ),
+    setCallRelayUrl: action(
+      (url: string) => setCallRelayUrl(url),
+      "Store another host's address as this space's relay.",
     ),
 
     connectionInfo: () => ({

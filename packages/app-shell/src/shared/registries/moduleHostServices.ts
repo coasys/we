@@ -578,6 +578,7 @@ export function createModuleStoreDeps(
         if (!call) return Promise.reject(new Error('call: this host cannot run a call'));
         return call.session(callId, request);
       },
+      roomRefusal: (error) => services.call?.roomRefusal(error) ?? null,
       // A call's policy is read when a call starts, or a settings page opens — never for the first
       // screen, so at cold boot it waits until that screen is up. See `shared/firstScreen.ts`.
       config: async () => {

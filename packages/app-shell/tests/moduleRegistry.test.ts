@@ -235,12 +235,14 @@ describe('moduleRegistry — registration', () => {
     const call = deps!.kernels.call!;
     expect(call.available()).toBe(false);
     expect(call.configurable()).toBe(false);
+    expect(call.roomRefusal(new Error('refused'))).toBeNull();
 
     const session = vi.fn(async () => ({}) as never);
     const unbind = provideModuleHostServices({
       call: {
         available: () => true,
         session,
+        roomRefusal: () => 'sfu-unreachable',
         config: async () => ({}),
         setConfig: async () => true,
         configurable: () => true,
@@ -248,6 +250,7 @@ describe('moduleRegistry — registration', () => {
     });
     try {
       expect(call.available()).toBe(true);
+      expect(call.roomRefusal(new Error('refused'))).toBe('sfu-unreachable');
       await call.session('room');
       expect(session).toHaveBeenCalledWith('room', undefined);
       expect(call.configurable()).toBe(true);

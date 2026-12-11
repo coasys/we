@@ -120,8 +120,11 @@ function mergeReports(reports: Peer[]): Peer {
   for (const report of reports) if (report.updatedAt > freshest.updatedAt) freshest = report;
 
   const activities = new Map<string, { activity: Activity; at: number }>();
+  // Each space's source is a client of its own, so no sibling is heard by two of them.
+  const siblings: Activity[] = [];
   for (const report of reports) {
     if (report.liveness === 'offline') continue;
+    siblings.push(...(report.siblingActivities ?? []));
     for (const activity of report.activities ?? []) {
       const key = activityKey(activity);
       const held = activities.get(key);
@@ -130,7 +133,11 @@ function mergeReports(reports: Peer[]): Peer {
   }
 
   if (!activities.size) return freshest;
-  return { ...freshest, activities: [...activities.values()].map(({ activity }) => activity) };
+  return {
+    ...freshest,
+    activities: [...activities.values()].map(({ activity }) => activity),
+    ...(siblings.length ? { siblingActivities: siblings } : {}),
+  };
 }
 
 /**

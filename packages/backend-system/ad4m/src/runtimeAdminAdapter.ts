@@ -116,7 +116,11 @@ export const EXECUTOR_CONFIG_KINDS: Readonly<Record<string, ExecutorConfigEntry[
   run_dapp_server: 'boolean',
   sfu_bind_addr: 'text',
   sfu_ice_servers: 'object',
+  sfu_process: 'boolean',
   sfu_public_addr: 'text',
+  sfu_service_listen: 'text',
+  sfu_service_public_url: 'text',
+  sfu_service_url: 'text',
   sfu_stun_server: 'text',
   sfu_udp_port: 'number',
 };
