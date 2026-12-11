@@ -1745,8 +1745,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         name: 'assistant',
-        changes: ['shell.assistantOpen'],
-        description: 'The space’s assistant was opened or closed.',
+        changes: ['shell.assistantOpen', 'shell.assistantNotice', 'shell.assistantNotices'],
+        description:
+          'The assistant was opened or closed, or one of its conversations came to have, or stopped having, something the person has not seen.',
       },
       {
         name: 'modules',

@@ -403,7 +403,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `spaces` | `shell.spaces` | A space was made, joined, left or put in another place in the person’s order, what a space says of itself was read or changed, or whether the person administers it was read. |
 | `view` | `shell.activeView` | A view above everything was opened or closed. |
 | `spaceSettings` | `shell.spaceSettingsOpen` | The panel of the space’s settings was opened or closed. |
-| `assistant` | `shell.assistantOpen` | The space’s assistant was opened or closed. |
+| `assistant` | `shell.assistantOpen`, `shell.assistantNotice`, `shell.assistantNotices` | The assistant was opened or closed, or one of its conversations came to have, or stopped having, something the person has not seen. |
 | `modules` | `shell.moduleLaunchers` | A module became available or stopped being, a panel opened or closed, or a module changed what a launcher says; or a different space is on screen. |
 
 ---

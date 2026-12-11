@@ -328,6 +328,8 @@ export interface AssistantStoreDeps {
   goToSpace?: (id: string) => void;
   /** This device's storage: which conversation each place last showed, and what is unread. */
   storage?: PlatformStorage;
+  /** The time, for when a conversation was made. Absent: 0, which only orders it; a new one is put first anyway. */
+  now?: () => number;
   /** The person, by id: who the assistant acts as. */
   me: () => string | undefined;
   /** The node's model, by its `converse`. Absent where the backend has none that converses. */
@@ -1162,7 +1164,7 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
       const dataset = untrack(() => datasetOfPlace(at));
       if (!dataset) throw new Error('There is nowhere to keep a conversation yet.');
       const id = await createConversation(dataset, input.title || untrack(openingQuestion));
-      const chat = { id, label: '', createdAt: Date.now() };
+      const chat = { id, label: '', createdAt: deps.now?.() ?? 0 };
       placeOf.set(id, at);
       made.set(id, chat);
       setListedFor(at, [chat, ...(untrack(listed)[at] ?? [])]);

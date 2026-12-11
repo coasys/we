@@ -481,6 +481,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       if (row) void spaceStore.navigateToSpace(row.spaceId);
     },
     storage: platform.storage,
+    now: () => platform.now(),
     me: () => sessionStore.me()?.did,
     converse: () => {
       const model = sessionStore.backendPorts()?.languageModel;

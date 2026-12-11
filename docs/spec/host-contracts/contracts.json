@@ -2289,9 +2289,11 @@
         {
           "name": "assistant",
           "changes": [
-            "shell.assistantOpen"
+            "shell.assistantOpen",
+            "shell.assistantNotice",
+            "shell.assistantNotices"
           ],
-          "description": "The space’s assistant was opened or closed."
+          "description": "The assistant was opened or closed, or one of its conversations came to have, or stopped having, something the person has not seen."
         },
         {
           "name": "modules",

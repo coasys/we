@@ -1725,7 +1725,7 @@ export const CONTRACT_CASES: ContractCase[] = [
   c({
     id: 'shell.open-assistant',
     contract: 'shell',
-    note: 'Opening the space’s assistant.',
+    note: 'Opening the assistant.',
     world: 'app',
     address: '/space/garden',
     observe: ['shell.assistantOpen'],
@@ -1735,7 +1735,7 @@ export const CONTRACT_CASES: ContractCase[] = [
   c({
     id: 'shell.close-assistant',
     contract: 'shell',
-    note: 'Closing the space’s assistant.',
+    note: 'Closing the assistant.',
     world: 'app',
     address: '/space/garden',
     setup: [{ action: 'shell.openAssistant', args: [] }],
@@ -1746,11 +1746,21 @@ export const CONTRACT_CASES: ContractCase[] = [
   c({
     id: 'shell.toggle-assistant',
     contract: 'shell',
-    note: 'The rail’s assistant button: open when closed.',
+    note: 'The way into the assistant: open when closed.',
     world: 'app',
     address: '/space/garden',
     observe: ['shell.assistantOpen'],
     action: 'shell.toggleAssistant',
+    args: [],
+  }),
+  c({
+    id: 'shell.assistant-nothing-unseen',
+    contract: 'shell',
+    note: 'With no conversation holding anything unseen, there is no mark for the way in or for any place.',
+    world: 'app',
+    address: '/space/garden',
+    observe: ['shell.assistantNotice', 'shell.assistantNotices'],
+    action: 'shell.openAssistant',
     args: [],
   }),
   c({
