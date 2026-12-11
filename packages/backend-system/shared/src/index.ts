@@ -218,6 +218,7 @@ export type {
   AuthorizedApp,
   ConsentRequest,
   ExecutorConfig,
+  ExecutorLogFilter,
   ExecutorConfigEntry,
   ExecutorConfigWrite,
   ExecutorRestartRefused,

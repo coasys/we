@@ -173,6 +173,16 @@ describe.skipIf(process.platform === 'win32')('an external executor with a blank
     if (existsSync(state.root)) rmSync(state.root, { recursive: true, force: true });
   });
 
+  it('refuses real file-action handlers and capability for an external executor', async () => {
+    const event = {
+      sender: state.windows[0].webContents,
+      senderFrame: { ...state.windows[0].webContents.mainFrame, url: 'http://localhost:5173/' },
+    };
+    expect(state.ipc['executor-can-manage-logs'](event)).toBe(false);
+    await expect(state.ipc['executor-open-log-folder'](event, '/arbitrary')).rejects.toThrow('No managed executor');
+    await expect(state.ipc['executor-export-logs'](event, '/arbitrary')).rejects.toThrow('No managed executor');
+  });
+
   it('opens the window with identity off, as a missing sidecar does', () => {
     expect(rejections.map(String)).toEqual([]);
     expect(state.windows).toHaveLength(1);

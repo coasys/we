@@ -179,6 +179,10 @@ export interface ExecutorHost {
    * machine — which is exactly what having this capability means. The backend's own export/import
    * take a path on *its* filesystem, so a browser File, which carries no path, cannot serve them.
    */
+  /** Account-owned local diagnostic files; the host chooses every path. */
+  canManageLogs?(): Promise<boolean>;
+  openLogFolder?(): Promise<void>;
+  exportLogs?(): Promise<string | null>;
   chooseFile?(options: { save: boolean; defaultName?: string }): Promise<string | null>;
 }
 

@@ -322,13 +322,14 @@ Embedded apps receive AD4M credentials via postMessage. See [`embedding-external
 
 ### Executor Logs
 
-Every executor run is logged to `ad4m.log` in the active account's data directory — `~/.ad4m/ad4m.log`
+Every managed executor run records host/startup output in `ad4m.log` in the launch account's data directory — `~/.ad4m/ad4m.log`
 for the default account, `~/.ad4m/we-accounts/<slug>/ad4m.log` for one WE created. The path is
 printed at startup (`[main] Executor log: …`).
 
 - The last five runs are kept: `ad4m.log` is the current one, `ad4m.1.log` the one before, down to `ad4m.4.log`.
 - Lines marked `HOST` come from `electron/main.js` — the path and binary it chose, the stale files it
-  cleaned up, the exit code — and sit beside the executor's own output.
+  cleaned up, the exit code — and sit beside captured stdout/stderr. With `--log-dir`, Rust logger
+  records go to `logs/executor-0.log`, not this host file; its first line points there.
 - The app's trace lines (`we:trace …`) are copied in as `HOST` lines too. A development build traces
   `interpretation` by default: each auto-processor step and each settled watched pass. A production
   build traces nothing until `localStorage.setItem('we:trace', '<scopes>')` (scopes in
@@ -389,3 +390,61 @@ If the build fails, check:
 - `package.json` extraResources paths are correct
 - AD4M executor binary exists
 - Flux dist folder exists (if bundling Flux)
+
+### Executor log diagnostics
+
+Each run starts `ad4m.log` with `executor log: <dataPath>/logs/executor-0.log`.
+The host file records startup/custody and captured stdout/stderr; Rust's `--log-dir` writes the
+actual executor log in `logs/executor-0.log`, keeping rotated runs 1–4. Runtime's log viewer reads
+that Rust log, not `ad4m.log`.
+
+Startup settings can show/hide the live log: 200, 1000 or 2000 lines, text/level filtering and a
+follow-tail control. Scrolling up pauses following without stopping collection. Polling is every
+two seconds only while the panel is mounted in a visible window; closing it, hiding the app or
+leaving settings stops polling. Count changes, polling and panel remounts share one store-owned
+single-flight scheduler, retaining only the newest queued count. Late hidden-session results and
+errors are discarded; diagnostic errors cannot erase foreground settings failures. Filters are
+local, not backend queries: severity comes only from actual Rust record headers, with continuation
+lines kept together and a mid-record tail classified as unknown.
+
+**Open log folder** and **Export logs ZIP** are available here and on the Electron tray menu.
+The main process owns both paths: the account path bound to the managed executor launch supplies regular
+`logs/*.log` and `ad4m*.log` files, and a native Save dialog supplies the destination.
+Symlink files/directories are not traversed; a file removed by normal rotation is skipped. Export
+streams stop at each discovered file size, and a failed archive is closed before its temp file is
+removed. Nonempty FileHandle-backed source streams exclusively own their handles and are awaited
+to closure before failure cleanup, preserving the original export error. A pending account selection does not redirect diagnostics until a managed launch adopts
+that account. External-executor mode advertises no file capability and main-process handlers refuse it. No renderer-supplied path is accepted; IPC remains
+restricted to the main app window's top frame. Export cancellation writes nothing. Logs may hold
+private data: inspect an archive before sharing it. Tauri/web omit these Electron-only controls;
+a remote runtime never opens the local executor's logs.
+
+Startup log presets write `log_config` through the existing runtime config port (or the Tauri
+settings adapter). **Default** removes overrides; **Network debug** sets kitsune2 and holochain_p2p
+to debug, iroh to info. These persistent presets require an executor restart, not an app UI reload;
+a remotely served executor must be restarted on its host if runtime restart refuses. An inherited
+RUST_LOG environment filter takes precedence over log_config, so restarting alone does not override
+that launch environment; remove/change RUST_LOG on the executor host or use the live override.
+
+**Debug everything for 30 minutes** is a separate, immediate operator runtime override, not a
+persistent config write. It calls `runtime.setLogFilter('debug', 1800)` through the backend port;
+no restart is needed. The runtime automatically restores its startup filter after that TTL. Debug and Revert mutations
+are serialized in intent order per backend, so a quick Revert cannot be overtaken by an earlier Debug.
+**Revert live filter now** sends an empty filter, restoring the startup filter immediately.
+The status reports the startup filter, override and UTC reversion deadline from `runtime.logFilter`.
+Status reads are single-flight per backend and never hold up startup-settings discovery or tail
+refreshes. Errors are isolated and shown beside these controls even while the viewer is closed;
+a missing-method error explains that the executor does not support live filter RPCs. Failed Debug/Revert
+actions remain visible through successful background status reads until a new Debug/Revert intent
+or a successful mutation; status success clears only a read failure. It refreshes
+on settings load, every successful visible log poll, after override/revert and on
+**Refresh filter status**; a closed viewer does not poll. It is the last reported status, not a
+countdown. Saved startup presets and the running startup filter can differ until the next restart.
+The global debug level does not bypass backend privacy guards: rmcp remains warn to protect MCP
+session IDs, and a configured startup message regex remains in force. Debug logs can still contain
+private data: enable them only for the diagnostic period you need.
+
+Support was checked against WE's pinned `@coasys/ad4m` 0.13.1-staging.28, executor commit
+`7f1531c6fe5a926aec7a7ef2ae51df96c2b7b9ce`: SDK `RuntimeClient.setLogFilter`/`logFilter`,
+operator-only RPC registration and Rust `log_filter` bare-level parsing. The protocol default TTL
+is 1800 seconds, maximum 14400; this UI deliberately uses the bounded 1800-second option.

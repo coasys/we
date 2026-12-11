@@ -43,6 +43,8 @@ import {
 import { LOG_WORDS, startFailureWords, stoppedWords } from './executorWords.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './identityWindow.js';
 import { executorSpawnEnv, handleFromWindow, isFromWindow } from './ipcSender.js';
+import { runLogFileAction } from './logFileActions.js';
+import { createLogFiles } from './logFiles.js';
 import {
   allowMediaPermission,
   isExternallyOpenable,
@@ -85,6 +87,8 @@ let switchingAccount = false;
 const executorBackoff = crashBackoff();
 /** The current run's log in the account's data directory (see `executorLog.js`), or null. */
 let executorLog = null;
+// Bound to the managed launch, not an account merely selected for the next launch.
+let executorDiagnosticsPath = null;
 
 /*
   The executor as the window sees it: starting, ready, or failed and why.
@@ -370,6 +374,7 @@ async function startExecutorOnce({ samePort }) {
 
     // Get AD4M data directory
     const ad4mDataPath = resolveAd4mDataPath();
+    executorDiagnosticsPath = ad4mDataPath;
 
     // Start this run's log before anything below touches the data directory, so the cleanup it
     // does is on record. The previous run's file is closed first: rotation renames it, and on
@@ -1162,6 +1167,20 @@ handle('save-file', async (_event, { name, bytes } = {}) => {
   return true;
 });
 
+const logFiles = createLogFiles({
+  dataPath: () => {
+    if (process.env.WE_EXTERNAL_AD4M_PORT || !executorDiagnosticsPath)
+      throw new Error('No managed executor log folder is available.');
+    return executorDiagnosticsPath;
+  },
+  shell,
+  dialog,
+  parent: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined),
+});
+handle('executor-can-manage-logs', () => !process.env.WE_EXTERNAL_AD4M_PORT && !!executorDiagnosticsPath);
+handle('executor-open-log-folder', () => logFiles.openFolder());
+handle('executor-export-logs', () => logFiles.exportLogs());
+
 handle('executor-choose-file', async (_event, { save, defaultName } = {}) => {
   const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
   const options = { defaultPath: defaultName, filters: [{ name: 'JSON', extensions: ['json'] }] };
@@ -1395,6 +1414,16 @@ function installApplicationMenu() {
       role: 'help',
       submenu: [
         {
+          label: 'Open log folder',
+          enabled: !process.env.WE_EXTERNAL_AD4M_PORT,
+          click: () => void runLogFileAction(() => logFiles.openFolder(), dialog),
+        },
+        {
+          label: 'Export logs ZIP…',
+          enabled: !process.env.WE_EXTERNAL_AD4M_PORT,
+          click: () => void runLogFileAction(() => logFiles.exportLogs(), dialog),
+        },
+        {
           label: 'Restart in Safe Mode',
           click: () => {
             const url = new URL(appUrl());
@@ -1506,6 +1535,8 @@ function trayOptions() {
           restart: () => void restartExecutorAndReload(),
           stop: () => void stopExecutorByHand(),
           settings: openExecutorSettings,
+          openLogs: () => void runLogFileAction(() => logFiles.openFolder(), dialog),
+          exportLogs: () => void runLogFileAction(() => logFiles.exportLogs(), dialog),
         },
   };
 }

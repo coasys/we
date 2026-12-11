@@ -722,35 +722,141 @@ export const executorSettings: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: '300', ay: 'center', wrap: true },
           children: [
             {
               type: 'we-button',
               props: {
-                text: { $: "local.showExecutorLog ? 'Refresh log' : 'Show log'" },
+                text: { $: "local.showExecutorLog ? 'Hide log' : 'Show log'" },
                 size: 'sm',
                 variant: 'soft',
-                loading: { $: "'loadExecutorLogTail' in runtimeStore.pending" },
-                onClick: [
-                  { $setLocal: 'showExecutorLog', value: true },
-                  { $invoke: 'runtimeStore.loadExecutorLogTail' },
-                ],
+                onClick: { $toggleLocal: 'showExecutorLog' },
+              },
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'runtimeStore.canManageExecutorLogs' },
+                then: {
+                  type: 'Row',
+                  props: { gap: '300' },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Open log folder',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'runtimeStore.openExecutorLogFolder' },
+                      },
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Export logs ZIP',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'runtimeStore.exportExecutorLogs' },
+                      },
+                    },
+                  ],
+                },
               },
             },
           ],
         },
         {
+          type: 'we-select',
+          props: {
+            label: 'Startup log preset (restart required)',
+            placeholder: 'Choose a log preset',
+            options: [
+              { label: 'Default', value: 'default' },
+              { label: 'Network debug', value: 'network' },
+            ],
+            onChange: { $invoke: 'runtimeStore.setLogPreset', args: [{ $: 'event.detail' }] },
+          },
+        },
+        {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [
+            'Default and Network debug are saved for the next executor start. Restart the executor to apply. A live override below does not change these saved settings. An inherited RUST_LOG takes precedence over startup presets.',
+          ],
+        },
+        {
           type: '$if',
           props: {
-            condition: { $: 'local.showExecutorLog && runtimeStore.executorLogTail' },
+            condition: { $: 'runtimeStore.canSetExecutorLogFilter' },
             then: {
-              type: 'CodeEditor',
+              type: 'Column',
+              props: { gap: '200' },
+              children: [
+                {
+                  type: 'Row',
+                  props: { gap: '300', wrap: true },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Debug everything for 30 minutes',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'runtimeStore.setLogPreset', args: ['debug'] },
+                      },
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Revert live filter now',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'runtimeStore.revertExecutorLogFilter' },
+                      },
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Refresh filter status',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'runtimeStore.loadExecutorLogFilter' },
+                      },
+                    },
+                  ],
+                },
+                {
+                  type: 'we-text',
+                  props: { variant: 'footnote', color: 'text-muted' },
+                  children: [
+                    'Live debug takes effect immediately, automatically expires after 30 minutes, and needs no restart. Existing backend privacy filters remain in force. Debug logs can contain private data.',
+                  ],
+                },
+                {
+                  type: 'we-text',
+                  props: { variant: 'footnote', fontFamily: 'mono' },
+                  children: [{ $: 'runtimeStore.executorLogFilterStatus' }],
+                },
+                {
+                  type: 'we-text',
+                  props: { variant: 'footnote', color: 'text-muted' },
+                  children: [{ $: 'runtimeStore.executorLogFilterError' }],
+                },
+              ],
+            },
+          },
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'local.showExecutorLog' },
+            then: {
+              type: 'ExecutorLogViewer',
               props: {
                 code: { $: 'runtimeStore.executorLogTail' },
-                // A record of what happened, not a setting: nothing typed here could be applied.
-                readOnly: true,
-                maxHeight: '50dvh',
-                styles: { width: '100%' },
+                error: { $: 'runtimeStore.executorLogError' },
+                onActive: { $invoke: 'runtimeStore.setExecutorLogVisible', args: [{ $: 'event' }] },
+                onRefresh: { $invoke: 'runtimeStore.loadExecutorLogTail', args: [{ $: 'event' }] },
               },
             },
           },

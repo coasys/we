@@ -153,7 +153,7 @@ commit both together.
 
 - [`packages/AGENTS.md`](../packages/AGENTS.md) — Package Map · The Three Seams · Render Pipeline · Where to look · Package Conventions
 - [`docs/reference/contribution-surfaces.md`](../docs/reference/contribution-surfaces.md) — Contribution Surfaces
-- [`docs/reference/development.md`](../docs/reference/development.md) — Git Workflow — Default Branch & PR Summaries · The executor must match the pin · Building the AD4M Executor Binary · Rebuilding — scope it to what changed
+- [`docs/reference/development.md`](../docs/reference/development.md) — Git Workflow — Default Branch & PR Summaries · Reading desktop executor logs · The executor must match the pin · Building the AD4M Executor Binary · Rebuilding — scope it to what changed
 - [`packages/app-shell/AGENTS.md`](../packages/app-shell/AGENTS.md) — Using the Design System in TypeScript Components · Solid + Lit Web Component Props: `prop:` and `weProps` · Solid + Lit Web Component Event Handling · Shadow DOM + Slots: Third-party Library Root Detection
 - [`packages/backend-system/ad4m/AGENTS.md`](../packages/backend-system/ad4m/AGENTS.md) — Watching the graph from `@we/backend-ad4m` · Reading and registering shapes from `@we/backend-ad4m`
 - [`packages/module-system/call/AGENTS.md`](../packages/module-system/call/AGENTS.md) — Looking at something that needs other people

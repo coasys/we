@@ -32,6 +32,8 @@ import type {
 import type { Accessor, ReactivityPort, Setter } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { buildTemplateBag, CHROME_TIER, SPACE_TIER } from '../src/shared/registries/templateSurface';
+
 let ports: Partial<BackendPorts> | null = null;
 
 /** What the AI step reads of the session, and what it asks of it. */
@@ -529,12 +531,41 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.error()).toBe('mcp_port: invalid (below 1024)');
     });
 
+    it('exposes log viewer lifecycle through the actual chrome bag, not space templates', async () => {
+      const { runtime, host, calls } = configBackend();
+      executorHost = host;
+      ports = { runtime };
+      const store = mount();
+      const bag = buildTemplateBag({ runtimeStore: store }, { grants: CHROME_TIER, gesture: 'enforce' });
+      const chrome = bag.runtimeStore as unknown as typeof store;
+      expect(typeof chrome.setExecutorLogVisible).toBe('function');
+      expect(typeof chrome.loadExecutorLogFilter).toBe('function');
+      expect(typeof chrome.setLogPreset).toBe('function');
+      expect(typeof chrome.openExecutorLogFolder).toBe('function');
+      expect(typeof chrome.exportExecutorLogs).toBe('function');
+      expect(typeof chrome.revertExecutorLogFilter).toBe('function');
+      expect(typeof chrome.canManageExecutorLogs).toBe('function');
+      expect(typeof chrome.canSetExecutorLogFilter).toBe('function');
+      // onActive is ambient, so no user gesture is required to enable and read the viewer.
+      chrome.setExecutorLogVisible(true);
+      await chrome.loadExecutorLogTail();
+      expect(chrome.executorLogTail()).toBe('first\nsecond');
+      expect(calls).toContain('tail:200');
+      chrome.setExecutorLogVisible(false);
+      const before = calls.length;
+      await chrome.loadExecutorLogTail();
+      expect(calls).toHaveLength(before);
+      const space = buildTemplateBag({ runtimeStore: store }, { grants: SPACE_TIER });
+      expect(space.runtimeStore).toEqual({});
+    });
+
     it('reads the log tail', async () => {
       const { runtime, host, calls } = configBackend();
       executorHost = host;
       ports = { runtime };
       const store = mount();
 
+      store.setExecutorLogVisible(true);
       await store.loadExecutorLogTail();
       expect(store.executorLogTail()).toBe('first\nsecond');
       expect(calls).toContain('tail:200');
@@ -619,10 +650,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         ports = { runtime };
         const store = mount();
 
-        // Another call fails in the same turn, so the shared slot ends on its words, not the restart's.
+        // A concurrent diagnostic failure has its own error slot; restart still uses its own answer.
+        store.setExecutorLogVisible(true);
         const restarting = store.restartExecutor();
         await store.loadExecutorLogTail();
         await restarting;
+        expect(store.executorLogError()).toBe('log unreadable');
         expect(store.canRestartExecutor()).toBe(false);
       });
 
