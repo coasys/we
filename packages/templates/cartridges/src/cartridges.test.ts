@@ -53,6 +53,7 @@ import { coasysSpace } from './coasys/space/template.ts';
 import { treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
+import { exampleFileName, examples, toExampleEntry } from './examples/index.ts';
 import { bundleFileName, type Cartridge, cartridgeBundles, coasys, fieldGuide, toolLibrary } from './index.ts';
 
 const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
@@ -1521,6 +1522,15 @@ describe('the cartridges as bundles', () => {
     (id, bundle) => {
       const onDisk = JSON.parse(readFileSync(resolve(bundlesDir, bundleFileName(id)), 'utf-8'));
       expect(onDisk).toEqual(JSON.parse(JSON.stringify(bundle)));
+    },
+  );
+
+  it.each(examples.map((example) => [example.cartridge.id, toExampleEntry(example)] as const))(
+    'the example %s is checked in as the bundle script writes it, and its design reads as a bundle',
+    (id, entry) => {
+      const onDisk = JSON.parse(readFileSync(resolve(bundlesDir, 'examples', exampleFileName(id)), 'utf-8'));
+      expect(onDisk).toEqual(JSON.parse(JSON.stringify(entry)));
+      expect(readBundle(JSON.parse(JSON.stringify(entry.bundle))).problems).toEqual([]);
     },
   );
 
