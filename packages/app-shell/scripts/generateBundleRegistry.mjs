@@ -150,10 +150,12 @@ await writeIfChanged(
 await writeIfChanged(
   seedFile.generatedPath(resolve(registries, 'seedExampleData.generated.ts'), resolve(here, '..')),
   exampleDataOutput,
+  // Not formatted: megabytes of data, and not checked in.
+  false,
 );
 
-async function writeIfChanged(path, text) {
-  const formatted = await format(text, { ...prettierConfig, filepath: path });
+async function writeIfChanged(path, text, pretty = true) {
+  const formatted = pretty ? await format(text, { ...prettierConfig, filepath: path }) : text;
   /*
   Only when it changed. A dev server regenerates this as it starts, and a write is a change to Vite
   whatever it holds: the stores importing it were hot-swapped while the app was still booting, and the

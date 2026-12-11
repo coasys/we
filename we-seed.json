@@ -6,6 +6,7 @@
     "author": "James Weir"
   },
   "bundles": ["coasys"],
+  "examples": ["field-notes", "shared-ground", "hollyhock"],
   "contentSecurity": {
     "images": ["https://coasys.org"],
     "media": ["https://coasys.org"]
