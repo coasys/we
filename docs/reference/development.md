@@ -91,8 +91,9 @@ Electron keeps two different logs: `ad4m.log` holds host/startup output and star
 to the Rust log; `logs/executor-0.log` holds the executor records. Runtime startup settings can
 show a bounded live tail, filter it locally and follow new lines until the reader scrolls up.
 The open panel polls every two seconds only in a visible window; closing it cancels queued reads.
-The runtime-admin chrome surface exposes viewer lifecycle/status reads without a gesture; file
-actions and filter changes remain gesture-gated, and space templates cannot access them.
+The runtime-admin chrome surface classifies viewer lifecycle/status reads as ambient and file
+actions/filter changes as non-ambient. Chrome uses gesture report mode: a missing gesture warns
+but does not block the action. Space templates cannot access these runtime-admin members.
 Count changes and remounts share one store-owned transport read; diagnostic errors never clear
 foreground settings errors. Level filtering reads Rust record headers, not words in messages.
 Electron alone offers managed-launch-scoped Open log folder and native-dialog ZIP export through the
