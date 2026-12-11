@@ -296,6 +296,14 @@ describe('the functions a declared operation builds its writes with', () => {
     expect(run('slug(t)', {})).toBe('');
   });
 
+  it('flat: one level of lists laid end to end, non-lists contributing nothing', () => {
+    expect(run('flat([[1, 2], [], [3, [4]], 5, missing])', {})).toEqual([1, 2, 3, [4]]);
+    expect(
+      run('distinct(flat(posts.map(p, p.tags)))', { posts: [{ tags: ['a', 'b'] }, { tags: ['b', 'c'] }, {}] }),
+    ).toEqual(['a', 'b', 'c']);
+    expect(run('flat(missing)', {})).toEqual([]);
+  });
+
   it('concat: every list in order, repeats kept, non-lists contributing nothing', () => {
     expect(run('concat([1, 2], [2, 3], missing, 4, [])', {})).toEqual([1, 2, 2, 3]);
     expect(run('concat()', {})).toEqual([]);

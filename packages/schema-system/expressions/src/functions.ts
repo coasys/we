@@ -353,6 +353,21 @@ defineFunction({
   impl: (lists) => lists.flatMap((list) => asList(list)),
 });
 
+/*
+  One level of lists inside a list, laid end to end. A comprehension answers a list per entry —
+  each example's themes, each post's tags — and nothing else in the language turns those into the
+  one list a grid, a count or `distinct` wants: `concat` takes its lists as arguments, so it cannot
+  take a number of them only known when the expression runs.
+*/
+defineFunction({
+  name: 'flat',
+  category: 'list',
+  params: ['items'],
+  doc: 'The entries of each list in a list, one after another, in order: `flat([[1, 2], [3]])` is [1, 2, 3] — `concat` with its lists given as one list. One level only; an entry that is not a list contributes nothing, as in `concat`. Anything that is not a list gives [].',
+  example: 'distinct(flat(local.posts.map(p, p.tags)))',
+  impl: ([items]) => asList(items).flatMap((entry) => asList(entry)),
+});
+
 defineFunction({
   name: 'without',
   category: 'list',
