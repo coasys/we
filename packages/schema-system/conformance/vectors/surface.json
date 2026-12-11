@@ -395,6 +395,26 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.executorLogError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.canManageExecutorLogs": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.canSetExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.executorLogFilterStatus": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.executorLogFilterError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.canRestartExecutor": {
       "group": "runtime-admin",
       "kind": "state"
@@ -516,6 +536,32 @@
       "group": "runtime-admin",
       "kind": "action",
       "ambient": true
+    },
+    "runtimeStore.setExecutorLogVisible": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "runtimeStore.loadExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "ambient": true
+    },
+    "runtimeStore.openExecutorLogFolder": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.exportExecutorLogs": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.setLogPreset": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.revertExecutorLogFilter": {
+      "group": "runtime-admin",
+      "kind": "action"
     },
     "runtimeStore.approveConsent": {
       "group": "runtime-admin",
