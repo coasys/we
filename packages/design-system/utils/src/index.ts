@@ -1235,8 +1235,33 @@ export function isGradientValue(raw: string): boolean {
 export function bgImageLayer(raw: string): string {
   // No image at all — not even the one the theme lays on the element's surface role.
   if (raw.trim() === 'none') return 'none';
-  if (isGradientValue(raw)) return raw.trim().replace(/\s+/g, ' ');
+  if (isGradientValue(raw)) return gradientRoles(raw.trim().replace(/\s+/g, ' '));
   return `url("${resolveBgImageUrl(raw)}")`;
+}
+
+/**
+ * Words CSS already reads as colours. Several are also palette families here (`red` is the theme's
+ * red in a `bg`), but inside a gradient they keep CSS's meaning: gradients were written with them
+ * before roles reached in, and a wash in the theme's red is `red-soft` or `red-text` anyway.
+ */
+const CSS_COLOUR_WORDS = new Set([
+  ...['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'],
+  ...['white', 'black', 'transparent', 'currentcolor'],
+]);
+
+/**
+ * A role named inside a gradient, as the theme's colour: `radial-gradient(circle at 70% 0%,
+ * accent-soft, transparent 70%)`, or a share of one with `color-mix(in oklch, accent 14%,
+ * transparent)`. A wash or a glow is drawn from the theme the way a fill is, and follows it — in a
+ * scoped `theme` too — rather than pinning a colour or spelling the variable behind the role.
+ *
+ * Whole words only, and only role names, so a keyword (`circle`, `at`, `to`) and a length are left
+ * alone.
+ */
+function gradientRoles(gradient: string): string {
+  return gradient.replace(/(?<![\w-])[a-z][a-z-]*[a-z](?![\w-]|\s*\()/g, (word) =>
+    ROLE_NAMES.has(word) && !CSS_COLOUR_WORDS.has(word) ? `var(--we-role-${word})` : word,
+  );
 }
 
 /**
