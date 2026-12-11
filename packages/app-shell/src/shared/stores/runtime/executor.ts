@@ -153,6 +153,8 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   const executorConfigFile = memo(() => executorConfig()?.file ?? '');
   /** Paired keys typed but not written: see {@link PAIRED_KEYS}. */
   const [heldValues, setHeldValues] = signal<Record<string, unknown>>({});
+  /** The backend the held values were typed for. */
+  let heldFor: ReturnType<typeof runtime>;
   const [pairSaving, setPairSaving] = signal(false);
   /**
    * The writes a backend acknowledged that no read has shown yet, in order. `read` is the count of
@@ -328,7 +330,9 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   }
 
   async function loadExecutorSettings(): Promise<void> {
-    setHeldValues({});
+    // Reopening the settings of the same backend keeps what was typed; another backend's rows start empty.
+    if (runtime() !== heldFor) setHeldValues({});
+    heldFor = runtime();
     if (onServer()) return loadExecutorConfig();
     const host = executorHost();
     if (!host) return;
