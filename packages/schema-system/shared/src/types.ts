@@ -502,7 +502,12 @@ export type SchemaNode = {
   routes?: RouteSchema[]; // Routes for routing components
   /** Child nodes, text, and expressions drawn as their value. No other token: a child has no event and no owner for a query. */
   children?: (SchemaNode | string | ExpressionToken)[];
-  theme?: ThemeOverrides; // Scoped theme overrides — applied as CSS custom properties on a display:contents wrapper
+  /**
+   * Scoped theme overrides — applied as CSS custom properties on a display:contents wrapper. Written
+   * out, or an expression answering a theme's parameters (`{ $: 'theme.overrides' }`), so a row can
+   * be drawn in the theme it shows; one answering nothing draws the subtree in the theme around it.
+   */
+  theme?: ThemeOverrides | ExpressionToken;
   styles?: Record<string, string | number>; // Raw CSS escape hatch — applied as inline styles on the node wrapper element
   $localState?: Record<string, LocalStateField>; // Scoped local state — creates signals on mount, discarded on unmount
   $queries?: Record<string, QueryStateField>; // Hoisted reactive query subscriptions — results injected into $local, shared across entire subtree

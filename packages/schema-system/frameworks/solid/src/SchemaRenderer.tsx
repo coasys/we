@@ -7,10 +7,12 @@ import type {
   LocalFieldMeta,
   QueryDescriptor,
   RouteParamsBinding,
+  ThemeOverrides,
   ValidationRule,
 } from '@we/schema-shared';
 import {
   applyThemeVars,
+  clearThemeVars,
   deepUnwrap,
   expandDefinitions,
   forEachChild,
@@ -104,6 +106,39 @@ function permitted(key: string, value: unknown, native: boolean): unknown {
 /** The name a scope node binds its value under — its `as`, which is a name only when it is text. */
 function scopeName(as: unknown, fallback: string): string {
   return typeof as === 'string' ? as : fallback;
+}
+
+/** The value an expression answers now: read through, where it resolved to a reactive accessor. */
+function readResolved(resolved: unknown): unknown {
+  return typeof resolved === 'function' && REACTIVE_ACCESSOR in resolved
+    ? (resolved as unknown as () => unknown)()
+    : resolved;
+}
+
+/**
+ * The theme a node draws its subtree in: `theme` written out, or an expression answering one — a
+ * card drawn in the theme of the record it shows. Read inside a computation, so it follows the
+ * expression. Anything that is not a theme's parameter object is no theme, and the subtree is drawn
+ * in the one around it.
+ */
+function themeAccessor(
+  raw: unknown,
+  stores: RendererStores,
+  context: Record<string, unknown>,
+): () => ThemeOverrides | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return () => undefined;
+  if (!('$' in raw)) return () => raw;
+  const resolved = resolveProp(raw, stores, context, solidReactivity.memo);
+  return () => {
+    const value = deepUnwrap(readResolved(resolved));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
+  };
+}
+
+/** Apply a node's theme to the element carrying it, or take an earlier one off when it has none now. */
+function applyNodeTheme(el: HTMLElement, theme: ThemeOverrides | undefined): void {
+  if (theme) applyThemeVars(el, theme);
+  else clearThemeVars(el);
 }
 
 function assignToHost(host: HTMLElement & Record<string, unknown>, key: string, value: unknown): void {
@@ -1217,16 +1252,17 @@ function RenderNode(
         `display: contents` still generates no box, so this changes nothing about layout — the
         element exists to carry variables and to be something the derivation can measure against.
       */
-      const themed = node.theme;
+      const themed = themeAccessor(node.theme, stores, effectiveContext);
       let themeEl: HTMLDivElement | undefined;
       createEffect(() => {
-        if (themeEl) applyThemeVars(themeEl, themed);
+        const theme = themed();
+        if (themeEl) applyNodeTheme(themeEl, theme);
       });
       return (
         <div
           ref={(el: HTMLDivElement) => (themeEl = el)}
           style={{ display: 'contents' }}
-          data-we-theme={themed.themeName}
+          data-we-theme={themed()?.themeName}
         >
           {fragment}
         </div>
@@ -1448,6 +1484,22 @@ function RenderNode(
           if (!started) setHasItem(false);
         });
       }
+    } else if (rawItems && typeof rawItems === 'object' && !Array.isArray(rawItems) && '$' in rawItems) {
+      /*
+        One value the page already has, under a name: `find(…)` of a store's list, say. The same
+        shape a query's row takes, so its children read it the same way and keep their state while
+        it changes; nothing is drawn while it answers nothing, as nothing is while a query finds none.
+      */
+      const resolved = resolveProp(rawItems, stores, effectiveContext, solidReactivity.memo);
+      createEffect(() => {
+        const value = readResolved(resolved);
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          setItem(reconcile(value as Record<string, unknown>, { merge: true }));
+          setHasItem(true);
+        } else {
+          setHasItem(false);
+        }
+      });
     }
 
     const childContext = { ...effectiveContext, [asKey]: item };
@@ -1707,7 +1759,8 @@ function RenderNode(
     if (ns) return node.theme ? { display: 'contents' as const, ...ns } : ns;
     return { display: 'contents' as const };
   });
-  const themeAttr = createMemo(() => node.theme?.themeName);
+  const themed = themeAccessor(node.theme, stores, effectiveContext);
+  const themeAttr = createMemo(() => themed()?.themeName);
   const isWebComponent = node.type?.includes('-') ?? false;
 
   // Register this wrapper div in the visual editor node registry.
@@ -1755,10 +1808,12 @@ function RenderNode(
     through the *ambient* theme's measurements. A green theme inside a violet app was drawn with a
     violet's chroma ceilings.
   */
-  createEffect(() => {
-    const themed = node.theme;
-    if (themed && wrapperRef) applyThemeVars(wrapperRef, themed);
-  });
+  if (node.theme) {
+    createEffect(() => {
+      const theme = themed();
+      if (wrapperRef) applyNodeTheme(wrapperRef, theme);
+    });
+  }
 
   // Arriving on the reading line and leaving it — see `readingLine.ts`. The handlers are this node's
   // own, resolved as its other events are, and called with an event naming which it was.

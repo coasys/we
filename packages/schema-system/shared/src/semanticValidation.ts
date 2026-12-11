@@ -755,6 +755,10 @@ function walkNode(
   }
 
   if ('leaveGuard' in n) checkLeaveGuard(n.leaveGuard, path, ctx, updateLocalScope(n, state), errors);
+  // A theme answered by an expression reads like a prop of the node, in its scope.
+  if (n.theme && typeof n.theme === 'object' && '$' in n.theme) {
+    checkTokenValue(n.theme, path ? `${path}.theme` : 'theme', ctx, updateLocalScope(n, state), errors);
+  }
 
   const type = n.type as string | undefined;
   if (!type || typeof type !== 'string') {

@@ -414,7 +414,8 @@ function schemaNodeShape() {
     slot: z.string().optional(),
     routes: z.array(lazyRouteSchema).optional(),
     children: zChildren.optional(),
-    theme: zThemeOverrides.optional(),
+    // A theme written out, or an expression answering one (a row drawn in the theme it shows).
+    theme: z.union([zThemeOverrides, zExpressionToken]).optional(),
     styles: z.record(z.string(), z.union([z.string(), z.number()])).optional(),
     $localState: zLocalStateDeclaration.optional(),
     $queries: zQueriesDeclaration.optional(),
