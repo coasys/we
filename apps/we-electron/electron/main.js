@@ -43,8 +43,8 @@ import {
 import { LOG_WORDS, startFailureWords, stoppedWords } from './executorWords.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './identityWindow.js';
 import { executorSpawnEnv, handleFromWindow, isFromWindow } from './ipcSender.js';
-import { createLogFiles } from './logFiles.js';
 import { runLogFileAction } from './logFileActions.js';
+import { createLogFiles } from './logFiles.js';
 import {
   allowMediaPermission,
   isExternallyOpenable,

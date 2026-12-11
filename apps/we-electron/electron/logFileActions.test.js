@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
+
 import { runLogFileAction } from './logFileActions.js';
 
 describe('native log file actions', () => {
