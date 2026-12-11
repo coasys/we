@@ -977,89 +977,117 @@ const moduleSettingsSection: SchemaNode = {
  *
  * Only the space's creator can change it: the executor refuses anyone else's write, and the
  * call store shows that refusal.
+ *
+ * The call module reads and writes the policy of the open space only, so another space's settings
+ * say to open it instead: controls there would show the open space's choices and change them.
  */
 export const callSettingsSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'modules.call.callConfigSupported && space.canAdminister' },
+    condition: { $: 'space.id == datasetStore.currentDataset.id' },
     then: {
-      type: 'Column',
-      props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
-      children: [
-        {
-          type: 'Row',
-          props: { ax: 'between', ay: 'center', gap: '300' },
+      type: '$if',
+      props: {
+        condition: { $: 'modules.call.callConfigSupported && space.canAdminister' },
+        then: {
+          type: 'Column',
+          props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
           children: [
             {
-              type: 'Column',
-              props: { gap: '100' },
+              type: 'Row',
+              props: { ax: 'between', ay: 'center', gap: '300' },
               children: [
-                { type: 'we-text', props: { variant: 'label' }, children: ['Start calls on a relay'] },
                 {
-                  type: 'we-text',
-                  props: { variant: 'footnote', color: 'text-faint' },
-                  children: ['Better for large calls. When off, everyone in a call connects directly.'],
+                  type: 'Column',
+                  props: { gap: '100' },
+                  children: [
+                    { type: 'we-text', props: { variant: 'label' }, children: ['Start calls on a relay'] },
+                    {
+                      type: 'we-text',
+                      props: { variant: 'footnote', color: 'text-faint' },
+                      children: ['Better for large calls. When off, everyone in a call connects directly.'],
+                    },
+                  ],
                 },
-              ],
-            },
-            {
-              type: 'we-switch',
-              props: {
-                size: 'sm',
-                checked: { $: 'modules.call.newCallsUseSfu' },
-                disabled: { $: 'modules.call.callConfigSaving' },
-                onChange: { $invoke: 'modules.call.setNewCallsUseSfu', args: [{ $: 'event.detail' }] },
-              },
-            },
-          ],
-        },
-        {
-          type: 'we-form-field',
-          props: { label: 'Relay', description: "Carries this space's calls when they use a relay." },
-          children: [
-            {
-              type: 'we-select',
-              props: {
-                size: 'sm',
-                width: '100%',
-                options: { $: 'modules.call.callRelayOptions' },
-                value: { $: 'modules.call.callRelay' },
-                disabled: { $: 'modules.call.callConfigSaving' },
-                onChange: { $invoke: 'modules.call.chooseCallRelay', args: [{ $: 'event.detail' }] },
-              },
-            },
-          ],
-        },
-        {
-          type: '$if',
-          props: {
-            condition: { $: "modules.call.callRelay == 'other'" },
-            then: {
-              type: 'we-form-field',
-              props: { label: 'Relay address', error: { $: 'modules.call.callRelayError' } },
-              children: [
                 {
-                  type: 'we-input',
+                  type: 'we-switch',
                   props: {
                     size: 'sm',
-                    placeholder: 'wss://example.org',
-                    value: { $: 'modules.call.callRelayUrl' },
+                    checked: { $: 'modules.call.newCallsUseSfu' },
                     disabled: { $: 'modules.call.callConfigSaving' },
-                    onChange: { $invoke: 'modules.call.setCallRelayUrl', args: [{ $: 'event.detail' }] },
+                    onChange: { $invoke: 'modules.call.setNewCallsUseSfu', args: [{ $: 'event.detail' }] },
                   },
                 },
               ],
             },
-          },
-        },
-        {
-          type: 'we-text',
-          props: { variant: 'footnote', color: 'text-faint' },
-          children: [
-            'Changes apply to calls that start afterwards. Anyone in a call can also switch it from the call settings.',
+            {
+              type: 'we-form-field',
+              props: { label: 'Relay', description: "Carries this space's calls when they use a relay." },
+              children: [
+                {
+                  type: 'we-select',
+                  props: {
+                    size: 'sm',
+                    width: '100%',
+                    options: { $: 'modules.call.callRelayOptions' },
+                    value: { $: 'modules.call.callRelay' },
+                    disabled: { $: 'modules.call.callConfigSaving' },
+                    onChange: { $invoke: 'modules.call.chooseCallRelay', args: [{ $: 'event.detail' }] },
+                  },
+                },
+              ],
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: "modules.call.callRelay == 'other'" },
+                then: {
+                  type: 'we-form-field',
+                  props: { label: 'Relay address', error: { $: 'modules.call.callRelayError' } },
+                  children: [
+                    {
+                      type: 'we-input',
+                      props: {
+                        size: 'sm',
+                        placeholder: 'wss://example.org',
+                        value: { $: 'modules.call.callRelayUrl' },
+                        disabled: { $: 'modules.call.callConfigSaving' },
+                        onChange: { $invoke: 'modules.call.setCallRelayUrl', args: [{ $: 'event.detail' }] },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-faint' },
+              children: [
+                'Changes apply to calls that start afterwards. Anyone in a call can also switch it from the call settings.',
+              ],
+            },
           ],
         },
-      ],
+      },
+    },
+    // A personal space has no call policy, and a build without calls has nothing to say.
+    else: {
+      type: '$if',
+      props: {
+        condition: { $: "modules.call && space.kind == 'shared' && space.canAdminister" },
+        then: {
+          type: 'Column',
+          props: { gap: '100', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
+          children: [
+            { type: 'we-text', props: { variant: 'label' }, children: ['Calls'] },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-faint' },
+              children: ['Open this space to change its call settings.'],
+            },
+          ],
+        },
+      },
     },
   },
 };

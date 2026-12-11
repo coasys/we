@@ -18,7 +18,9 @@ The executor keeps no room keys: a session joins an SFU room only with the room'
 `{url?, executor, roomKey}`, and a join without one opens another room. So the target travels in the
 call's topology pin (`CallTopologyChoice.sfu`), which every session publishes in its presence call
 activity. A session reads it before it joins, and keeps reading it, so two that opened a room each
-end in one: a switch made by hand wins, then the newer choice, then the greater room key.
+end in one. One ordering picks the choice to join on and the one to move to: a switch made by hand
+outranks any choice nobody made, whenever each was made; otherwise the newer wins, and the greater
+room key breaks a tie. A move that fails goes back to the topology, and the room, it left.
 
 The sessions read are every other one, this agent's own on another tab or device included. Presence
 draws one entry per agent, and in this agent's entry its own call activity covers the one its other

@@ -4336,7 +4336,7 @@ export const contextData: ContextData = {
         {
           name: 'callRelay',
           kind: 'state',
-          doc: "Which relay this space's calls use: 'first' (that of whoever opens the room), 'mine' (this executor's) or 'other' (an address).",
+          doc: "What the relay picker shows: 'first' (that of whoever opens the room), 'mine' (this executor's) or 'other' (an address). Choosing 'other' saves nothing until an address is entered: the saved address is callConfig.service.",
         },
         { name: 'callRelayError', kind: 'state', doc: 'Why the typed relay address was not stored, or null.' },
         {

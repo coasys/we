@@ -2707,9 +2707,10 @@ const coasysFlowsPage = (): Scenario => {
 /**
  * The call policy section of a space's settings, from the shell's own schema, over the call module's
  * own store: a space whose executor has a relay others can reach. What the section writes lands on
- * `window.__written`.
+ * `window.__written`. The store reads and writes the open space's policy, which is `space-1`;
+ * `shown` is the space whose settings are on screen.
  */
-const callPolicyEditor = (): Scenario => {
+const callPolicyEditor = (shown = 'space-1'): Scenario => {
   const written: unknown[] = ((globalThis as { __written?: unknown[] }).__written = []);
   const store = createRoot(() =>
     createCallStore({
@@ -2760,11 +2761,15 @@ const callPolicyEditor = (): Scenario => {
       type: 'Column',
       props: { width: '100%', height: '640px', bg: 'chrome', p: '400' },
       children: [
-        { type: '$each', props: { items: [{ canAdminister: true }], as: 'space' }, children: [callSettingsSection] },
+        {
+          type: '$each',
+          props: { items: [{ id: shown, kind: 'shared', canAdminister: true }], as: 'space' },
+          children: [callSettingsSection],
+        },
       ],
     },
     tables: {},
-    stores: { modules: { call } },
+    stores: { modules: { call }, datasetStore: { currentDataset: { id: 'space-1' } } },
   };
 };
 
@@ -3956,7 +3961,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-bar-ended': () => coasysCallBar(false),
   'call:settings': () => callSettingsRefusal(false),
   'call:settings-refused': () => callSettingsRefusal(true),
-  'call:policy-editor': callPolicyEditor,
+  'call:policy-editor': () => callPolicyEditor(),
+  'call:policy-elsewhere': () => callPolicyEditor('space-2'),
   'coasys:calls-page': coasysCallsPage,
   'coasys:flows-page': coasysFlowsPage,
   'coasys:spec-map': coasysSpecMap,

@@ -1979,6 +1979,87 @@ describe('transport and device lifetime', () => {
         });
       }
 
+      /*
+        A switches to mesh at 1000. B and C were still joining, and their sessions opened a room
+        each after that: newer than A's switch, but nobody switched to them.
+      */
+      it('keeps a switch made by hand over rooms opened after it', async () => {
+        const aSwitch = { mode: 'mesh', at: 1000, by: 'did:a' };
+        const b = await openedItsOwnRoom(room, 1001);
+        const c = await openedItsOwnRoom(otherRoom, 1002);
+        const bPin = b.pin;
+        const cPin = c.pin;
+
+        // Presence brings each other's room first, then A's switch.
+        b.publishesCall('did:c', 'call-1', { topology: cPin });
+        c.publishesCall('did:b', 'call-1', { topology: bPin });
+        await settle();
+        b.publishesCall('did:a', 'call-1', { topology: aSwitch });
+        c.publishesCall('did:a', 'call-1', { topology: aSwitch });
+        await settle();
+
+        for (const member of [b, c]) {
+          expect(member.backendArgs.at(-1)?.[1]).toMatchObject({ topology: 'mesh' });
+          expect(lastTopology(member.activities)).toEqual(aSwitch);
+        }
+      });
+
+      it('joins on a switch made by hand rather than a newer room nobody switched to', async () => {
+        const sessions: ReturnType<typeof fakeSession>[] = [];
+        const harness = callable({ backend: () => sessions[sessions.push(fakeSession()) - 1]!.session });
+        harness.publishesCall('did:a', 'call-1', { topology: { mode: 'mesh', at: 1, by: 'did:a' } });
+        harness.publishesCall('did:c', 'call-1', { topology: { mode: 'sfu', sfu: room, at: 2 } });
+
+        harness.store.joinCall('call-1');
+        await settle();
+
+        expect(harness.backendArgs[0]?.[1]).toMatchObject({ topology: 'mesh' });
+        expect(harness.backendArgs[0]?.[1]).not.toHaveProperty('sfu');
+      });
+
+      /** In `room`, on sessions whose joins fail when `fails` says so, counting from 0. */
+      const inRoomWithFailingJoins = async (fails: (session: number) => boolean) => {
+        const sessions: ReturnType<typeof fakeSession>[] = [];
+        const harness = callable({
+          backend: () => {
+            const fake = fakeSession();
+            const index = sessions.push(fake) - 1;
+            if (fails(index)) {
+              fake.session.join = async () => {
+                throw new Error('timed out');
+              };
+            }
+            return fake.session;
+          },
+        });
+        await harness.store.startCall();
+        await settle();
+        sessions[0]!.fire('topology-changed', 'sfu', room);
+        return { ...harness, sessions };
+      };
+
+      it('goes back to the room it was in when the move to another room fails', async () => {
+        const { store, backendArgs, sessions, publishesCall } = await inRoomWithFailingJoins((n) => n === 1);
+        const id = store.callId() as string;
+
+        publishesCall('did:someone', id, { topology: { mode: 'sfu', sfu: otherRoom, at: Date.now() + 1000 } });
+        await settle();
+
+        expect(backendArgs.map((args) => (args[1] as { sfu?: unknown }).sfu)).toEqual([undefined, otherRoom, room]);
+        expect(sessions[2]!.session.joinedWith, 'joined on the same devices').toBe(sessions[0]!.session.joinedWith);
+        expect(store.problem()).toMatch(/connected as before/);
+      });
+
+      it('does not try the room it lost a second time', async () => {
+        const { store, backendArgs, sessions } = await inRoomWithFailingJoins((n) => n > 0);
+
+        sessions[0]!.fire('ended', { reason: 'sfu-lost' });
+        await settle();
+
+        expect(backendArgs).toHaveLength(2);
+        expect(store.problem()).toMatch(/Could not reconnect/);
+      });
+
       it('waits for the room of a switch to the SFU before it follows', async () => {
         const { store, backendArgs, fire, publishesCall } = await inCallWith('did:someone');
         fire('topology-changed', 'mesh');

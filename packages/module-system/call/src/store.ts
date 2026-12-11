@@ -242,10 +242,15 @@ export function sameCallRoom(a: CallRoom | null | undefined, b: CallRoom | null 
 }
 
 /**
- * Whether choice `a` outranks choice `b`: the newer one does. Two sessions can open a room each in
- * the same millisecond, and then the greater room key does, so that every member picks the same one.
+ * Whether choice `a` outranks choice `b`. A switch made by hand (`by`) outranks a choice nobody made,
+ * whenever each was made. Otherwise the newer one does. Two sessions can open a room each in the same
+ * millisecond, and then the greater room key does, so that every member picks the same one.
+ *
+ * The one ordering of choices: it picks the choice to join on and decides which one to move to, so
+ * that two members who heard the same choices end on the same one.
  */
 function outranks(a: CallTopologyChoice, b: CallTopologyChoice): boolean {
+  if (!a.by !== !b.by) return !!a.by;
   return a.at > b.at || (a.at === b.at && (a.sfu?.roomKey ?? '') > (b.sfu?.roomKey ?? ''));
 }
 
@@ -1232,8 +1237,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
   const [switchingTopology, setSwitchingTopology] = signal(false);
 
   /**
-   * The newest topology another session in call `id` publishes: another participant's, or this
-   * agent's own on another device or tab. Never this session's own.
+   * The highest-ranked topology (see `outranks`) another session in call `id` publishes: another
+   * participant's, or this agent's own on another device or tab. Never this session's own.
    *
    * An agent's other clients are folded into its one presence entry, where this session's activity
    * for the call covers theirs, so theirs are read from `siblingActivities`. They are how a second
@@ -1260,16 +1265,16 @@ export function createCallStore(deps: ModuleStoreDeps) {
 
   /**
    * Whether this agent follows `next`, a choice another participant published, from `mine`: when it
-   * outranks `mine` and is either a switch somebody made by hand (`by`) or another SFU room.
+   * outranks `mine` (see `outranks`) and is either a switch somebody made by hand (`by`) or another
+   * SFU room.
    *
    * Another room without `by` is how two members who joined at the same moment, each into a room of
-   * its own, end up in one. A switch is followed over a choice nobody made, however new that one is:
-   * it is stamped when the session joins, which can be after a switch published while it joined.
+   * its own, end up in one. A choice nobody made is stamped when the session joins, which can be
+   * after a switch published while it joined; that is why a switch outranks it however new it is.
    */
   function followsChoice(next: CallTopologyChoice, mine: CallTopologyChoice | null): boolean {
-    if (next.by && !mine?.by) return true;
-    if (!mine || !outranks(next, mine)) return false;
-    return !!next.by || (mine.mode === 'sfu' && !!next.sfu && !sameCallRoom(next.sfu, mine.sfu));
+    if (mine && !outranks(next, mine)) return false;
+    return !!next.by || (mine?.mode === 'sfu' && !!next.sfu && !sameCallRoom(next.sfu, mine.sfu));
   }
 
   /**
@@ -1523,7 +1528,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
    *
    * ## When the new session cannot be had
    *
-   * It goes back to the topology it was on, and says so. Stopping at the message would leave the
+   * It goes back to the topology it was on, and to the SFU room when the move was to another one,
+   * and says so. Stopping at the message would leave the
    * person in a call with no media and no way out short of leaving. The call's published topology is left as the switch
    * made it, since that is what everyone else is on; asking again is how this agent joins them.
    *
@@ -1550,14 +1556,22 @@ export function createCallStore(deps: ModuleStoreDeps) {
       if (callId() !== id || controller !== media) return;
       showRoomRefusal(err);
       let message = `Could not reconnect the call ${topologyWords(mode)}. Try switching again, or leave and rejoin.`;
-      if (previous !== mode) {
+      // A move to another room on the SFU goes back too. A rejoin of the room that was lost does not.
+      const movedRoom = !!room && !!previousRoom && !sameCallRoom(room, previousRoom);
+      if (previous !== mode || movedRoom) {
         try {
           if (await connectSession(id, media, previous, previousRoom)) {
-            message = `Could not reconnect the call ${topologyWords(mode)}, so you are still connected ${topologyWords(previous)}. Try switching again.`;
+            message =
+              previous === mode
+                ? 'Could not move you to the others, so you are still connected as before. Leave and rejoin to reach them.'
+                : `Could not reconnect the call ${topologyWords(mode)}, so you are still connected ${topologyWords(previous)}. Try switching again.`;
           }
         } catch (fallbackErr) {
           console.error('call: going back to the previous topology failed', fallbackErr);
-          message = `Could not reconnect the call ${topologyWords(mode)}, or go back ${topologyWords(previous)}. Try switching again, or leave and rejoin.`;
+          message =
+            previous === mode
+              ? 'Could not reconnect the call. Leave and rejoin.'
+              : `Could not reconnect the call ${topologyWords(mode)}, or go back ${topologyWords(previous)}. Try switching again, or leave and rejoin.`;
         }
       }
       switchProblem = message;
@@ -3228,7 +3242,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
 
     callRelay: state(
       callRelay,
-      "Which relay this space's calls use: 'first' (that of whoever opens the room), 'mine' (this executor's) or 'other' (an address).",
+      "What the relay picker shows: 'first' (that of whoever opens the room), 'mine' (this executor's) or 'other' (an address). Choosing 'other' saves nothing until an address is entered: the saved address is callConfig.service.",
     ),
     callRelayOptions: state(
       () => [
