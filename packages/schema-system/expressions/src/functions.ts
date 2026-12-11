@@ -548,6 +548,32 @@ defineFunction({
 });
 
 /*
+  A stable number from any value, for a choice that should differ from record to record and never
+  between renders: which pictures are printed in grey, which card leans which way. Random would
+  change on every redraw and differ from one person's screen to the next; this is the same for the
+  same value everywhere. FNV-1a over the value's text (a record's `id`), so it is quick and spreads
+  short ids well.
+*/
+defineFunction({
+  name: 'hash',
+  category: 'number',
+  params: ['value', 'n?'],
+  doc: 'A whole number worked out from `value` (a record is taken by its `id`) — the same for the same value, everywhere and on every render. With `n`, between 0 and n − 1: a stable choice per record.',
+  example: "hash(row.id, 3) == 0 ? 'grayscale(1)' : 'none'",
+  impl: ([value, n]) => {
+    const text =
+      value && typeof value === 'object' && 'id' in value ? String((value as { id: unknown }).id) : String(value ?? '');
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    const range = Math.floor(asNumber(n));
+    return range > 0 ? h % range : h;
+  },
+});
+
+/*
   Variadic, and also over one list: `min(a, b)` for two numbers a template has, `min(xs)` for a
   column of them. One argument that is a list is the list's entries; anything else is the numbers
   given. An empty list, like no arguments, answers 0 — the empty value of a number.
