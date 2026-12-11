@@ -307,7 +307,7 @@ export function segment(opts: {
 export function segmented(children: SchemaNode[], props: Record<string, SchemaProp> = {}): SchemaNode {
   return {
     type: 'Row',
-    props: { bg: 'surface-sunken', border: '1px solid border', r: 'pill', p: '3px', gap: '0', ay: 'center', ...props },
+    props: { bg: 'surface', border: '1px solid border', r: 'pill', p: '3px', gap: '0', ay: 'center', ...props },
     children,
   };
 }

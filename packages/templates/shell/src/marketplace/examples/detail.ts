@@ -295,7 +295,7 @@ const thumbnails: SchemaNode = {
 
 const stage: SchemaNode = {
   type: 'Column',
-  props: { bg: 'surface-sunken', border: '1px solid border', r: '800', overflow: 'hidden', minWidth: '0' },
+  props: { bg: 'surface', border: '1px solid border', r: '800', overflow: 'hidden', minWidth: '0' },
   children: [stageBar, stageView, thumbnails],
 };
 
