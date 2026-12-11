@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { mkdir, mkdtemp, open, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 
@@ -131,4 +131,28 @@ it('rejects a failed output stream without waiting forever for archive finalizat
   });
   await expect(logs.exportLogs()).rejects.toMatchObject({ code: 'ENOENT' });
   expect(await readdir(root)).toEqual([]);
+});
+
+it('preserves the original failure after a nonempty source owns a FileHandle-backed stream', async () => {
+  await mkdir(join(root, 'logs'));
+  await writeFile(join(root, 'logs/executor-0.log'), 'nonempty record\n'.repeat(10000));
+  const handles = [];
+  const logs = createLogFiles({
+    dataPath: () => root,
+    shell: {},
+    dialog: { showSaveDialog: async () => ({ filePath: join(root, 'out.zip') }) },
+    openFile: async (...args) => {
+      const handle = await open(...args);
+      handles.push(handle);
+      return handle;
+    },
+    listFiles: async (folder) => {
+      if (folder === root) throw Object.assign(new Error('original discovery failure'), { code: 'EACCES' });
+      return readdir(folder);
+    },
+  });
+  await expect(logs.exportLogs()).rejects.toMatchObject({ message: 'original discovery failure', code: 'EACCES' });
+  expect(handles).toHaveLength(1);
+  expect(handles[0].fd).toBe(-1);
+  expect(await readdir(root)).toEqual(['logs']);
 });

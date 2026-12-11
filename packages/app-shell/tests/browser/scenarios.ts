@@ -3831,6 +3831,7 @@ const executorLogSettings = (overflow = false): Scenario => {
       : '[2026-12-11T13:00:00.123Z INFO rust_executor] Executor ready\n[2026-12-11T13:00:02.123Z DEBUG kitsune2] Network peer connected\n[2026-12-11T13:00:03.123Z WARN holochain_p2p] Retrying sync with peer',
   );
   let polls = 0;
+  const [filterError, setFilterError] = createSignal('');
   return {
     registry: 'chrome',
     node: {
@@ -3851,7 +3852,10 @@ const executorLogSettings = (overflow = false): Scenario => {
         canSetExecutorLogFilter: true,
         executorLogFilterStatus:
           'Reported live filter: debug. Automatically reverts at 2026-12-11T15:00:00Z to startup filter: info.',
-        loadExecutorLogFilter: () => {},
+        get executorLogFilterError() {
+          return filterError();
+        },
+        loadExecutorLogFilter: () => setFilterError('Live filter status could not be read: method not found'),
         revertExecutorLogFilter: () => {},
         pending: [],
         get executorLogTail() {
@@ -3867,7 +3871,7 @@ const executorLogSettings = (overflow = false): Scenario => {
         setLogPreset: () => {},
       },
     },
-    actions: { append: () => setTail((old) => old + '\n' + line(999)) },
+    actions: { append: () => setTail((old) => old + '\n' + line(999)), clearFilterError: () => setFilterError('') },
   };
 };
 

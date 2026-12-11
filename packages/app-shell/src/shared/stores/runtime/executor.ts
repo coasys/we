@@ -102,6 +102,7 @@ export type ExecutorAdmin = Pick<
   | 'setLogPreset'
   | 'canSetExecutorLogFilter'
   | 'executorLogFilterStatus'
+  | 'executorLogFilterError'
   | 'loadExecutorLogFilter'
   | 'revertExecutorLogFilter'
 >;
@@ -136,6 +137,12 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   const [executorLogTail, setExecutorLogTail] = signal('');
   const [executorLogError, setExecutorLogError] = signal('');
   const [logFilter, setLogFilter] = signal<ExecutorLogFilter | null>(null);
+  const [filterFailure, setFilterFailure] = signal<{ source: RuntimeAdminPort; message: string } | null>(null);
+  const executorLogFilterError = memo(() => {
+    const failure = filterFailure();
+    return failure && failure.source === runtime() ? failure.message : '';
+  });
+  const setFilterError = (source: RuntimeAdminPort, message: string) => setFilterFailure({ source, message });
   const executorConfigFile = memo(() => executorConfig()?.file ?? '');
 
   const executorHost = () => platform.executor;
@@ -215,7 +222,9 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   }
 
   let filterRequest = 0;
-  let filterWrites = 0;
+  const filterWrites = new WeakMap<RuntimeAdminPort, number>();
+  const filterQueues = new WeakMap<RuntimeAdminPort, Promise<void>>();
+  const filterReads = new WeakMap<RuntimeAdminPort, Promise<void>>();
   let filterSource: RuntimeAdminPort | undefined;
   const canSetExecutorLogFilter = memo(() => !!runtime()?.setExecutorLogFilter && !!runtime()?.executorLogFilter);
   const executorLogFilterStatus = memo(() => {
@@ -225,39 +234,58 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
       ? `Startup filter in use: ${state.startupFilter}. No temporary override.`
       : `Reported live filter: ${state.overrideFilter}. Automatically reverts at ${state.revertsAt ?? 'the executor deadline'} to startup filter: ${state.startupFilter}.`;
   });
-  async function loadExecutorLogFilter() {
-    if (filterWrites) return;
-    const request = ++filterRequest;
-    const session = logSession;
+  function loadExecutorLogFilter(): Promise<void> {
     const source = runtime();
-    if (!source?.executorLogFilter) return;
-    try {
-      const status = await source.executorLogFilter();
-      if (source !== runtime() || request !== filterRequest || session !== logSession) return;
-      filterSource = source;
-      setLogFilter(status);
-      setExecutorLogError('');
-    } catch (error) {
-      if (source === runtime() && request === filterRequest && session === logSession)
-        setExecutorLogError(error instanceof Error ? error.message : String(error));
-    }
-  }
-  async function applyLogFilter(filter: string) {
+    if (!source?.executorLogFilter || filterWrites.get(source)) return Promise.resolve();
+    const existing = filterReads.get(source);
+    if (existing) return existing;
     const request = ++filterRequest;
-    const source = runtime();
-    if (!source?.setExecutorLogFilter) return;
-    filterWrites++;
-    try {
-      const status = await run('setExecutorLogFilter', () =>
-        source.setExecutorLogFilter!(filter, filter ? 1800 : undefined),
-      );
-      if (status.ok && status.value && source === runtime() && request === filterRequest) {
+    const reading = Promise.resolve().then(async () => {
+      try {
+        const status = await source.executorLogFilter!();
+        if (source !== runtime() || request !== filterRequest) return;
         filterSource = source;
-        setLogFilter(status.value);
+        setLogFilter(status);
+        setFilterError(source, '');
+      } catch (error) {
+        if (source !== runtime() || request !== filterRequest) return;
+        const message = error instanceof Error ? error.message : String(error);
+        setFilterError(
+          source,
+          /method.*(?:not found|unavailable)|unsupported|not implemented|-32601/i.test(message)
+            ? `This executor does not support live log-filter RPCs: ${message}`
+            : `Live filter status could not be read: ${message}`,
+        );
+      } finally {
+        if (filterReads.get(source) === reading) filterReads.delete(source);
       }
-    } finally {
-      filterWrites--;
-    }
+    });
+    filterReads.set(source, reading);
+    return reading;
+  }
+  function applyLogFilter(filter: string): Promise<void> {
+    const source = runtime();
+    if (!source?.setExecutorLogFilter) return Promise.resolve();
+    filterRequest++;
+    filterReads.delete(source);
+    filterWrites.set(source, (filterWrites.get(source) ?? 0) + 1);
+    // Serialize the actual RPC mutations in intent order per backend, not merely their responses.
+    // A queued Revert still belongs to that backend if the renderer changes backend meanwhile.
+    const writing = (filterQueues.get(source) ?? Promise.resolve()).then(async () => {
+      try {
+        const status = await source.setExecutorLogFilter!(filter, filter ? 1800 : undefined);
+        if (source !== runtime()) return;
+        filterSource = source;
+        setLogFilter(status);
+        setFilterError(source, '');
+      } catch (error) {
+        if (source === runtime()) setFilterError(source, error instanceof Error ? error.message : String(error));
+      } finally {
+        filterWrites.set(source, (filterWrites.get(source) ?? 1) - 1);
+      }
+    });
+    filterQueues.set(source, writing);
+    return writing;
   }
   const revertExecutorLogFilter = () => applyLogFilter('');
   // One scheduler belongs to the store, not one per panel mount. A slow old read cannot overlap
@@ -284,7 +312,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
           if (!logVisible || session !== logSession || source !== runtime()) continue;
           setExecutorLogTail((tail ?? []).join('\n'));
           setExecutorLogError('');
-          await loadExecutorLogFilter();
+          void loadExecutorLogFilter();
         } catch (error) {
           if (logVisible && session === logSession && source === runtime())
             setExecutorLogError(error instanceof Error ? error.message : String(error));
@@ -318,7 +346,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   }
 
   async function loadExecutorSettings(): Promise<void> {
-    await loadExecutorLogFilter();
+    void loadExecutorLogFilter();
     const host = executorHost();
     setHostLogsAvailable(false);
     if (!onServer() && host?.canManageLogs) {
@@ -480,6 +508,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
       setLogPreset,
       canSetExecutorLogFilter,
       executorLogFilterStatus,
+      executorLogFilterError,
       loadExecutorLogFilter,
       revertExecutorLogFilter,
     },

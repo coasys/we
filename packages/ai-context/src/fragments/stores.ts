@@ -90,6 +90,7 @@ export const storeEntries: StoreEntry[] = [
       canManageExecutorLogs: { type: 'boolean' },
       canSetExecutorLogFilter: { type: 'boolean' },
       executorLogFilterStatus: { type: 'string' },
+      executorLogFilterError: { type: 'string' },
       canRestartExecutor: { type: 'boolean' },
       canBackUp: { type: 'boolean' },
       logLevels: { type: 'array', properties: ['crate', 'level'] },
@@ -1268,11 +1269,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       executorConfigRows:
         '{ id, key, value, kind, choice, editable, note }[] — every key of that file: value ready to show (empty when the file leaves the key to its default, "Default" for a fixed one), kind the control it takes, from the key’s type rather than its value (boolean | number | text, or fixed for one only shown), choice for a boolean key’s three-way select (default | on | off, default while the file leaves it to the backend), editable, and note saying why one is not (a flag of this start sets it) or that it is changed only from this computer',
       executorLogError:
-        'string — isolated diagnostics error; polling never clears or replaces the foreground runtime settings error. Hidden/old-session failures are ignored',
+        'string — isolated tail-read error; polling never clears or replaces the foreground runtime settings error. Hidden/old-session failures are ignored',
       executorLogTail:
         'string — the newest lines of this run’s backend log, oldest first. Empty until loadExecutorLogTail runs',
       canSetExecutorLogFilter:
         'boolean — this operator runtime offers a live temporary log override and status; independent of desktop host support',
+      executorLogFilterError:
+        'string — isolated backend-owned filter-status/write failure, displayed beside filter controls even while the log viewer is closed; missing-method errors explain older executor support',
       executorLogFilterStatus:
         'string — last reported startup/live override and UTC expiry. Refreshed on settings load, log polls, explicit refresh and override/revert; not a countdown',
       canManageExecutorLogs:
@@ -1322,8 +1325,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       exportExecutorLogs:
         '(): asks the local Electron host for a user-chosen ZIP destination and exports account log files only; cancellation is harmless',
       setLogPreset:
-        '(preset: default | network | debug): default/network save log_config for the next start (network enables kitsune2/holochain_p2p debug, iroh info). debug sets a true global live override immediately for 1800 seconds, without changing config or requiring restart',
-      loadExecutorLogFilter: '(): reads live override/startup filter and automatic UTC expiry through the runtime port',
+        '(preset: default | network | debug): default/network save log_config for the next start (network enables kitsune2/holochain_p2p debug, iroh info). debug queues a true global live override for 1800 seconds, without config write or restart. Debug and Revert mutations execute in intent order per backend; backend privacy/message filters remain intact',
+      loadExecutorLogFilter:
+        '(): reads live override/startup filter and UTC expiry through the runtime port; single-flight per backend, independent of startup settings and tail refreshes',
       revertExecutorLogFilter:
         '(): clears the temporary live override immediately, restoring the startup filter; does not change saved startup config',
       loadLanguages: '(): fetches the installed languages',

@@ -141,7 +141,9 @@ Electron alone offers managed-launch-scoped Open log folder and native-dialog ZI
 host adapter, not arbitrary renderer paths. Default/network presets save log_config for the next
 executor start. Debug everything instead uses the operator runtime.setLogFilter live override
 for 1800 seconds, with UTC expiry/status and immediate explicit revert, without a restart or
-config write. An inherited RUST_LOG takes precedence over persistent startup presets. See \`apps/we-electron/DEVELOPMENT.md\`, Executor log diagnostics,
+config write. Debug and Revert writes are serialized per backend; optional status reads never block
+startup discovery or tail polls, and their errors appear beside the filter controls even with the
+viewer closed. Global debug retains the backend privacy and startup-message filters. An inherited RUST_LOG takes precedence over persistent startup presets. See \`apps/we-electron/DEVELOPMENT.md\`, Executor log diagnostics,
 for retention, sharing precautions and exact presets.
 
 `;

@@ -829,13 +829,18 @@ export const executorSettings: SchemaNode = {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-muted' },
                   children: [
-                    'Live debug takes effect immediately, automatically expires after 30 minutes, and needs no restart. Debug logs can contain private data.',
+                    'Live debug takes effect immediately, automatically expires after 30 minutes, and needs no restart. Existing backend privacy filters remain in force. Debug logs can contain private data.',
                   ],
                 },
                 {
                   type: 'we-text',
                   props: { variant: 'footnote', fontFamily: 'mono' },
                   children: [{ $: 'runtimeStore.executorLogFilterStatus' }],
+                },
+                {
+                  type: 'we-text',
+                  props: { variant: 'footnote', color: 'text-muted' },
+                  children: [{ $: 'runtimeStore.executorLogFilterError' }],
                 },
               ],
             },

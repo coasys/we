@@ -177,6 +177,7 @@ export interface RuntimeStore {
   setLogPreset: (preset: string) => Promise<void>;
   canSetExecutorLogFilter: Accessor<boolean>;
   executorLogFilterStatus: Accessor<string>;
+  executorLogFilterError: Accessor<string>;
   loadExecutorLogFilter: () => Promise<void>;
   revertExecutorLogFilter: () => Promise<void>;
   approveConsent: () => Promise<void>;

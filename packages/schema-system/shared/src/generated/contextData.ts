@@ -3615,6 +3615,7 @@ export const contextData: ContextData = {
         canManageExecutorLogs: { type: 'boolean' },
         canSetExecutorLogFilter: { type: 'boolean' },
         executorLogFilterStatus: { type: 'string' },
+        executorLogFilterError: { type: 'string' },
       },
       actions: [
         'loadLanguages',

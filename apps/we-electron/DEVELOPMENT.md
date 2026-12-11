@@ -412,7 +412,8 @@ The main process owns both paths: the account path bound to the managed executor
 `logs/*.log` and `ad4m*.log` files, and a native Save dialog supplies the destination.
 Symlink files/directories are not traversed; a file removed by normal rotation is skipped. Export
 streams stop at each discovered file size, and a failed archive is closed before its temp file is
-removed. A pending account selection does not redirect diagnostics until a managed launch adopts
+removed. Nonempty FileHandle-backed source streams exclusively own their handles and are awaited
+to closure before failure cleanup, preserving the original export error. A pending account selection does not redirect diagnostics until a managed launch adopts
 that account. External-executor mode advertises no file capability and main-process handlers refuse it. No renderer-supplied path is accepted; IPC remains
 restricted to the main app window's top frame. Export cancellation writes nothing. Logs may hold
 private data: inspect an archive before sharing it. Tauri/web omit these Electron-only controls;
@@ -427,13 +428,19 @@ that launch environment; remove/change RUST_LOG on the executor host or use the 
 
 **Debug everything for 30 minutes** is a separate, immediate operator runtime override, not a
 persistent config write. It calls `runtime.setLogFilter('debug', 1800)` through the backend port;
-no restart is needed. The runtime automatically restores its startup filter after that TTL.
+no restart is needed. The runtime automatically restores its startup filter after that TTL. Debug and Revert mutations
+are serialized in intent order per backend, so a quick Revert cannot be overtaken by an earlier Debug.
 **Revert live filter now** sends an empty filter, restoring the startup filter immediately.
 The status reports the startup filter, override and UTC reversion deadline from `runtime.logFilter`.
-It refreshes on settings load, every successful visible log poll, after override/revert and on
+Status reads are single-flight per backend and never hold up startup-settings discovery or tail
+refreshes. Errors are isolated and shown beside these controls even while the viewer is closed;
+a missing-method error explains that the executor does not support live filter RPCs. It refreshes
+on settings load, every successful visible log poll, after override/revert and on
 **Refresh filter status**; a closed viewer does not poll. It is the last reported status, not a
 countdown. Saved startup presets and the running startup filter can differ until the next restart.
-Debug logs can contain private data: enable them only for the diagnostic period you need.
+The global debug level does not bypass backend privacy guards: rmcp remains warn to protect MCP
+session IDs, and a configured startup message regex remains in force. Debug logs can still contain
+private data: enable them only for the diagnostic period you need.
 
 Support was checked against WE's pinned `@coasys/ad4m` 0.13.1-staging.28, executor commit
 `7f1531c6fe5a926aec7a7ef2ae51df96c2b7b9ce`: SDK `RuntimeClient.setLogFilter`/`logFilter`,

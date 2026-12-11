@@ -2,9 +2,13 @@
 export const name = 'Runtime log opens, filters and hides';
 export const scenario = 'settings:executor-log';
 export const widths = [420, 1100];
-export async function check({ click, count, type, screenshot }) {
+export async function check({ click, count, type, screenshot, profile }) {
   const problems = [];
   if (await count('pre[aria-label="Executor log"]')) problems.push('closed panel mounted a viewer');
+  await click('we-button:has-text("Refresh filter status")');
+  if (!(await count('text=Live filter status could not be read: method not found')))
+    problems.push('closed viewer hides filter status error');
+  await profile('act', ['clearFilterError']);
   await click('we-button:has-text("Show log")');
   if (!(await count('pre[aria-label="Executor log"]'))) problems.push('open panel has no log');
   if (!(await count('text=Network peer connected'))) problems.push('log records missing');

@@ -222,6 +222,102 @@ describe.each(reactivityPorts)('the runtime store parts under %s', (_name, makeP
     expect(calls.error()).toBe('Export refused');
   });
 
+  it('serializes immediate Debug then Revert as backend mutations, not only UI results', async () => {
+    const requests: string[] = [];
+    const finish: (() => void)[] = [];
+    let actual = '';
+    const port: RuntimeAdminPort = {
+      setExecutorLogFilter: (filter) => {
+        requests.push(filter);
+        return new Promise((resolve) =>
+          finish.push(() => {
+            actual = filter;
+            resolve({
+              startupFilter: 'info',
+              overrideFilter: filter || null,
+              revertsAt: filter ? '2026-12-11T15:00:00Z' : null,
+            });
+          }),
+        );
+      },
+    };
+    const admin = within(() =>
+      createExecutorAdmin({ reactivity, calls: createRuntimeCalls(reactivity), runtime: () => port, platform: {} }),
+    );
+    const debug = admin.members.setLogPreset('debug');
+    const reverting = admin.members.revertExecutorLogFilter();
+    await flush();
+    expect(requests).toEqual(['debug']);
+    finish.shift()!();
+    await debug;
+    await flush();
+    expect(requests).toEqual(['debug', '']);
+    finish.shift()!();
+    await reverting;
+    expect(actual).toBe('');
+    expect(admin.members.executorLogFilterStatus()).toContain('No temporary override');
+  });
+
+  it('shows closed-panel filter errors separately and never stalls config or tail on optional status', async () => {
+    let release!: (value: { startupFilter: string; overrideFilter: null; revertsAt: null }) => void;
+    let statusReads = 0;
+    let configs = 0;
+    let tails = 0;
+    const port: RuntimeAdminPort = {
+      onThisMachine: false,
+      executorLogFilter: () => {
+        statusReads++;
+        return new Promise((resolve) => {
+          release = resolve;
+        });
+      },
+      executorConfig: async () => {
+        configs++;
+        return { file: '/cfg', entries: [], restartPending: false };
+      },
+      executorLogTail: async () => {
+        tails++;
+        return ['ready'];
+      },
+    };
+    const calls = createRuntimeCalls((reactivity = makePort()));
+    const admin = within(() => createExecutorAdmin({ reactivity, calls, runtime: () => port, platform: {} }));
+    await admin.loadExecutorSettings();
+    expect(configs).toBe(1);
+    admin.members.setExecutorLogVisible(true);
+    await admin.members.loadExecutorLogTail();
+    await admin.members.loadExecutorLogTail();
+    expect(tails).toBe(2);
+    expect(statusReads).toBe(1);
+    release({ startupFilter: 'info', overrideFilter: null, revertsAt: null });
+    await flush();
+    admin.members.setExecutorLogVisible(false);
+    port.executorLogFilter = async () => {
+      throw new Error('method not found');
+    };
+    calls.setError('Keep this settings error');
+    await admin.members.loadExecutorLogFilter();
+    expect(admin.members.executorLogFilterError()).toContain('does not support live log-filter RPCs');
+    expect(calls.error()).toBe('Keep this settings error');
+  });
+
+  it('retains the acknowledged debug state if a queued Revert fails', async () => {
+    const port: RuntimeAdminPort = {
+      setExecutorLogFilter: async (filter) => {
+        if (!filter) throw new Error('Revert refused');
+        return { startupFilter: 'info', overrideFilter: 'debug', revertsAt: '2026-12-11T15:00:00Z' };
+      },
+    };
+    const admin = within(() =>
+      createExecutorAdmin({ reactivity, calls: createRuntimeCalls(reactivity), runtime: () => port, platform: {} }),
+    );
+    const debug = admin.members.setLogPreset('debug');
+    const reverting = admin.members.revertExecutorLogFilter();
+    await Promise.all([debug, reverting]);
+    expect(admin.members.executorLogFilterStatus()).toContain('Reported live filter: debug');
+    expect(admin.members.executorLogFilterError()).toBe('Revert refused');
+  });
+
   it('access reads each list, and reads it again after a change to it', async () => {
     let trusted = ['did:a'];
     const port: RuntimeAdminPort = {

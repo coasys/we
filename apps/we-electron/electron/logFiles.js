@@ -1,12 +1,19 @@
 /** Account-owned diagnostic files. Renderer IPC never supplies a source or destination pathname. */
 import { randomUUID } from 'node:crypto';
-import { constants, createReadStream, createWriteStream } from 'node:fs';
+import { constants, createWriteStream } from 'node:fs';
 import { lstat, mkdir, open, readdir, rename, unlink } from 'node:fs/promises';
 import { basename, dirname, join, resolve } from 'node:path';
 
 import archiver from 'archiver';
 
-export function createLogFiles({ dataPath, shell, dialog, parent = () => undefined, listFiles = readdir }) {
+export function createLogFiles({
+  dataPath,
+  shell,
+  dialog,
+  parent = () => undefined,
+  listFiles = readdir,
+  openFile = open,
+}) {
   return {
     async openFolder() {
       const folder = join(dataPath(), 'logs');
@@ -33,7 +40,7 @@ export function createLogFiles({ dataPath, shell, dialog, parent = () => undefin
         throw new Error('Choose a ZIP destination, not an active log file.');
       }
       const temporary = join(dirname(destination), `.${basename(destination)}.${randomUUID()}.tmp`);
-      const handles = [];
+      const handles = new Set();
       const sources = [];
       const archive = archiver('zip', { zlib: { level: 6 } });
       const output = createWriteStream(temporary, { flags: 'wx', mode: 0o600 });
@@ -67,15 +74,21 @@ export function createLogFiles({ dataPath, shell, dialog, parent = () => undefin
               const path = join(directory, name);
               if (!(await lstat(path)).isFile()) continue;
               // Do not follow a log file replaced by a symlink between listing and opening.
-              const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-              handles.push(handle);
+              const handle = await openFile(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+              handles.add(handle);
               const snapshot = await handle.stat();
               if (!snapshot.isFile()) continue;
               // Bound each stream to its discovered size even while an executor keeps appending.
               const source = snapshot.size
-                ? createReadStream(path, { fd: handle.fd, autoClose: false, end: snapshot.size - 1 })
+                ? handle.createReadStream({ autoClose: true, end: snapshot.size - 1 })
                 : Buffer.alloc(0);
-              if (snapshot.size) sources.push(source);
+              if (snapshot.size) {
+                // The FileHandle-backed stream exclusively owns closure, including on destroy.
+                handles.delete(handle);
+                const closed = new Promise((resolve) => source.once('close', resolve));
+                source.on('error', () => {}); // archiver reports it; closure must remain observed.
+                sources.push({ stream: source, closed });
+              }
               archive.append(source, { name: `${prefix}${name}` });
             } catch (error) {
               // Rotation may remove a listed name. Keep the remaining available records.
@@ -90,13 +103,16 @@ export function createLogFiles({ dataPath, shell, dialog, parent = () => undefin
         return destination;
       } catch (error) {
         archive.abort();
-        for (const source of sources) source.destroy();
+        for (const source of sources) source.stream.destroy();
         output.destroy();
         await closed;
+        await Promise.all(sources.map((source) => source.closed));
         await unlink(temporary).catch(() => {});
         throw error;
       } finally {
-        await Promise.all(handles.map((handle) => handle.close()));
+        // Source streams own transferred handles. Only never-transferred handles close here.
+        await Promise.all(sources.map((source) => source.closed));
+        await Promise.allSettled([...handles].map((handle) => handle.close()));
       }
     },
   };

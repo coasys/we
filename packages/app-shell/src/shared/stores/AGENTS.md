@@ -578,10 +578,11 @@ runtimeStore (WE-host-only):
   - canRestartExecutor: boolean — a restart can be offered: the host starts the backend, or the server has not refused it as local-only
   - pendingConsent: ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)
   - consentSecret: string — a code an approval returned, to be relayed to the asking app
-  - executorLogError: string — isolated diagnostics error; polling never clears or replaces the foreground runtime settings error. Hidden/old-session failures are ignored
+  - executorLogError: string — isolated tail-read error; polling never clears or replaces the foreground runtime settings error. Hidden/old-session failures are ignored
   - canManageExecutorLogs: boolean — this session uses a managed local Electron launch and the host confirms account-log capability; false for external/remote executors or an older host
   - canSetExecutorLogFilter: boolean — this operator runtime offers a live temporary log override and status; independent of desktop host support
   - executorLogFilterStatus: string — last reported startup/live override and UTC expiry. Refreshed on settings load, log polls, explicit refresh and override/revert; not a countdown
+  - executorLogFilterError: string — isolated backend-owned filter-status/write failure, displayed beside filter controls even while the log viewer is closed; missing-method errors explain older executor support
 - Actions:
   - loadLanguages(): fetches the installed languages
   - installLanguage(address: string): installs a language by content address, then reloads the list
@@ -610,8 +611,8 @@ runtimeStore (WE-host-only):
   - setExecutorLogVisible(visible: boolean): host-only viewer lifecycle; true while mounted in a visible window, false on hide/close/disposal. Cancels queued reads and invalidates late results without transport abort
   - openExecutorLogFolder(): opens the local Electron account log folder through the host; no pathname argument
   - exportExecutorLogs(): asks the local Electron host for a user-chosen ZIP destination and exports account log files only; cancellation is harmless
-  - setLogPreset(preset: default | network | debug): default/network save log_config for the next start (network enables kitsune2/holochain_p2p debug, iroh info). debug sets a true global live override immediately for 1800 seconds, without changing config or requiring restart
-  - loadExecutorLogFilter(): reads live override/startup filter and automatic UTC expiry through the runtime port
+  - setLogPreset(preset: default | network | debug): default/network save log_config for the next start (network enables kitsune2/holochain_p2p debug, iroh info). debug queues a true global live override for 1800 seconds, without config write or restart. Debug and Revert mutations execute in intent order per backend; backend privacy/message filters remain intact
+  - loadExecutorLogFilter(): reads live override/startup filter and UTC expiry through the runtime port; single-flight per backend, independent of startup settings and tail refreshes
   - revertExecutorLogFilter(): clears the temporary live override immediately, restoring the startup filter; does not change saved startup config
   - approveConsent(): grants the pending request
   - denyConsent(): declines the pending request

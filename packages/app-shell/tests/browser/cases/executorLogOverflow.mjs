@@ -21,7 +21,27 @@ export async function check({ click, count, evaluate, profile, scrollTo, screens
   await click('we-select[label="Log lines"]');
   await click('[role="option"]:has-text("1000 lines")');
   if (!(await count('pre:has-text("requested 1000 lines")'))) problems.push('line-count change did not reach refresh');
-  await new Promise((resolve) => setTimeout(resolve, 2200));
+  await evaluate(
+    () =>
+      new Promise((resolve, reject) => {
+        const log = document.querySelector('pre[aria-label="Executor log"]');
+        const latest = () =>
+          Math.max(0, ...[...(log?.textContent ?? '').matchAll(/lines poll (\d+)/g)].map((match) => Number(match[1])));
+        const before = latest();
+        const timer = setTimeout(() => {
+          observer.disconnect();
+          reject(new Error('No automatic poll marker arrived'));
+        }, 6000);
+        const observer = new MutationObserver(() => {
+          if (latest() > before) {
+            clearTimeout(timer);
+            observer.disconnect();
+            resolve();
+          }
+        });
+        observer.observe(log, { subtree: true, childList: true, characterData: true });
+      }),
+  );
   if ((await position())?.top >= -24) problems.push('automatic poll stole the scrolled-up position');
   await click('we-button:has-text("Follow tail")');
   if (Math.abs((await position())?.top ?? -100) > 24) problems.push('Follow tail did not resume at the newest end');
