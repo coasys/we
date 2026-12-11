@@ -28,6 +28,8 @@ export const fieldNotesTheme: FixtureTheme = {
   name: 'Newsprint',
   icon: 'newspaper',
   overrides: {
+    // The version it was written against, so a later migration knows what it has.
+    schemaVersion: 7,
     polarity: 'light',
     neutralSaturation: 0,
     saturation: 75,

@@ -7746,6 +7746,7 @@
       "name": "Newsprint",
       "icon": "newspaper",
       "overrides": {
+        "schemaVersion": 7,
         "polarity": "light",
         "neutralSaturation": 0,
         "saturation": 75,
