@@ -44,7 +44,7 @@ describe('the space assistant', () => {
     const ordered = dockRegistry.ordered().map((entry) => entry.id);
     expect(ordered[0]).toBe(ASSISTANT_DOCK_ID);
     // Two panels on the right, in the registry's order: the first is the outermost lane.
-    const placement: FloatPlacement = { snap: 'right', displace: true };
+    const placement: FloatPlacement = { snap: 'right', displace: true, x: 0, y: 0, w: 360, h: 800 };
     const desktop = { width: 1600, height: 1000 };
     const groups = edgeGroups(
       ordered.filter((id) => id === ASSISTANT_DOCK_ID || id === 'editor:inspector').map((id) => ({ id, placement })),
