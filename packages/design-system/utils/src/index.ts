@@ -304,7 +304,9 @@ function isRawCSSValue(value: string): boolean {
     and closes the class rather than the instance.
   */
   if (/^(oklch|oklab|lch|lab|hwb|color|color-contrast|light-dark)\(/i.test(value)) return true;
-  return /^-?(var\(|#|rgba?|hsla?|\d+(\.\d+)?(px|rem|em|%|vh|vw|vmin|vmax|ch|ex|\s))/.test(value);
+  return /^-?(var\(|#|rgba?|hsla?|\d+(\.\d+)?(px|rem|em|%|vh|vw|vmin|vmax|[dsl]v[hw]|cq(?:i|b|w|h|min|max)|ch|ex|lh|\s))/.test(
+    value,
+  );
 }
 
 /**
@@ -330,8 +332,18 @@ export const resolveLineHeight = makeTokenResolver(new Set(Object.keys(font.line
 /** Resolves fontWeight: numeric tokens ('100'–'900') → CSS var, CSS keywords → passthrough. */
 export const resolveFontWeight = makeTokenResolver(new Set(Object.keys(font.weight)), 'font-weight');
 
-/** Resolves fontFamily: token names → CSS var, raw CSS font stacks → passthrough. */
-export const resolveFontFamily = makeTokenResolver(new Set(Object.keys(font.family)), 'font-family');
+/**
+ * The faces a theme chooses, by the variables it writes them to. `base` is the body face and `mono`
+ * the code face: named in a template, they mean the theme's, not the scale's defaults beneath it.
+ * Resolved to the scale's own variables, a theme setting `monoFontFamily` changed every `we-code`
+ * and left a template's `fontFamily: 'mono'` in the system stack.
+ */
+const THEMED_FACES: Record<string, string> = { base: 'var(--we-font-family)', mono: 'var(--we-font-mono)' };
+const resolveFontToken = makeTokenResolver(new Set(Object.keys(font.family)), 'font-family');
+
+/** Resolves fontFamily: the theme's faces and token names → CSS var, raw CSS font stacks → passthrough. */
+export const resolveFontFamily = (value?: string): string | undefined =>
+  (value && THEMED_FACES[value]) || resolveFontToken(value);
 
 /**
  * Role names, kebab-cased, as a template writes them: `bg="surface-sunken"`.
