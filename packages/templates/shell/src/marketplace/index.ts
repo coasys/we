@@ -1,5 +1,8 @@
-import type { TemplateSchema } from '@we/schema-shared';
+import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
+import { examplesBrowseRoute } from './examples/browse';
+import { exampleDetailRoute } from './examples/detail';
+import { sourceSwitch } from './examples/pieces';
 import { marketplaceGate } from './MarketplaceGate';
 import { appsRoute } from './routes/AppsRoute';
 import { componentsRoute } from './routes/ComponentsRoute';
@@ -38,59 +41,46 @@ const tabBar = {
   })),
 };
 
-/** Whose things: the marketplace's, or the person's own library. */
-const shelfSwitch = {
-  type: 'Row',
-  props: { gap: '200', mb: '400' },
+const marketplaceHeader: SchemaNode = {
+  type: 'Column',
+  props: { bg: 'surface', ax: 'center', px: '500', pt: '900', borderBottom: '1px solid border' },
   children: [
-    ['marketplace', 'Marketplace', 'storefront'],
-    ['mine', 'Mine', 'archive'],
-  ].map(([value, label, icon]) => ({
-    type: 'we-button',
-    props: {
-      size: 'sm',
-      variant: { $: `local.shelf == '${value}' ? 'solid' : 'ghost'` },
-      onClick: { $setLocal: 'shelf', value },
+    {
+      type: 'Column',
+      props: { gap: '100', width: '100%', maxWidth: '1200px' },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: '400', ay: 'center', mb: '300' },
+          children: [
+            { type: 'we-icon', props: { name: 'storefront', size: 'lg', gradient: 'accent' } },
+            {
+              type: 'we-text',
+              props: { variant: 'heading-md' },
+              children: ['Module Marketplace'],
+            },
+          ],
+        },
+        {
+          type: 'we-text',
+          props: { mb: '500' },
+          children: [{ $: '`Browse and install community modules for your ${appearance.brand.name} spaces.`' }],
+        },
+        { type: 'Column', props: { mb: '400' }, children: [sourceSwitch(false)] },
+        tabBar,
+      ],
     },
-    children: [{ type: 'we-icon', props: { name: icon, slot: 'start' } }, label],
-  })),
+  ],
 };
 
 const marketplaceBrowser = {
   type: 'Column',
   props: { width: '100%', minHeight: '100%' },
   children: [
-    // Header
+    // Header — the examples' pages draw their own.
     {
-      type: 'Column',
-      props: { bg: 'surface', ax: 'center', px: '500', pt: '900', borderBottom: '1px solid border' },
-      children: [
-        {
-          type: 'Column',
-          props: { gap: '100', width: '100%', maxWidth: '1200px' },
-          children: [
-            {
-              type: 'Row',
-              props: { gap: '400', ay: 'center', mb: '300' },
-              children: [
-                { type: 'we-icon', props: { name: 'storefront', size: 'lg', gradient: 'accent' } },
-                {
-                  type: 'we-text',
-                  props: { variant: 'heading-md' },
-                  children: ['Module Marketplace'],
-                },
-              ],
-            },
-            {
-              type: 'we-text',
-              props: { mb: '500' },
-              children: [{ $: '`Browse and install community modules for your ${appearance.brand.name} spaces.`' }],
-            },
-            shelfSwitch,
-            tabBar,
-          ],
-        },
-      ],
+      type: '$if',
+      props: { condition: { $: "navigation.segments[0] != 'examples'" }, then: marketplaceHeader },
     },
 
     // Route content
@@ -109,7 +99,10 @@ export const marketplaceTemplate: TemplateSchema = {
       type: '$if',
       props: {
         // Their own things are theirs with or without a marketplace to share them in.
-        condition: { $: "datasetStore.marketplaceJoined || local.shelf == 'mine'" },
+        // Examples ship with the app, and need no marketplace either.
+        condition: {
+          $: "datasetStore.marketplaceJoined || local.shelf == 'mine' || navigation.segments[0] == 'examples'",
+        },
         then: marketplaceBrowser,
         else: {
           type: 'Column',
@@ -118,12 +111,21 @@ export const marketplaceTemplate: TemplateSchema = {
             marketplaceGate,
             {
               type: 'Row',
-              props: { ax: 'center', pb: '700' },
+              props: { ax: 'center', pb: '700', gap: '200' },
               children: [
                 {
                   type: 'we-button',
                   props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'shelf', value: 'mine' } },
                   children: [{ type: 'we-icon', props: { name: 'archive', slot: 'start' } }, 'See what you have kept'],
+                },
+                {
+                  type: 'we-button',
+                  props: {
+                    variant: 'ghost',
+                    size: 'sm',
+                    onClick: { $invoke: 'navigation.navigate', args: ['~/examples'] },
+                  },
+                  children: [{ type: 'we-icon', props: { name: 'sparkle', slot: 'start' } }, 'Browse the examples'],
                 },
               ],
             },
@@ -143,5 +145,7 @@ export const marketplaceTemplate: TemplateSchema = {
     { path: '/flows', ...flowsRoute },
     { path: '/rules', ...rulesRoute },
     { path: '/components', ...componentsRoute },
+    { path: '/examples', ...examplesBrowseRoute },
+    { path: '/examples/composition', ...exampleDetailRoute },
   ],
 };

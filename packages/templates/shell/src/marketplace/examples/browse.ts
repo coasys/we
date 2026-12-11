@@ -1,0 +1,734 @@
+/**
+ * The Examples source: WE's own designs, browsed by what they are, who they suit and how they feel.
+ *
+ * One page, five shelves (all, compositions, themes, parts, kinds). Chips narrow every shelf at
+ * once, because everything in an example carries the example's labels; within a facet any chip
+ * matches, across facets all of them must. The shelf, the chips and the search are in the address,
+ * so a filtered view can be linked to and Back undoes a chip.
+ */
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import { gatePrompt } from '@we/template-kit';
+
+import { compositionCard, compositionStage, kindCard, openExample, partCard, themeCard } from './cards';
+import {
+  FACET_LABEL,
+  FACETS,
+  facetValues,
+  FILTERED,
+  IN_VIEW,
+  LIBRARY,
+  type Shelf,
+  shown,
+  SHOWN_COUNT,
+  themesOf,
+} from './library';
+import { sectionHead, sourceSwitch, tags } from './pieces';
+
+const text = (children: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode => ({
+  type: 'we-text',
+  props,
+  children,
+});
+
+/** Narrow first: one row that scrolls sideways, which wraps once there is room. */
+const STRIP = {
+  wrap: false,
+  overflowX: 'auto',
+  scrollbarWidth: 'none',
+  smUpProps: { wrap: true, overflowX: 'visible' },
+};
+
+/** The page's measure: centred, at most 1200 wide. */
+const MEASURE = { width: '100%', maxWidth: '1200px', mx: 'auto' };
+
+/* ------------------------------------------------------------------------------------------------
+   Header
+   ------------------------------------------------------------------------------------------------ */
+
+function search(props: Record<string, SchemaProp>): SchemaNode {
+  return {
+    type: 'Search',
+    props: {
+      placeholder: 'Search examples, labels, kinds…',
+      value: { $: 'local.q' },
+      onSearch: { $setLocal: 'q', value: { $: 'arg' } },
+      width: '100%',
+      ...props,
+    },
+  };
+}
+
+const SHELF_TABS: Array<[string, string, string]> = [
+  ['all', 'All', ''],
+  ['compositions', 'Compositions', 'count(lib.compositions)'],
+  ['themes', 'Themes', 'count(lib.themes)'],
+  ['parts', 'Parts', 'count(lib.parts)'],
+  ['kinds', 'Kinds', 'count(lib.kinds)'],
+];
+
+function shelfTab([key, label, count]: [string, string, string]): SchemaNode {
+  const selected = `local.show == '${key}'`;
+  return {
+    type: 'Row',
+    props: {
+      role: 'tab',
+      tabindex: 0,
+      'aria-selected': { $: selected },
+      gap: '200',
+      ay: 'center',
+      py: '300',
+      flexShrink: 0,
+      cursor: 'pointer',
+      color: { $: `${selected} ? 'text' : 'text-muted'` },
+      borderBottom: { $: `${selected} ? '2px solid accent' : '2px solid transparent'` },
+      hoverProps: { color: 'text', borderColor: 'border-hover' },
+      onClick: { $setLocal: 'show', value: key },
+    },
+    children: [
+      text([label], { fontSize: '200', whiteSpace: 'nowrap' }),
+      ...(count
+        ? [
+            {
+              type: 'Row',
+              props: {
+                px: '200',
+                r: 'pill',
+                bg: { $: `${selected} ? 'accent-soft' : 'item-hover'` },
+                color: { $: `${selected} ? 'accent-text' : 'text-faint'` },
+              },
+              children: [text([{ $: count }], { fontSize: '100' })],
+            } as SchemaNode,
+          ]
+        : []),
+    ],
+  };
+}
+
+const header: SchemaNode = {
+  type: 'Column',
+  props: { bg: 'chrome', borderBottom: '1px solid border', px: '400', pt: '500', smUpProps: { px: '600', pt: '700' } },
+  children: [
+    {
+      type: 'Column',
+      props: { ...MEASURE, gap: '400' },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: '400', ay: 'center' },
+          children: [
+            {
+              type: 'Column',
+              props: {
+                width: '44px',
+                height: '44px',
+                r: '500',
+                bg: 'accent-soft',
+                color: 'accent-text',
+                ax: 'center',
+                ay: 'center',
+                flexShrink: 0,
+              },
+              children: [{ type: 'we-icon', props: { name: 'book-open', size: 'lg' } }],
+            },
+            {
+              type: 'Column',
+              props: { gap: '0', flex: '1', minWidth: '0' },
+              children: [
+                text(['Library'], { tag: 'h1', fontSize: '600', fontWeight: 'medium', letterSpacing: 'tight' }),
+                text(['Prebuilt designs to learn from, borrow, or start a space with.'], {
+                  fontSize: '200',
+                  color: 'text-muted',
+                  display: 'none',
+                  smUpProps: { display: 'block' },
+                }),
+              ],
+            },
+            {
+              type: 'Column',
+              props: { width: '320px', display: 'none', mdUpProps: { display: 'flex' } },
+              children: [search({})],
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'shell' },
+                then: {
+                  type: 'we-button',
+                  props: {
+                    variant: 'soft',
+                    tone: 'accent',
+                    display: 'none',
+                    smUpProps: { display: 'inline-flex' },
+                    onClick: { $invoke: 'shell.openAssistant' },
+                  },
+                  children: [{ type: 'we-icon', props: { name: 'sparkle', slot: 'start' } }, 'Ask the assistant'],
+                },
+              },
+            },
+          ],
+        },
+        sourceSwitch(true),
+        { type: 'Column', props: { mdUpProps: { display: 'none' } }, children: [search({})] },
+        {
+          type: 'Row',
+          props: { role: 'tablist', gap: '500', ...STRIP, smUpProps: { wrap: true, gap: '600' } },
+          children: SHELF_TABS.map(shelfTab),
+        },
+      ],
+    },
+  ],
+};
+
+/* ------------------------------------------------------------------------------------------------
+   Filters
+   ------------------------------------------------------------------------------------------------ */
+
+function facetButton(facet: (typeof FACETS)[number]): SchemaNode {
+  const open = `local.facet == '${facet}'`;
+  return {
+    type: 'we-button',
+    props: {
+      variant: { $: `${open} ? 'soft' : 'outline'` },
+      size: 'sm',
+      flexShrink: 0,
+      'aria-expanded': { $: open },
+      onClick: { $setLocal: 'facet', value: { $: `${open} ? '' : '${facet}'` } },
+    },
+    children: [
+      FACET_LABEL[facet],
+      {
+        type: '$if',
+        props: {
+          condition: { $: `count(local.${facet}) > 0` },
+          then: {
+            type: 'we-badge',
+            props: { variant: 'solid', tone: 'accent', size: 'sm', r: 'full' },
+            children: [{ $: `count(local.${facet})` }],
+          },
+        },
+      },
+      { type: 'we-icon', props: { name: { $: `${open} ? 'caret-up' : 'caret-down'` }, slot: 'end' } },
+    ],
+  };
+}
+
+function chipTray(facet: (typeof FACETS)[number]): SchemaNode {
+  const pressed = `chip.value in local.${facet}`;
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `local.facet == '${facet}'` },
+      then: {
+        type: 'Row',
+        props: { gap: '200', ay: 'center', ...STRIP },
+        children: [
+          text([FACET_LABEL[facet]], { variant: 'overline', color: 'text-faint', mr: '100', flexShrink: 0 }),
+          {
+            type: '$each',
+            // A value nothing would show is left out, unless it is pressed: it can still be let go of.
+            props: {
+              items: { $: `${facetValues(facet)}.filter(chip, chip.n > 0 || chip.value in local.${facet})` },
+              as: 'chip',
+            },
+            children: [
+              {
+                type: 'Row',
+                props: {
+                  role: 'button',
+                  tabindex: 0,
+                  'aria-pressed': { $: pressed },
+                  gap: '100',
+                  ay: 'center',
+                  height: '28px',
+                  px: '300',
+                  r: 'pill',
+                  flexShrink: 0,
+                  cursor: 'pointer',
+                  bg: { $: `${pressed} ? 'selected' : 'item-hover'` },
+                  color: { $: `${pressed} ? 'on-selected' : 'text'` },
+                  border: { $: `${pressed} ? '1px solid accent' : '1px solid transparent'` },
+                  hoverProps: { borderColor: 'border-hover' },
+                  onClick: { $toggleLocalIn: facet, value: { $: 'chip.value' } },
+                },
+                children: [
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: pressed },
+                      then: { type: 'we-icon', props: { name: 'check', size: 'xs' } },
+                    },
+                  },
+                  text([{ $: 'chip.value' }], { fontSize: '200', textTransform: 'capitalize', whiteSpace: 'nowrap' }),
+                  text([{ $: 'chip.n' }], {
+                    fontSize: '100',
+                    color: { $: `${pressed} ? 'on-selected' : 'text-faint'` },
+                  }),
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+}
+
+/** The chips pressed, each one a way to let go of it, and a way to let go of them all. */
+const activeFilters: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: FILTERED },
+    then: {
+      type: 'Row',
+      props: { gap: '200', ay: 'center', wrap: true },
+      children: [
+        ...FACETS.map((facet): SchemaNode => ({
+          type: '$each',
+          props: { items: { $: `local.${facet}` }, as: 'chosen' },
+          children: [
+            {
+              type: 'Row',
+              props: {
+                role: 'button',
+                tabindex: 0,
+                gap: '100',
+                ay: 'center',
+                height: '28px',
+                pl: '300',
+                pr: '200',
+                r: 'pill',
+                cursor: 'pointer',
+                bg: 'accent-soft',
+                color: 'accent-text',
+                border: '1px solid accent',
+                hoverProps: { bg: 'selected' },
+                'aria-label': { $: `'Remove ${FACET_LABEL[facet]}: ' + chosen` },
+                onClick: { $toggleLocalIn: facet, value: { $: 'chosen' } },
+              },
+              children: [
+                text([`${FACET_LABEL[facet]}: `], { fontSize: '200', whiteSpace: 'nowrap' }),
+                text([{ $: 'chosen' }], { fontSize: '200', whiteSpace: 'nowrap', textTransform: 'capitalize' }),
+                { type: 'we-icon', props: { name: 'x', size: 'xs' } },
+              ],
+            },
+          ],
+        })),
+        {
+          type: '$if',
+          props: {
+            condition: { $: "local.q != ''" },
+            then: {
+              type: 'Row',
+              props: {
+                gap: '100',
+                ay: 'center',
+                height: '28px',
+                pl: '300',
+                pr: '200',
+                r: 'pill',
+                cursor: 'pointer',
+                bg: 'accent-soft',
+                color: 'accent-text',
+                border: '1px solid accent',
+                onClick: { $setLocal: 'q', value: '' },
+              },
+              children: [
+                text([{ $: "'“' + local.q + '”'" }], { fontSize: '200', whiteSpace: 'nowrap' }),
+                { type: 'we-icon', props: { name: 'x', size: 'xs' } },
+              ],
+            },
+          },
+        },
+        {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            size: 'sm',
+            tone: 'accent',
+            onClick: [...FACETS.map((f) => ({ $setLocal: f, value: [] })), { $setLocal: 'q', value: '' }],
+          },
+          children: ['Clear all'],
+        },
+      ],
+    },
+  },
+};
+
+const filterBar: SchemaNode = {
+  type: 'Column',
+  props: { gap: '300' },
+  children: [
+    {
+      type: 'Row',
+      props: { gap: '300', ay: 'center' },
+      children: [
+        { type: 'Row', props: { gap: '200', flex: '1', minWidth: '0', ...STRIP }, children: FACETS.map(facetButton) },
+        {
+          type: 'Row',
+          props: { gap: '300', ay: 'center', flexShrink: 0, display: 'none', smUpProps: { display: 'flex' } },
+          children: [
+            text(
+              [
+                {
+                  $: `${FILTERED} ? ${SHOWN_COUNT} + ' of ' + count(${IN_VIEW}) : count(${IN_VIEW}) + ' ' + plural(count(${IN_VIEW}), 'example', 'examples')`,
+                },
+              ],
+              {
+                fontSize: '200',
+                color: 'text-faint',
+              },
+            ),
+          ],
+        },
+      ],
+    },
+    ...FACETS.map(chipTray),
+    activeFilters,
+  ],
+};
+
+/* ------------------------------------------------------------------------------------------------
+   The featured composition
+   ------------------------------------------------------------------------------------------------ */
+
+const insideCount = (icon: string, count: string, one: string, many: string): SchemaNode => ({
+  type: 'Row',
+  props: { gap: '100', ay: 'center' },
+  children: [
+    { type: 'we-icon', props: { name: icon, size: 'sm', color: 'text-muted' } },
+    text([{ $: count }], { fontSize: '200', fontWeight: 'semibold' }),
+    text([{ $: `plural(${count}, '${one}', '${many}')` }], { fontSize: '200', color: 'text-muted' }),
+  ],
+});
+
+/** The composition the source opens on, larger, with what is inside it counted. */
+const hero: SchemaNode = {
+  type: '$single',
+  props: { item: { $: 'lib.compositions[local.hero] ?? first(lib.compositions)' }, as: 'featured' },
+  children: [
+    {
+      type: 'Column',
+      props: {
+        position: 'relative',
+        bg: 'surface',
+        border: '1px solid border',
+        r: '800',
+        overflow: 'hidden',
+        mb: '700',
+      },
+      children: [
+        {
+          type: 'Column',
+          theme: {
+            $: `${'first(concat(featured.bundle.themes, featured.bundle.theme ? [featured.bundle.theme] : []))'}.overrides`,
+          },
+          props: {
+            position: 'absolute',
+            top: '0',
+            left: '0',
+            width: '100%',
+            height: '100%',
+            bgImage:
+              'radial-gradient(90% 120% at 0% 0%, color-mix(in oklch, accent 14%, transparent), transparent 65%), radial-gradient(80% 100% at 100% 100%, color-mix(in oklch, accent 8%, transparent), transparent 60%)',
+          },
+        },
+        {
+          type: 'Grid',
+          props: {
+            position: 'relative',
+            template: { $: "surface.tier == 'lg' ? '1.35fr 1fr' : '1fr'" },
+            gap: '600',
+            p: '400',
+            smUpProps: { p: '700', gap: '700' },
+            ay: 'center',
+          },
+          children: [
+            {
+              type: 'Column',
+              props: { gap: '500' },
+              children: [
+                compositionStage('featured', { aspect: '16 / 10.5', ground: false }),
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: 'count(lib.compositions) > 1' },
+                    then: {
+                      type: 'Row',
+                      props: { gap: '200' },
+                      children: [
+                        {
+                          type: '$each',
+                          props: { items: { $: 'lib.compositions' }, as: 'pager' },
+                          children: [
+                            {
+                              type: 'Column',
+                              props: {
+                                role: 'button',
+                                tabindex: 0,
+                                'aria-label': { $: "'Show ' + pager.name" },
+                                height: '4px',
+                                width: { $: "pager.id == featured.id ? '32px' : '16px'" },
+                                r: 'pill',
+                                cursor: 'pointer',
+                                bg: { $: "pager.id == featured.id ? 'accent' : 'border-strong'" },
+                                transition: 'width 200, background-color 200',
+                                onClick: { $setLocal: 'hero', value: { $: 'index' } },
+                              },
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  },
+                },
+              ],
+            },
+            {
+              type: 'Column',
+              props: { gap: '400', minWidth: '0' },
+              children: [
+                {
+                  type: 'Row',
+                  props: { gap: '200', ay: 'center', color: 'accent-text' },
+                  children: [
+                    { type: 'we-icon', props: { name: 'sparkle', size: 'sm' } },
+                    text(['Featured composition'], { variant: 'overline' }),
+                  ],
+                },
+                text([{ $: 'featured.name' }], {
+                  tag: 'h2',
+                  fontSize: '700',
+                  smUpProps: { fontSize: '800' },
+                  fontWeight: 'medium',
+                  letterSpacing: 'tight',
+                  lineHeight: 'tight',
+                }),
+                text([{ $: 'featured.description' }], {
+                  fontSize: '300',
+                  smUpProps: { fontSize: '400' },
+                  lineHeight: 'snug',
+                }),
+                {
+                  type: 'Column',
+                  props: { display: 'none', smUpProps: { display: 'flex' } },
+                  children: [
+                    text([{ $: "first(split(featured.note, '\\n\\n'))" }], {
+                      fontSize: '200',
+                      color: 'text-muted',
+                      lines: 3,
+                    }),
+                  ],
+                },
+                tags('concat(featured.labels.archetype, featured.labels.mood, [featured.labels.density])'),
+                {
+                  type: 'Row',
+                  props: { gap: '500', wrap: true },
+                  children: [
+                    insideCount('palette', `count(${themesOf('featured')})`, 'theme', 'themes'),
+                    insideCount('puzzle-piece', 'count(featured.parts)', 'part', 'parts'),
+                    insideCount('database', 'count(concat(featured.bundle.recordTypes))', 'kind', 'kinds'),
+                    insideCount(
+                      'browsers',
+                      "count(distinct(featured.screens.filter(s, s.device == 'desktop').map(s, s.route)))",
+                      'page',
+                      'pages',
+                    ),
+                  ],
+                },
+                {
+                  type: 'Row',
+                  props: { gap: '300', mt: '200', wrap: true },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: { variant: 'solid', onClick: openExample('featured.id') },
+                      children: [{ type: 'we-icon', props: { name: 'eye', slot: 'start' } }, 'Look inside'],
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        variant: 'outline',
+                        loading: { $: "bundleStore.marketplaceLoading == 'example-install:' + featured.id" },
+                        onClick: { $invoke: 'bundleStore.installExample', args: [{ $: 'featured.id' }] },
+                      },
+                      children: [
+                        { type: 'we-icon', props: { name: 'download-simple', slot: 'start' } },
+                        'Use in this space',
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
+/* ------------------------------------------------------------------------------------------------
+   Shelves
+   ------------------------------------------------------------------------------------------------ */
+
+const SECTIONS: Record<
+  Shelf,
+  { icon: string; title: string; subtitle: string; card: SchemaNode; as: string; columns: string; preview: number }
+> = {
+  compositions: {
+    icon: 'layout',
+    title: 'Compositions',
+    subtitle: 'Whole spaces: a template, its theme, its kinds of record.',
+    card: compositionCard('composition'),
+    as: 'composition',
+    columns: "surface.tier == 'lg' ? 3 : surface.tier == 'base' ? 1 : 2",
+    preview: 3,
+  },
+  themes: {
+    icon: 'palette',
+    title: 'Themes',
+    subtitle: 'Fonts, colours and textures, drawn in themselves.',
+    card: themeCard('theme'),
+    as: 'theme',
+    columns: "surface.tier == 'lg' ? 4 : surface.tier == 'md' ? 3 : 2",
+    preview: 4,
+  },
+  parts: {
+    icon: 'puzzle-piece',
+    title: 'Parts',
+    subtitle: 'Pieces of a layout to put into one of yours.',
+    card: partCard('part'),
+    as: 'part',
+    columns: "surface.tier == 'lg' ? 4 : surface.tier == 'md' ? 3 : 2",
+    preview: 4,
+  },
+  kinds: {
+    icon: 'database',
+    title: 'Kinds of record',
+    subtitle: 'The shapes the examples read.',
+    card: kindCard('kind'),
+    as: 'kind',
+    columns: "surface.tier == 'lg' ? 4 : surface.tier == 'md' ? 3 : surface.tier == 'sm' ? 2 : 1",
+    preview: 4,
+  },
+};
+
+/** One shelf as a section: all of it on its own tab, its first few under "All". */
+function section(shelf: Shelf): SchemaNode {
+  const s = SECTIONS[shelf];
+  const items = shown(shelf);
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `(local.show == 'all' || local.show == '${shelf}') && count(${items}) > 0` },
+      then: {
+        type: 'Column',
+        props: { mb: '700' },
+        children: [
+          sectionHead({
+            icon: s.icon,
+            title: s.title,
+            subtitle: s.subtitle,
+            seeAll: { shelf, count: `count(${items})`, when: `local.show == 'all' && count(${items}) > ${s.preview}` },
+          }),
+          {
+            type: 'Grid',
+            props: { columns: { $: s.columns }, gap: '400', smUpProps: { gap: '500' }, width: '100%' },
+            children: [
+              {
+                type: '$each',
+                props: { items: { $: `local.show == 'all' ? slice(${items}, 0, ${s.preview}) : ${items}` }, as: s.as },
+                children: [s.card],
+              },
+            ],
+          },
+        ],
+      },
+    },
+  };
+}
+
+const nothingMatches = gatePrompt({
+  icon: 'magnifying-glass',
+  iconColor: 'text-faint',
+  title: 'Nothing here matches',
+  body: 'Let go of a chip or two, or clear the search, to see more.',
+  fill: false,
+  gap: '300',
+  bodyWidth: '360px',
+  children: [
+    {
+      type: 'we-button',
+      props: {
+        variant: 'soft',
+        onClick: [...FACETS.map((f) => ({ $setLocal: f, value: [] })), { $setLocal: 'q', value: '' }],
+      },
+      children: ['Clear all'],
+    },
+  ],
+});
+
+const noExamples = gatePrompt({
+  icon: 'sparkle',
+  iconColor: 'text-faint',
+  title: 'No examples here yet',
+  body: 'This version of the app ships without examples.',
+  fill: false,
+  gap: '300',
+  bodyWidth: '360px',
+});
+
+const content: SchemaNode = {
+  type: 'Column',
+  props: { px: '400', py: '500', smUpProps: { px: '600', py: '600' } },
+  children: [
+    {
+      type: 'Column',
+      props: { ...MEASURE, gap: '0' },
+      children: [
+        { type: 'Column', props: { mb: '600' }, children: [filterBar] },
+        {
+          type: '$if',
+          props: {
+            condition: { $: "local.show == 'all' && !(" + FILTERED + ') && count(lib.compositions) > 0' },
+            then: hero,
+          },
+        },
+        ...(['compositions', 'themes', 'parts', 'kinds'] as const).map(section),
+        {
+          type: '$if',
+          props: { condition: { $: `count(lib.compositions) > 0 && ${SHOWN_COUNT} == 0` }, then: nothingMatches },
+        },
+      ],
+    },
+  ],
+};
+
+export const examplesBrowseRoute: SchemaNode = {
+  type: 'Column',
+  props: { width: '100%', minHeight: '100%', bg: 'chrome' },
+  $localState: {
+    show: { type: 'string', initial: 'all', syncParam: 'show' },
+    q: { type: 'string', initial: '', syncParam: 'q' },
+    facet: { type: 'string', initial: 'mood' },
+    hero: { type: 'number', initial: 0 },
+    ...Object.fromEntries(FACETS.map((f) => [f, { type: 'array', initial: [], syncParam: f }])),
+  },
+  children: [
+    {
+      type: '$single',
+      props: { item: { $: LIBRARY }, as: 'lib' },
+      children: [
+        header,
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'count(bundleStore.examples) == 0' },
+            then: { type: 'Column', props: { p: '700' }, children: [noExamples] },
+            else: content,
+          },
+        },
+      ],
+    },
+  ],
+};

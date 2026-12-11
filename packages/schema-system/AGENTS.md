@@ -33,6 +33,10 @@ A schema is a tree of nodes. Each node can have:
 - slot: The name of the slot this node should be rendered into (optional)
 - routes: For routing components, an array of nestable route objects (optional)
 - $localState / $queries: ephemeral state and hoisted subscriptions declared on the node (optional; see Dynamic Logic)
+- theme: draws the node's subtree in another theme — a theme's parameter object (what a theme's
+  `overrides` hold), or an expression answering one: { "theme": { "$": "theme.overrides" } } on a
+  card inside an $each over themes draws each card in the theme it shows. An expression answering
+  nothing draws the subtree in the theme around it.
 - styles: Raw CSS escape hatch — Record<string, string | number> applied as inline styles on a **wrapper div** that surrounds the component. Use only for CSS that must live on a wrapper: filter, clip-path, backdrop-filter, mix-blend-mode. When present the wrapper participates in layout (no display:contents), so CSS effects apply correctly. **Important:** this is NOT the same as props.styles. If you want to apply custom CSS to a Column, Row, or Grid's own element (e.g. a background image), put it in props.styles instead — node-level styles go on a wrapper div around the component and will be hidden behind the component's own background.
 
 The ROOT node carries two more, and both are required:
@@ -291,6 +295,7 @@ registers (listed last). Wrong-typed input answers with the empty value of its k
     filter(items, where, limit?) — The entries matching a where-object — the same grammar $query takes. `limit` keeps the first N. Prefer the comprehension `items.filter(x, …)` when the test is not a where-object.  e.g. filter(local.tasks, { status: 'done' }, 5)
     find(items, where?) — The first entry matching a where-object, or undefined. Without `where`, the first entry. Read a field off the result directly: `find(…).id` is undefined when nothing matched.  e.g. find(local.signalTypes, { slug: 'like' }).id
     first(items) — The first entry of a list, or undefined when it is empty.  e.g. first(local.posts).title
+    flat(items) — The entries of each list in a list, one after another, in order: `flat([[1, 2], [3]])` is [1, 2, 3] — `concat` with its lists given as one list. One level only; an entry that is not a list contributes nothing, as in `concat`. Anything that is not a list gives [].  e.g. distinct(flat(local.posts.map(p, p.tags)))
     indexOf(items, value) — The position of the first entry equal to `value`, counting from 0, or -1 when there is none. Records compare by `id`, as in `distinct`. Anything that is not a list gives -1.  e.g. indexOf(board.children, column.id)
     insertAfter(items, anchor, value) — A new list with `value` put straight after the first entry equal to `anchor`, or at the end when `anchor` is not in it. Records compare by `id`. An absent `value` leaves the list as it was; anything that is not a list is read as [].  e.g. insertAfter(board.children, previous.id, column.id)
     insertAt(items, index, value) — A new list with `value` put at position `index`, counting from 0. An index below 0 puts it first and one past the end puts it last; an absent `value` leaves the list as it was. Anything that is not a list is read as [].  e.g. insertAt(space.enabledViews, 0, view)
@@ -312,6 +317,7 @@ registers (listed last). Wrong-typed input answers with the empty value of its k
     trim(text) — The text without leading and trailing whitespace.  e.g. trim(local.search) != ''
     upper(text) — The text in upper case.  e.g. upper(item.code)
   Numbers:
+    hash(value, n?) — A whole number worked out from `value` (a record is taken by its `id`) — the same for the same value, everywhere and on every render. With `n`, between 0 and n − 1: a stable choice per record.  e.g. hash(row.id, 3) == 0 ? 'grayscale(1)' : 'none'
     max(...values) — The largest of the numbers given, or of the entries of a list when it is the only argument. Non-numbers count as 0; no numbers at all (or an empty list) gives 0.  e.g. max(local.page - 1, 0)
     min(...values) — The smallest of the numbers given, or of the entries of a list when it is the only argument. Non-numbers count as 0; no numbers at all (or an empty list) gives 0.  e.g. min(count(local.rows), 20)
     round(value, digits?) — The number rounded to `digits` decimal places (default 0). Non-numbers round to 0.  e.g. round(item.progress * 100)
@@ -1078,6 +1084,12 @@ Single model item (load one record, render children with it in context):
 }
 Renders nothing until a matching record is found. Like $each but for a single result.
 query options (entity, params, include, dataset, subscribe) work identically to $query.
+
+item may instead be an expression, for one value the page already has — the record its address
+names, out of a store's list — so the children read it by name rather than repeating the lookup:
+{ "type": "$single", "props": { "item": { "$": "find(bundleStore.exampleDetails, { id: navigation.params.id })" }, "as": "example" },
+  "children": [{ "type": "we-text", "children": [{ "$": "example.name" }] }] }
+Nothing is drawn while it answers no object; the children keep their state as it changes.
 
 Route outlet:
 { "type": "$routes" }

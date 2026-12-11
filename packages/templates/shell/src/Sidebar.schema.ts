@@ -151,17 +151,27 @@ const rail: SchemaNode = railShell({
       // What the assistant points at it by (`point_at`'s `assistant_button`).
       key: 'assistant',
     },
-    // Only where the seed names a marketplace: without one the overlay is a dead end saying so.
+    /*
+      The library: the marketplace where the seed names one, the person's own things, and the
+      examples the app ships. Where there is neither a marketplace nor an example, the overlay is a
+      dead end saying so, and it is not offered. Without a marketplace it opens on the examples.
+    */
     {
       type: '$if',
       props: {
-        condition: { $: 'datasetStore.marketplaceConfigured' },
+        condition: { $: 'datasetStore.marketplaceConfigured || count(bundleStore.examples) > 0' },
         then: {
           ...railItem({
-            icon: 'storefront',
-            label: 'Marketplace',
+            icon: 'book-open',
+            label: 'Library',
             active: { $: "shell.activeView == 'marketplace'" },
-            onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['marketplace'] }],
+            onClick: [
+              { $invoke: 'appStore.deactivateApp' },
+              {
+                $invoke: 'shell.openView',
+                args: ['marketplace', { $: "datasetStore.marketplaceConfigured ? '/templates' : '/examples'" }],
+              },
+            ],
           }),
           key: 'marketplace',
         },

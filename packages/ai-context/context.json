@@ -7153,6 +7153,12 @@
         },
         "marketplaceLoading": {
           "type": "string"
+        },
+        "examples": {
+          "type": "array"
+        },
+        "exampleDetails": {
+          "type": "array"
         }
       },
       "actions": [
@@ -7166,7 +7172,8 @@
         "removeBundle",
         "exportSpace",
         "publishSpace",
-        "installFromMarketplace"
+        "installFromMarketplace",
+        "installExample"
       ],
       "groups": {
         "busy": "library",
@@ -7174,7 +7181,10 @@
         "closeSetUp": "library",
         "confirmInstall": "library",
         "confirmSetUp": "library",
+        "exampleDetails": "library",
+        "examples": "library",
         "exportSpace": "library",
+        "installExample": "library",
         "installFromFile": "library",
         "installFromMarketplace": "library",
         "installed": "library",
@@ -7189,7 +7199,14 @@
       },
       "ambient": ["cancelInstall", "toggleSpace", "openSetUp", "closeSetUp"],
       "destructive": ["removeBundle"],
-      "needsArgs": ["installFromFile", "toggleSpace", "openSetUp", "removeBundle", "installFromMarketplace"]
+      "needsArgs": [
+        "installFromFile",
+        "toggleSpace",
+        "openSetUp",
+        "removeBundle",
+        "installFromMarketplace",
+        "installExample"
+      ]
     },
     {
       "name": "chatStore",
