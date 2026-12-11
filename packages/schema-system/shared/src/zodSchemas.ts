@@ -129,6 +129,17 @@ const themeParameterShape = {
         .strict(),
     )
     .optional(),
+  texture: z
+    .object({
+      grain: z.number().min(0).max(1).optional(),
+      grainScale: z.number().optional(),
+      image: z.string().optional(),
+      size: z.number().optional(),
+      blend: z.enum(['multiply', 'screen', 'overlay', 'soft-light', 'normal']).optional(),
+      opacity: z.number().min(0).max(1).optional(),
+    })
+    .strict()
+    .optional(),
   letterSpacing: z.string().optional(),
   lineHeight: z.string().optional(),
   fontScale: z.number().optional(),

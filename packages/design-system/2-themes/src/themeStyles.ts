@@ -41,6 +41,7 @@ import { applyFontFaces } from './fontFaces';
 import type { ThemeOverrides, ThemeRole } from './overrides';
 import { isThemeName, THEME_PRESETS } from './presets';
 import { fetchesRemotely } from './sanitiseCss';
+import { TEXTURE_ATTRIBUTE, TEXTURE_VARS, textureVars } from './texture';
 import { type DirectSetting, THEME_SETTING_VARIABLES, writeThemeSettings } from './themeSettings';
 
 /**
@@ -434,6 +435,10 @@ export function themeParametersToStyle(overrides: ThemeOverrides): Record<string
     if (image && isGradientList(image)) style[surfaceImageVar(role)] = image;
   }
 
+  // The texture over everything: variables the token stylesheet's texture layer reads. A texture with
+  // a problem writes none, so a root carries a layer only when there is something to draw in it.
+  Object.assign(style, textureVars(theme.texture));
+
   // Semantic roles → pin individual --we-role-* variables. Roles not listed keep
   // their parametric defaults over the scale (declared in the tokens CSS).
   if (theme.roles) {
@@ -608,6 +613,7 @@ export function clearThemeVars(root: HTMLElement): void {
   // theme carried go unless another theme on screen carries them too.
   appliedThemes.delete(root);
   applyFontFaces(root, {});
+  root.removeAttribute?.(TEXTURE_ATTRIBUTE);
 }
 
 /**
@@ -699,6 +705,9 @@ export function applyThemeVars(root: HTMLElement, asked: ThemeOverrides, options
   if (root === root.ownerDocument?.documentElement) root.setAttribute?.(MOTION_ATTRIBUTE, display.motion);
   applyFontFaces(root, theme);
   const styles = themeParametersToStyle(theme);
+  // The layer the texture is drawn in exists only where a theme has one: see `texture.ts`.
+  if (styles[TEXTURE_VARS.image]) root.setAttribute?.(TEXTURE_ATTRIBUTE, '');
+  else root.removeAttribute?.(TEXTURE_ATTRIBUTE);
   // The font scale: the root font size at the document, the scoped variable anywhere below it.
   if (root === root.ownerDocument?.documentElement) delete styles[SCOPED_FONT_SCALE_VAR];
   const previous = appliedThemeVars.get(root);

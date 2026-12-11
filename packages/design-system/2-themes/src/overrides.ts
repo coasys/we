@@ -10,6 +10,7 @@
 import type { ComponentThemeStateKey, PaletteHue, RoleToken, SurfaceImageRole, TypeRole } from '@we/tokens';
 
 import type { FontFaceSetting } from './fontFaces';
+import type { TextureSetting } from './texture';
 
 /**
  * Semantic role slots a theme can override individually.
@@ -214,6 +215,12 @@ export type ThemeOverrides = {
    * is fetched. See `fontFaces.ts`.
    */
   fontFaces?: FontFaceSetting[];
+  /**
+   * A texture laid over everything the theme reaches — grain, or a tile the theme carries — mixed in
+   * with a blend mode, as ink sits in paper. Over content, where `surfaceImages` are under it. See
+   * `texture.ts`.
+   */
+  texture?: TextureSetting;
   letterSpacing?: string; // --we-theme-letter-spacing  (e.g. "0.05em" for airy headlines)
   lineHeight?: string; // --we-theme-line-height  (e.g. "1.5" or "relaxed")
   fontScale?: number; // scales root font-size (1 = 100%, 1.125 = 112.5%) — affects all rem-based tokens

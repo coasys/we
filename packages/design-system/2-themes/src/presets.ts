@@ -507,6 +507,17 @@ export { COMPONENT_TYPE_PROPERTIES, writeComponentOverrides, writeTypeStyles } f
 export { migrateOverrides, parseOverrides, THEME_SCHEMA_VERSION } from './migrate';
 export { type ThemeSideName, themeSides, withThemeSide } from './sides';
 export { fontFaceFamilies, fontFaceProblem, type FontFaceSetting, MAX_FONT_FACE_BYTES } from './fontFaces';
+export {
+  grainTile,
+  MAX_TEXTURE_BYTES,
+  TEXTURE_ATTRIBUTE,
+  TEXTURE_BLENDS,
+  TEXTURE_VARS,
+  type TextureBlend,
+  textureProblem,
+  type TextureSetting,
+  textureVars,
+} from './texture';
 export { themingReference } from './reference';
 export {
   currentDisplay,
