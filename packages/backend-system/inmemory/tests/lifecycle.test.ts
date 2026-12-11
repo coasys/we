@@ -59,6 +59,16 @@ describe('createInMemoryLifecycle', () => {
     await expect(lifecycle.join('inmemory://nowhere')).rejects.toThrow(/nothing published/);
   });
 
+  it('answers the members a dataset was seeded with, and nobody for one without', async () => {
+    const lifecycle = createInMemoryLifecycle([
+      { id: 'garden', name: 'Garden', members: ['did:a', 'did:b'] },
+      { id: 'quiet', name: 'Quiet' },
+    ]);
+    expect(await lifecycle.members!('garden')).toEqual(['did:a', 'did:b']);
+    expect(await lifecycle.members!('quiet')).toEqual([]);
+    expect(await lifecycle.members!('nowhere')).toEqual([]);
+  });
+
   it('unsubscribe stops events', async () => {
     const lifecycle = createInMemoryLifecycle();
     const onAdded = vi.fn();
