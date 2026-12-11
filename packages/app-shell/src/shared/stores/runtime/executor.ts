@@ -190,16 +190,50 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   let configLoad = 0;
 
   /**
+   * The writes a backend acknowledged that no read has shown yet, in order. `read` is the count of
+   * reads begun when the write was acknowledged: every read begun after it covers it.
+   */
+  let acknowledged: {
+    read: number;
+    target: ReturnType<typeof runtime>;
+    set: Record<string, unknown>;
+    unset: string[];
+    restartPending: boolean;
+  }[] = [];
+
+  /**
    * Read the config file, and MCP and log levels out of it. The result of a read that a newer read
    * overtook, or that ends after the settings moved to another backend, is dropped. A failure of
-   * such a read still reaches `run`'s error, as every call does. Says which of the three it was.
+   * such a read still reaches `run`'s error, as every call does.
+   *
+   * When the newest read fails, the rows take every write the backend acknowledged since the last
+   * read that succeeded, in order, so they never show a saved key as unsaved (and clearing it unsets
+   * it), and the restart notice follows the last of them.
    */
-  async function loadExecutorConfig(): Promise<'applied' | 'failed' | 'dropped'> {
+  async function loadExecutorConfig(): Promise<void> {
     const load = ++configLoad;
     const target = runtime();
     const loaded = await run('loadExecutorConfig', () => target?.executorConfig?.());
-    if (load !== configLoad || runtime() !== target) return 'dropped';
-    if (!loaded.ok || !loaded.value) return 'failed';
+    if (load !== configLoad || runtime() !== target) return;
+    acknowledged = acknowledged.filter((write) => write.target === target);
+    if (!loaded.ok || !loaded.value) {
+      const current = executorConfig();
+      if (!current || !acknowledged.length) return;
+      const values = new Map(current.entries.map(({ key, value }) => [key, value]));
+      for (const { set, unset } of acknowledged) {
+        for (const key of unset) values.set(key, null);
+        for (const [key, value] of Object.entries(set)) values.set(key, value);
+      }
+      const { restartPending } = acknowledged[acknowledged.length - 1];
+      setExecutorRestartPending(restartPending);
+      setExecutorConfig({
+        ...current,
+        restartPending,
+        entries: current.entries.map((entry) => ({ ...entry, value: values.get(entry.key) })),
+      });
+      return;
+    }
+    acknowledged = acknowledged.filter((write) => write.read >= load);
     const config = loaded.value;
     const value = (key: string) => config.entries.find((entry) => entry.key === key)?.value;
     batch(() => {
@@ -210,18 +244,14 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
       setLogLevelMap(levels && typeof levels === 'object' ? { ...(levels as Record<string, string>) } : {});
       setExecutorRestartPending(config.restartPending);
     });
-    return 'applied';
   }
 
   /**
    * Write keys to the config file, then read it back. A key the backend will not write is said in
    * the error slot, in its own words, with the key it is about. True when every key was written.
    *
-   * When the read back fails, the rows take what the backend said it wrote, so they never show a
-   * saved key as unsaved (and clearing it unsets it), and the restart notice follows the write.
-   * Only while that backend is still the one the rows show: a write that ends after the settings
-   * moved to another backend changes nothing there, and says nothing there. A read back that a newer
-   * read overtook leaves the rows to that newer read.
+   * A write that ends after the settings moved to another backend changes nothing there, and says
+   * nothing there.
    */
   async function writeExecutorConfig(set: Record<string, unknown>, unset: string[] = []): Promise<boolean> {
     const target = runtime();
@@ -230,26 +260,16 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     const { refused, restartPending } = written.value;
     // The settings moved to another backend meanwhile: nothing of this write belongs on screen.
     if (runtime() !== target) return !refused.length;
-    const read = await loadExecutorConfig();
+    const refusedKeys = new Set(refused.map(({ key }) => key));
+    acknowledged.push({
+      read: configLoad,
+      target,
+      set: Object.fromEntries(Object.entries(set).filter(([key]) => !refusedKeys.has(key))),
+      unset: unset.filter((key) => !refusedKeys.has(key)),
+      restartPending,
+    });
+    await loadExecutorConfig();
     if (runtime() !== target) return !refused.length;
-    const current = executorConfig();
-    if (read === 'failed' && current) {
-      const refusedKeys = new Set(refused.map(({ key }) => key));
-      setExecutorRestartPending(restartPending);
-      setExecutorConfig({
-        ...current,
-        restartPending,
-        entries: current.entries.map((entry) =>
-          refusedKeys.has(entry.key)
-            ? entry
-            : entry.key in set
-              ? { ...entry, value: set[entry.key] }
-              : unset.includes(entry.key)
-                ? { ...entry, value: null }
-                : entry,
-        ),
-      });
-    }
     if (refused.length) {
       setError(refused.map(({ key, reason, detail }) => `${key}: ${reason}${detail ? ` (${detail})` : ''}`).join('; '));
     }
@@ -313,16 +333,10 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
 
   async function loadExecutorSettings(): Promise<void> {
     setHeldValues({});
-    if (onServer()) {
-      await loadExecutorConfig();
-      return;
-    }
+    if (onServer()) return loadExecutorConfig();
     const host = executorHost();
     if (!host) return;
-    if (configInFile()) {
-      await loadExecutorConfig();
-      return;
-    }
+    if (configInFile()) return loadExecutorConfig();
     if (!host.getSettings) return;
     try {
       const settings = await host.getSettings();

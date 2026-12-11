@@ -714,6 +714,69 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(row('mcp_port')).toMatchObject({ value: '3002' });
     });
 
+    // The pair's read back is dropped for a newer read of another key's write, and that read fails:
+    // the rows still show both writes, as the file holds them.
+    it('keeps every acknowledged write on screen when the newest read back fails', async () => {
+      const { runtime, host } = configBackend();
+      const pair = ['sfu_service_public_url', 'sfu_service_listen'];
+      let file: Record<string, unknown> = {};
+      const answers: (() => void)[] = [];
+      let failing = false;
+      runtime.executorConfig = async () => {
+        if (failing) {
+          const n = answers.length;
+          await new Promise<void>((resolve) => answers.push(resolve));
+          if (n > 0) throw new Error('read failed');
+        }
+        return {
+          file: '/data/executor-config.json',
+          restartPending: false,
+          entries: [...pair, 'mcp_port'].map((key) => ({
+            key,
+            kind: key === 'mcp_port' ? ('number' as const) : ('text' as const),
+            value: file[key],
+            writableFrom: 'anywhere' as const,
+            pinned: false,
+          })),
+        };
+      };
+      runtime.setExecutorConfig = async (set, unset = []) => {
+        file = { ...file, ...set };
+        for (const key of unset) delete file[key];
+        return { restartPending: true, refused: [] };
+      };
+      executorHost = host;
+      setActiveView('settings');
+      ports = { runtime };
+      const store = mount();
+      await vi.waitFor(() => expect(store.executorConfigRows()).toHaveLength(3));
+      const row = (key: string) => store.executorConfigRows().find((r) => r.key === key);
+
+      failing = true;
+      await store.setExecutorConfigValue('sfu_service_public_url', 'wss://sfu.example');
+      const pairSaved = store.setExecutorConfigValue('sfu_service_listen', '0.0.0.0:12010');
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+      const portSaved = store.setExecutorConfigValue('mcp_port', '3002');
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+      answers[0]();
+      await pairSaved;
+      answers[1]();
+      await portSaved;
+      failing = false;
+
+      expect(file).toEqual({
+        sfu_service_public_url: 'wss://sfu.example',
+        sfu_service_listen: '0.0.0.0:12010',
+        mcp_port: 3002,
+      });
+      expect(row('sfu_service_public_url')).toMatchObject({ value: 'wss://sfu.example' });
+      expect(row('sfu_service_listen')).toMatchObject({ value: '0.0.0.0:12010' });
+      expect(row('mcp_port')).toMatchObject({ value: '3002' });
+      // The pair is saved, so clearing one unsets both in the file.
+      await store.setExecutorConfigValue('sfu_service_listen', '');
+      expect(file).toEqual({ mcp_port: 3002 });
+    });
+
     // "Restart now" follows a saved write even when the read back fails.
     it('shows the restart a write asks for when its read back fails', async () => {
       const { runtime, host } = configBackend();
