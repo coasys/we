@@ -63,6 +63,7 @@ import { Dynamic } from 'solid-js/web';
 import { AnimateRenderer } from './AnimateRenderer';
 import { ConditionalRenderer } from './ConditionalRenderer';
 import { keepRows } from './keptRows';
+import { READING_LINE_EVENTS, watchesReadingLine, watchReadingLine } from './readingLine';
 import { SurfaceRenderer } from './SurfaceRenderer';
 import type { RendererOutput, RenderProps, SchemaNode } from './types';
 import { useVisualEditor } from './VisualEditorContext';
@@ -1759,6 +1760,23 @@ function RenderNode(
     if (themed && wrapperRef) applyThemeVars(wrapperRef, themed);
   });
 
+  // Arriving on the reading line and leaving it — see `readingLine.ts`. The handlers are this node's
+  // own, resolved as its other events are, and called with an event naming which it was.
+  if (watchesReadingLine(node.props)) {
+    createEffect(() => {
+      const target = wrapperRef?.firstElementChild ?? wrapperRef;
+      if (!target) return;
+      onCleanup(
+        watchReadingLine(target, (inView) => {
+          const handler = propMemos[inView ? 'onInView' : 'onOutOfView']?.();
+          const run = asThisNode(Array.isArray(handler) ? composeHandlers(handler) : handler);
+          if (typeof run === 'function')
+            untrack(() => (run as (event: Event) => unknown)(new CustomEvent(inView ? 'inview' : 'outofview')));
+        }),
+      );
+    });
+  }
+
   /**
    * Build this node's children ONCE and reuse the result.
    *
@@ -1831,6 +1849,7 @@ function RenderNode(
       const attrs: Record<string, unknown> = {};
       for (const [key, memo] of Object.entries(propMemos)) {
         if (isEventProp(key)) {
+          if ((READING_LINE_EVENTS as readonly string[]).includes(key)) continue;
           const val = memo();
           attrs[key] = asThisNode(Array.isArray(val) ? composeHandlers(val) : val);
         }
@@ -1868,6 +1887,7 @@ function RenderNode(
   const reactiveAttrs = createMemo(() => {
     const attrs: Record<string, unknown> = {};
     for (const [key, memo] of Object.entries(propMemos)) {
+      if ((READING_LINE_EVENTS as readonly string[]).includes(key)) continue;
       const val = memo();
       if (isEventProp(key)) attrs[key] = asThisNode(Array.isArray(val) ? composeHandlers(val) : val);
       else attrs[key] = permitted(key, val, native);

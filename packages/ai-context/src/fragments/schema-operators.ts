@@ -1027,6 +1027,17 @@ Place a sentinel at the bottom of the header, reference it in the sticky nav:
   ]}]
 }
 
+Following the reader: onInView / onOutOfView, on any node.
+They fire when the node reaches the reading line (two-fifths down the viewport) and when it leaves it,
+so of a run of stacked sections exactly one is in view at a time. Handlers like any other:
+  { "type": "Column",
+    "props": { "id": "networks", "onInView": { "$setLocal": "chapter", "value": "networks" } }, "children": [...] }
+and an index that lights the one being read:
+  { "type": "we-text", "props": { "fontWeight": { "$": "local.chapter == 'networks' ? '700' : '400'" },
+    "onClick": { "$invoke": "viewState.scrollToId", "args": ["networks"] } }, "children": ["Grow in networks"] }
+On transitions only (a node already on the line when it appears is told once). The address is never touched.
+For something to appear as it scrolls in, use $animate's scrollReveal instead.
+
 Single model item (load one record, render children with it in context):
 {
   "type": "$single",
