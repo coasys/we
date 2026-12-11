@@ -561,8 +561,15 @@ defineFunction({
   doc: 'A whole number worked out from `value` (a record is taken by its `id`) — the same for the same value, everywhere and on every render. With `n`, between 0 and n − 1: a stable choice per record.',
   example: "hash(row.id, 3) == 0 ? 'grayscale(1)' : 'none'",
   impl: ([value, n]) => {
+    // A record by its id; anything else by its JSON text, so two different objects differ.
     const text =
-      value && typeof value === 'object' && 'id' in value ? String((value as { id: unknown }).id) : String(value ?? '');
+      value == null
+        ? ''
+        : typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+          ? String(value)
+          : typeof value === 'object' && 'id' in value
+            ? String(value.id)
+            : (JSON.stringify(value) ?? '');
     let h = 0x811c9dc5;
     for (let i = 0; i < text.length; i++) {
       h ^= text.charCodeAt(i);
