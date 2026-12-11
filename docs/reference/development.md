@@ -85,6 +85,18 @@ primitive does not take — that missing piece is the fix, not the local value.
 it, a workaround is fine — but name it, in the PR description or an issue, with where the real fix
 belongs, so it is resolved rather than walked around again.
 
+### Reading desktop executor logs
+
+Electron keeps two different logs: `ad4m.log` holds host/startup output and starts with a pointer
+to the Rust log; `logs/executor-0.log` holds the executor records. Runtime startup settings can
+show a bounded live tail, filter it locally and follow new lines until the reader scrolls up.
+The open panel polls every two seconds only in a visible window; closing it stops collection.
+Electron alone offers account-scoped Open log folder and native-dialog ZIP export through the
+host adapter, not arbitrary renderer paths. Log presets are saved for the next executor start.
+The debug preset covers known/configured targets: the current per-target log_config cannot
+express a global debug filter. See `apps/we-electron/DEVELOPMENT.md`, Executor log diagnostics,
+for retention, sharing precautions and exact presets.
+
 ---
 
 ### The executor must match the pin (CRITICAL)

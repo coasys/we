@@ -389,3 +389,30 @@ If the build fails, check:
 - `package.json` extraResources paths are correct
 - AD4M executor binary exists
 - Flux dist folder exists (if bundling Flux)
+
+### Executor log diagnostics
+
+Each run starts `ad4m.log` with `executor log: <dataPath>/logs/executor-0.log`.
+The host file records startup/custody and captured stdout/stderr; Rust's `--log-dir` writes the
+actual executor log in `logs/executor-0.log`, keeping rotated runs 1–4. Runtime's log viewer reads
+that Rust log, not `ad4m.log`.
+
+Startup settings can show/hide the live log: 200, 1000 or 2000 lines, text/level filtering and a
+follow-tail control. Scrolling up pauses following without stopping collection. Polling is every
+two seconds only while the panel is mounted in a visible window; closing it, hiding the app or
+leaving settings stops polling. Filters are local, not backend queries.
+
+**Open log folder** and **Export logs ZIP** are available here and on the Electron tray menu.
+The main process owns both paths: the account in use when export begins supplies regular
+`logs/*.log` and `ad4m*.log` files, and a native Save dialog supplies the destination.
+Symlink files/directories are not traversed. No renderer-supplied path is accepted; IPC remains
+restricted to the main app window's top frame. Export cancellation writes nothing. Logs may hold
+private data: inspect an archive before sharing it. Tauri/web omit these Electron-only controls;
+a remote runtime never opens the local executor's logs.
+
+Log presets write `log_config` through the existing runtime config port (or the Tauri settings
+adapter). **Default** removes overrides; **Network debug** sets kitsune2 and holochain_p2p to debug,
+iroh to info; **Debug all configured targets** sets the known default/network and configured
+targets to debug. The pinned executor's per-target config cannot express a true global debug
+filter, so this preset does not claim one. Every preset requires an executor restart, not an app
+UI reload; a remotely served executor must be restarted on its host if runtime restart refuses.

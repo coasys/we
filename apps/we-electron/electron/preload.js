@@ -50,6 +50,8 @@ contextBridge.exposeInMainWorld('electron', {
   },
 
   // Start the executor over (a new port and credential) and reload the window.
+  openExecutorLogFolder: () => ipcRenderer.invoke('executor-open-log-folder'),
+  exportExecutorLogs: () => ipcRenderer.invoke('executor-export-logs'),
   restartExecutor: () => ipcRenderer.invoke('executor-restart'),
   chooseFile: (options) => ipcRenderer.invoke('executor-choose-file', options),
 

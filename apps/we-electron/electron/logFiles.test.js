@@ -1,0 +1,88 @@
+import { mkdir, mkdtemp, readdir, readFile, rm, symlink, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+
+import { afterEach, beforeEach, expect, it, vi } from 'vitest';
+
+import { createLogFiles } from './logFiles.js';
+
+let root;
+beforeEach(async () => {
+  root = await mkdtemp(join(tmpdir(), 'we-log-export-'));
+});
+afterEach(async () => {
+  await rm(root, { recursive: true, force: true });
+});
+it('opens only the account log directory and propagates shell refusal', async () => {
+  const shell = { openPath: vi.fn(async () => '') };
+  const logs = createLogFiles({ dataPath: () => root, shell, dialog: {} });
+  await logs.openFolder('ignored renderer path');
+  expect(shell.openPath).toHaveBeenCalledWith(join(root, 'logs'));
+  shell.openPath.mockResolvedValue('No application');
+  await expect(logs.openFolder()).rejects.toThrow('No application');
+});
+it('cancel does not create an archive or inspect source files', async () => {
+  const logs = createLogFiles({
+    dataPath: () => root,
+    shell: {},
+    dialog: { showSaveDialog: async () => ({ canceled: true }) },
+  });
+  expect(await logs.exportLogs()).toBeNull();
+  expect(await readdir(root)).toEqual([]);
+});
+it('archives only account logs, not unrelated files or symlinks', async () => {
+  await mkdir(join(root, 'logs'));
+  await writeFile(join(root, 'logs/executor-0.log'), 'runtime-record');
+  await writeFile(join(root, 'ad4m.log'), 'host-record');
+  await writeFile(join(root, 'ad4m.previous.log'), 'previous-host-record');
+  await writeFile(join(root, 'secrets.json'), 'never-export-secret');
+  await symlink(join(root, 'secrets.json'), join(root, 'logs/linked.log'));
+  const destination = join(root, 'out.zip');
+  const logs = createLogFiles({
+    dataPath: () => root,
+    shell: {},
+    dialog: { showSaveDialog: async () => ({ filePath: destination }) },
+  });
+  expect(await logs.exportLogs()).toBe(destination);
+  const zip = await readFile(destination);
+  expect(zip.subarray(0, 2).toString()).toBe('PK');
+  expect(zip.includes(Buffer.from('logs/executor-0.log'))).toBe(true);
+  expect(zip.includes(Buffer.from('ad4m.log'))).toBe(true);
+  expect(zip.includes(Buffer.from('ad4m.previous.log'))).toBe(true);
+  expect(zip.includes(Buffer.from('linked.log'))).toBe(false);
+  expect(zip.includes(Buffer.from('secrets.json'))).toBe(false);
+});
+it('refuses an account switch while the save dialog is open', async () => {
+  let account = root;
+  const logs = createLogFiles({
+    dataPath: () => account,
+    shell: {},
+    dialog: {
+      showSaveDialog: async () => {
+        account = join(root, 'other');
+        return { filePath: join(root, 'out.zip') };
+      },
+    },
+  });
+  await expect(logs.exportLogs()).rejects.toThrow('account changed');
+  expect(await readdir(root)).toEqual([]);
+});
+it('does not open a symlinked log directory outside the account', async () => {
+  await symlink(tmpdir(), join(root, 'logs'));
+  const shell = { openPath: vi.fn() };
+  await expect(createLogFiles({ dataPath: () => root, shell, dialog: {} }).openFolder()).rejects.toThrow('symlink');
+  expect(shell.openPath).not.toHaveBeenCalled();
+});
+
+it('refuses to overwrite a source log as the chosen ZIP destination', async () => {
+  await mkdir(join(root, 'logs'));
+  const file = join(root, 'logs/executor-0.log');
+  await writeFile(file, 'keep this run');
+  const logs = createLogFiles({
+    dataPath: () => root,
+    shell: {},
+    dialog: { showSaveDialog: async () => ({ filePath: file }) },
+  });
+  await expect(logs.exportLogs()).rejects.toThrow('active log file');
+  expect(await readFile(file, 'utf8')).toBe('keep this run');
+});

@@ -61,6 +61,7 @@ import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
 import { callBarAside, spaceRoutes } from '../../../templates/cartridges/src/coasys/space/views.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
+import { executorSettings, executorSettingsLocalState } from '../../../templates/shell/src/RuntimeSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
@@ -3822,7 +3823,36 @@ const overlayScroll = (): Scenario => ({
   stores: {},
 });
 
+const executorLogSettings = (): Scenario => ({
+  registry: 'chrome',
+  node: {
+    type: 'Column',
+    props: { gap: '400', padding: '400' },
+    $localState: executorSettingsLocalState,
+    children: [executorSettings],
+  },
+  tables: {},
+  stores: {
+    appearance: { brand: { name: 'We' } },
+    runtimeStore: {
+      canConfigureExecutor: true,
+      executorConfigFile: '/accounts/demo/executor-config.json',
+      executorConfigRows: [],
+      executorOnServer: false,
+      canManageExecutorLogs: true,
+      pending: [],
+      executorLogTail:
+        '2026-12-11T13:00:00Z INFO rust_executor: Executor ready\n2026-12-11T13:00:02Z DEBUG kitsune2: Network peer connected\n2026-12-11T13:00:03Z WARN holochain_p2p: Retrying sync with peer',
+      loadExecutorLogTail: async () => {},
+      openExecutorLogFolder: () => {},
+      exportExecutorLogs: () => {},
+      setLogPreset: () => {},
+    },
+  },
+});
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'settings:executor-log': executorLogSettings,
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
   'coasys:about': coasysAbout,

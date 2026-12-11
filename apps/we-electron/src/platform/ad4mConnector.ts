@@ -22,6 +22,8 @@ declare global {
       selectAccount: (id: string) => Promise<void>;
       removeAccount: (id: string) => Promise<void>;
       applyAccountSelection: () => Promise<void>;
+      openExecutorLogFolder: () => Promise<void>;
+      exportExecutorLogs: () => Promise<string | null>;
       restartExecutor: () => Promise<void>;
       chooseFile: (options: { save: boolean; defaultName?: string }) => Promise<string | null>;
       saveFile: (file: { name: string; type: string; bytes: Uint8Array }) => Promise<boolean>;

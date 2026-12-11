@@ -722,35 +722,78 @@ export const executorSettings: SchemaNode = {
         },
         {
           type: 'Row',
-          props: { gap: '300', ay: 'center' },
+          props: { gap: '300', ay: 'center', wrap: true },
           children: [
             {
               type: 'we-button',
               props: {
-                text: { $: "local.showExecutorLog ? 'Refresh log' : 'Show log'" },
+                text: { $: "local.showExecutorLog ? 'Hide log' : 'Show log'" },
                 size: 'sm',
                 variant: 'soft',
-                loading: { $: "'loadExecutorLogTail' in runtimeStore.pending" },
-                onClick: [
-                  { $setLocal: 'showExecutorLog', value: true },
-                  { $invoke: 'runtimeStore.loadExecutorLogTail' },
-                ],
+                onClick: { $toggleLocal: 'showExecutorLog' },
+              },
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'runtimeStore.canManageExecutorLogs' },
+                then: {
+                  type: 'Row',
+                  props: { gap: '300' },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Open log folder',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'runtimeStore.openExecutorLogFolder' },
+                      },
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Export logs ZIP',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'runtimeStore.exportExecutorLogs' },
+                      },
+                    },
+                  ],
+                },
               },
             },
           ],
         },
         {
+          type: 'we-select',
+          props: {
+            label: 'Log preset (restart required)',
+            placeholder: 'Choose a log preset',
+            options: [
+              { label: 'Default', value: 'default' },
+              { label: 'Network debug', value: 'network' },
+              { label: 'Debug all configured targets', value: 'debug' },
+            ],
+            onChange: { $invoke: 'runtimeStore.setLogPreset', args: [{ $: 'event.detail' }] },
+          },
+        },
+        {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [
+            'Presets are saved for the next executor start. Debug covers known and configured targets, not a global logger override. Restart the executor to apply.',
+          ],
+        },
+        {
           type: '$if',
           props: {
-            condition: { $: 'local.showExecutorLog && runtimeStore.executorLogTail' },
+            condition: { $: 'local.showExecutorLog' },
             then: {
-              type: 'CodeEditor',
+              type: 'ExecutorLogViewer',
               props: {
                 code: { $: 'runtimeStore.executorLogTail' },
-                // A record of what happened, not a setting: nothing typed here could be applied.
-                readOnly: true,
-                maxHeight: '50dvh',
-                styles: { width: '100%' },
+                onRefresh: { $invoke: 'runtimeStore.loadExecutorLogTail', args: [{ $: 'event' }] },
               },
             },
           },

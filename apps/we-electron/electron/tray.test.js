@@ -65,6 +65,14 @@ describe('trayMenu', () => {
     ]);
   });
 
+  it('offers host-owned log actions only where that executor has them', () => {
+    const logs = { ...executor, openLogs() {}, exportLogs() {} };
+    const menu = trayMenu({ name: 'We', phase: 'ready', onOpen, onQuit, executor: logs });
+    expect(menu.find((item) => item.label === 'Open log folder').click).toBe(logs.openLogs);
+    expect(menu.find((item) => item.label === 'Export logs ZIP…').click).toBe(logs.exportLogs);
+    expect(trayMenu({ name: 'We', onOpen, onQuit }).some((item) => item.label?.includes('logs'))).toBe(false);
+  });
+
   it('never names Electron', () => {
     for (const phase of ['starting', 'ready', 'failed'])
       for (const item of trayMenu({ name: 'Coasys', phase, onOpen, onQuit, executor }))

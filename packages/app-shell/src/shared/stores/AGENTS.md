@@ -578,6 +578,7 @@ runtimeStore (WE-host-only):
   - canRestartExecutor: boolean — a restart can be offered: the host starts the backend, or the server has not refused it as local-only
   - pendingConsent: ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)
   - consentSecret: string — a code an approval returned, to be relayed to the asking app
+  - canManageExecutorLogs: boolean — this session uses the local Electron executor and its host can open/export account logs; never true for a remote backend
 - Actions:
   - loadLanguages(): fetches the installed languages
   - installLanguage(address: string): installs a language by content address, then reloads the list
@@ -602,7 +603,10 @@ runtimeStore (WE-host-only):
   - setMcpPort(port: number): sets the MCP port. The host refuses one outside 1024-65535
   - restartExecutor(): restarts the backend so written settings take effect. On this computer the app starts the backend again with the same arguments and reloads the window, so it does not return. On a server the app asks the server to restart through its own supervisor, which may refuse; the window is not reloaded, and a refusal lands in error
   - setExecutorConfigValue(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. A refused key lands in error with the backend’s reason
-  - loadExecutorLogTail(): reads the newest lines of the backend’s log into executorLogTail
+  - loadExecutorLogTail(lines?: 200 | 1000 | 2000): reads bounded newest backend log lines into executorLogTail. ExecutorLogViewer polls while mounted and window-visible only
+  - openExecutorLogFolder(): opens the local Electron account log folder through the host; no pathname argument
+  - exportExecutorLogs(): asks the local Electron host for a user-chosen ZIP destination and exports account log files only; cancellation is harmless
+  - setLogPreset(preset: default | network | debug): saves log_config for the next executor start. Default removes overrides; network enables kitsune2/holochain_p2p debug and iroh info; debug sets known/configured targets to debug, not a global logger override
   - approveConsent(): grants the pending request
   - denyConsent(): declines the pending request
   - dismissConsentSecret(): clears the confirmation code display

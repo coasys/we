@@ -3611,6 +3611,7 @@ export const contextData: ContextData = {
         canRestartExecutor: { type: 'boolean' },
         pendingConsent: { type: 'object', properties: ['kind', 'title', 'message', 'app', 'peerId'] },
         consentSecret: { type: 'string' },
+        canManageExecutorLogs: { type: 'boolean' },
       },
       actions: [
         'loadLanguages',
@@ -3637,6 +3638,9 @@ export const contextData: ContextData = {
         'restartExecutor',
         'setExecutorConfigValue',
         'loadExecutorLogTail',
+        'openExecutorLogFolder',
+        'exportExecutorLogs',
+        'setLogPreset',
         'approveConsent',
         'denyConsent',
         'dismissConsentSecret',
@@ -3731,6 +3735,7 @@ export const contextData: ContextData = {
         'removeLogLevel',
         'setMcpPort',
         'setExecutorConfigValue',
+        'setLogPreset',
       ],
     },
     {
@@ -4273,6 +4278,7 @@ export const contextData: ContextData = {
     'EditorCodePanel',
     'EditorInspectorPanel',
     'EditorThemePanel',
+    'ExecutorLogViewer',
     'GrantedView',
     'HostPartBody',
     'PanelLane',

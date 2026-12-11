@@ -94,6 +94,10 @@ export type ExecutorAdmin = Pick<
   | 'restartExecutor'
   | 'setExecutorConfigValue'
   | 'loadExecutorLogTail'
+  | 'canManageExecutorLogs'
+  | 'openExecutorLogFolder'
+  | 'exportExecutorLogs'
+  | 'setLogPreset'
 >;
 
 export interface ExecutorAdminDeps {
@@ -201,9 +205,41 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     await writeExecutorConfig({ [key]: coerced });
   }
 
-  async function loadExecutorLogTail(): Promise<void> {
-    const tail = await run('loadExecutorLogTail', () => runtime()?.executorLogTail?.(200));
-    if (tail.ok) setExecutorLogTail((tail.value ?? []).join('\n'));
+  let logRead = 0;
+  async function loadExecutorLogTail(lines = 200): Promise<void> {
+    const request = ++logRead;
+    const source = runtime();
+    const count = [200, 1000, 2000].includes(lines) ? lines : 200;
+    const tail = await run('loadExecutorLogTail', () => source?.executorLogTail?.(count));
+    if (tail.ok && request === logRead && source === runtime()) setExecutorLogTail((tail.value ?? []).join('\n'));
+  }
+
+  const canManageExecutorLogs = memo(
+    () => !onServer() && !!executorHost()?.openLogFolder && !!executorHost()?.exportLogs,
+  );
+  async function openExecutorLogFolder() {
+    if (canManageExecutorLogs()) await run('openExecutorLogFolder', () => executorHost()?.openLogFolder?.());
+  }
+  async function exportExecutorLogs() {
+    if (canManageExecutorLogs()) await run('exportExecutorLogs', () => executorHost()?.exportLogs?.());
+  }
+  async function setLogPreset(preset: string) {
+    const network = { kitsune2: 'debug', holochain_p2p: 'debug', iroh: 'info' };
+    if (preset === 'default') await writeExecutorSettings({ logLevels: {} });
+    else if (preset === 'network') await writeExecutorSettings({ logLevels: network });
+    else if (preset === 'debug')
+      await writeExecutorSettings({
+        logLevels: {
+          ...Object.fromEntries(Object.keys(logLevelMap()).map((key) => [key, 'debug'])),
+          holochain: 'debug',
+          wasmer_compiler_cranelift: 'debug',
+          rust_executor: 'debug',
+          'warp::server': 'debug',
+          kitsune2: 'debug',
+          holochain_p2p: 'debug',
+          iroh: 'debug',
+        },
+      });
   }
 
   async function loadExecutorSettings(): Promise<void> {
@@ -351,6 +387,10 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
       restartExecutor,
       setExecutorConfigValue,
       loadExecutorLogTail,
+      canManageExecutorLogs,
+      openExecutorLogFolder,
+      exportExecutorLogs,
+      setLogPreset,
     },
     loadExecutorSettings,
   };

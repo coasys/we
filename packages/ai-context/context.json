@@ -8204,6 +8204,9 @@
         },
         "consentSecret": {
           "type": "string"
+        },
+        "canManageExecutorLogs": {
+          "type": "boolean"
         }
       },
       "actions": [
@@ -8231,6 +8234,9 @@
         "restartExecutor",
         "setExecutorConfigValue",
         "loadExecutorLogTail",
+        "openExecutorLogFolder",
+        "exportExecutorLogs",
+        "setLogPreset",
         "approveConsent",
         "denyConsent",
         "dismissConsentSecret"
@@ -8324,7 +8330,8 @@
         "setLogLevel",
         "removeLogLevel",
         "setMcpPort",
-        "setExecutorConfigValue"
+        "setExecutorConfigValue",
+        "setLogPreset"
       ]
     },
     {
@@ -9084,6 +9091,7 @@
     "EditorCodePanel",
     "EditorInspectorPanel",
     "EditorThemePanel",
+    "ExecutorLogViewer",
     "GrantedView",
     "HostPartBody",
     "PanelLane",

@@ -49,6 +49,7 @@ import type { ComponentRegistry } from '@we/schema-solid';
 import { lazy } from 'solid-js';
 
 import CredentialField from '../components/CredentialField';
+import ExecutorLogViewer from '../components/ExecutorLogViewer';
 import WhileDrawn from '../components/WhileDrawn';
 
 /**
@@ -262,6 +263,7 @@ export const chromeComponentRegistry: ComponentRegistry = {
   HostPartBody: HostPartBodyOnDemand,
   // Chrome only: it runs actions with nobody having pressed anything. See `WhileDrawn.tsx`.
   WhileDrawn,
+  ExecutorLogViewer,
   AppSignInScreen: AppSignInScreenOnDemand,
 };
 

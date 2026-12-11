@@ -62,6 +62,44 @@ describe.each(reactivityPorts)('the runtime store parts under %s', (_name, makeP
     expect(calls.pending()).toEqual([]);
   });
 
+  it('bounds log reads and writes log presets through runtime config', async () => {
+    const reads: number[] = [];
+    const writes: unknown[] = [];
+    const port: RuntimeAdminPort = {
+      executorLogTail: async (lines) => {
+        reads.push(lines ?? 0);
+        return ['INFO hello'];
+      },
+      setExecutorConfig: async (set, unset) => {
+        writes.push({ set, unset });
+        return { restartPending: true, refused: [] };
+      },
+      executorConfig: async () => ({ file: '/account/executor-config.json', entries: [], restartPending: true }),
+    };
+    const admin = within(() =>
+      createExecutorAdmin({
+        reactivity,
+        calls: createRuntimeCalls(reactivity),
+        runtime: () => port,
+        platform: { executor: { restart: async () => {} } },
+      }),
+    );
+    await admin.members.loadExecutorLogTail(1000);
+    await admin.members.loadExecutorLogTail(2000);
+    await admin.members.loadExecutorLogTail(50000);
+    expect(reads).toEqual([1000, 2000, 200]);
+    expect(admin.members.executorLogTail()).toBe('INFO hello');
+    await admin.members.setLogPreset('network');
+    expect(writes[0]).toEqual({
+      set: { log_config: { kitsune2: 'debug', holochain_p2p: 'debug', iroh: 'info' } },
+      unset: [],
+    });
+    expect(admin.members.executorRestartPending()).toBe(true);
+    await admin.members.setLogPreset('default');
+    expect(writes[1]).toEqual({ set: {}, unset: ['log_config'] });
+    expect(admin.members.canManageExecutorLogs()).toBe(false);
+  });
+
   it('access reads each list, and reads it again after a change to it', async () => {
     let trusted = ['did:a'];
     const port: RuntimeAdminPort = {

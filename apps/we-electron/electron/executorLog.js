@@ -1,10 +1,9 @@
 /**
  * The executor's log, on disk, beside the account it belongs to.
  *
- * The executor logs to stdout and nowhere else. The ADAM launcher gave that a home — it pointed the
- * executor's logger at `~/.ad4m/ad4m.log` — and the host that replaced it did not: output was
- * forwarded to this process's own stdout, which in a packaged build is attached to nothing. A crash
- * in the field left no record at all.
+ * With --log-dir, the Rust logger writes logs/executor-0.log (rotated executor-1..4.log).
+ * This host log captures stdout/stderr and HOST custody/startup lines, not those Rust logs.
+ * Its first line points to the executor file so a support session opens the right record.
  *
  * ## Where, and under what name
  *
@@ -132,6 +131,8 @@ export function openExecutorLog(dir, { keep = KEPT_RUNS, maxBytes = MAX_FILE_BYT
       // A failed write (disk full) drops that chunk; the executor's own output is unaffected.
     }
   }
+
+  append(Buffer.from(`executor log: ${join(dir, 'logs', 'executor-0.log')}\n`));
 
   return {
     path,

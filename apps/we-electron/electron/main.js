@@ -43,6 +43,7 @@ import {
 import { LOG_WORDS, startFailureWords, stoppedWords } from './executorWords.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './identityWindow.js';
 import { executorSpawnEnv, handleFromWindow, isFromWindow } from './ipcSender.js';
+import { createLogFiles } from './logFiles.js';
 import {
   allowMediaPermission,
   isExternallyOpenable,
@@ -1162,6 +1163,16 @@ handle('save-file', async (_event, { name, bytes } = {}) => {
   return true;
 });
 
+const logFiles = createLogFiles({
+  dataPath: () =>
+    process.env.WE_AD4M_DATA_PATH ? expandHome(process.env.WE_AD4M_DATA_PATH) : accounts.resolveActivePath(),
+  shell,
+  dialog,
+  parent: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined),
+});
+handle('executor-open-log-folder', () => logFiles.openFolder());
+handle('executor-export-logs', () => logFiles.exportLogs());
+
 handle('executor-choose-file', async (_event, { save, defaultName } = {}) => {
   const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;
   const options = { defaultPath: defaultName, filters: [{ name: 'JSON', extensions: ['json'] }] };
@@ -1395,6 +1406,16 @@ function installApplicationMenu() {
       role: 'help',
       submenu: [
         {
+          label: 'Open log folder',
+          enabled: !process.env.WE_EXTERNAL_AD4M_PORT,
+          click: () => void logFiles.openFolder().catch((error) => console.error(error)),
+        },
+        {
+          label: 'Export logs ZIP…',
+          enabled: !process.env.WE_EXTERNAL_AD4M_PORT,
+          click: () => void logFiles.exportLogs().catch((error) => console.error(error)),
+        },
+        {
           label: 'Restart in Safe Mode',
           click: () => {
             const url = new URL(appUrl());
@@ -1506,6 +1527,8 @@ function trayOptions() {
           restart: () => void restartExecutorAndReload(),
           stop: () => void stopExecutorByHand(),
           settings: openExecutorSettings,
+          openLogs: () => void logFiles.openFolder().catch((error) => console.error(error)),
+          exportLogs: () => void logFiles.exportLogs().catch((error) => console.error(error)),
         },
   };
 }

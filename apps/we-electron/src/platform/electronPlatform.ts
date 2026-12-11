@@ -27,6 +27,8 @@ export const electronPlatform = createDesktopPlatform({
   // host keeps none.
   executor: {
     restart: () => window.electron.restartExecutor(),
+    openLogFolder: () => window.electron.openExecutorLogFolder(),
+    exportLogs: () => window.electron.exportExecutorLogs(),
     chooseFile: (options) => window.electron.chooseFile(options),
     // The tray's "Startup settings…". An older main process has no such ask: nothing to hear.
     onOpenSettings: (listener) => window.electron.executor?.onOpenSettings?.(listener) ?? (() => {}),
