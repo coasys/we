@@ -91,10 +91,13 @@ Electron keeps two different logs: `ad4m.log` holds host/startup output and star
 to the Rust log; `logs/executor-0.log` holds the executor records. Runtime startup settings can
 show a bounded live tail, filter it locally and follow new lines until the reader scrolls up.
 The open panel polls every two seconds only in a visible window; closing it cancels queued reads.
+The runtime-admin chrome surface exposes viewer lifecycle/status reads without a gesture; file
+actions and filter changes remain gesture-gated, and space templates cannot access them.
 Count changes and remounts share one store-owned transport read; diagnostic errors never clear
 foreground settings errors. Level filtering reads Rust record headers, not words in messages.
 Electron alone offers managed-launch-scoped Open log folder and native-dialog ZIP export through the
-host adapter, not arbitrary renderer paths. Default/network presets save log_config for the next
+host adapter, not arbitrary renderer paths. Menu/tray file-action failures are logged and shown
+in a native error dialog; canceling an export stays silent. Default/network presets save log_config for the next
 executor start. Debug everything instead uses the operator runtime.setLogFilter live override
 for 1800 seconds, with UTC expiry/status and immediate explicit revert, without a restart or
 config write. Debug and Revert writes are serialized per backend; optional status reads never block

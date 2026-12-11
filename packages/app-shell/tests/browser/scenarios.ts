@@ -3842,7 +3842,7 @@ const executorLogSettings = (overflow = false): Scenario => {
     },
     tables: {},
     stores: {
-      appearance: { brand: { name: 'We' } },
+      templateStore: { brand: { name: 'We' } },
       runtimeStore: {
         canConfigureExecutor: true,
         executorConfigFile: '/accounts/demo/executor-config.json',

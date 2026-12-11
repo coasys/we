@@ -44,6 +44,7 @@ import { LOG_WORDS, startFailureWords, stoppedWords } from './executorWords.js';
 import { createIdentity, IDENTITY_PAGE, IDENTITY_SCHEME, identityFile, isIdentityPage } from './identityWindow.js';
 import { executorSpawnEnv, handleFromWindow, isFromWindow } from './ipcSender.js';
 import { createLogFiles } from './logFiles.js';
+import { runLogFileAction } from './logFileActions.js';
 import {
   allowMediaPermission,
   isExternallyOpenable,
@@ -1415,12 +1416,12 @@ function installApplicationMenu() {
         {
           label: 'Open log folder',
           enabled: !process.env.WE_EXTERNAL_AD4M_PORT,
-          click: () => void logFiles.openFolder().catch((error) => console.error(error)),
+          click: () => void runLogFileAction(() => logFiles.openFolder(), dialog),
         },
         {
           label: 'Export logs ZIP…',
           enabled: !process.env.WE_EXTERNAL_AD4M_PORT,
-          click: () => void logFiles.exportLogs().catch((error) => console.error(error)),
+          click: () => void runLogFileAction(() => logFiles.exportLogs(), dialog),
         },
         {
           label: 'Restart in Safe Mode',
@@ -1534,8 +1535,8 @@ function trayOptions() {
           restart: () => void restartExecutorAndReload(),
           stop: () => void stopExecutorByHand(),
           settings: openExecutorSettings,
-          openLogs: () => void logFiles.openFolder().catch((error) => console.error(error)),
-          exportLogs: () => void logFiles.exportLogs().catch((error) => console.error(error)),
+          openLogs: () => void runLogFileAction(() => logFiles.openFolder(), dialog),
+          exportLogs: () => void runLogFileAction(() => logFiles.exportLogs(), dialog),
         },
   };
 }
