@@ -18,7 +18,7 @@ import type { AgentConversationMessage, AgentConversationRef } from '@we/backend
 import { AgentSteps, Column, Row } from '@we/components/solid';
 import { tokenVar } from '@we/design-utils';
 import type { JSX } from 'solid-js';
-import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show } from 'solid-js';
+import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show, untrack } from 'solid-js';
 import { Portal } from 'solid-js/web';
 
 import { useStore } from '../../stores/useStore';
@@ -101,13 +101,36 @@ const pieces = (message: AgentConversationMessage) =>
 const stepsOf = (piece: ReplyPiece) => ('steps' in piece ? piece.steps : undefined);
 const textOf = (piece: ReplyPiece) => ('text' in piece ? piece.text : '');
 
+/**
+ * The assistant, for the space on screen: a body of its own for each space, made afresh when another
+ * space is opened under it. A body reads its space's conversation as it is made, and the docked panel
+ * stays mounted from one space to the next, so a body kept across the move went on showing, and
+ * sending to, the last space's conversation.
+ */
 export function AssistantPanel(props: { centred?: boolean; children?: JSX.Element }) {
+  const datasetStore = useStore('datasetStore');
+  const spaceId = createMemo(() => datasetStore.currentDataset()?.id ?? '');
+  // An object, so the body is made again for each space, and only then — `''` included.
+  const at = createMemo(() => ({ space: spaceId() }));
+  return (
+    <Show when={at()} keyed>
+      {(here) => (
+        <AssistantPanelBody space={here.space} centred={props.centred}>
+          {props.children}
+        </AssistantPanelBody>
+      )}
+    </Show>
+  );
+}
+
+function AssistantPanelBody(props: { space: string; centred?: boolean; children?: JSX.Element }) {
   const assistant = useStore('assistantStore');
   /** Laid out over the whole space, unless it is on its way into the panel. */
   const centred = () => !!props.centred && !moving();
   const port = assistant.conversations;
-  // The space this body was opened in: what it shows belongs to that space alone.
-  const space = useStore('datasetStore').currentDataset()?.id ?? '';
+  // The space this body was made for: what it shows belongs to that space alone.
+  // Read once: a body is made again for another space (`AssistantPanel`), never moved to it.
+  const space = untrack(() => props.space);
 
   const seen = lastSeen.get(space);
   const [ref, setRef] = createSignal<AgentConversationRef | null>(seen?.ref ?? null);

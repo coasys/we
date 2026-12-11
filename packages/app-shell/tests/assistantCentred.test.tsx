@@ -68,7 +68,9 @@ function mount(
     undoState: () => undefined,
     closeAssistant: vi.fn(),
   };
-  const datasetStore = { currentDataset: () => ({ id: options.space ?? 'space-1' }) };
+  // A signal, as the store's is: the panel can stay mounted while another space is opened under it.
+  const [space, setSpace] = createSignal(options.space ?? 'space-1');
+  const datasetStore = { currentDataset: () => ({ id: space() }) };
   const view = render(() => (
     <StoreRegistryContext.Provider value={{ assistantStore, datasetStore } as unknown as Partial<StoreRegistry>}>
       {where === 'centred' ? (
@@ -85,7 +87,7 @@ function mount(
       { id: 'u', role: 'user', text: 'A book club', createdAt: 0 },
       { id: 'a', role: 'assistant', text: '', createdAt: 1, status },
     ]);
-  return { ...view, setCentred, setListening, reply, conversations };
+  return { ...view, setCentred, setListening, setSpace, reply, conversations };
 }
 
 /** What the host gives the panel as its top: the space's name, its people and the call. */
@@ -212,6 +214,26 @@ describe('a conversation belongs to its space', () => {
     await settle();
     expect(said(fresh.container)).toEqual([]);
     expect(fresh.container.textContent).toContain("What's this space for?");
+  });
+
+  it('shows the conversation of the space it is in when another space is opened under it', async () => {
+    const docked = mount('docked', { space: 'book-club' });
+    await settle();
+    docked.reply('done');
+    expect(said(docked.container)).toContain('A book club');
+
+    // The garden has a conversation of its own; the panel stays open as the person moves to it.
+    let asked = '';
+    docked.conversations.list = async () => [{ ref: { id: 'garden-1' } }];
+    docked.conversations.follow = (ref: { id: string }, cb: (next: AgentConversationMessage[]) => void) => {
+      asked = ref.id;
+      cb([{ id: 'g', role: 'user', text: 'A community garden', createdAt: 0 }]);
+      return () => {};
+    };
+    docked.setSpace('garden');
+    await settle();
+    expect(asked).toBe('garden-1');
+    expect(said(docked.container)).toEqual(['A community garden']);
   });
 });
 
