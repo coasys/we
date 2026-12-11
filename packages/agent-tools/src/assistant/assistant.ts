@@ -9,7 +9,8 @@
  * Assembled here, with no app around it, so that the app's panel and the persona eval run exactly
  * the same agent: the eval measures what ships.
  */
-import type { ConversationReply, ConversationRequest, ConversationTurn } from '@we/backend-shared';
+import type { ConversationReply, ConversationRequest, ConversationTurn, EntityManifestEntry } from '@we/backend-shared';
+import { findNodeById } from '@we/schema-shared';
 
 import {
   type AgentConversationOptions,
@@ -20,10 +21,10 @@ import {
   type SessionToolset,
 } from '../core/conversation';
 import type { RecordToolset } from '../core/toolset';
-import { templateToolset } from '../records/template/templateToolset';
+import { patchTemplate, TEMPLATE_UPDATE, templateToolset } from '../records/template/templateToolset';
 import { TEMPLATE_CREATE } from '../records/template/templateToolset';
 import { themeToolset } from '../records/theme/themeToolset';
-import { type ChoicesToolsetOptions, createChoicesToolset } from '../session/choices';
+import { type ChoiceLayoutHost, type ChoicesToolsetOptions, createChoicesToolset } from '../session/choices';
 import { createDocsToolset } from '../session/docs';
 import { createPointToolset, type PointToolsetOptions } from '../session/point';
 import { createUiToolset, type UiToolsetOptions } from '../session/ui';
@@ -76,6 +77,8 @@ export interface AssistantToolsetOptions {
   data: DataToolsetOptions;
   /** Reading and writing Template and Theme records, for the record toolsets. */
   records?: RecordHost;
+  /** The space's own template, which a layout card changes. Absent: no layout cards. */
+  templateRecordId?: string;
   /** Who writes go out as, recorded in what the record toolsets write. */
   author?: string;
   /** The space's flows, through the host. Absent, or not `may.flows`: not offered. */
@@ -127,12 +130,16 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
   // template may query by the next.
   const { models } = options.data;
   const ownModels = () => (typeof models === 'function' ? models() : (models ?? []));
+  let layout: ChoiceLayoutHost | undefined;
   if (options.records) {
     const bound = { author: options.author, models: ownModels };
     const documented: RecordToolset[] = [];
     if (may.template) {
-      toolsets.push(bindRecordToolset(templateToolset, options.records, bound));
+      const templateTools = bindRecordToolset(templateToolset, options.records, bound);
+      toolsets.push(templateTools);
       documented.push(templateToolset);
+      if (options.templateRecordId)
+        layout = layoutCards(options.records, options.templateRecordId, templateTools, ownModels);
     }
     if (may.theme) {
       toolsets.push(bindRecordToolset(themeToolset, options.records, bound));
@@ -148,11 +155,40 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
   if (options.point) toolsets.push(createPointToolset(options.point));
   if (options.choices)
     toolsets.push(
-      createChoicesToolset(may.theme ? options.choices : { ...options.choices, themes: [], applyTheme: undefined }),
+      createChoicesToolset({
+        ...(may.theme ? options.choices : { ...options.choices, themes: [], applyTheme: undefined }),
+        ...(layout ? { layout } : {}),
+      }),
     );
   if (options.undo) toolsets.push(createUndoToolset(options.undo));
   toolsets.push(...(options.session ?? []));
   return toolsets.map(withoutBuildingQuestions);
+}
+
+/**
+ * Layout cards over the space's own template: checked by applying the patches as `template_update`
+ * does, unsaved, and saved through the template tool itself, so a pick is an ordinary write Undo takes back.
+ */
+function layoutCards(
+  records: RecordHost,
+  recordId: string,
+  templateTools: SessionToolset,
+  models: () => EntityManifestEntry[],
+): ChoiceLayoutHost {
+  return {
+    async check(version, patches, show) {
+      const patched = patchTemplate(await records.read('Template', recordId), version, patches, models());
+      if ('error' in patched) return { error: patched.error };
+      const first = (patches[0] as { targetId?: unknown } | undefined)?.targetId;
+      const alias = show ?? (typeof first === 'string' ? first : '');
+      if (!alias) return { error: 'Say which node the card draws with `show`: the whole page is too much for a card.' };
+      const node = patched.realId(alias);
+      if (!node || !findNodeById(patched.schema, node))
+        return { error: `The layout has no node ${alias} after this change, so the card has nothing to draw.` };
+      return { layout: { template: patched.schema, node } };
+    },
+    apply: (version, patches) => templateTools.call(TEMPLATE_UPDATE, { id: recordId, version, patches }),
+  };
 }
 
 /** What the assistant is told about itself, the space, and how to work. */
@@ -251,7 +287,7 @@ export function runAssistant(options: AssistantRunOptions): Promise<AgentConvers
     converse: options.converse,
     system: assistantSystemPrompt(options.space),
     turns: options.turns,
-    toolsets: assistantToolsets(options),
+    toolsets: assistantToolsets({ ...options, templateRecordId: options.space.templateRecordId }),
     mayWrite: true,
     confirm: options.confirm,
     signal: options.signal,

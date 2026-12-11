@@ -201,52 +201,86 @@ function referenceFor(reference: string, about: string, sent: unknown): string {
   ].join('\n\n');
 }
 
-function update({ record, args, models = [], author }: ToolCall) {
-  const parsed = readArguments(args);
-  if (!parsed) return { text: `Error: The arguments to ${TEMPLATE_UPDATE} must be a JSON object.` };
-  const { template, version } = readRecord(record);
-
-  if (parsed.version === undefined)
-    return {
-      text: `Error: Pass the version ${TEMPLATE_READ} answered with, so a template that has changed is not patched blind.`,
+/** What a set of patches would make of a template, unsaved: the template, or why they cannot apply. */
+export type PatchedTemplate =
+  | { error: string }
+  | {
+      /** The template as the patches leave it, with its permanent node ids. */
+      schema: TemplateSchema;
+      /** The version the patches were written against, which a save moves on by one. */
+      version: number;
+      /** What the session noticed, for the model. */
+      note?: string;
+      /** The permanent id of a node the model knows by its alias (`n12`), as it was read. */
+      realId: (alias: string) => string | undefined;
     };
-  if (Number(parsed.version) !== version)
+
+/**
+ * Apply `patches` to the template a record holds, as `template_update` does, and keep the result
+ * rather than saving it: the check, and what a card shows before anybody picks it.
+ */
+export function patchTemplate(
+  record: RecordInput | undefined,
+  version: unknown,
+  patches: unknown,
+  models: EntityManifestEntry[] = [],
+): PatchedTemplate {
+  const read = readRecord(record);
+  if (version === undefined)
     return {
-      text:
-        `Error: The template has changed since it was read — it is version ${version} now, and these patches ` +
-        `were written against version ${JSON.stringify(parsed.version)}. Read it again with ${TEMPLATE_READ}: its node ids ` +
+      error: `Pass the version ${TEMPLATE_READ} answered with, so a template that has changed is not patched blind.`,
+    };
+  if (Number(version) !== read.version)
+    return {
+      error:
+        `The template has changed since it was read — it is version ${read.version} now, and these patches ` +
+        `were written against version ${JSON.stringify(version)}. Read it again with ${TEMPLATE_READ}: its node ids ` +
         'may have changed. Then write the patches against what it says now.',
     };
-  if (Array.isArray(parsed.patches) && parsed.patches.length === 0)
-    return { text: 'Error: No patches were given, so there is nothing to apply.' };
+  if (Array.isArray(patches) && patches.length === 0)
+    return { error: 'No patches were given, so there is nothing to apply.' };
 
-  const tree = prepareForModel(template);
+  const tree = prepareForModel(read.template);
   const session = createTemplateSession({
     schema: tree.schema,
     mint: tree.mint,
     uses: tree.uses,
     validationContext: validation(models).context,
   });
-  const batch = session.apply([{ id: TEMPLATE_UPDATE, arguments: { patches: parsed.patches } }]);
+  const batch = session.apply([{ id: TEMPLATE_UPDATE, arguments: { patches } }]);
   const [result] = batch.results;
-  if (!batch.candidate) return { text: `Error: ${result.content}` };
+  if (!batch.candidate) return { error: result.content };
+  batch.commit();
+  return {
+    schema: tree.restore(session.current()) as TemplateSchema,
+    version: read.version,
+    ...(result.note ? { note: result.note } : {}),
+    realId: (alias) => tree.realId(alias),
+  };
+}
+
+function update({ record, args, models = [], author }: ToolCall) {
+  const parsed = readArguments(args);
+  if (!parsed) return { text: `Error: The arguments to ${TEMPLATE_UPDATE} must be a JSON object.` };
+  const patched = patchTemplate(record, parsed.version, parsed.patches, models);
+  if ('error' in patched) return { text: `Error: ${patched.error}` };
 
   if (parsed.dry_run === true)
     return {
       text: [
         'Valid: the patches apply and the template validates. Nothing was saved — call again without dry_run to save them.',
-        result.note,
+        patched.note,
       ]
         .filter(Boolean)
         .join(' '),
     };
 
-  batch.commit();
-  const schema = { ...tree.restore(session.current()), ...(author ? { author } : {}) } as TemplateSchema;
+  const { version } = patched;
+  const schema = { ...patched.schema, ...(author ? { author } : {}) } as TemplateSchema;
   return {
     text: [
       `Saved as version ${version + 1}.`,
-      result.note,
+      patched.note,
       `Node ids are renumbered by a save: call ${TEMPLATE_READ} again before another edit.`,
     ]
       .filter(Boolean)

@@ -162,6 +162,10 @@ export const PERSONAS: Persona[] = [
         checks: [called('undo_last_change')],
       },
       {
+        say: 'Show me a few ways the list of books could look, and I will pick one.',
+        checks: [called('offer_choices')],
+      },
+      {
         say: 'where do I start a call with everyone?',
         spoken: true,
         checks: [

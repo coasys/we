@@ -69,8 +69,12 @@ function mount(
     closeAssistant: vi.fn(),
   };
   const datasetStore = { currentDataset: () => ({ id: options.space ?? 'space-1' }) };
+  // What a layout card draws on: none of these offers one.
+  const templateStore = { currentTemplate: undefined };
   const view = render(() => (
-    <StoreRegistryContext.Provider value={{ assistantStore, datasetStore } as unknown as Partial<StoreRegistry>}>
+    <StoreRegistryContext.Provider
+      value={{ assistantStore, datasetStore, templateStore } as unknown as Partial<StoreRegistry>}
+    >
       {where === 'centred' ? (
         <AssistantCentred>
           <AssistantPanel centred>{top()}</AssistantPanel>
