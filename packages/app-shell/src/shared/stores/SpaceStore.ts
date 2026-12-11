@@ -22,6 +22,7 @@ import type { InvolvementTypeView } from '../involvements';
 import type { SettingRow, SettingValue } from '../moduleSettings';
 import type { ModuleHostServices } from '../registries/moduleHostServices';
 import type { ModuleSurface } from '../registries/moduleRegistry';
+import { SPACE_SETTINGS_DOCK_ID } from '../registries/shellDocks';
 import type { SharingPickerOption } from '../sharingOptions';
 import type { SignalOrder } from '../signalOrder';
 import type { SpaceAppearance } from '../spaceAppearance';
@@ -34,6 +35,8 @@ import type { SpaceAdministration } from './PolicyStore';
 import type { ProfileStore } from './ProfileStore';
 import type { ContentHomes } from './RecordStore';
 import type { ShapeStore } from './ShapeStore';
+import { spaceSettingsPageFor } from './shell/views';
+import type { ShellStore } from './ShellStore';
 import { createSpaceContent } from './space/content';
 import { createSpaceContext, type SpaceContext, type SpaceDatasets, type SpaceSession } from './space/context';
 import { createSpaceDetails, type SpaceDetailsDeps } from './space/details';
@@ -42,6 +45,8 @@ import { createSpaceModules, type SpaceModulesDeps } from './space/modules';
 import { createSpaceNavigation, type SpaceNavigationDeps } from './space/navigation';
 import { createSpaceOnScreen } from './space/onScreen';
 import { createSpaceList, type SpaceListDeps } from './space/spaces';
+import { createSpaceStatus, type SpaceLogView, type SpaceSettingsSurface, type SpaceStatusView } from './space/status';
+import type { SpaceSync } from './space/statusFormat';
 import { createSpaceTaskStates } from './space/taskStates';
 import type {
   LauncherRow,
@@ -81,6 +86,38 @@ export interface SpaceStore {
    * drawing a list of spaces is never handed the link into every one of them.
    */
   spaceInvites: Accessor<Record<string, SpaceInvite>>;
+  /**
+   * The sync light of each shared space, by dataset id: `synced`, `waiting` or `failed`. None for a
+   * space that does not sync. From the state each dataset already carries, and the queue and errors
+   * of the one space whose status is read. WE's own chrome only.
+   */
+  spaceSync: Accessor<Record<string, SpaceSync>>;
+  /**
+   * The Status section of the space `watchSpaceStatus` names: its phase, its sync state and light,
+   * and its groups of `{ label, value }` rows, formatted for people. Read every 5 seconds while that
+   * space's settings are open. See {@link SpaceStatusView}.
+   */
+  spaceStatus: Accessor<SpaceStatusView>;
+  /**
+   * The log of the code that syncs that space: the level shown, whether it follows (reads new lines
+   * every 2 seconds), whether lines were dropped, and the lines as text: the newest 2,000, up to
+   * 512 KiB of text. See {@link SpaceLogView}.
+   */
+  spaceLog: Accessor<SpaceLogView>;
+  /**
+   * Hold a watch on space `id` for a Status section now drawn on `surface`. `spaceStatus` and
+   * `spaceLog` are of a held space whose settings are open on its surface, and are read only while
+   * that surface is in sight.
+   */
+  watchSpaceStatus: (id: string, surface: SpaceSettingsSurface) => void;
+  /** Release one watch on `id` from `surface`, as its Status section goes. */
+  unwatchSpaceStatus: (id: string, surface: SpaceSettingsSurface) => void;
+  /** Show log lines at `level` (`error`, `warn`, `info`, `debug`, `trace`) or more severe. */
+  setSpaceLogLevel: (level: string) => void;
+  /** Follow the log, or pause it. */
+  followSpaceLog: (on: boolean) => void;
+  /** Copy the log lines shown to the clipboard. */
+  copySpaceLog: () => Promise<void>;
   /**
    * What WE's settings page draws for each held space beyond its row of `spaces`: its modules and
    * sections with both layers' answers, whether the interface seen there has sections, and this
@@ -452,7 +489,7 @@ export interface SpaceStoreDeps {
     Partial<Pick<ShapeStore, 'spaceShapes'>>;
   /** The kinds an interpretation pass may write here, which extraction offers. */
   recordStore: SpaceExtractionDeps['recordStore'];
-  shellStore: SpaceNavigationDeps['shellStore'];
+  shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewPath'>;
   layoutStore: SpaceModulesDeps['layoutStore'];
   templateStore: SpaceListDeps['templateStore'] &
     SpaceNavigationDeps['templateStore'] &
@@ -585,7 +622,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     Who administers each space is the policy store's answer, and it is built after this store, over
     the spaces here: lent once it is, and false (or, for a row, not yet known) until then.
   */
-  const canAdministerSpace = (uuid: string) => deps.administration()?.canAdministerSpace(uuid) ?? null;
+  const canAdministerSpace = (datasetId: string) => deps.administration()?.canAdministerSpace(datasetId) ?? null;
   const canAdministerCurrentSpace = () => deps.administration()?.canAdministerCurrentSpace() ?? false;
 
   /*
@@ -596,7 +633,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     keeps the rows of a list by `id`; each row's is its dataset's.
   */
   const spaceRows = reactivity.memo<SpaceRow[]>(() =>
-    spaces.spaceRows((_id, space) => ({ canAdminister: space ? canAdministerSpace(space.uuid) : false })),
+    spaces.spaceRows((id, space) => ({ canAdminister: space ? canAdministerSpace(id) : false })),
   );
   /*
     What WE's settings page draws for each held space beyond the row — its modules and sections, and
@@ -680,6 +717,23 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   // Each space's own record — its picture, name and place, defaults, thread mode — and its members.
   const details = createSpaceDetails({ ...ctx, profileStore, onScreen });
 
+  // How sync of each shared space is going, and the Status section of the one whose settings are open.
+  const status = createSpaceStatus({
+    ...ctx,
+    settingsOpenFor: (surface) => {
+      if (surface === 'page') return spaceSettingsPageFor(shellStore.activeView(), shellStore.viewPath());
+      return shellStore.spaceSettingsOpen() ? (datasetStore.currentDataset()?.id ?? null) : null;
+    },
+    // The docked panel stays mounted while it is folded, put away, behind another tab or under an
+    // overlay (the Settings page included), so it is asked what is drawn of it.
+    panelInSight: () => {
+      const panel = deps.layoutStore.dockGeometry()[SPACE_SETTINGS_DOCK_ID];
+      if (shellStore.activeView() || !panel?.edge) return false;
+      return !panel.hidden && !panel.collapsed && !panel.stowed && !panel.awayFaded;
+    },
+    settingsViewOpen: () => shellStore.activeView() === 'settings',
+  });
+
   /*
     The template and theme stores are composed before this one and cannot read it — the appearance
     part they share is lent the spaces' records and this agent's overrides, which it resolves which
@@ -706,6 +760,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     ...unread.members,
     ...content.members,
     ...details.members,
+    ...status.members,
     spaces: spaceRows,
     spaceFeatures,
     reorderSpaces: (ids) =>

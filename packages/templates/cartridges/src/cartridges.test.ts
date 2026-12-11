@@ -28,6 +28,7 @@ import {
   chooseTemplate,
   chooseTheme,
   FOCUS_DIM,
+  openRecord,
   OTHER_APP_CLASS_NAMES,
   SPACE_TEMPLATE_CHOICES,
   templateChoice,
@@ -733,6 +734,8 @@ describe('the Coasys cartridge', () => {
       expect(onNodeClick.$if.then).toEqual([
         { $invoke: 'navigation.setParam', args: ['cardType', { $: 'event.recordType' }] },
         { $invoke: 'navigation.setParam', args: ['card', { $: 'event.recordId' }] },
+        // Not opened from a canvas of cards.
+        { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
         { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
       ]);
       const pressed = (recordId: string, recordType: string) =>
@@ -747,6 +750,224 @@ describe('the Coasys cartridge', () => {
       expect(at([], { view: 'canvas', dna: 'policy|Members can make anything.' })({ $: SELECTED_EXPR })).toBe(
         'dnaprop|policy|Members can make anything.',
       );
+    });
+
+    // The inspector's delete would take the record with it, and a call's node only stands for what the
+    // call holds.
+    it("opens a card in the inspector, and not a call's node", () => {
+      const graph = findNode(canvasPane, (n) => n.type === 'GraphView')!;
+      const { onNodeClick } = graph.props as { onNodeClick: { $if: { condition: unknown } } };
+      const pressed = (kind: string) => at([], { view: 'canvas' }, { event: { kind } })(onNodeClick.$if.condition);
+      expect(pressed('entity')).toBe(true);
+      expect(pressed('cluster')).toBe(false);
+    });
+
+    /*
+      A call opens beside the Feed, in a view of its own graph. The Feed's nodes are where people put
+      them, and a call that opened into them would have to move some.
+    */
+    describe('a call opened', () => {
+      // eslint-disable-next-line @typescript-eslint/no-explicit-any -- props read at any depth
+      type Props = Record<string, any>;
+      const feed = graph.props as Props;
+      const frame = findNode(
+        canvasPane,
+        (n) =>
+          n.type === '$if' && JSON.stringify((n.props as Props | undefined)?.then ?? '').includes('"via":"extracted"'),
+      )!;
+      const view = () => findNode((frame?.props as Props).then, (n) => n.type === 'GraphView')!.props as Props;
+      const onFeed = (callView: unknown, extra: Record<string, unknown> = {}) =>
+        at([], { view: 'canvas' }, { local: { callView, spaceLandmarks: feedCanvas }, ...extra });
+      const focused = (id: string, callView: unknown) =>
+        at(['record'], { kind: 'call', id, view: 'canvas' }, { local: { callView } });
+      const feedCanvas = [{ id: 'l1', name: 'canvas', node: 'space-canvas' }];
+      const closed = { at: '', id: '' };
+
+      it('leaves the Feed graph alone: nothing on it opens', () => {
+        expect(feed.open).toBeUndefined();
+        expect(feed.onNodeOpen).toBeUndefined();
+        expect(feed.expansion.expanders).toBeUndefined();
+        const { onNodeAction: _opens, ...drawn } = feed;
+        expect(JSON.stringify(drawn)).not.toContain('callView');
+      });
+
+      it('is asked for by a button in the corner of its node', () => {
+        expect(feed.nodeActions[0]).toMatchObject({ id: 'open-call', corner: true, when: { kind: 'cluster' } });
+        const { condition, then } = feed.onNodeAction[0].$if;
+        const pressed = onFeed(closed, { event: { action: 'open-call', recordId: 'call-1' } });
+        expect(pressed(condition)).toBe(true);
+        expect(then.$setLocal).toBe('callView');
+        expect(pressed(then.value)).toEqual({ at: '', id: 'call-1' });
+      });
+
+      it('shows the one asked for, or the one in focus until it is closed', () => {
+        const shown = () => view().seeds.options.members.id;
+        expect(onFeed(closed)(shown())).toBe('');
+        expect(onFeed({ at: '', id: 'call-1' })(shown())).toBe('call-1');
+        expect(focused('call-9', closed)(shown())).toBe('call-9');
+        expect(focused('call-9', { at: 'call-9', id: '' })(shown())).toBe('');
+        expect(focused('call-9', { at: 'call-9', id: 'call-2' })(shown())).toBe('call-2');
+        // Closed while one call was in focus says nothing about the next.
+        expect(focused('call-8', { at: 'call-9', id: '' })(shown())).toBe('call-8');
+        const close = findNode((frame.props as Props).then, (n) => (n.props as Props | undefined)?.label === 'Close')!;
+        expect(focused('call-9', closed)((close.props as Props).onClick.value)).toEqual({ at: 'call-9', id: '' });
+      });
+
+      it('is that call’s own canvas: what it found, placed by its own placements', () => {
+        const { source, options } = view().seeds;
+        const opened = onFeed({ at: '', id: 'call-1' });
+        expect(source).toBe('canvas');
+        expect(opened(options.canvas)).toBe('call-1');
+        expect(opened(options.members.id)).toBe('call-1');
+        expect(options.members.via).toBe('extracted');
+        expect(options.group).toBeUndefined();
+        expect(options.hideWhere).toBeUndefined();
+      });
+
+      it('drags, sweeps and joins its cards, as the Feed canvas does', () => {
+        expect(view().behaviours).toEqual(
+          expect.arrayContaining([
+            { type: 'drag-node', options: { pin: true } },
+            { type: 'connect-nodes', options: { button: 'secondary' } },
+            'marquee-select',
+            'select',
+            'pan-zoom',
+          ]),
+        );
+      });
+
+      it('writes what is arranged in it against the call, and nothing against the Feed', () => {
+        const moved = onFeed(
+          { at: '', id: 'call-1' },
+          { event: { cards: [{ recordId: 't1', recordType: 'TaskBlock', x: 1, y: 2 }] } },
+        );
+        const canvasWritten = (props: Props) => (moved(props.onNodeDragEnd.$if.then.args[0]) as Props).canvas;
+        expect(canvasWritten(view())).toBe('call-1');
+        expect(canvasWritten(feed)).toBe('space-canvas');
+        // Nothing is carried in or out: what a call's canvas holds is what the call found.
+        expect(view().onDrop).toBeUndefined();
+        expect(view().carry).toBeUndefined();
+        // And deleting what is selected there goes through the contract, which the host confirms.
+        expect(view().onDeleteSelection[0].$if.then.$invoke).toBe('ops.core.deleteRecords');
+      });
+
+      /*
+        A delete forgets the undo of the canvas the card was opened from: left behind, "undo move
+        card" would move the placement of a card nobody can see. Where the card was found says nothing
+        about that: a call's finds are loose on the Feed while the call's own node is filtered out.
+      */
+      describe('deleting from the inspector', () => {
+        const panels = coasysSpace.meta.panels as { id: string; node?: SchemaNode }[];
+        const inspector = panels.find((p) => p.id === INSPECTOR_PANEL)!.node!;
+        const button = findNode(inspector, (n) => (n.props as Props | undefined)?.label === 'Delete this record')!;
+        const callOpen = { at: '', id: 'call-1' };
+        const spaceKey = { history: 'canvas:space-canvas', label: 'delete' };
+        const callKey = { history: 'canvas:call-1', label: 'delete' };
+
+        /** The address after a handler runs for `event`, over what it already named. */
+        const press = (handler: unknown, event: Record<string, unknown>, before: Record<string, string> = {}) => {
+          const evaluate = onFeed(callOpen, { event });
+          const params = { ...before };
+          const run = (action: unknown): void => {
+            if (Array.isArray(action)) return action.forEach(run);
+            const { $if, $invoke, args } = action as Props;
+            if ($if) return evaluate($if.condition) ? run($if.then) : undefined;
+            if ($invoke !== 'navigation.setParam') return;
+            const [name, value] = args as [string, unknown];
+            const written = typeof value === 'string' ? value : String(evaluate(value) ?? '');
+            if (written) params[name] = written;
+            else delete params[name];
+          };
+          run(handler);
+          return params;
+        };
+        /** The key the inspector's delete runs under, with `params` in the address. The card was found in a call. */
+        const underKey = (params: Record<string, string>) =>
+          at([], params, { local: { card: [{ extractedFrom: { id: 'call-1' } }], spaceLandmarks: feedCanvas } })(
+            (button.props as Props).onClick.args[1],
+          );
+        const card = (recordId: string) => ({ recordId, recordType: 'TaskBlock', kind: 'entity' });
+
+        it('uses the call canvas for a card opened from the call’s frame', () => {
+          expect(underKey(press(view().onNodeClick, card('t1')))).toEqual(callKey);
+          const review = { ...card('t1'), action: 'review' };
+          expect(underKey(press(view().onNodeAction, review))).toEqual(callKey);
+        });
+
+        // Its call hidden or filtered out, a find sits loose on the Feed and is arranged there.
+        it('uses the space canvas for a card opened from the Feed, a call’s find included', () => {
+          const fromFrame = press(view().onNodeClick, card('t1'));
+          expect(underKey(press(feed.onNodeClick, card('t1'), fromFrame))).toEqual(spaceKey);
+          const review = { ...card('t1'), action: 'review' };
+          expect(underKey(press(feed.onNodeAction, review, fromFrame))).toEqual(spaceKey);
+          expect(underKey(press(feed.onNodeClick, card('by-hand')))).toEqual(spaceKey);
+        });
+
+        // A connection's other end, or a row of a page: opened with no canvas, after one that had one.
+        it('does not carry a canvas over to a card opened some other way', () => {
+          const fromFrame = press(view().onNodeClick, card('t1'));
+          const elsewhere = press(openRecord("'t2'", 'TaskBlock'), {}, fromFrame);
+          expect(elsewhere.card).toBe('t2');
+          expect(underKey(elsewhere)).toEqual(spaceKey);
+        });
+
+        // Out to a connection's other end and back again is a new way in, though the card is the same.
+        it('forgets the canvas once the inspector has moved on, even back to the same card', () => {
+          const fromFrame = press(view().onNodeClick, card('t1'));
+          const away = press(openRecord("'t2'", 'TaskBlock'), {}, fromFrame);
+          const back = press(openRecord("'t1'", 'TaskBlock'), {}, away);
+          expect(back.card).toBe('t1');
+          expect(underKey(back)).toEqual(spaceKey);
+        });
+      });
+
+      // Between choosing another call and reading it, the header's row and the cards drawn are still the
+      // last call's, while a write would already name the new one.
+      it('is drawn only once the call it names has been read', () => {
+        const drawn = (id: string, read: string) =>
+          at(
+            [],
+            { view: 'canvas' },
+            { local: { callView: { at: '', id }, openedCall: [{ id: read }], spaceLandmarks: feedCanvas } },
+          )((frame.props as Props).condition);
+        expect(drawn('call-1', 'call-1')).toBeTruthy();
+        expect(drawn('call-2', 'call-1')).toBeFalsy();
+      });
+
+      it('keeps its header in reach on a narrow surface', () => {
+        const column = (frame.props as Props).then;
+        expect(column.props.width).toBe('90%');
+        expect(column.props.mdUpProps).toEqual({ width: '60%' });
+        const header = findNode(column, (n) => n.type === 'Row')!;
+        expect((header.props as Props).wrap).toBe(true);
+      });
+
+      // Nothing found in a call is placed until somebody places it, and `styleCards` refuses a card with
+      // no placement.
+      it.each([
+        ['the call’s frame', () => view(), 'call-1'],
+        ['the Feed', () => feed, 'space-canvas'],
+      ])('saves a size given to a card nobody has placed, on %s', (_name, drawn, canvas) => {
+        const { then } = drawn().onNodeResize.$if;
+        expect(then.$invoke).toBe('ops.core.placeCard');
+        const written = onFeed(
+          { at: '', id: 'call-1' },
+          { event: { recordId: 't1', recordType: 'TaskBlock', x: 5, y: 6, width: 300, height: 200 } },
+        )(then.args[0]);
+        expect(written).toEqual({
+          canvas,
+          node: 't1',
+          nodeType: 'TaskBlock',
+          fields: { width: 300, height: 200, x: 5, y: 6 },
+        });
+      });
+
+      // Page and Canvas swap the whole pane, and the call somebody opened is theirs to find again.
+      it('stays open across a switch of mode', () => {
+        expect((canvasPane.$localState as Record<string, { persist?: string }>).callView.persist).toBe(
+          'coasys.canvas.callOpen',
+        );
+      });
     });
 
     /*
@@ -974,17 +1195,159 @@ describe('the Coasys cartridge', () => {
       expect(open('dnagroup|flows', [], ['workflows'])).toBe(false);
     });
 
-    it('reads the Social DNA page in the order the tree lists it', () => {
+    /** The graph on the Social DNA page, and a reading of the seed's lists over stand-in contracts. */
+    const dnaGraphNode = () =>
+      findNode(
+        spaceRoutes.find((route) => route.path === '/dna'),
+        (n) => n.type === 'GraphView',
+      )!.props as {
+        seeds: { source: string; options: Record<string, unknown> };
+        layout: { type: string; options: { bands: { id: string }[]; anchor: string } };
+        onNodeClick: unknown[];
+      };
+    const dnaStores = (canEdit: boolean) => ({
+      workflows: {
+        workflowsAvailable: true,
+        list: [
+          { name: 'task-states', label: 'Task states', entities: ['TaskBlock'] },
+          { name: 'delivery', label: 'Delivery', entities: ['ActionItem'] },
+          { name: 'old', label: 'Old', entities: [], archived: true },
+        ],
+      },
+      vocabulary: { taskFlow: 'task-states' },
+      entities: {
+        spaceModels: [{ id: 'shape-1', name: 'ActionItem', icon: 'check', version: 2 }],
+        creatable: [],
+        declared: [
+          { name: 'ActionItem', source: 'space', plumbing: false },
+          { name: 'SignalType', source: 'core', plumbing: true },
+          { name: 'Invoice', source: 'foreign', plumbing: false },
+          { name: 'Bookkeeping', source: 'foreign', plumbing: true },
+        ],
+      },
+      appearance: {
+        currentSwitcherId: 'mine',
+        switcherGroups: [
+          { label: 'Built-in', items: [] },
+          { label: 'Space templates', items: [{ id: 'mine', name: 'Mine', renders: ['ActionItem'] }] },
+          { label: 'My templates', items: [] },
+        ],
+      },
+      spaceSettings: { spaceDefaultTemplateId: 'mine', canAdministerCurrentSpace: canEdit },
+    });
+
+    it('draws Social DNA on its page as one graph, in bands of flows, models and templates', () => {
+      const graph = dnaGraphNode();
+      expect(graph.seeds.source).toBe('social-dna');
+      expect(graph.layout.type).toBe('bands');
+      expect(graph.layout.options.bands.map((b) => b.id)).toEqual(['flows', 'models', 'templates']);
+      expect(graph.layout.options.anchor).toBe('models');
+
+      const read = (canEdit: boolean, key: string) =>
+        at(['dna'], { dna: 'all' }, dnaStores(canEdit))(graph.seeds.options[key]);
+      // An archived flow is left out, and only the task-state flow says which field its moves write.
+      expect(read(true, 'flows')).toMatchObject([
+        { name: 'task-states', entities: ['TaskBlock'], field: 'status' },
+        { name: 'delivery', entities: ['ActionItem'], field: '' },
+      ]);
+      // The space's models, then other apps' — each once. WE's classes are not listed: the seed draws
+      // one only where something links to it.
+      expect((read(true, 'models') as { name: string }[]).map((m) => m.name)).toEqual(['ActionItem', 'Invoice']);
+      expect(read(true, 'templates')).toMatchObject([{ id: 'mine', renders: ['ActionItem'] }]);
+      // Somebody who may not write a flow is not offered a card that makes one.
+      expect(read(true, 'add')).toEqual({ flows: 'New flow', models: 'New model' });
+      expect(read(false, 'add')).toEqual({ models: 'New model' });
+    });
+
+    it('lists every field of a model in its editor, saying what each relation refers to', () => {
+      const panel = spaceRoutes.find((route) => route.path === '/dna');
+      const each = (items: string) =>
+        findNode(panel, (n) => (n.props as { items?: { $?: string } } | undefined)?.items?.$ === items)!;
+      const stores = {
+        entities: {
+          declared: [
+            {
+              name: 'ActionItem',
+              source: 'space',
+              fields: { title: {}, due: {} },
+              relations: {
+                owner: { target: 'Person', many: false },
+                topics: { target: 'Topic', many: true },
+                about: { target: '', many: false },
+              },
+            },
+          ],
+        },
+        local: { picked: 'dna-model|ActionItem' },
+      };
+      const base = "keys(find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' })";
+      const read = (value: unknown, field = '') => at(['dna'], { dna: 'all' }, { ...stores, field })(value as never);
+      expect(read({ $: `${base}.fields)` })).toEqual(['due', 'title']);
+      expect(read({ $: `${base}.relations)` })).toEqual(['about', 'owner', 'topics']);
+      expect(each(`${base}.fields)`)).toBeDefined();
+      const found = findNode(each(`${base}.relations)`), (n) => n.type === 'we-badge') as { children: unknown[] };
+      const badge = found.children[0];
+      expect(['about', 'owner', 'topics'].map((field) => read(badge, field))).toEqual([
+        '→ anything',
+        '→ Person',
+        '[Topic]',
+      ]);
+    });
+
+    it('draws the graph once the lists it is framed around have been read', () => {
+      const gate = findNode(
+        spaceRoutes.find((route) => route.path === '/dna'),
+        (n) => n.type === '$if' && (n.props as { then?: { type?: string } }).then?.type === 'GraphView',
+      )!.props as { condition: unknown };
+      const drawn = (entitiesLoaded: boolean, listLoaded: boolean) =>
+        at(
+          ['dna'],
+          { dna: 'all' },
+          { entities: { entitiesLoaded }, workflows: { listLoaded } },
+        )(gate.condition as never);
+      expect(drawn(false, true)).toBe(false);
+      expect(drawn(true, false)).toBe(false);
+      expect(drawn(true, true)).toBe(true);
+    });
+
+    it('opens the editor of what is pressed on the graph, and makes a new one from a band', () => {
+      /** What a press does: the actions whose condition holds, and what is picked afterwards. */
+      const press = (type: string, name: string) => {
+        const evaluate = at(['dna'], { dna: 'all' }, { event: { type, data: { name } }, local: { picked: 'was' } });
+        const done: unknown[] = [];
+        for (const action of dnaGraphNode().onNodeClick as Record<string, never>[]) {
+          const step = action as {
+            $if?: { condition: unknown; then: { $invoke?: string; $setLocal?: string } };
+            value?: unknown;
+          };
+          if (!step.$if) done.push(['picked', evaluate(step.value)]);
+          else if (evaluate(step.$if.condition)) done.push(step.$if.then.$invoke ?? step.$if.then.$setLocal);
+        }
+        return done;
+      };
+      expect(press('dna-model', 'ActionItem')).toEqual([['picked', 'dna-model|ActionItem']]);
+      expect(press('dna-template', 'mine')).toEqual([['picked', 'dna-template|mine']]);
+      // A draft half written on another flow is dropped, and the page's flow becomes the one pressed.
+      expect(press('dna-flow', 'delivery')).toEqual(['workflowEdit', 'flow', ['picked', 'dna-flow|delivery']]);
+      expect(press('dna-add', 'models')).toEqual(['shell.openModelEditor', ['picked', 'was']]);
+      // The draft opens the panel by itself, so cancelling it leaves no empty one behind.
+      expect(press('dna-add', 'flows')).toEqual(['newWorkflowOpen', ['picked', 'was']]);
+    });
+
+    it('edits a model, a flow and AI hints from the graph', () => {
       const page = JSON.stringify(spaceRoutes.find((route) => route.path === '/dna'));
-      const at = [
-        JSON.stringify(classGroup('models')).slice(1, -1),
-        '["Flows"]',
-        '["Space templates"]',
-        JSON.stringify(classGroup('we')).slice(1, -1),
-        '["Policy"]',
-      ].map((part) => page.indexOf(part));
-      expect(at.every((i) => i >= 0)).toBe(true);
-      expect([...at].sort((a, b) => a - b)).toEqual(at);
+      // The model dialogs are the host's, mounted once as chrome; a flow's editor is on the page.
+      for (const action of [
+        'shell.openModelEditor',
+        'shell.openModelHints',
+        'shell.deleteModel',
+        'workflows.save',
+        'workflows.remove',
+        'appearance.switchTemplate',
+      ]) {
+        expect(page, action).toContain(`"${action}"`);
+      }
+      // The page calls them flows, as the tree does.
       expect(page).not.toContain('Workflows');
     });
 
@@ -1086,14 +1449,8 @@ describe('the Coasys cartridge', () => {
       expect(at(['dna'], { dna: 'signal' })({ $: SELECTED_EXPR })).toBe('dna|model|SignalType');
     });
 
-    /*
-      Page and Canvas showed Social DNA identically, the map in both. The canvas keeps the map — how
-      the definitions connect — and the page lists them to read: a section of cards a kind, narrowed
-      to the kind in focus, the chosen definition outlined.
-    */
-    it('lists Social DNA on its page, where the canvas draws the map', () => {
+    it("reads a class's records on its page, from the store's list or a query", () => {
       const page = spaceRoutes.find((route) => route.path === '/dna')!;
-      expect(findNode(page, (n) => n.type === 'GraphView')).toBeUndefined();
       // A class's page reads the store's list where one is named — Task states in the community's
       // order, one a slug — and queries the class otherwise.
       const query = (page.$queries as Record<string, { when: unknown }>).classRows;

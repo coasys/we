@@ -1711,7 +1711,7 @@ describe('dataset lifecycle through the real stores', () => {
       expect(kit).toMatchObject({ app: 'Coasys', name: "Coasys's starter kit", icon: 'dna' });
       expect(kit.description).toContain('Social DNA');
       expect(kit.includes).toBe(
-        '1 reaction · 3 task states · 5 ways to be involved · a canvas · a board · 4 record types · 1 workflow',
+        '1 reaction · 3 task states · 5 ways to be involved · a canvas · a board · 5 record types · 2 workflows',
       );
       // A template chooses by id; the records stay in the store.
       expect(kit).not.toHaveProperty('starter');
@@ -2780,7 +2780,7 @@ describe('what the stores actually wrote', () => {
     await stores.datasets.switchDataset(ref.id);
 
     const { shapes } = stores;
-    shapes.openShapeWizard();
+    shapes.openModelEditor();
     shapes.setShapeField('name', 'Sighting');
     shapes.addProperty();
     shapes.addProperty();

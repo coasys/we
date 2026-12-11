@@ -5,6 +5,7 @@ import { attributeRow, FLOWS_LOCALS, workflowsPage } from '@we/template-kit';
 import { onSpace } from './onSpace.ts';
 import { spaceDefaultsSection } from './SpaceDefaults.ts';
 import { spacePeopleSection } from './SpacePeople.ts';
+import { spaceStatusSection } from './SpaceStatus.ts';
 import { spaceViewsSection } from './SpaceViews.ts';
 import { spaceVocabularySection } from './SpaceVocabulary.ts';
 
@@ -1320,8 +1321,12 @@ const audienceNote = (text: string, editableWhen?: SchemaProp): SchemaNode => ({
  * The tabs, in the order somebody works through a new space: what it is, who looks after it, how it
  * looks, what it has, what its words mean, and the rules its work follows.
  *
- * Vocabulary and Workflows are last because they are the deepest and the least often visited — and
- * because Vocabulary is enormous, which is most of why these are tabs at all.
+ * Vocabulary and Workflows come late because they are the deepest and the least often visited — and
+ * because Vocabulary is enormous, which is most of why these are tabs at all. Status is last: it is
+ * for finding out why a space does not sync, not for setting it up.
+ *
+ * The Status section holds the store's watch for as long as it is mounted (`statusWatch`). It is not
+ * one of the sections a control elsewhere can open the panel at.
  */
 const TABS = [
   // `icon:` entries, so the icon bundler sees them — the phone's list draws them (see `phoneList`).
@@ -1331,7 +1336,22 @@ const TABS = [
   { key: 'features', label: 'Features', icon: 'puzzle-piece' },
   { key: 'vocabulary', label: 'Vocabulary', icon: 'book-open-text' },
   { key: 'workflows', label: 'Workflows', icon: 'flow-arrow' },
+  { key: 'status', label: 'Status', icon: 'pulse' },
 ];
+
+/**
+ * Holds the watch on the space's status while this is mounted, so it goes in the Status section:
+ * whatever mounts or disposes that — a tab, the phone's list, a window crossing the breakpoint — the
+ * hold follows. The hold names the surface it is drawn on, because the panel stays mounted under the
+ * page: whether the held space is read takes that surface being in sight, which the store answers.
+ */
+const statusWatch = (surface: 'page' | 'panel'): SchemaNode => ({
+  type: 'WhileDrawn',
+  props: {
+    onDrawn: { $invoke: 'spaceStore.watchSpaceStatus', args: [{ $: 'space.id' }, surface] },
+    onGone: { $invoke: 'spaceStore.unwatchSpaceStatus', args: [{ $: 'space.id' }, surface] },
+  },
+});
 
 /**
  * The panel on a phone: the list of its sections, then the section chosen, with a way back.
@@ -1595,7 +1615,11 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         },
                         children: TABS.map((tab) => ({
                           type: 'we-tab',
-                          props: { key: tab.key, label: tab.label, onClick: { $setLocal: 'tab', value: tab.key } },
+                          props: {
+                            key: tab.key,
+                            label: tab.label,
+                            onClick: { $setLocal: 'tab', value: tab.key },
+                          },
                         })),
                       }),
 
@@ -1709,6 +1733,13 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         ],
                         fill,
                       ),
+
+                      /*
+                    Status — how sync of the space is going on this device, and the log of the code
+                    that syncs it. Nothing here is set; it is for finding out why a space does not
+                    sync. See `SpaceStatus.ts`.
+                  */
+                      tabPanel('status', [statusWatch(fill ? 'panel' : 'page'), spaceStatusSection], fill),
                     ],
                   },
                   // A row still loading is a space whose record the boot has not read yet — not a

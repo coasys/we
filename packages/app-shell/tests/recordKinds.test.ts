@@ -122,6 +122,24 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     });
   });
 
+  // What the Social DNA page lists and edits: `declared` leaves a broken model out, and it still has to be mended.
+  it('lists every model the space defines, a broken one saying why, by the id its dialogs take', () => {
+    const kinds = build();
+    expect(kinds.spaceModels()).toEqual([]);
+    setShapes([shape('Sighting'), { ...shape('Broken'), version: 3, problems: ['no such type'] }]);
+    expect(kinds.spaceModels()).toEqual([
+      expect.objectContaining({ id: 'shape-Sighting', name: 'Sighting', icon: 'binoculars', problems: [] }),
+      expect.objectContaining({ id: 'shape-Broken', name: 'Broken', version: 3, problems: ['no such type'] }),
+    ]);
+    expect(kinds.declared().some((row) => row.name === 'Broken')).toBe(false);
+  });
+
+  it('names the built-in entities whose AI hints a space may tune', () => {
+    const kinds = build();
+    expect(kinds.hintable()).toEqual(expect.arrayContaining(['TaskBlock', 'EventBlock', 'Relationship']));
+    expect(kinds.hintable()).not.toContain('Space');
+  });
+
   it('lays a type out as the space says, and puts it back when the space lets go', async () => {
     const kinds = build();
     await flush();

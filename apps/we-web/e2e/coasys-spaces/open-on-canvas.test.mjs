@@ -16,14 +16,15 @@
  * as hidden, which is what the stub tier timed out on while the title attribute was already the title
  * it had been asked for.
  *
- * The stub's Question is "Should we rebuild sync?", which does not contain the task title. The stub
- * also writes a TaskBlock under the task's title (`roleOf` maps both classes to the task line).
+ * The stub's Question is "Should we rebuild sync?", which does not contain the task title. A second
+ * class that plays the task role gets a card under the same title (`roleOf`); the case drawn here is a
+ * `TaskBlock`, the one whose header reads the same as the Task's.
  */
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { launchBrowser } from '@we/e2e/browser';
 
-import { openOnCanvas } from './canvas.mjs';
+import { feedPositions, openOnCanvas } from './canvas.mjs';
 
 /**
  * Chrome's first launch on a CI runner can take longer than vitest's 10 s hook default; it timed out
@@ -216,8 +217,23 @@ describe('openOnCanvas on the canvas the graph draws', () => {
     expect(await opened(stubCanvas(), 'Should we rebuild sync?', { type: 'Question' })).toBe('Question|question');
   });
 
-  it('opens the stub tier’s Task, not the TaskBlock under the same title (V5)', async () => {
+  it('opens the stub tier’s Task, not another card under the same title (V5)', async () => {
     expect(await opened(stubCanvas(), TASK, { type: 'Task', carrying: OWNER })).toBe('Task|task-taken');
+  });
+
+  // A snapshot that lost nodes would call a canvas unmoved while one of them moved.
+  it('reads one position for each node of the Feed canvas, and refuses nodes it cannot tell apart', async () => {
+    await page.setContent(job85044());
+    expect(Object.keys(await feedPositions(page))).toEqual([
+      'decision',
+      'tension',
+      'question',
+      'task-taken',
+      'task-block',
+    ]);
+
+    await page.setContent(job85044().replace(/ data-id="[^"]*"/g, ''));
+    await expect(feedPositions(page)).rejects.toThrow(/5 nodes/);
   });
 
   it('says which cards are on the canvas when none is the one asked for', async () => {

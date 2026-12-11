@@ -1,5 +1,5 @@
 import type { SchemaNode, SchemaProp, ViewDraws } from '@we/schema-shared';
-import { openRecord } from '@we/template-kit';
+import { CARD_ON_PARAM, openRecord } from '@we/template-kit';
 
 import { VOCABULARY_NAMES } from './vocabulary.ts';
 
@@ -77,11 +77,23 @@ export const dnaPage = (focus: string): SchemaProp => ({
 export const INSPECTOR_PANEL = 'inspector';
 
 /**
- * Open a record in the inspector beside the view: name it in the address, which is what the inspector
- * reads, and open the inspector's panel, which starts closed.
+ * `CARD_ON_PARAM` is the canvas the inspected card was opened from, where it was not the space's own,
+ * as `<canvas>|<card>`. Every way in through `openRecord` writes it; it names the card too, so that an
+ * address changed some other way says nothing about the next card.
  */
-export const inspect = (id: string, type: SchemaProp): SchemaProp[] => [
-  ...openRecord(id, type),
+export { CARD_ON_PARAM };
+
+/** The canvas the inspected card was opened from, or `otherwise`. Both are expressions. */
+export const openedOn = (otherwise: string): string =>
+  `split(navigation.params.${CARD_ON_PARAM} ?? '', '|')[1] == navigation.params.card ? split(navigation.params.${CARD_ON_PARAM} ?? '', '|')[0] : (${otherwise})`;
+
+/**
+ * Open a record in the inspector beside the view: name it in the address, which is what the inspector
+ * reads, and open the inspector's panel, which starts closed. `canvas` is an expression for the canvas
+ * the record was pressed on, where that is not the space's own — see `CARD_ON_PARAM`.
+ */
+export const inspect = (id: string, type: SchemaProp, canvas?: string): SchemaProp[] => [
+  ...openRecord(id, type, canvas ? { $: `(${canvas}) + '|' + ${id}` } : ''),
   { $invoke: 'viewState.openTemplatePanel', args: [INSPECTOR_PANEL] },
 ];
 

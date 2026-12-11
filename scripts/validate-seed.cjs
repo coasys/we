@@ -37,6 +37,14 @@ function success(message) {
   console.log(`✅ ${message}`);
 }
 
+/** `<section>.icon`, when set: an SVG that exists, relative to the repository root. */
+function checkIcon(section, icon) {
+  if (typeof icon !== 'string') return;
+  if (!icon.endsWith('.svg')) error(`${section}.icon must be an SVG file, got: ${icon}`);
+  else if (!fs.existsSync(path.resolve(WORKSPACE_ROOT, icon)))
+    error(`${section}.icon not found: ${icon} (relative to the repository root)`);
+}
+
 function main() {
   console.log('🔍 Validating we-seed.json...\n');
 
@@ -120,12 +128,7 @@ function main() {
           error(`desktop.${key} must be a reverse-domain identifier such as io.example.app, got: ${desktop[key]}`);
         }
       }
-      if (typeof desktop.icon === 'string') {
-        const icon = path.resolve(path.join(__dirname, '..'), desktop.icon);
-        if (!desktop.icon.endsWith('.svg')) error(`desktop.icon must be an SVG file, got: ${desktop.icon}`);
-        else if (!fs.existsSync(icon))
-          error(`desktop.icon not found: ${desktop.icon} (relative to the repository root)`);
-      }
+      checkIcon('desktop', desktop.icon);
       if (desktop.productName && seed.ad4m && !seed.ad4m.dataPath) {
         warn(
           `desktop.productName is ${desktop.productName} but ad4m.dataPath is unset, so it shares WE's ~/.ad4m — ` +
@@ -138,9 +141,9 @@ function main() {
   if (seed.mobile !== undefined) {
     const mobile = seed.mobile;
     if (typeof mobile !== 'object' || mobile === null || Array.isArray(mobile)) {
-      error('Invalid field: mobile (must be an object of productName and appId)');
+      error('Invalid field: mobile (must be an object of productName, appId and icon)');
     } else {
-      for (const key of ['productName', 'appId']) {
+      for (const key of ['productName', 'appId', 'icon']) {
         if (mobile[key] !== undefined && (typeof mobile[key] !== 'string' || !mobile[key].trim())) {
           error(`mobile.${key} must be a non-empty string`);
         }
@@ -149,6 +152,7 @@ function main() {
       if (typeof mobile.appId === 'string' && !/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i.test(mobile.appId)) {
         error(`mobile.appId must be an Android application id such as io.example.app, got: ${mobile.appId}`);
       }
+      checkIcon('mobile', mobile.icon);
     }
   }
 

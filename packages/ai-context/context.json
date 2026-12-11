@@ -3679,6 +3679,11 @@
           "optional": true
         },
         {
+          "name": "pressableCards",
+          "type": "boolean",
+          "optional": true
+        },
+        {
           "name": "showControls",
           "type": "boolean",
           "optional": true
@@ -6744,6 +6749,12 @@
         "declared": {
           "type": "array"
         },
+        "spaceModels": {
+          "type": "array"
+        },
+        "hintable": {
+          "type": "array"
+        },
         "interpretable": {
           "type": "array"
         },
@@ -6757,6 +6768,8 @@
         "kinds": "recordStore",
         "creatable": "recordStore",
         "declared": "recordStore",
+        "spaceModels": "recordStore",
+        "hintable": "recordStore",
         "interpretable": "recordStore",
         "entitiesLoaded": "recordStore"
       }
@@ -6882,6 +6895,9 @@
         "closeSpaceSettings",
         "openCreateSpace",
         "openJoinSpace",
+        "openModelEditor",
+        "openModelHints",
+        "deleteModel",
         "reorderSpaces",
         "openChat",
         "startFork",
@@ -6903,6 +6919,9 @@
         "closeSpaceSettings": "shellStore",
         "openCreateSpace": "shellStore",
         "openJoinSpace": "shellStore",
+        "openModelEditor": "shapeStore",
+        "openModelHints": "shapeStore",
+        "deleteModel": "shapeStore",
         "reorderSpaces": "spaceStore",
         "openChat": "chatStore",
         "startFork": "editorStore",
@@ -6918,13 +6937,24 @@
       "ambient": [
         "closeView",
         "closeSpaceSettings",
+        "openModelEditor",
+        "openModelHints",
         "startFork",
         "startFresh",
         "startView",
         "editView",
         "startThemeFork"
       ],
-      "needsArgs": ["openView", "reorderSpaces", "startView", "editView", "launchModule"]
+      "destructive": ["deleteModel"],
+      "needsArgs": [
+        "openView",
+        "openModelHints",
+        "deleteModel",
+        "reorderSpaces",
+        "startView",
+        "editView",
+        "launchModule"
+      ]
     },
     {
       "name": "accountStore",
@@ -8502,7 +8532,6 @@
         }
       },
       "actions": [
-        "openShapeWizard",
         "cancelShapeWizard",
         "setShapeField",
         "setIdentityMember",
@@ -8521,8 +8550,6 @@
         "requestCloseWizard",
         "cancelDiscard",
         "saveShapeDraft",
-        "deleteShape",
-        "openHintEditor",
         "closeHintEditor",
         "setHintDraft",
         "saveHintEditor",
@@ -8539,7 +8566,6 @@
         "commitDraft": "space-settings",
         "confirmDiscard": "space-settings",
         "confirmReplaceFields": "space-settings",
-        "deleteShape": "space-settings",
         "draftErrors": "space-settings",
         "draftNameMember": "space-settings",
         "editingShapeId": "space-settings",
@@ -8555,8 +8581,6 @@
         "interpretationNeedsIdentity": "space-settings",
         "memberOptions": "space-settings",
         "nameOptions": "space-settings",
-        "openHintEditor": "space-settings",
-        "openShapeWizard": "space-settings",
         "relationshipTargets": "space-settings",
         "removeMember": "space-settings",
         "reorderMembers": "space-settings",
@@ -8578,7 +8602,6 @@
         "toggleMemberExpanded": "space-settings"
       },
       "ambient": [
-        "openShapeWizard",
         "cancelShapeWizard",
         "setShapeField",
         "setIdentityMember",
@@ -8594,11 +8617,9 @@
         "cancelReplaceFields",
         "requestCloseWizard",
         "cancelDiscard",
-        "openHintEditor",
         "closeHintEditor",
         "setHintDraft"
       ],
-      "destructive": ["deleteShape"],
       "needsArgs": [
         "setShapeField",
         "setIdentityMember",
@@ -8608,8 +8629,6 @@
         "setMemberField",
         "reorderMembers",
         "toggleMemberExpanded",
-        "deleteShape",
-        "openHintEditor",
         "setHintDraft"
       ]
     },
@@ -8684,6 +8703,17 @@
         "spaceInvites": {
           "type": "object"
         },
+        "spaceSync": {
+          "type": "object"
+        },
+        "spaceStatus": {
+          "type": "object",
+          "properties": ["phase", "state", "light", "groups"]
+        },
+        "spaceLog": {
+          "type": "object",
+          "properties": ["available", "level", "following", "dropped", "text"]
+        },
         "spaceFeatures": {
           "type": "object"
         },
@@ -8740,6 +8770,11 @@
         }
       },
       "actions": [
+        "watchSpaceStatus",
+        "unwatchSpaceStatus",
+        "setSpaceLogLevel",
+        "followSpaceLog",
+        "copySpaceLog",
         "createSpace",
         "shareSpace",
         "initializeAsWeSpace",
@@ -8754,10 +8789,12 @@
         "agentModuleSettings": "space-settings",
         "copyGuestLink": "chrome-only",
         "copyShareLink": "chrome-only",
+        "copySpaceLog": "chrome-only",
         "createSpace": "space-admin",
         "defaultSharing": "space-admin",
         "enabledViewIds": "navigation",
         "firstScreenOpen": "content",
+        "followSpaceLog": "chrome-only",
         "foreignSpacePrefill": "space-admin",
         "initializeAsWeSpace": "space-admin",
         "interpretationTargets": "space-settings",
@@ -8768,17 +8805,28 @@
         "removeSpace": "space-admin",
         "setAgentModuleSetting": "space-settings",
         "setModuleInstalled": "agent",
+        "setSpaceLogLevel": "chrome-only",
         "shareSpace": "space-admin",
         "sharingOptions": "space-admin",
         "spaceFeatures": "chrome-only",
         "spaceGate": "space-admin",
         "spaceInvites": "chrome-only",
+        "spaceLog": "chrome-only",
         "spaceModuleSettings": "space-settings",
+        "spaceStatus": "chrome-only",
+        "spaceSync": "chrome-only",
         "starterChoices": "space-admin",
-        "viewSlots": "navigation"
+        "unwatchSpaceStatus": "chrome-only",
+        "viewSlots": "navigation",
+        "watchSpaceStatus": "chrome-only"
       },
+      "ambient": ["watchSpaceStatus", "unwatchSpaceStatus"],
       "destructive": ["removeSpace"],
       "needsArgs": [
+        "watchSpaceStatus",
+        "unwatchSpaceStatus",
+        "setSpaceLogLevel",
+        "followSpaceLog",
         "createSpace",
         "shareSpace",
         "initializeAsWeSpace",
@@ -9043,7 +9091,8 @@
     "PartFrame",
     "TemplateCard",
     "TemplatePanelBody",
-    "WeCube"
+    "WeCube",
+    "WhileDrawn"
   ],
   "modules": [
     {
@@ -13798,6 +13847,10 @@
           "category": "seed"
         },
         {
+          "id": "social-dna",
+          "category": "seed"
+        },
+        {
           "id": "static",
           "category": "seed"
         },
@@ -13862,6 +13915,10 @@
           "category": "layout"
         },
         {
+          "id": "bands",
+          "category": "layout"
+        },
+        {
           "id": "manual",
           "category": "layout"
         },
@@ -13883,6 +13940,10 @@
         },
         {
           "id": "scaleWithZoom",
+          "category": "style"
+        },
+        {
+          "id": "labelPlate",
           "category": "style"
         },
         {

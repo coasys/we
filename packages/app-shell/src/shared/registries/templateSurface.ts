@@ -716,6 +716,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       `shell.spaces`'s fields, and in no contract.
     */
     spaceFeatures: state('chrome-only'),
+    /*
+      How sync of each space is going, and the Status section of one: what Settings draws. The status
+      and its log carry the space's internal sync figures, and the watch starts reads of the backend,
+      so they stay with WE's own chrome, beside `spaceInvites`.
+    */
+    spaceSync: state('chrome-only'),
+    spaceStatus: state('chrome-only'),
+    spaceLog: state('chrome-only'),
+    // Called as the Status section appears and goes, with no press: it only starts and stops reads.
+    watchSpaceStatus: ambient('chrome-only'),
+    unwatchSpaceStatus: ambient('chrome-only'),
+    setSpaceLogLevel: action('chrome-only'),
+    followSpaceLog: action('chrome-only'),
+    copySpaceLog: action('chrome-only'),
     // The person's own order of their spaces: `shell.reorderSpaces`, beside the list it orders.
     reorderSpaces: action('spaces'),
     // Every Space record held, which the host's parts read; a template reads `shell.spaces`.
@@ -908,7 +922,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     draftNameMember: state('space-settings'),
     hintEditor: state('space-settings'),
     hintBusy: state('space-settings'),
-    openShapeWizard: ambient('space-settings'),
+    openModelEditor: ambient('space-settings'),
     cancelShapeWizard: ambient('space-settings'),
     setShapeField: ambient('space-settings'),
     setIdentityMember: ambient('space-settings'),
@@ -937,8 +951,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     addRecordTypes: WIRING,
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
-    deleteShape: destructive('space-settings'),
-    openHintEditor: ambient('space-settings'),
+    deleteModel: destructive('space-settings'),
+    openModelHints: ambient('space-settings'),
     closeHintEditor: ambient('space-settings'),
     hintEditorDirty: state('space-settings'),
     setHintDraft: ambient('space-settings'),
@@ -956,6 +970,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     kinds: state('content'),
     displays: state('content'),
     declared: state('content'),
+    spaceModels: state('content'),
+    hintable: state('content'),
     interpretable: state('content'),
     entitiesLoaded: state('content'),
     // SpaceStore fills this on the way past, with the lists a community owns — see `vocabulary` on
@@ -1982,7 +1998,16 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
   },
   entities: {
-    recordStore: ['displays', 'kinds', 'creatable', 'declared', 'interpretable', 'entitiesLoaded'],
+    recordStore: [
+      'displays',
+      'kinds',
+      'creatable',
+      'declared',
+      'spaceModels',
+      'hintable',
+      'interpretable',
+      'entitiesLoaded',
+    ],
   },
   workflows: {
     workflowStore: [
@@ -2018,6 +2043,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'openJoinSpace',
     ],
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
+    shapeStore: ['openModelEditor', 'openModelHints', 'deleteModel'],
     chatStore: ['openChat'],
     editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],
     themeStore: ['startThemeFork'],

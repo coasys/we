@@ -965,7 +965,8 @@ function RenderNode(
       const routeParams = stores.$routeParams as RouteParamsBinding | undefined;
 
       // Precedence: URL param > persisted value > declared initial.
-      const initialValue = resolveLocalInitial(field, resolveInitial(rawInitial), {
+      const atMount = resolveInitial(rawInitial);
+      const initialValue = resolveLocalInitial(field, atMount, {
         routeParams,
         storage: persistKey ? localStorage : undefined,
       });
@@ -1035,11 +1036,20 @@ function RenderNode(
         Object.keys(rawInitial).some((k) => k.startsWith('$'))
       ) {
         const reactiveVal = resolveProp(rawInitial, stores, context, solidReactivity.memo);
+        const current = () =>
+          typeof reactiveVal === 'function' && REACTIVE_ACCESSOR in (reactiveVal as object)
+            ? (reactiveVal as () => unknown)()
+            : reactiveVal;
+        // A value restored from the URL or the device stands until the initial changes: the first
+        // run only subscribes, unless the initial moved while it was waiting to run.
+        let restored = initialValue !== atMount;
+        const waitingOn = restored ? untrack(current) : undefined;
         createEffect(() => {
-          const next =
-            typeof reactiveVal === 'function' && REACTIVE_ACCESSOR in (reactiveVal as object)
-              ? (reactiveVal as () => unknown)()
-              : reactiveVal;
+          const next = current();
+          if (restored) {
+            restored = false;
+            if (Object.is(next, waitingOn)) return;
+          }
           set(next as never);
           setTouched(false);
         });

@@ -77,11 +77,14 @@ export { installedList } from './we/installedList.ts';
 export type { InstalledListOptions } from './we/installedList.ts';
 export { RECORD_ROUTE_PATH, recordLink } from './we/recordLink.ts';
 export { profileEditor, profilePage } from './we/profile.ts';
+export { modelEditorModals } from './we/modelEditor.ts';
 export {
   ADDRESS_FLOW,
   type FlowChoice,
   FLOWS_LOCALS,
   LOCAL_FLOW,
+  workflowModals,
+  workflowPane,
   workflowsPage,
   workflowsSection,
 } from './we/workflows.ts';
@@ -122,6 +125,7 @@ export {
   treeLayout,
   treeStrip,
 } from './we/canvasTree.ts';
+export { CARD_ON_PARAM } from './we/cardOnParam.ts';
 export { fieldEditor, inspectorPanel, kindIcon, kindLabel, openRecord, vocabularyEditLink } from './we/inspector.ts';
 export type { InspectorPanelOptions } from './we/inspector.ts';
 export {

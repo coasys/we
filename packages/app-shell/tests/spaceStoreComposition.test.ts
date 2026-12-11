@@ -8,10 +8,14 @@
 import { Space } from '@we/entities';
 import type { Setter } from '@we/reactivity';
 import { HOST_CONTRACTS } from '@we/schema-shared';
-import { afterEach, describe, expect, it } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { dockRegistry } from '../src/shared/registries/dockRegistry';
+import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from '../src/shared/registries/shellDocks';
 import type { SpaceAppearance } from '../src/shared/spaceAppearance';
+import type { LayoutStore } from '../src/shared/stores/LayoutStore';
 import type { PolicyStore } from '../src/shared/stores/PolicyStore';
+import type { ShellStore } from '../src/shared/stores/ShellStore';
 import {
   createSpaceStore,
   type SpaceStore,
@@ -22,6 +26,7 @@ import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { reactivityPorts } from './support/engines';
 import { testOperations } from './support/operations';
 import { administrationSlot, policyBeside } from './support/policy';
+import { buildShell, type BuiltShell } from './support/shellPorts';
 import { flush, type SpaceHarness, spaceHarness } from './support/spaceParts';
 
 describe.each(reactivityPorts)('under %s', (_name, makePort) => {
@@ -38,10 +43,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     parts: SpaceStoreParts;
     policy: PolicyStore;
     go: Setter<string>;
+    /** The real shell and layout stores, when asked for. */
+    chrome?: BuiltShell;
     dispose: () => void;
   }
 
-  async function build(): Promise<Built> {
+  async function build(
+    shell: Record<string, () => unknown> = {},
+    options: { realChrome?: boolean } = {},
+  ): Promise<Built> {
     const h = await spaceHarness(makePort(), [
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-root', name: 'we-root' },
@@ -55,6 +65,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     let parts!: SpaceStoreParts;
     let policy!: PolicyStore;
     let go!: Setter<string>;
+    let chrome: BuiltShell | undefined;
+    if (options.realChrome) {
+      registerShellDocks();
+      chrome = buildShell(reactivity, { platform: h.platform });
+      disposers.push(chrome.dispose);
+    }
     const dispose = reactivity.root(() => {
       const slot = administrationSlot(reactivity);
       const [path, setPath] = reactivity.signal('/');
@@ -91,18 +107,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           interpretationCandidatesFor: () => Promise.resolve({ candidates: [], installed: [] }),
         } as never,
         recordStore: { interpretable: () => [], entitiesLoaded: () => true },
-        shellStore: {
+        shellStore: (chrome?.shell ?? {
           activeView: () => '',
           closeView: () => {},
           dockGeometry: () => ({}),
           revealDock: () => {},
           toggleModulePanel: () => {},
-        } as never,
-        layoutStore: {
-          dockGeometry: () => ({}),
+          ...shell,
+        }) as ShellStore as never,
+        layoutStore: (chrome?.layout ?? {
+          // The space-settings panel docked and showing, for a test that stubs it open.
+          dockGeometry: () => ({ [SPACE_SETTINGS_DOCK_ID]: { edge: 'right' } }),
           revealDock: () => {},
           toggleModulePanel: () => {},
-        },
+        }) as LayoutStore,
         templateStore: {
           appTemplate: () => null,
           preloadSpaceTemplates: () => Promise.resolve(),
@@ -131,7 +149,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       lent.appearance.push(lends.appearance);
     });
     disposers.push(dispose);
-    return { h, store, lent, lends, parts, policy, go, dispose };
+    return { h, store, lent, lends, parts, policy, go, chrome, dispose };
   }
 
   it('builds whole, with every part’s members on the one store', async () => {
@@ -193,6 +211,198 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(Object.keys(row!).sort()).toEqual([...new Set(fields)].sort());
     expect(store.spaceFeatures()['ds-a']).toMatchObject({ usesViews: expect.any(Boolean) });
     expect(lent.appearance[0].spaces().map((space) => space.uuid)).toEqual(['ds-a']);
+  });
+
+  it('watches the status of the Settings page on screen, over the space a docked panel is open for', async () => {
+    const reactivity = makePort();
+    const [view, setView] = reactivity.signal('settings');
+    const { h, store } = await build({
+      // The docked panel stays open under the overlay, about the space on screen.
+      spaceSettingsOpen: () => true,
+      activeView: view,
+      viewPath: () => '/spaces/space?id=ds-b',
+    });
+    h.datasets.show('ds-a');
+    await flush();
+
+    store.watchSpaceStatus('ds-b', 'page');
+    await flush();
+    expect(store.spaceStatus().phase).not.toBe('off');
+
+    // The overlay closed: the docked panel's space is the one open again.
+    setView('');
+    store.watchSpaceStatus('ds-a', 'panel');
+    await flush();
+    expect(store.spaceStatus().phase).not.toBe('off');
+  });
+
+  describe('the docked Status section, while the panel holding it stays mounted', () => {
+    /** The shell, layout and space stores together, with Status open in the docked panel on `ds-a`. */
+    async function openStatus() {
+      const built = await build({}, { realChrome: true });
+      const { h, store } = built;
+      const chrome = built.chrome!;
+      const reads = { status: 0, log: 0 };
+      Object.assign(h.ports.lifecycle, {
+        status: async (id: string) => {
+          reads.status += 1;
+          return {
+            id,
+            state: 'synced',
+            sync: {},
+            outbound: { queuedDiffs: 0, queuedBytes: 0, parkedDiffs: 0 },
+            inbound: {},
+            store: { links: 0, sharedLinks: 0, linksAdded: 0, linksRemoved: 0 },
+            sharedWith: 1,
+          };
+        },
+        languageLog: async () => {
+          reads.log += 1;
+          return { lines: [{ seq: reads.log, at: 0, level: 'info', text: `line ${reads.log}` }], next: reads.log };
+        },
+      });
+      h.datasets.show('ds-a');
+      await flush();
+      vi.useFakeTimers();
+      const tick = (ms = 0) => vi.advanceTimersByTimeAsync(ms);
+      /** Time passing, with the frames a returning panel fades in over. */
+      const settle = async () => {
+        for (let i = 0; i < 3; i++) {
+          await tick(200);
+          h.platform.flushFrames();
+        }
+      };
+      // An app opened at `/` starts on the About page, over everything.
+      chrome.shell.closeView();
+      chrome.shell.openSpaceSettings('status');
+      await settle();
+      // What the section does on being drawn, and it is not undone until the panel unmounts.
+      store.watchSpaceStatus('ds-a', 'panel');
+      await settle();
+
+      const readsIn = async (ms: number) => {
+        const before = { ...reads };
+        await tick(ms);
+        return { status: reads.status - before.status, log: reads.log - before.log };
+      };
+      const expectPolling = async () => {
+        const got = await readsIn(20_000);
+        expect(got.status).toBeGreaterThanOrEqual(4);
+        expect(got.log).toBeGreaterThanOrEqual(9);
+      };
+      const expectStopped = async () => expect(await readsIn(60_000)).toEqual({ status: 0, log: 0 });
+      return { ...built, chrome, settle, expectPolling, expectStopped };
+    }
+
+    /** A second panel on the same edge, to take the window over. */
+    const COVER_DOCK = 'shell:test-cover';
+
+    afterEach(() => {
+      vi.useRealTimers();
+      dockRegistry.remove(COVER_DOCK);
+    });
+
+    const covers: [string, (chrome: BuiltShell) => void, (chrome: BuiltShell) => void][] = [
+      [
+        'the lane is put away',
+        ({ layout }) => layout.toggleStowLane(SPACE_SETTINGS_DOCK_ID),
+        ({ layout }) => layout.toggleStowLane(SPACE_SETTINGS_DOCK_ID),
+      ],
+      [
+        'every panel is put away',
+        ({ layout }) => layout.togglePanelsHidden(),
+        ({ layout }) => layout.togglePanelsHidden(),
+      ],
+      [
+        'the floating card is folded',
+        ({ layout }) => {
+          layout.toggleDockDisplace(SPACE_SETTINGS_DOCK_ID);
+          layout.toggleCollapseDock(SPACE_SETTINGS_DOCK_ID);
+        },
+        ({ layout }) => layout.toggleCollapseDock(SPACE_SETTINGS_DOCK_ID),
+      ],
+      [
+        'another panel covers the window',
+        ({ layout }) => {
+          dockRegistry.register({
+            id: COVER_DOCK,
+            moduleId: SHELL_DOCK_STORE_ID,
+            edge: 'spaceSettingsEdge',
+            node: { type: 'Column' },
+            order: 25,
+          });
+          layout.toggleMaximiseDock(COVER_DOCK);
+        },
+        ({ layout }) => layout.toggleMaximiseDock(COVER_DOCK),
+      ],
+      [
+        'an overlay that is no space’s is opened over it',
+        ({ shell }) => shell.openView('settings', '/devices'),
+        ({ shell }) => shell.closeView(),
+      ],
+    ];
+
+    it.each(covers)('stops reading while %s, and reads again once it is back', async (_name, cover, reveal) => {
+      const { store, chrome, settle, expectPolling, expectStopped } = await openStatus();
+      await expectPolling();
+      const shown = store.spaceLog().text;
+
+      cover(chrome);
+      await settle();
+      await expectStopped();
+      // The section stays mounted, so what it shows is still there to come back to.
+      expect(store.spaceStatus().phase).toBe('ready');
+      expect(store.spaceLog().available).toBe(true);
+      expect(store.spaceLog().text).toContain(shown);
+
+      reveal(chrome);
+      await settle();
+      await expectPolling();
+    });
+
+    /** The Settings page for the docked panel's own space, opened over the panel. */
+    const openPage = ({ shell }: BuiltShell) => shell.openView('settings', '/spaces/space?id=ds-a');
+
+    it('reads nothing while the Settings page for its space is on another tab', async () => {
+      const { chrome, settle, expectStopped } = await openStatus();
+      openPage(chrome);
+      await settle();
+      await expectStopped();
+    });
+
+    it('reads nothing once the Settings page leaves its Status tab', async () => {
+      const { store, chrome, settle, expectPolling, expectStopped } = await openStatus();
+      openPage(chrome);
+      store.watchSpaceStatus('ds-a', 'page');
+      await settle();
+      await expectPolling();
+
+      // The page's section is disposed; the panel's stays mounted under the page.
+      store.unwatchSpaceStatus('ds-a', 'page');
+      await settle();
+      await expectStopped();
+    });
+
+    it('reads for the panel again once the Settings page over it closes', async () => {
+      const { chrome, settle, expectPolling, expectStopped } = await openStatus();
+      openPage(chrome);
+      await settle();
+      await expectStopped();
+
+      chrome.shell.closeView();
+      await settle();
+      await expectPolling();
+    });
+
+    it('stays paused over a cover when the log was paused', async () => {
+      const { store, chrome, settle } = await openStatus();
+      store.followSpaceLog(false);
+      chrome.layout.togglePanelsHidden();
+      await settle();
+      chrome.layout.togglePanelsHidden();
+      await settle();
+      expect(store.spaceLog().following).toBe(false);
+    });
   });
 
   it('goes to a space and reads its jobs there', async () => {

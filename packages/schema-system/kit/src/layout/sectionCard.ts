@@ -19,7 +19,8 @@ export interface SectionCardOptions {
 export function sectionCard(opts: SectionCardOptions): SchemaNode {
   const heading: SchemaNode = {
     type: 'Column',
-    props: { gap: '100' },
+    // Beside an aside, the heading keeps a readable measure: the aside drops below it rather than squeeze it.
+    props: { gap: '100', ...(opts.aside ? { flex: '1 1 240px' } : {}) },
     children: [
       { type: 'we-text', props: { variant: 'heading-md' }, children: [opts.title] },
       ...(opts.description ? [{ type: 'we-text', children: [opts.description] } as SchemaNode] : []),
@@ -30,7 +31,13 @@ export function sectionCard(opts: SectionCardOptions): SchemaNode {
     type: 'Card',
     props: { bg: 'surface', border: '1px solid border' },
     children: [
-      opts.aside ? { type: 'Row', props: { ax: 'between', ay: 'center' }, children: [heading, opts.aside] } : heading,
+      opts.aside
+        ? {
+            type: 'Row',
+            props: { ax: 'between', ay: 'center', gap: '300', wrap: true },
+            children: [heading, opts.aside],
+          }
+        : heading,
       ...opts.children,
     ],
   };

@@ -163,7 +163,8 @@ export function nounFor(entity: string, count: number): string {
   return count === 1 ? base : `${base}s`;
 }
 
-function summarise(items: { entity: string }[]): string {
+/** How many of each kind a set of records holds, in a sentence: "2 tasks and 1 question". */
+export function summarise(items: { entity: string }[]): string {
   const counts = new Map<string, number>();
   for (const item of items) counts.set(item.entity, (counts.get(item.entity) ?? 0) + 1);
   const parts = [...counts].map(([entity, n]) => `${n} ${nounFor(entity, n)}`);
