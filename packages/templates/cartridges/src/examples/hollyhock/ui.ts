@@ -1,0 +1,300 @@
+/**
+ * The small pieces every Hollyhock page is made of: a person's face and name, a role badge, a topic
+ * dot, a card, a pill button, the reactions under a post. Each is a function returning template
+ * nodes, so a page reads as the mock's markup does — and each takes the expression its record is
+ * under, so the same piece serves a post on the feed and one in a thread.
+ */
+import type { SchemaNode } from '@we/schema-shared';
+
+export type Expr = { $: string };
+export const $ = (expression: string): Expr => ({ $: expression });
+
+// --------------------------------------------------------------------------------- reading
+
+/** A member's profile, by the DID an expression names. */
+export const profile = (did: string) => `find(identity.profiles, { did: ${did} })`;
+
+/** The role somebody holds here, by slug (steward, organiser, member, new). */
+export const roleOf = (did: string) => `find(local.grants, { agent: ${did} }).role`;
+
+/** The tone each role is drawn in. */
+export const ROLE_TONE = `{ steward: 'accent', organiser: 'orange', new: 'purple', member: 'neutral' }`;
+
+/** The space's own queries a page that draws people and posts needs. */
+export const PEOPLE_QUERIES = {
+  grants: { entity: 'RoleGrant' },
+  roles: { entity: 'Role' },
+  gardeners: { entity: 'Gardener' },
+};
+export const TOPIC_QUERIES = {
+  topics: { entity: 'Topic' },
+  about: { entity: 'Relationship', where: { targetType: 'Topic' } },
+};
+export const SIGNAL_QUERIES = { signalTypes: { entity: 'SignalType', subscribe: true } };
+
+/** Today, as the calendar sees it: `YYYY-MM-DD`. */
+export const TODAY = 'calendarMonth({ offset: 0 }).find(d, d.isToday).date';
+
+/** The topic a record is about, from its `about` relationship. */
+export const topicOf = (record: string) =>
+  `find(local.topics, { id: local.about.find(r, r.source == ${record}.id).target })`;
+
+// --------------------------------------------------------------------------------- atoms
+
+export const t = (props: Record<string, unknown>, ...children: unknown[]): SchemaNode =>
+  ({ type: 'we-text', props, children }) as SchemaNode;
+
+export const icon = (name: string | Expr, props: Record<string, unknown> = {}): SchemaNode => ({
+  type: 'we-icon',
+  props: { name, ...props },
+});
+
+export const row = (props: Record<string, unknown>, ...children: SchemaNode[]): SchemaNode =>
+  ({ type: 'Row', props, children }) as SchemaNode;
+
+export const col = (props: Record<string, unknown>, ...children: SchemaNode[]): SchemaNode =>
+  ({ type: 'Column', props, children }) as SchemaNode;
+
+export const when = (condition: string, then: SchemaNode, otherwise?: SchemaNode): SchemaNode => ({
+  type: '$if',
+  props: { condition: $(condition), then, ...(otherwise ? { else: otherwise } : {}) },
+});
+
+export const each = (items: string, as: string, ...children: SchemaNode[]): SchemaNode => ({
+  type: '$each',
+  props: { items: $(items), as },
+  children,
+});
+
+export const go = (path: string | Expr, query?: string) => ({
+  $invoke: 'navigation.navigate',
+  args: query ? [path, $(`{ query: ${query} }`)] : [path],
+});
+
+/** A card: the mock's `.card` — surface, hairline, the theme's surface corner, a resting shadow. */
+export const card = (props: Record<string, unknown>, ...children: SchemaNode[]): SchemaNode =>
+  col({ bg: 'surface', border: '1px solid border', r: 'surface', shadow: 'sm', width: '100%', ...props }, ...children);
+
+/** A person's face: their picture, or their DID's pattern while it has not arrived. */
+export const avatar = (did: string, size = 'md', props: Record<string, unknown> = {}): SchemaNode => ({
+  type: 'we-avatar',
+  props: { image: $(`${profile(did)}.avatar`), hash: $(did), size, ...props },
+});
+
+/** A face with the green dot of somebody who is here. */
+export const presentAvatar = (did: string, size = 'md'): SchemaNode => ({
+  type: 'Column',
+  props: { position: 'relative', flex: '0 0 auto' },
+  children: [
+    avatar(did, size),
+    when(
+      `${did} in presence.online.map(p, p.did) || ${did} in identity.ownDids`,
+      row({
+        position: 'absolute',
+        right: '-1px',
+        bottom: '-1px',
+        width: '10px',
+        height: '10px',
+        r: 'full',
+        bg: 'success',
+        border: '2px solid surface',
+      }),
+    ),
+  ],
+});
+
+/** A member's role as a soft badge, left off for a plain member. */
+export const roleBadge = (did: string): SchemaNode =>
+  when(
+    `${roleOf(did)} && ${roleOf(did)} != 'member'`,
+    row(
+      {
+        px: '6px',
+        height: '18px',
+        ay: 'center',
+        r: 'pill',
+        bg: $(`${ROLE_TONE}[${roleOf(did)}] + '-soft'`),
+        flex: '0 0 auto',
+      },
+      t(
+        {
+          fontSize: '11px',
+          fontWeight: 'semibold',
+          color: $(`${ROLE_TONE}[${roleOf(did)}] + '-text'`),
+          lineHeight: 'none',
+        },
+        $(`find(local.roles, { slug: ${roleOf(did)} }).name`),
+      ),
+    ),
+  );
+
+/** A topic: its colour as a dot and its name in that colour. */
+export const topicDot = (topic: string): SchemaNode =>
+  when(
+    topic,
+    row(
+      { gap: '100', ay: 'center' },
+      row({ width: '7px', height: '7px', r: 'full', bg: $(`${topic}.color`) }),
+      t({ fontSize: '100', fontWeight: 'medium', color: $(`${topic}.color + '-text'`) }, $(`${topic}.name`)),
+    ),
+  );
+
+/**
+ * A button drawn as anything: the native button (focus ring, keyboard) around a box the page
+ * styles itself. The mock's chips, nav items and rows are all this.
+ */
+export const press = (
+  onClick: unknown,
+  box: Record<string, unknown>,
+  children: SchemaNode[],
+  label?: string | Expr,
+): SchemaNode =>
+  ({
+    type: 'we-button',
+    props: {
+      variant: 'bare',
+      ...(onClick ? { onClick } : {}),
+      ...(label ? { label } : {}),
+      width: box.width ?? 'auto',
+      ...(box.display ? { display: box.display } : {}),
+      ...(box.flex ? { flex: box.flex } : {}),
+      ...(box.mdUpProps ? { mdUpProps: box.mdUpProps } : {}),
+      ...(box.smUpProps ? { smUpProps: box.smUpProps } : {}),
+    },
+    children: [
+      box.direction === 'column'
+        ? col(
+            {
+              textAlign: 'left',
+              fontWeight: 'regular',
+              ...box,
+              direction: undefined,
+              ax: box.ay,
+              ay: box.ax,
+              width: '100%',
+            },
+            ...children,
+          )
+        : row({ ay: 'center', textAlign: 'left', fontWeight: 'regular', ...box, width: '100%' }, ...children),
+    ],
+  }) as unknown as SchemaNode;
+
+/** A filter chip: outlined at rest, filled with the inverse surface while chosen. */
+export const chip = (label: string | Expr, selected: string, onClick: unknown, extra: SchemaNode[] = []): SchemaNode =>
+  press(
+    onClick,
+    {
+      gap: '200',
+      height: '34px',
+      px: '400',
+      flex: '0 0 auto',
+      r: 'pill',
+      border: $(`${selected} ? '1px solid surface-inverse' : '1px solid border'`),
+      bg: $(`${selected} ? 'surface-inverse' : 'surface'`),
+      hoverProps: { borderColor: 'border-hover' },
+    },
+    [
+      t({ fontSize: '200', fontWeight: 'medium', color: $(`${selected} ? 'on-inverse' : 'text-muted'`) }, label),
+      ...extra,
+    ],
+  );
+
+/** The mock's secondary button: surface, hairline, a resting shadow. */
+export const secondary = (label: string | Expr, onClick: unknown = null, iconName?: string): SchemaNode =>
+  press(
+    onClick,
+    {
+      gap: '200',
+      height: '32px',
+      px: '300',
+      flex: '0 0 auto',
+      r: 'pill',
+      bg: 'surface',
+      border: '1px solid border',
+      shadow: 'sm',
+      hoverProps: { bg: 'surface-hover', borderColor: 'border-hover' },
+      activeProps: { bg: 'surface-active' },
+    },
+    [
+      ...(iconName ? [icon(iconName, { size: 'sm', color: 'text-muted' })] : []),
+      t({ fontSize: '200', fontWeight: 'semibold' }, label),
+    ],
+  );
+
+/** A faint middle dot between two pieces of metadata. */
+export const dot: SchemaNode = t({ color: 'text-faint', fontSize: '100' }, '·');
+
+// --------------------------------------------------------------------------------- reactions
+
+/** The viewer's own reaction of one type on a record. */
+const mine = (record: string, type: string) =>
+  `${record}.signals.exists(s, s.signalTypeId == ${type}.id && s.author in identity.ownDids)`;
+
+/**
+ * The reactions under a post or a message: a pill per emoji in use, the viewer's own tinted and
+ * pressing one again taking it back, then a dashed pill to add one.
+ */
+export function reactions(record: string, opts: { size?: 'sm' | 'xs'; add?: boolean } = {}): SchemaNode {
+  const small = opts.size === 'xs';
+  return row(
+    { gap: '200', ay: 'center', wrap: true, flex: '0 1 auto', minWidth: '0' },
+    each(
+      `signalTypesByUse({ types: local.signalTypes, signals: ${record}.signals }).filter(k, signalTally({ signals: filter(${record}.signals, { signalTypeId: k.id }), type: k }) > 0)`,
+      'kind',
+      row(
+        {
+          gap: '6px',
+          ay: 'center',
+          height: small ? '26px' : '30px',
+          pl: '8px',
+          pr: '10px',
+          r: 'pill',
+          cursor: 'pointer',
+          bg: $(`${mine(record, 'kind')} ? 'accent-soft' : 'surface-sunken'`),
+          border: $(`${mine(record, 'kind')} ? '1px solid accent-border' : '1px solid transparent'`),
+          hoverProps: { borderColor: 'border-hover' },
+          activeProps: { transform: 'scale(0.95)' },
+          transition: 'background 200, border-color 200',
+          onClick: {
+            $if: {
+              condition: $(mine(record, 'kind')),
+              then: { $invoke: 'ops.core.withdrawSignal', args: [$(`{ node: ${record}.id, signalType: kind.id }`)] },
+              else: {
+                $invoke: 'ops.core.upsertSignal',
+                args: [$(`{ node: ${record}.id, signalType: kind.id, value: 1 }`)],
+              },
+            },
+          },
+        },
+        t({ fontSize: small ? '13px' : '15px', lineHeight: 'none' }, $('kind.icon')),
+        t(
+          {
+            fontSize: small ? '100' : '200',
+            fontWeight: $(`${mine(record, 'kind')} ? 'semibold' : 'medium'`),
+            color: $(`${mine(record, 'kind')} ? 'accent-text' : 'text-muted'`),
+          },
+          $(`signalTally({ signals: filter(${record}.signals, { signalTypeId: kind.id }), type: kind })`),
+        ),
+      ),
+    ),
+    ...(opts.add === false
+      ? []
+      : [
+          row(
+            {
+              ay: 'center',
+              ax: 'center',
+              height: small ? '26px' : '30px',
+              px: '8px',
+              r: 'pill',
+              border: '1px dashed border',
+              color: 'text-faint',
+              cursor: 'pointer',
+              hoverProps: { borderColor: 'border-hover', color: 'text-muted' },
+            },
+            icon('smiley', { size: 'sm' }),
+            t({ fontSize: '12px', fontWeight: 'bold', mt: '-8px', ml: '-2px' }, '+'),
+          ),
+        ]),
+  );
+}
