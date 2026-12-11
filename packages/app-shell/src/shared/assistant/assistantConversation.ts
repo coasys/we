@@ -108,7 +108,8 @@ export async function deleteConversation(dataset: DatasetProxy, conversationId: 
   const landmarks = await readSpaceLandmarks(dataset);
   if (landmarks[ASSISTANT_LANDMARK] !== conversationId) return;
   const space = (await Space.findAll(dataset)) as unknown as Row[];
-  const next = (await listConversations(dataset)).at(-1)?.id ?? '';
+  const conversations = await listConversations(dataset);
+  const next = conversations[conversations.length - 1]?.id ?? '';
   if (space[0]) await writeSpaceLandmark(dataset, space[0].id, ASSISTANT_LANDMARK, next);
 }
 
