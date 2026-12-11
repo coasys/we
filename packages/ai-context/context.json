@@ -566,6 +566,31 @@
       ]
     },
     {
+      "tagName": "we-field",
+      "className": "Field",
+      "description": "A generative drawing behind content: hairlines in the field's ink and the theme's accent, moving\nslowly and answering the pointer.\n\n## Patterns\n\n- `network`: clusters of small nodes joined by curved links. Activity spreads from node to node,\n  links between active nodes darken to the accent, and new nodes bud toward the pointer.\n- `mend`: a maze of short wiggly lines with holes. Parts wear away and small accent diamonds fly in\n  from spare material to rebuild them; the pointer speeds the repair and bridges holes it rests on.\n- `play`: soft outlined shapes that drift, swirl round the pointer, merge when they touch gently and\n  split when they collide hard. Interactive, they can be grabbed and thrown; a click spawns or kicks.\n- `filings`: short dashes following a smooth flow, like iron filings. The one nearest the pointer\n  turns to it; hold still and the new angle spreads outward as a wave.\n- `cycles`: nine dandelion heads on a nineteen-second life — rise, release seeds that drift to the\n  next plant, sink. The pointer's position is wind; a click drops seeds that sprout.\n\n`seed` changes the layout; the same pattern, size and seed always give the same drawing.\n\n## Colour\n\nEvery stroke is a share of the field's `color` (the ink) or of the theme's accent, faded toward\ntransparent — so the DS `color` prop, a `tone` and the theme all reach it, and it reads on any\nbackground. The ink defaults to `text-muted`. Shapes that must hide what is behind them (the\nnetwork's nodes) are filled with the page colour, or `--we-field-paper` when set.\n\n## Behind content\n\nIt is meant to sit behind something: typically `position: absolute; inset: 0` inside a\n`position: relative` parent, with the content after it. It takes no pointer events, so the content\nkeeps them. It reads the pointer from its nearest `section`, or else its parent, so the drawing\nanswers a hand that is over the text in front of it.\n\n## Interactive\n\nWith `interactive` set the field takes the pointer itself and becomes a button: a click acts where\nit lands (`play` also lets a shape be grabbed and thrown), Enter or Space acts near the middle, and\nit is labelled with what a press does. Use it where the field is the thing, not a backdrop to it.\n\n## Cost and motion\n\nSVG, a few paths per colour, stepped at most about thirty times a second, and not at all while it\nis off-screen or the page is hidden. For somebody who asked for less motion — their system's\nsetting or the app's own — nothing loops: it draws one still frame, and one more per input.",
+      "superclass": "DesignSystemElement",
+      "ownProps": [
+        {
+          "name": "pattern",
+          "type": "'network' | 'mend' | 'play' | 'filings' | 'cycles'",
+          "optional": false,
+          "default": "'network'"
+        },
+        {
+          "name": "seed",
+          "type": "number | undefined",
+          "optional": true
+        },
+        {
+          "name": "interactive",
+          "type": "boolean",
+          "optional": false,
+          "default": "false"
+        }
+      ]
+    },
+    {
       "tagName": "we-file-upload",
       "className": "FileUpload",
       "description": "A place to drop or browse for files.\n\nA picked file is handed to the host to hold (`requestFileHold`, `@we/design-utils`), and `change`\nreports what the host answered: a `{ fileToken, name, type, size, preview? }` per file, a list when\n`multiple`, one or null otherwise. The bytes stay with the host, and an operation invoked with the\ntoken reads them. A file the host refuses (too large to store) is left out, and the refusal is said\nhere, under the control it was picked in.\n\nWhere no host answers — a page with the design system alone — and where `raw` is set, `change`\nreports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,\nsuch as an editor inserting an image it draws at once.",

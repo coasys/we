@@ -148,6 +148,50 @@ DOM. See `_zone` for what happened when they did.
 Give every nested zone `noArm`, so picking something up speaks once about the container rather
 than once about every row inside it.
   Props: accepts: string = '', disabled: boolean = false, noArm: boolean = false, noSelf: boolean = false, hint: string = ''
+- we-field (DesignSystemElement) — A generative drawing behind content: hairlines in the field's ink and the theme's accent, moving
+slowly and answering the pointer.
+
+#### Patterns
+
+- `network`: clusters of small nodes joined by curved links. Activity spreads from node to node,
+  links between active nodes darken to the accent, and new nodes bud toward the pointer.
+- `mend`: a maze of short wiggly lines with holes. Parts wear away and small accent diamonds fly in
+  from spare material to rebuild them; the pointer speeds the repair and bridges holes it rests on.
+- `play`: soft outlined shapes that drift, swirl round the pointer, merge when they touch gently and
+  split when they collide hard. Interactive, they can be grabbed and thrown; a click spawns or kicks.
+- `filings`: short dashes following a smooth flow, like iron filings. The one nearest the pointer
+  turns to it; hold still and the new angle spreads outward as a wave.
+- `cycles`: nine dandelion heads on a nineteen-second life — rise, release seeds that drift to the
+  next plant, sink. The pointer's position is wind; a click drops seeds that sprout.
+
+`seed` changes the layout; the same pattern, size and seed always give the same drawing.
+
+#### Colour
+
+Every stroke is a share of the field's `color` (the ink) or of the theme's accent, faded toward
+transparent — so the DS `color` prop, a `tone` and the theme all reach it, and it reads on any
+background. The ink defaults to `text-muted`. Shapes that must hide what is behind them (the
+network's nodes) are filled with the page colour, or `--we-field-paper` when set.
+
+#### Behind content
+
+It is meant to sit behind something: typically `position: absolute; inset: 0` inside a
+`position: relative` parent, with the content after it. It takes no pointer events, so the content
+keeps them. It reads the pointer from its nearest `section`, or else its parent, so the drawing
+answers a hand that is over the text in front of it.
+
+#### Interactive
+
+With `interactive` set the field takes the pointer itself and becomes a button: a click acts where
+it lands (`play` also lets a shape be grabbed and thrown), Enter or Space acts near the middle, and
+it is labelled with what a press does. Use it where the field is the thing, not a backdrop to it.
+
+#### Cost and motion
+
+SVG, a few paths per colour, stepped at most about thirty times a second, and not at all while it
+is off-screen or the page is hidden. For somebody who asked for less motion — their system's
+setting or the app's own — nothing loops: it draws one still frame, and one more per input.
+  Props: pattern: 'network' | 'mend' | 'play' | 'filings' | 'cycles' = 'network', seed?: number | undefined, interactive: boolean = false
 - we-file-upload (DesignSystemElement) — A place to drop or browse for files.
 
 A picked file is handed to the host to hold (`requestFileHold`, `@we/design-utils`), and `change`
