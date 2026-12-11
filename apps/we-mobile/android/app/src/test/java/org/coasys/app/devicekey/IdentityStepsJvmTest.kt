@@ -25,7 +25,7 @@ import uniffi.ad4m_phone_custody.StoreConfig
  * The identity steps' Kotlin half on the JVM: the JSON the page sends and reads
  * ([IdentityStepsJson]), and the real `ad4m_phone_custody` library's make flow driven through the
  * same uniffi handle the plugin holds, against a store that does not answer. The flows themselves
- * (make, restore, replace, a pending publish) run against a real identity store in
+ * (make, restore, rotate, a pending publish) run against a real identity store in
  * ad4m's `ad4m-phone-custody/tests/store.rs`.
  */
 class IdentityStepsJvmTest {
@@ -157,9 +157,9 @@ class IdentityStepsJvmTest {
     val notLinked = IdentityStepsJson.screenJson(PhoneScreen.RestoreNotLinked("did:webvh:x", listOf("d1"), "offline"))
     assertEquals("restore-not-linked", notLinked.getString("screen"))
 
-    val replaced = IdentityStepsJson.screenJson(PhoneScreen.MasterReplaced(2u, emptyList(), "sent"))
-    assertEquals(2, replaced.getInt("index"))
-    assertEquals("sent", replaced.getString("note"))
+    val rotated = IdentityStepsJson.screenJson(PhoneScreen.MasterRotated(2u, emptyList(), "sent"))
+    assertEquals(2, rotated.getInt("index"))
+    assertEquals("sent", rotated.getString("note"))
 
     val notKept = IdentityStepsJson.screenJson(PhoneScreen.MasterNotKept(2u, emptyList(), "the prompt", null))
     assertEquals("master-not-kept", notKept.getString("screen"))
@@ -241,7 +241,7 @@ class IdentityStepsJvmTest {
     }
     assertTrue(weak.message!!, weak.message!!.contains("software"))
 
-    // A replace needs an identity to replace the master key of.
+    // A rotation needs an identity whose master key to rotate.
     val identity = phone()
     assertThrows(PhoneKeyException.NoIdentity::class.java) { identity.startRotate(false) }
     assertNull(identity.pendingIdentity())
