@@ -589,6 +589,29 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await store.setExecutorConfigValue('sfu_service_listen', '');
       expect(writes).toHaveLength(before);
       expect(row('sfu_service_listen')).toMatchObject({ value: '' });
+
+      // While a write of the pair runs, neither row takes an edit, so a clear typed meanwhile cannot
+      // be dropped as a draft while the pair it meant to undo still lands.
+      let release!: () => void;
+      const write = runtime.setExecutorConfig;
+      runtime.setExecutorConfig = async (set, unset) => {
+        await new Promise<void>((resolve) => (release = resolve));
+        return write(set, unset);
+      };
+      await store.setExecutorConfigValue('sfu_service_public_url', 'wss://sfu.example');
+      const saving = store.setExecutorConfigValue('sfu_service_listen', '0.0.0.0:12010');
+      await vi.waitFor(() => expect(release).toBeDefined());
+      expect(row('sfu_service_public_url')).toMatchObject({ editable: false, note: 'Saving…' });
+      expect(row('sfu_service_listen')).toMatchObject({ editable: false, note: 'Saving…' });
+      await store.setExecutorConfigValue('sfu_service_public_url', '');
+      release();
+      await saving;
+      expect(file).toEqual({ sfu_service_public_url: 'wss://sfu.example', sfu_service_listen: '0.0.0.0:12010' });
+      expect(row('sfu_service_public_url')).toMatchObject({
+        value: 'wss://sfu.example',
+        editable: true,
+        note: "Can't be changed remotely",
+      });
     });
 
     it('says which key the backend refused, and why', async () => {

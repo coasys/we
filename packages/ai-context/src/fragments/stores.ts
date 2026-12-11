@@ -1294,7 +1294,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       restartExecutor:
         '(): restarts the backend so written settings take effect. On this computer the app starts the backend again with the same arguments and reloads the window, so it does not return. On a server the app asks the server to restart through its own supervisor, which may refuse; the window is not reloaded, and a refusal lands in error',
       setExecutorConfigValue:
-        '(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. sfu_service_public_url and sfu_service_listen are written and cleared together: the first one typed waits, shown in its row, for the second. A refused key lands in error with the backend’s reason',
+        '(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. sfu_service_public_url and sfu_service_listen are written and cleared together: the first one typed waits, shown in its row, for the second, and neither row takes an edit while a write of the pair runs. A refused key lands in error with the backend’s reason',
       loadExecutorLogTail: '(): reads the newest lines of the backend’s log into executorLogTail',
       loadLanguages: '(): fetches the installed languages',
       installLanguage: '(address: string): installs a language by content address, then reloads the list',
