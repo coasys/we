@@ -3266,6 +3266,9 @@
     "assistantStore.trace": {
       "wiring": true
     },
+    "assistantStore.layoutEditing": {
+      "wiring": true
+    },
     "assistantStore.openAssistant": {
       "group": "navigation",
       "kind": "action",

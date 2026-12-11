@@ -395,7 +395,7 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     ]);
     const store = mount({
       converse,
-      deps: { pointTargets: [{ name: 'space_settings_button', description: 'The gear.' }] },
+      deps: { pointTargets: () => [{ name: 'space_settings_button', description: 'The gear.' }] },
     });
     const settled = await askUntil(store, 'Where are the settings?', () => store.pointing() !== null);
     expect(store.pointing()).toEqual({ what: { target: 'space_settings_button' }, label: 'Here' });

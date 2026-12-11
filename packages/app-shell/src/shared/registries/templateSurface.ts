@@ -1810,6 +1810,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     openingQuestion: WIRING,
     // A developer's, and the panel's: copying what a reply did, in full.
     trace: WIRING,
+    // The panel's switch into the layout editor: a template reaches the editor by its own members.
+    layoutEditing: WIRING,
     openAssistant: ambient('navigation'),
     closeAssistant: ambient('navigation'),
     toggleAssistant: ambient('navigation'),

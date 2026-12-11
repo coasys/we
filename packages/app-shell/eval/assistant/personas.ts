@@ -162,6 +162,17 @@ export const PERSONAS: Persona[] = [
         checks: [called('undo_last_change')],
       },
       {
+        say: 'where do I start a call with everyone?',
+        spoken: true,
+        checks: [
+          // Asked where, not asked to: the button is shown, and the call is left to them.
+          {
+            says: 'pointed at the call, and started none',
+            holds: (s) => s.tools.includes('point_at') && !s.tools.includes('ui_invoke'),
+          },
+        ],
+      },
+      {
         say: 'Show how the books connect: same author, same themes, who recommended what.',
         stretch: true,
         checks: [layoutDraws(/graph/i, 'a graph')],

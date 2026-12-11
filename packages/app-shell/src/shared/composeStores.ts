@@ -30,7 +30,7 @@ import type { ReactivityPort } from '@we/reactivity';
 import { sameTemplateContent } from '@we/schema-shared';
 
 import { assistantTraceAvailable, createAssistantTrace } from './assistant/assistantTrace';
-import { ASSISTANT_POINT_TARGETS, assistantScreenActions } from './assistant/screenActions';
+import { assistantPointTargets, assistantScreenActions, type LayoutEditing } from './assistant/screenActions';
 import type { BackendConnector } from './backend/types';
 import { spaceFactsOf } from './bundles/spaceFacts';
 import { createAppClocks, provideAppClocks } from './clocks';
@@ -359,6 +359,31 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     );
   }
 
+  // The space's own copy only: a built-in or library template is not the space's to change.
+  const spaceTemplateRecordId = () => {
+    const at = templateStore.storedAt(templateStore.currentTemplate);
+    return at && at.dataset === datasetStore.currentDataset()?.handle ? at.recordId : undefined;
+  };
+  /*
+    The space's layout in the editor, for the assistant panel's switch and the assistant: the session
+    the rail's layout button opens. Back to preview keeps the session, as its own eye does; only
+    `stop` closes it.
+  */
+  const layoutEditing: LayoutEditing = {
+    available: () => !!spaceTemplateRecordId(),
+    visual: () => editorSession.isEditingTemplate() && editorSession.contentMode() === 'visual',
+    set: (visual) => {
+      if (!visual) {
+        if (reactivity.untrack(editorSession.isEditingTemplate)) editorSession.setContentMode('preview');
+        return true;
+      }
+      if (!reactivity.untrack(editorSession.isEditingTemplate) && !editorSession.enterTemplateEditing('edit'))
+        return false;
+      editorSession.setContentMode('visual');
+      return true;
+    },
+    stop: () => editorSession.exitTemplateEditing(),
+  };
   const assistantStore = createAssistantStore({
     reactivity,
     timers: platform.timers,
@@ -381,11 +406,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         const names = new Set(defined.map((entry) => entry.name));
         return [...defined, ...datasetStore.currentDatasetEntities().filter((entry) => !names.has(entry.name))];
       },
-      // The space's own copy only: a built-in or library template is not the space's to change.
-      templateRecordId: () => {
-        const at = templateStore.storedAt(templateStore.currentTemplate);
-        return at && at.dataset === datasetStore.currentDataset()?.handle ? at.recordId : undefined;
-      },
+      templateRecordId: spaceTemplateRecordId,
       // The space's own theme, where its default is one kept in the space.
       themeRecordId: () => {
         const id = spaceStore.spaceDefaultThemeId();
@@ -468,8 +489,9 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       if (id) await setSpaceTheme(id);
       return id;
     },
-    ui: assistantScreenActions({ shellStore, editorStore, spaceStore }),
-    pointTargets: ASSISTANT_POINT_TARGETS,
+    ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
+    pointTargets: () => assistantPointTargets(spaceStore.moduleLaunchers()),
+    layoutEditing,
     // The ones a person picks from in the rail's picker, and the space's own: what a card can be.
     themes: () => {
       const seen = new Set<string>();

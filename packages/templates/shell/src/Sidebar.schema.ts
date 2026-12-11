@@ -115,12 +115,16 @@ const rail: SchemaNode = railShell({
           }),
         },
       },
-      railItem({
-        icon: 'gear',
-        label: 'Settings',
-        active: { $: "shell.activeView == 'settings'" },
-        onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['settings'] }],
-      }),
+      {
+        ...railItem({
+          icon: 'gear',
+          label: 'Settings',
+          active: { $: "shell.activeView == 'settings'" },
+          onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['settings'] }],
+        }),
+        // What the space's assistant points at it by (`point_at`'s `my_settings_button`).
+        key: 'app-settings',
+      },
       /*
         The person, a menu behind their own face: their profile and logging out, with the question
         a guest is asked first, since logging out ends a guest's account for good. No About in it:
@@ -135,12 +139,15 @@ const rail: SchemaNode = railShell({
       type: '$if',
       props: {
         condition: { $: 'datasetStore.marketplaceConfigured' },
-        then: railItem({
-          icon: 'storefront',
-          label: 'Marketplace',
-          active: { $: "shell.activeView == 'marketplace'" },
-          onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['marketplace'] }],
-        }),
+        then: {
+          ...railItem({
+            icon: 'storefront',
+            label: 'Marketplace',
+            active: { $: "shell.activeView == 'marketplace'" },
+            onClick: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['marketplace'] }],
+          }),
+          key: 'marketplace',
+        },
       },
     },
 

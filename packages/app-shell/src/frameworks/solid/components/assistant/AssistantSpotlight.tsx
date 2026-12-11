@@ -12,9 +12,11 @@
  * assistant's next reply does not claim to be showing something nobody can see.
  */
 import { tokenVar } from '@we/design-utils';
-import { createEffect, createSignal, onCleanup, Show } from 'solid-js';
+import { createEffect, createSignal, onCleanup, Show, untrack } from 'solid-js';
 
+import { pointSelector } from '../../../../shared/assistant/screenActions';
 import type { Pointing } from '../../../../shared/stores/AssistantStore';
+import type { LauncherRow } from '../../../../shared/stores/space/types';
 import { useStore } from '../../stores/useStore';
 
 /** How long the spotlight stays without a press. */
@@ -23,18 +25,9 @@ const SHOWN_MS = 7000;
 const FIND_MS = 2000;
 const PAD = 6;
 
-/**
- * Where each of the host's targets is on the page: the rail's buttons, named by their `key` in the
- * chrome rail (`ChromeRail.schema.ts`) and in an app's own rail.
- */
-export const POINT_SELECTORS: Record<string, string> = {
-  assistant_button: '[data-we-key="assistant"]',
-  space_settings_button: '[data-we-key="space-settings"]',
-};
-
-function selectorOf(pointing: Pointing): string | undefined {
-  if ('node' in pointing.what) return `[data-we-node-id="${CSS.escape(pointing.what.node)}"]`;
-  return POINT_SELECTORS[pointing.what.target];
+function selectorOf(pointing: Pointing, launchers: LauncherRow[]): { selector: string; nth?: number } | undefined {
+  if ('node' in pointing.what) return { selector: `[data-we-node-id="${CSS.escape(pointing.what.node)}"]` };
+  return pointSelector(pointing.what.target, launchers);
 }
 
 /**
@@ -53,9 +46,17 @@ function drawn(el: Element, depth = 3): Element | null {
   return null;
 }
 
-/** The first match that is drawn: a node used twice is lit where it can be seen. */
-function find(selector: string): Element | null {
-  for (const el of document.querySelectorAll(selector)) {
+/**
+ * The first match that is drawn: a node used twice is lit where it can be seen. With `nth`, that one
+ * of the matches only: the rail's module buttons share a key and are told apart by their order.
+ */
+function find({ selector, nth }: { selector: string; nth?: number }): Element | null {
+  const all = [...document.querySelectorAll(selector)];
+  if (nth !== undefined) {
+    const el = all[nth];
+    return el ? drawn(el) : null;
+  }
+  for (const el of all) {
     const shown = drawn(el);
     if (shown) return shown;
   }
@@ -64,13 +65,14 @@ function find(selector: string): Element | null {
 
 export function AssistantSpotlight() {
   const assistant = useStore('assistantStore');
+  const spaceStore = useStore('spaceStore');
   const [box, setBox] = createSignal<DOMRect | null>(null);
 
   createEffect(() => {
     const pointing = assistant.pointing();
     setBox(null);
     if (!pointing) return;
-    const selector = selectorOf(pointing);
+    const selector = selectorOf(pointing, untrack(spaceStore.moduleLaunchers));
     const began = performance.now();
     let frame = 0;
     let target: Element | null = null;
