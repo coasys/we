@@ -7,8 +7,14 @@
  * the packing rule that makes "one participant never scrolls" true by construction rather than by
  * inspection.
  */
+import {
+  createHeartbeatPresence,
+  createInMemoryEphemeralPort,
+  InMemoryBus,
+  type PresenceSource,
+} from '@we/backend-shared';
 import { markAction, markState, storeSurface } from '@we/module-shared';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { parseCallMessage } from './protocol';
 import { createCallStore, STAGE_CONTROLS_PX, STAGE_GAP_PX, STAGE_PADDING_PX } from './store';
@@ -421,6 +427,8 @@ describe('transport and device lifetime', () => {
       getUserMedia?: (constraints: MediaStreamConstraints) => Promise<MediaStream>;
       /** What the machine answers when asked for a screen; by default, a refusal. */
       getDisplayMedia?: () => Promise<MediaStream>;
+      /** A real presence source in place of the roster set by hand; `refresh` says it changed. */
+      presence?: PresenceSource;
     } = {},
   ) {
     const tracked = options.reactive ? trackingReactivity() : null;
@@ -528,9 +536,15 @@ describe('transport and device lifetime', () => {
       kernels: {
         ephemeral: () => (options.personal ? null : scope),
         presence: {
-          peers: () => (rosterVersion(), roster),
-          setActivity: (activity: Record<string, unknown>) => void activities.push(activity),
-          clearActivity: (...args: unknown[]) => void cleared.push(args),
+          peers: () => (rosterVersion(), options.presence?.peers() ?? roster),
+          setActivity: (activity: Record<string, unknown>) => {
+            activities.push(activity);
+            options.presence?.setActivity(activity as never);
+          },
+          clearActivity: (type: string, id?: string) => {
+            cleared.push([type, id]);
+            options.presence?.clearActivity(type, id);
+          },
         },
         records: {
           create: async (...args: unknown[]) => {
@@ -613,6 +627,7 @@ describe('transport and device lifetime', () => {
       removeDataset: (uri: string) => notifyRemoved?.(uri),
       activities,
       cleared,
+      refresh,
       /** Somebody else joins the call this store is in, and the roster catches up. */
       joinedBy: (agentId: string) => {
         roster = [...roster, { agentId, activities: [{ type: 'call', id: store.callId() ?? '' }] }];
@@ -1842,6 +1857,77 @@ describe('transport and device lifetime', () => {
         fire('topology-changed', 'sfu', { ...room, extra: 'dropped' });
 
         expect(lastTopology(activities)).toEqual({ mode: 'sfu', sfu: room, at: expect.any(Number) });
+      });
+
+      /*
+        One agent on two devices, and nobody else: the same DID twice, so the only way the second
+        can learn the call's room is from the first, through the presence of the agent's own clients.
+        Two real presence drivers on one bus, as the host runs them.
+      */
+      describe('on two devices of one agent', () => {
+        const delivered = () => new Promise((resolve) => setTimeout(resolve, 0));
+        const stops: (() => void)[] = [];
+        afterEach(() => stops.splice(0).forEach((stop) => stop()));
+
+        function device(bus: InMemoryBus, dataset: object, client: string) {
+          const channel = createInMemoryEphemeralPort(
+            bus,
+            'did:test:me',
+          )(dataset)!.channel('presence', {
+            ownClients: true,
+          });
+          let changed = () => {};
+          const presence = createHeartbeatPresence(channel, { client, onPeersChanged: () => changed() });
+          presence.start({ agentId: 'did:test:me', availability: 'available', updatedAt: 0 });
+          stops.push(() => presence.stop());
+          const sessions: ReturnType<typeof fakeSession>[] = [];
+          const harness = callable({
+            backend: () => sessions[sessions.push(fakeSession()) - 1]!.session,
+            reactive: true,
+            presence,
+          });
+          // Delivered a task later, as a network would, rather than inside the sender's publish.
+          changed = () => void setTimeout(harness.refresh, 0);
+          const rooms = () => harness.backendArgs.map((args) => (args[1] as { sfu?: unknown }).sfu);
+          return { ...harness, sessions, rooms };
+        }
+
+        it('joins the second device into the room the first one opened', async () => {
+          const bus = new InMemoryBus();
+          const dataset = {};
+          const laptop = device(bus, dataset, 'laptop');
+          laptop.store.joinCall('call-1');
+          await delivered();
+          laptop.sessions[0]!.fire('topology-changed', 'sfu', room);
+
+          const phone = device(bus, dataset, 'phone');
+          await delivered();
+          phone.store.joinCall('call-1');
+          await delivered();
+
+          expect(phone.rooms()).toEqual([room]);
+        });
+
+        it('moves both into one room when they open the call at the same moment', async () => {
+          const bus = new InMemoryBus();
+          const dataset = {};
+          const laptop = device(bus, dataset, 'laptop');
+          const phone = device(bus, dataset, 'phone');
+          laptop.store.joinCall('call-1');
+          phone.store.joinCall('call-1');
+          await delivered();
+
+          // Neither heard of a room before joining, so each session opened its own.
+          laptop.sessions[0]!.fire('topology-changed', 'sfu', room);
+          phone.sessions[0]!.fire('topology-changed', 'sfu', otherRoom);
+          await delivered();
+          await delivered();
+
+          // The newer room wins, and of two opened in one millisecond the greater key: the phone's.
+          expect(laptop.rooms()).toEqual([undefined, otherRoom]);
+          expect(phone.rooms(), 'the phone stays where it is').toEqual([undefined]);
+          expect(lastTopology(laptop.activities)).toMatchObject({ mode: 'sfu', sfu: otherRoom });
+        });
       });
 
       it('joins a running call in the SFU room its participants publish', async () => {

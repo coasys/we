@@ -92,6 +92,15 @@ export type Liveness = 'online' | 'idle' | 'stale' | 'offline';
 
 export interface Peer extends PresenceState {
   liveness: Liveness;
+  /**
+   * On this agent's own entry: what its **other** clients are doing, one item per client and
+   * activity. Derived by {@link mergeClients}, never transmitted.
+   *
+   * `activities` is the agent's union, where this client's own copy of an activity (same type and id)
+   * covers a sibling's. What a sibling put on that copy, such as the room its call runs in, can only
+   * be read here. This client's own activities are never in it.
+   */
+  siblingActivities?: Activity[];
 }
 
 /**
@@ -466,14 +475,14 @@ export function mergeClients(
   now: number,
   thresholds: LivenessThresholds = DEFAULT_THRESHOLDS,
   self?: PresenceState | null,
-): PresenceState[] {
+): Array<PresenceState & Pick<Peer, 'siblingActivities'>> {
   const byAgent = new Map<string, PresenceState[]>();
   for (const state of states) {
     const group = byAgent.get(state.agentId) ?? [];
     group.push(state);
     byAgent.set(state.agentId, group);
   }
-  const merged: PresenceState[] = [];
+  const merged: Array<PresenceState & Pick<Peer, 'siblingActivities'>> = [];
   for (const [agentId, group] of byAgent) {
     if (group.length === 1) {
       merged.push(group[0]);
@@ -483,8 +492,11 @@ export function mergeClients(
     const base = self && self.agentId === agentId ? self : freshestFirst[0];
     const activities = new Map<string, Activity>();
     for (const activity of base.activities ?? []) activities.set(activityKeyOf(activity), activity);
+    const siblings: Activity[] = [];
     for (const state of freshestFirst) {
-      if (state === base || now - state.updatedAt >= thresholds.offlineAfter) continue;
+      if (now - state.updatedAt >= thresholds.offlineAfter) continue;
+      if (state !== self) siblings.push(...(state.activities ?? []));
+      if (state === base) continue;
       for (const activity of state.activities ?? []) {
         const key = activityKeyOf(activity);
         if (!activities.has(key)) activities.set(key, activity);
@@ -495,6 +507,7 @@ export function mergeClients(
       agentId,
       updatedAt: freshestFirst[0].updatedAt,
       activities: [...activities.values()],
+      ...(self?.agentId === agentId ? { siblingActivities: siblings } : {}),
     });
   }
   return merged;

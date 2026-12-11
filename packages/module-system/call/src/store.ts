@@ -39,7 +39,7 @@ import type {
   MediaSettings,
   PanelBid,
 } from '@we/module-shared';
-import type { Focus, ModuleStoreDeps, Peer } from '@we/module-shared';
+import type { Activity, Focus, ModuleStoreDeps, Peer } from '@we/module-shared';
 import type { EphemeralScope } from '@we/module-shared';
 import { activitiesOfType } from '@we/module-shared';
 import { planEphemeral } from '@we/module-shared';
@@ -767,7 +767,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * each device sends its own picture. Keyed by agent, the second device's stream overwrote the
    * first's and one of them was never shown. On the mesh the participant id is the DID, so there it
    * is still one entry per agent. `hasAudio`/`hasVideo` are what the session reports, and are read
-   * only for this agent's own other devices, which publish no presence of their own.
+   * only for this agent's own other devices, which have no presence entry of their own.
    */
   let remoteSessions = new Map<string, RemoteSession>();
   let peerStates = new Map<string, RTCPeerConnectionState>();
@@ -1050,7 +1050,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
 
     /*
       This agent's own other devices, which the roster above can never list: presence holds one
-      entry per agent, and for this agent that entry is this tab. What they send is read off the
+      entry per agent, and the one for this agent is drawn as this tab. What they send is read off the
       session instead.
     */
     if (me) {
@@ -1232,7 +1232,12 @@ export function createCallStore(deps: ModuleStoreDeps) {
   const [switchingTopology, setSwitchingTopology] = signal(false);
 
   /**
-   * The newest topology another participant of call `id` publishes.
+   * The newest topology another session in call `id` publishes: another participant's, or this
+   * agent's own on another device or tab. Never this session's own.
+   *
+   * An agent's other clients are folded into its one presence entry, where this session's activity
+   * for the call covers theirs, so theirs are read from `siblingActivities`. They are how a second
+   * device of one agent learns the call's room when nobody else is in the call.
    *
    * A switch to the SFU without a room is left out: the switcher's session has not reported its
    * room yet, and a session that joined without it would open a room of its own and split the call.
@@ -1240,8 +1245,12 @@ export function createCallStore(deps: ModuleStoreDeps) {
   function newestCallTopology(id: string): CallTopologyChoice | null {
     const me = selfId?.() ?? null;
     let newest: CallTopologyChoice | null = null;
-    for (const { peer, activity } of liveCallActivities()) {
-      if (activity.id !== id || peer.agentId === me) continue;
+    const published = liveCallActivities()
+      .filter(({ peer }) => peer.agentId !== me)
+      .map(({ activity }): Activity => activity);
+    const mine = presence?.peers().find((peer) => peer.agentId === me);
+    for (const activity of [...published, ...(mine?.siblingActivities ?? [])]) {
+      if (activity.type !== 'call' || (activity as { id?: unknown }).id !== id) continue;
       const choice = parseTopologyChoice((activity as { topology?: unknown }).topology);
       if (!choice || (choice.mode === 'sfu' && choice.by && !choice.sfu)) continue;
       if (!newest || outranks(choice, newest)) newest = choice;
