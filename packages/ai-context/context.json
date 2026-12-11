@@ -6956,6 +6956,12 @@
         "assistantOpen": {
           "type": "boolean"
         },
+        "assistantNotice": {
+          "type": "object"
+        },
+        "assistantNotices": {
+          "type": "object"
+        },
         "moduleLaunchers": {
           "type": "array",
           "properties": ["id", "icon", "label", "active", "busy", "concealed"]
@@ -6991,6 +6997,8 @@
         "openSpaceSettings": "shellStore",
         "closeSpaceSettings": "shellStore",
         "assistantOpen": "assistantStore",
+        "assistantNotice": "assistantStore",
+        "assistantNotices": "assistantStore",
         "openAssistant": "assistantStore",
         "closeAssistant": "assistantStore",
         "toggleAssistant": "assistantStore",

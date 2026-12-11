@@ -470,6 +470,17 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         return result;
       },
     },
+    // Another space's place is named from the person's spaces and shown by going there.
+    spaces: () =>
+      spaceStore
+        .spaces()
+        .filter((row) => row.kind !== 'joinable' && row.id)
+        .map((row) => ({ id: row.id, name: row.name, ...(row.avatar ? { avatar: row.avatar } : {}) })),
+    goToSpace: (id) => {
+      const row = spaceStore.spaces().find((r) => r.id === id);
+      if (row) void spaceStore.navigateToSpace(row.spaceId);
+    },
+    storage: platform.storage,
     me: () => sessionStore.me()?.did,
     converse: () => {
       const model = sessionStore.backendPorts()?.languageModel;

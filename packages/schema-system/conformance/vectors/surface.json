@@ -3254,6 +3254,14 @@
       "group": "navigation",
       "kind": "state"
     },
+    "assistantStore.assistantNotice": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "assistantStore.assistantNotices": {
+      "group": "navigation",
+      "kind": "state"
+    },
     "assistantStore.assistantCentred": {
       "wiring": true
     },
@@ -3288,6 +3296,24 @@
       "wiring": true
     },
     "assistantStore.conversations": {
+      "wiring": true
+    },
+    "assistantStore.place": {
+      "wiring": true
+    },
+    "assistantStore.places": {
+      "wiring": true
+    },
+    "assistantStore.choosePlace": {
+      "wiring": true
+    },
+    "assistantStore.chats": {
+      "wiring": true
+    },
+    "assistantStore.chatInView": {
+      "wiring": true
+    },
+    "assistantStore.chooseChat": {
       "wiring": true
     },
     "assistantStore.pendingConfirm": {
@@ -3501,7 +3527,14 @@
       ],
       "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
       "chatStore": ["openChat"],
-      "assistantStore": ["assistantOpen", "toggleAssistant", "openAssistant", "closeAssistant"],
+      "assistantStore": [
+        "assistantOpen",
+        "assistantNotice",
+        "assistantNotices",
+        "toggleAssistant",
+        "openAssistant",
+        "closeAssistant"
+      ],
       "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
       "themeStore": ["startThemeFork"]
     }

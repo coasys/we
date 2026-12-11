@@ -1062,7 +1062,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaceSettingsOpen:
         "boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it",
       assistantOpen:
-        "boolean — the space's assistant is open: the agent that builds the space while somebody talks to it. Bind a launcher's active state to it",
+        "boolean — the assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app. Bind a launcher's active state to it",
+      assistantNotice:
+        "'unread' | 'waiting' | null — one of the assistant's conversations has a reply the person has not seen (unread), or waits on them (waiting, mark it more strongly). For a dot on the way into the assistant",
+      assistantNotices:
+        "Record<string, 'unread' | 'waiting'> — the same by place: a space's dataset id (shell.spaces row id) or 'personal'. For a dot on a space's face: shell.assistantNotices[space.id]",
       moduleLaunchers:
         "{ id, icon, label, active, busy, concealed }[] — a launcher per panel a module available here asks a button for, then each module's own launchers: what a module rail draws. Pass a row's id to shell.launchModule. `active` lights the button, `busy` says the module is working in the background, `concealed` that its panel is open where nobody can see it",
     },
@@ -1073,10 +1077,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       openSpaceSettings:
         "(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press",
       closeSpaceSettings: "(): closes the space's settings",
-      openAssistant: "(): opens the space's assistant. Asks it nothing: what it is asked is the person's to say",
-      closeAssistant: "(): closes the space's assistant; a reply it is writing carries on",
-      toggleAssistant:
-        "(): opens the space's assistant where it is closed, closes it where it is open — for a launcher",
+      openAssistant: "(): opens the assistant. Asks it nothing: what it is asked is the person's to say",
+      closeAssistant: '(): closes the assistant; a reply it is writing carries on',
+      toggleAssistant: '(): opens the assistant where it is closed, closes it where it is open — for a launcher',
       openCreateSpace: "(): opens the host's dialog for making a space; the person fills it in. Needs a press",
       openJoinSpace:
         "(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press",
@@ -1103,15 +1106,18 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   assistantStore: {
     state: {
-      assistantOpen: "boolean — the space's assistant is open. A template reads it as shell.assistantOpen",
+      assistantOpen: 'boolean — the assistant is open. A template reads it as shell.assistantOpen',
+      assistantNotice:
+        "'unread' | 'waiting' | null — something unseen in any conversation. Read as shell.assistantNotice",
+      assistantNotices: "Record<string, 'unread' | 'waiting'> — the same by place. Read as shell.assistantNotices",
       assistantCentred:
         'boolean — the assistant covers the whole space: the space is new and nothing has been built. It moves into a panel at the right edge once something is',
       assistantAvailable: 'boolean — the node has a language model the assistant can hold a conversation through',
     },
     actions: {
-      openAssistant: "(): opens the space's assistant",
-      closeAssistant: "(): closes the space's assistant",
-      toggleAssistant: "(): opens or closes the space's assistant",
+      openAssistant: '(): opens the assistant',
+      closeAssistant: '(): closes the assistant',
+      toggleAssistant: '(): opens or closes the assistant',
     },
   },
   chatStore: {

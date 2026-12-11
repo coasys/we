@@ -2692,6 +2692,8 @@ export const contextData: ContextData = {
         activeView: { type: 'string' },
         spaceSettingsOpen: { type: 'boolean' },
         assistantOpen: { type: 'boolean' },
+        assistantNotice: { type: 'object' },
+        assistantNotices: { type: 'object' },
         moduleLaunchers: { type: 'array', properties: ['id', 'icon', 'label', 'active', 'busy', 'concealed'] },
       },
       actions: [
@@ -2724,6 +2726,8 @@ export const contextData: ContextData = {
         openSpaceSettings: 'shellStore',
         closeSpaceSettings: 'shellStore',
         assistantOpen: 'assistantStore',
+        assistantNotice: 'assistantStore',
+        assistantNotices: 'assistantStore',
         openAssistant: 'assistantStore',
         closeAssistant: 'assistantStore',
         toggleAssistant: 'assistantStore',

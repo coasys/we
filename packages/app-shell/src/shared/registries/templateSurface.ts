@@ -1805,6 +1805,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   */
   assistantStore: {
     assistantOpen: state('navigation'),
+    // Whether something waits unseen, and where: for a dot, never what it is.
+    assistantNotice: state('navigation'),
+    assistantNotices: state('navigation'),
     assistantCentred: WIRING,
     assistantEdge: WIRING,
     openingQuestion: WIRING,
@@ -1817,6 +1820,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     toggleAssistant: ambient('navigation'),
     assistantAvailable: WIRING,
     conversations: WIRING,
+    // Which place and conversation the panel shows: the panel's own tabs.
+    place: WIRING,
+    places: WIRING,
+    choosePlace: WIRING,
+    chats: WIRING,
+    chatInView: WIRING,
+    chooseChat: WIRING,
     pendingConfirm: WIRING,
     answerConfirm: WIRING,
     actionsOf: WIRING,
@@ -2004,7 +2014,14 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
     chatStore: ['openChat'],
-    assistantStore: ['assistantOpen', 'toggleAssistant', 'openAssistant', 'closeAssistant'],
+    assistantStore: [
+      'assistantOpen',
+      'assistantNotice',
+      'assistantNotices',
+      'toggleAssistant',
+      'openAssistant',
+      'closeAssistant',
+    ],
     editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],
     themeStore: ['startThemeFork'],
   },

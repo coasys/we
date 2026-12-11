@@ -101,7 +101,8 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
 
   /** Send, and wait for the reply to settle. */
   async function ask(store: AssistantStore, text: string): Promise<AgentConversationMessage[]> {
-    const ref = await store.conversations.create({});
+    // The conversation on screen, as the panel sends to: a new one only the first time.
+    const ref = store.chatInView() ?? (await store.conversations.create({}));
     let latest: AgentConversationMessage[] = [];
     const stop = store.conversations.follow(ref, (messages) => (latest = messages));
     await store.conversations.send(ref, text);
@@ -123,7 +124,8 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     text: string,
     ready: () => boolean,
   ): Promise<() => Promise<AgentConversationMessage[]>> {
-    const ref = await store.conversations.create({});
+    // The conversation on screen, as the panel sends to: a new one only the first time.
+    const ref = store.chatInView() ?? (await store.conversations.create({}));
     let latest: AgentConversationMessage[] = [];
     const stop = store.conversations.follow(ref, (messages) => (latest = messages));
     await store.conversations.send(ref, text);
@@ -181,7 +183,8 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
   it('shows a reply as running while nothing has been said yet', async () => {
     let answer!: (reply: ConversationReply) => void;
     const store = mount({ converse: () => new Promise((resolve) => (answer = resolve)) });
-    const ref = await store.conversations.create({});
+    // The conversation on screen, as the panel sends to: a new one only the first time.
+    const ref = store.chatInView() ?? (await store.conversations.create({}));
     let latest: AgentConversationMessage[] = [];
     const stop = store.conversations.follow(ref, (messages) => (latest = messages));
     await store.conversations.send(ref, 'We share an allotment');

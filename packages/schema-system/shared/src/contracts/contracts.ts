@@ -1544,7 +1544,27 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'navigation',
         shape: 'boolean',
         description:
-          'The space’s assistant is open: the agent that builds the space while somebody talks to it. It opens by itself on a space that is new and nothing has been built in, unless the person closed it there.',
+          'The assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app holding the person’s own conversations and each space’s. It opens by itself on a space that is new and nothing has been built in, unless the person closed it there.',
+        events: ['assistant'],
+        freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
+        path: 'shell.assistantNotice',
+        kind: 'state',
+        group: 'navigation',
+        shape: '"unread" | "waiting" | null',
+        description:
+          'Whether any of the assistant’s conversations has something the person has not seen: `unread` for a reply that came back while they were elsewhere, `waiting` for a question or options it waits on them for, which wants a stronger mark. Null for nothing. For a dot on the way into the assistant.',
+        events: ['assistant'],
+        freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
+        path: 'shell.assistantNotices',
+        kind: 'state',
+        group: 'navigation',
+        shape: 'Record<string, "unread" | "waiting">',
+        description:
+          'The same, by place: a space’s dataset id (a row of `shell.spaces` by its `id`), or `personal` for the person’s own conversations. A place with nothing unseen is absent. For a dot on a space’s face: `shell.assistantNotices[space.id]`.',
         events: ['assistant'],
         freshness: { own: 'held', peers: 'on-visit' },
       },
@@ -1555,7 +1575,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         ambient: true,
         args: [],
         description:
-          'Opens the space’s assistant. Opening it asks it nothing: what it is asked is the person’s to type or say.',
+          'Opens the assistant. Opening it asks it nothing: what it is asked is the person’s to type or say.',
         events: ['assistant'],
       },
       {
@@ -1564,7 +1584,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'navigation',
         ambient: true,
         args: [],
-        description: 'Closes the space’s assistant. A reply it is writing carries on.',
+        description: 'Closes the assistant. A reply it is writing carries on.',
         events: ['assistant'],
       },
       {
@@ -1573,7 +1593,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'navigation',
         ambient: true,
         args: [],
-        description: 'Opens the space’s assistant where it is closed, and closes it where it is open.',
+        description: 'Opens the assistant where it is closed, and closes it where it is open.',
         events: ['assistant'],
       },
       {

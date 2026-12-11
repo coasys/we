@@ -1,11 +1,11 @@
 /**
- * The space's assistant — its conversation and the field to talk to it in, over a moving field.
+ * The assistant — a conversation and the field to talk to it in, over a moving field.
  *
  * Drawn in two places by the same body, and looking the same in both: over the whole of a new space,
- * where the conversation is all there is (`AssistantCentred`), and as a panel at the right edge once
- * the space has a layout of its own to look at. The store decides which (`assistantCentred`); this
- * draws either. Its top (the space's name, who is here, the call) is the schema it is given as
- * children, so it moves with the conversation rather than staying behind in the template.
+ * where the conversation is all there is (`AssistantCentred`), and as a panel at the right edge
+ * everywhere else. The store decides which (`assistantCentred`); this draws either. Over a new space
+ * its top is the space's (its name, who is here, the call), the schema it is given as children; in
+ * the panel its top is where it is and which conversation (`AssistantTabs`).
  *
  * Reads the conversation through `assistantStore.conversations`, the port the AI chat reads a
  * node's conversations through, and draws a reply the way the chat does: its steps as they happen,
@@ -28,6 +28,7 @@ import { useStore } from '../../stores/useStore';
 import { askBefore, type ReplyPiece, replyPieces, replyRunning, unfinishedWords } from '../chat/chatState';
 import { CursorTrails, type TrailMark } from '../CursorTrails';
 import { TemplatePreview } from '../TemplatePreview';
+import { AssistantTabs } from './AssistantTabs';
 
 /*
   The hand-over from the centred assistant to its panel, shared by the two places one body is drawn.
@@ -39,12 +40,11 @@ import { TemplatePreview } from '../TemplatePreview';
 const [moving, setMoving] = createSignal(false);
 const [docked, setDocked] = createSignal<HTMLElement>();
 /**
- * The last conversation shown in each space, so a body mounted afresh — the cover remounted with
- * the layout, the panel opening as the cover leaves — starts with it rather than empty for a moment.
- * By space: the store's conversations port is one object for every space, and kept by it, a new
- * space opened on the last one's conversation, and sent to it.
+ * Each conversation as last shown, so a body mounted afresh — the cover remounted with the layout,
+ * the panel opening as the cover leaves, a tab pressed again — starts with it rather than empty for
+ * a moment.
  */
-const lastSeen = new Map<string, { ref: AgentConversationRef; messages: AgentConversationMessage[] }>();
+const lastSeen = new Map<string, AgentConversationMessage[]>();
 /*
   The cover's box while it is up, and the space it is up in. Kept here rather than in the cover,
   because the change that ends a new space's centred assistant — its template's first edit — also
@@ -106,20 +106,20 @@ const stepsOf = (piece: ReplyPiece) => ('steps' in piece ? piece.steps : undefin
 const textOf = (piece: ReplyPiece) => ('text' in piece ? piece.text : '');
 
 /**
- * The assistant, for the space on screen: a body of its own for each space, made afresh when another
- * space is opened under it. A body reads its space's conversation as it is made, and the docked panel
- * stays mounted from one space to the next, so a body kept across the move went on showing, and
- * sending to, the last space's conversation.
+ * The assistant, for the conversation on screen: a body of its own for each, made afresh when another
+ * is shown — another tab, another place, another space opened under the panel. A body reads its
+ * conversation as it is made, and the docked panel stays mounted throughout, so a body kept across a
+ * switch went on showing, and sending to, the last one.
  */
 export function AssistantPanel(props: { centred?: boolean; children?: JSX.Element }) {
-  const datasetStore = useStore('datasetStore');
-  const spaceId = createMemo(() => datasetStore.currentDataset()?.id ?? '');
-  // An object, so the body is made again for each space, and only then — `''` included.
-  const at = createMemo(() => ({ space: spaceId() }));
+  const assistant = useStore('assistantStore');
+  // By id, so a new body is made only when the conversation is another: `null` is a new one, per place.
+  const key = createMemo(() => `${assistant.place()}:${assistant.chatInView()?.id ?? ''}`);
+  const at = createMemo(() => ({ key: key(), chat: untrack(assistant.chatInView) }));
   return (
     <Show when={at()} keyed>
       {(here) => (
-        <AssistantPanelBody space={here.space} centred={props.centred}>
+        <AssistantPanelBody chat={here.chat} centred={props.centred}>
           {props.children}
         </AssistantPanelBody>
       )}
@@ -127,19 +127,15 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
   );
 }
 
-function AssistantPanelBody(props: { space: string; centred?: boolean; children?: JSX.Element }) {
+function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?: boolean; children?: JSX.Element }) {
   const assistant = useStore('assistantStore');
   const templateStore = useStore('templateStore');
   /** Laid out over the whole space, unless it is on its way into the panel. */
   const centred = () => !!props.centred && !moving();
   const port = assistant.conversations;
-  // The space this body was made for: what it shows belongs to that space alone.
-  // Read once: a body is made again for another space (`AssistantPanel`), never moved to it.
-  const space = untrack(() => props.space);
-
-  const seen = lastSeen.get(space);
-  const [ref, setRef] = createSignal<AgentConversationRef | null>(seen?.ref ?? null);
-  const [messages, setMessages] = createSignal<AgentConversationMessage[]>(seen?.messages ?? []);
+  // Read once: a body is made again for another conversation (`AssistantPanel`), never moved to it.
+  const ref = untrack(() => props.chat);
+  const [messages, setMessages] = createSignal<AgentConversationMessage[]>((ref && lastSeen.get(ref.id)) ?? []);
   const [draft, setDraft] = createSignal('');
   const [failed, setFailed] = createSignal<string | null>(null);
   let stop: (() => void) | undefined;
@@ -147,26 +143,12 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
   let disposed = false;
   let sending = false;
 
-  function follow(next: AgentConversationRef) {
-    stop?.();
-    setRef(next);
-    stop = port.follow(next, (latest) => {
-      setMessages(latest);
-      lastSeen.set(space, { ref: next, messages: latest });
-      requestAnimationFrame(() => end?.scrollIntoView({ block: 'end' }));
-    });
-  }
-
   onMount(() => {
-    void port.list().then((found) => {
-      if (disposed) return;
-      if (found[0]) follow(found[0].ref);
-      else {
-        // None here (or no longer: started over elsewhere). Nothing kept from before stands for it.
-        lastSeen.delete(space);
-        setRef(null);
-        setMessages([]);
-      }
+    if (!ref) return;
+    stop = port.follow(ref, (latest) => {
+      setMessages(latest);
+      lastSeen.set(ref.id, latest);
+      requestAnimationFrame(() => end?.scrollIntoView({ block: 'end' }));
     });
   });
   onCleanup(() => {
@@ -189,15 +171,12 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
     setFailed(null);
     setDraft('');
     try {
-      let current = ref();
-      // A conversation starting (or starting over) is titled with the question it answers, which it
-      // then shows as its first line — see `ensureConversation`.
-      if (!current || messages().length === 0) {
-        const started = await port.create({ title: assistant.openingQuestion() });
-        if (disposed) return;
-        if (!current) follow(started);
-        current = started;
-      }
+      /*
+        A new conversation is made with the first thing asked in it, titled with the question it
+        answers, which it then shows as its first line (`createConversation`). Made, it is the one on
+        screen, so the panel makes a body for it, which follows the reply sent here.
+      */
+      const current = ref ?? (await port.create({ title: assistant.openingQuestion() }));
       await port.send(current, text);
     } catch (cause) {
       setFailed(cause instanceof Error ? cause.message : String(cause));
@@ -214,12 +193,6 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
     if (!(await copying) || disposed) return;
     setCopiedNow(what);
     setTimeout(() => copiedNow() === what && setCopiedNow(null), 1500);
-  }
-
-  async function startOver() {
-    const current = ref();
-    if (!current || running()) return;
-    await port.delete(current);
   }
 
   /* ── Pieces ────────────────────────────────────────────────────────────── */
@@ -439,8 +412,7 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
   );
 
   const stopReply = () => {
-    const current = ref();
-    if (current) void port.cancel(current);
+    if (ref) void port.cancel(ref);
   };
   const toggleListening = () =>
     void (assistant.listening() === 'off' ? assistant.startListening() : assistant.stopListening());
@@ -495,17 +467,45 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
         ay="center"
         gap="200"
         pl="400"
-        // Over the whole space, the chrome rail floats over its right edge; in the panel, beside it.
-        pr={centred() ? 'calc(var(--we-space-400) + var(--we-chrome-rail-width, 0px))' : '400'}
+        // Over the whole space, a rail the app holds at the right edge floats over it; in the panel, beside it.
+        pr={centred() ? 'calc(var(--we-space-400) + var(--we-chrome-rail-width, 0px))' : '300'}
         py="300"
         flexShrink="0"
         pointerEvents="auto"
         data-testid="assistant-top"
       >
-        <Row flex="1" minWidth="0">
-          {props.children}
-        </Row>
-        <Show when={layoutSwitch()}>{(layout) => <LayoutSwitch layout={layout()} />}</Show>
+        {/* Over a new space, the space's own top; in the panel, where the assistant is and which conversation. */}
+        <Show
+          when={!centred()}
+          fallback={
+            <>
+              <Row flex="1" minWidth="0">
+                {props.children}
+              </Row>
+              <Show when={layoutSwitch()}>{(layout) => <LayoutSwitch layout={layout()} />}</Show>
+            </>
+          }
+        >
+          <AssistantTabs
+            end={
+              <>
+                <Show when={layoutSwitch()}>{(layout) => <LayoutSwitch layout={layout()} />}</Show>
+                <we-tooltip content="Close" placement="bottom">
+                  <we-button
+                    variant="bare"
+                    size="sm"
+                    square
+                    aria-label="Close the assistant"
+                    data-testid="assistant-close"
+                    onClick={() => assistant.closeAssistant()}
+                  >
+                    <we-icon name="x" size="sm" />
+                  </we-button>
+                </we-tooltip>
+              </>
+            }
+          />
+        </Show>
       </Row>
       <Column
         position="relative"
@@ -527,27 +527,22 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
           gap={centred() ? '400' : '300'}
           pointerEvents="auto"
         >
-          <Show when={messages().length > 0}>
-            <Row width="100%" ax="end" gap="100" flexShrink="0">
-              <Show when={assistant.trace?.shown() && ref()}>
+          <Show when={messages().length > 0 && assistant.trace?.shown() && ref}>
+            {(traced) => (
+              <Row width="100%" ax="end" gap="100" flexShrink="0">
                 <we-tooltip content="Copy every reply's trace" placement="bottom">
                   <we-button
                     variant="bare"
                     size="sm"
                     aria-label="Copy every reply's trace"
                     data-testid="assistant-copy-traces"
-                    onClick={() => void copied(assistant.trace!.copyConversation(ref()!.id), 'all')}
+                    onClick={() => void copied(assistant.trace!.copyConversation(traced().id), 'all')}
                   >
                     <we-icon name={copiedNow() === 'all' ? 'check' : 'bug'} size="sm" />
                   </we-button>
                 </we-tooltip>
-              </Show>
-              <we-tooltip content="Start the conversation over" placement="bottom">
-                <we-button variant="bare" size="sm" aria-label="Start over" onClick={() => void startOver()}>
-                  <we-icon name="arrow-counter-clockwise" size="sm" />
-                </we-button>
-              </we-tooltip>
-            </Row>
+              </Row>
+            )}
           </Show>
           <Show when={!assistant.assistantAvailable()}>
             <we-text fontSize="200" color="text-muted" textAlign="center">

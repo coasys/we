@@ -1,13 +1,19 @@
 /**
- * The space's conversation with its assistant, stored as WE's ordinary records.
+ * The assistant's conversations, stored as WE's ordinary records.
  *
- * One per space: a `CollectionBlock` of kind `assistant`, named by the space's `assistant` landmark,
- * so a template or a later version of the panel finds it the way it finds the space's board. Every
- * message is a `TextBlock` among its `children`; the assistant's carry `generatedBy` a `ModelRun` of
- * kind `assistant` hung off the collection's `runs`, with the steps the reply took in the run's
- * `detail`. That is the editor's chats' layout (`editorChats.ts`), in the space rather than the
- * person's own dataset: the conversation that built a space is part of the space, and its members
- * can read how it came to be.
+ * Each is a `CollectionBlock` of kind `assistant`. Every message is a `TextBlock` among its
+ * `children`; the assistant's carry `generatedBy` a `ModelRun` of kind `assistant` hung off the
+ * collection's `runs`, with the steps the reply took in the run's `detail`. That is the editor's
+ * chats' layout (`editorChats.ts`).
+ *
+ * Where one is kept is whose it is. A space's are in the space: the conversation that built a space is
+ * part of it, and its members can read how it came to be. The person's own are in their own dataset,
+ * where nobody else reads them. A place holds as many as the person starts; the space's first is also
+ * named by its `assistant` landmark, so a template finds it the way it finds the space's board.
+ *
+ * A conversation's `title` is the question it opened on (`conversationMessages` puts it in front as
+ * the assistant's first line), and its `description` is what it is about: the person's first words,
+ * which is what a list of conversations shows.
  *
  * Kept apart from the space's feed on purpose. A feed is for people; a conversation that is mostly
  * one person directing a build would drown it. The data tools leave collections of this kind out of
@@ -43,27 +49,67 @@ export async function findConversation(dataset: DatasetProxy): Promise<string | 
   return rows[0]?.id;
 }
 
+/** A conversation as a list of them shows it. */
+export interface ConversationSummary {
+  id: string;
+  /** What it is about: the person's first words, or empty while they have said nothing. */
+  label: string;
+  createdAt: number;
+}
+
+/** The conversations kept here, newest first. */
+export async function listConversations(dataset: DatasetProxy): Promise<ConversationSummary[]> {
+  const rows = (await CollectionBlock.findAll(dataset, {
+    where: { kind: ASSISTANT_KIND },
+    order: { createdAt: 'DESC' },
+  })) as unknown as Row[];
+  return rows.map((row) => ({
+    id: row.id,
+    label: typeof row.description === 'string' ? row.description : '',
+    createdAt: timeOf(row.createdAt),
+  }));
+}
+
 /**
- * The space's conversation, made the first time it is needed, and titled with the question it opens
- * on: what the assistant asked before the person's first word, which `conversationMessages` puts in
- * front as the assistant's line. An emptied conversation takes the question it opens on next.
+ * A new conversation, titled with the question it opens on: what the assistant asked before the
+ * person's first word, which `conversationMessages` puts in front as the assistant's line. In a
+ * space with none named yet, it becomes the one the space's landmark names.
  */
-export async function ensureConversation(dataset: DatasetProxy, title: string): Promise<string> {
-  const found = await findConversation(dataset);
-  if (found) {
-    const held = (await CollectionBlock.findOne(dataset, { where: { id: found } })) as unknown as Row | null;
-    const empty = !Array.isArray(held?.children) || held.children.length === 0;
-    if (held && empty && held.title !== title) await CollectionBlock.update(dataset, found, { title });
-    return found;
-  }
+export async function createConversation(dataset: DatasetProxy, title: string): Promise<string> {
   const made = (await CollectionBlock.create(dataset, {
     kind: ASSISTANT_KIND,
     mode: 'feed',
     title,
   })) as unknown as Row;
   const space = (await Space.findAll(dataset)) as unknown as Row[];
-  if (space[0]) await writeSpaceLandmark(dataset, space[0].id, ASSISTANT_LANDMARK, made.id);
+  if (space[0] && !(await readSpaceLandmarks(dataset))[ASSISTANT_LANDMARK])
+    await writeSpaceLandmark(dataset, space[0].id, ASSISTANT_LANDMARK, made.id);
   return made.id;
+}
+
+/** Name the conversation by what it is about, once: its first request. */
+export async function labelConversation(dataset: DatasetProxy, conversationId: string, words: string): Promise<void> {
+  const held = (await CollectionBlock.findOne(dataset, { where: { id: conversationId } })) as unknown as Row | null;
+  if (!held || (typeof held.description === 'string' && held.description)) return;
+  await CollectionBlock.update(dataset, conversationId, { description: labelOf(words) });
+}
+
+/** A request's first line, cut short of a sentence's worth. */
+export function labelOf(words: string): string {
+  const line = words.trim().split('\n')[0] ?? '';
+  return line.length > 60 ? `${line.slice(0, 57).trimEnd()}…` : line;
+}
+
+/** Take the conversation away: its messages, its runs and the collection. */
+export async function deleteConversation(dataset: DatasetProxy, conversationId: string): Promise<void> {
+  await clearConversation(dataset, conversationId);
+  await CollectionBlock.delete(dataset, conversationId);
+  // The landmark goes on naming a conversation of the space while it has one.
+  const landmarks = await readSpaceLandmarks(dataset);
+  if (landmarks[ASSISTANT_LANDMARK] !== conversationId) return;
+  const space = (await Space.findAll(dataset)) as unknown as Row[];
+  const next = (await listConversations(dataset)).at(-1)?.id ?? '';
+  if (space[0]) await writeSpaceLandmark(dataset, space[0].id, ASSISTANT_LANDMARK, next);
 }
 
 interface RunDetail {
