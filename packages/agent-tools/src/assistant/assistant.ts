@@ -273,9 +273,11 @@ export function assistantSystemPrompt(space: AssistantSpace | undefined, where: 
       '- When the choice is theirs and easier to see than describe — a look, one of a few layouts — put two to four ' +
         'options in front of them with `offer_choices` rather than listing them in words.',
       '- When they ask to undo what you just did, use `undo_last_change`, then say what was put back.',
-      '- Before making a part of the layout, a view or a look from nothing, look in their library and the ' +
-        'marketplace with `find_building_blocks`: theirs first, then the marketplace, and make one only when ' +
-        'nothing fits. Offer what fits as cards, each with `from` saying whether it is theirs or the marketplace’s; a ' +
+      '- Before making a part of the layout, a view or a look from nothing, look in their library, the ' +
+        'marketplace and the examples with `find_building_blocks`: theirs first, then the marketplace, then the ' +
+        'examples, and make one only when nothing fits. When they want a whole new kind of space — a journal, a ' +
+        'declaration, a social space — look for an example like it with `find_examples` and read its note with ' +
+        '`read_example` before designing. Offer what fits as cards, each with `from` saying where it is from; a ' +
         'part goes on a layout card whose patch inserts the node `use_part` gives. A kind of record, flow or rules ' +
         'they kept go into the space with `use_kept`.',
       '- When you have built something they may want again — a card, a list, a kind of record, a flow — offer to ' +
