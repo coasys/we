@@ -684,6 +684,53 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.mcpPort()).toBe(3005);
     });
 
+    // The first read back ends after the second began, so it is dropped; the second fails. The
+    // rows show the second write, which is what the file holds.
+    it('leaves the rows to the newer write when an overtaken read back is dropped', async () => {
+      const { runtime, host } = configBackend();
+      executorHost = host;
+      setActiveView('settings');
+      ports = { runtime };
+      const store = mount();
+      await vi.waitFor(() => expect(store.executorConfigRows()).toHaveLength(6));
+      const row = (key: string) => store.executorConfigRows().find((r) => r.key === key);
+
+      const read = runtime.executorConfig!;
+      const answers: (() => void)[] = [];
+      runtime.executorConfig = async () => {
+        const n = answers.length;
+        await new Promise<void>((resolve) => answers.push(resolve));
+        if (n === 0) return read();
+        throw new Error('read failed');
+      };
+      const first = store.setExecutorConfigValue('mcp_port', '3001');
+      await vi.waitFor(() => expect(answers).toHaveLength(1));
+      const second = store.setExecutorConfigValue('mcp_port', '3002');
+      await vi.waitFor(() => expect(answers).toHaveLength(2));
+      answers[0]();
+      await first;
+      answers[1]();
+      await second;
+      expect(row('mcp_port')).toMatchObject({ value: '3002' });
+    });
+
+    // "Restart now" follows a saved write even when the read back fails.
+    it('shows the restart a write asks for when its read back fails', async () => {
+      const { runtime, host } = configBackend();
+      executorHost = host;
+      setActiveView('settings');
+      ports = { runtime };
+      const store = mount();
+      await vi.waitFor(() => expect(store.executorConfigRows()).toHaveLength(6));
+      expect(store.executorRestartPending()).toBe(false);
+
+      runtime.executorConfig = async () => {
+        throw new Error('read failed');
+      };
+      await store.setExecutorConfigValue('mcp_port', '3001');
+      expect(store.executorRestartPending()).toBe(true);
+    });
+
     it('says which key the backend refused, and why', async () => {
       const { runtime, host } = configBackend();
       executorHost = host;

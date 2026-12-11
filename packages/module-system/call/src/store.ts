@@ -3261,7 +3261,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
       "The relay choices as picker options. This executor's relay is offered only when others can reach it.",
     ),
     callRelayUrl: state(() => callConfig().service ?? '', "The address of the space's relay, or empty."),
-    callRelayError: state(callRelayError, 'Why the typed relay address was not stored, or null.'),
+    callRelayError: state(
+      callRelayError,
+      'Why the typed relay address is not a valid address, or null. A save the executor refuses is told in a notification, not here.',
+    ),
     chooseCallRelay: action(
       (choice: CallRelayChoice) => chooseCallRelay(choice),
       "Choose which relay this space's calls use.",

@@ -39,7 +39,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - callId — The id of the call this agent is in, or null between calls.
   - callRecordId — The id of the call record this agent's call writes into — what a transcript, a board or a call's page follows — or empty between calls.
   - callRelay — What the relay picker shows: 'first' (that of whoever opens the room), 'mine' (this executor's) or 'other' (an address). Choosing 'other' saves nothing until an address is entered: the saved address is callConfig.service.
-  - callRelayError — Why the typed relay address was not stored, or null.
+  - callRelayError — Why the typed relay address is not a valid address, or null. A save the executor refuses is told in a notification, not here.
   - callRelayOptions — The relay choices as picker options. This executor's relay is offered only when others can reach it.
   - callRelayUrl — The address of the space's relay, or empty.
   - callSpace — The space the call is in as { uri, name, avatar } — name and avatar empty until the host knows them — or null between calls.

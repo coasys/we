@@ -190,15 +190,16 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   let configLoad = 0;
 
   /**
-   * Read the config file, and MCP and log levels out of it. A read that a newer read overtook, or
-   * that ends after the settings moved to another backend, is dropped: it belongs to nobody.
+   * Read the config file, and MCP and log levels out of it. The result of a read that a newer read
+   * overtook, or that ends after the settings moved to another backend, is dropped. A failure of
+   * such a read still reaches `run`'s error, as every call does. Says which of the three it was.
    */
-  async function loadExecutorConfig(): Promise<void> {
+  async function loadExecutorConfig(): Promise<'applied' | 'failed' | 'dropped'> {
     const load = ++configLoad;
     const target = runtime();
     const loaded = await run('loadExecutorConfig', () => target?.executorConfig?.());
-    if (load !== configLoad || runtime() !== target) return;
-    if (!loaded.ok || !loaded.value) return;
+    if (load !== configLoad || runtime() !== target) return 'dropped';
+    if (!loaded.ok || !loaded.value) return 'failed';
     const config = loaded.value;
     const value = (key: string) => config.entries.find((entry) => entry.key === key)?.value;
     batch(() => {
@@ -209,6 +210,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
       setLogLevelMap(levels && typeof levels === 'object' ? { ...(levels as Record<string, string>) } : {});
       setExecutorRestartPending(config.restartPending);
     });
+    return 'applied';
   }
 
   /**
@@ -216,25 +218,27 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
    * the error slot, in its own words, with the key it is about. True when every key was written.
    *
    * When the read back fails, the rows take what the backend said it wrote, so they never show a
-   * saved key as unsaved (and clearing it unsets it). Only while that backend is still the one the
-   * rows show: a write that ends after the settings moved to another backend changes nothing there,
-   * and says nothing there.
+   * saved key as unsaved (and clearing it unsets it), and the restart notice follows the write.
+   * Only while that backend is still the one the rows show: a write that ends after the settings
+   * moved to another backend changes nothing there, and says nothing there. A read back that a newer
+   * read overtook leaves the rows to that newer read.
    */
   async function writeExecutorConfig(set: Record<string, unknown>, unset: string[] = []): Promise<boolean> {
     const target = runtime();
     const written = await run('writeExecutorSettings', () => target?.setExecutorConfig?.(set, unset));
     if (!written.ok || !written.value) return false;
-    const { refused } = written.value;
+    const { refused, restartPending } = written.value;
     // The settings moved to another backend meanwhile: nothing of this write belongs on screen.
     if (runtime() !== target) return !refused.length;
-    const before = executorConfig();
-    await loadExecutorConfig();
+    const read = await loadExecutorConfig();
     if (runtime() !== target) return !refused.length;
     const current = executorConfig();
-    if (current && current === before) {
+    if (read === 'failed' && current) {
       const refusedKeys = new Set(refused.map(({ key }) => key));
+      setExecutorRestartPending(restartPending);
       setExecutorConfig({
         ...current,
+        restartPending,
         entries: current.entries.map((entry) =>
           refusedKeys.has(entry.key)
             ? entry
@@ -309,10 +313,16 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
 
   async function loadExecutorSettings(): Promise<void> {
     setHeldValues({});
-    if (onServer()) return loadExecutorConfig();
+    if (onServer()) {
+      await loadExecutorConfig();
+      return;
+    }
     const host = executorHost();
     if (!host) return;
-    if (configInFile()) return loadExecutorConfig();
+    if (configInFile()) {
+      await loadExecutorConfig();
+      return;
+    }
     if (!host.getSettings) return;
     try {
       const settings = await host.getSettings();

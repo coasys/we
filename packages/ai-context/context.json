@@ -9168,7 +9168,7 @@
         {
           "name": "callRelayError",
           "kind": "state",
-          "doc": "Why the typed relay address was not stored, or null."
+          "doc": "Why the typed relay address is not a valid address, or null. A save the executor refuses is told in a notification, not here."
         },
         {
           "name": "callRelayOptions",

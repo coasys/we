@@ -4338,7 +4338,11 @@ export const contextData: ContextData = {
           kind: 'state',
           doc: "What the relay picker shows: 'first' (that of whoever opens the room), 'mine' (this executor's) or 'other' (an address). Choosing 'other' saves nothing until an address is entered: the saved address is callConfig.service.",
         },
-        { name: 'callRelayError', kind: 'state', doc: 'Why the typed relay address was not stored, or null.' },
+        {
+          name: 'callRelayError',
+          kind: 'state',
+          doc: 'Why the typed relay address is not a valid address, or null. A save the executor refuses is told in a notification, not here.',
+        },
         {
           name: 'callRelayOptions',
           kind: 'state',
