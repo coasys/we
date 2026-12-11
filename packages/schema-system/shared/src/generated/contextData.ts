@@ -4325,7 +4325,7 @@ export const contextData: ContextData = {
         {
           name: 'callConfigSupported',
           kind: 'state',
-          doc: "Whether the backend can read and write call configuration, and the open space's config is read. False on executors without SFU support, and until the read of the open space ends.",
+          doc: "Whether the backend can read and write call configuration, and the open space's config is read. False on executors without SFU support, and until a read of the open space succeeds.",
         },
         { name: 'callId', kind: 'state', doc: 'The id of the call this agent is in, or null between calls.' },
         {

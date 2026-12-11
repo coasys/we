@@ -35,7 +35,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - audioDevice — The microphone this agent has chosen, or empty for whatever the system offers.
   - callConfig — This space's call policy — { mode, maxMeshParticipants, service? } — as its creator stored it in the neighbourhood.
   - callConfigSaving — Whether a call config write is in flight.
-  - callConfigSupported — Whether the backend can read and write call configuration, and the open space's config is read. False on executors without SFU support, and until the read of the open space ends.
+  - callConfigSupported — Whether the backend can read and write call configuration, and the open space's config is read. False on executors without SFU support, and until a read of the open space succeeds.
   - callId — The id of the call this agent is in, or null between calls.
   - callRecordId — The id of the call record this agent's call writes into — what a transcript, a board or a call's page follows — or empty between calls.
   - callRelay — What the relay picker shows: 'first' (that of whoever opens the room), 'mine' (this executor's) or 'other' (an address). Choosing 'other' saves nothing until an address is entered: the saved address is callConfig.service.

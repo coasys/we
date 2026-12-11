@@ -511,8 +511,9 @@ export function createCallStore(deps: ModuleStoreDeps) {
    *  Always non-null — defaults to pure mesh before the real config loads. */
   const [callConfig, setCallConfig] = signal<CallConfigState>(MESH_POLICY);
   /**
-   * Whether the backend supports call configuration, and the open space's config is read. Until it
-   * is read, the controls stay hidden, so an edit cannot write another space's policy here.
+   * Whether the backend supports call configuration, and the open space's config is read. Until a
+   * read succeeds, the controls stay hidden, so an edit cannot write another space's policy or the
+   * defaults over this one.
    */
   const [callConfigSupported, setCallConfigSupported] = signal(false);
   /** Counts the config reads, so a read for a space left meanwhile is dropped. */
@@ -2240,7 +2241,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
     setExecutorService(null);
     if (!supported) return;
 
-    // A read that ends after the space changed again belongs to the space left, and is dropped.
+    // A read that ends after the space changed again belongs to the space left, and is dropped. A
+    // read that fails leaves the controls hidden: an edit would save the defaults over the policy.
     void calls
       ?.config()
       .then((raw) => {
@@ -2249,10 +2251,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
         setExecutorService((raw as { executorService?: string } | null)?.executorService ?? null);
         setCallConfigSupported(true);
       })
-      .catch(() => {
-        if (read !== configRead) return;
-        setCallConfigSupported(true);
-      });
+      .catch((err: unknown) => console.error('call: could not read the call policy', err));
   });
 
   /*
@@ -3226,7 +3225,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
     ),
     callConfigSupported: state(
       callConfigSupported,
-      "Whether the backend can read and write call configuration, and the open space's config is read. False on executors without SFU support, and until the read of the open space ends.",
+      "Whether the backend can read and write call configuration, and the open space's config is read. False on executors without SFU support, and until a read of the open space succeeds.",
     ),
     callConfigSaving: state(callConfigSaving, 'Whether a call config write is in flight.'),
 

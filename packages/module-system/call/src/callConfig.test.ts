@@ -169,7 +169,7 @@ describe('call config — store integration', () => {
     expect(store.callConfigSupported()).toBe(true);
   });
 
-  it('falls back to mesh defaults when the policy read rejects', async () => {
+  it('offers no edit when the policy read rejects, so the defaults never overwrite the policy', async () => {
     const { effect, flush } = createEffectRunner();
 
     const getCallConfig = vi.fn().mockRejectedValue(new Error('RPC failed'));
@@ -188,6 +188,7 @@ describe('call config — store integration', () => {
     await new Promise((r) => setTimeout(r, 10));
 
     expect(store.callConfig()).toEqual(MESH_DEFAULT);
+    expect(store.callConfigSupported()).toBe(false);
   });
 
   it('resets to mesh defaults when backend lacks support', () => {
