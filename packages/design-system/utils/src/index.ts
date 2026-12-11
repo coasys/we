@@ -1,4 +1,4 @@
-import type { DesignSystemProps, FlexDirection } from '@we/design-types';
+import type { BlendMode, DesignSystemProps, FlexDirection } from '@we/design-types';
 import {
   color,
   font,
@@ -114,6 +114,10 @@ export const visualKeys = [
   'x',
   'y',
   'rotate',
+  // How the element is drawn and where it is cut: see `DesignSystemProps.filter` / `blend` / `clip`.
+  'filter',
+  'blend',
+  'clip',
   'transition',
   ...borderKeys,
   ...radiusKeys,
@@ -542,6 +546,61 @@ function cssAngle(value: number | string | undefined): string | undefined {
   return Number.isFinite(numeric) && value.trim() !== '' ? `${numeric}deg` : value;
 }
 
+/** How an element may mix with what is behind it: `mix-blend-mode`'s keywords. */
+export const BLEND_MODES = [
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+  'color-dodge',
+  'color-burn',
+  'hard-light',
+  'soft-light',
+  'difference',
+  'exclusion',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity',
+] as const satisfies readonly BlendMode[];
+
+/*
+  One function, its arguments allowed one level of nested parentheses deeper (`drop-shadow(0 0 4px
+  rgb(0 0 0 / 0.4))`, `polygon(0 0, calc(100% - 2rem) 0, …)`).
+*/
+const ARGS = String.raw`\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)`;
+const FILTER_FUNCTION = new RegExp(
+  String.raw`^\s*(?:(?:blur|brightness|contrast|drop-shadow|grayscale|hue-rotate|invert|opacity|saturate|sepia)${ARGS}\s*)+$`,
+  'i',
+);
+const CLIP_SHAPE = new RegExp(
+  String.raw`^\s*(?:inset|circle|ellipse|polygon|path|rect|xywh)${ARGS}\s*(?:(?:border|padding|content|margin|fill|stroke|view)-box)?\s*$`,
+  'i',
+);
+
+/**
+ * A value that names nothing outside the page: no `url()` (an SVG filter or clip by reference is a
+ * fetch, and a template comes from other people) and no backslash, since `u\72 l(` is still `url(`
+ * to the CSS tokenizer.
+ */
+const fetchesNothing = (value: string) => !/\\|url\s*\(|image\s*\(|src\s*\(/i.test(value);
+
+/** `filter` as it may be written: CSS filter functions, or `none`. Anything else is dropped. */
+export function safeFilter(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (value.trim() === 'none') return 'none';
+  return fetchesNothing(value) && FILTER_FUNCTION.test(value) ? value.trim() : undefined;
+}
+
+/** `clip` as it may be written: one basic shape, perhaps with its reference box, or `none`. */
+export function safeClip(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (value.trim() === 'none') return 'none';
+  return fetchesNothing(value) && CLIP_SHAPE.test(value) ? value.trim() : undefined;
+}
+
 /**
  * `x` / `y` / `rotate`, and any explicit `transform`, as one CSS value.
  *
@@ -940,6 +999,9 @@ export const BASE_VISUAL_SPECS: PropSpec[] = [
   ['border-left', 'border-left'],
   ['box-shadow', 'box-shadow'],
   ['transform', 'transform'],
+  ['filter', 'filter'],
+  ['mix-blend-mode', 'blend'],
+  ['clip-path', 'clip'],
   ['cursor', 'cursor'],
   ['pointer-events', 'pointer-events'],
   ['visibility', 'visibility'],
@@ -1321,6 +1383,11 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   const transform = composeTransform(props);
   if (transform) style.transform = transform;
   if (props.transition) style.transition = parseTransition(props.transition)!;
+  const filter = safeFilter(props.filter);
+  if (filter) style.filter = filter;
+  if (props.blend && (BLEND_MODES as readonly string[]).includes(props.blend)) style['mix-blend-mode'] = props.blend;
+  const clip = safeClip(props.clip);
+  if (clip) style['clip-path'] = clip;
 
   // Typography
   if (props.textAlign) style['text-align'] = props.textAlign;
