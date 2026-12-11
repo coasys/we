@@ -200,6 +200,9 @@ export default [
       // generator's output has never been prettier-clean; the copy in the tree was hand-fixed once
       // and stayed that way only because nothing regenerated it in the root build.
       'apps/we-electron/electron/seed-*',
+      // The seed's whole examples, pictures included: several megabytes written unformatted and
+      // gitignored, as the icon bundle is.
+      'packages/app-shell/src/shared/registries/seedExampleData.generated.ts',
       // The branch-aware ad4m build (scripts/build-with-ad4m-link.sh) and
       // its CI counterpart clone the matching ad4m branch into ./ad4m and
       // link it via pnpm.overrides.  ESLint must not walk into that
