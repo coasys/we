@@ -22,6 +22,7 @@ declare global {
       selectAccount: (id: string) => Promise<void>;
       removeAccount: (id: string) => Promise<void>;
       applyAccountSelection: () => Promise<void>;
+      canManageExecutorLogs: () => Promise<boolean>;
       openExecutorLogFolder: () => Promise<void>;
       exportExecutorLogs: () => Promise<string | null>;
       restartExecutor: () => Promise<void>;

@@ -169,10 +169,16 @@ export interface RuntimeStore {
   setExecutorConfigValue: (key: string, value: unknown) => Promise<void>;
   /** Read the newest lines of the backend's log. */
   loadExecutorLogTail: (lines?: number) => Promise<void>;
+  setExecutorLogVisible: (visible: boolean) => void;
+  executorLogError: Accessor<string>;
   canManageExecutorLogs: Accessor<boolean>;
   openExecutorLogFolder: () => Promise<void>;
   exportExecutorLogs: () => Promise<void>;
   setLogPreset: (preset: string) => Promise<void>;
+  canSetExecutorLogFilter: Accessor<boolean>;
+  executorLogFilterStatus: Accessor<string>;
+  loadExecutorLogFilter: () => Promise<void>;
+  revertExecutorLogFilter: () => Promise<void>;
   approveConsent: () => Promise<void>;
   denyConsent: () => Promise<void>;
   dismissConsentSecret: () => void;

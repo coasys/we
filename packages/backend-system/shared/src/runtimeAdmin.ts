@@ -135,6 +135,14 @@ export interface ExecutorRestartRefused {
   refused: 'off-machine';
 }
 
+/** The executor's live, temporary log override (separate from startup config). */
+export interface ExecutorLogFilter {
+  startupFilter: string;
+  overrideFilter: string | null;
+  /** UTC RFC 3339 expiry; null when using startup configuration. */
+  revertsAt: string | null;
+}
+
 export interface RuntimeAdminPort {
   // ── Languages ───────────────────────────────────────────────────────────────
   languages?(): Promise<InstalledLanguage[]>;
@@ -196,6 +204,9 @@ export interface RuntimeAdminPort {
   restartExecutor?(): Promise<void | ExecutorRestartRefused>;
   /** The newest `lines` lines of this run's log, oldest first. */
   executorLogTail?(lines: number): Promise<string[]>;
+  executorLogFilter?(): Promise<ExecutorLogFilter>;
+  /** Empty filter reverts immediately; default TTL 1800 seconds, maximum 14400. */
+  setExecutorLogFilter?(filter: string, ttlSeconds?: number): Promise<ExecutorLogFilter>;
 
   // ── External apps holding credentials ───────────────────────────────────────
   authorizedApps?(): Promise<AuthorizedApp[]>;

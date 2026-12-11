@@ -86,7 +86,10 @@ export const storeEntries: StoreEntry[] = [
       executorConfigFile: { type: 'string' },
       executorConfigRows: { type: 'array', properties: ['id', 'key', 'value', 'kind', 'choice', 'editable', 'note'] },
       executorLogTail: { type: 'string' },
+      executorLogError: { type: 'string' },
       canManageExecutorLogs: { type: 'boolean' },
+      canSetExecutorLogFilter: { type: 'boolean' },
+      executorLogFilterStatus: { type: 'string' },
       canRestartExecutor: { type: 'boolean' },
       canBackUp: { type: 'boolean' },
       logLevels: { type: 'array', properties: ['crate', 'level'] },
@@ -115,9 +118,12 @@ export const storeEntries: StoreEntry[] = [
       'restartExecutor',
       'setExecutorConfigValue',
       'loadExecutorLogTail',
+      'setExecutorLogVisible',
       'openExecutorLogFolder',
       'exportExecutorLogs',
       'setLogPreset',
+      'loadExecutorLogFilter',
+      'revertExecutorLogFilter',
       'loadLanguages',
       'installLanguage',
       'removeLanguage',
@@ -1261,10 +1267,16 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'string — the path of the config file the backend started with, where this app may write it (the desktop app’s own executor); empty otherwise. It names that file only: gate the config rows on canConfigureExecutor, which also offers a server’s rows',
       executorConfigRows:
         '{ id, key, value, kind, choice, editable, note }[] — every key of that file: value ready to show (empty when the file leaves the key to its default, "Default" for a fixed one), kind the control it takes, from the key’s type rather than its value (boolean | number | text, or fixed for one only shown), choice for a boolean key’s three-way select (default | on | off, default while the file leaves it to the backend), editable, and note saying why one is not (a flag of this start sets it) or that it is changed only from this computer',
+      executorLogError:
+        'string — isolated diagnostics error; polling never clears or replaces the foreground runtime settings error. Hidden/old-session failures are ignored',
       executorLogTail:
         'string — the newest lines of this run’s backend log, oldest first. Empty until loadExecutorLogTail runs',
+      canSetExecutorLogFilter:
+        'boolean — this operator runtime offers a live temporary log override and status; independent of desktop host support',
+      executorLogFilterStatus:
+        'string — last reported startup/live override and UTC expiry. Refreshed on settings load, log polls, explicit refresh and override/revert; not a countdown',
       canManageExecutorLogs:
-        'boolean — this session uses the local Electron executor and its host can open/export account logs; never true for a remote backend',
+        'boolean — this session uses a managed local Electron launch and the host confirms account-log capability; false for external/remote executors or an older host',
       canRestartExecutor:
         'boolean — a restart can be offered: the host starts the backend, or the server has not refused it as local-only',
       canBackUp:
@@ -1303,12 +1315,17 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setExecutorConfigValue:
         '(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. A refused key lands in error with the backend’s reason',
       loadExecutorLogTail:
-        '(lines?: 200 | 1000 | 2000): reads bounded newest backend log lines into executorLogTail. ExecutorLogViewer polls while mounted and window-visible only',
+        '(lines?: 200 | 1000 | 2000): queues the newest bounded count only while setExecutorLogVisible(true). One store-owned read covers polling, count changes and remounts; hidden/closed results and errors are discarded',
+      setExecutorLogVisible:
+        '(visible: boolean): host-only viewer lifecycle; true while mounted in a visible window, false on hide/close/disposal. Cancels queued reads and invalidates late results without transport abort',
       openExecutorLogFolder: '(): opens the local Electron account log folder through the host; no pathname argument',
       exportExecutorLogs:
         '(): asks the local Electron host for a user-chosen ZIP destination and exports account log files only; cancellation is harmless',
       setLogPreset:
-        '(preset: default | network | debug): saves log_config for the next executor start. Default removes overrides; network enables kitsune2/holochain_p2p debug and iroh info; debug sets known/configured targets to debug, not a global logger override',
+        '(preset: default | network | debug): default/network save log_config for the next start (network enables kitsune2/holochain_p2p debug, iroh info). debug sets a true global live override immediately for 1800 seconds, without changing config or requiring restart',
+      loadExecutorLogFilter: '(): reads live override/startup filter and automatic UTC expiry through the runtime port',
+      revertExecutorLogFilter:
+        '(): clears the temporary live override immediately, restoring the startup filter; does not change saved startup config',
       loadLanguages: '(): fetches the installed languages',
       installLanguage: '(address: string): installs a language by content address, then reloads the list',
       removeLanguage: '(address: string): removes an installed language. Refuses the backend own system languages',

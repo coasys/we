@@ -8205,8 +8205,17 @@
         "consentSecret": {
           "type": "string"
         },
+        "executorLogError": {
+          "type": "string"
+        },
         "canManageExecutorLogs": {
           "type": "boolean"
+        },
+        "canSetExecutorLogFilter": {
+          "type": "boolean"
+        },
+        "executorLogFilterStatus": {
+          "type": "string"
         }
       },
       "actions": [
@@ -8234,9 +8243,12 @@
         "restartExecutor",
         "setExecutorConfigValue",
         "loadExecutorLogTail",
+        "setExecutorLogVisible",
         "openExecutorLogFolder",
         "exportExecutorLogs",
         "setLogPreset",
+        "loadExecutorLogFilter",
+        "revertExecutorLogFilter",
         "approveConsent",
         "denyConsent",
         "dismissConsentSecret"
@@ -8331,6 +8343,7 @@
         "removeLogLevel",
         "setMcpPort",
         "setExecutorConfigValue",
+        "setExecutorLogVisible",
         "setLogPreset"
       ]
     },

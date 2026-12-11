@@ -6,6 +6,8 @@ import { filterExecutorLog, pollExecutorLog } from './executorLogPolling';
 
 export interface ExecutorLogViewerProps {
   code: string;
+  error?: string;
+  onActive: (visible: boolean) => void;
   onRefresh: (lines: number) => void | Promise<void>;
 }
 
@@ -18,7 +20,13 @@ export default function ExecutorLogViewer(props: ExecutorLogViewerProps) {
   let area: (HTMLElement & { updateComplete?: Promise<unknown> }) | undefined;
   const viewport = () => area?.shadowRoot?.querySelector<HTMLElement>("[part='base']");
   onMount(() => {
-    onCleanup(pollExecutorLog(() => props.onRefresh(lines()), document));
+    onCleanup(
+      pollExecutorLog(
+        () => props.onRefresh(lines()),
+        document,
+        (visible) => props.onActive(visible),
+      ),
+    );
     let alive = true;
     const scrolled = () => setFollowing(Math.abs(viewport()?.scrollTop ?? 0) < 24);
     void Promise.resolve(area?.updateComplete).then(() => {
@@ -71,6 +79,9 @@ export default function ExecutorLogViewer(props: ExecutorLogViewerProps) {
           on:click={() => setFollowing(true)}
         />
       </Row>
+      <we-text color="text-muted" variant="footnote">
+        {props.error}
+      </we-text>
       <we-scroll-area ref={area} pin="end" maxHeight="50dvh" minHeight="10rem" width="100%">
         <pre
           aria-label="Executor log"

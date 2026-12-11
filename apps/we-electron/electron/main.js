@@ -86,6 +86,8 @@ let switchingAccount = false;
 const executorBackoff = crashBackoff();
 /** The current run's log in the account's data directory (see `executorLog.js`), or null. */
 let executorLog = null;
+// Bound to the managed launch, not an account merely selected for the next launch.
+let executorDiagnosticsPath = null;
 
 /*
   The executor as the window sees it: starting, ready, or failed and why.
@@ -371,6 +373,7 @@ async function startExecutorOnce({ samePort }) {
 
     // Get AD4M data directory
     const ad4mDataPath = resolveAd4mDataPath();
+    executorDiagnosticsPath = ad4mDataPath;
 
     // Start this run's log before anything below touches the data directory, so the cleanup it
     // does is on record. The previous run's file is closed first: rotation renames it, and on
@@ -1164,12 +1167,16 @@ handle('save-file', async (_event, { name, bytes } = {}) => {
 });
 
 const logFiles = createLogFiles({
-  dataPath: () =>
-    process.env.WE_AD4M_DATA_PATH ? expandHome(process.env.WE_AD4M_DATA_PATH) : accounts.resolveActivePath(),
+  dataPath: () => {
+    if (process.env.WE_EXTERNAL_AD4M_PORT || !executorDiagnosticsPath)
+      throw new Error('No managed executor log folder is available.');
+    return executorDiagnosticsPath;
+  },
   shell,
   dialog,
   parent: () => (mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined),
 });
+handle('executor-can-manage-logs', () => !process.env.WE_EXTERNAL_AD4M_PORT && !!executorDiagnosticsPath);
 handle('executor-open-log-folder', () => logFiles.openFolder());
 handle('executor-export-logs', () => logFiles.exportLogs());
 

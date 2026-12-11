@@ -768,12 +768,11 @@ export const executorSettings: SchemaNode = {
         {
           type: 'we-select',
           props: {
-            label: 'Log preset (restart required)',
+            label: 'Startup log preset (restart required)',
             placeholder: 'Choose a log preset',
             options: [
               { label: 'Default', value: 'default' },
               { label: 'Network debug', value: 'network' },
-              { label: 'Debug all configured targets', value: 'debug' },
             ],
             onChange: { $invoke: 'runtimeStore.setLogPreset', args: [{ $: 'event.detail' }] },
           },
@@ -782,8 +781,65 @@ export const executorSettings: SchemaNode = {
           type: 'we-text',
           props: { variant: 'footnote', color: 'text-muted' },
           children: [
-            'Presets are saved for the next executor start. Debug covers known and configured targets, not a global logger override. Restart the executor to apply.',
+            'Default and Network debug are saved for the next executor start. Restart the executor to apply. A live override below does not change these saved settings. An inherited RUST_LOG takes precedence over startup presets.',
           ],
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'runtimeStore.canSetExecutorLogFilter' },
+            then: {
+              type: 'Column',
+              props: { gap: '200' },
+              children: [
+                {
+                  type: 'Row',
+                  props: { gap: '300', wrap: true },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Debug everything for 30 minutes',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'runtimeStore.setLogPreset', args: ['debug'] },
+                      },
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Revert live filter now',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'runtimeStore.revertExecutorLogFilter' },
+                      },
+                    },
+                    {
+                      type: 'we-button',
+                      props: {
+                        text: 'Refresh filter status',
+                        size: 'sm',
+                        variant: 'soft',
+                        onClick: { $invoke: 'runtimeStore.loadExecutorLogFilter' },
+                      },
+                    },
+                  ],
+                },
+                {
+                  type: 'we-text',
+                  props: { variant: 'footnote', color: 'text-muted' },
+                  children: [
+                    'Live debug takes effect immediately, automatically expires after 30 minutes, and needs no restart. Debug logs can contain private data.',
+                  ],
+                },
+                {
+                  type: 'we-text',
+                  props: { variant: 'footnote', fontFamily: 'mono' },
+                  children: [{ $: 'runtimeStore.executorLogFilterStatus' }],
+                },
+              ],
+            },
+          },
         },
         {
           type: '$if',
@@ -793,6 +849,8 @@ export const executorSettings: SchemaNode = {
               type: 'ExecutorLogViewer',
               props: {
                 code: { $: 'runtimeStore.executorLogTail' },
+                error: { $: 'runtimeStore.executorLogError' },
+                onActive: { $invoke: 'runtimeStore.setExecutorLogVisible', args: [{ $: 'event' }] },
                 onRefresh: { $invoke: 'runtimeStore.loadExecutorLogTail', args: [{ $: 'event' }] },
               },
             },

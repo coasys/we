@@ -86,3 +86,49 @@ it('refuses to overwrite a source log as the chosen ZIP destination', async () =
   await expect(logs.exportLogs()).rejects.toThrow('active log file');
   expect(await readFile(file, 'utf8')).toBe('keep this run');
 });
+
+it('keeps remaining records when rotation removes a name after listing', async () => {
+  await mkdir(join(root, 'logs'));
+  await writeFile(join(root, 'logs/executor-0.log'), 'current');
+  await writeFile(join(root, 'logs/executor-1.log'), 'rotated');
+  const destination = join(root, 'out.zip');
+  const logs = createLogFiles({
+    dataPath: () => root,
+    shell: {},
+    dialog: { showSaveDialog: async () => ({ filePath: destination }) },
+    listFiles: async (folder) => {
+      const names = await readdir(folder);
+      if (folder === join(root, 'logs')) await rm(join(folder, 'executor-1.log'));
+      return names;
+    },
+  });
+  await logs.exportLogs();
+  const archive = await readFile(destination);
+  expect(archive.includes(Buffer.from('executor-0.log'))).toBe(true);
+  expect(archive.includes(Buffer.from('executor-1.log'))).toBe(false);
+  expect((await readdir(root)).filter((name) => name.endsWith('.tmp'))).toEqual([]);
+});
+it('awaits output closure and removes a partial archive on a real discovery failure', async () => {
+  await mkdir(join(root, 'logs'));
+  const destination = join(root, 'out.zip');
+  const logs = createLogFiles({
+    dataPath: () => root,
+    shell: {},
+    dialog: { showSaveDialog: async () => ({ filePath: destination }) },
+    listFiles: async () => {
+      throw Object.assign(new Error('access denied'), { code: 'EACCES' });
+    },
+  });
+  await expect(logs.exportLogs()).rejects.toThrow('access denied');
+  expect(await readdir(root)).toEqual(['logs']);
+});
+
+it('rejects a failed output stream without waiting forever for archive finalization', async () => {
+  const logs = createLogFiles({
+    dataPath: () => root,
+    shell: {},
+    dialog: { showSaveDialog: async () => ({ filePath: join(root, 'missing/out.zip') }) },
+  });
+  await expect(logs.exportLogs()).rejects.toMatchObject({ code: 'ENOENT' });
+  expect(await readdir(root)).toEqual([]);
+});

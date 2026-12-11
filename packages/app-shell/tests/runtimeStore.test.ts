@@ -535,6 +535,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       ports = { runtime };
       const store = mount();
 
+      store.setExecutorLogVisible(true);
       await store.loadExecutorLogTail();
       expect(store.executorLogTail()).toBe('first\nsecond');
       expect(calls).toContain('tail:200');
@@ -619,10 +620,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         ports = { runtime };
         const store = mount();
 
-        // Another call fails in the same turn, so the shared slot ends on its words, not the restart's.
+        // A concurrent diagnostic failure has its own error slot; restart still uses its own answer.
+        store.setExecutorLogVisible(true);
         const restarting = store.restartExecutor();
         await store.loadExecutorLogTail();
         await restarting;
+        expect(store.executorLogError()).toBe('log unreadable');
         expect(store.canRestartExecutor()).toBe(false);
       });
 

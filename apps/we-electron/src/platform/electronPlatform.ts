@@ -27,6 +27,7 @@ export const electronPlatform = createDesktopPlatform({
   // host keeps none.
   executor: {
     restart: () => window.electron.restartExecutor(),
+    canManageLogs: () => window.electron.canManageExecutorLogs(),
     openLogFolder: () => window.electron.openExecutorLogFolder(),
     exportLogs: () => window.electron.exportExecutorLogs(),
     chooseFile: (options) => window.electron.chooseFile(options),

@@ -6,7 +6,7 @@ import { basename, dirname, join, resolve } from 'node:path';
 
 import archiver from 'archiver';
 
-export function createLogFiles({ dataPath, shell, dialog, parent = () => undefined }) {
+export function createLogFiles({ dataPath, shell, dialog, parent = () => undefined, listFiles = readdir }) {
   return {
     async openFolder() {
       const folder = join(dataPath(), 'logs');
@@ -34,8 +34,10 @@ export function createLogFiles({ dataPath, shell, dialog, parent = () => undefin
       }
       const temporary = join(dirname(destination), `.${basename(destination)}.${randomUUID()}.tmp`);
       const handles = [];
+      const sources = [];
       const archive = archiver('zip', { zlib: { level: 6 } });
       const output = createWriteStream(temporary, { flags: 'wx', mode: 0o600 });
+      const closed = new Promise((resolve) => output.once('close', resolve));
       try {
         const done = new Promise((resolve, reject) => {
           output.on('close', resolve);
@@ -53,30 +55,44 @@ export function createLogFiles({ dataPath, shell, dialog, parent = () => undefin
             if (error.code === 'ENOENT') return;
             throw error;
           }
-          for (const name of (await readdir(directory)).filter(matches).sort()) {
-            const path = join(directory, name);
-            if (!(await lstat(path)).isFile()) continue;
-            // Do not follow a log file replaced by a symlink between listing and opening.
-            const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
-            handles.push(handle);
-            const snapshot = await handle.stat();
-            if (!snapshot.isFile()) continue;
-            // Bound each stream to its discovered size even while an executor keeps appending.
-            const source = snapshot.size
-              ? createReadStream(path, { fd: handle.fd, autoClose: false, end: snapshot.size - 1 })
-              : Buffer.alloc(0);
-            archive.append(source, { name: `${prefix}${name}` });
+          let names;
+          try {
+            names = await listFiles(directory);
+          } catch (error) {
+            if (error.code === 'ENOENT') return;
+            throw error;
+          }
+          for (const name of names.filter(matches).sort()) {
+            try {
+              const path = join(directory, name);
+              if (!(await lstat(path)).isFile()) continue;
+              // Do not follow a log file replaced by a symlink between listing and opening.
+              const handle = await open(path, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0));
+              handles.push(handle);
+              const snapshot = await handle.stat();
+              if (!snapshot.isFile()) continue;
+              // Bound each stream to its discovered size even while an executor keeps appending.
+              const source = snapshot.size
+                ? createReadStream(path, { fd: handle.fd, autoClose: false, end: snapshot.size - 1 })
+                : Buffer.alloc(0);
+              if (snapshot.size) sources.push(source);
+              archive.append(source, { name: `${prefix}${name}` });
+            } catch (error) {
+              // Rotation may remove a listed name. Keep the remaining available records.
+              if (error.code !== 'ENOENT') throw error;
+            }
           }
         };
         await add(join(account, 'logs'), 'logs/', (name) => name.endsWith('.log'));
         await add(account, '', (name) => /^ad4m.*\.log$/.test(name));
-        await archive.finalize();
-        await done;
+        await Promise.all([archive.finalize(), done]);
         await rename(temporary, destination);
         return destination;
       } catch (error) {
         archive.abort();
+        for (const source of sources) source.destroy();
         output.destroy();
+        await closed;
         await unlink(temporary).catch(() => {});
         throw error;
       } finally {

@@ -9,6 +9,10 @@ export async function check({ click, count, type, screenshot }) {
   if (!(await count('pre[aria-label="Executor log"]'))) problems.push('open panel has no log');
   if (!(await count('text=Network peer connected'))) problems.push('log records missing');
   if (!(await count('we-button:has-text("Open log folder")'))) problems.push('folder action missing');
+  if (!(await count('we-button:has-text("Debug everything for 30 minutes")')))
+    problems.push('live debug action missing');
+  if (!(await count('we-button:has-text("Revert live filter now")'))) problems.push('explicit live revert missing');
+  if (!(await count('text=Automatically reverts at 2026-12-11T15:00:00Z'))) problems.push('live expiry status missing');
   await screenshot?.('executor-log-open');
   await type('we-input input', 'peer');
   if (await count('pre:has-text("Executor ready")')) problems.push('text filter retained unrelated record');

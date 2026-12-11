@@ -84,6 +84,7 @@ describe.each(reactivityPorts)('the runtime store parts under %s', (_name, makeP
         platform: { executor: { restart: async () => {} } },
       }),
     );
+    admin.members.setExecutorLogVisible(true);
     await admin.members.loadExecutorLogTail(1000);
     await admin.members.loadExecutorLogTail(2000);
     await admin.members.loadExecutorLogTail(50000);
@@ -98,6 +99,127 @@ describe.each(reactivityPorts)('the runtime store parts under %s', (_name, makeP
     await admin.members.setLogPreset('default');
     expect(writes[1]).toEqual({ set: {}, unset: ['log_config'] });
     expect(admin.members.canManageExecutorLogs()).toBe(false);
+  });
+
+  it('applies true global debug immediately with TTL, reports expiry, and explicitly reverts', async () => {
+    const requests: unknown[] = [];
+    const writes: unknown[] = [];
+    let state = { startupFilter: 'info', overrideFilter: null as string | null, revertsAt: null as string | null };
+    const port: RuntimeAdminPort = {
+      executorLogFilter: async () => state,
+      setExecutorLogFilter: async (filter, ttlSeconds) => {
+        requests.push({ filter, ttlSeconds });
+        state = {
+          startupFilter: 'info',
+          overrideFilter: filter || null,
+          revertsAt: filter ? '2026-12-11T15:00:00Z' : null,
+        };
+        return state;
+      },
+      setExecutorConfig: async (set) => {
+        writes.push(set);
+        return { restartPending: true, refused: [] };
+      },
+    };
+    const admin = within(() =>
+      createExecutorAdmin({ reactivity, calls: createRuntimeCalls(reactivity), runtime: () => port, platform: {} }),
+    );
+    expect(admin.members.canSetExecutorLogFilter()).toBe(true);
+    await admin.members.loadExecutorLogFilter();
+    expect(admin.members.executorLogFilterStatus()).toContain('No temporary override');
+    await admin.members.setLogPreset('debug');
+    expect(requests).toEqual([{ filter: 'debug', ttlSeconds: 1800 }]);
+    expect(writes).toEqual([]);
+    expect(admin.members.executorRestartPending()).toBe(false);
+    expect(admin.members.executorLogFilterStatus()).toContain('2026-12-11T15:00:00Z');
+    await admin.members.revertExecutorLogFilter();
+    expect(requests[1]).toEqual({ filter: '', ttlSeconds: undefined });
+    expect(admin.members.executorLogFilterStatus()).toContain('No temporary override');
+  });
+
+  it('ignores a stale status read that finishes after explicit live-filter reversion', async () => {
+    let release!: (value: { startupFilter: string; overrideFilter: string | null; revertsAt: string | null }) => void;
+    const port: RuntimeAdminPort = {
+      executorLogFilter: () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
+      setExecutorLogFilter: async () => ({ startupFilter: 'info', overrideFilter: null, revertsAt: null }),
+    };
+    const admin = within(() =>
+      createExecutorAdmin({ reactivity, calls: createRuntimeCalls(reactivity), runtime: () => port, platform: {} }),
+    );
+    const reading = admin.members.loadExecutorLogFilter();
+    await admin.members.revertExecutorLogFilter();
+    release({ startupFilter: 'info', overrideFilter: 'debug', revertsAt: '2026-12-11T15:00:00Z' });
+    await reading;
+    expect(admin.members.executorLogFilterStatus()).toContain('No temporary override');
+  });
+
+  it('coalesces count changes and remounts while one transport read is pending', async () => {
+    const requests: number[] = [];
+    const finish: ((value: string[]) => void)[] = [];
+    const port: RuntimeAdminPort = {
+      executorLogTail: (lines) => {
+        requests.push(lines);
+        return new Promise((resolve) => finish.push(resolve));
+      },
+    };
+    const calls = createRuntimeCalls((reactivity = makePort()));
+    const admin = within(() => createExecutorAdmin({ reactivity, calls, runtime: () => port, platform: {} }));
+    admin.members.setExecutorLogVisible(true);
+    const draining = admin.members.loadExecutorLogTail(200);
+    void admin.members.loadExecutorLogTail(1000);
+    void admin.members.loadExecutorLogTail(2000);
+    expect(requests).toEqual([200]);
+    finish.shift()!(['old']);
+    await flush();
+    expect(requests).toEqual([200, 2000]);
+    admin.members.setExecutorLogVisible(false);
+    admin.members.setExecutorLogVisible(true);
+    void admin.members.loadExecutorLogTail(1000);
+    expect(requests).toEqual([200, 2000]);
+    finish.shift()!(['old mount']);
+    await flush();
+    expect(requests).toEqual([200, 2000, 1000]);
+    admin.members.setExecutorLogVisible(false);
+    finish.shift()!(['hidden']);
+    await draining;
+    expect(admin.members.executorLogTail()).not.toBe('hidden');
+    expect(requests).toEqual([200, 2000, 1000]);
+  });
+
+  it('isolates poll success and late rejection from foreground settings errors', async () => {
+    let reject!: (error: Error) => void;
+    const calls = createRuntimeCalls((reactivity = makePort()));
+    let slow = false;
+    const port: RuntimeAdminPort = {
+      executorLogTail: () =>
+        slow
+          ? new Promise((_resolve, fail) => {
+              reject = fail;
+            })
+          : Promise.resolve(['ok']),
+    };
+    const admin = within(() => createExecutorAdmin({ reactivity, calls, runtime: () => port, platform: {} }));
+    calls.setError('Preset refused');
+    admin.members.setExecutorLogVisible(true);
+    await admin.members.loadExecutorLogTail();
+    expect(calls.error()).toBe('Preset refused');
+    slow = true;
+    const pending = admin.members.loadExecutorLogTail();
+    admin.members.setExecutorLogVisible(false);
+    calls.setError('Export refused');
+    reject(new Error('old poll failed'));
+    await pending;
+    expect(calls.error()).toBe('Export refused');
+    expect(admin.members.executorLogError()).toBe('');
+    admin.members.setExecutorLogVisible(true);
+    const active = admin.members.loadExecutorLogTail();
+    reject(new Error('current poll failed'));
+    await active;
+    expect(admin.members.executorLogError()).toBe('current poll failed');
+    expect(calls.error()).toBe('Export refused');
   });
 
   it('access reads each list, and reads it again after a change to it', async () => {

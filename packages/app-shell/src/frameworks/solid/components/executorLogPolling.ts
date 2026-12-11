@@ -2,6 +2,7 @@
 export function pollExecutorLog(
   refresh: () => void | Promise<void>,
   visibility: Pick<Document, 'visibilityState' | 'addEventListener' | 'removeEventListener'>,
+  activity: (visible: boolean) => void = () => {},
 ) {
   let disposed = false;
   let busy = false;
@@ -12,7 +13,7 @@ export function pollExecutorLog(
     try {
       await refresh();
     } catch {
-      // The runtime call runner owns the visible error. A failed poll must not kill future polls.
+      // The diagnostic store owns its isolated error. A failed poll must not kill future polls.
     } finally {
       busy = false;
     }
@@ -20,6 +21,7 @@ export function pollExecutorLog(
   const changed = () => {
     if (timer !== undefined) clearInterval(timer);
     timer = undefined;
+    activity(!disposed && visibility.visibilityState === 'visible');
     if (!disposed && visibility.visibilityState === 'visible') {
       void tick();
       timer = setInterval(() => void tick(), 2000);
@@ -29,20 +31,26 @@ export function pollExecutorLog(
   changed();
   return () => {
     disposed = true;
+    activity(false);
     if (timer !== undefined) clearInterval(timer);
     visibility.removeEventListener('visibilitychange', changed);
   };
 }
 
-/** Filter complete records, retaining continuation lines belonging to a selected record. */
+/** Rust's file format: [UTC LEVEL target] message; continuation text cannot change severity. */
 export function filterExecutorLog(text: string, search: string, level: string): string {
+  const records: { level: string; lines: string[] }[] = [];
+  for (const line of text.split('\n')) {
+    const header = /^\[\d{4}-\d{2}-\d{2}T[^\s]+\s+(TRACE|DEBUG|INFO|WARN|ERROR)\s+[^\]]+\]/.exec(line);
+    if (header || !records.length) records.push({ level: header?.[1] ?? '', lines: [line] });
+    else records[records.length - 1].lines.push(line);
+  }
   const needle = search.toLowerCase();
-  return text
-    .split(/\n(?=.*\b(?:TRACE|DEBUG|INFO|WARN|ERROR)\b)/)
+  return records
     .filter(
       (record) =>
-        (!needle || record.toLowerCase().includes(needle)) &&
-        (!level || new RegExp(`\\b${level}\\b`, 'i').test(record)),
+        (!level || record.level === level) && (!needle || record.lines.join('\n').toLowerCase().includes(needle)),
     )
+    .map((record) => record.lines.join('\n'))
     .join('\n');
 }

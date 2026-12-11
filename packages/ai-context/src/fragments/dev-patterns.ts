@@ -134,11 +134,14 @@ belongs, so it is resolved rather than walked around again.
 Electron keeps two different logs: \`ad4m.log\` holds host/startup output and starts with a pointer
 to the Rust log; \`logs/executor-0.log\` holds the executor records. Runtime startup settings can
 show a bounded live tail, filter it locally and follow new lines until the reader scrolls up.
-The open panel polls every two seconds only in a visible window; closing it stops collection.
-Electron alone offers account-scoped Open log folder and native-dialog ZIP export through the
-host adapter, not arbitrary renderer paths. Log presets are saved for the next executor start.
-The debug preset covers known/configured targets: the current per-target log_config cannot
-express a global debug filter. See \`apps/we-electron/DEVELOPMENT.md\`, Executor log diagnostics,
+The open panel polls every two seconds only in a visible window; closing it cancels queued reads.
+Count changes and remounts share one store-owned transport read; diagnostic errors never clear
+foreground settings errors. Level filtering reads Rust record headers, not words in messages.
+Electron alone offers managed-launch-scoped Open log folder and native-dialog ZIP export through the
+host adapter, not arbitrary renderer paths. Default/network presets save log_config for the next
+executor start. Debug everything instead uses the operator runtime.setLogFilter live override
+for 1800 seconds, with UTC expiry/status and immediate explicit revert, without a restart or
+config write. An inherited RUST_LOG takes precedence over persistent startup presets. See \`apps/we-electron/DEVELOPMENT.md\`, Executor log diagnostics,
 for retention, sharing precautions and exact presets.
 
 `;

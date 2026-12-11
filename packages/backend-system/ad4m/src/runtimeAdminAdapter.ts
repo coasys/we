@@ -437,6 +437,12 @@ export function createAd4mRuntimeAdmin(backendClient: unknown, options: Ad4mRunt
       }
     },
 
+    async executorLogFilter() {
+      return client.runtime.logFilter();
+    },
+    async setExecutorLogFilter(filter, ttlSeconds) {
+      return client.runtime.setLogFilter(filter, ttlSeconds);
+    },
     async executorLogTail(lines) {
       return (await client.runtime.logTail(lines)).lines;
     },

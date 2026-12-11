@@ -50,9 +50,15 @@ describe('open log panel polling', () => {
     await vi.advanceTimersByTimeAsync(6000);
     expect(refresh).toHaveBeenCalledTimes(1);
   });
-  it('filters records by text and level, including continuations', () => {
-    expect(filterExecutorLog('INFO started\nWARN network\n details\nERROR stopped', 'network', 'WARN')).toBe(
-      'WARN network\n details',
-    );
+  it('filters actual Rust headers, not severity words in messages or continuations', () => {
+    const info = '[2026-12-11T13:00:00.123Z INFO rust_executor] message mentions ERROR';
+    const warn = '[2026-12-11T13:00:01.123Z WARN kitsune2] network\n continuation mentions ERROR';
+    const error = '[2026-12-11T13:00:02.123Z ERROR rust_executor] stopped';
+    const text = `tail begins mid-record WARN\n${info}\n${warn}\n${error}`;
+    expect(filterExecutorLog(text, '', 'ERROR')).toBe(error);
+    expect(filterExecutorLog(text, 'network', 'WARN')).toBe(warn);
+    expect(filterExecutorLog(text, 'ERROR', 'INFO')).toBe(info);
+    expect(filterExecutorLog(text, 'mid-record', '')).toBe('tail begins mid-record WARN');
+    expect(filterExecutorLog(text, 'mid-record', 'WARN')).toBe('');
   });
 });
