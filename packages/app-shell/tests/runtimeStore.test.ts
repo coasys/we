@@ -632,6 +632,28 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(file).toEqual({});
       expect(row('sfu_service_public_url')).toMatchObject({ value: '' });
       runtime.executorConfig = read;
+
+      // A write that ends after the settings moved to another backend, whose read fails, puts
+      // nothing of the first backend's into the rows.
+      let finish!: () => void;
+      runtime.setExecutorConfig = async (set, unset) => {
+        await new Promise<void>((resolve) => (finish = resolve));
+        return write(set, unset);
+      };
+      const other = {
+        ...runtime,
+        executorConfig: async () => {
+          throw new Error('read failed');
+        },
+      };
+      await store.setExecutorConfigValue('sfu_service_public_url', 'wss://a.example');
+      const pending = store.setExecutorConfigValue('sfu_service_listen', '0.0.0.0:12020');
+      await vi.waitFor(() => expect(finish).toBeDefined());
+      ports = { runtime: other };
+      finish();
+      await pending;
+      expect(row('sfu_service_listen')).toMatchObject({ value: '' });
+      ports = { runtime };
     });
 
     it('says which key the backend refused, and why', async () => {

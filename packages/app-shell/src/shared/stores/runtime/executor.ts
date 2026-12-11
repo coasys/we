@@ -207,16 +207,18 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
    * the error slot, in its own words, with the key it is about. True when every key was written.
    *
    * When the read back fails, the rows take what the backend said it wrote, so they never show a
-   * saved key as unsaved (and clearing it unsets it).
+   * saved key as unsaved (and clearing it unsets it). Only while that backend is still the one the
+   * rows show: a write that ends after the settings moved to another backend changes nothing there.
    */
   async function writeExecutorConfig(set: Record<string, unknown>, unset: string[] = []): Promise<boolean> {
-    const written = await run('writeExecutorSettings', () => runtime()?.setExecutorConfig?.(set, unset));
+    const target = runtime();
+    const written = await run('writeExecutorSettings', () => target?.setExecutorConfig?.(set, unset));
     if (!written.ok || !written.value) return false;
     const { refused } = written.value;
     const before = executorConfig();
     await loadExecutorConfig();
     const current = executorConfig();
-    if (current && current === before) {
+    if (current && current === before && runtime() === target) {
       const refusedKeys = new Set(refused.map(({ key }) => key));
       setExecutorConfig({
         ...current,
