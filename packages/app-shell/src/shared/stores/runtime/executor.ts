@@ -154,6 +154,29 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   /** Paired keys typed but not written: see {@link PAIRED_KEYS}. */
   const [heldValues, setHeldValues] = signal<Record<string, unknown>>({});
   const [pairSaving, setPairSaving] = signal(false);
+  /**
+   * The writes a backend acknowledged that no read has shown yet, in order. `read` is the count of
+   * reads begun when the write was acknowledged: every read begun after it covers it.
+   */
+  const [acknowledged, setAcknowledged] = signal<
+    { read: number; target: ReturnType<typeof runtime>; set: Record<string, unknown>; unset: string[] }[]
+  >([]);
+  /**
+   * The config as the file holds it: the last read, with every write of this backend acknowledged
+   * since then on top, in order. The rows and their edits go by this, so a saved key never shows
+   * as unsaved while its read back is overtaken or fails (and clearing it unsets it).
+   */
+  const shownConfig = memo(() => {
+    const config = executorConfig();
+    const writes = acknowledged().filter((write) => write.target === runtime());
+    if (!config || !writes.length) return config;
+    const values = new Map(config.entries.map(({ key, value }) => [key, value]));
+    for (const { set, unset } of writes) {
+      for (const key of unset) values.set(key, null);
+      for (const [key, value] of Object.entries(set)) values.set(key, value);
+    }
+    return { ...config, entries: config.entries.map((entry) => ({ ...entry, value: values.get(entry.key) })) };
+  });
 
   const executorHost = () => platform.executor;
   /**
@@ -164,7 +187,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   const onServer = memo(() => runtime()?.onThisMachine === false);
   /** The server said it restarts only from its own machine, so Restart is no longer offered. */
   const [restartRefused, setRestartRefused] = signal(false);
-  const configRows = memo(() => executorConfigRows(executorConfig(), !onServer(), heldValues(), pairSaving()));
+  const configRows = memo(() => executorConfigRows(shownConfig(), !onServer(), heldValues(), pairSaving()));
   const canConfigureExecutor = memo(() => (onServer() ? !!runtime()?.executorConfig : !!executorHost()));
   /**
    * Whether the backend keeps its settings in its own config file, written through the port. Where
@@ -190,53 +213,20 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   let configLoad = 0;
 
   /**
-   * The writes a backend acknowledged that no read has shown yet, in order. `read` is the count of
-   * reads begun when the write was acknowledged: every read begun after it covers it.
-   */
-  let acknowledged: {
-    read: number;
-    target: ReturnType<typeof runtime>;
-    set: Record<string, unknown>;
-    unset: string[];
-    restartPending: boolean;
-  }[] = [];
-
-  /**
    * Read the config file, and MCP and log levels out of it. The result of a read that a newer read
    * overtook, or that ends after the settings moved to another backend, is dropped. A failure of
    * such a read still reaches `run`'s error, as every call does.
-   *
-   * When the newest read fails, the rows take every write the backend acknowledged since the last
-   * read that succeeded, in order, so they never show a saved key as unsaved (and clearing it unsets
-   * it), and the restart notice follows the last of them.
    */
   async function loadExecutorConfig(): Promise<void> {
     const load = ++configLoad;
     const target = runtime();
     const loaded = await run('loadExecutorConfig', () => target?.executorConfig?.());
     if (load !== configLoad || runtime() !== target) return;
-    acknowledged = acknowledged.filter((write) => write.target === target);
-    if (!loaded.ok || !loaded.value) {
-      const current = executorConfig();
-      if (!current || !acknowledged.length) return;
-      const values = new Map(current.entries.map(({ key, value }) => [key, value]));
-      for (const { set, unset } of acknowledged) {
-        for (const key of unset) values.set(key, null);
-        for (const [key, value] of Object.entries(set)) values.set(key, value);
-      }
-      const { restartPending } = acknowledged[acknowledged.length - 1];
-      setExecutorRestartPending(restartPending);
-      setExecutorConfig({
-        ...current,
-        restartPending,
-        entries: current.entries.map((entry) => ({ ...entry, value: values.get(entry.key) })),
-      });
-      return;
-    }
-    acknowledged = acknowledged.filter((write) => write.read >= load);
+    if (!loaded.ok || !loaded.value) return;
     const config = loaded.value;
     const value = (key: string) => config.entries.find((entry) => entry.key === key)?.value;
     batch(() => {
+      setAcknowledged(acknowledged().filter((write) => write.target === target && write.read >= load));
       setExecutorConfig(config);
       setMcpEnabledSignal(value('mcp_enabled') === true);
       setMcpPortSignal(typeof value('mcp_port') === 'number' ? (value('mcp_port') as number) : 3001);
@@ -250,8 +240,9 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
    * Write keys to the config file, then read it back. A key the backend will not write is said in
    * the error slot, in its own words, with the key it is about. True when every key was written.
    *
-   * A write that ends after the settings moved to another backend changes nothing there, and says
-   * nothing there.
+   * The rows show the write as soon as the backend acknowledges it (see `shownConfig`), and the
+   * restart notice follows it. A write that ends after the settings moved to another backend changes
+   * nothing there, and says nothing there.
    */
   async function writeExecutorConfig(set: Record<string, unknown>, unset: string[] = []): Promise<boolean> {
     const target = runtime();
@@ -261,12 +252,17 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     // The settings moved to another backend meanwhile: nothing of this write belongs on screen.
     if (runtime() !== target) return !refused.length;
     const refusedKeys = new Set(refused.map(({ key }) => key));
-    acknowledged.push({
-      read: configLoad,
-      target,
-      set: Object.fromEntries(Object.entries(set).filter(([key]) => !refusedKeys.has(key))),
-      unset: unset.filter((key) => !refusedKeys.has(key)),
-      restartPending,
+    batch(() => {
+      setAcknowledged([
+        ...acknowledged(),
+        {
+          read: configLoad,
+          target,
+          set: Object.fromEntries(Object.entries(set).filter(([key]) => !refusedKeys.has(key))),
+          unset: unset.filter((key) => !refusedKeys.has(key)),
+        },
+      ]);
+      setExecutorRestartPending(restartPending);
     });
     await loadExecutorConfig();
     if (runtime() !== target) return !refused.length;
@@ -291,7 +287,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     if (!row?.editable) return;
     const raw: unknown = value && typeof value === 'object' && 'detail' in value ? value.detail : value;
     const partner = PAIRED_KEYS[key];
-    const other = executorConfig()?.entries.find((entry) => entry.key === partner);
+    const other = shownConfig()?.entries.find((entry) => entry.key === partner);
     const { [key]: held, ...rest } = heldValues();
     // Empty, or a true/false key back on Default: the file leaves it to the executor.
     if (raw === '' || raw == null || raw === 'default') {

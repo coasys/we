@@ -760,17 +760,27 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await vi.waitFor(() => expect(answers).toHaveLength(2));
       answers[0]();
       await pairSaved;
+      // The pair's read is dropped and the newer one has not ended: the rows show the saved pair.
+      expect(row('sfu_service_public_url')).toMatchObject({ value: 'wss://sfu.example', editable: true });
+      expect(row('sfu_service_listen')).toMatchObject({ value: '0.0.0.0:12010', editable: true });
+      expect(row('mcp_port')).toMatchObject({ value: '3002' });
+      // An edit in this window changes one key of a saved pair, alone: nothing is held.
+      const listenSaved = store.setExecutorConfigValue('sfu_service_listen', '0.0.0.0:12011');
+      await vi.waitFor(() => expect(answers).toHaveLength(3));
+      expect(file.sfu_service_listen).toBe('0.0.0.0:12011');
       answers[1]();
       await portSaved;
+      answers[2]();
+      await listenSaved;
       failing = false;
 
       expect(file).toEqual({
         sfu_service_public_url: 'wss://sfu.example',
-        sfu_service_listen: '0.0.0.0:12010',
+        sfu_service_listen: '0.0.0.0:12011',
         mcp_port: 3002,
       });
       expect(row('sfu_service_public_url')).toMatchObject({ value: 'wss://sfu.example' });
-      expect(row('sfu_service_listen')).toMatchObject({ value: '0.0.0.0:12010' });
+      expect(row('sfu_service_listen')).toMatchObject({ value: '0.0.0.0:12011' });
       expect(row('mcp_port')).toMatchObject({ value: '3002' });
       // The pair is saved, so clearing one unsets both in the file.
       await store.setExecutorConfigValue('sfu_service_listen', '');
