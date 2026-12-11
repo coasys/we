@@ -229,6 +229,10 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     const value = (key: string) => config.entries.find((entry) => entry.key === key)?.value;
     batch(() => {
       setAcknowledged(acknowledged().filter((write) => write.target === target && write.read >= load));
+      // A held value waits for its partner; once the file holds the partner, it waits for nothing.
+      setHeldValues(
+        Object.fromEntries(Object.entries(heldValues()).filter(([key]) => value(PAIRED_KEYS[key]) == null)),
+      );
       setExecutorConfig(config);
       setMcpEnabledSignal(value('mcp_enabled') === true);
       setMcpPortSignal(typeof value('mcp_port') === 'number' ? (value('mcp_port') as number) : 3001);
@@ -320,6 +324,8 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
       setHeldValues(left);
       return;
     }
+    // Written alone, the key is no draft any more.
+    if (held !== undefined) setHeldValues(rest);
     if (partner) await writePair({ [key]: coerced });
     else await writeExecutorConfig({ [key]: coerced });
   }
