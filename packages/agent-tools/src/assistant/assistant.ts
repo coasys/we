@@ -74,8 +74,8 @@ export interface AssistantPermissions {
 }
 
 export interface AssistantToolsetOptions {
-  /** The space's records, through the app's own write path. */
-  data: DataToolsetOptions;
+  /** The space's records, through the app's own write path. Absent: the person is in no space. */
+  data?: DataToolsetOptions;
   /** Reading and writing Template and Theme records, for the record toolsets. */
   records?: RecordHost;
   /** The space's own template, which a layout card changes. Absent: no layout cards. */
@@ -130,14 +130,16 @@ function withoutBuildingQuestions(toolset: SessionToolset): SessionToolset {
 /** The tools the assistant is given, leaving out what the person may not change. */
 export function assistantToolsets(options: AssistantToolsetOptions): SessionToolset[] {
   const { may } = options;
-  const data = createDataToolset({ ...options.data, ...(may.models ? {} : { defineModel: undefined }) });
-  const toolsets: SessionToolset[] = [data];
+  const toolsets: SessionToolset[] = [];
+  if (options.data)
+    toolsets.push(createDataToolset({ ...options.data, ...(may.models ? {} : { defineModel: undefined }) }));
   // The space's own kinds, as they are at each call: one defined earlier in the reply is a kind a
   // template may query by the next.
-  const { models } = options.data;
+  const models = options.data?.models;
   const ownModels = () => (typeof models === 'function' ? models() : (models ?? []));
   let layout: ChoiceLayoutHost | undefined;
-  if (options.records) {
+  // A Template or Theme record is the space's: with no space there is none to read or change.
+  if (options.records && options.data) {
     const bound = { author: options.author, models: ownModels };
     const documented: RecordToolset[] = [];
     if (may.template) {
@@ -167,7 +169,7 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
       }),
     );
   if (options.undo) toolsets.push(createUndoToolset(options.undo));
-  if (options.library && options.records) {
+  if (options.library && options.records && options.data) {
     const { records, templateRecordId } = options;
     toolsets.push(
       createLibraryToolset({
@@ -213,8 +215,21 @@ function layoutCards(
   };
 }
 
-/** What the assistant is told about itself, the space, and how to work. */
-export function assistantSystemPrompt(space: AssistantSpace): string {
+/** Whose conversation it is, which the instructions say: the space's, or the person's own. */
+export interface AssistantWhere {
+  /**
+   * The person's own conversation, kept with them rather than in a space: it goes with them from space
+   * to space, and acts on whichever they are in when they ask.
+   */
+  personal?: boolean;
+}
+
+/**
+ * What the assistant is told about itself, the space, and how to work. No space: the person is in
+ * none, which only their own conversation can be.
+ */
+export function assistantSystemPrompt(space: AssistantSpace | undefined, where: AssistantWhere = {}): string {
+  if (!space) return outsideSpacePrompt();
   const cannot = [
     // Only a refusal by the rules: a space with no template of its own to change says so below.
     !space.may.template && space.templateRecordId && 'change its layout or views',
@@ -225,9 +240,13 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
   ].filter(Boolean);
 
   return [
-    `You are the assistant of "${space.name}", a space in WE: an app people shape by saying what they want. ` +
-      'You build the space while they talk to you, and answer questions about it. People here are often not ' +
-      'technical: use plain words, never code, ids or tool names, and keep replies short.',
+    (where.personal
+      ? `You are the person's own assistant in WE: an app people shape by saying what they want. This conversation ` +
+        `is theirs, not a space's: it goes with them from space to space. They are in "${space.name}" now, a space ` +
+        'you build while they talk to you and answer questions about. '
+      : `You are the assistant of "${space.name}", a space in WE: an app people shape by saying what they want. ` +
+        'You build the space while they talk to you, and answer questions about it. ') +
+      'People here are often not technical: use plain words, never code, ids or tool names, and keep replies short.',
 
     '## How to work',
     [
@@ -297,9 +316,30 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
   ].join('\n\n');
 }
 
+/** What the person can be helped with outside any space: getting to one, and their own things. */
+function outsideSpacePrompt(): string {
+  return [
+    "You are the person's own assistant in WE: an app people shape by saying what they want, made of spaces " +
+      'they build and share. This conversation is theirs: it goes with them from space to space. They are not in ' +
+      'a space right now. People here are often not technical: use plain words, never code, ids or tool names, ' +
+      'and keep replies short.',
+    '## What you can do from here',
+    [
+      '- Take them to one of their spaces (`ui_invoke` with `go_to_space`), start a new one or join one, or open ' +
+        'their settings, their library or the marketplace.',
+      '- A space is changed from inside it. When they ask for a change to a space, take them there, then say ' +
+        'they can ask again here once it is open: this conversation goes with them.',
+      '- When somebody asks where something is, light it up with `point_at` rather than describing the screen.',
+    ].join('\n'),
+  ].join('\n\n');
+}
+
 export interface AssistantRunOptions extends AssistantToolsetOptions {
   converse: (request: ConversationRequest) => Promise<ConversationReply>;
-  space: AssistantSpace;
+  /** The space the person is in, which the reply acts on. Absent: they are in none. */
+  space?: AssistantSpace;
+  /** Whose conversation it is. */
+  where?: AssistantWhere;
   /** The conversation so far, the newest request last. */
   turns: ConversationTurn[];
   confirm?: AgentConversationOptions['confirm'];
@@ -314,9 +354,9 @@ export interface AssistantRunOptions extends AssistantToolsetOptions {
 export function runAssistant(options: AssistantRunOptions): Promise<AgentConversationResult> {
   return runAgentConversation({
     converse: options.converse,
-    system: assistantSystemPrompt(options.space),
+    system: assistantSystemPrompt(options.space, options.where),
     turns: options.turns,
-    toolsets: assistantToolsets({ ...options, templateRecordId: options.space.templateRecordId }),
+    toolsets: assistantToolsets({ ...options, templateRecordId: options.space?.templateRecordId }),
     mayWrite: true,
     confirm: options.confirm,
     signal: options.signal,
