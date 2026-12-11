@@ -582,7 +582,7 @@ runtimeStore (WE-host-only):
   - canManageExecutorLogs: boolean — this session uses a managed local Electron launch and the host confirms account-log capability; false for external/remote executors or an older host
   - canSetExecutorLogFilter: boolean — this operator runtime offers a live temporary log override and status; independent of desktop host support
   - executorLogFilterStatus: string — last reported startup/live override and UTC expiry. Refreshed on settings load, log polls, explicit refresh and override/revert; not a countdown
-  - executorLogFilterError: string — isolated backend-owned filter-status/write failure, displayed beside filter controls even while the log viewer is closed; missing-method errors explain older executor support
+  - executorLogFilterError: string — isolated backend-owned filter-status/write failure, displayed beside filter controls even while the log viewer is closed. Mutation errors persist through background status success until a new Debug/Revert intent or successful mutation; reads clear only read errors. Missing-method errors explain older executor support
 - Actions:
   - loadLanguages(): fetches the installed languages
   - installLanguage(address: string): installs a language by content address, then reloads the list

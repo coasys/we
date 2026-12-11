@@ -434,7 +434,9 @@ are serialized in intent order per backend, so a quick Revert cannot be overtake
 The status reports the startup filter, override and UTC reversion deadline from `runtime.logFilter`.
 Status reads are single-flight per backend and never hold up startup-settings discovery or tail
 refreshes. Errors are isolated and shown beside these controls even while the viewer is closed;
-a missing-method error explains that the executor does not support live filter RPCs. It refreshes
+a missing-method error explains that the executor does not support live filter RPCs. Failed Debug/Revert
+actions remain visible through successful background status reads until a new Debug/Revert intent
+or a successful mutation; status success clears only a read failure. It refreshes
 on settings load, every successful visible log poll, after override/revert and on
 **Refresh filter status**; a closed viewer does not poll. It is the last reported status, not a
 countdown. Saved startup presets and the running startup filter can differ until the next restart.

@@ -137,12 +137,17 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   const [executorLogTail, setExecutorLogTail] = signal('');
   const [executorLogError, setExecutorLogError] = signal('');
   const [logFilter, setLogFilter] = signal<ExecutorLogFilter | null>(null);
-  const [filterFailure, setFilterFailure] = signal<{ source: RuntimeAdminPort; message: string } | null>(null);
+  type FilterFailure = { source: RuntimeAdminPort; message: string } | null;
+  const [filterReadFailure, setFilterReadFailure] = signal<FilterFailure>(null);
+  const [filterWriteFailure, setFilterWriteFailure] = signal<FilterFailure>(null);
   const executorLogFilterError = memo(() => {
-    const failure = filterFailure();
-    return failure && failure.source === runtime() ? failure.message : '';
+    const write = filterWriteFailure();
+    if (write && write.source === runtime() && write.message) return write.message;
+    const read = filterReadFailure();
+    return read && read.source === runtime() ? read.message : '';
   });
-  const setFilterError = (source: RuntimeAdminPort, message: string) => setFilterFailure({ source, message });
+  const setFilterReadError = (source: RuntimeAdminPort, message: string) => setFilterReadFailure({ source, message });
+  const setFilterWriteError = (source: RuntimeAdminPort, message: string) => setFilterWriteFailure({ source, message });
   const executorConfigFile = memo(() => executorConfig()?.file ?? '');
 
   const executorHost = () => platform.executor;
@@ -246,11 +251,11 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
         if (source !== runtime() || request !== filterRequest) return;
         filterSource = source;
         setLogFilter(status);
-        setFilterError(source, '');
+        setFilterReadError(source, '');
       } catch (error) {
         if (source !== runtime() || request !== filterRequest) return;
         const message = error instanceof Error ? error.message : String(error);
-        setFilterError(
+        setFilterReadError(
           source,
           /method.*(?:not found|unavailable)|unsupported|not implemented|-32601/i.test(message)
             ? `This executor does not support live log-filter RPCs: ${message}`
@@ -267,7 +272,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     const source = runtime();
     if (!source?.setExecutorLogFilter) return Promise.resolve();
     filterRequest++;
-    filterReads.delete(source);
+    setFilterWriteError(source, '');
     filterWrites.set(source, (filterWrites.get(source) ?? 0) + 1);
     // Serialize the actual RPC mutations in intent order per backend, not merely their responses.
     // A queued Revert still belongs to that backend if the renderer changes backend meanwhile.
@@ -277,9 +282,10 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
         if (source !== runtime()) return;
         filterSource = source;
         setLogFilter(status);
-        setFilterError(source, '');
+        setFilterReadError(source, '');
+        setFilterWriteError(source, '');
       } catch (error) {
-        if (source === runtime()) setFilterError(source, error instanceof Error ? error.message : String(error));
+        if (source === runtime()) setFilterWriteError(source, error instanceof Error ? error.message : String(error));
       } finally {
         filterWrites.set(source, (filterWrites.get(source) ?? 1) - 1);
       }

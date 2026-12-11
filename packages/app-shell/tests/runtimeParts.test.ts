@@ -301,10 +301,17 @@ describe.each(reactivityPorts)('the runtime store parts under %s', (_name, makeP
     expect(calls.error()).toBe('Keep this settings error');
   });
 
-  it('retains the acknowledged debug state if a queued Revert fails', async () => {
+  it('keeps failed Revert visible through successful deferred status refresh until a new intent', async () => {
+    let refuseRevert = true;
+    let release!: (value: { startupFilter: string; overrideFilter: string; revertsAt: string }) => void;
     const port: RuntimeAdminPort = {
+      executorLogFilter: () =>
+        new Promise((resolve) => {
+          release = resolve;
+        }),
       setExecutorLogFilter: async (filter) => {
-        if (!filter) throw new Error('Revert refused');
+        if (!filter && refuseRevert) throw new Error('Revert refused');
+        if (!filter) return { startupFilter: 'info', overrideFilter: null, revertsAt: null };
         return { startupFilter: 'info', overrideFilter: 'debug', revertsAt: '2026-12-11T15:00:00Z' };
       },
     };
@@ -316,6 +323,19 @@ describe.each(reactivityPorts)('the runtime store parts under %s', (_name, makeP
     await Promise.all([debug, reverting]);
     expect(admin.members.executorLogFilterStatus()).toContain('Reported live filter: debug');
     expect(admin.members.executorLogFilterError()).toBe('Revert refused');
+    const reading = admin.members.loadExecutorLogFilter();
+    await flush();
+    release({ startupFilter: 'info', overrideFilter: 'debug', revertsAt: '2026-12-11T15:00:00Z' });
+    await reading;
+    expect(admin.members.executorLogFilterStatus()).toContain('Reported live filter: debug');
+    expect(admin.members.executorLogFilterError()).toBe('Revert refused');
+    const retry = admin.members.setLogPreset('debug');
+    expect(admin.members.executorLogFilterError()).toBe('');
+    await retry;
+    refuseRevert = false;
+    await admin.members.revertExecutorLogFilter();
+    expect(admin.members.executorLogFilterStatus()).toContain('No temporary override');
+    expect(admin.members.executorLogFilterError()).toBe('');
   });
 
   it('access reads each list, and reads it again after a change to it', async () => {

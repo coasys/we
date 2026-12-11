@@ -1275,7 +1275,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       canSetExecutorLogFilter:
         'boolean — this operator runtime offers a live temporary log override and status; independent of desktop host support',
       executorLogFilterError:
-        'string — isolated backend-owned filter-status/write failure, displayed beside filter controls even while the log viewer is closed; missing-method errors explain older executor support',
+        'string — isolated backend-owned filter-status/write failure, displayed beside filter controls even while the log viewer is closed. Mutation errors persist through background status success until a new Debug/Revert intent or successful mutation; reads clear only read errors. Missing-method errors explain older executor support',
       executorLogFilterStatus:
         'string — last reported startup/live override and UTC expiry. Refreshed on settings load, log polls, explicit refresh and override/revert; not a countdown',
       canManageExecutorLogs:
