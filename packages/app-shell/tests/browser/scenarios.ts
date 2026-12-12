@@ -3233,8 +3233,8 @@ const devicesEndedHolders = (): Scenario => {
       deviceStore: {
         devices: [
           row('d1', 'active', 'Has master key'),
-          row('d2', 'unlinked', "May still have your master key. Replace it if you don't have this device any more."),
-          row('d3', 'revoked', 'May still have your master key. Replace it to lock this device out.'),
+          row('d2', 'unlinked', "May still have your master key. Rotate it if you don't have this device any more."),
+          row('d3', 'revoked', 'May still have your master key. Rotate it to lock this device out.'),
         ],
         devicesLoaded: true,
         canManage: true,

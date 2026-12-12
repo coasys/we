@@ -13,10 +13,10 @@ phone was given (`we-phone/key-host`) and AD4M Connect. With no network it shows
 rather than a connect screen that cannot answer. WE's app mounts in the same page once a connection
 is chosen.
 
-The phone can make an identity of its own, restore one from its 12 words and replace its master key
-with them, with no computer and no executor (below, "Make, restore and replace"). The first run's
-three doors open them (`apps/we-web/src/platform/phoneBaseHost.ts`), and Settings opens replacing the
-master key ("Replace master key").
+The phone can make an identity of its own, restore one from its 12 words and rotate its master key
+with them, with no computer and no executor (below, "Make, restore and rotate"). The first run's
+three doors open them (`apps/we-web/src/platform/phoneBaseHost.ts`), and Settings opens rotating the
+master key ("Rotate master key").
 
 ## The app's id and name
 
@@ -124,7 +124,7 @@ run, against a throwaway store and executor.
 ## The identity on the phone
 
 The phone runs its identity itself, through the identity store, with no computer in the loop: it
-makes, restores or joins an identity, keeps the master key, replaces it with the words, adds
+makes, restores or joins an identity, keeps the master key, rotates it with the words, adds
 devices and answers their requests.
 
 Why through the store and not through the executor the phone signs in to: that executor has its own
@@ -236,7 +236,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   cannot be read, or is gone while `custody-metadata.json` survives, is an error rather than
   "none".
 
-- **Make, restore and replace.** ad4m's `ad4m-phone-custody/src/steps.rs` runs the three 12-word flows
+- **Make, restore and rotate.** ad4m's `ad4m-phone-custody/src/steps.rs` runs the three 12-word flows
   over the store with no executor. The steps are `ad4m-identity-steps`, the crate the desktop's
   custody service runs too, so both decide and say the same things. Each flow is a step machine on
   a thread of its own. The page drives it through the plugin (`startMake`, `startRestore`,
@@ -267,7 +267,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   the last check of what the phone has joined under it, and lets it go while a screen waits. From
   that check in a restore until its flow ends, the phone starts no make, restore, link or pending
   publish ("A restore on this phone isn't finished. Finish or cancel it first.").
-  - **Replace:** the 12 words are typed and the next master key is kept here. The other devices
+  - **Rotate:** the 12 words are typed and the next master key is kept here. The other devices
     that keep the master key are sent it.
 
   The master key is kept under the same rule as a taken one. A weak keystore gets the same
@@ -295,7 +295,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   | ------- | ---------------------------------------------------------------------------------------------------------------- |
   | Make    | `show-words` → `confirm-words` (again, with the error, while wrong) → `name-device` → `identity-ready`           |
   | Restore | `enter-words` (again, naming the wrong word's place) → `restore-devices` (tick devices to lock out) → `restored` |
-  | Replace | `enter-words` → `master-replaced`                                                                                |
+  | Rotate  | `enter-words` → `master-rotated`                                                                                 |
 
   A make while an identity is pending is `make-stopped` → `identity-ready`.
 
@@ -319,8 +319,8 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   When it gets a brake, the proof goes into ad4m's `ViaStore` and the executor together.
 
 - **What it cannot.** A revoke that rotates in the same step (revoking a device that keeps the
-  master key, and replacing the master key with it): the phone revokes the device and the person
-  then chooses "Replace master key". A revoke request that asks for a rotation is answered on
+  master key, and rotating the master key with it): the phone revokes the device and the person
+  then chooses "Rotate master key". A revoke request that asks for a rotation is answered on
   a computer. Removing the master key from the phone and adding a bot are a computer's too.
 
 - **Who may call the plugin.** WE runs installed modules and cartridges in the same origin as its
@@ -363,7 +363,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   person confirmed or unlocked it; nothing a different page asked for is ever started.
   What a script cannot fake is the rule:
   - Everything that links a device, sends the master key, renames, revokes, answers a request,
-    joins, takes or asks for the master key, makes or restores an identity, replaces the master key
+    joins, takes or asks for the master key, makes or restores an identity, rotates the master key
     (or touches the 12 words in any way), finishes a pending publish, or opens the camera is accepted **only from the
     identity page** (`/mobile/identity.html`, `IDENTITY_PAGE` in `phoneCustody.ts`); any other page
     is refused with `NotAllowed`. That page runs no template, module or store code.
@@ -570,7 +570,7 @@ WebView version, not an Android version. `minSdk` stays 30.
 
 - A revoke that rotates in one step, on the phone. It runs on a computer; the phone does the
   two one after the other.
-- Retrying the pushes of a replaced master key to the other holders (`retryMasterPushes`) from
+- Retrying the pushes of a rotated master key to the other holders (`retryMasterPushes`) from
   the page: the plugin method and its TS binding exist, and no screen calls it yet. A listed push
   also goes again after a later take, answer or revoke.
 - Pause, and choosing the host from a list.
@@ -593,7 +593,7 @@ WebView version, not an Android version. `minSdk` stays 30.
 | `…/devicekey/CallerPage.kt`, `MatchCode.kt`, `ActionPrompt.kt`, `PromptText.kt` | Which page may call, the native match-code compare, and the prompts that name each action                                 |
 | `…/devicekey/StoreHttp.kt`                                                      | The identity store's HTTP, to the client's `HttpClient` contract                                                          |
 | `…/devicekey/ScanActivity.kt`                                                   | The camera: CameraX and ML Kit's bundled barcode scanner                                                                  |
-| `…/devicekey/IdentityStepsJson.kt`                                              | The make, restore and replace flows' screens and inputs, as the page's JSON                                               |
+| `…/devicekey/IdentityStepsJson.kt`                                              | The make, restore and rotate flows' screens and inputs, as the page's JSON                                                |
 | `src/identity/`                                                                 | The phone's identity page: the shared identity window over the plugin                                                     |
 | `tests/identityTransport.test.ts`                                               | The identity page's transport over a fake plugin                                                                          |
 | `android/app/src/test/…/DeviceKeysJvmTest.kt`                                   | The plugin's Kotlin over the real Rust library, on the JVM                                                                |
@@ -604,7 +604,7 @@ WebView version, not an Android version. `minSdk` stays 30.
 | `android/app/src/androidTest/…/KeystoreSealerTest.kt`                           | The Keystore half, on a device or emulator                                                                                |
 | `rust/`                                                                         | The cdylib wrapper over ad4m's `ad4m-phone-custody` (keys, claim and session statements, in Rust)                         |
 | ad4m `ad4m-phone-custody/src/{ports,identity,vault,holder,checkpoint}.rs`       | The store over the phone's ports, the identity flows, the master key's vault, adding a device, checkpoints                |
-| ad4m `ad4m-phone-custody/src/steps.rs`                                          | Make, restore and replace with the words                                                                                  |
-| ad4m `ad4m-identity-steps/`                                                     | The steps of make, restore and replace, and the publish driver, shared with the desktop's `ad4m-custody`                  |
+| ad4m `ad4m-phone-custody/src/steps.rs`                                          | Make, restore and rotate with the words                                                                                   |
+| ad4m `ad4m-identity-steps/`                                                     | The steps of make, restore and rotate, and the publish driver, shared with the desktop's `ad4m-custody`                   |
 | `../we-web/src/platform/deviceKey*.ts`, `keySession.ts`, `keyHost.ts`           | The plugin's TS surface, key login and renewal, the key host                                                              |
 | `../we-web/src/platform/phoneCustody.ts`                                        | Settings' custody host on the phone: the plugin's reads, changes sent to the identity page                                |

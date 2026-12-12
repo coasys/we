@@ -876,13 +876,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           expect(b.calls.filter((call) => call === 'unlinkSelf')).toHaveLength(1);
         });
 
-        it('opens no identity step (replace the master key, restore, remove it) until it settles', async () => {
+        it('opens no identity step (rotate the master key, restore, remove it) until it settles', async () => {
           const { devices: deviceStore, release } = inFlight();
           await flush();
           await flush();
           await deviceStore.unlink('d1');
           const first = deviceStore.unlinkThisComputer();
-          expect(await deviceStore.replaceMaster()).toBe('cancelled');
+          expect(await deviceStore.rotateMaster()).toBe('cancelled');
           expect(await deviceStore.restore()).toBe('cancelled');
           expect(await deviceStore.removeMaster()).toBe('cancelled');
           release();
@@ -1139,10 +1139,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       const d2 = deviceStore.devices().find((d) => d.keyId === 'd2')!;
       expect(d2.label).toBe('Unnamed device');
-      expect(d2.master).toBe('May still have your master key. Replace it to lock this device out.');
-      expect(d2.replaceMaster).toBe(true);
+      expect(d2.master).toBe('May still have your master key. Rotate it to lock this device out.');
+      expect(d2.rotateMaster).toBe(true);
       // The words sign a rotation, and the new key is kept here: nothing sent to this computer is needed.
-      expect(deviceStore.canReplaceMaster()).toBe(true);
+      expect(deviceStore.canRotateMaster()).toBe(true);
       expect(deviceStore.canAskMaster()).toBe(false);
     });
 
@@ -1194,8 +1194,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       expect(deviceStore.canRestore()).toBe(true);
       expect(deviceStore.canShowCode()).toBe(true);
-      // Nothing to replace or remove before there is an identity here.
-      expect(deviceStore.canReplaceMaster()).toBe(false);
+      // Nothing to rotate or remove before there is an identity here.
+      expect(deviceStore.canRotateMaster()).toBe(false);
       expect(deviceStore.canRemoveMaster()).toBe(false);
       expect(await deviceStore.restore()).toBe('done');
       await flush();
@@ -1242,10 +1242,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       await flush();
       expect(deviceStore.canRestore()).toBe(false);
-      expect(deviceStore.canReplaceMaster()).toBe(false);
+      expect(deviceStore.canRotateMaster()).toBe(false);
     });
 
-    it('replaces the master key on a device that does not keep it, and the revoked holder stops warning', async () => {
+    it('rotates the master key on a device that does not keep it, and the revoked holder stops warning', async () => {
       const revokedD2 = devices.map((d) => (d.keyId === 'd2' ? { ...d, revokedSeq: 2 } : d));
       const revoke = { seq: 2, op: 'revoke', hash: 'QmHash2', added: [], unlinked: [], revoked: ['d2'] };
       const b = backend({ did: DID, events: [incept, add, revoke], devices: revokedD2 });
@@ -1256,7 +1256,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           custody: async () => state,
           async change(change) {
             changes.push(change);
-            if (change.kind === 'replace-master') {
+            if (change.kind === 'rotate-master') {
               b.state.events = [
                 ...b.state.events,
                 { seq: 3, op: 'rotate', hash: 'QmHash3', added: [], unlinked: [], revoked: [] },
@@ -1278,22 +1278,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       await flush();
       const d2 = () => deviceStore.devices().find((d) => d.keyId === 'd2')!;
-      expect(d2().master).toContain('Replace it to lock this device out');
-      expect(d2().replaceMaster).toBe(true);
+      expect(d2().master).toContain('Rotate it to lock this device out');
+      expect(d2().rotateMaster).toBe(true);
       // Not keeping the master key is the point: the lost device kept it.
       expect(deviceStore.canManage()).toBe(false);
-      expect(deviceStore.canReplaceMaster()).toBe(true);
+      expect(deviceStore.canRotateMaster()).toBe(true);
       expect(deviceStore.canRemoveMaster()).toBe(false);
 
-      expect(await deviceStore.replaceMaster()).toBe('done');
+      expect(await deviceStore.rotateMaster()).toBe('done');
       await flush();
       await flush();
-      expect(d2()).toMatchObject({ master: '', replaceMaster: false });
+      expect(d2()).toMatchObject({ master: '', rotateMaster: false });
       // The revoked laptop keeps no copy the identity can use, so the new key here is the only one.
       expect(deviceStore.canRemoveMaster()).toBe(false);
       expect(await deviceStore.removeMaster()).toBe('done');
       await flush();
-      expect(changes).toEqual([{ kind: 'replace-master' }, { kind: 'remove-master' }]);
+      expect(changes).toEqual([{ kind: 'rotate-master' }, { kind: 'remove-master' }]);
     });
 
     it('adds a bot in the identity window, and lists its key marked as a bot', async () => {
