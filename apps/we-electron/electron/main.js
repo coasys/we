@@ -195,9 +195,9 @@ function seedExecutorPath() {
 }
 
 /*
-  A seed that names its own product (`desktop.productName`) runs under that name, so its config
-  directory — and the account registry in it — is its own rather than WE's. A packaged build already
-  has the name from electron-builder; this is for a development run. Before `userData` is first read.
+  A development run takes the product name of its seed and network (`seed-runtime.json`; a staging
+  build's name ends in " Staging"), so its config directory, and the account registry in it, is that
+  app's own. A packaged build already has the name from electron-builder. Before `userData` is first read.
 */
 const seedProductName = (() => {
   try {

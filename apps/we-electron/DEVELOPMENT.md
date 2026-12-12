@@ -190,8 +190,11 @@ ad4m-custody --locked`) and cached by commit in `~/.cache/we/ad4m-custody/<commi
   one.
 
 The network names the identity store, not WE: the executor's bootstrap seed carries it, and the
-mainnet seed's store serves the app with no configuration. To use another store, set it in the
-environment, which this app passes on to the executor it starts:
+seed's store serves the app with no configuration. A build belongs to one network, fixed when it is
+built (`WE_NETWORK`): staging builds are "WE Staging" (`appId` `.staging`, its own `userData`, and the
+executor's `~/.ad4m-staging`), a production release has the plain names. A production build refuses
+another store; a staging build can use one, set in the environment, which this app passes on to the
+executor it starts:
 
 ```bash
 AD4M_IDENTITY_STORE_URL=<store url> AD4M_IDENTITY_STORE_KEYS=<store key> pnpm electron:dev

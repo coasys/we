@@ -60,8 +60,6 @@ pub use seed_servers::setup_seed_servers;
   console.log(`✅ Module file written to: ${path.relative(process.cwd(), MOD_RS_FILE)}`);
 }
 
-/** Where the executor keeps its data when the seed says nothing. Also the launcher's location. */
-const DEFAULT_AD4M_DATA_PATH = '~/.ad4m';
 
 /**
  * Emit the runtime settings lib.rs needs before the app starts.
@@ -71,7 +69,7 @@ const DEFAULT_AD4M_DATA_PATH = '~/.ad4m';
  * `generated/mod.rs`, which only exists on the apps path.
  */
 function writeRuntimeConfig(seed) {
-  const dataPath = seed.ad4m?.dataPath || DEFAULT_AD4M_DATA_PATH;
+  const dataPath = require('../../../scripts/seed.cjs').ad4mDataPathOf(seed);
   const { formerIdentifier } = require('../../../scripts/seed.cjs').tauriOf(seed);
 
   if (!fs.existsSync(OUTPUT_DIR)) {

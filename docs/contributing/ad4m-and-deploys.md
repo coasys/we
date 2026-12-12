@@ -83,8 +83,17 @@ sync and Gradle). Everything it supplies comes through the environment:
 | `AD4M_CHECKOUT`                                      | Build the custody crates from this ad4m checkout (desktop, and Android's `ad4m-phone-custody`)    |
 | `CARGO_TARGET_DIR`                                   | Where those crates are compiled                                                                   |
 | `WE_SEED`                                            | Which deployment is built (`seeds/coasys.seed.json` for the Coasys apps)                          |
+| `WE_NETWORK`                                         | `staging` (unset too) or `production`: the one network the build belongs to, which names the app (see below) |
 | `WE_DEV_FEATURES`                                    | `true` compiles in developer features                                                             |
 | `WE_RELEASE_*`, `WE_VERSION_CODE`, `WE_VERSION_NAME` | The Android release's signing key and version ([we-mobile](../../apps/we-mobile/README.md#build)) |
+
+`WE_NETWORK` is the one input for the app's identity, and ad4m's `scripts/build-we.sh` sets it from the
+network of the seed its executor compiles in, so the app and its executor cannot disagree. A production app
+keeps the seed's names; a staging app is another app on the same machine: product name + " Staging",
+application id + `.staging` (Electron `appId`, Tauri identifier, Android `applicationId`, iOS bundle id),
+and its executor's data folder gets `-staging` (`~/.ad4m-staging`). Its `userData` follows the product name,
+so it is separate too. There is no switch in the app: a build uses the identity store of its network and
+refuses the other's (ad4m `runtime_service::Network`).
 
 Its `link:` overrides for `@coasys/ad4m` and `@coasys/ad4m-connect` change what the lockfile must
 record, so its install is not a frozen one.

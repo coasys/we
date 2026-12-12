@@ -21,7 +21,10 @@ master key ("Replace master key").
 ## The app's id and name
 
 Both come from the seed: `mobile.appId` and `mobile.productName` in `we-seed.json`, or in the seed
-`WE_SEED` names (see `docs/getting-started/seed-system.md`). Build WE for the web, `pnpm build:web`
+`WE_SEED` names (see `docs/getting-started/seed-system.md`). A staging build (`WE_NETWORK` unset or
+`staging`) is another app: `productName` + " Staging" and `appId` + `.staging`, which is the Android
+`applicationId` and the iOS bundle id (`APP_BUNDLE_ID`, `APP_DISPLAY_NAME` build settings), so both
+networks' apps install side by side; `WE_NETWORK=production` gives the plain names. Build WE for the web, `pnpm build:web`
 here and `cap sync` with the same `WE_SEED`.
 
 - `capacitor.config.ts` reads them, and `cap sync` writes them into the Android project.
@@ -575,7 +578,8 @@ xcodebuild test -scheme App -destination 'platform=iOS Simulator,name=iPhone 16'
   `CODE_SIGNING_ALLOWED=NO` the app has no Keychain.
 - The identity store is named by the build settings `AD4M_IDENTITY_STORE_URL` and
   `AD4M_IDENTITY_STORE_KEYS` (comma-separated), for example as `NAME=value` arguments to
-  `xcodebuild`.
+  `xcodebuild`. ad4m's `scripts/build-we.sh` passes the store of the seed of its network, and
+  refuses a variable that names another store when that seed is a production seed.
 
 ### The plugin's contract
 

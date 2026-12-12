@@ -31,6 +31,23 @@ function method(name: string): string {
   return found![0];
 }
 
+describe('the iOS app of a network', () => {
+  // ad4m's scripts/build-we.sh passes both for the network it builds (`.staging` and "Staging" on a
+  // staging build), so a staging and a production app install side by side. The checked-in values
+  // are production's, for a build run from Xcode.
+  it('takes its display name from a build setting, which defaults to the production name', () => {
+    expect(info).toMatch(/<key>CFBundleDisplayName<\/key>\s*<string>\$\(APP_DISPLAY_NAME\)<\/string>/);
+    expect(project.match(/APP_DISPLAY_NAME = Coasys;/g)).toHaveLength(2);
+  });
+
+  it('takes its bundle id from a build setting, which defaults to the production id, and leaves the test bundle its own', () => {
+    expect(info).toMatch(/<key>CFBundleIdentifier<\/key>\s*<string>\$\(PRODUCT_BUNDLE_IDENTIFIER\)<\/string>/);
+    expect(project.match(/APP_BUNDLE_ID = org\.coasys\.app;/g)).toHaveLength(2);
+    expect(project.match(/PRODUCT_BUNDLE_IDENTIFIER = "\$\(APP_BUNDLE_ID\)";/g)).toHaveLength(2);
+    expect(project.match(/PRODUCT_BUNDLE_IDENTIFIER = org\.coasys\.app\.tests;/g)).toHaveLength(2);
+  });
+});
+
 describe('the iOS DeviceKey plugin', () => {
   it('has the methods of the Android plugin, each registered with Capacitor', () => {
     const list = /let pluginMethods: \[CAPPluginMethod\] = \[([\s\S]*?)\]\.map/.exec(plugin)?.[1] ?? '';
