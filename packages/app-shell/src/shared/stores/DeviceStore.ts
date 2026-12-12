@@ -130,8 +130,9 @@ export interface DeviceStore {
    */
   masterWaiting: Accessor<boolean>;
   /**
-   * This computer keeps the master key but the device list was not saved: "Finish setting up this
-   * computer" (the take makes the mark). Never while `masterWaiting`, which has its own card.
+   * This device keeps the master key but the device list was not saved: "Finish setting up this
+   * computer" ("this phone" on a phone; the take makes the mark). Never while `masterWaiting`,
+   * whose card shows first and whose take makes the mark too.
    */
   recordOwed: Accessor<boolean>;
   /**
