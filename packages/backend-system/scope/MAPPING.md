@@ -241,11 +241,13 @@ dataset-keyed question dedupe over the entity classes' raw `query`).
 
 ## Environment notes
 
-- `package.json` deps: `@ad4m-spec/core` (+ `@ad4m-spec/memory-scope` and
-  `@ad4m-spec/adapter-ad4m` in devDependencies for the two conformance runs) via
-  `file:../../..`-relative paths — pnpm workspace protocol does not reach outside
-  the workspace, so plain `file:` relative paths are used and documented in the
-  report. `@we/backend-shared`, `@we/entities`, `@we/query` are `workspace:*`;
-  `@we/backend-conformance` + `vitest` in devDependencies.
+- `package.json` deps: `@ad4m-spec/core`, `@ad4m-spec/memory-scope` and
+  `@ad4m-spec/adapter-ad4m` via `link:../../../../ad4m-spec/packages/*` —
+  pnpm's workspace protocol does not reach outside the workspace, and `file:`
+  would drag the packages' internal `@ad4m-spec/*:"*"` ranges into registry
+  resolution; `link:` symlinks them in place so their own deps resolve inside
+  their own repo. `@we/backend-shared`, `@we/entities`, `@we/query`,
+  `@we/backend-inmemory` are `workspace:*`; `@we/backend-conformance` +
+  `vitest` in devDependencies.
 - No `@coasys/*` import anywhere — the only ad4m-spec imports are its public
   package entry points.
