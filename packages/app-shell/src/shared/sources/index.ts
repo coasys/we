@@ -17,6 +17,7 @@
 import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
 
 import { arrangedBoard } from './arrangedBoard';
+import { calendarFile } from './calendarFile';
 import { calendarMonth, calendarMonths, monthLabel, yearLabel } from './calendarMonth';
 import { can } from './can';
 import { entryFor } from './entryFor';
@@ -49,6 +50,7 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   calendarMonths,
   monthLabel,
   yearLabel,
+  calendarFile,
   // reactions
   signalTally,
   reactors,
