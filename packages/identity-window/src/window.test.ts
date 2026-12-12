@@ -559,6 +559,17 @@ describe('the identity created screen', () => {
     expect(document.querySelector('h1 + p')?.textContent).toBe('Your devices were not saved.');
   });
 
+  it('is drawn in the middle of the window, as every closing screen is, and a step before it is not', async () => {
+    await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' });
+    expect(document.querySelector('main')!.classList.contains('end')).toBe(true);
+    await openScreen({ screen: 'linked', seq: 2, masterSent: false, note: null, bot: false });
+    expect(document.querySelector('main')!.classList.contains('end')).toBe(true);
+    await openScreen({ screen: 'name-device', name: '' });
+    expect(document.querySelector('main')!.classList.contains('end')).toBe(false);
+    const css = readFileSync(resolve(import.meta.dirname, 'identity.css'), 'utf8');
+    expect(css).toMatch(/main\.end\s*\{[^}]*justify-content: center;[^}]*align-items: center;[^}]*text-align: center/);
+  });
+
   it('gives the swirl to that button alone, and holds it still under reduced motion', () => {
     const css = readFileSync(resolve(import.meta.dirname, 'identity.css'), 'utf8');
     expect(css).toMatch(/button\.start[^{]*\{[^}]*animation: start-swirl/);

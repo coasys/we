@@ -30,7 +30,12 @@
   color: var(--text);
 }
 
+/* A column the height of the window, so a closing screen can take the space under the brand. */
 body {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  min-height: 100vh;
   margin: 0;
   padding: var(--we-space-500) var(--we-space-600) var(--we-space-600);
 }
@@ -69,6 +74,19 @@ main {
   flex-direction: column;
   gap: var(--we-space-400);
   margin-top: var(--we-space-500);
+}
+
+/*
+  A closing screen ("Identity created", "Device linked"): a title, at most one sentence and the way
+  out, in the middle of the window. The brand's height again at the bottom, so the middle is the window's.
+*/
+main.end {
+  flex: 1;
+  justify-content: center;
+  align-items: center;
+  text-align: center;
+  margin-top: 0;
+  padding-bottom: 28px;
 }
 
 h1 {
@@ -208,6 +226,10 @@ input[aria-invalid='true'] {
   display: flex;
   gap: var(--we-space-300);
   flex-wrap: wrap;
+}
+
+main.end .row {
+  justify-content: center;
 }
 
 /* The app's buttons: a pill, the accent filled for the step forward and an outline for the others. */

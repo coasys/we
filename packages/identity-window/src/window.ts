@@ -877,6 +877,8 @@ function draw(screen: Screen) {
     );
   }
   root.replaceChildren(...parts);
+  // A closing screen says only what happened and how to leave: drawn in the middle of the window.
+  root.classList.toggle('end', isLast(screen));
   // A refused word's field first, else the first field.
   (
     root.querySelector<HTMLInputElement>('input[aria-invalid="true"]') ??
