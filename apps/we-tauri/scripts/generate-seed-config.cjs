@@ -60,7 +60,6 @@ pub use seed_servers::setup_seed_servers;
   console.log(`✅ Module file written to: ${path.relative(process.cwd(), MOD_RS_FILE)}`);
 }
 
-
 /**
  * Emit the runtime settings lib.rs needs before the app starts.
  *

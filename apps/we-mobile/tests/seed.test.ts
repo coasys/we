@@ -56,7 +56,10 @@ describe('the network', () => {
     const coasys = JSON.parse(coasysSeed);
     expect(seedFile.mobileOf(coasys)).toEqual({ appId: 'org.coasys.app', productName: 'Coasys' });
     expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'io.coasys.app', productName: 'Coasys' });
-    expect(seedFile.tauriOf(coasys)).toMatchObject({ identifier: 'org.coasys.app', formerIdentifier: 'io.coasys.app.tauri' });
+    expect(seedFile.tauriOf(coasys)).toMatchObject({
+      identifier: 'org.coasys.app',
+      formerIdentifier: 'io.coasys.app.tauri',
+    });
     expect(seedFile.ad4mDataPathOf(coasys)).toBe('~/.coasys');
     expect(seedFile.ad4mDataPathOf({})).toBe('~/.ad4m');
   });
