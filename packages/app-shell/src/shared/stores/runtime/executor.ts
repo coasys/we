@@ -272,15 +272,23 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     return !refused.length;
   }
 
+  /**
+   * The edit belongs to the backend the settings show now. It waits for the edits before it, and is
+   * dropped if the settings moved to another backend meanwhile.
+   */
   function setExecutorConfigValue(key: string, value: unknown): Promise<void> {
-    queue = queue.then(() => editExecutorConfigValue(key, value)).catch(() => undefined);
+    const target = runtime();
+    const raw: unknown = value && typeof value === 'object' && 'detail' in value ? value.detail : value;
+    queue = queue
+      .then(() => (runtime() === target ? editExecutorConfigValue(key, raw) : undefined))
+      .catch(() => undefined);
     return queue as Promise<void>;
   }
 
-  async function editExecutorConfigValue(key: string, value: unknown): Promise<void> {
+  /** Runs with no wait before its write, so the write goes to the backend the queue checked. */
+  async function editExecutorConfigValue(key: string, raw: unknown): Promise<void> {
     const row = configRows().find((r) => r.key === key);
     if (!row?.editable) return;
-    const raw: unknown = value && typeof value === 'object' && 'detail' in value ? value.detail : value;
     const partner = PAIRED_KEYS[key];
     const other = executorConfig()?.entries.find((entry) => entry.key === partner);
     const { [key]: held, ...rest } = heldValues();

@@ -698,6 +698,42 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.mcpPort()).toBe(3005);
     });
 
+    // An edit queued behind A's write belongs to A: when the settings moved to B meanwhile, it is
+    // dropped, even where B has the same editable row.
+    it('drops a queued edit whose backend the settings moved away from', async () => {
+      const a = configBackend();
+      const b = configBackend();
+      executorHost = a.host;
+      setActiveView('settings');
+      ports = { runtime: a.runtime };
+      const store = mount();
+      await vi.waitFor(() => expect(store.executorConfigRows()).toHaveLength(6));
+
+      let finishA!: () => void;
+      const writeA = a.runtime.setExecutorConfig!;
+      a.runtime.setExecutorConfig = async (set, unset) => {
+        await new Promise<void>((resolve) => (finishA = resolve));
+        return writeA(set, unset);
+      };
+      const first = store.setExecutorConfigValue('mcp_port', '3002');
+      await vi.waitFor(() => expect(finishA).toBeDefined());
+      const second = store.setExecutorConfigValue('mcp_port', '3003');
+
+      switchBackend({ runtime: b.runtime });
+      await vi.waitFor(() =>
+        expect(store.executorConfigRows().find((r) => r.key === 'mcp_port')).toMatchObject({ editable: true }),
+      );
+
+      finishA();
+      await first;
+      await second;
+      expect(
+        b.calls.filter((call) => call.startsWith('set:')),
+        'no edit of A lands on B',
+      ).toEqual([]);
+      ports = { runtime: a.runtime };
+    });
+
     // Reads back that end badly, as each of the writes sees them. A write is acknowledged before
     // its read back, so the rows show it whether that read is dropped (a newer one began) or fails.
     const readBackCases: [string, 'overtaken' | 'failing'][] = [
