@@ -99,7 +99,8 @@ describe('the stylesheet', () => {
   it("draws every colour from the theme's variables", () => {
     // The QR code alone is light on any theme: a camera reads it dark on light.
     const rules = css.replace(/\/\*[\s\S]*?\*\//g, '').replace(/\.qr \{[^}]*\}/, '');
-    expect(rules).not.toMatch(/#[\da-f]{3,8}\b|\b(rgb|hsl|oklch|oklab)a?\(|\b(white|black)\b/i);
+    // A relative colour made from a theme variable (`oklch(from var(--accent) …)`) is the theme's.
+    expect(rules).not.toMatch(/#[\da-f]{3,8}\b|\b(rgb|hsl|oklch|oklab)a?\((?!from var\()|\b(white|black)\b/i);
     expect(rules).not.toMatch(/--we-font-family-(base|mono)/);
   });
 });

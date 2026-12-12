@@ -257,16 +257,16 @@ button.primary:hover:not(:disabled) {
 }
 
 /*
-  The way in after the identity is made: the accent and its neighbours swirling slowly behind white
-  text, with a soft glow. Only this button wears it. The gradient is twice the button's width and drifts
+  The way in after the identity is made: the accent and two turns of its hue swirling slowly behind
+  the on-accent text, with a soft glow. Only this button wears it. The gradient is twice the button's width and drifts
   across it by exactly one repeat, so the loop has no seam; under reduced motion it stands still.
   The focus ring is the shared one, outside the glow. Colours are the theme's roles only.
 */
 button.start,
 button.start:hover:not(:disabled) {
   --start-a: var(--accent);
-  --start-b: color-mix(in oklch, var(--accent), var(--danger) 45%);
-  --start-c: color-mix(in oklch, var(--accent), var(--we-role-success, var(--accent)) 40%);
+  --start-b: oklch(from var(--accent) l c calc(h + 55));
+  --start-c: oklch(from var(--accent) l c calc(h + 110));
 
   border-color: transparent;
   color: var(--on-accent);
