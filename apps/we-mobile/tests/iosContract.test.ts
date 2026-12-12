@@ -3,8 +3,10 @@
  * the sources, so it holds on a machine with no Xcode. What the Swift does is checked by the XCTests
  * in `ios/App/AppTests`.
  */
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
+import seedFile from '../../../scripts/seed.cjs';
+import coasysSeed from '../../../seeds/coasys.seed.json?raw';
 import pageBridge from '../../we-web/src/platform/deviceKey.ts?raw';
 import { IDENTITY_PAGE } from '../../we-web/src/platform/phoneCustody';
 import androidCaller from '../android/app/src/main/java/org/coasys/app/devicekey/CallerDocument.kt?raw';
@@ -34,15 +36,25 @@ function method(name: string): string {
 describe('the iOS app of a network', () => {
   // ad4m's scripts/build-we.sh passes both for the network it builds (`.staging` and "Staging" on a
   // staging build), so a staging and a production app install side by side. The checked-in values
-  // are production's, for a build run from Xcode.
-  it('takes its display name from a build setting, which defaults to the production name', () => {
+  // are staging's, what an unset WE_NETWORK means: a build that skips the script (a direct `cap
+  // sync` and `xcodebuild`) is a staging app, matching its staging seed, never a production one.
+  it('takes its display name from a build setting, which defaults to the staging name', () => {
     expect(info).toMatch(/<key>CFBundleDisplayName<\/key>\s*<string>\$\(APP_DISPLAY_NAME\)<\/string>/);
-    expect(project.match(/APP_DISPLAY_NAME = Coasys;/g)).toHaveLength(2);
+    expect(project.match(/APP_DISPLAY_NAME = "Coasys Staging";/g)).toHaveLength(2);
   });
 
-  it('takes its bundle id from a build setting, which defaults to the production id, and leaves the test bundle its own', () => {
+  it('defaults to what the producer gives the network an unset WE_NETWORK names', () => {
+    vi.stubEnv('WE_NETWORK', '');
+    const { appId, productName } = seedFile.mobileOf(JSON.parse(coasysSeed));
+    vi.unstubAllEnvs();
+    expect(appId).toBe('org.coasys.app.staging');
+    expect(project.match(new RegExp(`APP_BUNDLE_ID = ${appId.replaceAll('.', '\\.')};`, 'g'))).toHaveLength(2);
+    expect(project.match(new RegExp(`APP_DISPLAY_NAME = "${productName}";`, 'g'))).toHaveLength(2);
+  });
+
+  it('takes its bundle id from a build setting, which defaults to the staging id, and leaves the test bundle its own', () => {
     expect(info).toMatch(/<key>CFBundleIdentifier<\/key>\s*<string>\$\(PRODUCT_BUNDLE_IDENTIFIER\)<\/string>/);
-    expect(project.match(/APP_BUNDLE_ID = org\.coasys\.app;/g)).toHaveLength(2);
+    expect(project.match(/APP_BUNDLE_ID = org\.coasys\.app\.staging;/g)).toHaveLength(2);
     expect(project.match(/PRODUCT_BUNDLE_IDENTIFIER = "\$\(APP_BUNDLE_ID\)";/g)).toHaveLength(2);
     expect(project.match(/PRODUCT_BUNDLE_IDENTIFIER = org\.coasys\.app\.tests;/g)).toHaveLength(2);
   });

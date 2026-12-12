@@ -141,6 +141,8 @@ function main() {
   const runtime = {
     // The seed's, on this build's network: a staging app keeps its own executor data folder.
     ad4mDataPath: require('../../../scripts/seed.cjs').ad4mDataPathOf(seed),
+    // The network this build belongs to: its custody sidecar's folder and secret-store names.
+    network: require('../../../scripts/seed.cjs').networkOf(),
     // A development run keeps its config (the account registry) under the product's name, which
     // is the packaged app's, so each network's app has its own.
     productName: require('../../../scripts/seed.cjs').desktopOf(seed).productName,

@@ -69,6 +69,7 @@ pub use seed_servers::setup_seed_servers;
  */
 function writeRuntimeConfig(seed) {
   const dataPath = require('../../../scripts/seed.cjs').ad4mDataPathOf(seed);
+  const network = require('../../../scripts/seed.cjs').networkOf();
   const { formerIdentifier } = require('../../../scripts/seed.cjs').tauriOf(seed);
 
   if (!fs.existsSync(OUTPUT_DIR)) {
@@ -84,6 +85,10 @@ function writeRuntimeConfig(seed) {
 /// Where the executor keeps its data, as written in the seed. \`~\` is expanded at run time,
 /// and \`WE_AD4M_DATA_PATH\` overrides this entirely. See \`resolve_ad4m_data_path\` in lib.rs.
 pub const AD4M_DATA_PATH: &str = ${JSON.stringify(dataPath)};
+
+/// The network this build belongs to, \`staging\` or \`production\`: its custody service's folder and
+/// the names of its keys in the secret store.
+pub const NETWORK: &str = ${JSON.stringify(network)};
 
 /// The identifier this app had before the seed's \`desktop.tauriId\` replaced it, or none. The
 /// webview's data folder is moved from it once; see \`data_folder.rs\`.

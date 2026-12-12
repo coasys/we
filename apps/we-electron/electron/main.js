@@ -199,6 +199,13 @@ function seedExecutorPath() {
   build's name ends in " Staging"), so its config directory, and the account registry in it, is that
   app's own. A packaged build already has the name from electron-builder. Before `userData` is first read.
 */
+const seedNetwork = (() => {
+  try {
+    return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).network;
+  } catch {
+    return undefined;
+  }
+})();
 const seedProductName = (() => {
   try {
     return JSON.parse(readFileSync(join(__dirname, 'seed-runtime.json'), 'utf8')).productName;
@@ -590,7 +597,7 @@ function startCustodyFor(port, credential) {
   // start runs here: one that throws (a credential `custodySpawn` refuses) is logged by the
   // supervisor and leaves identity off, a missing sidecar rather than a failed app.
   custodySupervisor = superviseCustody({
-    start: ({ onExit }) => startCustody({ binary, executorPort: port, credential, onExit }),
+    start: ({ onExit }) => startCustody({ binary, executorPort: port, network: seedNetwork, credential, onExit }),
   });
 }
 

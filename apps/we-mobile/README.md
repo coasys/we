@@ -34,7 +34,11 @@ here and `cap sync` with the same `WE_SEED`.
 
 The Kotlin package, the Gradle `namespace` and the Keystore alias
 (`org.coasys.app.device-seeds.v1`) are the code's own and stay whatever the seed says. The iOS
-project still states the id and name itself.
+project states the id and name itself, as build settings that default to staging's
+(`org.coasys.app.staging`, "Coasys Staging"): a build that skips ad4m's `scripts/build-we.sh`, like the
+`cap sync` and `xcodebuild` steps under "iOS", is a staging app, matching the staging seed an unset
+`WE_NETWORK` means. A production build passes `APP_BUNDLE_ID` and `APP_DISPLAY_NAME` to `xcodebuild`, as that
+script does.
 
 The app adds one page of its own: the page Capacitor opens when the phone's Android System WebView
 is too old to run WE, or when WE's page fails to load (`src/error/`).
