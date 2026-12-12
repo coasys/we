@@ -179,6 +179,17 @@ function ShellOverlayInner(props: {
     ...untrack(() => props.chromeStores),
     navigation: shellBag.navigation,
     routeStore: shellBag.routeStore,
+    /*
+      A page here keeps its view state (`syncParam`) in the overlay's address, as its links move in
+      it: read from the window's, `?shelf=mine` opened with the marketplace was never seen, and a
+      choice made in the overlay was written into the address of the space behind it.
+    */
+    $routeParams: {
+      ...(untrack(() => props.chromeStores.$routeParams) as object),
+      get: (name: string) => shellRouteStore.params()[name],
+      set: (name: string, value: string | null, options?: { push?: boolean }) =>
+        shellRouteStore.setParam(name, value, options),
+    },
     $leaveGuards: { hold: overlayLeaveGuards.hold },
     ...(storeEntries as Partial<Stores>),
   };
