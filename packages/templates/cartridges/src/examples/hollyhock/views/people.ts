@@ -184,7 +184,7 @@ const editProfile: SchemaNode = when('local.editing', {
         col({ gap: '100', width: '100%' }, t({ fontSize: '200', fontWeight: 'semibold' }, label), {
           type: 'we-input',
           props: { placeholder, value: $(`local.${name}`), onInput: { $setLocal: name, value: $('arg.detail') } },
-        } as unknown as SchemaNode),
+        }),
       ),
       row(
         { gap: '200', ax: 'end', width: '100%' },
@@ -192,7 +192,7 @@ const editProfile: SchemaNode = when('local.editing', {
           type: 'we-button',
           props: { variant: 'ghost', onClick: { $setLocal: 'editing', value: false } },
           children: ['Cancel'],
-        } as unknown as SchemaNode,
+        },
         {
           type: 'we-button',
           props: {
@@ -225,11 +225,11 @@ const editProfile: SchemaNode = when('local.editing', {
             },
           },
           children: ['Save'],
-        } as unknown as SchemaNode,
+        },
       ),
     ),
   ],
-} as unknown as SchemaNode);
+});
 
 const profileBody: SchemaNode = each(
   `[${WHO}]`,
@@ -327,7 +327,7 @@ const profileBody: SchemaNode = each(
                   hoverProps: { bg: 'item-hover' },
                 },
                 children: [icon('dots-three')],
-              } as unknown as SchemaNode,
+              },
               [
                 {
                   label: $(`'Mute ' + first(split(${profile('who')}.name, ' '))`),

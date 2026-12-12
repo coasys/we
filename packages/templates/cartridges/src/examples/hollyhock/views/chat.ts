@@ -198,7 +198,7 @@ const composer = (placeholder: string): SchemaNode =>
                 onClick: { $setLocal: 'images', value: $('local.images.filter(i, i.fileToken != img.fileToken)') },
               },
               children: [icon('x', { size: 'xs' })],
-            } as unknown as SchemaNode,
+            },
           ),
         ),
       ),
@@ -237,7 +237,7 @@ const composer = (placeholder: string): SchemaNode =>
           onChange: { $setLocal: 'images', value: $('concat(local.images ?? [], arg.detail ?? [])') },
         },
         children: [icon('plus', { size: 'sm', color: 'text-muted' })],
-      } as unknown as SchemaNode,
+      },
       col(
         { flex: '1', minWidth: '0' },
         {
@@ -277,9 +277,9 @@ const composer = (placeholder: string): SchemaNode =>
                 ],
               },
               children: [avatar('who', 'xs', { slot: 'start' }), $(`${profile('who')}.name`)],
-            } as unknown as SchemaNode),
+            }),
           ],
-        } as unknown as SchemaNode,
+        },
         { placement: 'top-end', label: 'Mention someone' },
       ),
       popover(
@@ -309,9 +309,9 @@ const composer = (placeholder: string): SchemaNode =>
                 onClick: { $setLocal: 'draft', value: $("(local.draft ?? '') + kind.icon") },
               },
               children: [t({ fontSize: '18px', lineHeight: 'none' }, $('kind.icon'))],
-            } as unknown as SchemaNode),
+            }),
           ],
-        } as unknown as SchemaNode,
+        },
         { placement: 'top-end', label: 'Add an emoji' },
       ),
       {

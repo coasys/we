@@ -288,7 +288,7 @@ function replyBox(target: string, author: string, nested: boolean): SchemaNode {
             ],
           },
           children: ['Reply'],
-        } as unknown as SchemaNode,
+        },
       ),
     ),
   );

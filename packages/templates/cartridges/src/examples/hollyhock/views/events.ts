@@ -314,7 +314,7 @@ const rsvpCard: SchemaNode = card(
         color: 'text',
       },
       children: [secondary('Add to calendar', null, 'calendar-plus')],
-    } as unknown as SchemaNode,
+    },
     press(
       [
         {
@@ -639,7 +639,7 @@ const detail: SchemaNode = each(
                 ],
               },
               children: ['Post'],
-            } as unknown as SchemaNode,
+            },
           ),
         ),
       ),
@@ -758,7 +758,7 @@ const newEvent: SchemaNode = when('local.creating', {
       ),
     ),
   ],
-} as unknown as SchemaNode);
+});
 
 export const eventsView: TemplateSchema & { id: string } = {
   schemaVersion: 1,

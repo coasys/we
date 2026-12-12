@@ -126,23 +126,26 @@ const sidebar: SchemaNode = col(
   ),
   // Search: the feed, for words in a post. The box shows what the address is searching for, and
   // what is being typed only while it is typed, so clearing the search on the page empties it too.
-  row({ mt: '400', mb: '300', width: '100%' }, {
-    type: 'we-input',
-    props: {
-      size: 'sm',
-      width: '100%',
-      placeholder: 'Search the commons',
-      value: $("local.search ?? navigation.params.q ?? ''"),
-      onInput: { $setLocal: 'search', value: $('arg.detail') },
-      onKeyDown: {
-        $if: {
-          condition: $("arg.detail.key == 'Enter'"),
-          then: [go('~/home', "{ q: trim(local.search ?? '') }"), { $setLocal: 'search', value: null }],
+  row(
+    { mt: '400', mb: '300', width: '100%' },
+    {
+      type: 'we-input',
+      props: {
+        size: 'sm',
+        width: '100%',
+        placeholder: 'Search the commons',
+        value: $("local.search ?? navigation.params.q ?? ''"),
+        onInput: { $setLocal: 'search', value: $('arg.detail') },
+        onKeyDown: {
+          $if: {
+            condition: $("arg.detail.key == 'Enter'"),
+            then: [go('~/home', "{ q: trim(local.search ?? '') }"), { $setLocal: 'search', value: null }],
+          },
         },
       },
+      children: [{ ...icon('magnifying-glass', { size: 'xs', color: 'text-faint', mr: '200' }), slot: 'start' }],
     },
-    children: [{ ...icon('magnifying-glass', { size: 'xs', color: 'text-faint', mr: '200' }), slot: 'start' }],
-  } as unknown as SchemaNode),
+  ),
   // The pages.
   col(
     { gap: '2px' },

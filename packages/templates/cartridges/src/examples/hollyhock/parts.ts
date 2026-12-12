@@ -376,7 +376,7 @@ export function postMenu(post: string): SchemaNode {
       type: 'Row',
       props: { width: '32px', height: '32px', ax: 'center', ay: 'center', r: 'full', hoverProps: { bg: 'item-hover' } },
       children: [icon('dots-three')],
-    } as unknown as SchemaNode,
+    },
     [
       {
         label: 'Edit',
@@ -601,7 +601,7 @@ function attachTray(): SchemaNode {
                 onClick: { $setLocal: 'images', value: $('local.images.filter(i, i.fileToken != img.fileToken)') },
               },
               children: [icon('x', { size: 'xs' })],
-            } as unknown as SchemaNode,
+            },
           ),
         ),
       ),
@@ -686,7 +686,7 @@ export function composer(): SchemaNode {
             onChange: { $setLocal: 'images', value: $('concat(local.images ?? [], arg.detail ?? [])') },
           },
           children: [icon('image', { color: 'accent-text', size: 'sm' })],
-        } as unknown as SchemaNode,
+        },
         ...ATTACH.map((a): SchemaNode => ({
           type: 'we-button',
           props: {

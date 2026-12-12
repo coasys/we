@@ -327,7 +327,7 @@ export function popover(
       },
       { type: 'div', slot: 'content', children: [content] },
     ],
-  } as unknown as SchemaNode;
+  };
 }
 
 export interface MenuItem {
@@ -356,10 +356,14 @@ export function menu(
     } as unknown as SchemaNode;
     return m.when ? when(m.when, node) : node;
   };
-  return popover(trigger, { type: 'we-menu', children: items.map(item) } as unknown as SchemaNode, {
-    placement: opts.placement ?? 'bottom-end',
-    label: opts.label,
-  });
+  return popover(
+    trigger,
+    { type: 'we-menu', children: items.map(item) },
+    {
+      placement: opts.placement ?? 'bottom-end',
+      label: opts.label,
+    },
+  );
 }
 
 /**
@@ -399,7 +403,7 @@ export function reactionPicker(record: string): SchemaNode {
           },
         },
         children: [t({ fontSize: '18px', lineHeight: 'none' }, $('kind.icon'))],
-      } as unknown as SchemaNode),
+      }),
     ],
-  } as unknown as SchemaNode;
+  };
 }
