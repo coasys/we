@@ -831,6 +831,7 @@ export const contextData: ContextData = {
         { name: 'mentions', type: 'MentionCandidate[]', optional: true },
         { name: 'collaborate', type: 'string', optional: true },
         { name: 'autoFocus', type: 'boolean', optional: true },
+        { name: 'focusToken', type: 'unknown', optional: true },
         { name: 'handles', type: 'boolean', optional: true },
         { name: 'compact', type: 'boolean', optional: true },
         { name: 'onSubmit', type: '((line: { text: string; marks: StandoffMark[]; }) => void)', optional: true },
@@ -1828,7 +1829,7 @@ export const contextData: ContextData = {
         { name: 'uuid', type: 'string', predicate: 'we://uuid', required: false },
         { name: 'url', type: 'string', predicate: 'we://url', required: false },
         { name: 'name', type: 'string', predicate: 'we://name', required: true },
-        { name: 'description', type: 'string', predicate: 'we://description', required: true },
+        { name: 'description', type: 'string', predicate: 'we://description', required: false },
         { name: 'discovery', type: 'string', predicate: 'we://discovery', required: false, default: "'hidden'" },
         { name: 'avatar', type: 'string', predicate: 'we://image', required: false },
         { name: 'coverImage', type: 'string', predicate: 'we://thumbnail', required: false },
@@ -5087,6 +5088,11 @@ export const contextData: ContextData = {
           name: 'replyingTo',
           kind: 'state',
           doc: "The line a reply is being written to — { id, text, author, surface } — or null. `surface` is the list it was started from, 'feed' or 'callFeed', so only that list's composer answers it.",
+        },
+        {
+          name: 'replyStarts',
+          kind: 'state',
+          doc: 'How many replies have been started: it rises on every press of Reply. A composer passes it as `focusToken` to take focus when a reply starts.',
         },
         {
           name: 'sendToCallFeed',

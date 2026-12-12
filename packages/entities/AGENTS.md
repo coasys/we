@@ -301,7 +301,7 @@ Space extends WeNode:
   - uuid: string [we://uuid]
   - url: string [we://url]
   - name: string (required) [we://name]
-  - description: string (required) [we://description]
+  - description: string [we://description]
   - discovery: string = 'hidden' [we://discovery]
   - avatar: string [we://image]
   - coverImage: string [we://thumbnail]
