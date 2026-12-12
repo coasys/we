@@ -5,7 +5,7 @@
  */
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
-import { messageGroup } from '../parts.ts';
+import { EVENT_QUERIES, messageGroup } from '../parts.ts';
 import {
   $,
   avatar,
@@ -14,6 +14,7 @@ import {
   go,
   icon,
   PEOPLE_QUERIES,
+  popover,
   press,
   profile,
   reactions,
@@ -27,12 +28,27 @@ import {
 const ROOM = `navigation.params.id ? find(local.rooms, { id: navigation.params.id }) : first(local.rooms.filter(r, r.kind == 'channel'))`;
 const OTHERS = 'room.participants.filter(p, !(p in identity.ownDids))';
 const ROOM_NAME = `room.kind == 'channel' ? room.title : join(${OTHERS}.map(p, ${profile('p')}.name), ', ')`;
-const MESSAGES = 'local.messages.filter(m, room.children.exists(c, c == m.id || c.id == m.id))';
+const MESSAGES =
+  'local.messages.filter(m, room.children.exists(c, c == m.id || c.id == m.id)' +
+  " && (!local.searching || trim(local.find ?? '') == '' || contains(m.textContent, trim(local.find)))" +
+  ' && (!local.pinnedOnly || local.pinned.exists(l, l.node == m.id)))';
 
-const iconButton = (name: string, label: string): SchemaNode => ({
+/** A header button that turns a boolean local on and off, filled while it is on. */
+const toggleButton = (
+  name: string,
+  label: string,
+  local: string,
+  alsoOnOff: Record<string, unknown>[] = [],
+): SchemaNode => ({
   type: 'we-button',
-  props: { variant: 'ghost', size: 'sm', square: true, label },
-  children: [icon(name, { size: 'sm', color: 'text-muted' })],
+  props: {
+    variant: $(`local.${local} ? 'soft' : 'ghost'`),
+    size: 'sm',
+    square: true,
+    label,
+    onClick: [{ $setLocal: local, value: $(`!local.${local}`) }, ...alsoOnOff] as unknown as SchemaNode,
+  },
+  children: [icon(name, { size: 'sm', color: $(`local.${local} ? 'accent-text' : 'text-muted'`) })],
 });
 
 const header: SchemaNode = row(
@@ -95,14 +111,98 @@ const header: SchemaNode = row(
       $("room.kind == 'channel' ? count(identity.memberDids) : count(room.participants)"),
     ),
   ),
-  iconButton('magnifying-glass', 'Search'),
-  iconButton('push-pin', 'Pinned'),
-  iconButton('dots-three', 'More'),
+  when(
+    'local.searching',
+    col(
+      { width: '220px' },
+      {
+        type: 'we-input',
+        props: {
+          size: 'sm',
+          autofocus: true,
+          placeholder: 'Search this conversation',
+          value: $('local.find'),
+          onInput: { $setLocal: 'find', value: $('arg.detail') },
+          onKeyDown: {
+            $if: {
+              condition: $("arg.detail.key == 'Escape'"),
+              then: [
+                { $setLocal: 'find', value: '' },
+                { $setLocal: 'searching', value: false },
+              ],
+            },
+          },
+        },
+      },
+    ),
+  ),
+  toggleButton('magnifying-glass', 'Search', 'searching', [{ $setLocal: 'find', value: '' }]),
+  toggleButton('push-pin', 'Pinned messages', 'pinnedOnly'),
 );
+
+/** The send: a message in the room, its pictures as blocks, the people it names as mentions. */
+const SEND = [
+  {
+    $invoke: 'ops.core.createPost',
+    args: [
+      $(
+        "{ root: { kind: 'message', mode: 'document', textContent: trim(local.draft ?? '') }, blocks: (local.images ?? []).map(i, { key: i.fileToken, entity: 'ImageBlock', fields: { src: i, altText: '' } }), mentions: distinct(local.mentions ?? []), container: room.id }",
+      ),
+    ],
+    onSuccess: [
+      { $setLocal: 'draft', value: '' },
+      { $setLocal: 'images', value: [] },
+      { $setLocal: 'mentions', value: [] },
+    ],
+  },
+];
+const CAN_SEND = "trim(local.draft ?? '') != '' || count(local.images ?? []) > 0";
+
+/** Who can be named in this room: everyone in a channel, the others in a conversation. */
+const MENTIONABLE = `room.kind == 'channel' ? identity.memberDids : room.participants`;
 
 const composer = (placeholder: string): SchemaNode =>
   col(
-    { flex: '0 0 auto', px: '500', pb: '400', pt: '100' },
+    { flex: '0 0 auto', px: '500', pb: '400', pt: '100', gap: '200' },
+    when(
+      'count(local.images ?? []) > 0',
+      row(
+        { gap: '200', wrap: true, pl: '200' },
+        each(
+          'local.images',
+          'img',
+          col(
+            {
+              position: 'relative',
+              width: '72px',
+              height: '72px',
+              r: '400',
+              overflow: 'hidden',
+              border: '1px solid border',
+            },
+            {
+              type: 'we-image',
+              props: { src: $('img.preview'), alt: $('img.name'), fit: 'cover', width: '100%', height: '100%' },
+            },
+            {
+              type: 'we-button',
+              props: {
+                variant: 'solid',
+                size: 'xs',
+                square: true,
+                r: 'full',
+                label: 'Remove picture',
+                position: 'absolute',
+                top: '4px',
+                right: '4px',
+                onClick: { $setLocal: 'images', value: $('local.images.filter(i, i.fileToken != img.fileToken)') },
+              },
+              children: [icon('x', { size: 'xs' })],
+            } as unknown as SchemaNode,
+          ),
+        ),
+      ),
+    ),
     row(
       {
         gap: '300',
@@ -116,18 +216,28 @@ const composer = (placeholder: string): SchemaNode =>
         shadow: 'sm',
         hoverProps: { borderColor: 'border-hover' },
       },
-      row(
-        {
+      {
+        type: 'we-file-upload',
+        props: {
+          accept: 'image/*',
+          multiple: true,
+          forget: true,
+          label: 'Attach a picture',
+          border: 'none',
+          p: '0',
+          minHeight: '0',
           width: '32px',
           height: '32px',
+          flex: '0 0 auto',
           r: 'full',
           bg: 'surface-sunken',
           ax: 'center',
           ay: 'center',
-          flex: '0 0 auto',
+          hoverProps: { bg: 'surface-active' },
+          onChange: { $setLocal: 'images', value: $('concat(local.images ?? [], arg.detail ?? [])') },
         },
-        icon('plus', { size: 'sm', color: 'text-muted' }),
-      ),
+        children: [icon('plus', { size: 'sm', color: 'text-muted' })],
+      } as unknown as SchemaNode,
       col(
         { flex: '1', minWidth: '0' },
         {
@@ -135,16 +245,75 @@ const composer = (placeholder: string): SchemaNode =>
           props: {
             placeholder: $(placeholder),
             value: $('local.draft'),
-            onInput: { $setLocal: 'draft', value: $('arg') },
+            onInput: { $setLocal: 'draft', value: $('arg.detail') },
+            onKeyDown: {
+              $if: { condition: $(`arg.detail.key == 'Enter' && !arg.detail.shiftKey && (${CAN_SEND})`), then: SEND },
+            },
             bg: 'transparent',
             border: 'none',
             fontSize: '300',
           },
         },
       ),
-      iconButton('image', 'Attach a picture'),
-      iconButton('at', 'Mention'),
-      iconButton('smiley', 'React'),
+      popover(
+        row(
+          { width: '32px', height: '32px', ax: 'center', ay: 'center', r: 'full', hoverProps: { bg: 'item-hover' } },
+          icon('at', { size: 'sm', color: 'text-muted' }),
+        ),
+        {
+          type: 'we-menu',
+          props: { maxHeight: '320px', overflowY: 'auto' },
+          children: [
+            each(`${MENTIONABLE}.filter(d, !(d in identity.ownDids))`, 'who', {
+              type: 'we-menu-item',
+              props: {
+                dismiss: true,
+                onSelect: [
+                  {
+                    $setLocal: 'draft',
+                    value: $(`trim((local.draft ?? '') + ' @' + first(split(${profile('who')}.name, ' '))) + ' '`),
+                  },
+                  { $setLocal: 'mentions', value: $('concat(local.mentions ?? [], [who])') },
+                ],
+              },
+              children: [avatar('who', 'xs', { slot: 'start' }), $(`${profile('who')}.name`)],
+            } as unknown as SchemaNode),
+          ],
+        } as unknown as SchemaNode,
+        { placement: 'top-end', label: 'Mention someone' },
+      ),
+      popover(
+        row(
+          { width: '32px', height: '32px', ax: 'center', ay: 'center', r: 'full', hoverProps: { bg: 'item-hover' } },
+          icon('smiley', { size: 'sm', color: 'text-muted' }),
+        ),
+        {
+          type: 'Grid',
+          props: {
+            columns: 6,
+            gap: '100',
+            p: '200',
+            bg: 'surface-raised',
+            r: 'surface',
+            shadow: 'lg',
+            border: '1px solid border',
+          },
+          children: [
+            each('local.signalTypes', 'kind', {
+              type: 'we-button',
+              props: {
+                variant: 'ghost',
+                size: 'sm',
+                square: true,
+                label: $('kind.name'),
+                onClick: { $setLocal: 'draft', value: $("(local.draft ?? '') + kind.icon") },
+              },
+              children: [t({ fontSize: '18px', lineHeight: 'none' }, $('kind.icon'))],
+            } as unknown as SchemaNode),
+          ],
+        } as unknown as SchemaNode,
+        { placement: 'top-end', label: 'Add an emoji' },
+      ),
       {
         type: 'we-button',
         props: {
@@ -153,17 +322,8 @@ const composer = (placeholder: string): SchemaNode =>
           square: true,
           r: 'full',
           label: 'Send',
-          onClick: [
-            {
-              $invoke: 'record.create',
-              args: [
-                'CollectionBlock',
-                { kind: 'message', mode: 'document', textContent: $('local.draft') },
-                { parent: { id: $('room.id'), relation: 'children', entity: 'CollectionBlock' } },
-              ],
-            },
-            { $setLocal: 'draft', value: '' },
-          ],
+          disabled: $(`!(${CAN_SEND})`),
+          onClick: SEND,
         },
         children: [icon('paper-plane-right', { size: 'sm', weight: 'fill' })],
       },
@@ -274,7 +434,7 @@ const threadPanel: SchemaNode = col(
             },
           ),
           t({ fontSize: '300', lineHeight: 'normal' }, $('a.textContent')),
-          when('count(a.signals) > 0', reactions('a', { size: 'xs', add: false })),
+          reactions('a', { size: 'xs' }),
         ),
       ),
     ),
@@ -282,16 +442,42 @@ const threadPanel: SchemaNode = col(
   col(
     { flex: '0 0 auto', px: '400', pb: '400' },
     row(
+      { gap: '200', ay: 'end' },
+      col(
+        { flex: '1', minWidth: '0' },
+        {
+          type: 'we-textarea',
+          props: {
+            placeholder: 'Reply in thread…',
+            autoGrow: true,
+            rows: 1,
+            r: '600',
+            fontSize: '200',
+            value: $('local.threadDraft'),
+            onInput: { $setLocal: 'threadDraft', value: $('arg.detail') },
+          },
+        },
+      ),
       {
-        px: '400',
-        height: '44px',
-        r: 'pill',
-        bg: 'field',
-        border: '1px solid border',
-        ay: 'center',
-        hoverProps: { bg: 'field-hover' },
+        type: 'we-button',
+        props: {
+          variant: 'solid',
+          size: 'sm',
+          disabled: $("trim(local.threadDraft ?? '') == ''"),
+          onClick: [
+            {
+              $invoke: 'ops.core.createPost',
+              args: [
+                $(
+                  "{ root: { kind: 'reply', mode: 'document', textContent: trim(local.threadDraft) }, blocks: [], respondsTo: navigation.params.thread, thread: navigation.params.thread, threadEntity: 'CollectionBlock' }",
+                ),
+              ],
+              onSuccess: [{ $setLocal: 'threadDraft', value: '' }],
+            },
+          ],
+        },
+        children: ['Reply'],
       },
-      t({ fontSize: '200', color: 'text-faint' }, 'Reply in thread…'),
     ),
   ),
 );
@@ -396,10 +582,21 @@ export const chatView: TemplateSchema & { id: string } = {
   meta: { name: 'Chat', description: 'Channels and conversations', icon: 'chat-circle', role: 'view', segment: 'chat' },
   type: 'Column',
   props: { width: '100%', height: '100%', minHeight: '0' },
-  $localState: { draft: { type: 'string', initial: '' } },
+  $localState: {
+    draft: { type: 'string', initial: '' },
+    images: { type: 'array', initial: [] },
+    mentions: { type: 'array', initial: [] },
+    threadDraft: { type: 'string', initial: '' },
+    hovered: { type: 'string', initial: '' },
+    searching: { type: 'boolean', initial: false },
+    find: { type: 'string', initial: '' },
+    pinnedOnly: { type: 'boolean', initial: false },
+  },
   $queries: {
     ...PEOPLE_QUERIES,
     ...SIGNAL_QUERIES,
+    pinned: { entity: 'SpaceLandmark', where: { name: 'pinned' } },
+    ...EVENT_QUERIES,
     rooms: {
       entity: 'CollectionBlock',
       where: { kind: ['channel', 'dm'] },

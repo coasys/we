@@ -44,7 +44,7 @@ const KEEP = `local.filter == 'all'
 const FEED = `concat(
   local.posts.filter(post, count(local.pinned.filter(l, l.node == post.id)) > 0),
   local.posts.filter(post, count(local.pinned.filter(l, l.node == post.id)) == 0)
-).filter(post, ${KEEP.replace(/\n\s*/g, ' ')})`;
+).filter(post, ${KEEP.replace(/\n\s*/g, ' ')}).filter(post, trim(navigation.params.q ?? '') == '' || contains(post.textContent, trim(navigation.params.q)) || contains(post.title ?? '', trim(navigation.params.q)))`;
 
 const head: SchemaNode = col(
   { gap: '400', mb: '100' },
@@ -65,7 +65,28 @@ const head: SchemaNode = col(
       },
       t({ fontSize: '200', color: 'text-muted' }, $("' · ' + first(local.almanac).season")),
     ),
-    t({ variant: 'heading-lg', fontSize: '600', tag: 'h1', mdUpProps: { fontSize: '700' } }, 'What’s growing'),
+    t(
+      { variant: 'heading-lg', fontSize: '600', tag: 'h1', mdUpProps: { fontSize: '700' } },
+      $("trim(navigation.params.q ?? '') != '' ? '“' + trim(navigation.params.q) + '”' : 'What’s growing'"),
+    ),
+    when(
+      "trim(navigation.params.q ?? '') != ''",
+      row(
+        { gap: '200', ay: 'center' },
+        t(
+          { fontSize: '200', color: 'text-muted' },
+          $(`count(${FEED}) + ' ' + plural(count(${FEED}), 'post', 'posts') + ' mention it'`),
+        ),
+        press(
+          go('~/home', "{ q: '' }"),
+          { gap: '100', px: '200', height: '28px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+          [
+            icon('x', { size: 'xs', color: 'text-muted' }),
+            t({ fontSize: '200', fontWeight: 'semibold', color: 'text-muted' }, 'Clear search'),
+          ],
+        ),
+      ),
+    ),
   ),
   row(
     { ax: 'between', ay: 'center', gap: '300' },
@@ -213,6 +234,66 @@ const feed: SchemaNode = row(
 
 // ------------------------------------------------------------------------------------ a thread
 
+/**
+ * Where an answer is written: the reader's face, room to write, and Reply. `target` is what it
+ * answers (the post, or a reply in its thread); the thread it joins is always the post's, so the
+ * whole discussion stays one read. `ops.core.createPost` does both links in one write.
+ */
+function replyBox(target: string, author: string, nested: boolean): SchemaNode {
+  return row(
+    { gap: '300', ay: 'start', width: '100%', mt: nested ? '200' : '0' },
+    avatar('first(identity.ownDids)', 'sm'),
+    col(
+      { flex: '1', minWidth: '0', gap: '200' },
+      {
+        type: 'we-textarea',
+        props: {
+          placeholder: $(`'Reply to ' + first(split(${profile(author)}.name, ' ')) + '…'`),
+          autoGrow: true,
+          rows: 1,
+          r: '500',
+          fontSize: '200',
+          value: $('local.reply'),
+          onInput: { $setLocal: 'reply', value: $('arg.detail') },
+        },
+      },
+      row(
+        { gap: '200', ax: 'end' },
+        ...(nested
+          ? [
+              {
+                type: 'we-button',
+                props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'replyTo', value: '' } },
+                children: ['Cancel'],
+              } as unknown as SchemaNode,
+            ]
+          : []),
+        {
+          type: 'we-button',
+          props: {
+            variant: 'solid',
+            size: 'sm',
+            disabled: $("trim(local.reply ?? '') == ''"),
+            onClick: [
+              {
+                $invoke: 'ops.core.createPost',
+                args: [
+                  $(
+                    `{ root: { kind: 'reply', mode: 'document', textContent: trim(local.reply) }, blocks: [], respondsTo: ${target}, thread: navigation.params.post, threadEntity: 'CollectionBlock' }`,
+                  ),
+                ],
+              },
+              { $setLocal: 'reply', value: '' },
+              { $setLocal: 'replyTo', value: '' },
+            ],
+          },
+          children: ['Reply'],
+        } as unknown as SchemaNode,
+      ),
+    ),
+  );
+}
+
 /** One answer, its own answers under it a step in, to three steps. */
 function answer(as: string, depth: number): SchemaNode {
   const children = `local.replies.filter(r, ${as}.responses.exists(x, x == r.id || x.id == r.id))`;
@@ -240,12 +321,20 @@ function answer(as: string, depth: number): SchemaNode {
         t({ fontSize: '300', lineHeight: 'normal', whiteSpace: 'pre-line' }, $(`${as}.textContent`)),
         row(
           { gap: '300', ay: 'center' },
-          when(`count(${as}.signals) > 0`, reactions(as, { size: 'xs', add: false })),
-          press(null, { gap: '100', px: '200', height: '26px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
-            icon('arrow-bend-up-left', { size: 'xs', color: 'text-muted' }),
-            t({ fontSize: '100', fontWeight: 'semibold', color: 'text-muted' }, 'Reply'),
-          ]),
+          reactions(as, { size: 'xs' }),
+          press(
+            [
+              { $setLocal: 'reply', value: '' },
+              { $setLocal: 'replyTo', value: $(`local.replyTo == ${as}.id ? '' : ${as}.id`) },
+            ],
+            { gap: '100', px: '200', height: '26px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+            [
+              icon('arrow-bend-up-left', { size: 'xs', color: 'text-muted' }),
+              t({ fontSize: '100', fontWeight: 'semibold', color: 'text-muted' }, 'Reply'),
+            ],
+          ),
         ),
+        when(`local.replyTo == ${as}.id`, replyBox(`${as}.id`, `${as}.author`, true)),
         ...(depth < 2
           ? [
               when(
@@ -291,27 +380,7 @@ const thread: SchemaNode = col(
         ),
         t({ fontSize: '100', color: 'text-muted' }, 'Oldest first'),
       ),
-      row(
-        { gap: '300', ay: 'center' },
-        avatar('first(identity.ownDids)', 'sm'),
-        row(
-          {
-            flex: '1',
-            height: '40px',
-            px: '400',
-            r: 'pill',
-            bg: 'field',
-            ay: 'center',
-            border: '1px solid border',
-            hoverProps: { bg: 'field-hover' },
-          },
-          t(
-            { fontSize: '200', color: 'text-faint', flex: '1' },
-            $(`'Reply to ' + first(split(${profile('post.author')}.name, ' ')) + '…'`),
-          ),
-          { type: 'we-button', props: { variant: 'solid', size: 'sm' }, children: ['Reply'] },
-        ),
-      ),
+      when("local.replyTo == ''", replyBox('post.id', 'post.author', false)),
       each('local.replies.filter(r, post.responses.exists(x, x == r.id || x.id == r.id))', 'r0', answer('r0', 0)),
     ),
   ),
@@ -327,6 +396,15 @@ export const homeView: TemplateSchema & { id: string } = {
     filter: { type: 'string', initial: 'all', syncParam: 'show' },
     oldest: { type: 'boolean', initial: false },
     draft: { type: 'string', initial: '' },
+    reply: { type: 'string', initial: '' },
+    replyTo: { type: 'string', initial: '' },
+    editing: { type: 'string', initial: '' },
+    editText: { type: 'string', initial: '' },
+    images: { type: 'array', initial: [] },
+    attach: { type: 'string', initial: '' },
+    linkUrl: { type: 'string', initial: '' },
+    pollOptions: { type: 'string', initial: '' },
+    shareEvent: { type: 'string', initial: '' },
   },
   $queries: {
     ...POST_QUERIES,

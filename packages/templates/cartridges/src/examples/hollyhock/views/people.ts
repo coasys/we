@@ -24,6 +24,7 @@ import {
   each,
   go,
   icon,
+  menu,
   PEOPLE_QUERIES,
   press,
   profile,
@@ -91,7 +92,7 @@ export const membersView: TemplateSchema & { id: string } = {
     pageHead(
       "count(identity.memberDids) + ' members · ' + (count(presence.online) + 1) + ' here now'",
       'Members',
-      secondary('Invite', null, 'user-plus'),
+      secondary('Invite', { $invoke: 'shell.openSpaceSettings', args: ['people'] }, 'user-plus'),
     ),
     col(
       { gap: '300' },
@@ -115,7 +116,7 @@ export const membersView: TemplateSchema & { id: string } = {
             props: {
               placeholder: 'Search by name or what they grow',
               value: $('local.search'),
-              onInput: { $setLocal: 'search', value: $('arg') },
+              onInput: { $setLocal: 'search', value: $('arg.detail') },
               bg: 'transparent',
               border: 'none',
             },
@@ -155,6 +156,80 @@ const stat = (value: string, label: string): SchemaNode =>
     t({ fontSize: '600', fontWeight: 'bold', letterSpacing: 'tight' }, $(value)),
     t({ fontSize: '100', color: 'text-muted' }, label),
   );
+
+/** The conversation the reader already has with this person alone, if there is one. */
+const DM_WITH =
+  "local.rooms.find(r, r.kind == 'dm' && count(r.participants) == 2 && who in r.participants && r.participants.exists(p, p in identity.ownDids))";
+
+/** The reader's own garden profile — what the commons knows about them beyond their name. */
+const editProfile: SchemaNode = when('local.editing', {
+  type: 'we-modal',
+  props: { size: 'sm', close: { $setLocal: 'editing', value: false } },
+  children: [
+    col(
+      { gap: '400', width: '100%' },
+      t({ variant: 'heading-md' }, 'Your garden profile'),
+      t(
+        { fontSize: '200', color: 'text-muted' },
+        'Your name, picture and bio come with you from your WE profile. These are what the commons knows about you here.',
+      ),
+      ...(
+        [
+          ['pronouns', 'Pronouns', 'she/her, they/them…'],
+          ['plot', 'Plot', 'Your plot number'],
+          ['grows', 'What you grow', 'Comma-separated: garlic, chard, dahlias'],
+          ['status', 'Right now', 'In the polytunnel, sorting seeds…'],
+        ] as const
+      ).map(([name, label, placeholder]) =>
+        col({ gap: '100', width: '100%' }, t({ fontSize: '200', fontWeight: 'semibold' }, label), {
+          type: 'we-input',
+          props: { placeholder, value: $(`local.${name}`), onInput: { $setLocal: name, value: $('arg.detail') } },
+        } as unknown as SchemaNode),
+      ),
+      row(
+        { gap: '200', ax: 'end', width: '100%' },
+        {
+          type: 'we-button',
+          props: { variant: 'ghost', onClick: { $setLocal: 'editing', value: false } },
+          children: ['Cancel'],
+        } as unknown as SchemaNode,
+        {
+          type: 'we-button',
+          props: {
+            variant: 'solid',
+            onClick: {
+              $if: {
+                condition: $(G),
+                then: {
+                  $invoke: 'record.update',
+                  args: [
+                    'Gardener',
+                    $(`${G}.id`),
+                    $(
+                      `{ pronouns: trim(local.pronouns), plot: trim(local.plot) == '' ? null : round(0 + local.plot), grows: trim(local.grows), status: trim(local.status) }`,
+                    ),
+                  ],
+                  onSuccess: [{ $setLocal: 'editing', value: false }],
+                },
+                else: {
+                  $invoke: 'record.create',
+                  args: [
+                    'Gardener',
+                    $(
+                      `{ agent: who, pronouns: trim(local.pronouns), grows: trim(local.grows), status: trim(local.status) }`,
+                    ),
+                  ],
+                  onSuccess: [{ $setLocal: 'editing', value: false }],
+                },
+              },
+            },
+          },
+          children: ['Save'],
+        } as unknown as SchemaNode,
+      ),
+    ),
+  ],
+} as unknown as SchemaNode);
 
 const profileBody: SchemaNode = each(
   `[${WHO}]`,
@@ -204,16 +279,72 @@ const profileBody: SchemaNode = each(
             '!(who in identity.ownDids)',
             {
               type: 'we-button',
-              props: { variant: 'solid', size: 'md', onClick: go('~/chat') },
+              props: {
+                variant: 'solid',
+                size: 'md',
+                onClick: {
+                  $if: {
+                    condition: $(`${DM_WITH}`),
+                    then: go('~/chat', `{ id: ${DM_WITH}.id }`),
+                    else: {
+                      $invoke: 'ops.core.createRecord',
+                      args: [
+                        $(
+                          "{ entity: 'CollectionBlock', fields: { kind: 'dm', mode: 'document', title: '', participants: [first(identity.ownDids), who] }, home: spaceSettings.currentSpace.root }",
+                        ),
+                      ],
+                      onSuccess: [{ $invoke: 'navigation.navigate', args: ['~/chat', $('{ query: { id: result } }')] }],
+                    },
+                  },
+                },
+              },
               children: [icon('chat-circle', { size: 'sm' }), 'Message'],
             },
-            secondary('Edit profile', null, 'pencil-simple'),
+            secondary(
+              'Edit profile',
+              [
+                { $setLocal: 'pronouns', value: $(`${G}.pronouns ?? ''`) },
+                { $setLocal: 'plot', value: $(`${G}.plot ? '' + ${G}.plot : ''`) },
+                { $setLocal: 'grows', value: $(`${G}.grows ?? ''`) },
+                { $setLocal: 'status', value: $(`${G}.status ?? ''`) },
+                { $setLocal: 'editing', value: true },
+              ],
+              'pencil-simple',
+            ),
           ),
-          {
-            type: 'we-button',
-            props: { variant: 'outline', size: 'md', square: true, label: 'More' },
-            children: [icon('dots-three')],
-          },
+          when(
+            '!(who in identity.ownDids)',
+            menu(
+              {
+                type: 'Row',
+                props: {
+                  width: '40px',
+                  height: '40px',
+                  ax: 'center',
+                  ay: 'center',
+                  r: 'full',
+                  border: '1px solid border',
+                  hoverProps: { bg: 'item-hover' },
+                },
+                children: [icon('dots-three')],
+              } as unknown as SchemaNode,
+              [
+                {
+                  label: $(`'Mute ' + first(split(${profile('who')}.name, ' '))`),
+                  icon: 'speaker-slash',
+                  when: '!(who in identity.mutedDids)',
+                  onSelect: { $invoke: 'ops.core.setAgentMuted', args: [$('{ did: who, muted: true }')] },
+                },
+                {
+                  label: $(`'Unmute ' + first(split(${profile('who')}.name, ' '))`),
+                  icon: 'speaker-high',
+                  when: 'who in identity.mutedDids',
+                  onSelect: { $invoke: 'ops.core.setAgentMuted', args: [$('{ did: who, muted: false }')] },
+                },
+              ],
+              { label: 'More' },
+            ),
+          ),
         ),
       ),
       row(
@@ -393,6 +524,7 @@ const profileBody: SchemaNode = each(
       ),
     ),
   ),
+  editProfile,
 );
 
 export const profileView: TemplateSchema & { id: string } = {
@@ -401,9 +533,17 @@ export const profileView: TemplateSchema & { id: string } = {
   meta: { name: 'Profile', description: 'A member', icon: 'user', role: 'view', segment: 'profile' },
   type: 'Column',
   props: { width: '100%' },
-  $localState: { tab: { type: 'string', initial: 'posts' } },
+  $localState: {
+    tab: { type: 'string', initial: 'posts' },
+    editing: { type: 'boolean', initial: false },
+    pronouns: { type: 'string', initial: '' },
+    plot: { type: 'string', initial: '' },
+    grows: { type: 'string', initial: '' },
+    status: { type: 'string', initial: '' },
+  },
   $queries: {
     ...POST_QUERIES,
+    rooms: { entity: 'CollectionBlock', where: { kind: 'dm' } },
     ...EVENT_QUERIES,
     posts: { entity: 'CollectionBlock', where: { kind: 'post' }, include: POST_INCLUDE, order: { createdAt: 'desc' } },
     replies: { entity: 'CollectionBlock', where: { kind: 'reply' }, order: { createdAt: 'desc' } },
@@ -453,10 +593,19 @@ export const notificationsView: TemplateSchema & { id: string } = {
     pageHead(
       `count(${MINE}.filter(n, !n.read)) + ' unread'`,
       'Notifications',
-      press(null, { gap: '6px', px: '300', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
-        icon('checks', { size: 'sm', color: 'text-muted' }),
-        t({ fontSize: '200', fontWeight: 'semibold', color: 'text-muted' }, 'Mark all read'),
-      ]),
+      press(
+        {
+          $invoke: 'ops.core.editRecords',
+          args: [
+            $(`{ records: ${MINE}.filter(n, !n.read).map(n, { entity: 'Notice', id: n.id, fields: { read: true } }) }`),
+          ],
+        },
+        { gap: '6px', px: '300', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+        [
+          icon('checks', { size: 'sm', color: 'text-muted' }),
+          t({ fontSize: '200', fontWeight: 'semibold', color: 'text-muted' }, 'Mark all read'),
+        ],
+      ),
     ),
     row(
       { gap: '200', wrap: true },

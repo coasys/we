@@ -42,6 +42,12 @@ const UPCOMING = `local.events.filter(e, ${whenOf('e')}.startDate >= ${TODAY})`;
 /** Upcoming events in date order: sorted by the start of each one's `EventBlock`. */
 const BY_DATE = `local.whens.filter(w, w.startDate >= ${TODAY}).map(w, local.events.find(e, e.children.exists(c, c == w.id || c.id == w.id))).filter(e, e)`;
 
+/**
+ * The event on screen, read by the id in the address. In a handler `event` is what was emitted, which
+ * hides a loop variable of that name, so a handler on the event page reads the event through this.
+ */
+const HERE = 'find(local.events, { id: navigation.params.id })';
+
 const segmented = (label: string, iconName: string, value: string): SchemaNode =>
   press(
     { $setLocal: 'view', value },
@@ -85,7 +91,7 @@ const head: SchemaNode = row(
     ),
     {
       type: 'we-button',
-      props: { variant: 'solid', size: 'md' },
+      props: { variant: 'solid', size: 'md', onClick: { $setLocal: 'creating', value: true } },
       children: [icon('plus', { size: 'sm' }), 'New event'],
     },
   ),
@@ -277,9 +283,10 @@ const rsvpCard: SchemaNode = card(
       props: {
         variant: $(`${myAnswer('event')} == answer.slug ? 'solid' : 'outline'`),
         size: 'sm',
+        // In a handler `event` is what was emitted, so the event on screen is read by the id in the address.
         onClick: {
           $invoke: 'ops.core.respond',
-          args: [$(`{ node: event.id, kind: ${myAnswer('event')} == answer.slug ? '' : answer.slug }`)],
+          args: [$(`{ node: navigation.params.id, kind: ${myAnswer(HERE)} == answer.slug ? '' : answer.slug }`)],
         },
       },
       children: [
@@ -295,12 +302,42 @@ const rsvpCard: SchemaNode = card(
     ),
   ),
   row(
-    { gap: '300', pt: '400', borderTop: '1px solid border' },
-    secondary('Add to calendar', null, 'calendar-plus'),
-    press(null, { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } }, [
-      icon('arrow-up-right', { size: 'sm', color: 'text-muted' }),
-      t({ fontSize: '200', fontWeight: 'semibold', color: 'text-muted' }, 'Invite'),
-    ]),
+    { gap: '300', pt: '400', borderTop: '1px solid border', wrap: true, ay: 'center' },
+    {
+      type: 'we-link',
+      props: {
+        href: $(
+          `calendarFile({ title: event.title, start: ${whenOf('event')}.startDate, end: ${whenOf('event')}.endDate, location: find(local.places, { id: ${whenOf('event')}.location }).name, description: event.textContent, uid: event.id })`,
+        ),
+        download: $("slug(event.title) + '.ics'"),
+        underline: 'none',
+        color: 'text',
+      },
+      children: [secondary('Add to calendar', null, 'calendar-plus')],
+    } as unknown as SchemaNode,
+    press(
+      [
+        {
+          $invoke: 'ops.core.createPost',
+          args: [
+            $(
+              `{ root: { kind: 'message', mode: 'document', textContent: 'Come along to ' + ${HERE}.title + '?' }, blocks: [{ key: 'event', entity: 'EmbedBlock', fields: { target: navigation.params.id, targetType: 'CollectionBlock', label: ${HERE}.title, displayMode: 'card' } }], container: first(local.rooms.filter(r, r.kind == 'channel')).id }`,
+            ),
+          ],
+          onSuccess: [{ $setLocal: 'invited', value: $('navigation.params.id') }],
+        },
+      ],
+      { gap: '6px', px: '200', height: '32px', r: 'pill', hoverProps: { bg: 'item-hover' } },
+      [
+        icon($("local.invited == event.id ? 'check' : 'arrow-up-right'"), { size: 'sm', color: 'text-muted' }),
+        t(
+          { fontSize: '200', fontWeight: 'semibold', color: 'text-muted' },
+          $(
+            "local.invited == event.id ? 'Shared in #' + first(local.rooms.filter(r, r.kind == 'channel')).title : 'Invite in #' + first(local.rooms.filter(r, r.kind == 'channel')).title",
+          ),
+        ),
+      ],
+    ),
   ),
 );
 
@@ -387,19 +424,22 @@ const detail: SchemaNode = each(
       icon('caret-left', { size: 'sm', color: 'text-muted' }),
       t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Events'),
     ]),
-    col(
-      {
-        width: '100%',
-        height: '160px',
-        r: 'surface',
-        overflow: 'hidden',
-        border: '1px solid border',
-        mdUpProps: { height: '260px' },
-      },
-      {
-        type: 'we-image',
-        props: { src: $(`${coverOf('event')}.src`), alt: '', fit: 'cover', width: '100%', height: '100%' },
-      },
+    when(
+      `${coverOf('event')}.src`,
+      col(
+        {
+          width: '100%',
+          height: '160px',
+          r: 'surface',
+          overflow: 'hidden',
+          border: '1px solid border',
+          mdUpProps: { height: '260px' },
+        },
+        {
+          type: 'we-image',
+          props: { src: $(`${coverOf('event')}.src`), alt: '', fit: 'cover', width: '100%', height: '100%' },
+        },
+      ),
     ),
     row(
       { gap: '600', ay: 'start', wrap: true },
@@ -507,7 +547,16 @@ const detail: SchemaNode = each(
               'task',
               row(
                 { gap: '300', ay: 'center' },
-                { type: 'we-checkbox', props: { checked: $("task.status == 'done'") } },
+                {
+                  type: 'we-checkbox',
+                  props: {
+                    checked: $("task.status == 'done'"),
+                    onChange: {
+                      $invoke: 'record.update',
+                      args: ['TaskBlock', $('task.id'), $("{ status: arg.detail ? 'done' : 'todo' }")],
+                    },
+                  },
+                },
                 t(
                   {
                     fontSize: '300',
@@ -524,10 +573,10 @@ const detail: SchemaNode = each(
           { gap: '400', pt: '300' },
           t(
             { variant: 'heading-sm', fontSize: '400' },
-            $("count(event.thread) + ' ' + plural(count(event.thread), 'comment', 'comments')"),
+            $("count(event.responses) + ' ' + plural(count(event.responses), 'comment', 'comments')"),
           ),
           each(
-            'local.comments.filter(c, event.thread.exists(x, x == c.id || x.id == c.id))',
+            'local.comments.filter(c, event.responses.exists(x, x == c.id || x.id == c.id))',
             'c',
             row(
               { gap: '300', ay: 'start' },
@@ -549,26 +598,48 @@ const detail: SchemaNode = each(
                   },
                 ),
                 t({ fontSize: '300' }, $('c.textContent')),
-                when('count(c.signals) > 0', reactions('c', { size: 'xs', add: false })),
+                reactions('c', { size: 'xs' }),
               ),
             ),
           ),
           row(
             { gap: '300', ay: 'center' },
             avatar('first(identity.ownDids)', 'md'),
-            row(
+            col(
+              { flex: '1', minWidth: '0' },
               {
-                flex: '1',
-                height: '44px',
-                px: '400',
-                r: 'pill',
-                bg: 'field',
-                border: '1px solid border',
-                ay: 'center',
-                hoverProps: { bg: 'field-hover' },
+                type: 'we-textarea',
+                props: {
+                  placeholder: 'Ask a question or say you’re bringing something…',
+                  autoGrow: true,
+                  rows: 1,
+                  r: '600',
+                  fontSize: '200',
+                  value: $('local.comment'),
+                  onInput: { $setLocal: 'comment', value: $('arg.detail') },
+                },
               },
-              t({ fontSize: '200', color: 'text-faint' }, 'Ask a question or say you’re bringing something…'),
             ),
+            {
+              type: 'we-button',
+              props: {
+                variant: 'solid',
+                size: 'sm',
+                disabled: $("trim(local.comment ?? '') == ''"),
+                onClick: [
+                  {
+                    $invoke: 'ops.core.createPost',
+                    args: [
+                      $(
+                        "{ root: { kind: 'reply', mode: 'document', textContent: trim(local.comment) }, blocks: [], respondsTo: navigation.params.id, thread: navigation.params.id, threadEntity: 'CollectionBlock' }",
+                      ),
+                    ],
+                    onSuccess: [{ $setLocal: 'comment', value: '' }],
+                  },
+                ],
+              },
+              children: ['Post'],
+            } as unknown as SchemaNode,
           ),
         ),
       ),
@@ -576,6 +647,118 @@ const detail: SchemaNode = each(
     ),
   ),
 );
+
+/** Starting an event: what, when, where and a word about it. The person who starts it hosts it. */
+const NEW_RESET = ['newTitle', 'newStart', 'newEnd', 'newWhere', 'newAbout'].map((name) => ({
+  $setLocal: name,
+  value: '',
+}));
+const labelled = (label: string, control: SchemaNode): SchemaNode =>
+  col({ gap: '100', width: '100%' }, t({ fontSize: '200', fontWeight: 'semibold' }, label), control);
+const newEvent: SchemaNode = when('local.creating', {
+  type: 'we-modal',
+  props: { size: 'md', close: [{ $setLocal: 'creating', value: false }, ...NEW_RESET] },
+  children: [
+    col(
+      { gap: '400', width: '100%' },
+      t({ variant: 'heading-md' }, 'New event'),
+      labelled('What', {
+        type: 'we-input',
+        props: {
+          placeholder: 'Seed swap, work party, potluck…',
+          autofocus: true,
+          value: $('local.newTitle'),
+          onInput: { $setLocal: 'newTitle', value: $('arg.detail') },
+        },
+      }),
+      row(
+        { gap: '300', width: '100%', wrap: true },
+        col(
+          { flex: '1 1 200px' },
+          labelled('Starts', {
+            type: 'we-date-picker',
+            props: {
+              showTime: true,
+              value: $('local.newStart'),
+              onChange: { $setLocal: 'newStart', value: $('arg.detail') },
+            },
+          }),
+        ),
+        col(
+          { flex: '1 1 200px' },
+          labelled('Ends', {
+            type: 'we-date-picker',
+            props: {
+              showTime: true,
+              placeholder: 'Optional',
+              value: $('local.newEnd'),
+              onChange: { $setLocal: 'newEnd', value: $('arg.detail') },
+            },
+          }),
+        ),
+      ),
+      labelled('Where', {
+        type: 'we-input',
+        props: {
+          placeholder: 'Polytunnel, the shed, Alder St…',
+          value: $('local.newWhere'),
+          onInput: { $setLocal: 'newWhere', value: $('arg.detail') },
+        },
+      }),
+      labelled('About it', {
+        type: 'we-textarea',
+        props: {
+          rows: 3,
+          autoGrow: true,
+          placeholder: 'What to expect, what to bring',
+          value: $('local.newAbout'),
+          onInput: { $setLocal: 'newAbout', value: $('arg.detail') },
+        },
+      }),
+      row(
+        { gap: '200', ax: 'end', width: '100%' },
+        {
+          type: 'we-button',
+          props: { variant: 'ghost', onClick: [{ $setLocal: 'creating', value: false }, ...NEW_RESET] },
+          children: ['Cancel'],
+        },
+        {
+          type: 'we-button',
+          props: {
+            variant: 'solid',
+            disabled: $("trim(local.newTitle ?? '') == '' || !local.newStart"),
+            onClick: [
+              {
+                $invoke: 'ops.core.createPost',
+                args: [
+                  $(
+                    "{ root: { kind: 'event', mode: 'document', title: trim(local.newTitle), textContent: trim(local.newAbout ?? '') }, blocks: [], container: spaceSettings.currentSpace.root }",
+                  ),
+                ],
+                onSuccess: [
+                  // Its when, inside it, and where as a place of its own, made in the same write.
+                  {
+                    $invoke: 'ops.core.createRecord',
+                    args: [
+                      $(
+                        "{ entity: 'EventBlock', fields: { title: trim(local.newTitle), startDate: local.newStart, endDate: local.newEnd ? local.newEnd : local.newStart }, relations: trim(local.newWhere ?? '') != '' ? [{ name: 'location', many: false, entries: [{ key: 'place', entity: 'LocationBlock', fields: { name: trim(local.newWhere) } }] }] : [], home: result }",
+                      ),
+                    ],
+                  },
+                  { $invoke: 'ops.core.setOwnInvolvement', args: [$("{ node: result, kind: 'host', on: true }")] },
+                  { $setLocal: 'creating', value: false },
+                  ...NEW_RESET,
+                  { $invoke: 'navigation.navigate', args: ['~/events', $('{ query: { id: result } }')] },
+                ],
+              },
+            ],
+          },
+          children: ['Create event'],
+        },
+      ),
+    ),
+  ],
+} as unknown as SchemaNode);
 
 export const eventsView: TemplateSchema & { id: string } = {
   schemaVersion: 1,
@@ -602,12 +785,21 @@ export const eventsView: TemplateSchema & { id: string } = {
     view: { type: 'string', initial: 'list', syncParam: 'view' },
     month: { type: 'number', initial: 0 },
     roster: { type: 'string', initial: 'going' },
+    creating: { type: 'boolean', initial: false },
+    comment: { type: 'string', initial: '' },
+    invited: { type: 'string', initial: '' },
+    newTitle: { type: 'string', initial: '' },
+    newStart: { type: 'string', initial: '' },
+    newEnd: { type: 'string', initial: '' },
+    newWhere: { type: 'string', initial: '' },
+    newAbout: { type: 'string', initial: '' },
   },
   $queries: {
     ...PEOPLE_QUERIES,
     ...SIGNAL_QUERIES,
     ...EVENT_QUERIES,
     whens: { entity: 'EventBlock', order: { startDate: 'asc' } },
+    rooms: { entity: 'CollectionBlock', where: { kind: 'channel' }, order: { createdAt: 'asc' } },
     comments: {
       entity: 'CollectionBlock',
       where: { kind: 'reply' },
@@ -621,5 +813,6 @@ export const eventsView: TemplateSchema & { id: string } = {
       detail,
       col({ gap: '500', width: '100%' }, head, when("local.view == 'month'", month, list)),
     ),
+    newEvent,
   ],
 };

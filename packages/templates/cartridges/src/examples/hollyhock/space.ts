@@ -7,7 +7,7 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 import { VIEWS_MARKER } from '@we/schema-shared';
 
 import { bannerSvg, CREST_SVG } from './art.ts';
-import { $, avatar, col, each, go, icon, PEOPLE_QUERIES, press, profile, row, t, when } from './ui.ts';
+import { $, avatar, col, each, go, icon, menu, PEOPLE_QUERIES, press, profile, row, t, when } from './ui.ts';
 
 /** The pages in the nav: every view but the profile, which is reached from a face. */
 const PAGES = "navigation.viewNav.filter(v, v.segment != 'profile')";
@@ -92,7 +92,22 @@ const sidebar: SchemaNode = col(
       { width: '52px', height: '52px', r: '500', overflow: 'hidden', border: '3px solid chrome', flex: '0 0 auto' },
       { type: 'we-html', props: { content: CREST_SVG, width: '100%', height: '100%' } },
     ),
-    icon('caret-down', { size: 'sm', color: 'text-muted' }),
+    menu(
+      row(
+        { width: '28px', height: '28px', ax: 'center', ay: 'center', r: 'full', hoverProps: { bg: 'item-hover' } },
+        icon('caret-down', { size: 'sm', color: 'text-muted' }),
+      ),
+      [
+        {
+          label: 'Invite people',
+          icon: 'user-plus',
+          onSelect: { $invoke: 'shell.openSpaceSettings', args: ['people'] },
+        },
+        { label: 'Space settings', icon: 'gear-six', onSelect: { $invoke: 'shell.openSpaceSettings' } },
+        { label: 'Your profile', icon: 'user', onSelect: go('~/profile', '{ id: first(identity.ownDids) }') },
+      ],
+      { label: 'Space menu' },
+    ),
   ),
   col(
     { px: '200', pt: '200', gap: '100' },
@@ -109,27 +124,25 @@ const sidebar: SchemaNode = col(
       ),
     ),
   ),
-  // Search.
-  row(
-    {
-      mt: '400',
-      mb: '300',
-      gap: '200',
-      height: '38px',
-      px: '300',
-      r: '400',
-      bg: 'surface',
-      border: '1px solid border',
-      ay: 'center',
-      hoverProps: { borderColor: 'border-hover' },
+  // Search: the feed, for words in a post. The box shows what the address is searching for, and
+  // what is being typed only while it is typed, so clearing the search on the page empties it too.
+  row({ mt: '400', mb: '300', width: '100%' }, {
+    type: 'we-input',
+    props: {
+      size: 'sm',
+      width: '100%',
+      placeholder: 'Search the commons',
+      value: $("local.search ?? navigation.params.q ?? ''"),
+      onInput: { $setLocal: 'search', value: $('arg.detail') },
+      onKeyDown: {
+        $if: {
+          condition: $("arg.detail.key == 'Enter'"),
+          then: [go('~/home', "{ q: trim(local.search ?? '') }"), { $setLocal: 'search', value: null }],
+        },
+      },
     },
-    icon('magnifying-glass', { size: 'xs', color: 'text-faint' }),
-    t({ fontSize: '200', color: 'text-faint', flex: '1' }, 'Search the commons'),
-    row(
-      { px: '6px', height: '20px', ay: 'center', r: '200', border: '1px solid border' },
-      t({ fontSize: '11px', color: 'text-faint' }, '⌘K'),
-    ),
-  ),
+    children: [{ ...icon('magnifying-glass', { size: 'xs', color: 'text-faint', mr: '200' }), slot: 'start' }],
+  } as unknown as SchemaNode),
   // The pages.
   col(
     { gap: '2px' },
@@ -305,6 +318,7 @@ export const hollyhockSpace: TemplateSchema & { id: string } = {
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', height: '100dvh' },
+  $localState: { search: { type: 'string', initial: null } },
   children: [{ type: '$routes' }],
   routes: [
     {

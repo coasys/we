@@ -280,21 +280,126 @@ export function reactions(record: string, opts: { size?: 'sm' | 'xs'; add?: bool
     ...(opts.add === false
       ? []
       : [
-          row(
-            {
-              ay: 'center',
-              ax: 'center',
-              height: small ? '26px' : '30px',
-              px: '8px',
-              r: 'pill',
-              border: '1px dashed border',
-              color: 'text-faint',
-              cursor: 'pointer',
-              hoverProps: { borderColor: 'border-hover', color: 'text-muted' },
-            },
-            icon('smiley', { size: 'sm' }),
-            t({ fontSize: '12px', fontWeight: 'bold', mt: '-8px', ml: '-2px' }, '+'),
+          popover(
+            row(
+              {
+                ay: 'center',
+                ax: 'center',
+                height: small ? '26px' : '30px',
+                px: '8px',
+                r: 'pill',
+                border: '1px dashed border',
+                color: 'text-faint',
+                cursor: 'pointer',
+                hoverProps: { borderColor: 'border-hover', color: 'text-muted' },
+              },
+              icon('smiley', { size: 'sm' }),
+              t({ fontSize: '12px', fontWeight: 'bold', mt: '-8px', ml: '-2px' }, '+'),
+            ),
+            reactionPicker(record),
+            { label: 'Add a reaction' },
           ),
         ]),
   );
+}
+
+// --------------------------------------------------------------------------------- floating things
+
+/**
+ * Something that opens a floating panel: the trigger pressed, the panel beside it. `we-popover`
+ * owns the opening, the placement and the dismissing; a press inside the panel that should close it
+ * says so with `dismiss` (a menu item) or by being a menu item at all.
+ */
+export function popover(
+  trigger: SchemaNode,
+  content: SchemaNode,
+  opts: { placement?: string; label?: string } = {},
+): SchemaNode {
+  return {
+    type: 'we-popover',
+    props: { placement: opts.placement ?? 'bottom-start' },
+    children: [
+      {
+        type: 'we-button',
+        slot: 'trigger',
+        props: { variant: 'bare', ...(opts.label ? { label: opts.label } : {}) },
+        children: [trigger],
+      },
+      { type: 'div', slot: 'content', children: [content] },
+    ],
+  } as unknown as SchemaNode;
+}
+
+export interface MenuItem {
+  label: string | Expr;
+  icon: string;
+  onSelect: unknown;
+  /** Shown only while this holds. */
+  when?: string;
+  tone?: 'danger';
+}
+
+/** A menu of actions in a popover, each closing it as it fires. */
+export function menu(
+  trigger: SchemaNode,
+  items: MenuItem[],
+  opts: { placement?: string; label?: string } = {},
+): SchemaNode {
+  const item = (m: MenuItem): SchemaNode => {
+    const node = {
+      type: 'we-menu-item',
+      props: { dismiss: true, onSelect: m.onSelect, ...(m.tone ? { tone: m.tone } : {}) },
+      children: [
+        icon(m.icon, { size: 'sm', slot: 'start', color: m.tone === 'danger' ? 'danger-text' : 'text-muted' }),
+        m.label,
+      ],
+    } as unknown as SchemaNode;
+    return m.when ? when(m.when, node) : node;
+  };
+  return popover(trigger, { type: 'we-menu', children: items.map(item) } as unknown as SchemaNode, {
+    placement: opts.placement ?? 'bottom-end',
+    label: opts.label,
+  });
+}
+
+/**
+ * Every reaction the space offers, as a grid of faces: pressing one gives it, or takes it back when
+ * it is already the reader's.
+ */
+export function reactionPicker(record: string): SchemaNode {
+  return {
+    type: 'Grid',
+    props: {
+      columns: 6,
+      gap: '100',
+      p: '200',
+      bg: 'surface-raised',
+      r: 'surface',
+      shadow: 'lg',
+      border: '1px solid border',
+    },
+    children: [
+      each('local.signalTypes', 'kind', {
+        type: 'we-button',
+        props: {
+          variant: 'ghost',
+          size: 'sm',
+          square: true,
+          label: $('kind.name'),
+          bg: $(`${mine(record, 'kind')} ? 'accent-soft' : 'transparent'`),
+          onClick: {
+            $if: {
+              condition: $(mine(record, 'kind')),
+              then: { $invoke: 'ops.core.withdrawSignal', args: [$(`{ node: ${record}.id, signalType: kind.id }`)] },
+              else: {
+                $invoke: 'ops.core.upsertSignal',
+                args: [$(`{ node: ${record}.id, signalType: kind.id, value: 1 }`)],
+              },
+            },
+          },
+        },
+        children: [t({ fontSize: '18px', lineHeight: 'none' }, $('kind.icon'))],
+      } as unknown as SchemaNode),
+    ],
+  } as unknown as SchemaNode;
 }

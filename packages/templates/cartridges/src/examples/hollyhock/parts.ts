@@ -11,21 +11,26 @@ import {
   $,
   avatar,
   card,
+  chip,
   col,
   dot,
   each,
   type Expr,
   go,
   icon,
+  menu,
   PEOPLE_QUERIES,
+  popover,
   presentAvatar,
   press,
   profile,
+  reactionPicker,
   reactions,
   roleBadge,
   row,
   SIGNAL_QUERIES,
   t,
+  TODAY,
   TOPIC_QUERIES,
   topicDot,
   topicOf,
@@ -357,6 +362,96 @@ function repliesLink(post: string, onClick: unknown): SchemaNode {
   );
 }
 
+const mineRecord = (record: string) => `${record}.author in identity.ownDids`;
+const pinsOf = (record: string) => `local.pinned.filter(l, l.node == ${record}.id)`;
+
+/**
+ * What can be done to a post from its corner: the author edits or deletes it, anyone pins it for
+ * the commons or copies its words. A delete the commons has built on (replies, reactions) is
+ * refused by the operation itself, which says why.
+ */
+export function postMenu(post: string): SchemaNode {
+  return menu(
+    {
+      type: 'Row',
+      props: { width: '32px', height: '32px', ax: 'center', ay: 'center', r: 'full', hoverProps: { bg: 'item-hover' } },
+      children: [icon('dots-three')],
+    } as unknown as SchemaNode,
+    [
+      {
+        label: 'Edit',
+        icon: 'pencil-simple',
+        when: mineRecord(post),
+        onSelect: [
+          { $setLocal: 'editText', value: $(`${post}.textContent`) },
+          { $setLocal: 'editing', value: $(`${post}.id`) },
+        ],
+      },
+      {
+        label: 'Pin to the top',
+        icon: 'push-pin',
+        when: `count(${pinsOf(post)}) == 0`,
+        onSelect: { $invoke: 'record.create', args: ['SpaceLandmark', $(`{ name: 'pinned', node: ${post}.id }`)] },
+      },
+      {
+        label: 'Unpin',
+        icon: 'push-pin-slash',
+        when: `count(${pinsOf(post)}) > 0`,
+        onSelect: { $invoke: 'record.delete', args: ['SpaceLandmark', $(`first(${pinsOf(post)}).id`)] },
+      },
+      {
+        label: 'Delete',
+        icon: 'trash',
+        tone: 'danger',
+        when: mineRecord(post),
+        onSelect: { $invoke: 'ops.core.deletePost', args: [$(`{ post: ${post}.id }`)] },
+      },
+    ],
+    { label: 'More' },
+  );
+}
+
+/** A post's words opened for its author to change, in place. */
+function editor(post: string): SchemaNode {
+  return col(
+    { gap: '300', width: '100%' },
+    {
+      type: 'we-textarea',
+      props: {
+        autoGrow: true,
+        rows: 3,
+        fontSize: '300',
+        value: $('local.editText'),
+        onInput: { $setLocal: 'editText', value: $('arg.detail') },
+      },
+    },
+    row(
+      { gap: '200', ax: 'end' },
+      {
+        type: 'we-button',
+        props: { variant: 'ghost', size: 'sm', onClick: { $setLocal: 'editing', value: '' } },
+        children: ['Cancel'],
+      },
+      {
+        type: 'we-button',
+        props: {
+          variant: 'solid',
+          size: 'sm',
+          disabled: $("trim(local.editText ?? '') == ''"),
+          onClick: [
+            {
+              $invoke: 'record.update',
+              args: ['CollectionBlock', $(`${post}.id`), $('{ textContent: trim(local.editText) }')],
+            },
+            { $setLocal: 'editing', value: '' },
+          ],
+        },
+        children: ['Save'],
+      },
+    ),
+  );
+}
+
 /**
  * A post on the feed: who and when and what about, its title and words, its media in the shape of
  * the kind of post it is, and its reactions and answers. Press anywhere on it to open its thread.
@@ -383,16 +478,22 @@ export function postCard(post = 'post', opts: { open?: boolean } = {}): SchemaNo
     row(
       { ax: 'between', ay: 'center', gap: '300' },
       byline(`${post}.author`, [when_(`${post}.createdAt`), when(topic, dot), topicDot(topic)]),
-      {
-        type: 'we-button',
-        props: { variant: 'ghost', size: 'sm', square: true, label: 'More' },
-        children: [icon('dots-three')],
-      },
+      postMenu(post),
     ),
-    when(`${post}.title`, t({ variant: 'heading-sm', fontSize: '500', lineHeight: 'snug' }, $(`${post}.title`))),
-    t(
-      { fontSize: '300', lineHeight: 'relaxed', whiteSpace: 'pre-line', lines: opts.open ? 0 : 6 },
-      $(`${post}.textContent`),
+    when(
+      `local.editing == ${post}.id`,
+      editor(post),
+      press(
+        opts.open ? null : open,
+        { direction: 'column', gap: '300', ax: 'start', cursor: opts.open ? 'auto' : 'pointer' },
+        [
+          when(`${post}.title`, t({ variant: 'heading-sm', fontSize: '500', lineHeight: 'snug' }, $(`${post}.title`))),
+          t(
+            { fontSize: '300', lineHeight: 'relaxed', whiteSpace: 'pre-line', lines: opts.open ? 0 : 6 },
+            $(`${post}.textContent`),
+          ),
+        ],
+      ),
     ),
     gallery(post),
     linkPreview(post),
@@ -401,7 +502,28 @@ export function postCard(post = 'post', opts: { open?: boolean } = {}): SchemaNo
     row(
       { ax: 'between', ay: 'center', gap: '300', pt: '100' },
       reactions(post),
-      opts.open ? row({}) : repliesLink(post, open),
+      opts.open
+        ? row({})
+        : when(
+            `${post}.$replies > 0`,
+            repliesLink(post, open),
+            press(
+              open,
+              {
+                gap: '200',
+                ay: 'center',
+                px: '200',
+                py: '100',
+                r: 'pill',
+                flex: '0 0 auto',
+                hoverProps: { bg: 'item-hover' },
+              },
+              [
+                icon('chat-circle', { size: 'sm', color: 'text-muted' }),
+                t({ fontSize: '200', fontWeight: 'medium', color: 'text-muted' }, 'Reply'),
+              ],
+            ),
+          ),
     ),
   );
 }
@@ -409,8 +531,113 @@ export function postCard(post = 'post', opts: { open?: boolean } = {}): SchemaNo
 // ============================================================================ the composer
 
 /** The box a post starts in: the reader's face, room to write, what to attach, who sees it. */
+const ATTACH = [
+  { id: 'link', icon: 'link', label: 'Add a link' },
+  { id: 'poll', icon: 'chart-bar', label: 'Ask a poll' },
+  { id: 'event', icon: 'calendar-blank', label: 'Share an event' },
+];
+
+/**
+ * What the composer will post besides its words, as `createPost` blocks: the pictures picked, then
+ * the link, poll or event the open tray holds. The words of a poll are its question.
+ */
+const COMPOSED_BLOCKS =
+  'concat(' +
+  "(local.images ?? []).map(i, { key: i.fileToken, entity: 'ImageBlock', fields: { src: i, altText: '' } }), " +
+  "local.attach == 'link' && trim(local.linkUrl ?? '') != '' ? [{ key: 'link', entity: 'LinkBlock', fields: { url: startsWith(trim(local.linkUrl), 'http') ? trim(local.linkUrl) : 'https://' + trim(local.linkUrl), title: trim(local.linkUrl) } }] : [], " +
+  "local.attach == 'poll' && count(pollsTally({ options: local.pollOptions })) > 1 ? [{ key: 'poll', entity: 'Poll', fields: { question: trim(local.draft), options: local.pollOptions, closed: false } }] : [], " +
+  "local.attach == 'event' && local.shareEvent ? [{ key: 'event', entity: 'EmbedBlock', fields: { target: local.shareEvent, targetType: 'CollectionBlock', label: find(local.events, { id: local.shareEvent }).title, displayMode: 'card' } }] : []" +
+  ')';
+
+/** Something to post: words, or at least a picture or an event to share. */
+const CAN_POST =
+  "(trim(local.draft ?? '') != '' || count(local.images ?? []) > 0 || (local.attach == 'event' && local.shareEvent)) && " +
+  "(local.attach != 'poll' || (trim(local.draft ?? '') != '' && count(pollsTally({ options: local.pollOptions })) > 1))";
+
+const field = (local: string, placeholder: string): SchemaNode => ({
+  type: 'we-input',
+  props: {
+    placeholder,
+    size: 'sm',
+    value: $(`local.${local}`),
+    onInput: { $setLocal: local, value: $('arg.detail') },
+  },
+});
+
+function attachTray(): SchemaNode {
+  return col(
+    { gap: '200', pl: '700', ml: '300' },
+    when(
+      'count(local.images ?? []) > 0',
+      row(
+        { gap: '200', wrap: true },
+        each(
+          'local.images',
+          'img',
+          col(
+            {
+              position: 'relative',
+              width: '96px',
+              height: '96px',
+              r: '400',
+              overflow: 'hidden',
+              border: '1px solid border',
+            },
+            {
+              type: 'we-image',
+              props: { src: $('img.preview'), alt: $('img.name'), fit: 'cover', width: '100%', height: '100%' },
+            },
+            {
+              type: 'we-button',
+              props: {
+                variant: 'solid',
+                size: 'xs',
+                square: true,
+                r: 'full',
+                label: 'Remove picture',
+                position: 'absolute',
+                top: '4px',
+                right: '4px',
+                onClick: { $setLocal: 'images', value: $('local.images.filter(i, i.fileToken != img.fileToken)') },
+              },
+              children: [icon('x', { size: 'xs' })],
+            } as unknown as SchemaNode,
+          ),
+        ),
+      ),
+    ),
+    when("local.attach == 'link'", field('linkUrl', 'Paste a link — https://…')),
+    when(
+      "local.attach == 'poll'",
+      col({ gap: '100' }, field('pollOptions', 'Choices, separated by commas — your words above are the question')),
+    ),
+    when(
+      "local.attach == 'event'",
+      row(
+        { gap: '200', wrap: true },
+        each(
+          `slice(local.events.filter(e, ${whenOf('e')}.startDate >= ${TODAY}), 0, 6)`,
+          'ev',
+          chip($('ev.title'), 'local.shareEvent == ev.id', {
+            $setLocal: 'shareEvent',
+            value: $("local.shareEvent == ev.id ? '' : ev.id"),
+          }),
+        ),
+      ),
+    ),
+  );
+}
+
 export function composer(): SchemaNode {
   const me = 'first(identity.ownDids)';
+  const reset = [
+    { $setLocal: 'draft', value: '' },
+    { $setLocal: 'images', value: [] },
+    { $setLocal: 'attach', value: '' },
+    { $setLocal: 'linkUrl', value: '' },
+    { $setLocal: 'pollOptions', value: '' },
+    { $setLocal: 'shareEvent', value: '' },
+  ];
   return card(
     { p: '400', pb: '300', gap: '300' },
     row(
@@ -421,26 +648,55 @@ export function composer(): SchemaNode {
         {
           type: 'we-textarea',
           props: {
-            placeholder: 'Share something with the commons…',
+            placeholder: $(
+              "local.attach == 'poll' ? 'Ask the commons a question…' : 'Share something with the commons…'",
+            ),
             autoGrow: true,
             rows: 2,
             bg: 'transparent',
             border: 'none',
             fontSize: '400',
             value: $('local.draft'),
-            onInput: { $setLocal: 'draft', value: $('arg') },
+            onInput: { $setLocal: 'draft', value: $('arg.detail') },
           },
         },
       ),
     ),
+    attachTray(),
     row(
       { ax: 'between', ay: 'center', pl: '700', pt: '300', borderTop: '1px solid border', ml: '300' },
       row(
-        { gap: '100' },
-        ...['image', 'link', 'chart-bar', 'calendar-blank'].map((name): SchemaNode => ({
+        { gap: '100', ay: 'center' },
+        {
+          type: 'we-file-upload',
+          props: {
+            accept: 'image/*',
+            multiple: true,
+            forget: true,
+            border: 'none',
+            bg: 'transparent',
+            p: '0',
+            minHeight: '0',
+            width: '32px',
+            height: '32px',
+            ax: 'center',
+            ay: 'center',
+            r: '400',
+            hoverProps: { bg: 'item-hover' },
+            onChange: { $setLocal: 'images', value: $('concat(local.images ?? [], arg.detail ?? [])') },
+          },
+          children: [icon('image', { color: 'accent-text', size: 'sm' })],
+        } as unknown as SchemaNode,
+        ...ATTACH.map((a): SchemaNode => ({
           type: 'we-button',
-          props: { variant: 'ghost', size: 'sm', square: true, label: name },
-          children: [icon(name, { color: 'accent-text', size: 'sm' })],
+          props: {
+            variant: $(`local.attach == '${a.id}' ? 'soft' : 'ghost'`),
+            size: 'sm',
+            square: true,
+            label: a.label,
+            onClick: { $setLocal: 'attach', value: $(`local.attach == '${a.id}' ? '' : '${a.id}'`) },
+          },
+          children: [icon(a.icon, { color: 'accent-text', size: 'sm' })],
         })),
       ),
       row(
@@ -458,22 +714,17 @@ export function composer(): SchemaNode {
           props: {
             variant: 'solid',
             size: 'sm',
+            disabled: $(`!(${CAN_POST})`),
             onClick: [
               {
-                $invoke: 'record.create',
+                $invoke: 'ops.core.createPost',
                 args: [
-                  'CollectionBlock',
-                  $("{ kind: 'post', mode: 'document', textContent: local.draft }"),
-                  {
-                    parent: {
-                      id: $('spaceSettings.currentSpace.root'),
-                      relation: 'children',
-                      entity: 'CollectionBlock',
-                    },
-                  },
+                  $(
+                    `{ root: { kind: 'post', mode: 'document', textContent: trim(local.draft ?? '') }, blocks: ${COMPOSED_BLOCKS}, container: spaceSettings.currentSpace.root }`,
+                  ),
                 ],
+                onSuccess: reset,
               },
-              { $setLocal: 'draft', value: '' },
             ],
           },
           children: ['Post'],
@@ -545,7 +796,7 @@ export const EVENT_QUERIES = {
   events: {
     entity: 'CollectionBlock',
     where: { kind: 'event' },
-    include: { ...EVENT_INCLUDE, thread: true },
+    include: { ...EVENT_INCLUDE, thread: true, responses: true },
   },
   involvements: { entity: 'Involvement' },
   places: { entity: 'LocationBlock' },
@@ -695,6 +946,68 @@ export function eventRow(event = 'event'): SchemaNode {
 // ============================================================================ a message group
 
 /**
+ * What can be done to a message, floating at its top right: react, answer in a thread, and from the
+ * corner pin it or — the author — delete it.
+ */
+function messageActions(message: string): SchemaNode {
+  const pins = `local.pinned.filter(l, l.node == ${message}.id)`;
+  const tool = (name: string): SchemaNode =>
+    row(
+      { width: '30px', height: '30px', ax: 'center', ay: 'center', r: '300', hoverProps: { bg: 'item-hover' } },
+      icon(name, { size: 'sm', color: 'text-muted' }),
+    );
+  return row(
+    {
+      position: 'absolute',
+      top: '-14px',
+      right: '20px',
+      zIndex: 2,
+      gap: '2px',
+      p: '2px',
+      bg: 'surface',
+      border: '1px solid border',
+      r: '400',
+      shadow: 'sm',
+    },
+    popover(tool('smiley'), reactionPicker(message), { placement: 'bottom-end', label: 'Add a reaction' }),
+    when(
+      '!navigation.params.thread',
+      press(
+        go('~/chat', `{ id: navigation.params.id, thread: ${message}.id }`),
+        { r: '300' },
+        [tool('chat-teardrop-text')],
+        'Reply in thread',
+      ),
+    ),
+    menu(
+      tool('dots-three'),
+      [
+        {
+          label: 'Pin to the channel',
+          icon: 'push-pin',
+          when: `count(${pins}) == 0`,
+          onSelect: { $invoke: 'record.create', args: ['SpaceLandmark', $(`{ name: 'pinned', node: ${message}.id }`)] },
+        },
+        {
+          label: 'Unpin',
+          icon: 'push-pin-slash',
+          when: `count(${pins}) > 0`,
+          onSelect: { $invoke: 'record.delete', args: ['SpaceLandmark', $(`first(${pins}).id`)] },
+        },
+        {
+          label: 'Delete',
+          icon: 'trash',
+          tone: 'danger',
+          when: `${message}.author in identity.ownDids`,
+          onSelect: { $invoke: 'ops.core.deletePost', args: [$(`{ post: ${message}.id }`)] },
+        },
+      ],
+      { label: 'More' },
+    ),
+  );
+}
+
+/**
  * Messages in a channel: a run from one person within a few minutes is one group, with their face
  * and name once. A message's own reactions and quoted reply hang under its words; a thread under it
  * says how many answered.
@@ -716,7 +1029,11 @@ export function messageGroup(message = 'message', prev = 'prev'): SchemaNode {
       ),
       hoverProps: { bg: $(`${message}.mentions.exists(m, m in identity.ownDids) ? 'warning-soft' : 'surface-hover'`) },
       position: 'relative',
+      // The actions are drawn on the message the pointer last came into, held by its id rather than
+      // a flag per row: leaving for the reaction picker must not take the picker's trigger away.
+      onMouseEnter: { $setLocal: 'hovered', value: $(`${message}.id`) },
     },
+    when(`local.hovered == ${message}.id`, messageActions(message)),
     when(
       grouped,
       col(
@@ -823,7 +1140,8 @@ export function messageGroup(message = 'message', prev = 'prev'): SchemaNode {
           icon('download-simple', { size: 'sm', color: 'text-muted' }),
         ),
       ),
-      when(`count(${message}.signals) > 0`, reactions(message, { size: 'xs', add: false })),
+      col({ maxWidth: '420px', width: '100%' }, eventEmbed(message)),
+      when(`count(${message}.signals) > 0`, reactions(message, { size: 'xs' })),
       when(
         `${message}.$threadCount > 0`,
         press(
@@ -928,7 +1246,18 @@ const NOTICE_TONE = `{ mention: 'warning', reply: 'blue', reaction: 'pink', even
 export function noticeRow(n = 'notice'): SchemaNode {
   const actors = `split(${n}.actors, ',')`;
   return press(
-    go($(`'~/' + ${n}.page`), `${n}.record ? (${n}.page == 'home' ? { post: ${n}.record } : { id: ${n}.record }) : {}`),
+    [
+      {
+        $if: {
+          condition: $(`!${n}.read`),
+          then: { $invoke: 'record.update', args: ['Notice', $(`${n}.id`), { read: true }] },
+        },
+      },
+      go(
+        $(`'~/' + ${n}.page`),
+        `${n}.record ? (${n}.page == 'home' ? { post: ${n}.record } : { id: ${n}.record }) : {}`,
+      ),
+    ],
     {
       width: '100%',
       gap: '400',
