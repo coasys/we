@@ -303,10 +303,10 @@ const rail: SchemaNode = railShell({
               action: {
                 icon: 'gear',
                 label: 'Space settings',
-                onClick: [
+                onClick: andClose([
                   { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
                   { $invoke: 'shell.openSpaceSettings' },
-                ],
+                ]),
               },
               /*
                 Which space the call is in — now that a call outlives leaving its space, that is a
