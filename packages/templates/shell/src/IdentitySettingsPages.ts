@@ -708,7 +708,7 @@ export const requestList: SchemaNode = when('count(deviceStore.requests)', {
 
 export const deviceListFootnote: SchemaNode = footnote(
   'lock',
-  'Removing a device signs it out of your identity. What it did before stays yours. Only your devices can see device names.',
+  'Remove device signs it out, and what it did before stays yours. Lost or stolen… also stops trusting what it did after a time you choose. Only your devices can see device names.',
 );
 
 // ─── Which device serves you ────────────────────────────────────────────────────

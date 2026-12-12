@@ -1462,6 +1462,10 @@ function navItem(label: string, icon: string, path: string): SchemaNode {
       autofocus: { $: `${SETTINGS_PHONE_LIST} && local.settingsFrom == '${path}'` },
       // A full-width row: in the column beside the page from `sm` up, in the list on a phone.
       width: '100%',
+      // A wrapped label grows the entry instead of clipping under a tall line height; the md height
+      // stays as the least it is.
+      height: 'auto',
+      minHeight: 'calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px))',
       ax: 'start',
       // On a phone, choosing it opens the page in place of the list — see `PAGE_OPEN`.
       onClick: [
@@ -1744,6 +1748,10 @@ export const settingsTemplate: TemplateSchema = {
                 */
                 position: 'sticky',
                 top: '24px',
+                // Never taller than the window, and scrolls inside itself, so the lower entries
+                // stay reachable on a short window.
+                maxHeight: 'calc(100vh - 24px)',
+                overflowY: 'auto',
                 smUpProps: {
                   gap: '300',
                   width: '200px',
