@@ -46,20 +46,17 @@ const PAIRED_KEYS: Readonly<Record<string, string>> = {
  * (paths, listeners, ports) is shown, and not offered.
  *
  * `held` is what was typed into a paired key and is not in the file yet: its row shows it, and says
- * what it waits for. `pairSaving` is a write of the pair in flight: until it ends, neither row takes
- * an edit, so nothing typed meanwhile can be lost or undone by it.
+ * what it waits for.
  */
 export function executorConfigRows(
   config: ExecutorConfig | null,
   onThisMachine = true,
   held: Readonly<Record<string, unknown>> = {},
-  pairSaving = false,
 ): ExecutorConfigRow[] {
   return (config?.entries ?? []).map((entry) => {
     const isHeld = entry.key in held;
     const value = isHeld ? held[entry.key] : entry.value;
     const partner = PAIRED_KEYS[entry.key];
-    const saving = pairSaving && partner !== undefined;
     const kind: ExecutorConfigRow['kind'] = entry.kind === 'object' ? 'fixed' : entry.kind;
     const machineOnly = entry.writableFrom === 'this-machine';
     // Every field is optional in the executor's file, so `null` is unset too.
@@ -79,20 +76,18 @@ export function executorConfigRows(
       value: shown,
       kind,
       choice: value == null ? 'default' : value === true ? 'on' : 'off',
-      editable: !entry.pinned && !saving && kind !== 'fixed' && (onThisMachine || !machineOnly),
+      editable: !entry.pinned && kind !== 'fixed' && (onThisMachine || !machineOnly),
       note: entry.pinned
         ? 'Set automatically'
-        : saving
-          ? 'Saving…'
-          : isHeld
-            ? partner in held
-              ? 'Not saved'
-              : `Saves once ${partner} is set`
-            : machineOnly
-              ? onThisMachine
-                ? "Can't be changed remotely"
-                : 'Only on the host'
-              : '',
+        : isHeld
+          ? partner in held
+            ? 'Not saved'
+            : `Saves once ${partner} is set`
+          : machineOnly
+            ? onThisMachine
+              ? "Can't be changed remotely"
+              : 'Only on the host'
+            : '',
     };
   });
 }
@@ -148,37 +143,27 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   const [executorRestartPending, setExecutorRestartPending] = signal(false);
   const [logLevelMap, setLogLevelMap] = signal<Record<string, string>>({});
   const [backupStatus, setBackupStatus] = signal('');
-  const [executorConfig, setExecutorConfig] = signal<ExecutorConfig | null>(null);
+  /**
+   * The config of one backend: the last read, with every write that backend acknowledged patched in
+   * (so a saved key never shows as unsaved while its read back is overtaken or fails, and clearing it
+   * unsets it), and the paired keys typed but not written (see {@link PAIRED_KEYS}). `target` is the
+   * backend it belongs to; for any other backend it counts as absent.
+   */
+  const [record, setRecord] = signal<{
+    target: ReturnType<typeof runtime>;
+    config: ExecutorConfig | null;
+    held: Record<string, unknown>;
+  }>({ target: undefined, config: null, held: {} });
+  const current = () => {
+    const now = record();
+    return now.target === runtime() ? now : { ...now, config: null, held: {} };
+  };
   const [executorLogTail, setExecutorLogTail] = signal('');
+  const executorConfig = memo(() => current().config);
   const executorConfigFile = memo(() => executorConfig()?.file ?? '');
-  /** Paired keys typed but not written: see {@link PAIRED_KEYS}. */
-  const [heldValues, setHeldValues] = signal<Record<string, unknown>>({});
-  /** The backend the held values were typed for. */
-  let heldFor: ReturnType<typeof runtime>;
-  const [pairSaving, setPairSaving] = signal(false);
-  /**
-   * The writes a backend acknowledged that no read has shown yet, in order. `read` is the count of
-   * reads begun when the write was acknowledged: every read begun after it covers it.
-   */
-  const [acknowledged, setAcknowledged] = signal<
-    { read: number; target: ReturnType<typeof runtime>; set: Record<string, unknown>; unset: string[] }[]
-  >([]);
-  /**
-   * The config as the file holds it: the last read, with every write of this backend acknowledged
-   * since then on top, in order. The rows and their edits go by this, so a saved key never shows
-   * as unsaved while its read back is overtaken or fails (and clearing it unsets it).
-   */
-  const shownConfig = memo(() => {
-    const config = executorConfig();
-    const writes = acknowledged().filter((write) => write.target === runtime());
-    if (!config || !writes.length) return config;
-    const values = new Map(config.entries.map(({ key, value }) => [key, value]));
-    for (const { set, unset } of writes) {
-      for (const key of unset) values.set(key, null);
-      for (const [key, value] of Object.entries(set)) values.set(key, value);
-    }
-    return { ...config, entries: config.entries.map((entry) => ({ ...entry, value: values.get(entry.key) })) };
-  });
+  const heldValues = memo(() => current().held);
+  /** Queues the edits of a row, so each decision reads the state after the previous write ended. */
+  let queue: Promise<unknown> = Promise.resolve();
 
   const executorHost = () => platform.executor;
   /**
@@ -189,7 +174,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   const onServer = memo(() => runtime()?.onThisMachine === false);
   /** The server said it restarts only from its own machine, so Restart is no longer offered. */
   const [restartRefused, setRestartRefused] = signal(false);
-  const configRows = memo(() => executorConfigRows(shownConfig(), !onServer(), heldValues(), pairSaving()));
+  const configRows = memo(() => executorConfigRows(executorConfig(), !onServer(), heldValues()));
   const canConfigureExecutor = memo(() => (onServer() ? !!runtime()?.executorConfig : !!executorHost()));
   /**
    * Whether the backend keeps its settings in its own config file, written through the port. Where
@@ -228,12 +213,13 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     const config = loaded.value;
     const value = (key: string) => config.entries.find((entry) => entry.key === key)?.value;
     batch(() => {
-      setAcknowledged(acknowledged().filter((write) => write.target === target && write.read >= load));
       // A held value waits for its partner; once the file holds the partner, it waits for nothing.
-      setHeldValues(
-        Object.fromEntries(Object.entries(heldValues()).filter(([key]) => value(PAIRED_KEYS[key]) == null)),
-      );
-      setExecutorConfig(config);
+      const held = record().target === target ? record().held : {};
+      setRecord({
+        target,
+        config,
+        held: Object.fromEntries(Object.entries(held).filter(([key]) => value(PAIRED_KEYS[key]) == null)),
+      });
       setMcpEnabledSignal(value('mcp_enabled') === true);
       setMcpPortSignal(typeof value('mcp_port') === 'number' ? (value('mcp_port') as number) : 3001);
       const levels = value('log_config');
@@ -246,7 +232,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
    * Write keys to the config file, then read it back. A key the backend will not write is said in
    * the error slot, in its own words, with the key it is about. True when every key was written.
    *
-   * The rows show the write as soon as the backend acknowledges it (see `shownConfig`), and the
+   * The rows show the write as soon as the backend acknowledges it (see `record`), and the
    * restart notice follows it. A write that ends after the settings moved to another backend changes
    * nothing there, and says nothing there.
    */
@@ -259,15 +245,23 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     if (runtime() !== target) return !refused.length;
     const refusedKeys = new Set(refused.map(({ key }) => key));
     batch(() => {
-      setAcknowledged([
-        ...acknowledged(),
-        {
-          read: configLoad,
-          target,
-          set: Object.fromEntries(Object.entries(set).filter(([key]) => !refusedKeys.has(key))),
-          unset: unset.filter((key) => !refusedKeys.has(key)),
+      // The read this starts is newer than any begun before, which the load guard drops: until it
+      // lands, the patch is what the rows show.
+      const written = Object.entries(set).filter(([key]) => !refusedKeys.has(key));
+      const cleared = unset.filter((key) => !refusedKeys.has(key));
+      const now = current();
+      const gone = new Set([...written.map(([key]) => key), ...cleared]);
+      const patch = new Map<string, unknown>([...cleared.map((key) => [key, null] as const), ...written]);
+      setRecord({
+        target,
+        config: now.config && {
+          ...now.config,
+          entries: now.config.entries.map((entry) =>
+            patch.has(entry.key) ? { ...entry, value: patch.get(entry.key) } : entry,
+          ),
         },
-      ]);
+        held: Object.fromEntries(Object.entries(now.held).filter(([key]) => !gone.has(key))),
+      });
       setExecutorRestartPending(restartPending);
     });
     await loadExecutorConfig();
@@ -278,33 +272,27 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     return !refused.length;
   }
 
-  /** A write of the pair: its rows take no edit until it ends (see `executorConfigRows`). */
-  async function writePair(set: Record<string, unknown>, unset: string[] = []): Promise<boolean> {
-    setPairSaving(true);
-    try {
-      return await writeExecutorConfig(set, unset);
-    } finally {
-      setPairSaving(false);
-    }
+  function setExecutorConfigValue(key: string, value: unknown): Promise<void> {
+    queue = queue.then(() => editExecutorConfigValue(key, value)).catch(() => undefined);
+    return queue as Promise<void>;
   }
 
-  async function setExecutorConfigValue(key: string, value: unknown): Promise<void> {
+  async function editExecutorConfigValue(key: string, value: unknown): Promise<void> {
     const row = configRows().find((r) => r.key === key);
     if (!row?.editable) return;
     const raw: unknown = value && typeof value === 'object' && 'detail' in value ? value.detail : value;
     const partner = PAIRED_KEYS[key];
-    const other = shownConfig()?.entries.find((entry) => entry.key === partner);
+    const other = executorConfig()?.entries.find((entry) => entry.key === partner);
     const { [key]: held, ...rest } = heldValues();
     // Empty, or a true/false key back on Default: the file leaves it to the executor.
     if (raw === '' || raw == null || raw === 'default') {
       // A held value was never written, so dropping it is all there is to do.
       if (held !== undefined) {
-        setHeldValues(rest);
+        setRecord({ ...current(), held: rest });
         return;
       }
       // The executor keeps neither of a pair alone.
-      if (partner) await writePair({}, other?.value != null && !other.pinned ? [key, partner] : [key]);
-      else await writeExecutorConfig({}, [key]);
+      await writeExecutorConfig({}, partner && other?.value != null && !other.pinned ? [key, partner] : [key]);
       return;
     }
     const text = typeof raw === 'string' ? raw.trim() : typeof raw === 'number' ? `${raw}` : '';
@@ -316,18 +304,12 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     // The first of a pair waits for the second, and both go in one write.
     if (other && other.value == null && !other.pinned) {
       const pending = { ...rest, [key]: coerced };
-      setHeldValues(pending);
+      setRecord({ ...current(), held: pending });
       if (!(partner in pending)) return;
-      // Nothing edits the pair while this runs, so the held values are still these two at its end.
-      if (!(await writePair({ [key]: coerced, [partner]: pending[partner] }))) return;
-      const { [key]: _written, [partner]: _partner, ...left } = heldValues();
-      setHeldValues(left);
+      await writeExecutorConfig({ [key]: coerced, [partner]: pending[partner] });
       return;
     }
-    // Written alone, the key is no draft any more.
-    if (held !== undefined) setHeldValues(rest);
-    if (partner) await writePair({ [key]: coerced });
-    else await writeExecutorConfig({ [key]: coerced });
+    await writeExecutorConfig({ [key]: coerced });
   }
 
   async function loadExecutorLogTail(): Promise<void> {
@@ -336,9 +318,6 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   }
 
   async function loadExecutorSettings(): Promise<void> {
-    // Reopening the settings of the same backend keeps what was typed; another backend's rows start empty.
-    if (runtime() !== heldFor) setHeldValues({});
-    heldFor = runtime();
     if (onServer()) return loadExecutorConfig();
     const host = executorHost();
     if (!host) return;

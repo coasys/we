@@ -43,8 +43,17 @@ const session = vi.hoisted(() => ({
   url: 'https://node.test' as string | undefined,
 }));
 
+/** Read by `backendPorts`, written by `switchBackend`: the real session's ports are a signal. */
+let portsVersion: Accessor<number>;
+let bumpPorts: () => void;
+/** Move the session to other backend ports, and tell whoever reads them. */
+const switchBackend = (next: Partial<BackendPorts> | null) => {
+  ports = next;
+  bumpPorts();
+};
+
 const sessionStub = {
-  backendPorts: () => ports,
+  backendPorts: () => (portsVersion?.(), ports),
   signInStep: () => session.step,
   me: () => ({ id: session.agent }),
   serverUrl: () => session.url,
@@ -189,6 +198,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   beforeEach(() => {
     reactivity = makePort();
     [activeView, setActiveView] = reactivity.signal<string | null>(null);
+    const [version, setVersion] = reactivity.signal(0);
+    portsVersion = version;
+    bumpPorts = () => setVersion(version() + 1);
   });
 
   afterEach(() => {
@@ -590,33 +602,33 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(writes).toHaveLength(before);
       expect(row('sfu_service_listen')).toMatchObject({ value: '' });
 
-      // While a write of the pair runs, neither row takes an edit, so a clear typed meanwhile cannot
-      // be dropped as a draft while the pair it meant to undo still lands.
-      let release!: () => void;
+      // Edits queue: a clear typed while the pair is being written runs after it, so it sees the
+      // saved pair and unsets both, rather than being dropped as a draft.
+      const releases: (() => void)[] = [];
       const write = runtime.setExecutorConfig;
       runtime.setExecutorConfig = async (set, unset) => {
-        await new Promise<void>((resolve) => (release = resolve));
+        await new Promise<void>((resolve) => releases.push(resolve));
         return write(set, unset);
       };
       await store.setExecutorConfigValue('sfu_service_public_url', 'wss://sfu.example');
+      const count = writes.length;
       const saving = store.setExecutorConfigValue('sfu_service_listen', '0.0.0.0:12010');
-      await vi.waitFor(() => expect(release).toBeDefined());
-      expect(row('sfu_service_public_url')).toMatchObject({ editable: false, note: 'Saving…' });
-      expect(row('sfu_service_listen')).toMatchObject({ editable: false, note: 'Saving…' });
-      await store.setExecutorConfigValue('sfu_service_public_url', '');
-      release();
+      await vi.waitFor(() => expect(releases).toHaveLength(1));
+      const clearing = store.setExecutorConfigValue('sfu_service_public_url', '');
+      expect(releases).toHaveLength(1);
+      releases[0]();
       await saving;
-      expect(file).toEqual({ sfu_service_public_url: 'wss://sfu.example', sfu_service_listen: '0.0.0.0:12010' });
-      expect(row('sfu_service_public_url')).toMatchObject({
-        value: 'wss://sfu.example',
-        editable: true,
-        note: "Can't be changed remotely",
-      });
+      await vi.waitFor(() => expect(releases).toHaveLength(2));
+      releases[1]();
+      await clearing;
+      expect(writes.slice(count)).toEqual([
+        [{ sfu_service_listen: '0.0.0.0:12010', sfu_service_public_url: 'wss://sfu.example' }, []],
+        [{}, ['sfu_service_public_url', 'sfu_service_listen']],
+      ]);
+      expect(file).toEqual({});
 
       // A pair written but not read back stays on screen: the rows never show empty for a saved pair.
       runtime.setExecutorConfig = write;
-      await store.setExecutorConfigValue('sfu_service_listen', '');
-      expect(file).toEqual({});
       const read = runtime.executorConfig;
       runtime.executorConfig = async () => {
         throw new Error('read failed');
@@ -649,10 +661,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await store.setExecutorConfigValue('sfu_service_public_url', 'wss://a.example');
       const pending = store.setExecutorConfigValue('sfu_service_listen', '0.0.0.0:12020');
       await vi.waitFor(() => expect(finish).toBeDefined());
-      ports = { runtime: other };
+      switchBackend({ runtime: other });
       finish();
       await pending;
-      expect(row('sfu_service_listen')).toMatchObject({ value: '' });
+      // The other backend's read failed: none of the first backend's rows, file or draft show there.
+      expect(store.executorConfigRows()).toEqual([]);
+      expect(store.executorConfigFile()).toBe('');
       ports = { runtime };
     });
 
@@ -684,9 +698,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.mcpPort()).toBe(3005);
     });
 
-    // The first read back ends after the second began, so it is dropped; the second fails. The
-    // rows show the second write, which is what the file holds.
-    it('leaves the rows to the newer write when an overtaken read back is dropped', async () => {
+    // Reads back that end badly, as each of the writes sees them. A write is acknowledged before
+    // its read back, so the rows show it whether that read is dropped (a newer one began) or fails.
+    const readBackCases: [string, 'overtaken' | 'failing'][] = [
+      ['leaves the rows to the newer write when an overtaken read back is dropped', 'overtaken'],
+      ['keeps the acknowledged write and its restart notice when the newest read back fails', 'failing'],
+    ];
+    it.each(readBackCases)('%s', async (_name, mode) => {
       const { runtime, host } = configBackend();
       executorHost = host;
       setActiveView('settings');
@@ -694,113 +712,31 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const store = mount();
       await vi.waitFor(() => expect(store.executorConfigRows()).toHaveLength(6));
       const row = (key: string) => store.executorConfigRows().find((r) => r.key === key);
+      expect(store.executorRestartPending()).toBe(false);
 
       const read = runtime.executorConfig!;
       const answers: (() => void)[] = [];
       runtime.executorConfig = async () => {
         const n = answers.length;
+        if (mode === 'failing') throw new Error('read failed');
         await new Promise<void>((resolve) => answers.push(resolve));
         if (n === 0) return read();
         throw new Error('read failed');
       };
-      const first = store.setExecutorConfigValue('mcp_port', '3001');
-      await vi.waitFor(() => expect(answers).toHaveLength(1));
-      const second = store.setExecutorConfigValue('mcp_port', '3002');
-      await vi.waitFor(() => expect(answers).toHaveLength(2));
-      answers[0]();
-      await first;
-      answers[1]();
-      await second;
+      if (mode === 'failing') {
+        await store.setExecutorConfigValue('mcp_port', '3002');
+      } else {
+        // The first read back ends after the second began, so it is dropped; the second fails.
+        const first = store.setExecutorConfigValue('mcp_port', '3001');
+        await vi.waitFor(() => expect(answers).toHaveLength(1));
+        const second = store.setMcpPort(3002);
+        await vi.waitFor(() => expect(answers).toHaveLength(2));
+        answers[0]();
+        await first;
+        answers[1]();
+        await second;
+      }
       expect(row('mcp_port')).toMatchObject({ value: '3002' });
-    });
-
-    // The pair's read back is dropped for a newer read of another key's write, and that read fails:
-    // the rows still show both writes, as the file holds them.
-    it('keeps every acknowledged write on screen when the newest read back fails', async () => {
-      const { runtime, host } = configBackend();
-      const pair = ['sfu_service_public_url', 'sfu_service_listen'];
-      let file: Record<string, unknown> = {};
-      const answers: (() => void)[] = [];
-      let failing = false;
-      runtime.executorConfig = async () => {
-        if (failing) {
-          const n = answers.length;
-          await new Promise<void>((resolve) => answers.push(resolve));
-          if (n > 0) throw new Error('read failed');
-        }
-        return {
-          file: '/data/executor-config.json',
-          restartPending: false,
-          entries: [...pair, 'mcp_port'].map((key) => ({
-            key,
-            kind: key === 'mcp_port' ? ('number' as const) : ('text' as const),
-            value: file[key],
-            writableFrom: 'anywhere' as const,
-            pinned: false,
-          })),
-        };
-      };
-      runtime.setExecutorConfig = async (set, unset = []) => {
-        file = { ...file, ...set };
-        for (const key of unset) delete file[key];
-        return { restartPending: true, refused: [] };
-      };
-      executorHost = host;
-      setActiveView('settings');
-      ports = { runtime };
-      const store = mount();
-      await vi.waitFor(() => expect(store.executorConfigRows()).toHaveLength(3));
-      const row = (key: string) => store.executorConfigRows().find((r) => r.key === key);
-
-      failing = true;
-      await store.setExecutorConfigValue('sfu_service_public_url', 'wss://sfu.example');
-      const pairSaved = store.setExecutorConfigValue('sfu_service_listen', '0.0.0.0:12010');
-      await vi.waitFor(() => expect(answers).toHaveLength(1));
-      const portSaved = store.setExecutorConfigValue('mcp_port', '3002');
-      await vi.waitFor(() => expect(answers).toHaveLength(2));
-      answers[0]();
-      await pairSaved;
-      // The pair's read is dropped and the newer one has not ended: the rows show the saved pair.
-      expect(row('sfu_service_public_url')).toMatchObject({ value: 'wss://sfu.example', editable: true });
-      expect(row('sfu_service_listen')).toMatchObject({ value: '0.0.0.0:12010', editable: true });
-      expect(row('mcp_port')).toMatchObject({ value: '3002' });
-      // An edit in this window changes one key of a saved pair, alone: nothing is held.
-      const listenSaved = store.setExecutorConfigValue('sfu_service_listen', '0.0.0.0:12011');
-      await vi.waitFor(() => expect(answers).toHaveLength(3));
-      expect(file.sfu_service_listen).toBe('0.0.0.0:12011');
-      answers[1]();
-      await portSaved;
-      answers[2]();
-      await listenSaved;
-      failing = false;
-
-      expect(file).toEqual({
-        sfu_service_public_url: 'wss://sfu.example',
-        sfu_service_listen: '0.0.0.0:12011',
-        mcp_port: 3002,
-      });
-      expect(row('sfu_service_public_url')).toMatchObject({ value: 'wss://sfu.example' });
-      expect(row('sfu_service_listen')).toMatchObject({ value: '0.0.0.0:12011' });
-      expect(row('mcp_port')).toMatchObject({ value: '3002' });
-      // The pair is saved, so clearing one unsets both in the file.
-      await store.setExecutorConfigValue('sfu_service_listen', '');
-      expect(file).toEqual({ mcp_port: 3002 });
-    });
-
-    // "Restart now" follows a saved write even when the read back fails.
-    it('shows the restart a write asks for when its read back fails', async () => {
-      const { runtime, host } = configBackend();
-      executorHost = host;
-      setActiveView('settings');
-      ports = { runtime };
-      const store = mount();
-      await vi.waitFor(() => expect(store.executorConfigRows()).toHaveLength(6));
-      expect(store.executorRestartPending()).toBe(false);
-
-      runtime.executorConfig = async () => {
-        throw new Error('read failed');
-      };
-      await store.setExecutorConfigValue('mcp_port', '3001');
       expect(store.executorRestartPending()).toBe(true);
     });
 

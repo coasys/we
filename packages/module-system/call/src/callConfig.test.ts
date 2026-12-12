@@ -388,6 +388,15 @@ describe('call config — the relay choice', () => {
     expect(written()).toEqual([{ ...SFU_CONFIG, service: OTHER }]);
     expect(store.callRelay()).toBe('other');
     expect(store.callRelayError()).toBeNull();
+
+    // An emptied field says nothing and writes nothing; a ws address is taken as it is.
+    await store.setCallRelayUrl('  ');
+    expect(store.callRelayError()).toBeNull();
+    await store.setCallRelayUrl('ws://192.0.2.7:8080/sfu');
+    expect(written()).toEqual([
+      { ...SFU_CONFIG, service: OTHER },
+      { ...SFU_CONFIG, service: 'ws://192.0.2.7:8080/sfu' },
+    ]);
   });
 
   it.each(['https://relay.example.org', 'relay.example.org', 'wss://', 'ws relay'])(
@@ -402,16 +411,6 @@ describe('call config — the relay choice', () => {
       expect(written()).toEqual([]);
     },
   );
-
-  it('takes a ws address, and says nothing about an emptied field', async () => {
-    const { store, written } = await loaded({ ...SFU_CONFIG });
-
-    await store.setCallRelayUrl('  ');
-    expect(store.callRelayError()).toBeNull();
-    await store.setCallRelayUrl('ws://192.0.2.7:8080/sfu');
-
-    expect(written()).toEqual([{ ...SFU_CONFIG, service: 'ws://192.0.2.7:8080/sfu' }]);
-  });
 
   it('keeps the field open when the executor refuses the write', async () => {
     const { store } = await loaded({ ...SFU_CONFIG }, false);
