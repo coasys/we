@@ -50,15 +50,15 @@ describe('Devices page while this computer is being unlinked', () => {
 
 const text = (value: unknown) => JSON.stringify(value);
 
-describe('what unlinking this computer says it does to the master key', () => {
+describe('what removing this computer says it does to the master key', () => {
   const confirm = () =>
-    find(settingsTemplate, (n) => text(n).includes('Unlink this computer?') && n.type === 'we-modal')[0];
+    find(settingsTemplate, (n) => text(n).includes('Remove this computer?') && n.type === 'we-modal')[0];
 
   it('says the key kept here is deleted, and warns when that is the only copy', () => {
     const words = text(confirm());
     expect(words).toContain('Any master key kept here is deleted.');
     expect(words).toContain(
-      'This computer has the only copy of your master key, and unlinking deletes it. To keep it, send it to another device and accept it there first.',
+      'This computer has the only copy of your master key, and removing this computer deletes it. To keep it, send it to another device and accept it there first.',
     );
     expect(words).not.toContain('stays on this computer');
   });

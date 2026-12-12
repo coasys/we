@@ -69,7 +69,10 @@ describe('a device row', () => {
     type Device = { revoked: boolean; unlinked: boolean; holdsMaster: 'yes' | 'no' | 'offered'; master: string };
     const parts = () => {
       const [name, end] = [deviceRow().children![1] as Node, deviceRow().children![2] as Node];
-      const lines = name.children!.filter((n) => (n as Node).type === '$if') as Node[];
+      // The subtitle line ("This computer") is muted too; the master-key lines are the ones with a sentence of their own.
+      const lines = (name.children!.filter((n) => (n as Node).type === '$if') as Node[]).filter(
+        (n) => String((n.props!.condition as { $: string }).$).includes('subtitle') === false,
+      );
       const coloured = (color: string) => lines.find((n) => (n.props!.then as Node).props?.color === color)!;
       const badge = end.children!.find(
         (n) => (n as Node).type === '$if' && ((n as Node).props?.then as Node).type === 'we-badge',
