@@ -5,8 +5,9 @@
  * with everything else. Much of it waits on an identity backend (`sessionStore.identityCapabilities`):
  * those parts are drawn in full and marked "Coming soon" (`comingSoon` in `@we/schema-kit`), and each
  * lights up by itself when the backend in use can do it. The parts of a hosted account (its password,
- * passkeys, signing out its sessions, closing it) are not drawn yet: no backend has such an account,
- * and the desktop app has none to change.
+ * passkeys, signing out its sessions, closing it) and exporting your data are not drawn yet: no
+ * backend has them, and the desktop app has no account to change. Security has no recovery phrase
+ * card: the words are shown once, and restoring with them is on Devices (`restoreButton`).
  */
 import type { SchemaNode } from '@we/schema-shared';
 import { comingSoon, confirmModal } from '@we/template-kit';
@@ -24,7 +25,6 @@ import {
   makeIdentityCard,
   masterKeyCards,
   requestList,
-  restoreButton,
   rotateMasterButton,
   servingFootnote,
   servingList,
@@ -197,27 +197,12 @@ export const securityPage: SchemaNode = {
       children: [{ type: 'Row', props: { gap: '200', wrap: true }, children: [rotateMasterButton] }],
     }),
     comingSoon({
-      available: can('recoveryWords'),
-      icon: 'list-numbers',
-      title: 'Recovery phrase',
-      description: 'Restores your identity if you lose every device.',
-      preview: [actions('Show recovery phrase')],
-      children: [{ type: 'Row', props: { gap: '200', wrap: true }, children: [restoreButton] }],
-    }),
-    comingSoon({
       available: can('keyLog'),
       icon: 'scroll',
       title: 'Key log',
       description: 'Every change to your devices and keys, in order. Anyone can check it.',
       preview: [actions('View log', 'Export')],
       children: keyLogSummary,
-    }),
-    comingSoon({
-      available: can('export'),
-      icon: 'export',
-      title: 'Export your data',
-      description: 'Save your key log and private spaces as a file to move to another provider.',
-      preview: [actions('Export')],
     }),
   ],
 };
