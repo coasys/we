@@ -9,6 +9,7 @@ import {
 } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { CARD_ON_PARAM } from './cardOnParam.ts';
 import { discussionSection } from './discussion.ts';
 import { GENERATED_BY } from './generatedBy.ts';
 import { involvementToggle } from './involvementToggle.ts';
@@ -659,11 +660,15 @@ const LINK_END_ROWS = [
  *
  * Type before id. The panel's query is keyed on both, and each write re-asks it; the order only
  * decides which half-changed pair is asked about for the instant between them, and neither answers.
+ *
+ * `from` is written to `CARD_ON_PARAM`. Every way in writes it, so what one way said is not left to be
+ * read after another, even back to the same record.
  */
-export function openRecord(id: string, type: SchemaProp): SchemaProp[] {
+export function openRecord(id: string, type: SchemaProp, from: SchemaProp = ''): SchemaProp[] {
   return [
     { $invoke: 'navigation.setParam', args: ['cardType', type] },
     { $invoke: 'navigation.setParam', args: ['card', { $: id }] },
+    { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, from] },
   ];
 }
 

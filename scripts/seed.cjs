@@ -114,6 +114,20 @@ function tauriOf(seed) {
   };
 }
 
+/**
+ * What the phone app (`apps/we-mobile`) is called and installed as: `mobile.appId` is the whole id,
+ * with no runtime appended and nothing taken from `desktop.appId`. `mobile.productName` and
+ * `mobile.icon` fall back to the desktop's.
+ */
+function mobileOf(seed) {
+  const icon = seed.mobile?.icon;
+  return {
+    productName: seed.mobile?.productName ?? desktopOf(seed).productName,
+    appId: seed.mobile?.appId ?? 'io.weco.we',
+    icon: icon ? path.resolve(REPO_ROOT, icon) : desktopOf(seed).icon,
+  };
+}
+
 /** How a message names the seed: its path from the repository root. */
 function seedLabel() {
   return path.relative(REPO_ROOT, seedPath());
@@ -130,5 +144,6 @@ module.exports = {
   generatedDir,
   desktopOf,
   tauriOf,
+  mobileOf,
   seedLabel,
 };

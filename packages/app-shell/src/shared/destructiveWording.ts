@@ -81,7 +81,7 @@ export function describeDestructive(path: string, args: unknown[]): { title: str
         title: 'Remove this app?',
         body: 'Its app, templates and theme go from your library. The kinds of record it added, and the sections a space was set up with, stay where they are — with everything people made with them.',
       };
-    case 'shapeStore.deleteShape':
+    case 'shell.deleteModel':
       return {
         title: 'Delete this model?',
         body: 'Records already created keep their data — only the definition goes, and nothing can be created from it afterwards.',

@@ -315,7 +315,7 @@ Space extends WeNode:
   - uuid: string [we://uuid]
   - url: string [we://url]
   - name: string (required) [we://name]
-  - description: string (required) [we://description]
+  - description: string [we://description]
   - discovery: string = 'hidden' [we://discovery]
   - avatar: string [we://image]
   - coverImage: string [we://thumbnail]
@@ -640,6 +640,11 @@ An app installed at runtime brings its own, which this list does not show.
   Params: entity: string (required) — Its entity.; id: string (required) — The record.; fields: object (required) — The fields to write.
   Returns: nothing
   Writes: edits any record type
+
+- ops.core.editRecords — Change the named fields of several records of any type as one act — marking a list read, archiving a selection — each { entity, id, fields }, leaving the rest of each record.
+  Params: records: list (required) — Each { entity, id, fields }.
+  Returns: nothing
+  Writes: edits any record type (may write many records in one call)
 
 - ops.core.ensureBoardFor — Give a collection a board once it holds a task, and not before; answers with the board’s id, or nothing while it holds no task.
   Params: collection: string (required) — The collection — a call, usually.; states: list (required) — The slugs a new board gets a column for, in order.

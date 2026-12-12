@@ -42,6 +42,13 @@ its rounded corners and its margin included, as WE's own icon is. `@we/brand`
 renders it into every size the desktop apps ship; run
 `WE_SEED=… pnpm --filter @we/brand generate-icons` after changing it.
 
+`mobile.icon` is the same kind of SVG for the phone app, and falls back to
+`desktop.icon`. `@we/brand` renders it on every build, for every seed, into
+`apps/we-mobile/android/app/seed-res/` (ignored by git), which the Android
+build reads as the app's launcher icon: the adaptive icon's foreground, with
+the tile at 80% of it so every launcher mask shows the tile and not its corners.
+The launch screen is Android's own, which draws that icon.
+
 The registries generated from a seed (`*.generated.ts` in the shell) and the
 desktop icons are checked in for WE's own seed. For another seed they are
 written under a `.seed-build/<name>/` directory beside the package that makes
@@ -128,6 +135,10 @@ This is the **least specific** of the four levels — a community, and then an a
 decide differently where the module's declaration allows it (see
 `docs/architecture/capabilities-and-surfaces.md`). It is the right place for a fact about the
 deployment rather than about any one space.
+
+The app in use can carry settings of its own in `meta.settings`, the same shape. While it is the app
+in use they are laid over the seed's, key by key, as part of the deployment's level. Coasys's app
+uses this to keep cursors off on arrival and without trails in any deployment that builds it in.
 
 A call's relay is not a seed setting. A deployment configures its STUN and TURN servers on the
 executor, as `sfu_ice_servers` in `executor-config.json`; with none, calls use public STUN, which
@@ -265,7 +276,10 @@ Optional shell white-labeling: `host.theme` (color/font overrides),
 schema node replacing what stands at a space's address while the space cannot be drawn, placing
 `host.spaceGate.join` and `host.spaceGate.initialize`; see `docs/architecture/apps-as-data.md`, "A
 space not held") and `host.ui.app` (the app the deployment opens in, `we-app` for WE's own; without
-it, the first built-in bundle bringing an app).
+it, the first built-in bundle bringing an app). `host.ui.assistant: false` keeps the space's
+assistant closed, even over a new space, for a deployment that doesn't offer it; it is offered by
+default. An app can decide for itself with `meta.offersAssistant`, which wins while it is the app in
+use.
 
 A replacement boot screen draws everything except the password field. It places
 the host's own field, `CredentialField`, which keeps what is typed out of
@@ -359,6 +373,25 @@ inside but not the binary somebody installed.
 Give a second deployment its own `ad4m.dataPath` as well: two builds bundle their
 own executors, and two executors at different versions must not write one
 database. `validate:seed` warns when a seed names a product but not a data path.
+
+### `mobile`
+
+What the Android phone app (`apps/we-mobile`) is called and installed as, fixed
+when the app is built.
+
+- `productName` — the name under the icon and on the app's error page. Defaults
+  to `desktop.productName`, else `WE`.
+- `appId` — the whole Android application id, with no runtime appended. Android
+  installs an update only over the same id. Defaults to `io.weco.we`;
+  `desktop.appId` is not used.
+- `icon` — the launcher icon, an SVG as `desktop.icon` (see above). Defaults to
+  `desktop.icon`, else WE's own icon.
+
+A debug build is `<appId>.debug`, named `<productName> Dev`. Build WE for the web
+and sync the phone app with the same `WE_SEED`. `we-seed.json` and
+`seeds/coasys.seed.json` both set `org.coasys.app` and `Coasys`, and the Coasys
+icon (`mobile.icon` in `we-seed.json`, `desktop.icon` in the Coasys seed). The Kotlin
+package and Gradle `namespace` stay `org.coasys.app` whatever the seed says.
 
 ### `electron`
 

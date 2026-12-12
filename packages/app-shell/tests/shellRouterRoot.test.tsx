@@ -201,3 +201,45 @@ describe('shellRouteStore remount survival', () => {
     await waitFor(() => expect(store.currentPath()).toBe('/spaces/abc'));
   });
 });
+
+/*
+  A move inside the overlay with a query: the page it lands on reads the new query as it is set up.
+  The query used to be taken in an effect, which runs after the router has drawn the new page, so a
+  link to `/examples?mood=calm` set up its page from the query of the page it left.
+*/
+describe('shellRouteStore moves with a query', () => {
+  it('has the new query before the page it lands on is set up', async () => {
+    const reads: Record<string, Record<string, string>> = {};
+    let store!: RouteStore;
+    const history = createMemoryHistory();
+    history.set({ value: '/detail?id=one' });
+    render(() => {
+      const shellRoute = createShellRouteStore({ reactivity: solidReactivity });
+      store = shellRoute;
+      const page = (name: string) => () => {
+        reads[name] = { ...store.params() };
+        return null;
+      };
+      return (
+        <StoreRegistryContext.Provider value={stores}>
+          <MemoryRouter
+            root={(props) => (
+              <ShellRouterRoot store={shellRoute} leaveGuards={createLeaveGuards()}>
+                {props.children}
+              </ShellRouterRoot>
+            )}
+            history={history}
+          >
+            <Route path="/detail" component={page('detail')} />
+            <Route path="/browse" component={page('browse')} />
+          </MemoryRouter>
+        </StoreRegistryContext.Provider>
+      );
+    });
+    await waitFor(() => expect(store.currentPath()).toBe('/detail'));
+
+    store.navigate('/browse', { query: { mood: ['calm'] } });
+    await waitFor(() => expect(store.currentPath()).toBe('/browse'));
+    expect(reads.browse).toEqual({ mood: 'calm' });
+  });
+});

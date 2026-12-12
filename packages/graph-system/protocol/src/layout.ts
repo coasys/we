@@ -133,8 +133,35 @@ export interface LayoutRegion {
   bounds: Bounds;
 }
 
+/** How a layout wants one line drawn, where the router's own way would run behind a node. */
+export interface LayoutRoute extends EdgeAnchors {
+  /** World points the line runs through, joined straight. */
+  through?: Point[];
+  /**
+   * How far across from the middle of its node's face each end of a line with `through` points sits, in
+   * world units — so lines that share a face do not share a point on it. For ends on an `n` or `s` side.
+   */
+  shift?: { source: number; target: number };
+}
+
+/** What fitting a layout brings into view, where the node centres alone would not say. */
+export interface LayoutFrame {
+  bounds: Bounds;
+  /**
+   * The least zoom a fit goes to. Content larger than that holds starts at the top left, for the reader
+   * to pan through, rather than being drawn too small to read.
+   */
+  minZoom: number;
+}
+
 export interface LayoutResult {
   positions: Map<string, Placement>;
+  /**
+   * Routes by edge id. A style rule's anchors and anything the edge's own data says come first.
+   */
+  routes?: Map<string, LayoutRoute>;
+  /** See {@link LayoutFrame}. Absent, a fit frames the node centres. */
+  frame?: LayoutFrame;
   /**
    * Areas of the arrangement worth naming — see {@link LayoutRegion}. Absent for the layouts where
    * position says everything, which is most of them.

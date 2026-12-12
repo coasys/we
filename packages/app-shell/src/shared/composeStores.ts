@@ -45,11 +45,13 @@ import { createLibrary } from './library/library';
 import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
+import { exampleSummaries, loadExamples } from './registries/examples';
 import { decideSafeMode } from './safeMode';
+import { getSeed } from './seedRegistry';
 import { createAccountStore } from './stores/AccountStore';
 import { createAppearance } from './stores/appearance';
 import { createAppStore } from './stores/AppStore';
-import { createAssistantStore } from './stores/AssistantStore';
+import { assistantOffered, createAssistantStore } from './stores/AssistantStore';
 import { createBundleStore } from './stores/BundleStore';
 import { createChatStore } from './stores/ChatStore';
 import { createClockStore } from './stores/ClockStore';
@@ -60,7 +62,7 @@ import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
-import { createLayoutStore } from './stores/LayoutStore';
+import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
@@ -94,6 +96,8 @@ export interface StoreCompositionDeps {
   credential: Credential;
   /** How the host holds a live template document — see `shared/liveTemplate.ts`. */
   liveTemplates: LiveTemplates;
+  /** What the layout store reads of the page: whether a cover asks for the whole window. */
+  layoutHost: LayoutHostState;
   /** The signal order and task workflow the space store writes. */
   spaceHost: SpaceHostState;
 }
@@ -164,7 +168,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     the app and its lanes declare, the outlets a template draws into, and the window they are laid out
     against — this composition's own, so a second one in the page draws none of them.
   */
-  const layoutStore = createLayoutStore({ reactivity, platform, shellStore });
+  const layoutStore = createLayoutStore({ reactivity, platform, shellStore, host: deps.layoutHost });
   // It routes a chat open to a panel (or the sheet on a narrow window) and needs nothing else.
   const chatStore = createChatStore({ reactivity, platform, layoutStore });
   // Before the session: accounts are directories on disk, readable with no executor running. The
@@ -419,9 +423,12 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       return themeStore.createTheme(name, 'paint-bucket', worn, 'personal');
     },
     now: () => Date.now(),
+    examples: { summaries: () => [...exampleSummaries], load: loadExamples },
   });
   const assistantStore = createAssistantStore({
     reactivity,
+    // The app in use decides first (Coasys's says no), then the deployment; WE's says nothing, and so offers it.
+    offered: () => assistantOffered(templateStore.appTemplate().meta, getSeed().host?.ui?.assistant),
     timers: platform.timers,
     space: {
       dataset: () => {

@@ -54,15 +54,15 @@ export const cursorToggle: SchemaNode = {
 };
 
 /**
- * The cursor switch as a line for a menu, such as the call bar's More menu. Placed by nothing WE ships,
- * since cursors are on from arrival and their switch belongs on the rail, where it shows outside a
- * call too. Shaped like a menu's own toggle lines, so a person who has opened any menu in the app
- * already knows how to read the check.
+ * The cursor switch as a line in the call bar's More menu, where a deployment does not start cursors on
+ * arrival (`cursorsOnArrival`): there cursors are the call's, and end with it. Where they start on
+ * arrival their switch is on the rail instead, which shows outside a call too. Shaped like a menu's
+ * own toggle lines, so a person who has opened any menu in the app already knows how to read the check.
  */
 export const cursorMenuItem: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'modules.live.canShareCursors' },
+    condition: { $: 'modules.live.canShareCursors && !modules.live.cursorsOnRail' },
     then: {
       type: 'we-menu-item',
       props: {

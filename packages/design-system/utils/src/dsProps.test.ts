@@ -26,6 +26,7 @@ import {
   mapFlexAxes,
   mergeProps,
   parseBorder,
+  resolveFontFamily,
   safeClip,
   safeFilter,
   stateDeclCSS,
@@ -65,6 +66,10 @@ describe('tokenVar', () => {
     expect(tokenVar('space', 'calc(100% - 8px)')).toBe('calc(100% - 8px)');
     expect(tokenVar('space', 'auto')).toBe('auto');
     expect(tokenVar('space', 'var(--custom)')).toBe('var(--custom)');
+    // Container and dynamic viewport units: a part sized by the box it is in, not the window.
+    expect(tokenVar('space', '1cqi')).toBe('1cqi');
+    expect(tokenVar('space', '2.5cqmin')).toBe('2.5cqmin');
+    expect(tokenVar('space', '100dvh')).toBe('100dvh');
   });
 
   it("treats bare '0' as a unitless CSS value, not a token", () => {
@@ -74,6 +79,15 @@ describe('tokenVar', () => {
   it('falls back when no token is given', () => {
     expect(tokenVar('space', undefined)).toBe('0');
     expect(tokenVar('space', undefined, 'unset')).toBe('unset');
+  });
+});
+
+describe('resolveFontFamily', () => {
+  it('names the theme’s body and code faces by the variables a theme writes', () => {
+    expect(resolveFontFamily('base')).toBe('var(--we-font-family)');
+    expect(resolveFontFamily('mono')).toBe('var(--we-font-mono)');
+    expect(resolveFontFamily('mozilla')).toBe('var(--we-font-family-mozilla)');
+    expect(resolveFontFamily("'Georgia', serif")).toBe("'Georgia', serif");
   });
 });
 

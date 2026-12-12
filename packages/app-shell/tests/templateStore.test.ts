@@ -181,6 +181,26 @@ describe.each(hosts)('the template store under %s', (_name, host) => {
     expect(await Template.findAll(handles.root)).toHaveLength(1);
   });
 
+  // The Social DNA graph draws a line from a template to each of these, and none where it declares none.
+  it('says which models each template in the switcher draws, each once', async () => {
+    const cards = shell('deck', 'Deck');
+    const view = { type: 'Column' };
+    cards.meta = {
+      ...cards.meta,
+      recordViews: { 'CollectionBlock:call': view, CollectionBlock: view, TaskBlock: view },
+      // A view's list of what it draws: only the entries that name a record type add one.
+      draws: [{ subject: 'record', entity: 'TaskBlock' }, { subject: 'space' }],
+    } as never;
+    await stored(handles.root, cards);
+    await stored(handles.root, shell('mine', 'Mine'));
+    const { store } = await mount();
+    const items = store.switcherGroups().find((g) => g.label === 'My templates')!.items;
+    expect(Object.fromEntries(items.map((item) => [item.name, item.renders]))).toEqual({
+      Deck: ['CollectionBlock', 'TaskBlock'],
+      Mine: [],
+    });
+  });
+
   it('finds a page of the app in use by the id its bundle gave it, and no other bundle’s', async () => {
     const piece = (bundle: string, id: string, role: string) => ({
       ...shell(`${bundle}--${id}`, id),

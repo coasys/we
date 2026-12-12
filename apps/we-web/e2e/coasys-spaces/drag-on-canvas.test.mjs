@@ -18,7 +18,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { launchBrowser } from '@we/e2e/browser';
 
-import { parkCallStage, pointOnCard } from './canvas.mjs';
+import { dropPointOnCanvas, parkCallStage, pointOnCard } from './canvas.mjs';
 
 /** Chrome's first launch on a CI runner can take longer than vitest's 10 s hook default. */
 const LAUNCH = 60_000;
@@ -239,5 +239,92 @@ describe('pointOnCard', () => {
     const point = await pointOnCard(page, card(page), 'Should we rebuild the sync?');
     const moved = await dragFrom(page, point);
     expect(moved).toEqual({ dx: 40, dy: -100 });
+  });
+});
+
+describe('dropPointOnCanvas', () => {
+  let browser;
+  let page;
+
+  beforeAll(async () => {
+    browser = await launchBrowser();
+  }, LAUNCH);
+  beforeEach(async () => {
+    page = await browser.newPage();
+  });
+  afterEach(async () => {
+    await page?.close();
+  });
+  afterAll(async () => {
+    await browser?.close();
+  });
+
+  const SURFACE = { x: 0, y: 0, width: 900, height: 640 };
+
+  it('keeps the wished move when it ends on the surface', async () => {
+    await show(page, graph(cardAt(400, 300)));
+    const from = await pointOnCard(page, card(page));
+    const to = await dropPointOnCanvas(page, card(page), from);
+    expect(to).toEqual({ x: from.x + 40, y: from.y - 100 });
+  });
+
+  it('stays on the surface when the card is near its top edge (nightly 2026-12-12)', async () => {
+    // 100 px up from y 90 would leave the surface, as it left the call's view for its title bar.
+    await show(page, graph(cardAt(400, 90)));
+    const from = await pointOnCard(page, card(page));
+    const to = await dropPointOnCanvas(page, card(page), from);
+    expect(to.y).toBeGreaterThanOrEqual(SURFACE.y + 24);
+    expect(to.y).toBeLessThan(from.y);
+    // The drag to that point moves the node by exactly what the pointer travelled.
+    const before = await nodeAt(page);
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 8 });
+    await page.mouse.up();
+    const after = await nodeAt(page);
+    expect({ dx: after.x - before.x, dy: after.y - before.y }).toEqual({ dx: to.x - from.x, dy: to.y - from.y });
+  });
+
+  /** A block over the page at (`x`, `y`), `size` px square around it: it takes the pointer there. */
+  const block = ({ x, y }, size = 40) =>
+    `<div class="call-stage" aria-label="Call" style="left: ${x - size / 2}px; top: ${y - size / 2}px; width: ${size}px; height: ${size}px"></div>`;
+
+  it('takes the mirrored move when a bar covers the top of the surface', async () => {
+    const bar = `<div class="call-stage" aria-label="Call" style="left: 0; top: 0; width: 900px; height: 60px"></div>`;
+    await show(page, graph(cardAt(400, 150), bar));
+    const from = await pointOnCard(page, card(page));
+    // The wish (y - 100) is under the bar; the mirror (y + 100) is free.
+    const to = await dropPointOnCanvas(page, card(page), from);
+    expect(to).toEqual({ x: from.x + 40, y: from.y + 100 });
+  });
+
+  it('takes the mirrored move when only the wished point is covered', async () => {
+    await show(page, graph(cardAt(400, 300)));
+    const from = await pointOnCard(page, card(page));
+    await show(page, graph(cardAt(400, 300), block({ x: from.x + 40, y: from.y - 100 })));
+    const to = await dropPointOnCanvas(page, card(page), from);
+    expect(to).toEqual({ x: from.x + 40, y: from.y + 100 });
+  });
+
+  it("takes the surface's centre when the wished and mirrored points are covered", async () => {
+    await show(page, graph(cardAt(400, 300)));
+    const from = await pointOnCard(page, card(page));
+    const covers = block({ x: from.x + 40, y: from.y - 100 }) + block({ x: from.x + 40, y: from.y + 100 });
+    await show(page, graph(cardAt(400, 300), covers));
+    const to = await dropPointOnCanvas(page, card(page), from);
+    expect(to).toEqual({ x: SURFACE.width / 2, y: SURFACE.height / 2 });
+  });
+
+  it('names what covers the surface when no point is free', async () => {
+    await show(
+      page,
+      graph(
+        cardAt(400, 300),
+        `<div class="call-stage" aria-label="Call" style="left: 0; top: 0; width: 900px; height: 640px"></div>`,
+      ),
+    );
+    await expect(dropPointOnCanvas(page, card(page), { x: 400, y: 300 })).rejects.toThrow(
+      /no free point on the canvas surface.*div\.call-stage/,
+    );
   });
 });

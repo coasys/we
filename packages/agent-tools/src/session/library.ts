@@ -1,6 +1,11 @@
 /**
  * The person's library, to an assistant: keeping a part of the template being edited, finding what
- * they have kept (and what the marketplace has), and putting a part into a template.
+ * they have kept (and what the marketplace and WE's examples have), and putting a part into a template.
+ *
+ * The examples are whole designs — a space template with its views, themes, parts and kinds of record,
+ * each with a note on what it is for — offered to learn from and to take pieces of. `find_examples`
+ * looks for one by what it is for and how it feels; `read_example` says what is in it; its pieces are
+ * then used as any found block is, with `use_part` and `use_kept` and the source `examples`.
  *
  * One toolset for both assistants. The space's assistant edits the space's own template; the visual
  * editor's edits whatever template is open. Each tool reads the template as the model reads it — the
@@ -12,7 +17,7 @@
  * Keeping writes only to the person's own library, and asks first: a part keeps example rows of what
  * it showed, which go wherever the part is shared.
  */
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { ExampleEntry, ExampleSummary, SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import type { SessionAnswer, SessionToolset } from '../core/conversation';
 import { insertablePart, liftPart, partTemplate, sampleRows } from '../records/template/parts';
@@ -22,11 +27,23 @@ export const USE_PART = 'use_part';
 export const FIND_BUILDING_BLOCKS = 'find_building_blocks';
 export const KEEP_IN_LIBRARY = 'keep_in_library';
 export const USE_KEPT = 'use_kept';
+export const FIND_EXAMPLES = 'find_examples';
+export const READ_EXAMPLE = 'read_example';
 
-/** What the library and the marketplace hold, by kind. */
+/** What the library, the marketplace and the examples hold, by kind. */
 export const BLOCK_KINDS = ['part', 'view', 'template', 'theme', 'kind', 'flow', 'rules'] as const;
 export type BlockKind = (typeof BLOCK_KINDS)[number];
-export type BlockSource = 'mine' | 'marketplace';
+/** Where a block is from: the person's own library, the marketplace, or WE's examples. */
+export const BLOCK_SOURCES = ['mine', 'marketplace', 'examples'] as const;
+export type BlockSource = (typeof BLOCK_SOURCES)[number];
+
+const SOURCE_NAME: Record<BlockSource, string> = {
+  mine: 'their library',
+  marketplace: 'the marketplace',
+  examples: 'the examples',
+};
+const sourceOf = (value: unknown): BlockSource =>
+  BLOCK_SOURCES.includes(value as BlockSource) ? (value as BlockSource) : 'mine';
 
 /** One thing found, as the model is shown it. */
 export interface BuildingBlock {
@@ -64,6 +81,10 @@ export interface LibraryHost {
   readKept?: (id: string, source: BlockSource) => Promise<KeptThing | undefined>;
   /** Put kinds of record into the space, as an app's install does; answers what went wrong. */
   addKinds?: (from: string, types: KeptThing['recordTypes']) => Promise<string[]>;
+  /** WE's examples, as their cards show them. Absent: `find_examples` and `read_example` are not offered. */
+  examples?: () => Promise<ExampleSummary[]>;
+  /** One example whole, by its id. */
+  readExample?: (id: string) => Promise<ExampleEntry | undefined>;
 }
 
 /** What a kept kind, flow or set of rules brings: the parts of an app it is. */
@@ -115,7 +136,7 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
         type: 'object',
         properties: {
           id: { type: 'string' },
-          source: { type: 'string', enum: ['mine', 'marketplace'] },
+          source: { type: 'string', enum: [...BLOCK_SOURCES] },
         },
         required: ['id', 'source'],
       },
@@ -124,9 +145,9 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
     {
       name: FIND_BUILDING_BLOCKS,
       description:
-        'Look through what the person has kept in their library ("mine") and what the marketplace offers, before ' +
-        'making something new: parts of layouts, views, templates, themes, kinds of record, flows, rules. Answers ' +
-        'id, name, kind and where each is from, theirs first.',
+        'Look through what the person has kept in their library ("mine"), what the marketplace offers and the ' +
+        'pieces of WE’s examples, before making something new: parts of layouts, views, templates, themes, kinds ' +
+        'of record, flows, rules. Answers id, name, kind and where each is from, theirs first.',
       parameters: {
         type: 'object',
         properties: {
@@ -134,8 +155,8 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
           about: { type: 'string', description: 'Words to look for in the name or description.' },
           from: {
             type: 'string',
-            enum: ['mine', 'marketplace', 'both'],
-            description: 'Where to look; both by default.',
+            enum: [...BLOCK_SOURCES, 'all'],
+            description: 'Where to look; everywhere by default.',
           },
         },
       },
@@ -179,13 +200,47 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
         'back as JSON for you to save with flow_save or policy_update, which check them and ask the person.',
       parameters: {
         type: 'object',
-        properties: { id: { type: 'string' }, source: { type: 'string', enum: ['mine', 'marketplace'] } },
+        properties: { id: { type: 'string' }, source: { type: 'string', enum: [...BLOCK_SOURCES] } },
         required: ['id', 'source'],
       },
       writes: true,
-      confirm: (args) =>
-        `Use this from ${args.source === 'marketplace' ? 'the marketplace' : 'your library'} in this space? Any kinds of record it brings are added.`,
+      confirm: (args) => {
+        const from = sourceOf(args.source);
+        return `Use this from ${from === 'mine' ? 'your library' : SOURCE_NAME[from]} in this space? Any kinds of record it brings are added.`;
+      },
     });
+
+  if (host.examples && host.readExample)
+    tools.push(
+      {
+        name: FIND_EXAMPLES,
+        description:
+          'Look through WE’s examples: whole designs — a space template with its views, themes, parts and kinds of ' +
+          'record — made to show what a space can look like. Find one by what it is (archetype: journal, ' +
+          'declaration, social, …), who it is for (community), how it feels (mood) or how much it fits on a screen ' +
+          '(density), before designing something like it from nothing. Answers each with its labels and contents.',
+        parameters: {
+          type: 'object',
+          properties: {
+            about: { type: 'string', description: 'Words to look for in its name, description or labels.' },
+            archetype: { type: 'string' },
+            community: { type: 'string' },
+            mood: { type: 'string' },
+            density: { type: 'string', enum: ['airy', 'balanced', 'dense'] },
+          },
+        },
+        writes: false,
+      },
+      {
+        name: READ_EXAMPLE,
+        description:
+          'One of WE’s examples, by the id find_examples gave: its note (what it is for and the choices that make ' +
+          'it), its labels, its themes as JSON, and the ids of its views, parts and kinds of record — each one to ' +
+          'use with use_part or use_kept and `source: "examples"`, or to learn from.',
+        parameters: { type: 'object', properties: { id: { type: 'string' } }, required: ['id'] },
+        writes: false,
+      },
+    );
 
   return {
     tools,
@@ -199,6 +254,10 @@ export function createLibraryToolset(host: LibraryHost): SessionToolset {
           return findBlocks(host, args);
         case USE_KEPT:
           return useKept(host, args);
+        case FIND_EXAMPLES:
+          return findExamples(host, args);
+        case READ_EXAMPLE:
+          return readExample(host, args);
         case KEEP_IN_LIBRARY: {
           const what = args.what;
           if (what !== 'kind' && what !== 'flow' && what !== 'rules' && what !== 'theme')
@@ -251,11 +310,10 @@ async function keepPart(host: LibraryHost, args: Record<string, unknown>): Promi
 
 async function usePart(host: LibraryHost, args: Record<string, unknown>): Promise<SessionAnswer> {
   const id = text(args.id);
-  const source = args.source === 'marketplace' ? 'marketplace' : 'mine';
+  const source = sourceOf(args.source);
   if (!id) return { text: 'Error: Give the part’s `id`, as find_building_blocks answered it.' };
   const part = await host.readPart(id, source);
-  if (!part)
-    return { text: `Error: There is no part ${id} in ${source === 'mine' ? 'their library' : 'the marketplace'}.` };
+  if (!part) return { text: `Error: There is no part ${id} in ${SOURCE_NAME[source]}.` };
   if (part.meta?.role !== 'part') return { text: `Error: ${id} is not a part; only parts are put into a layout.` };
 
   const here = new Set(host.kinds());
@@ -285,13 +343,10 @@ async function usePart(host: LibraryHost, args: Record<string, unknown>): Promis
 
 async function useKept(host: LibraryHost, args: Record<string, unknown>): Promise<SessionAnswer> {
   const id = text(args.id);
-  const source = args.source === 'marketplace' ? 'marketplace' : 'mine';
+  const source = sourceOf(args.source);
   if (!id) return { text: 'Error: Give the `id` find_building_blocks answered.' };
   const kept = await host.readKept!(id, source);
-  if (!kept)
-    return {
-      text: `Error: There is no kind of record, flow or rules ${id} in ${source === 'mine' ? 'their library' : 'the marketplace'}.`,
-    };
+  if (!kept) return { text: `Error: There is no kind of record, flow or rules ${id} in ${SOURCE_NAME[source]}.` };
   const here = new Set(host.kinds());
   const adding = kept.recordTypes.filter((t) => !here.has(t.name));
   if (adding.length) {
@@ -317,8 +372,9 @@ async function findBlocks(host: LibraryHost, args: Record<string, unknown>): Pro
   const kind = args.kind;
   if (kind !== undefined && !BLOCK_KINDS.includes(kind as BlockKind))
     return { text: `Error: \`kind\` is one of ${BLOCK_KINDS.join(', ')}.` };
-  const from: BlockSource[] =
-    args.from === 'mine' ? ['mine'] : args.from === 'marketplace' ? ['marketplace'] : ['mine', 'marketplace'];
+  const from: BlockSource[] = BLOCK_SOURCES.includes(args.from as BlockSource)
+    ? [args.from as BlockSource]
+    : [...BLOCK_SOURCES];
   const words = (text(args.about) ?? '')
     .toLowerCase()
     .split(/\W+/)
@@ -330,19 +386,98 @@ async function findBlocks(host: LibraryHost, args: Record<string, unknown>): Pro
       return { b, score: words.filter((w) => hay.includes(w)).length };
     })
     .filter(({ score }) => !words.length || score > 0)
-    .sort((x, y) => (x.b.source === y.b.source ? y.score - x.score : x.b.source === 'mine' ? -1 : 1))
+    .sort((x, y) =>
+      x.b.source === y.b.source
+        ? y.score - x.score
+        : BLOCK_SOURCES.indexOf(x.b.source) - BLOCK_SOURCES.indexOf(y.b.source),
+    )
     .slice(0, 20)
     .map(({ b }) => b);
   if (!found.length)
     return {
-      text: `Nothing ${typeof kind === 'string' ? `of kind ${kind} ` : ''}${words.length ? 'matching that ' : ''}in ${from.join(' or ')}.`,
+      text: `Nothing ${typeof kind === 'string' ? `of kind ${kind} ` : ''}${words.length ? 'matching that ' : ''}in ${from.map((s) => SOURCE_NAME[s]).join(' or ')}.`,
     };
   return {
     text: found
       .map(
         (b) =>
-          `- ${b.id} (${b.kind}, ${b.source === 'mine' ? 'theirs' : 'marketplace'}): ${b.name}${b.description ? ` — ${b.description}` : ''}`,
+          `- ${b.id} (${b.kind}, ${b.source === 'mine' ? 'theirs' : b.source}): ${b.name}${b.description ? ` — ${b.description}` : ''}`,
       )
+      .join('\n'),
+  };
+}
+
+const wordsOf = (value: unknown) =>
+  (text(value) ?? '')
+    .toLowerCase()
+    .split(/\W+/)
+    .filter((w) => w.length > 2);
+
+async function findExamples(host: LibraryHost, args: Record<string, unknown>): Promise<SessionAnswer> {
+  const about = wordsOf(args.about);
+  const label = (name: 'archetype' | 'community' | 'mood') => text(args[name])?.toLowerCase();
+  const wanted = { archetype: label('archetype'), community: label('community'), mood: label('mood') };
+  const density = text(args.density);
+  const found = (await host.examples!())
+    .filter((e) =>
+      (['archetype', 'community', 'mood'] as const).every(
+        (facet) => !wanted[facet] || e.labels[facet].some((l) => l.toLowerCase().includes(wanted[facet]!)),
+      ),
+    )
+    .filter((e) => !density || e.labels.density === density)
+    .map((e) => {
+      const hay = [e.name, e.description, ...e.labels.archetype, ...e.labels.community, ...e.labels.mood]
+        .join(' ')
+        .toLowerCase();
+      return { e, score: about.filter((w) => hay.includes(w)).length };
+    })
+    .filter(({ score }) => !about.length || score > 0)
+    .sort((x, y) => y.score - x.score)
+    .map(({ e }) => e);
+  if (!found.length) return { text: 'No example matches that.' };
+  return {
+    text: found
+      .map((e) => {
+        const l = e.labels;
+        const c = e.contents;
+        return [
+          `- ${e.id}: ${e.name} — ${e.description}`,
+          `  ${[...l.archetype, ...l.community, ...l.mood].join(', ')}; ${l.density}`,
+          `  views: ${c.views.join(', ') || 'none'}; themes: ${c.themes.join(', ') || 'none'}; parts: ${c.parts.join(', ') || 'none'}; kinds: ${c.kinds.join(', ') || 'none'}`,
+        ].join('\n');
+      })
+      .join('\n'),
+  };
+}
+
+/** A piece of an example, by the id the examples source lists it under. */
+export const examplePieceId = (example: string, piece: string) => `${example}/${piece}`;
+
+async function readExample(host: LibraryHost, args: Record<string, unknown>): Promise<SessionAnswer> {
+  const id = text(args.id);
+  if (!id) return { text: 'Error: Give the example’s `id`, as find_examples answered it.' };
+  const example = await host.readExample!(id);
+  if (!example) return { text: `Error: There is no example ${id}.` };
+  const { bundle } = example;
+  const themes = [...(bundle.theme ? [bundle.theme] : []), ...(bundle.themes ?? [])];
+  const views = (bundle.templates ?? []).filter((t) => t.meta?.role === 'view');
+  const piece = (thing: string) => examplePieceId(example.id, thing);
+  return {
+    text: [
+      `${example.name} — ${example.description}`,
+      example.note,
+      example.credit ? `Credit: ${example.credit}` : '',
+      `Labels: ${JSON.stringify(example.labels)}`,
+      views.length ? `Views: ${views.map((v) => `${v.meta?.name ?? v.id} (${piece(v.id)})`).join(', ')}` : '',
+      example.parts.length
+        ? `Parts, for use_part with source "examples": ${example.parts.map((p) => `${p.meta?.name ?? p.id} (${piece(p.id)})`).join(', ')}`
+        : '',
+      bundle.recordTypes?.length
+        ? `Kinds of record, for use_kept with source "examples": ${bundle.recordTypes.map((t) => `${t.name} (${piece(`kind:${t.name}`)})`).join(', ')}`
+        : '',
+      ...themes.map((t) => `Theme ${t.name} (${piece(`theme:${t.id}`)}): ${JSON.stringify(t.overrides)}`),
+    ]
+      .filter(Boolean)
       .join('\n'),
   };
 }
