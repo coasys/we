@@ -4,7 +4,9 @@
  * The person's account is part of the app rather than a site beside it, so its pages sit in Settings
  * with everything else. Much of it waits on an identity backend (`sessionStore.identityCapabilities`):
  * those parts are drawn in full and marked "Coming soon" (`comingSoon` in `@we/schema-kit`), and each
- * lights up by itself when the backend in use can do it.
+ * lights up by itself when the backend in use can do it. The parts of a hosted account (its password,
+ * passkeys, signing out its sessions, closing it) are not drawn yet: no backend has such an account,
+ * and the desktop app has none to change.
  */
 import type { SchemaNode } from '@we/schema-shared';
 import { comingSoon, confirmModal } from '@we/template-kit';
@@ -183,23 +185,9 @@ export const securityPage: SchemaNode = {
   type: 'Column',
   props: { gap: '400' },
   children: [
-    heading('Security', 'How you sign in and recover your identity.'),
+    heading('Security', 'How you protect and recover your identity.'),
     identityProblem,
     makeIdentityCard,
-    comingSoon({
-      available: can('password'),
-      icon: 'password',
-      title: 'Password',
-      description: 'Unlocks your account on a new device. Change it on the sign-in screen.',
-      preview: [actions('Change password')],
-    }),
-    comingSoon({
-      available: can('passkey'),
-      icon: 'fingerprint',
-      title: 'Passkey',
-      description: 'Sign in with this device’s lock instead of typing a password.',
-      preview: [actions('Add a passkey')],
-    }),
     comingSoon({
       available: can('masterKey'),
       icon: 'key',
@@ -230,20 +218,6 @@ export const securityPage: SchemaNode = {
       title: 'Export your data',
       description: 'Save your key log and private spaces as a file to move to another provider.',
       preview: [actions('Export')],
-    }),
-    comingSoon({
-      available: can('logOutEverywhere'),
-      icon: 'sign-out',
-      title: 'Sign out everywhere',
-      description: 'Sign out on all your devices. Each one needs your password to sign in again.',
-      preview: [actions('Sign out everywhere')],
-    }),
-    comingSoon({
-      available: can('deleteAccount'),
-      icon: 'trash',
-      title: 'Close account',
-      description: 'Deletes your account and keys. Shared spaces stay with their members.',
-      preview: [actions('Close account')],
     }),
   ],
 };
