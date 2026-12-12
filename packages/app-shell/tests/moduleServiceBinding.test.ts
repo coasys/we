@@ -73,6 +73,27 @@ describe('a service published after the store was built', () => {
     dispose.disposer();
   });
 
+  it('passes the share progress of the space through, and wakes a reader when it settles', async () => {
+    const [sharing, setSharing] = createSignal<'' | 'sharing' | 'failed'>('sharing');
+    const held = createRoot((disposer) => {
+      const deps = solidDeps();
+      const seen: string[] = [];
+      createEffect(() => void seen.push(deps.datasetSharing?.() ?? '?'));
+      return { disposer, seen };
+    });
+    await settled();
+    expect(held.seen).toEqual(['']);
+
+    provideModuleHostServices({ datasetSharing: () => sharing() });
+    await settled();
+    expect(held.seen).toEqual(['', 'sharing']);
+
+    setSharing('');
+    await settled();
+    expect(held.seen).toEqual(['', 'sharing', '']);
+    held.disposer();
+  });
+
   it('wakes an effect for every late-bound accessor a module might read', async () => {
     const held = createRoot((disposer) => {
       const deps = solidDeps();

@@ -190,7 +190,10 @@ const calls = group(
         treeRow({
           nested: true,
           value: { $: "'call|' + call.id" },
-          label: { $: "call.title ? call.title : 'Call'" },
+          // A call has no name of its own unless somebody gave it one. While it runs, the Live tag
+          // beside "Call" says so (a longer name does not fit beside the tag); once it is over it
+          // says "Call ended", and the time beside it is when it was.
+          label: { $: `call.title ? call.title : (${LIVE} ? 'Call' : 'Call ended')` },
           icon: { $: `${LIVE} ? 'phone-call' : 'phone'` },
           badge: {
             type: '$if',
@@ -1020,16 +1023,25 @@ const callButton: SchemaNode = {
   type: '$if',
   props: {
     // Only while there is no call here: once there is, its row under Calls, tagged Live, is the way in.
-    condition: { $: 'modules.call.canCall && !count(modules.call.liveCalls)' },
+    // Also while the space is getting ready, so the wait is shown rather than the button being absent.
+    condition: { $: '(modules.call.canCall || modules.call.preparing) && !count(modules.call.liveCalls)' },
     then: {
       type: 'Column',
       props: { p: '300', ax: 'start' },
       children: [
         {
           type: 'we-button',
-          // Solid, in the accent: starting a call is the one thing the tree invites.
-          props: { variant: 'solid', onClick: { $invoke: 'modules.call.startCall' } },
-          children: [{ type: 'we-icon', props: { name: 'phone' } }, 'Start a call'],
+          // Solid, in the accent: starting a call is the one thing the tree invites. `loading` while the
+          // space is getting ready: the button refuses the press and says why, rather than dimming.
+          props: {
+            variant: 'solid',
+            loading: { $: 'modules.call.preparing' },
+            onClick: { $invoke: 'modules.call.startCall' },
+          },
+          children: [
+            { type: 'we-icon', props: { name: 'phone' } },
+            { $: "modules.call.preparing ? 'Getting ready…' : 'Start a call'" },
+          ],
         },
       ],
     },

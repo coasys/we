@@ -2225,7 +2225,7 @@ describe('the tree’s Start a call', () => {
       treeSection,
       (node) =>
         node.type === 'we-button' &&
-        JSON.stringify((node as { children?: unknown }).children ?? []).includes('"Start a call"'),
+        JSON.stringify((node as { children?: unknown }).children ?? []).includes('Start a call'),
     ) as { props: { onClick: unknown } } | undefined;
 
   it('starts a new call, never continuing the one the address names', () => {
@@ -2236,6 +2236,38 @@ describe('the tree’s Start a call', () => {
     const lineage = pathTo(treeSection, (node) => node === button()) ?? [];
     const gate = lineage.find((node) => node.type === '$if') as { props: { condition: { $: string } } };
     expect(gate.props.condition.$).toContain('!count(modules.call.liveCalls)');
+  });
+});
+
+describe('Start a call while a new space is still being shared', () => {
+  /*
+    `canCall` waits on the space's network address, which a new shared space does not have until its
+    background publish lands (about twenty seconds). Until then the button used to sit dimmed with no
+    word why; it now says it is getting ready, and is busy rather than clickable.
+  */
+  it('shows the tree button busy and renamed while preparing', () => {
+    const button = findNode(
+      treeSection,
+      (node) => node.type === 'we-button' && JSON.stringify(node).includes('Getting ready…'),
+    ) as { props: { loading: { $: string }; onClick: unknown } };
+    expect(button.props.loading.$).toBe('modules.call.preparing');
+    expect(JSON.stringify(button)).toContain('Start a call');
+    expect(button.props.onClick).toEqual({ $invoke: 'modules.call.startCall' });
+  });
+
+  it('shows the feed hint busy rather than dimmed while preparing', () => {
+    const json = JSON.stringify(spaceRoutes);
+    expect(json).toContain('Getting ready…');
+    expect(json).toContain('!modules.call.canCall && !modules.call.preparing');
+  });
+});
+
+describe('the Calls rows in the tree', () => {
+  it('say "Call ended" for an untitled call that is over, and keep "Call" with Live while it runs', () => {
+    const json = JSON.stringify(treeSection);
+    expect(json).toContain("? 'Call' : 'Call ended'");
+    // The Live badge is kept for a running call.
+    expect(json).toContain('Live');
   });
 });
 

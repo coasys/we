@@ -11,10 +11,10 @@
  * rendered exactly as written, in the wrong dependency.
  */
 import { moduleCapabilities, type ModulePart } from '@we/module-shared';
-import type { SchemaNode } from '@we/schema-shared';
+import { evaluateExpression, listFunctions, parseExpression, type SchemaNode } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { callModule, createModule } from './index';
+import { callModule, callSettingsModal, createModule, SOLO_HINT_WHEN, soloHint } from './index';
 
 /** Every node in a tree, so a test can ask about a subtree without knowing where it sits. */
 function walk(node: unknown, out: SchemaNode[] = []): SchemaNode[] {
@@ -37,6 +37,27 @@ const stageNode = (): SchemaNode =>
 /** Chrome and the stage — where the bar lives now that it has moved inside it. */
 const chrome = (): SchemaNode[] => [...slotNodes(), stageNode()];
 const part = (name: string) => callModule.contributes?.parts?.[name];
+
+/** Runs an expression with the renderer's own engine and function library over the given roots. */
+const evaluate = (source: string, roots: Record<string, unknown>) =>
+  evaluateExpression(parseExpression(source), {
+    root: (name) => ({ bound: name in roots, value: roots[name] }),
+    call: (name, args) =>
+      listFunctions()
+        .find((f) => f.name === name)
+        ?.impl(args, { context: {}, stores: {} }),
+  });
+
+/** Every `{ $: source }` expression anywhere under a node. */
+const expressionsIn = (node: unknown, out: string[] = []): string[] => {
+  if (Array.isArray(node)) for (const item of node) expressionsIn(item, out);
+  else if (node && typeof node === 'object') {
+    const record = node as Record<string, unknown>;
+    if (typeof record.$ === 'string') out.push(record.$);
+    for (const value of Object.values(record)) expressionsIn(value, out);
+  }
+  return out;
+};
 
 describe('audio', () => {
   it('plays from the chrome, which is mounted for the whole call', () => {
@@ -398,13 +419,134 @@ describe('the readouts the bar dropped', () => {
     }
   });
 
-  it('keeps the route and the quality as words inside call settings', () => {
-    // "Keep that relay information available inside call settings (or the quality section) as text."
-    const settings = walk(chrome()).find((node) => JSON.stringify(node).includes('Call settings')) as SchemaNode;
-    const json = JSON.stringify(settings);
-    expect(json).toContain('SFU relay');
-    expect(json).toContain('Peer-to-peer mesh');
-    expect(json).toContain('Quality preference');
+  it('keeps the quality in plain words inside call settings', () => {
+    const json = JSON.stringify(callSettingsModal);
+    expect(json).toContain('Video quality');
+    for (const word of ['High', 'Medium', 'Low']) expect(json).toContain(word);
+  });
+
+  it("keeps the topology switch behind the developer switch, not in a person's settings", () => {
+    const gate = walk([callSettingsModal]).find(
+      (node) =>
+        node.type === '$if' && JSON.stringify(props(node).condition) === JSON.stringify({ $: 'sessionStore.devTools' }),
+    ) as SchemaNode;
+    expect(gate).toBeDefined();
+    // Every mention of the transport sits inside that gate, none outside it.
+    const gated = JSON.stringify(gate);
+    expect(gated).toContain('SFU relay');
+    expect(gated).toContain('Peer-to-peer mesh');
+    const outside = JSON.stringify(callSettingsModal).split(gated).join('');
+    for (const word of ['Topology', 'SFU relay', 'Switch to mesh', 'Peer-to-peer mesh']) {
+      expect(outside).not.toContain(word);
+    }
+  });
+
+  it('says who is here in plain words, and keeps the transport and the mesh warning for developers', () => {
+    const json = JSON.stringify(callSettingsModal);
+    expect(json).toContain('In this call');
+    expect(json).toContain('participant');
+    expect(json).not.toContain('"Connection"');
+    const developerOnly = walk([callSettingsModal]).find(
+      (node) => node.type === '$if' && JSON.stringify(props(node).condition) === '{"$":"sessionStore.devTools"}',
+    );
+    const developerJson = JSON.stringify(developerOnly);
+    expect(developerJson).toContain('meshLimitReached');
+    expect(developerJson).toContain('SFU relay');
+    const everyoneJson = json.replace(developerJson, '');
+    expect(everyoneJson).not.toContain('meshLimitReached');
+    expect(everyoneJson).not.toContain('SFU relay');
+  });
+
+  it('opens settings in the overlay layer, so a small call window cannot clip it', () => {
+    const slot = (callModule.contributes?.slots ?? []).find((s) => s.node === callSettingsModal);
+    expect(slot?.anchor).toBe('overlay');
+    const modal = walk([callSettingsModal]).find((node) => node.type === 'we-modal') as SchemaNode;
+    expect(JSON.stringify(props(modal).close)).toContain('modules.call.closeCallSettings');
+    // And nothing in the stage draws an absolutely positioned box any more.
+    expect(JSON.stringify(stageNode())).not.toContain('"position":"absolute"');
+  });
+});
+
+describe('a call with nobody else in it', () => {
+  it("says so, and offers the space's own invite action", () => {
+    const json = JSON.stringify(soloHint);
+    expect(json).toContain("Only you're here.");
+    expect(json).toContain('spaceStore.copyShareLink');
+  });
+
+  it('shows only while you are alone with no picture, so a camera keeps your own picture', () => {
+    const when = (over: Record<string, unknown> = {}, media: Record<string, unknown> = {}) =>
+      evaluate(SOLO_HINT_WHEN, {
+        modules: {
+          call: {
+            active: true,
+            elsewhere: false,
+            tiles: [{ id: 'me' }],
+            ...over,
+            media: { videoEnabled: false, screenShareEnabled: false, ...media },
+          },
+        },
+      });
+    expect(when()).toBe(true);
+    // Not alone.
+    expect(when({ tiles: [{ id: 'me' }, { id: 'you' }] })).toBe(false);
+    // Camera or screen share gives a picture worth keeping.
+    expect(when({}, { videoEnabled: true })).toBe(false);
+    expect(when({}, { screenShareEnabled: true })).toBe(false);
+    expect(when({}, { videoEnabled: true, screenShareEnabled: true })).toBe(false);
+    // The call is open on another device, or not open at all.
+    expect(when({ elsewhere: true })).toBe(false);
+    expect(when({ active: false })).toBe(false);
+  });
+
+  it('offers the invite only where there is a link to copy', () => {
+    const button = walk([soloHint]).find((node) => node.type === 'we-button') as SchemaNode;
+    const gate = walk([soloHint]).find(
+      (node) => node.type === '$if' && JSON.stringify(props(node).condition).includes('shareLink'),
+    ) as SchemaNode;
+    expect(button).toBeDefined();
+    expect(JSON.stringify(props(gate).condition)).toContain('spaceInvites[datasetStore.currentDataset.id].shareLink');
+    expect(JSON.stringify(props(gate).then)).toContain('spaceStore.copyShareLink');
+  });
+
+  it('takes the place of the pictures rather than a row beside them, so it takes no height from a tile', () => {
+    const gate = walk([stageNode()]).find(
+      (node) => node.type === '$if' && JSON.stringify(props(node).condition).includes('!modules.call.tilesHidden'),
+    ) as SchemaNode;
+    expect(JSON.stringify(props(gate).condition)).toContain(JSON.stringify(SOLO_HINT_WHEN).slice(1, -1));
+    expect(JSON.stringify(props(gate).else)).toContain("Only you're here.");
+    expect(JSON.stringify(props(gate).then)).not.toContain("Only you're here.");
+  });
+});
+
+describe('the microphone', () => {
+  it('shows danger when it is off, on the bar and on the stage strip', () => {
+    const toggles = walk(chrome()).filter(
+      (node) =>
+        node.type === 'we-button' &&
+        JSON.stringify(props(node).onClick) === JSON.stringify({ $invoke: 'modules.call.toggleAudio' }),
+    );
+    expect(toggles.length).toBeGreaterThan(0);
+    for (const toggle of toggles) expect(JSON.stringify(props(toggle).tone)).toContain('danger');
+  });
+
+  it('labels your own tile "You\'re muted" while it is', () => {
+    const label = expressionsIn(part('tile')).find((source) => source.includes("You're muted"));
+    expect(label).toBeDefined();
+    const roots = (isSelf: boolean, audioEnabled: boolean) => ({
+      tile: { id: 't1', isSelf },
+      modules: {
+        call: {
+          tileStates: [{ id: 't1', audioEnabled, connection: 'connected' }],
+          tileFaces: [{ id: 't1', name: 'Ada' }],
+        },
+      },
+    });
+    expect(evaluate(label!, roots(true, true))).toBe('You');
+    expect(evaluate(label!, roots(true, false))).toBe("You're muted");
+    // Someone else's muted microphone is not your tile's business: they keep their name.
+    expect(evaluate(label!, roots(false, false))).toBe('Ada');
+    expect(evaluate(label!, roots(false, true))).toBe('Ada');
   });
 });
 

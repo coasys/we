@@ -7,7 +7,7 @@
  *   live module reaches through the call's `call-menu` anchor. Nowhere else — not the bar's row, not
  *   another anchor, not the module rail.
  * - **The route a call takes and its quality** are words in Call settings. The bar once carried a
- *   broadcast glyph and a quality toggle beside the gear; nothing outside the popover may again.
+ *   broadcast glyph and a quality toggle beside the gear; nothing outside the settings sheet may again.
  * - **Fake participants** exist only behind the Test people switch: with it off the section is
  *   not drawn at all, rather than drawn empty or disabled.
  *
@@ -92,9 +92,9 @@ describe('sharing your pointer and taking the wheel', () => {
 describe('the route a call takes and its quality', () => {
   const ROUTE_OR_QUALITY =
     /modules\.call\.(topology|qualityPreference|setQualityPreference|cycleQuality|switchTopology)/;
-  /** Call settings is the popover the store's `settingsOpen` mounts. */
+  /** Call settings is the sheet the store's `settingsOpen` mounts, in the overlay layer. */
   const outsideSettings = (tree: unknown): string =>
-    JSON.stringify(without(tree, (record) => conditionIs(record, 'modules.call.settingsOpen')));
+    JSON.stringify(without(tree, (record) => conditionIs(record, 'modules.call.active && modules.call.settingsOpen')));
 
   it('is read or changed nowhere in a module’s chrome but Call settings', () => {
     for (const module of modules) {
@@ -112,12 +112,15 @@ describe('the route a call takes and its quality', () => {
   });
 
   it('is in Call settings, as words', () => {
-    const stage = modules
+    const sheet = modules
       .find((module) => module.manifest.id === 'call')
-      ?.contributes?.panels?.find((panel) => panel.name === 'stage')?.node;
-    const json = JSON.stringify(stage);
+      ?.contributes?.slots?.find(
+        (slot) => slot.anchor === 'overlay' && JSON.stringify(slot.node).includes('modules.call.settingsOpen'),
+      )?.node;
+    const json = JSON.stringify(sheet);
     expect(json).toMatch(ROUTE_OR_QUALITY);
-    expect(json).toContain('Quality preference');
+    expect(json).toContain('Video quality');
+    // The route is words here too, but only for a developer (`sessionStore.devTools`).
     expect(json).toContain('SFU relay');
   });
 

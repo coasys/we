@@ -961,6 +961,8 @@ function stowButton(id: string): SchemaNode {
           {
             type: 'we-button',
             props: {
+              // An icon alone has no name for a screen reader; the tooltip is for the pointer.
+              label: 'Collapse to edge',
               size: 'xs',
               square: true,
               variant: 'ghost',
@@ -996,7 +998,13 @@ function fitButton(id: string): SchemaNode {
     children: [
       {
         type: 'we-button',
-        props: { size: 'xs', square: true, variant: 'ghost', onClick: { $invoke: 'layoutStore.fitDock', args: [id] } },
+        props: {
+          label: 'Fit to content',
+          size: 'xs',
+          square: true,
+          variant: 'ghost',
+          onClick: { $invoke: 'layoutStore.fitDock', args: [id] },
+        },
         children: [{ type: 'we-icon', props: { name: 'crop' } }],
       },
     ],
@@ -1179,6 +1187,9 @@ function collapseButton(id: string): SchemaNode {
       {
         type: 'we-button',
         props: {
+          label: {
+            $: `${place('canCollapse')} ? (${place('collapsed')} ? 'Unfold' : 'Fold to titlebar') : 'Open a panel beside this one to fold'`,
+          },
           size: 'xs',
           square: true,
           variant: { $: `${place('collapsed')} ? 'soft' : 'ghost'` },
@@ -1223,6 +1234,9 @@ function displaceControl(id: string, place: (field: string) => string): SchemaNo
       {
         type: 'we-button',
         props: {
+          label: {
+            $: `${place('canDisplace')} ? 'Push content aside' : 'Snap to an edge to push content aside'`,
+          },
           size: 'xs',
           square: true,
           variant: { $: `${place('displace')} ? 'soft' : 'ghost'` },
@@ -1258,6 +1272,7 @@ function maximiseButton(id: string): SchemaNode {
       {
         type: 'we-button',
         props: {
+          label: { $: `${maximised} ? 'Exit full screen' : 'Full screen'` },
           size: 'xs',
           square: true,
           variant: { $: `${maximised} ? 'soft' : 'ghost'` },
