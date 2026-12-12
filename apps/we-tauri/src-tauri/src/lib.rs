@@ -285,10 +285,13 @@ fn start(app: &mut tauri::App) -> Result<(), Box<dyn std::error::Error>> {
     // the custody credential only, never the admin credential the window holds). The sealed file is the fallback for Linux without a Secret Service,
     // and for a macOS build without the keychain entitlement.
     // The same folder keeps the incept of an identity made here until its publish is confirmed.
-    let custody_dir = ad4m_custody::host::custody_dir(&home);
+    // This build's network: its own custody folder and its own names in the secret store.
+    let network = ad4m_custody::host::Network::parse(seed_runtime::NETWORK)
+        .expect("the generated seed_runtime::NETWORK names a network");
+    let custody_dir = ad4m_custody::host::custody_dir(&home, network);
     let custody = ad4m_custody::spawn(
         ad4m_custody::DesktopVault::new(
-            ad4m_custody::store::system_store(custody_dir.clone()),
+            ad4m_custody::store::system_store(custody_dir.clone(), network),
             ad4m_custody::PendingIncepts::file(custody_dir),
         ),
         ad4m_custody::ExecutorAddress {

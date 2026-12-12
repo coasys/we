@@ -21,7 +21,10 @@ master key ("Replace master key").
 ## The app's id and name
 
 Both come from the seed: `mobile.appId` and `mobile.productName` in `we-seed.json`, or in the seed
-`WE_SEED` names (see `docs/getting-started/seed-system.md`). Build WE for the web, `pnpm build:web`
+`WE_SEED` names (see `docs/getting-started/seed-system.md`). A staging build (`WE_NETWORK` unset or
+`staging`) is another app: `productName` + " Staging" and `appId` + `.staging`, which is the Android
+`applicationId` and the iOS bundle id (`APP_BUNDLE_ID`, `APP_DISPLAY_NAME` build settings), so both
+networks' apps install side by side; `WE_NETWORK=production` gives the plain names. Build WE for the web, `pnpm build:web`
 here and `cap sync` with the same `WE_SEED`.
 
 - `capacitor.config.ts` reads them, and `cap sync` writes them into the Android project.
@@ -31,7 +34,11 @@ here and `cap sync` with the same `WE_SEED`.
 
 The Kotlin package, the Gradle `namespace` and the Keystore alias
 (`org.coasys.app.device-seeds.v1`) are the code's own and stay whatever the seed says. The iOS
-project still states the id and name itself.
+project states the id and name itself, as build settings that default to staging's
+(`org.coasys.app.staging`, "Coasys Staging"): a build that skips ad4m's `scripts/build-we.sh`, like the
+`cap sync` and `xcodebuild` steps under "iOS", is a staging app, matching the staging seed an unset
+`WE_NETWORK` means. A production build passes `APP_BUNDLE_ID` and `APP_DISPLAY_NAME` to `xcodebuild`, as that
+script does.
 
 The app adds one page of its own: the page Capacitor opens when the phone's Android System WebView
 is too old to run WE, or when WE's page fails to load (`src/error/`).
@@ -575,7 +582,8 @@ xcodebuild test -scheme App -destination 'platform=iOS Simulator,name=iPhone 16'
   `CODE_SIGNING_ALLOWED=NO` the app has no Keychain.
 - The identity store is named by the build settings `AD4M_IDENTITY_STORE_URL` and
   `AD4M_IDENTITY_STORE_KEYS` (comma-separated), for example as `NAME=value` arguments to
-  `xcodebuild`.
+  `xcodebuild`. ad4m's `scripts/build-we.sh` passes the store of the seed of its network, and
+  refuses a variable that names another store when that seed is a production seed.
 
 ### The plugin's contract
 

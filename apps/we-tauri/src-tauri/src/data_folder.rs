@@ -10,9 +10,10 @@
 //!
 //! - the executor's data is where `ad4m.dataPath` or the account registry says;
 //! - the custody service keeps its sealed files and `pending-incepts.json` in
-//!   `<data dir>/coasys/custody` ([`ad4m_custody::host::custody_dir`]), and names its keychain items by the service
-//!   `org.coasys.app` (macOS) or the attribute `coasys-identity` (Secret Service), both constants of
-//!   `we-custody`. A master key kept before the move is where it was after it.
+//!   `<data dir>/coasys/custody` (`coasys-staging` on a staging build; [`ad4m_custody::host::custody_dir`]),
+//!   and names its keychain items by the service `org.coasys.app` (macOS) or the attribute
+//!   `coasys-identity` (Secret Service), both constants of `ad4m-custody`, with `staging:` in front of
+//!   the item name on a staging build. A master key kept before the move is where it was after it.
 //!
 //! On macOS the webview's data is in a folder WebKit names by the bundle identifier, which the app
 //! does not move: no macOS build of the Tauri app was released under the former identifier.

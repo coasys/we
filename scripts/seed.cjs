@@ -80,15 +80,46 @@ function generatedPath(checkedIn, packageDir) {
   return path.join(dir, path.basename(checkedIn));
 }
 
+const NETWORKS = ['staging', 'production'];
+
+/**
+ * The network this build belongs to, `WE_NETWORK`: `staging` or `production`. Unset means staging, so
+ * a build nobody labelled (a developer's, a pull request's) is never taken for a release. The release
+ * script (ad4m's scripts/build-we.sh) sets it from the network of the seed the ad4m executor of the
+ * same release compiles in, so the app and the executor in it cannot disagree.
+ *
+ * A production app keeps the plain names. A staging app is its own app: another name, another
+ * application id (macOS, Windows, Android and iOS install by it) and another executor data folder, so
+ * a staging and a production app on one machine share nothing. There is no switch at run time.
+ */
+function networkOf(env = process.env) {
+  const network = env.WE_NETWORK || 'staging';
+  if (!NETWORKS.includes(network)) {
+    throw new Error(`WE_NETWORK is ${JSON.stringify(network)}: it is staging or production`);
+  }
+  return network;
+}
+
+/** `value` as production has it, or with `suffix` on a staging build. */
+function onNetwork(value, network, suffix) {
+  return network === 'production' ? value : `${value}${suffix}`;
+}
+
+/** Where the executor of a desktop app keeps its data when `WE_AD4M_DATA_PATH` is not set. */
+function ad4mDataPathOf(seed) {
+  return onNetwork(seed.ad4m?.dataPath || '~/.ad4m', networkOf(), '-staging');
+}
+
 /**
  * What a desktop build is called and installed as, with WE's own values where the seed is silent.
  * `appId` is the product part; each host appends its runtime (`.electron`, `.tauri`).
  */
 function desktopOf(seed) {
   const desktop = seed.desktop ?? {};
+  const network = networkOf();
   return {
-    productName: desktop.productName ?? 'WE',
-    appId: desktop.appId ?? 'io.weco.we',
+    productName: onNetwork(desktop.productName ?? 'WE', network, ' Staging'),
+    appId: onNetwork(desktop.appId ?? 'io.weco.we', network, '.staging'),
     icon: desktop.icon ? path.resolve(REPO_ROOT, desktop.icon) : null,
   };
 }
@@ -100,9 +131,10 @@ function desktopOf(seed) {
  * `apps/we-tauri/src-tauri`); it is null otherwise.
  */
 function tauriOf(seed) {
+  const network = networkOf();
   const desktop = desktopOf(seed);
   const usual = `${desktop.appId}.tauri`;
-  const identifier = seed.desktop?.tauriId ?? usual;
+  const identifier = seed.desktop?.tauriId ? onNetwork(seed.desktop.tauriId, network, '.staging') : usual;
   return {
     productName: desktop.productName,
     identifier,
@@ -110,7 +142,8 @@ function tauriOf(seed) {
       .toLowerCase()
       .replace(/[^a-z0-9]+/g, '-')
       .replace(/^-|-$/g, ''),
-    formerIdentifier: identifier === usual ? null : usual,
+    // A staging app has no earlier identifier whose folders there is anything to move.
+    formerIdentifier: network === 'production' && identifier !== usual ? usual : null,
   };
 }
 
@@ -120,9 +153,10 @@ function tauriOf(seed) {
  * to the desktop's name.
  */
 function mobileOf(seed) {
+  const network = networkOf();
   return {
-    productName: seed.mobile?.productName ?? desktopOf(seed).productName,
-    appId: seed.mobile?.appId ?? 'io.weco.we',
+    productName: onNetwork(seed.mobile?.productName ?? seed.desktop?.productName ?? 'WE', network, ' Staging'),
+    appId: onNetwork(seed.mobile?.appId ?? 'io.weco.we', network, '.staging'),
   };
 }
 
@@ -140,6 +174,9 @@ module.exports = {
   readSeed,
   generatedPath,
   generatedDir,
+  NETWORKS,
+  networkOf,
+  ad4mDataPathOf,
   desktopOf,
   tauriOf,
   mobileOf,

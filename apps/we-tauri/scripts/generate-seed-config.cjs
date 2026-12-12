@@ -60,9 +60,6 @@ pub use seed_servers::setup_seed_servers;
   console.log(`✅ Module file written to: ${path.relative(process.cwd(), MOD_RS_FILE)}`);
 }
 
-/** Where the executor keeps its data when the seed says nothing. Also the launcher's location. */
-const DEFAULT_AD4M_DATA_PATH = '~/.ad4m';
-
 /**
  * Emit the runtime settings lib.rs needs before the app starts.
  *
@@ -71,7 +68,8 @@ const DEFAULT_AD4M_DATA_PATH = '~/.ad4m';
  * `generated/mod.rs`, which only exists on the apps path.
  */
 function writeRuntimeConfig(seed) {
-  const dataPath = seed.ad4m?.dataPath || DEFAULT_AD4M_DATA_PATH;
+  const dataPath = require('../../../scripts/seed.cjs').ad4mDataPathOf(seed);
+  const network = require('../../../scripts/seed.cjs').networkOf();
   const { formerIdentifier } = require('../../../scripts/seed.cjs').tauriOf(seed);
 
   if (!fs.existsSync(OUTPUT_DIR)) {
@@ -87,6 +85,10 @@ function writeRuntimeConfig(seed) {
 /// Where the executor keeps its data, as written in the seed. \`~\` is expanded at run time,
 /// and \`WE_AD4M_DATA_PATH\` overrides this entirely. See \`resolve_ad4m_data_path\` in lib.rs.
 pub const AD4M_DATA_PATH: &str = ${JSON.stringify(dataPath)};
+
+/// The network this build belongs to, \`staging\` or \`production\`: its custody service's folder and
+/// the names of its keys in the secret store.
+pub const NETWORK: &str = ${JSON.stringify(network)};
 
 /// The identifier this app had before the seed's \`desktop.tauriId\` replaced it, or none. The
 /// webview's data folder is moved from it once; see \`data_folder.rs\`.

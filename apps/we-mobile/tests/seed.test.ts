@@ -5,7 +5,7 @@
 import { existsSync } from 'node:fs';
 
 import { build } from 'vite';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import seedFile from '../../../scripts/seed.cjs';
 import coasysSeed from '../../../seeds/coasys.seed.json?raw';
@@ -23,8 +23,51 @@ async function configFor(seed: string | undefined) {
   return (await import('../capacitor.config')).default;
 }
 
+// The plain names are production's; the staging ones are tested under "the network" below.
+beforeEach(() => {
+  vi.stubEnv('WE_NETWORK', 'production');
+});
 afterEach(() => {
   vi.unstubAllEnvs();
+});
+
+describe('the network', () => {
+  it('is staging unless WE_NETWORK says production, and nothing else', () => {
+    vi.stubEnv('WE_NETWORK', '');
+    expect(seedFile.networkOf()).toBe('staging');
+    vi.stubEnv('WE_NETWORK', 'production');
+    expect(seedFile.networkOf()).toBe('production');
+    vi.stubEnv('WE_NETWORK', 'mainnet');
+    expect(() => seedFile.networkOf()).toThrow(/staging or production/);
+    expect(() => seedFile.mobileOf({})).toThrow(/staging or production/);
+  });
+
+  it('makes a staging app its own app: name, application id and executor data folder', () => {
+    vi.stubEnv('WE_NETWORK', 'staging');
+    const coasys = JSON.parse(coasysSeed);
+    expect(seedFile.mobileOf(coasys)).toEqual({ appId: 'org.coasys.app.staging', productName: 'Coasys Staging' });
+    expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'io.coasys.app.staging', productName: 'Coasys Staging' });
+    expect(seedFile.tauriOf(coasys)).toMatchObject({ identifier: 'org.coasys.app.staging', formerIdentifier: null });
+    expect(seedFile.ad4mDataPathOf(coasys)).toBe('~/.coasys-staging');
+    expect(seedFile.ad4mDataPathOf({})).toBe('~/.ad4m-staging');
+  });
+
+  it('leaves a production app with the plain names and data folder', () => {
+    const coasys = JSON.parse(coasysSeed);
+    expect(seedFile.mobileOf(coasys)).toEqual({ appId: 'org.coasys.app', productName: 'Coasys' });
+    expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'io.coasys.app', productName: 'Coasys' });
+    expect(seedFile.tauriOf(coasys)).toMatchObject({
+      identifier: 'org.coasys.app',
+      formerIdentifier: 'io.coasys.app.tauri',
+    });
+    expect(seedFile.ad4mDataPathOf(coasys)).toBe('~/.coasys');
+    expect(seedFile.ad4mDataPathOf({})).toBe('~/.ad4m');
+  });
+
+  it("is Capacitor's: a staging build syncs the staging id and name into the Android project", async () => {
+    vi.stubEnv('WE_NETWORK', 'staging');
+    expect(await configFor(undefined)).toMatchObject({ appId: 'org.coasys.app.staging', appName: 'Coasys Staging' });
+  });
 });
 
 describe("the app's id and name", () => {
