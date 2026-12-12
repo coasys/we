@@ -2162,9 +2162,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       canRemoveMaster:
         'boolean — this computer keeps the master key and another device keeps it too: on log out, ask "Remove master key from this computer?" (false where this is the only copy, which cannot be removed)',
       masterWaiting:
-        'boolean — a master key another device sent waits here and this computer can open it: offer "Accept master key"',
+        'boolean — a master key another device sent waits here and this computer or phone can open it: offer "Accept master key". Computer and phone report it, and `recordOwed`, as two separate facts (coasys/ad4m `mental-models/agents/identity/person-identity/README.md`)',
       recordOwed:
-        'boolean — this computer keeps the master key but the device list was not saved, and no master key waits: offer "Finish setting up this computer" (`takeMaster` makes the mark). Never true while `masterWaiting`',
+        'boolean — this computer or phone keeps the master key but the device list was not saved, and no master key waits: offer "Finish setting up this computer" ("this phone" on a phone; `takeMaster` makes the mark). Never true while `masterWaiting`',
       masterUnsent:
         'boolean — a master key this computer owes another device has not been sent: offer "Send master key" (`sendMaster`)',
       masterLeft:

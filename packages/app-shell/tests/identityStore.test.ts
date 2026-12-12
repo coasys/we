@@ -1121,6 +1121,60 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(deviceStore.recordOwed()).toBe(false);
     });
 
+    it('a key waiting and a mark owed together offer only the waiting key, whose take makes the mark', async () => {
+      const b = backend({ did: DID, events: [incept, add], devices });
+      const state: IdentityCustodyView = {
+        ...NO_CUSTODY,
+        did: DID,
+        holdsMaster: true,
+        unlock: 'os',
+        masterWaiting: true,
+        recordOwed: true,
+      };
+      setPorts({ identity: signing(b.port, { custody: async () => state, change: async () => 'done' }) });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.masterWaiting()).toBe(true);
+      expect(deviceStore.recordOwed()).toBe(false);
+    });
+
+    it('on a phone, a mark still owed is its own step ("Finish setting up this phone"), not "Accept master key"', async () => {
+      const phone = { keyId: 'd2', kind: 'phone-app', form: 'phone' } as const;
+      const b = backend({ did: DID, events: [incept, add], devices });
+      let state: IdentityCustodyView = {
+        ...NO_CUSTODY,
+        did: DID,
+        holdsMaster: true,
+        unlock: 'os',
+        thisDevice: phone,
+        recordOwed: true,
+      };
+      const changes: { kind: string }[] = [];
+      setPorts({
+        identity: signing(b.port, {
+          custody: async () => state,
+          async change(change) {
+            changes.push(change);
+            if (change.kind === 'take-master') state = { ...state, recordOwed: false };
+            return 'done';
+          },
+        }),
+      });
+      const { devices: deviceStore } = mount();
+      await flush();
+      await flush();
+      expect(deviceStore.deviceNoun()).toBe('phone');
+      expect(deviceStore.recordOwed()).toBe(true);
+      expect(deviceStore.masterWaiting()).toBe(false);
+
+      await deviceStore.takeMaster();
+      await flush();
+      expect(changes.map((c) => c.kind)).toEqual(['take-master']);
+      expect(deviceStore.recordOwed()).toBe(false);
+      expect(deviceStore.masterWaiting()).toBe(false);
+    });
+
     it('on a computer that lost its enc key: says so, offers no master key step, and claims no names', async () => {
       const b = backend({ did: DID, events: [incept, add], devices });
       const state: IdentityCustodyView = {

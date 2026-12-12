@@ -289,7 +289,8 @@ class DeviceKeyPlugin : Plugin() {
 
   @PluginMethod
   fun masterWaiting(call: PluginCall) = run(call, Caller.APP) {
-    JSObject().put("waiting", identity().masterWaiting())
+    val identity = identity()
+    JSObject().put("waiting", identity.masterWaiting()).put("owed", identity.recordOwed())
   }
 
   @PluginMethod

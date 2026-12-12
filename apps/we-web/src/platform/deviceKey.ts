@@ -294,8 +294,12 @@ export interface DeviceKeyPlugin {
   takeMaster(): Promise<{ taken: MasterTaken | null }>;
   /** Asks the devices that hold the master key to send it here. */
   askForMaster(): Promise<MasterAsked>;
-  /** Whether a master key another device sent waits here, without taking it (no prompt). */
-  masterWaiting(): Promise<{ waiting: boolean }>;
+  /**
+   * Without taking anything (no prompt): `waiting`, a master key another device sent waits here;
+   * `owed`, this phone keeps the master key but its mark in the private record is still owed. Two
+   * independent facts (coasys/ad4m `mental-models/agents/identity/person-identity/README.md`).
+   */
+  masterWaiting(): Promise<{ waiting: boolean; owed: boolean }>;
   /** Requests of other devices this phone can answer. */
   requests(): Promise<{ requests: DeviceRequestView[] }>;
   /** Answers a request; asks for the biometric to use the master key. */

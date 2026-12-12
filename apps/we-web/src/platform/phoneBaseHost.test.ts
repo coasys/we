@@ -38,7 +38,7 @@ function plugin(answer: PhoneIdentityView | Error = status()): DeviceKeyPlugin {
     }),
     devices: vi.fn(async () => ({ devices: [] })),
     requests: vi.fn(async () => ({ requests: [] })),
-    masterWaiting: vi.fn(async () => ({ waiting: false })),
+    masterWaiting: vi.fn(async () => ({ waiting: false, owed: false })),
     pendingIdentity: vi.fn(async () => ({ did: null })),
   } as unknown as DeviceKeyPlugin;
 }
