@@ -76,6 +76,7 @@ describe('slotRegistry — faithful generalisation of shellRegistry', () => {
       'core:removeAccount',
       'core:createSpace',
       'core:joinSpace',
+      'core:modelEditor',
       'core:templateNameDialog',
       'core:themeNameDialog',
       'core:screenSource',

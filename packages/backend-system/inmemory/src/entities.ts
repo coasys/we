@@ -662,12 +662,34 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
         .filter(([, spec]) => spec.type === 'json')
         .map(([prop]) => prop),
     );
+    /*
+      A `file` property keeps its content inline, as the file store registered in `lifecycle.ts` does:
+      a file handed over as `FileData` — what an operation is given for a held file — is kept as its
+      data URI, the address this backend hands back for a stored file, so it reads back renderable
+      however it was written. The block layer uploads before it writes and arrives with that address
+      already; an operation does not, and used to leave the raw `{ data_base64 }` object in the row.
+    */
+    const fileProps = new Set(
+      Object.entries(entity.properties)
+        .filter(([, spec]) => (spec as { format?: string }).format === 'file')
+        .map(([prop]) => prop),
+    );
+    const asFileAddress = (value: unknown): unknown => {
+      const file = value as { data_base64?: unknown; file_type?: unknown } | null;
+      return file && typeof file === 'object' && typeof file.data_base64 === 'string'
+        ? `data:${typeof file.file_type === 'string' && file.file_type ? file.file_type : 'application/octet-stream'};base64,${file.data_base64}`
+        : value;
+    };
     const stored = (data: Record<string, unknown>): Record<string, unknown> =>
-      jsonProps.size
+      jsonProps.size || fileProps.size
         ? Object.fromEntries(
             Object.entries(data).map(([key, value]) => [
               key,
-              jsonProps.has(key) ? (writtenJsonValue(`${name}.${key}`, value) ?? null) : value,
+              jsonProps.has(key)
+                ? (writtenJsonValue(`${name}.${key}`, value) ?? null)
+                : fileProps.has(key)
+                  ? asFileAddress(value)
+                  : value,
             ]),
           )
         : data;

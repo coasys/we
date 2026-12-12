@@ -15,7 +15,8 @@ import type { TemplateSchema } from '@we/schema-shared';
  * are behind the cog beside each space. The rail is still WE's part, for an app that wants it.
  *
  * Its frame is the collapsed sidebar's 80 pixels on the left. Nothing holds the right edge, so a
- * panel docks against the window's edge there.
+ * panel docks against the window's edge there. On a phone the sidebar is a 56px bar across the top
+ * while shut (`PHONE_BAR` in the sidebar), so its band moves there.
  *
  * `display: contents` at the root, as the shell's own chrome list has: every piece positions itself,
  * so the app's root must not be a box that anything is laid out in.
@@ -31,7 +32,7 @@ export const weApp: TemplateSchema = {
     icon: 'app-window',
     role: 'app',
     themeId: 'dark',
-    frame: { left: 80 },
+    frame: { left: 80, narrow: { top: 56 } },
   },
   props: { styles: { display: 'contents' } },
   children: [{ type: '$part', props: { id: 'host.sidebar' } }],

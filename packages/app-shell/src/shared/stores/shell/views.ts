@@ -127,15 +127,17 @@ export function createShellViews(deps: {
   const [spaceSettingsFocus, setSpaceSettingsFocus] = distinctSignal(reactivity, '');
 
   /**
-   * Scroll to a vocabulary row once it exists. The panel mounts and its rows arrive from queries after
-   * the press, so the element is not there yet when it is asked for; it is looked for until it is, for
-   * a few seconds, and then given up on — a record that never draws a row has nowhere to scroll to.
+   * Scroll to an element once it exists. What is asked for is often drawn just after the press — a
+   * vocabulary row arriving from a query as the panel mounts, a form a page opens in the same handler
+   * that scrolls to it — so it is not there yet; it is looked for until it is, for a few seconds, and
+   * then given up on: something that never draws has nowhere to scroll to. A newer request replaces
+   * the one still looking.
    */
   let focusSearch: unknown;
-  function scrollWhenDrawn(id: string, tries = 40): void {
+  function scrollWhenDrawn(id: string, block: 'start' | 'center', tries = 40): void {
     platform.timers.clearTimeout(focusSearch);
-    if (platform.document.reveal(id, { block: 'center' })) return;
-    if (tries > 0) focusSearch = platform.timers.setTimeout(() => scrollWhenDrawn(id, tries - 1), 100);
+    if (platform.document.reveal(id, { block })) return;
+    if (tries > 0) focusSearch = platform.timers.setTimeout(() => scrollWhenDrawn(id, block, tries - 1), 100);
   }
 
   const members: Pick<
@@ -199,7 +201,7 @@ export function createShellViews(deps: {
       setSpaceSettingsFocus(about);
       setSpaceSettingsOpen(true);
       // A word of the vocabulary is scrolled to; a workflow is opened by the section itself.
-      if (about && section === 'vocabulary') scrollWhenDrawn(`vocab-${about}`);
+      if (about && section === 'vocabulary') scrollWhenDrawn(`vocab-${about}`, 'center');
     },
     closeSpaceSettings: () => {
       setSpaceSettingsFocus('');
@@ -220,7 +222,8 @@ export function createShellViews(deps: {
     },
     viewPath,
     scrollToId: (id: string) => {
-      platform.document.reveal(id, { block: 'start' });
+      // Only text is an id. A button wired without `args` hands an action the click.
+      if (typeof id === 'string' && id) scrollWhenDrawn(id, 'start');
     },
   };
   return { members, activeView, setActiveView };

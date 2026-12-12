@@ -16,7 +16,7 @@ const CREDENTIAL = 'the-custody-credential';
 describe('custodySpawn', () => {
   it('passes the credential as the first line of stdin, never as an argument or in the environment', () => {
     const { command, args, env, stdin } = custodySpawn({
-      binary: '/opt/we/we-custody',
+      binary: '/opt/we/ad4m-custody',
       executorPort: 12001,
       credential: CREDENTIAL,
       baseEnv: {
@@ -28,7 +28,7 @@ describe('custodySpawn', () => {
         WE_EXTERNAL_AD4M_CUSTODY_CREDENTIAL: 'external',
       },
     });
-    expect(command).toBe('/opt/we/we-custody');
+    expect(command).toBe('/opt/we/ad4m-custody');
     expect(args).toEqual(['--executor-port', '12001']);
     expect(args.join(' ')).not.toContain(CREDENTIAL);
     expect(stdin).toBe(`${CREDENTIAL}\n`);

@@ -306,6 +306,11 @@ removes the parameter.
 **On mount**, the field's value is the URL parameter when there is one, else the stored value when
 there is one, else the declared initial.
 
+**When the address changes the parameter** (a link, Back, Forward) while the field is mounted, the
+field takes its value again by the same rule. A field on a node that stays mounted across pages, such
+as a template's root, so follows a link to `?shelf=mine`. A write's own mirror reads back as the value
+just written.
+
 A host without a URL binding treats `syncParam` as plain local state; one without device storage
 does the same for `persist`.
 

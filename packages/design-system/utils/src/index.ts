@@ -1,4 +1,4 @@
-import type { DesignSystemProps, FlexDirection } from '@we/design-types';
+import type { BlendMode, DesignSystemProps, FlexDirection } from '@we/design-types';
 import {
   color,
   font,
@@ -114,6 +114,10 @@ export const visualKeys = [
   'x',
   'y',
   'rotate',
+  // How the element is drawn and where it is cut: see `DesignSystemProps.filter` / `blend` / `clip`.
+  'filter',
+  'blend',
+  'clip',
   'transition',
   ...borderKeys,
   ...radiusKeys,
@@ -300,7 +304,9 @@ function isRawCSSValue(value: string): boolean {
     and closes the class rather than the instance.
   */
   if (/^(oklch|oklab|lch|lab|hwb|color|color-contrast|light-dark)\(/i.test(value)) return true;
-  return /^-?(var\(|#|rgba?|hsla?|\d+(\.\d+)?(px|rem|em|%|vh|vw|vmin|vmax|ch|ex|\s))/.test(value);
+  return /^-?(var\(|#|rgba?|hsla?|\d+(\.\d+)?(px|rem|em|%|vh|vw|vmin|vmax|[dsl]v[hw]|cq(?:i|b|w|h|min|max)|ch|ex|lh|\s))/.test(
+    value,
+  );
 }
 
 /**
@@ -326,8 +332,18 @@ export const resolveLineHeight = makeTokenResolver(new Set(Object.keys(font.line
 /** Resolves fontWeight: numeric tokens ('100'–'900') → CSS var, CSS keywords → passthrough. */
 export const resolveFontWeight = makeTokenResolver(new Set(Object.keys(font.weight)), 'font-weight');
 
-/** Resolves fontFamily: token names → CSS var, raw CSS font stacks → passthrough. */
-export const resolveFontFamily = makeTokenResolver(new Set(Object.keys(font.family)), 'font-family');
+/**
+ * The faces a theme chooses, by the variables it writes them to. `base` is the body face and `mono`
+ * the code face: named in a template, they mean the theme's, not the scale's defaults beneath it.
+ * Resolved to the scale's own variables, a theme setting `monoFontFamily` changed every `we-code`
+ * and left a template's `fontFamily: 'mono'` in the system stack.
+ */
+const THEMED_FACES: Record<string, string> = { base: 'var(--we-font-family)', mono: 'var(--we-font-mono)' };
+const resolveFontToken = makeTokenResolver(new Set(Object.keys(font.family)), 'font-family');
+
+/** Resolves fontFamily: the theme's faces and token names → CSS var, raw CSS font stacks → passthrough. */
+export const resolveFontFamily = (value?: string): string | undefined =>
+  (value && THEMED_FACES[value]) || resolveFontToken(value);
 
 /**
  * Role names, kebab-cased, as a template writes them: `bg="surface-sunken"`.
@@ -540,6 +556,61 @@ function cssAngle(value: number | string | undefined): string | undefined {
   if (typeof value === 'number') return Number.isFinite(value) ? `${value}deg` : undefined;
   const numeric = Number(value);
   return Number.isFinite(numeric) && value.trim() !== '' ? `${numeric}deg` : value;
+}
+
+/** How an element may mix with what is behind it: `mix-blend-mode`'s keywords. */
+export const BLEND_MODES = [
+  'normal',
+  'multiply',
+  'screen',
+  'overlay',
+  'darken',
+  'lighten',
+  'color-dodge',
+  'color-burn',
+  'hard-light',
+  'soft-light',
+  'difference',
+  'exclusion',
+  'hue',
+  'saturation',
+  'color',
+  'luminosity',
+] as const satisfies readonly BlendMode[];
+
+/*
+  One function, its arguments allowed one level of nested parentheses deeper (`drop-shadow(0 0 4px
+  rgb(0 0 0 / 0.4))`, `polygon(0 0, calc(100% - 2rem) 0, …)`).
+*/
+const ARGS = String.raw`\((?:[^()]|\((?:[^()]|\([^()]*\))*\))*\)`;
+const FILTER_FUNCTION = new RegExp(
+  String.raw`^\s*(?:(?:blur|brightness|contrast|drop-shadow|grayscale|hue-rotate|invert|opacity|saturate|sepia)${ARGS}\s*)+$`,
+  'i',
+);
+const CLIP_SHAPE = new RegExp(
+  String.raw`^\s*(?:inset|circle|ellipse|polygon|path|rect|xywh)${ARGS}\s*(?:(?:border|padding|content|margin|fill|stroke|view)-box)?\s*$`,
+  'i',
+);
+
+/**
+ * A value that names nothing outside the page: no `url()` (an SVG filter or clip by reference is a
+ * fetch, and a template comes from other people) and no backslash, since `u\72 l(` is still `url(`
+ * to the CSS tokenizer.
+ */
+const fetchesNothing = (value: string) => !/\\|url\s*\(|image\s*\(|src\s*\(/i.test(value);
+
+/** `filter` as it may be written: CSS filter functions, or `none`. Anything else is dropped. */
+export function safeFilter(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (value.trim() === 'none') return 'none';
+  return fetchesNothing(value) && FILTER_FUNCTION.test(value) ? value.trim() : undefined;
+}
+
+/** `clip` as it may be written: one basic shape, perhaps with its reference box, or `none`. */
+export function safeClip(value: string | undefined): string | undefined {
+  if (!value) return undefined;
+  if (value.trim() === 'none') return 'none';
+  return fetchesNothing(value) && CLIP_SHAPE.test(value) ? value.trim() : undefined;
 }
 
 /**
@@ -940,6 +1011,9 @@ export const BASE_VISUAL_SPECS: PropSpec[] = [
   ['border-left', 'border-left'],
   ['box-shadow', 'box-shadow'],
   ['transform', 'transform'],
+  ['filter', 'filter'],
+  ['mix-blend-mode', 'blend'],
+  ['clip-path', 'clip'],
   ['cursor', 'cursor'],
   ['pointer-events', 'pointer-events'],
   ['visibility', 'visibility'],
@@ -1027,37 +1101,54 @@ export function joinStateDeclsCSS(statePrefix: string, defaultPrefix: string, sp
 }
 
 /**
- * One property's declaration at one tier, falling back down through the tiers beneath it.
+ * The prefix of an element's resting values: what each property is at the tier the element is
+ * drawn at, before any state. `--we-ds-at-padding` is the padding of a row at `md` when nothing is
+ * hovered, focused or pressed.
  *
- * `md` resolves `var(--p-md-gap, var(--p-sm-gap, var(--p-gap, <token default>)))`, which is what
- * makes a tier *cascade through* rather than replace: something set only in `smUpProps` still
- * applies at `lg`, because every tier above it falls back through `sm` on the way to the base. The
- * state version of this is one level deep; this is the same shape, as deep as there are tiers.
+ * It exists so that a state falls back to *that*, not to the base. A state rule is more specific
+ * than a tier rule (`[x]:hover` outranks `[x]` inside `@container`), so when a state rule declared
+ * properties itself and fell back to the base value for those it did not set, hovering anything
+ * with `smUpProps: { px }` and a hover colour threw away its wider padding: the Library's source
+ * switch shrank under the pointer. Tier rules now set only these variables, and every declaration,
+ * resting or in a state, reads through them.
+ */
+export const restPrefix = (basePrefix: string) => `${basePrefix}at-`;
+
+/**
+ * One property's resting value at one tier, falling back down through the tiers beneath it.
  *
- * The base arm keeps the spec's own fallback so a tier declaration can never strip a component's
- * token default — a `mdUpProps` that mentions only `gap` must not blank out the radius.
+ * `md` writes `--p-at-gap: var(--p-md-gap, var(--p-sm-gap, var(--p-gap))))`, which is what makes a
+ * tier *cascade through* rather than replace: something set only in `smUpProps` still applies at
+ * `lg`, because every tier above it falls back through `sm` on the way to the base. The spec's own
+ * fallback is not here but where the variable is read (`declCSS` with `restPrefix`), so a
+ * `mdUpProps` that mentions only `gap` still leaves every other property its token default.
  */
 export function tierDeclCSS(tier: Exclude<Tier, 'base'>, basePrefix: string, spec: PropSpec): string {
-  const [cssProp, varSuffix, fallback] = spec;
-  const resolved = fallback?.replace(PREFIX_PLACEHOLDER, basePrefix);
+  const [, varSuffix] = spec;
   const below = TIERS.slice(1, TIERS.indexOf(tier) + 1) as Exclude<Tier, 'base'>[];
-
-  let chain = resolved ? `var(${basePrefix}${varSuffix}, ${resolved})` : `var(${basePrefix}${varSuffix})`;
+  let chain = `var(${basePrefix}${varSuffix})`;
   for (const t of below) chain = `var(${basePrefix}${t}-${varSuffix}, ${chain})`;
-  return `${cssProp}: ${chain};`;
+  return `${restPrefix(basePrefix)}${varSuffix}: ${chain};`;
 }
 
 export function joinTierDeclsCSS(tier: Exclude<Tier, 'base'>, basePrefix: string, specs: PropSpec[]): string {
   return specs.map((s) => tierDeclCSS(tier, basePrefix, s)).join('\n    ');
 }
 
+/** The resting values below every tier: the base props' own. */
+export function joinRestingDeclsCSS(basePrefix: string, specs: PropSpec[]): string {
+  return specs
+    .map(([, varSuffix]) => `${restPrefix(basePrefix)}${varSuffix}: var(${basePrefix}${varSuffix});`)
+    .join('\n    ');
+}
+
 /**
  * The responsive rules for one family of elements, ready to drop into a stylesheet.
  *
- * `target` is the selector the family is addressed by — `[data-we-responsive]` for the Solid layout
- * components, `:host` for a Lit primitive's own adopted sheet. Ascending, because container queries
- * add no specificity and every rule here has the same selector: which tier wins is decided purely
- * by declaration order, exactly as the interactive-state CSS already relies on.
+ * `target` is the selector the family is addressed by. Ascending, because container queries add no
+ * specificity and every rule here has the same selector: which tier wins is decided purely by
+ * declaration order. They set only the resting values (`restPrefix`), which the base and state
+ * declarations read, so no state rule can outrank a tier by specificity.
  */
 export function tierRulesCSS(target: string, basePrefix: string, specs: PropSpec[]): string {
   return TIERS.slice(1)
@@ -1161,8 +1252,33 @@ export function isGradientValue(raw: string): boolean {
 export function bgImageLayer(raw: string): string {
   // No image at all — not even the one the theme lays on the element's surface role.
   if (raw.trim() === 'none') return 'none';
-  if (isGradientValue(raw)) return raw.trim().replace(/\s+/g, ' ');
+  if (isGradientValue(raw)) return gradientRoles(raw.trim().replace(/\s+/g, ' '));
   return `url("${resolveBgImageUrl(raw)}")`;
+}
+
+/**
+ * Words CSS already reads as colours. Several are also palette families here (`red` is the theme's
+ * red in a `bg`), but inside a gradient they keep CSS's meaning: gradients were written with them
+ * before roles reached in, and a wash in the theme's red is `red-soft` or `red-text` anyway.
+ */
+const CSS_COLOUR_WORDS = new Set([
+  ...['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'],
+  ...['white', 'black', 'transparent', 'currentcolor'],
+]);
+
+/**
+ * A role named inside a gradient, as the theme's colour: `radial-gradient(circle at 70% 0%,
+ * accent-soft, transparent 70%)`, or a share of one with `color-mix(in oklch, accent 14%,
+ * transparent)`. A wash or a glow is drawn from the theme the way a fill is, and follows it — in a
+ * scoped `theme` too — rather than pinning a colour or spelling the variable behind the role.
+ *
+ * Whole words only, and only role names, so a keyword (`circle`, `at`, `to`) and a length are left
+ * alone.
+ */
+function gradientRoles(gradient: string): string {
+  return gradient.replace(/(?<![\w-])[a-z][a-z-]*[a-z](?![\w-]|\s*\()/g, (word) =>
+    ROLE_NAMES.has(word) && !CSS_COLOUR_WORDS.has(word) ? `var(--we-role-${word})` : word,
+  );
 }
 
 /**
@@ -1321,6 +1437,11 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   const transform = composeTransform(props);
   if (transform) style.transform = transform;
   if (props.transition) style.transition = parseTransition(props.transition)!;
+  const filter = safeFilter(props.filter);
+  if (filter) style.filter = filter;
+  if (props.blend && (BLEND_MODES as readonly string[]).includes(props.blend)) style['mix-blend-mode'] = props.blend;
+  const clip = safeClip(props.clip);
+  if (clip) style['clip-path'] = clip;
 
   // Typography
   if (props.textAlign) style['text-align'] = props.textAlign;

@@ -14,8 +14,10 @@ import { patchTemplate } from '../src/records/template/templateToolset';
 import {
   createLibraryToolset,
   FIND_BUILDING_BLOCKS,
+  FIND_EXAMPLES,
   KEEP_PART,
   type LibraryHost,
+  READ_EXAMPLE,
   USE_KEPT,
   USE_PART,
 } from '../src/session/library';
@@ -199,6 +201,80 @@ describe('the library tools', () => {
     expect((await tools.call(USE_PART, { id: 'p1', source: 'mine' })).text).toContain(
       'It reads Book, which this space does not have',
     );
+  });
+});
+
+describe('the examples', () => {
+  const summary = {
+    id: 'field-notes',
+    name: 'Field Notes',
+    description: 'A journal of essays and figures',
+    icon: 'book-open',
+    labels: { archetype: ['journal'], community: ['writers'], mood: ['quiet', 'archival'], density: 'airy' as const },
+    contents: { views: ['Issue'], themes: ['Paper'], parts: ['Essay card'], kinds: ['Essay'] },
+  };
+  const entry = {
+    ...summary,
+    format: 'we-example' as const,
+    note: 'Wide margins, one essay at a time.',
+    parts: [{ id: 'essay-card', meta: { name: 'Essay card', role: 'part' }, type: 'we-box' }],
+    bundle: {
+      id: 'field-notes',
+      templates: [{ id: 'issue', meta: { name: 'Issue', role: 'view' } }],
+      themes: [{ id: 'paper', name: 'Paper', overrides: { colors: { surface: '#f4efe6' } } }],
+      recordTypes: [{ name: 'Essay' }],
+    },
+    sample: { route: '/', agents: [], records: [] },
+  };
+  const examples = () =>
+    library({
+      examples: () => Promise.resolve([summary]),
+      readExample: (id) => Promise.resolve(id === 'field-notes' ? (entry as never) : undefined),
+    });
+
+  it('are offered only where the host has them', () => {
+    expect(library().tools.tools.map((t) => t.name)).not.toContain(FIND_EXAMPLES);
+    expect(examples().tools.tools.map((t) => t.name)).toEqual(expect.arrayContaining([FIND_EXAMPLES, READ_EXAMPLE]));
+  });
+
+  it('are found by what they are and how they feel', async () => {
+    const { tools } = examples();
+    expect((await tools.call(FIND_EXAMPLES, { archetype: 'journal', mood: 'quiet' })).text).toContain(
+      '- field-notes: Field Notes',
+    );
+    expect((await tools.call(FIND_EXAMPLES, { density: 'dense' })).text).toBe('No example matches that.');
+    expect((await tools.call(FIND_EXAMPLES, { about: 'archival essays' })).text).toContain('views: Issue');
+  });
+
+  it('read back with their note, and their pieces named as use_part and use_kept take them', async () => {
+    const { text } = await examples().tools.call(READ_EXAMPLE, { id: 'field-notes' });
+    expect(text).toContain('Wide margins, one essay at a time.');
+    expect(text).toContain('Essay card (field-notes/essay-card)');
+    expect(text).toContain('Essay (field-notes/kind:Essay)');
+    expect(text).toContain('Theme Paper (field-notes/theme:paper): {"colors":{"surface":"#f4efe6"}}');
+  });
+
+  it('are a place find_building_blocks looks, after the person’s own and the marketplace', async () => {
+    const { tools } = library({
+      find: (from) =>
+        Promise.resolve(
+          [
+            {
+              id: 'field-notes/essay-card',
+              name: 'Essay card',
+              description: '',
+              kind: 'part' as const,
+              source: 'examples' as const,
+            },
+            { id: 'p1', name: 'Post card', description: '', kind: 'part' as const, source: 'mine' as const },
+          ].filter((b) => from.includes(b.source)),
+        ),
+    });
+    expect((await tools.call(FIND_BUILDING_BLOCKS, { kind: 'part' })).text.split('\n')).toEqual([
+      '- p1 (part, theirs): Post card',
+      '- field-notes/essay-card (part, examples): Essay card',
+    ]);
+    expect((await tools.call(FIND_BUILDING_BLOCKS, { from: 'examples' })).text).not.toContain('p1');
   });
 });
 

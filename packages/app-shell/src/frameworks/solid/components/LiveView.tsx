@@ -385,13 +385,13 @@ export function LiveViewHost() {
         }}
       >
         {/*
-          Behind the cursors: where each has just been. Only an eased mark — a cursor — has a trail,
-          and a trail-only one (this agent's own pointer) has nothing else.
+          Behind the cursors: where each has just been, for a mark whose producer asked for a trail.
+          A trail-only one (this agent's own pointer) has nothing else.
         */}
         <CursorTrails
           marks={() =>
             placed()
-              .filter((entry) => entry.mark.ease || entry.mark.trailOnly)
+              .filter((entry) => entry.mark.trail)
               .map((entry) => ({
                 id: entry.mark.id,
                 left: entry.at.left,

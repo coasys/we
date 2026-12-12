@@ -93,15 +93,21 @@ export interface TestPlatform extends PlatformPort {
   setMeasured(selector: string, rect: PlatformRect | null): void;
   /** Say whether an element with this id is drawn, for `document.reveal`. */
   setDrawnId(id: string, drawn: boolean): void;
+  /** Say whether an element has something that can take focus, for `document.focusInto`. */
+  setFocusable(element: unknown, focusable: boolean): void;
   /** Say which origins the embedded frames show, one entry per frame, for `document.postToFrames`. */
   setFrames(origins: readonly string[]): void;
   /** Every text put on the clipboard, oldest first. */
   readonly copied: string[];
-  /** Every theme written to the root, every element brought into view, every message posted to a frame. */
+  /**
+   * Every theme written to the root, every element brought into view or given focus, every message
+   * posted to a frame.
+   */
   readonly asked: {
     themes: { theme: ThemeOverrides; crossFade?: boolean }[];
     revealed: { id: string; block?: string }[];
     posted: { message: unknown; origin: string }[];
+    focused: unknown[];
   };
 }
 
@@ -117,8 +123,9 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
   let reloads = 0;
   const measured = new Map<string, PlatformRect | null>();
   const drawnIds = new Set<string>();
+  const focusable = new Set<unknown>();
   let frameOrigins: readonly string[] = [];
-  const asked: TestPlatform['asked'] = { themes: [], revealed: [], posted: [] };
+  const asked: TestPlatform['asked'] = { themes: [], revealed: [], posted: [], focused: [] };
   const copied: string[] = [];
   const drawn: TestPlatform['drawn'] = {
     properties: new Map(),
@@ -208,6 +215,11 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
         asked.revealed.push({ id, ...(opts?.block ? { block: opts.block } : {}) });
         return true;
       },
+      focusInto: (element) => {
+        if (!focusable.has(element)) return false;
+        asked.focused.push(element);
+        return true;
+      },
       postToFrames: (message, origins) => {
         let sent = 0;
         for (const origin of frameOrigins) {
@@ -274,6 +286,7 @@ export function createTestPlatform(options: TestPlatformOptions = {}): TestPlatf
     drawn,
     setMeasured: (selector, rect) => void measured.set(selector, rect),
     setDrawnId: (id, isDrawn) => void (isDrawn ? drawnIds.add(id) : drawnIds.delete(id)),
+    setFocusable: (element, can) => void (can ? focusable.add(element) : focusable.delete(element)),
     setFrames: (origins) => {
       frameOrigins = [...origins];
     },

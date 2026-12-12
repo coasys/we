@@ -235,6 +235,14 @@ export {
   svgProblem,
 } from './bundle';
 export {
+  EXAMPLE_FORMAT,
+  type ExampleEntry,
+  type ExampleLabels,
+  type ExampleScreen,
+  type ExampleSummary,
+  summariseExample,
+} from './example';
+export {
   readTemplate,
   sameTemplateContent,
   TEMPLATE_SCHEMA_VERSION,

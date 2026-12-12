@@ -9,8 +9,19 @@
  * marketplace's apps already are. Keeping and putting back go through the paths an app's install
  * takes — `addRecordTypes`, the workflow store's save, the rules' own save — so nothing kept can do
  * more in a space than an installed app could.
+ *
+ * The examples are the third place to look: WE's own designs, built into the app as files rather
+ * than records. Their pieces are listed under `<example>/<piece>` — a part or view by its id, a theme
+ * as `theme:<id>`, a kind of record as `kind:<name>` — and read back from the example they are in.
  */
-import type { BlockKind, BlockSource, BuildingBlock, Keepable, KeptThing } from '@we/agent-tools';
+import {
+  type BlockKind,
+  type BlockSource,
+  type BuildingBlock,
+  examplePieceId,
+  type Keepable,
+  type KeptThing,
+} from '@we/agent-tools';
 import type { Policy, WorkflowDefinition } from '@we/backend-shared';
 import {
   asFileField,
@@ -28,6 +39,8 @@ import {
   BUNDLE_FORMAT,
   bundleFormatVersionFor,
   type BundleRecordType,
+  type ExampleEntry,
+  type ExampleSummary,
   readBundle,
   type TemplateSchema,
 } from '@we/schema-shared';
@@ -69,6 +82,8 @@ export interface LibraryDeps {
   /** Read the library again once something is kept in it, so its lists show it. */
   changed?: () => void;
   now: () => number;
+  /** WE's examples, as their cards need them, and each whole, read on demand. Absent: none are offered. */
+  examples?: { summaries: () => ExampleSummary[]; load: () => Promise<ExampleEntry[]> };
 }
 
 type Row = Record<string, unknown> & { id: string };
@@ -84,10 +99,54 @@ function templateKind(role: string): BlockKind | undefined {
   return undefined;
 }
 
+/** The example and the piece of it an examples source id names: `field-notes/theme:paper`. */
+function splitPieceId(id: string): { example: string; piece: string } | undefined {
+  const at = id.indexOf('/');
+  return at > 0 ? { example: id.slice(0, at), piece: id.slice(at + 1) } : undefined;
+}
+
+/** Every piece of an example, as a building block. */
+export function examplePieces(example: ExampleEntry): BuildingBlock[] {
+  const source = 'examples' as const;
+  const block = (piece: string, name: string, description: string, kind: BlockKind): BuildingBlock => ({
+    id: examplePieceId(example.id, piece),
+    name,
+    description,
+    kind,
+    source,
+  });
+  const { bundle } = example;
+  return [
+    ...(bundle.templates ?? []).map((t) =>
+      block(
+        t.id,
+        t.meta?.name ?? t.id,
+        t.meta?.description ?? `From ${example.name}`,
+        t.meta?.role === 'view' ? 'view' : 'template',
+      ),
+    ),
+    ...example.parts.map((p) =>
+      block(p.id, p.meta?.name ?? p.id, p.meta?.description ?? `From ${example.name}`, 'part'),
+    ),
+    ...[...(bundle.theme ? [bundle.theme] : []), ...(bundle.themes ?? [])].map((t) =>
+      block(`theme:${t.id}`, t.name, `A look from ${example.name}`, 'theme'),
+    ),
+    ...(bundle.recordTypes ?? []).map((t) =>
+      block(`kind:${t.name}`, t.name, t.description ?? `A kind of record from ${example.name}`, 'kind'),
+    ),
+  ];
+}
+
 export function createLibrary(deps: LibraryDeps) {
-  const where = (source: BlockSource) => (source === 'mine' ? deps.library() : deps.marketplace());
+  const where = (source: BlockSource) =>
+    source === 'mine' ? deps.library() : source === 'marketplace' ? deps.marketplace() : null;
+
+  /** The examples whole, as the deps load them (once, there). */
+  const allExamples = () => (deps.examples ? deps.examples.load() : Promise.resolve([]));
+  const exampleOf = async (id: string) => (await allExamples()).find((e) => e.id === id);
 
   async function listIn(source: BlockSource): Promise<BuildingBlock[]> {
+    if (source === 'examples') return (await allExamples().catch(() => [])).flatMap(examplePieces);
     const dataset = where(source);
     if (!dataset) return [];
     const read = (entity: Listable) => entity.findAll(dataset).catch(() => [] as Row[]);
@@ -208,6 +267,11 @@ export function createLibrary(deps: LibraryDeps) {
 
     /** A part, by its record's id. */
     async readPart(id: string, source: BlockSource): Promise<TemplateSchema | undefined> {
+      if (source === 'examples') {
+        const at = splitPieceId(id);
+        const example = at && (await exampleOf(at.example));
+        return example?.parts.find((p) => p.id === at!.piece);
+      }
       const dataset = where(source);
       if (!dataset) return undefined;
       const row = await (Template as unknown as { findOne: (d: unknown, q: unknown) => Promise<Row | null> }).findOne(
@@ -219,6 +283,16 @@ export function createLibrary(deps: LibraryDeps) {
 
     /** A kept kind of record, flow or set of rules, by its listing's id. */
     async readKept(id: string, source: BlockSource): Promise<KeptThing | undefined> {
+      if (source === 'examples') {
+        const at = splitPieceId(id);
+        const example = at && (await exampleOf(at.example));
+        const type = at?.piece.startsWith('kind:')
+          ? example?.bundle.recordTypes?.find((t) => t.name === at.piece.slice('kind:'.length))
+          : undefined;
+        return type && example
+          ? { id: example.bundle.id, name: type.name, recordTypes: [type], workflows: [] }
+          : undefined;
+      }
       const dataset = where(source);
       if (!dataset) return undefined;
       const row = await (
@@ -234,6 +308,12 @@ export function createLibrary(deps: LibraryDeps) {
         ...(bundle.policy ? { policy: bundle.policy } : {}),
       };
     },
+
+    /** WE's examples, as their cards show them. */
+    examples: deps.examples ? () => Promise.resolve(deps.examples!.summaries()) : undefined,
+
+    /** One example whole. */
+    readExample: deps.examples ? exampleOf : undefined,
 
     /** Put kinds of record into the space on screen; answers what went wrong. */
     addKinds: (from: string, types: KeptThing['recordTypes']) =>

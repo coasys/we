@@ -136,6 +136,9 @@ function reportSchemaFindings(template: unknown): void {
  *   same template differ from the last. A fixture that needs one names it in `modules`.
  * - **`apps: []`** — embedded apps are iframes onto other dev servers that are not running here.
  * - **no `ad4m` block** — there is no executor to point at, which is the entire premise.
+ * - **WE's own app** — a fixture is a space drawn in its own template. The root seed's built-in
+ *   bundle brings an app of its own, which would otherwise be the one in use and draw every space
+ *   in its shell.
  */
 const previewSeed: WeSeedFile = {
   ...(rootSeed as unknown as WeSeedFile),
@@ -144,6 +147,10 @@ const previewSeed: WeSeedFile = {
   modules: requestedFixture().modules ?? [],
   apps: [],
   ad4m: undefined,
+  host: {
+    ...(rootSeed as unknown as WeSeedFile).host,
+    ui: { ...(rootSeed as unknown as WeSeedFile).host?.ui, app: 'we-app' },
+  },
 };
 
 const fixture = requestedFixture();

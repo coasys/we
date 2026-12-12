@@ -34,7 +34,10 @@ export interface Credential {
   entered: Accessor<boolean>;
   /** The confirmation field has something in it — whether it matches is {@link confirmed}. */
   confirmationEntered: Accessor<boolean>;
-  /** A new password, typed twice and the same both times. What Create account is gated on. */
+  /**
+   * A new password, typed twice and the same both times. What Create account is gated on. Typing it
+   * twice only catches a typo: it says nothing of how strong the password is.
+   */
   confirmed: Accessor<boolean>;
   /**
    * Whether a new-password field should say what is wrong with it. Set by somebody pressing the
