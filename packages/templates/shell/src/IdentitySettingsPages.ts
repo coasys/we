@@ -602,8 +602,9 @@ const when = (condition: string, then: SchemaNode): SchemaNode => ({
 /**
  * What this device can do about the master key and joining an identity: show its code to join
  * one, or bring it back from the 12 words; take the master key sent here, send one that did not go,
- * ask a device that keeps it, or delete one left behind by an unlink; rotate it from the words.
- * Each waits for the person to press it.
+ * ask a device that keeps it, or delete one left behind by an unlink. Each waits for the person to
+ * press it. Rotating the master key is Security's (`rotateMasterButton`); here only a device row offers
+ * it, for a lost or stolen device.
  */
 export const masterKeyCards: SchemaNode[] = [
   when(
@@ -656,17 +657,6 @@ export const masterKeyCards: SchemaNode[] = [
       naming(`No master key on this ${THIS}`),
       'Ask for it, then send it from a device that has it, in Settings > Devices.',
       [stepButton('Ask for master key', 'deviceStore.askMaster', 'soft')],
-    ),
-  ),
-  when(
-    'deviceStore.canRotateMaster',
-    stepCard(
-      'key',
-      'Lost a device with the master key?',
-      naming(
-        `Rotate it with your recovery phrase. This ${THIS} gets the new master key, and the old one stops working on every device.`,
-      ),
-      [rotateMasterButton],
     ),
   ),
 ];
