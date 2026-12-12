@@ -12,6 +12,9 @@
     "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
   },
   "bundles": ["coasys"],
+  "host": {
+    "ui": { "assistant": false }
+  },
   "contentSecurity": {
     "images": ["https://coasys.org"],
     "media": ["https://coasys.org"]

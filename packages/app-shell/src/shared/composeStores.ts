@@ -47,6 +47,7 @@ import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
 import { exampleSummaries, loadExamples } from './registries/examples';
 import { decideSafeMode } from './safeMode';
+import { getSeed } from './seedRegistry';
 import { createAccountStore } from './stores/AccountStore';
 import { createAppearance } from './stores/appearance';
 import { createAppStore } from './stores/AppStore';
@@ -424,6 +425,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   });
   const assistantStore = createAssistantStore({
     reactivity,
+    // A white-label offers it only where it says so; WE's own seed says nothing, and so offers it.
+    offered: getSeed().host?.ui?.assistant !== false,
     timers: platform.timers,
     space: {
       dataset: () => {

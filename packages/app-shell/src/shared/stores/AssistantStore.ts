@@ -319,6 +319,11 @@ export interface AssistantSpaceContext {
 
 export interface AssistantStoreDeps {
   reactivity: ReactivityPort;
+  /**
+   * Whether this deployment offers the assistant at all (`host.ui.assistant` in its seed). Absent:
+   * it does. Where it does not, the panel never opens: not over a new space, and not when asked.
+   */
+  offered?: boolean;
   /** The platform's timers: how long a spotlight waits to be found, and the pause after speech. */
   timers: Pick<PlatformTimers, 'setTimeout' | 'clearTimeout'>;
   space: AssistantSpaceContext;
@@ -483,7 +488,8 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
   */
   const [chosenOpen, setChosenOpen] = signal(false);
   const [closedOn, setClosedOn] = signal<Record<string, true>>({});
-  const open = () => chosenOpen() || (!!space.dataset() && space.isNew() && !closedOn()[here()]);
+  const offered = deps.offered !== false;
+  const open = () => offered && (chosenOpen() || (!!space.dataset() && space.isNew() && !closedOn()[here()]));
   const setOpen = (value: boolean) => {
     setChosenOpen(value);
     const at = untrack(here);
