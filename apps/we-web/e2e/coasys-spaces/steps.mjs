@@ -231,16 +231,11 @@ export async function callThatFinds(who, perspective, needs = [], spoken) {
       await watchCall(who, perspective, callId, pacing);
       await typeIntoCall(who, perspective, callId, lines);
     } else {
-      // Stubbed transcription writes the film, one line per utterance. Pin replaces those lines for
-      // this call; clearing it afterwards leaves the film's place where the next call expects it.
-      if (spoken) speech.pinTranscript(lines);
-      try {
-        await unmute(who.page);
-        await untilHeard(perspective, callId, heard, SLOW);
-        await stopTranscribing(who.page);
-      } finally {
-        if (spoken) speech.pinTranscript(null);
-      }
+      // Stubbed transcription writes this call's lines, once each, whatever an earlier call took.
+      speech?.pinTranscript(lines);
+      await unmute(who.page);
+      await untilHeard(perspective, callId, heard, SLOW);
+      await stopTranscribing(who.page);
     }
   }
   const found = new Map();
