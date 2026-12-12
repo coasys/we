@@ -3642,6 +3642,10 @@
       "group": "content",
       "chosen": ["any"]
     },
+    "core.editRecords": {
+      "group": "content",
+      "chosen": ["any"]
+    },
     "core.ensureBoardFor": {
       "group": "content",
       "chosen": []
