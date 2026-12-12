@@ -1043,8 +1043,8 @@ export const seedBundles: Bundle[] = [
                           children: [
                             {
                               type: 'we-text',
-                              props: { variant: 'heading-xl', tag: 'h1' },
-                              children: ['Welcome to Coasys'],
+                              props: { variant: 'heading-xl', tag: 'h1', textAlign: 'center' },
+                              children: ['Set up Coasys'],
                             },
                             {
                               type: 'Column',
@@ -1091,15 +1091,129 @@ export const seedBundles: Bundle[] = [
                                           type: 'Column',
                                           props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
                                           children: [
-                                            { type: 'we-text', children: ['Make my identity here'] },
+                                            { type: 'we-text', children: ['Create new identity'] },
                                             {
                                               type: 'we-text',
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "identityStore.changeBlocked ? identityStore.changeBlocked : identityStore.custody.unlock == 'os' ? 'A recovery phrase, no email needed. This computer keeps your master key behind its own sign-in' : 'A recovery phrase, no email needed. This computer keeps your master key behind your passphrase'",
+                                                  $: "identityStore.changeBlocked ? identityStore.changeBlocked : 'No email or password needed.'",
                                                 },
                                               ],
+                                            },
+                                          ],
+                                        },
+                                        { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                                      ],
+                                    },
+                                  ],
+                                },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'bare',
+                                    width: '100%',
+                                    disabled: {
+                                      $: "identityStore.busy || identityStore.changeBlocked != '' || !sessionStore.identityCapabilities.linkDevice",
+                                    },
+                                    onClick: { $invoke: 'identityStore.linkToDevice' },
+                                  },
+                                  children: [
+                                    {
+                                      type: 'Row',
+                                      props: {
+                                        width: '100%',
+                                        gap: '400',
+                                        ay: 'center',
+                                        px: '400',
+                                        py: '400',
+                                        borderBottom: '1px solid border',
+                                        opacity: {
+                                          $: "identityStore.changeBlocked != '' || !sessionStore.identityCapabilities.linkDevice ? 0.55 : 1",
+                                        },
+                                        hoverProps: { bg: 'surface-hover' },
+                                      },
+                                      children: [
+                                        {
+                                          type: 'Row',
+                                          props: {
+                                            width: '44px',
+                                            height: '44px',
+                                            r: 'full',
+                                            bg: 'surface-sunken',
+                                            ax: 'center',
+                                            ay: 'center',
+                                            flexShrink: '0',
+                                          },
+                                          children: [
+                                            { type: 'we-icon', props: { name: 'qr-code', color: 'accent-text' } },
+                                          ],
+                                        },
+                                        {
+                                          type: 'Column',
+                                          props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                          children: [
+                                            { type: 'we-text', children: ['Link to another device'] },
+                                            {
+                                              type: 'we-text',
+                                              props: { variant: 'footnote', color: 'text-muted' },
+                                              children: ['Show a code to scan on a device that has your master key.'],
+                                            },
+                                          ],
+                                        },
+                                        { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                                      ],
+                                    },
+                                  ],
+                                },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'bare',
+                                    width: '100%',
+                                    disabled: {
+                                      $: "identityStore.busy || identityStore.changeBlocked != '' || !sessionStore.identityCapabilities.recoveryWords",
+                                    },
+                                    onClick: { $invoke: 'identityStore.restoreIdentity' },
+                                  },
+                                  children: [
+                                    {
+                                      type: 'Row',
+                                      props: {
+                                        width: '100%',
+                                        gap: '400',
+                                        ay: 'center',
+                                        px: '400',
+                                        py: '400',
+                                        borderBottom: '1px solid border',
+                                        opacity: {
+                                          $: "identityStore.changeBlocked != '' || !sessionStore.identityCapabilities.recoveryWords ? 0.55 : 1",
+                                        },
+                                        hoverProps: { bg: 'surface-hover' },
+                                      },
+                                      children: [
+                                        {
+                                          type: 'Row',
+                                          props: {
+                                            width: '44px',
+                                            height: '44px',
+                                            r: 'full',
+                                            bg: 'surface-sunken',
+                                            ax: 'center',
+                                            ay: 'center',
+                                            flexShrink: '0',
+                                          },
+                                          children: [{ type: 'we-icon', props: { name: 'key', color: 'accent-text' } }],
+                                        },
+                                        {
+                                          type: 'Column',
+                                          props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                          children: [
+                                            { type: 'we-text', children: ['Restore with recovery phrase'] },
+                                            {
+                                              type: 'we-text',
+                                              props: { variant: 'footnote', color: 'text-muted' },
+                                              children: ['Enter your 12 words.'],
                                             },
                                           ],
                                         },
@@ -1125,7 +1239,6 @@ export const seedBundles: Bundle[] = [
                                         ay: 'center',
                                         px: '400',
                                         py: '400',
-                                        borderBottom: '1px solid border',
                                         opacity: 1,
                                         hoverProps: { bg: 'surface-hover' },
                                       },
@@ -1142,7 +1255,7 @@ export const seedBundles: Bundle[] = [
                                             flexShrink: '0',
                                           },
                                           children: [
-                                            { type: 'we-icon', props: { name: 'lightning', color: 'accent-text' } },
+                                            { type: 'we-icon', props: { name: 'arrow-right', color: 'accent-text' } },
                                           ],
                                         },
                                         {
@@ -1154,153 +1267,12 @@ export const seedBundles: Bundle[] = [
                                               type: 'we-text',
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
-                                                'Use Coasys on this computer alone. Make your identity later, to share spaces',
+                                                'Use Coasys on this computer alone. Create an identity later to share spaces.',
                                               ],
                                             },
                                           ],
                                         },
                                         { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
-                                      ],
-                                    },
-                                  ],
-                                },
-                                {
-                                  type: 'we-button',
-                                  props: { variant: 'bare', width: '100%', disabled: true },
-                                  children: [
-                                    {
-                                      type: 'Row',
-                                      props: {
-                                        width: '100%',
-                                        gap: '400',
-                                        ay: 'center',
-                                        px: '400',
-                                        py: '400',
-                                        borderBottom: '1px solid border',
-                                        opacity: 0.55,
-                                        hoverProps: {},
-                                      },
-                                      children: [
-                                        {
-                                          type: 'Row',
-                                          props: {
-                                            width: '44px',
-                                            height: '44px',
-                                            r: 'full',
-                                            bg: 'surface-sunken',
-                                            ax: 'center',
-                                            ay: 'center',
-                                            flexShrink: '0',
-                                          },
-                                          children: [
-                                            {
-                                              type: 'we-icon',
-                                              props: { name: 'envelope-simple', color: 'accent-text' },
-                                            },
-                                          ],
-                                        },
-                                        {
-                                          type: 'Column',
-                                          props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
-                                          children: [
-                                            { type: 'we-text', children: ['Log in with your Coasys account'] },
-                                            {
-                                              type: 'we-text',
-                                              props: { variant: 'footnote', color: 'text-muted' },
-                                              children: ['Email and password'],
-                                            },
-                                          ],
-                                        },
-                                        { type: 'we-tag', props: { tone: 'neutral' }, children: ['Coming soon'] },
-                                      ],
-                                    },
-                                  ],
-                                },
-                                {
-                                  type: 'we-button',
-                                  props: { variant: 'bare', width: '100%', disabled: true },
-                                  children: [
-                                    {
-                                      type: 'Row',
-                                      props: {
-                                        width: '100%',
-                                        gap: '400',
-                                        ay: 'center',
-                                        px: '400',
-                                        py: '400',
-                                        borderBottom: '1px solid border',
-                                        opacity: 0.55,
-                                        hoverProps: {},
-                                      },
-                                      children: [
-                                        {
-                                          type: 'Row',
-                                          props: {
-                                            width: '44px',
-                                            height: '44px',
-                                            r: 'full',
-                                            bg: 'surface-sunken',
-                                            ax: 'center',
-                                            ay: 'center',
-                                            flexShrink: '0',
-                                          },
-                                          children: [
-                                            { type: 'we-icon', props: { name: 'qr-code', color: 'accent-text' } },
-                                          ],
-                                        },
-                                        {
-                                          type: 'Column',
-                                          props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
-                                          children: [
-                                            { type: 'we-text', children: ['Link to my identity'] },
-                                            {
-                                              type: 'we-text',
-                                              props: { variant: 'footnote', color: 'text-muted' },
-                                              children: ['From an app that holds your master key'],
-                                            },
-                                          ],
-                                        },
-                                        { type: 'we-tag', props: { tone: 'neutral' }, children: ['Coming soon'] },
-                                      ],
-                                    },
-                                  ],
-                                },
-                                {
-                                  type: 'we-button',
-                                  props: { variant: 'bare', width: '100%', disabled: true },
-                                  children: [
-                                    {
-                                      type: 'Row',
-                                      props: {
-                                        width: '100%',
-                                        gap: '400',
-                                        ay: 'center',
-                                        px: '400',
-                                        py: '400',
-                                        borderBottom: '1px solid border',
-                                        opacity: 0.55,
-                                        hoverProps: {},
-                                      },
-                                      children: [
-                                        {
-                                          type: 'Row',
-                                          props: {
-                                            width: '44px',
-                                            height: '44px',
-                                            r: 'full',
-                                            bg: 'surface-sunken',
-                                            ax: 'center',
-                                            ay: 'center',
-                                            flexShrink: '0',
-                                          },
-                                          children: [{ type: 'we-icon', props: { name: 'key', color: 'accent-text' } }],
-                                        },
-                                        {
-                                          type: 'Column',
-                                          props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
-                                          children: [{ type: 'we-text', children: ['Use my recovery phrase'] }],
-                                        },
-                                        { type: 'we-tag', props: { tone: 'neutral' }, children: ['Coming soon'] },
                                       ],
                                     },
                                   ],
@@ -1316,7 +1288,7 @@ export const seedBundles: Bundle[] = [
                                   props: { tone: 'danger' },
                                   children: [
                                     {
-                                      $: "identityStore.error != '' ? `Your identity was not made: ${identityStore.error}` : 'Your identity was not made. Nothing was published; try again.'",
+                                      $: "identityStore.error != '' ? `That did not work: ${identityStore.error}` : 'That did not work. Nothing was published. Try again.'",
                                     },
                                   ],
                                 },
@@ -43910,7 +43882,7 @@ export const seedBundles: Bundle[] = [
                   children: [
                     {
                       type: 'Column',
-                      props: { gap: '200' },
+                      props: { gap: '200', ax: 'center', textAlign: 'center' },
                       children: [
                         { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Set up Coasys'] },
                         {
@@ -43918,7 +43890,7 @@ export const seedBundles: Bundle[] = [
                           props: { color: 'text-muted' },
                           children: [
                             {
-                              $: "baseStore.signInFirst == 'create-account' ? 'Create an account first. Then set up your identity.' : baseStore.signInFirst == 'sign-in' ? 'Sign in first. Then set up your identity.' : baseStore.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
+                              $: "baseStore.signInFirst == 'create-account' ? 'First, create an account on this computer.' : baseStore.signInFirst == 'sign-in' ? 'First, sign in to your account on this computer.' : baseStore.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
                             },
                           ],
                         },
@@ -44198,7 +44170,7 @@ export const seedBundles: Bundle[] = [
                                     ay: 'center',
                                     flexShrink: '0',
                                   },
-                                  children: [{ type: 'we-icon', props: { name: 'lightning', color: 'accent-text' } }],
+                                  children: [{ type: 'we-icon', props: { name: 'arrow-right', color: 'accent-text' } }],
                                 },
                                 {
                                   type: 'Column',

@@ -23,6 +23,12 @@ import { brandMark } from './brandMark';
  * is the difference between a pale colour and a strong one at low opacity, and only the second one
  * still looks like the theme.
  */
+/** A form field that keeps room for its error line, so an error arriving moves nothing. */
+const withReservedError = (node: SchemaNode): SchemaNode => ({
+  ...node,
+  props: { ...node.props, reserveError: true },
+});
+
 const sweep = (step: '100' | '200', hueOffset: string) =>
   `oklch(from var(--we-color-accent-${step}) l c calc(h ${hueOffset}))`;
 
@@ -537,7 +543,7 @@ const settingUpState: SchemaNode = {
  *
  * The choice and what each answer opens are the AI settings' own (`aiSetupFlow`), so the step and
  * Settings cannot ask two different questions. The cards are those this connection can act on —
- * "This device" only where it may install on the node's machine — and Skip is always there. Wider
+ * "Local" only where it may install on this computer — and Skip is always there. Wider
  * than the other steps, since it holds a plan and a list of servers, and scrolled inside itself so
  * its buttons stay in reach on a short window.
  */
@@ -558,11 +564,11 @@ const aiSetupStep: SchemaNode = {
         aiSetupHeading('step'),
         {
           type: 'we-scroll-area',
-          props: { maxHeight: '58vh' },
+          props: { maxHeight: '52vh' },
           children: [
             {
               type: 'Column',
-              props: { gap: '500', pr: '200' },
+              props: { gap: '500', pr: '200', pb: '600' },
               children: [
                 ...aiSetupFlow('false', false),
                 {
@@ -591,39 +597,30 @@ const aiSetupStep: SchemaNode = {
                 },
               },
             },
+            // One way to skip. The choice has no Skip card here (`aiSetupFlow` with no heading), so
+            // this is the only one.
             {
-              type: '$if',
-              props: {
-                condition: { $: "local.aiSetup == 'skip'" },
-                then: {
+              type: 'Row',
+              props: { gap: '200', ay: 'center' },
+              children: [
+                {
                   type: 'we-button',
-                  props: { variant: 'solid', onClick: { $invoke: 'modelAdminStore.skipAiSetup' } },
-                  children: ['Continue without AI'],
+                  props: { variant: 'ghost', onClick: { $invoke: 'modelAdminStore.skipAiSetup' } },
+                  children: ['Skip for now'],
                 },
-                else: {
-                  type: 'Row',
-                  props: { gap: '200', ay: 'center' },
-                  children: [
-                    {
-                      type: 'we-button',
-                      props: { variant: 'ghost', onClick: { $invoke: 'modelAdminStore.skipAiSetup' } },
-                      children: ['Skip for now'],
+                {
+                  type: 'we-button',
+                  props: {
+                    variant: 'solid',
+                    // Something to continue with: a model, or local AI on its way.
+                    disabled: {
+                      $: '!(count(modelAdminStore.aiModels) || modelAdminStore.localAi.installing || modelAdminStore.localAi.installed)',
                     },
-                    {
-                      type: 'we-button',
-                      props: {
-                        variant: 'solid',
-                        // Something to continue with: a model, or local AI on its way.
-                        disabled: {
-                          $: '!(count(modelAdminStore.aiModels) || modelAdminStore.localAi.installing || modelAdminStore.localAi.installed)',
-                        },
-                        onClick: { $invoke: 'modelAdminStore.finishAiSetup' },
-                      },
-                      children: ['Continue'],
-                    },
-                  ],
+                    onClick: { $invoke: 'modelAdminStore.finishAiSetup' },
+                  },
+                  children: ['Continue'],
                 },
-              },
+              ],
             },
           ],
         },
@@ -809,11 +806,12 @@ export const signInForm: SchemaNode = {
               // offering "Main" or "New account" as a starting point invites accepting a
               // placeholder as an identity.
               initial: '',
-              validate: [{ rule: 'required', message: 'A name is required' }],
+              validate: [{ rule: 'required', message: 'Enter a name' }],
             },
             // No password here: it is typed into the host's own field below, which checks
-            // the confirmation itself — "required" and "the same twice", deliberately no
-            // length or composition rules, which would block testing with throwaway ones.
+            // the confirmation itself — "required", "the same twice" and the minimum length,
+            // written once in `credential.ts` (`MIN_PASSWORD_LENGTH`), not here.
+            // Composition rules stay out: a length is the only one.
           },
           children: [
             {
@@ -825,7 +823,7 @@ export const signInForm: SchemaNode = {
                 // being torn down and rebuilt when the state changes underneath it. What is
                 // left here is the case it is actually for — adding an account to a machine
                 // that already has one, where "New account" answers a real question rather
-                // than "new compared to what?".
+                // than "new compared to what?"; it reads "Create your account", the button "Create".
                 {
                   type: '$if',
                   props: {
@@ -838,7 +836,7 @@ export const signInForm: SchemaNode = {
                         {
                           type: 'we-text',
                           props: { variant: 'heading-md', fontWeight: 'regular' },
-                          children: ['New account'],
+                          children: ['Create your account'],
                         },
                       ],
                     },
@@ -870,7 +868,9 @@ export const signInForm: SchemaNode = {
                     },
                     // The profile's name, not a separate local label. One DID, one
                     // identity, one thing to type.
-                    field({ name: 'name', label: 'Name', placeholder: 'Name...', validated: true }),
+                    // The error's line is held, as under the password fields, so the form does not
+                    // jump when "Enter a name" arrives.
+                    withReservedError(field({ name: 'name', label: 'Name', placeholder: 'Name...', validated: true })),
                     // Password + confirm, in the host's field. It sets `type: 'password'`
                     // and the reveal toggle on both, and keeps what is typed out of
                     // template state — see `CredentialField`.
@@ -880,7 +880,7 @@ export const signInForm: SchemaNode = {
                 {
                   type: 'we-button',
                   props: {
-                    text: 'Create account',
+                    text: 'Create',
                     mt: '300',
                     // Clickable whatever the fields say: the click is what asks the
                     // question, so it touches every field and the errors arrive together.

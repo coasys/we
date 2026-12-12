@@ -1,25 +1,28 @@
 import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared';
 
 /**
- * The first run on a computer that keeps master keys: "Welcome to Coasys".
+ * The first run on a computer that keeps master keys: "Set up Coasys".
  *
  * Whole window, over the rail and the space, while `identityStore.needsFirstRun`: the desktop
  * shell keeps master keys, this computer's key speaks for nobody, and "Start now" was not chosen
- * here. It offers the two ways in that work on one computer:
+ * here. It offers the ways in that work on one computer:
  *
- * - **Make my identity here** opens the identity window, which shows the 12 words, asks for two of
+ * - **Create new identity** opens the identity window, which shows the 12 words, asks for two of
  *   them back and keeps master #0 on this computer. The question goes away by itself once the
  *   identity exists, because `needsFirstRun` reads the key log again when the window closes.
- * - **Start now** uses the app with no identity, remembered for this account on this computer; Settings → Security
- *   offers "Make my identity here" again.
+ * - **Link to another device** opens the identity window on `show-code`: this computer shows a
+ *   code, a device that holds the master key scans it (Settings → Devices → Link a device).
+ *   Drawn disabled where the backend's `linkDevice` capability is off.
+ * - **Restore with recovery phrase** opens the identity window on `restore`: the person types the
+ *   12 words there. Drawn disabled where `recoveryWords` is off.
+ * - **Start now** uses the app with no identity, remembered for this account on this computer;
+ *   Settings → Security offers "Create new identity" again.
  *
  * Where no identity can be made (`identityStore.changeBlocked`: the executor reports no identity
- * store, or one it trusts no key for), the first door is drawn disabled with that reason in place
- * of its detail, and "Start now" is the way in.
+ * store, or one it trusts no key for), the three identity rows are drawn disabled and the first
+ * says why in place of its detail; "Start now" is the way in.
  *
- * The three other doors — log in with a Coasys account, link to an identity from another app,
- * restore from the 12 words — need flows that later changes add, and are drawn as "Coming soon"
- * rather than left out, so the screen keeps its order when they arrive.
+ * There is no "Log in with your Coasys account" row: no flow exists for it yet.
  */
 
 /** One row of the doors card. */
@@ -28,8 +31,9 @@ function door(options: {
   title: string;
   detail?: ExpressionToken | string;
   onClick?: SchemaProp;
-  soon?: boolean;
   busy?: boolean;
+  /** The last row: it draws no line under itself, the card's border closes it. */
+  last?: boolean;
   /** An expression: while it holds, the door is drawn but cannot be opened, and its detail says why. */
   off?: string;
 }): SchemaNode {
@@ -43,13 +47,7 @@ function door(options: {
     props: {
       variant: 'bare',
       width: '100%',
-      disabled: options.soon
-        ? true
-        : off
-          ? { $: `identityStore.busy || ${off}` }
-          : options.busy
-            ? { $: 'identityStore.busy' }
-            : false,
+      disabled: off ? { $: `identityStore.busy || ${off}` } : options.busy ? { $: 'identityStore.busy' } : false,
       ...(options.onClick ? { onClick: options.onClick } : {}),
     },
     children: [
@@ -61,9 +59,9 @@ function door(options: {
           ay: 'center',
           px: '400',
           py: '400',
-          borderBottom: '1px solid border',
-          opacity: options.soon ? 0.55 : off ? { $: `${off} ? 0.55 : 1` } : 1,
-          hoverProps: options.soon ? {} : { bg: 'surface-hover' },
+          ...(options.last ? {} : { borderBottom: '1px solid border' }),
+          opacity: off ? { $: `${off} ? 0.55 : 1` } : 1,
+          hoverProps: { bg: 'surface-hover' },
         },
         children: [
           {
@@ -80,22 +78,20 @@ function door(options: {
             children: [{ type: 'we-icon', props: { name: options.icon, color: 'accent-text' } }],
           },
           { type: 'Column', props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' }, children: text },
-          options.soon
-            ? { type: 'we-tag', props: { tone: 'neutral' }, children: ['Coming soon'] }
-            : { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+          { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
         ],
       },
     ],
   };
 }
 
-/**
- * What the person's master key will rest behind on this computer, as the custody service says; or,
- * on a build that cannot make an identity yet, why.
- */
-const keepsLine: ExpressionToken = {
-  $: "identityStore.changeBlocked ? identityStore.changeBlocked : identityStore.custody.unlock == 'os' ? 'A recovery phrase, no email needed. This computer keeps your master key behind its own sign-in' : 'A recovery phrase, no email needed. This computer keeps your master key behind your passphrase'",
+/** The line under "Create new identity": why it cannot be made here, or what it asks. */
+const createLine: ExpressionToken = {
+  $: "identityStore.changeBlocked ? identityStore.changeBlocked : 'No email or password needed.'",
 };
+
+/** The part of an `off` expression every identity row shares: nothing can be changed here. */
+const BLOCKED = "identityStore.changeBlocked != ''";
 
 export const coasysFirstRun: SchemaNode = {
   type: '$if',
@@ -132,39 +128,47 @@ export const coasysFirstRun: SchemaNode = {
           type: 'Column',
           props: { width: '100%', maxWidth: '720px', mx: 'auto', gap: '600' },
           children: [
-            { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Welcome to Coasys'] },
+            {
+              type: 'we-text',
+              props: { variant: 'heading-xl', tag: 'h1', textAlign: 'center' },
+              children: ['Set up Coasys'],
+            },
             {
               type: 'Column',
               props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
               children: [
                 door({
                   icon: 'sparkle',
-                  title: 'Make my identity here',
-                  detail: keepsLine,
+                  title: 'Create new identity',
+                  detail: createLine,
                   busy: true,
-                  off: "identityStore.changeBlocked != ''",
+                  off: BLOCKED,
                   onClick: { $invoke: 'identityStore.makeIdentity' },
                 }),
                 door({
-                  icon: 'lightning',
-                  title: 'Start now',
-                  detail: 'Use Coasys on this computer alone. Make your identity later, to share spaces',
+                  icon: 'qr-code',
+                  title: 'Link to another device',
+                  detail: 'Show a code to scan on a device that has your master key.',
                   busy: true,
+                  off: `${BLOCKED} || !sessionStore.identityCapabilities.linkDevice`,
+                  onClick: { $invoke: 'identityStore.linkToDevice' },
+                }),
+                door({
+                  icon: 'key',
+                  title: 'Restore with recovery phrase',
+                  detail: 'Enter your 12 words.',
+                  busy: true,
+                  off: `${BLOCKED} || !sessionStore.identityCapabilities.recoveryWords`,
+                  onClick: { $invoke: 'identityStore.restoreIdentity' },
+                }),
+                door({
+                  icon: 'arrow-right',
+                  title: 'Start now',
+                  detail: 'Use Coasys on this computer alone. Create an identity later to share spaces.',
+                  busy: true,
+                  last: true,
                   onClick: { $invoke: 'identityStore.startWithoutIdentity' },
                 }),
-                door({
-                  icon: 'envelope-simple',
-                  title: 'Log in with your Coasys account',
-                  detail: 'Email and password',
-                  soon: true,
-                }),
-                door({
-                  icon: 'qr-code',
-                  title: 'Link to my identity',
-                  detail: 'From an app that holds your master key',
-                  soon: true,
-                }),
-                door({ icon: 'key', title: 'Use my recovery phrase', soon: true }),
               ],
             },
             {
@@ -176,7 +180,7 @@ export const coasysFirstRun: SchemaNode = {
                   props: { tone: 'danger' },
                   children: [
                     {
-                      $: "identityStore.error != '' ? `Your identity was not made: ${identityStore.error}` : 'Your identity was not made. Nothing was published; try again.'",
+                      $: "identityStore.error != '' ? `That did not work: ${identityStore.error}` : 'That did not work. Nothing was published. Try again.'",
                     },
                   ],
                 },

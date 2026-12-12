@@ -87,7 +87,7 @@ export interface ModelAdminStore {
   aiServiceOptions: Accessor<{ label: string; value: string }[]>;
   /**
    * The backend can install and run models on its own machine (local AI): it shows this connection
-   * the machine and what an install would do. Gate the "This device" section on it.
+   * the machine and what an install would do. Gate the "Local AI" section on it.
    */
   canUseLocalAi: Accessor<boolean>;
   /**
@@ -95,7 +95,7 @@ export interface ModelAdminStore {
    * node's operator credential. A grant never does, whatever its capabilities.
    */
   canConfigureLocalAi: Accessor<boolean>;
-  /** The "This device" section: the machine, the plan, an install's progress and the running state. */
+  /** The "Local AI" section: the machine, the plan, an install's progress and the running state. */
   localAi: Accessor<LocalAiView>;
   /**
    * The ways to get AI this connection can choose between, in order: 'local' (install on the node's
