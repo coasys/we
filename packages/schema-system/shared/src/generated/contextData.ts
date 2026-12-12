@@ -220,7 +220,7 @@ export const contextData: ContextData = {
       tagName: 'we-file-upload',
       className: 'FileUpload',
       description:
-        'A place to drop or browse for files.\n\nA picked file is handed to the host to hold (`requestFileHold`, `@we/design-utils`), and `change`\nreports what the host answered: a `{ fileToken, name, type, size, preview? }` per file, a list when\n`multiple`, one or null otherwise. The bytes stay with the host, and an operation invoked with the\ntoken reads them. A file the host refuses (too large to store) is left out, and the refusal is said\nhere, under the control it was picked in.\n\nWhere no host answers — a page with the design system alone — and where `raw` is set, `change`\nreports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,\nsuch as an editor inserting an image it draws at once.',
+        'A place to drop or browse for files.\n\nA picked file is handed to the host to hold (`requestFileHold`, `@we/design-utils`), and `change`\nreports what the host answered: a `{ fileToken, name, type, size, preview? }` per file, a list when\n`multiple`, one or null otherwise. The bytes stay with the host, and an operation invoked with the\ntoken reads them. A file the host refuses (too large to store) is left out, and the refusal is said\nhere, under the control it was picked in.\n\nWhere no host answers — a page with the design system alone — and where `raw` is set, `change`\nreports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,\nsuch as an editor inserting an image it draws at once.\n\nWith `forget`, `change` reports each pick alone and the control keeps nothing.',
       superclass: 'DesignSystemElement',
       ownProps: [
         { name: 'accept', type: 'string', optional: false, default: "''" },
@@ -228,6 +228,7 @@ export const contextData: ContextData = {
         { name: 'disabled', type: 'boolean', optional: false, default: 'false' },
         { name: 'name', type: 'string', optional: false, default: "''" },
         { name: 'raw', type: 'boolean', optional: false, default: 'false' },
+        { name: 'forget', type: 'boolean', optional: false, default: 'false' },
         { name: 'files', type: 'File[]', optional: false },
       ],
     },
@@ -6036,6 +6037,14 @@ export const contextData: ContextData = {
       },
       returns: false,
       effects: { entities: {}, categories: { any: ['edit'] }, bulk: false, destructive: false },
+    },
+    {
+      name: 'core.editRecords',
+      description:
+        'Change the named fields of several records of any type as one act — marking a list read, archiving a selection — each { entity, id, fields }, leaving the rest of each record.',
+      params: { records: { type: 'list', required: true, description: 'Each { entity, id, fields }.' } },
+      returns: false,
+      effects: { entities: {}, categories: { any: ['edit'] }, bulk: true, destructive: false },
     },
     {
       name: 'core.ensureBoardFor',
