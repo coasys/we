@@ -105,6 +105,8 @@ export const labelLink = (words: string, icon: string, onClick: SchemaProp, prop
 });
 
 export const scrollTo = (id: unknown) => ({ $invoke: 'viewState.scrollToId', args: [id] });
+/** The sign-on form's id: every "Sign the declaration" goes to the form itself. */
+export const SIGN_ID = 'sign';
 export const go = (path: string) => ({ $invoke: 'navigation.navigate', args: [path] });
 
 // ── The rail ────────────────────────────────────────────────────────────────
@@ -142,87 +144,136 @@ const signet: SchemaNode = {
   ],
 };
 
-/** One row of the index: a number, a label, and the rule under it that is ink once read. */
+/**
+ * Pressing a row of the index also folds it away on a phone, where it is drawn over the page; first,
+ * so the page is where it will be when the press scrolls it.
+ */
+const fromIndex = (onClick: SchemaProp): SchemaProp => [
+  { $setLocal: 'indexOpen', value: false },
+  ...(Array.isArray(onClick) ? onClick : [onClick]),
+];
+
+/** The row's words, with its number before them and whatever comes after. */
+const indexWords = (options: { number?: unknown; words: unknown; current: string }): SchemaNode[] => [
+  ...(options.number !== undefined
+    ? [label([options.number], { width: '26px', fontWeight: $(`${options.current} ? '700' : '400'`) })]
+    : []),
+  label([options.words], {
+    flex: '1',
+    minWidth: '0',
+    textAlign: 'start',
+    fontWeight: $(`${options.current} ? '700' : '400'`),
+  }),
+];
+
+const caret = (name: SchemaProp, props: Props = {}): SchemaNode => ({
+  type: 'we-icon',
+  props: { name, size: '14px', color: 'currentColor', flexShrink: '0', ...props },
+});
+
+/**
+ * One row of the index: a number, a label, and the rule under it that is ink once read.
+ *
+ * A row heading a group (`folds`) is two presses side by side: its words go to the part, and the
+ * caret after them folds the rows under it away and back, saying which it is to a screen reader
+ * through `expanded`.
+ */
 function indexRow(options: {
   number?: unknown;
   words: unknown;
   current: string;
   read: string;
   onClick: SchemaProp;
-  after?: SchemaNode;
+  /** A caret after the words, pressed with them: where the row goes is a page of its own. */
+  after?: string;
+  /** The local flag that holds the rows under this one open. */
+  folds?: string;
 }): SchemaNode {
-  return {
+  const rule = $(`${options.read} ? '${INK_RULE}' : '${RULE}'`);
+  const press = (onClick: SchemaProp, props: Props, children: SchemaNode[]): SchemaNode => ({
     type: 'we-button',
+    props: { variant: 'bare', onClick, color: 'inherit', hoverProps: { opacity: '0.58' }, ...props },
+    children,
+  });
+  const row = (props: Props, children: SchemaNode[]): SchemaNode => ({
+    type: 'Row',
     props: {
-      variant: 'bare',
       width: '100%',
-      onClick: options.onClick,
-      color: 'inherit',
-      hoverProps: { opacity: '0.58' },
+      minHeight: '44px',
+      py: '8px',
+      gap: '12px',
+      ay: 'center',
+      ...props,
+      mdUpProps: { minHeight: '34px' },
     },
-    children: [
-      {
-        type: 'Row',
-        props: {
-          width: '100%',
-          minHeight: '44px',
-          py: '8px',
-          gap: '12px',
-          ay: 'center',
-          borderBottom: $(`${options.read} ? '${INK_RULE}' : '${RULE}'`),
-          mdUpProps: { minHeight: '34px' },
+    children,
+  });
+  if (options.folds) {
+    const open = `local.${options.folds}`;
+    return row({ py: '0', gap: '0', borderBottom: rule }, [
+      press(fromIndex(options.onClick), { flex: '1', minWidth: '0' }, [row({ gap: '12px' }, indexWords(options))]),
+      press(
+        { $toggleLocal: options.folds },
+        {
+          label: $(`${open} ? 'Fold the list away' : 'Open the list'`),
+          expanded: $(open),
+          alignSelf: 'stretch',
+          px: '10px',
         },
-        children: [
-          ...(options.number !== undefined
-            ? [label([options.number], { width: '26px', fontWeight: $(`${options.current} ? '700' : '400'`) })]
-            : []),
-          label([options.words], {
-            flex: '1',
-            minWidth: '0',
-            textAlign: 'start',
-            fontWeight: $(`${options.current} ? '700' : '400'`),
-          }),
-          ...(options.after ? [options.after] : []),
-        ],
-      },
-    ],
-  };
+        [caret($(`${open} ? 'caret-down' : 'caret-right'`))],
+      ),
+    ]);
+  }
+  return press(fromIndex(options.onClick), { width: '100%' }, [
+    row({ borderBottom: rule }, [
+      ...indexWords(options),
+      ...(options.after ? [caret(options.after, { mr: '10px' })] : []),
+    ]),
+  ]);
 }
 
-const caret = (name: string): SchemaNode => ({
-  type: 'we-icon',
-  props: { name, size: '14px', color: 'currentColor', mr: '10px', flexShrink: '0' },
+/** The rows under a heading, folding away and back as the heading's caret is pressed. */
+const folding = (open: string, children: SchemaNode[]): SchemaNode => ({
+  type: '$animate',
+  props: {
+    condition: $(`local.${open}`),
+    enterTransition: { type: 'reveal', duration: 220 },
+    exitTransition: { type: 'reveal', duration: 180 },
+  },
+  children: [{ type: 'Column', props: { width: '100%' }, children }],
 });
 
-/** The home page's index: the introduction, each principle, signing, and the About page. */
+/** The home page's index: the introduction and its principles, signing, and the About page. */
 const homeIndex: SchemaNode[] = [
   indexRow({
     words: 'Introduction',
     current: `${AT} == 0`,
     read: `${AT} > 0`,
     onClick: scrollTo('introduction'),
-    after: caret('caret-down'),
+    folds: 'chaptersOpen',
   }),
-  {
-    type: '$each',
-    props: { items: $('local.principles'), as: 'principle' },
-    children: [
-      indexRow({
-        number: $('index < 9 ? `0${index + 1}` : `${index + 1}`'),
-        words: $('principle.title'),
-        current: `${AT} == index + 1`,
-        read: `${AT} > index + 1`,
-        onClick: scrollTo($('principle.id')),
-      }),
-    ],
-  },
+  folding('chaptersOpen', [
+    {
+      type: '$each',
+      props: { items: $('local.principles'), as: 'principle' },
+      children: [
+        indexRow({
+          number: $('index < 9 ? `0${index + 1}` : `${index + 1}`'),
+          words: $('principle.title'),
+          current: `${AT} == index + 1`,
+          read: `${AT} > index + 1`,
+          onClick: scrollTo($('principle.id')),
+        }),
+      ],
+    },
+  ]),
   indexRow({
     words: 'Sign the declaration',
     current: `${AT} >= ${DECLARATION_AT}`,
     read: 'false',
-    onClick: scrollTo('declaration'),
+    onClick: scrollTo(SIGN_ID),
   }),
-  indexRow({ words: 'About', current: 'false', read: 'false', onClick: go('~/stories'), after: caret('caret-right') }),
+  indexRow({ words: 'About', current: 'false', read: 'false', onClick: go('~/stories'), after: 'caret-right' }),
 ];
 
 /** The About page's index: back to the declaration, and each story. */
@@ -232,29 +283,36 @@ const aboutIndex: SchemaNode[] = [
     current: 'false',
     read: 'false',
     onClick: go('~/declaration'),
-    after: caret('caret-right'),
+    after: 'caret-right',
   }),
-  indexRow({ words: 'Sign the declaration', current: 'false', read: 'false', onClick: go('~/declaration') }),
+  indexRow({
+    words: 'Sign the declaration',
+    current: 'false',
+    read: 'false',
+    onClick: [go('~/declaration'), scrollTo(SIGN_ID)],
+  }),
   indexRow({
     words: 'About',
     current: "local.story == ''",
     read: 'false',
     onClick: { $setLocal: 'story', value: '' },
-    after: caret('caret-down'),
+    folds: 'storiesOpen',
   }),
-  {
-    type: '$each',
-    props: { items: $('local.stories'), as: 'story' },
-    children: [
-      indexRow({
-        number: $('`0${index + 1}`'),
-        words: $('story.title'),
-        current: 'local.story == story.id',
-        read: 'false',
-        onClick: { $setLocal: 'story', value: $('story.id') },
-      }),
-    ],
-  },
+  folding('storiesOpen', [
+    {
+      type: '$each',
+      props: { items: $('local.stories'), as: 'story' },
+      children: [
+        indexRow({
+          number: $('`0${index + 1}`'),
+          words: $('story.title'),
+          current: 'local.story == story.id',
+          read: 'false',
+          onClick: { $setLocal: 'story', value: $('story.id') },
+        }),
+      ],
+    },
+  ]),
 ];
 
 /**
@@ -294,7 +352,7 @@ export function rail(page: 'home' | 'about'): SchemaNode {
               variant: 'bare',
               color: 'inherit',
               label: 'Shared Ground, to the top',
-              onClick: page === 'home' ? scrollTo('introduction') : go('~/declaration'),
+              onClick: fromIndex(page === 'home' ? scrollTo('introduction') : go('~/declaration')),
               mdUpProps: { mt: '19px' },
             },
             children: [
@@ -320,6 +378,7 @@ export function rail(page: 'home' | 'about'): SchemaNode {
                   color: 'inherit',
                   display: 'flex',
                   mdUpProps: { display: 'none' },
+                  expanded: $('local.indexOpen'),
                   onClick: { $toggleLocal: 'indexOpen' },
                 },
                 children: [
@@ -332,7 +391,8 @@ export function rail(page: 'home' | 'about'): SchemaNode {
                   }),
                 ],
               },
-              labelLink('Learn more', '', page === 'home' ? go('~/stories') : go('~/declaration')),
+              // On the About page it is the page you are on, so it is not offered there.
+              ...(page === 'home' ? [labelLink('Learn more', '', go('~/stories'))] : []),
             ],
           },
         ],
@@ -377,7 +437,7 @@ export const signButton: SchemaNode = {
         ax: 'between',
         gap: '28px',
         pointerEvents: $(`${AT} < ${REFERENCES_AT} ? 'auto' : 'none'`),
-        onClick: scrollTo('declaration'),
+        onClick: scrollTo(SIGN_ID),
         hoverProps: { shadow: '0 8px 28px rgb(21 58 25 / 0.12)' },
         transition: 'box-shadow 200 ease',
       },

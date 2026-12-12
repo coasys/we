@@ -12,7 +12,7 @@
  */
 import type { LocalStateField, SchemaNode, SchemaProp } from '@we/schema-shared';
 
-import { BODY, label, MEASURE, prose, RULE, SERIES, text } from './ui.ts';
+import { BODY, label, MEASURE, prose, RULE, SERIES, SIGN_ID, text } from './ui.ts';
 
 type Props = Record<string, unknown>;
 const $ = (source: string) => ({ $: source });
@@ -34,6 +34,9 @@ export const SIGN_LOCALS: Record<string, LocalStateField> = {
   consent: { type: 'boolean', initial: false },
   error: { type: 'string', initial: '' },
 };
+
+/** The name a signature is listed under: the group's, when it was signed for one. */
+const listedName = (of: string) => `${of}.signingAs == 'group' && ${of}.group != '' ? ${of}.group : ${of}.name`;
 
 /** Whose signature is on screen: mine, once I have signed. */
 const MINE_ALL = 'local.signatures.filter(s, s.author in identity.ownDids)';
@@ -443,6 +446,7 @@ const signedRows: SchemaNode = {
           children: [
             ['Your name', 'mine.name'],
             ['Visibility', "mine.listed ? 'On the list' : 'Private signature'"],
+            ['Signing as', "mine.signingAs == 'group' && mine.group != '' ? mine.group : 'Myself'"],
             ['Location', "mine.location != '' ? mine.location : 'Not given'"],
             ['What you do', `count(mine.interests) > 0 ? join(mine.interests.map(t, t.name), ', ') : 'Not given'`],
           ].map(([row, answer]) => ({
@@ -474,7 +478,7 @@ const signedRows: SchemaNode = {
 /** The form, in the declaration's right-hand column. */
 export const signFlow: SchemaNode = {
   type: 'Column',
-  props: { id: 'sign', width: 'min(100%, 36rem)', alignSelf: 'end', color: 'inherit', mt: '54px' },
+  props: { id: SIGN_ID, width: 'min(100%, 36rem)', alignSelf: 'end', color: 'inherit', mt: '54px' },
   $localState: SIGN_LOCALS,
   children: [
     {
@@ -557,7 +561,7 @@ export const signatories: SchemaNode = {
               type: 'Row',
               props: { ax: 'between', ay: 'baseline', gap: '12px', wrap: true },
               children: [
-                text([$('signatory.name')], { tag: 'span', fontSize: BODY, color: 'inherit' }),
+                text([$(listedName('signatory'))], { tag: 'span', fontSize: BODY, color: 'inherit' }),
                 label([$("signatory.location != '' ? signatory.location : ''")]),
               ],
             },

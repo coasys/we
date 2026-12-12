@@ -34,6 +34,10 @@ const card: SchemaNode = {
     flex: '1',
     color: 'inherit',
     onClick: { $setLocal: 'story', value: $('story.id') },
+    // The whole card is the press, so the whole card answers the pointer; the ring inverts as well
+    // when the pointer is on it.
+    hoverProps: { bg: 'color-mix(in oklab, currentColor 4%, transparent)' },
+    transition: 'background-color 300',
   },
   children: [
     {
@@ -142,6 +146,8 @@ export const aboutView: TemplateSchema & { id: string } = {
     at: { type: 'number', initial: 0 },
     indexOpen: { type: 'boolean', initial: false },
     story: { type: 'string', initial: '', syncParam: 'story' },
+    // The stories under About in the index, open until the reader folds them away.
+    storiesOpen: { type: 'boolean', initial: true },
     principles: { type: 'array', initial: [] },
   },
   children: [

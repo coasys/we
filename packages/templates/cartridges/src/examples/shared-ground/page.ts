@@ -37,6 +37,7 @@ import {
   RULE,
   scrollTo,
   SERIES,
+  SIGN_ID,
   signButton,
   SMALL,
   text,
@@ -91,7 +92,7 @@ const introduction: SchemaNode = {
     column(
       [
         prose(`${INTRO}.textContent`),
-        labelLink('Sign the declaration', 'arrow-up-right', scrollTo('declaration'), {
+        labelLink('Sign the declaration', 'arrow-up-right', scrollTo(SIGN_ID), {
           mt: '12px',
           alignSelf: 'start',
         }),
@@ -322,6 +323,8 @@ export const declarationView: TemplateSchema & { id: string } = {
     // Where the reader is: see AT in ui.ts.
     at: { type: 'number', initial: 0 },
     indexOpen: { type: 'boolean', initial: false },
+    // The principles under the introduction in the index, open until the reader folds them away.
+    chaptersOpen: { type: 'boolean', initial: true },
   },
   children: [
     rail('home'),

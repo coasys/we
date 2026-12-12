@@ -462,6 +462,42 @@
                                 "fontSize": "11px",
                                 "color": "inherit"
                               },
+                              "children": ["Signing as"]
+                            },
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "tag": "span",
+                                "flex": "1.5",
+                                "minWidth": "0",
+                                "fontSize": "clamp(17px, 1.33cqi, 23px)",
+                                "color": "inherit"
+                              },
+                              "children": [
+                                { "$": "mine.signingAs == 'group' && mine.group != '' ? mine.group : 'Myself'" }
+                              ]
+                            }
+                          ]
+                        },
+                        {
+                          "type": "Row",
+                          "props": {
+                            "minHeight": "48px",
+                            "py": "12px",
+                            "gap": "clamp(10px, 2cqi, 22px)",
+                            "ay": "baseline",
+                            "borderBottom": "1px solid color-mix(in oklab, currentColor 34%, transparent)"
+                          },
+                          "children": [
+                            {
+                              "type": "we-text",
+                              "props": {
+                                "tag": "span",
+                                "flex": "1",
+                                "fontFamily": "var(--we-font-mono)",
+                                "fontSize": "11px",
+                                "color": "inherit"
+                              },
                               "children": ["Location"]
                             },
                             {
@@ -2158,7 +2194,11 @@
                     {
                       "type": "we-text",
                       "props": { "tag": "span", "fontSize": "clamp(17px, 1.33cqi, 23px)", "color": "inherit" },
-                      "children": [{ "$": "signatory.name" }]
+                      "children": [
+                        {
+                          "$": "signatory.signingAs == 'group' && signatory.group != '' ? signatory.group : signatory.name"
+                        }
+                      ]
                     },
                     {
                       "type": "we-text",
@@ -2371,7 +2411,8 @@
         },
         "$localState": {
           "at": { "type": "number", "initial": 0 },
-          "indexOpen": { "type": "boolean", "initial": false }
+          "indexOpen": { "type": "boolean", "initial": false },
+          "chaptersOpen": { "type": "boolean", "initial": true }
         },
         "children": [
           {
@@ -2412,7 +2453,10 @@
                       "variant": "bare",
                       "color": "inherit",
                       "label": "Shared Ground, to the top",
-                      "onClick": { "$invoke": "viewState.scrollToId", "args": ["introduction"] },
+                      "onClick": [
+                        { "$setLocal": "indexOpen", "value": false },
+                        { "$invoke": "viewState.scrollToId", "args": ["introduction"] }
+                      ],
                       "mdUpProps": { "mt": "19px" }
                     },
                     "children": [
@@ -2447,6 +2491,7 @@
                           "color": "inherit",
                           "display": "flex",
                           "mdUpProps": { "display": "none" },
+                          "expanded": { "$": "local.indexOpen" },
                           "onClick": { "$toggleLocal": "indexOpen" }
                         },
                         "children": [
@@ -2526,68 +2571,31 @@
                 },
                 "children": [
                   {
-                    "type": "we-button",
+                    "type": "Row",
                     "props": {
-                      "variant": "bare",
                       "width": "100%",
-                      "onClick": { "$invoke": "viewState.scrollToId", "args": ["introduction"] },
-                      "color": "inherit",
-                      "hoverProps": { "opacity": "0.58" }
+                      "minHeight": "44px",
+                      "py": "0",
+                      "gap": "0",
+                      "ay": "center",
+                      "borderBottom": {
+                        "$": "local.at > 0 ? '1px solid currentColor' : '1px solid color-mix(in oklab, currentColor 15%, transparent)'"
+                      },
+                      "mdUpProps": { "minHeight": "34px" }
                     },
-                    "children": [
-                      {
-                        "type": "Row",
-                        "props": {
-                          "width": "100%",
-                          "minHeight": "44px",
-                          "py": "8px",
-                          "gap": "12px",
-                          "ay": "center",
-                          "borderBottom": {
-                            "$": "local.at > 0 ? '1px solid currentColor' : '1px solid color-mix(in oklab, currentColor 15%, transparent)'"
-                          },
-                          "mdUpProps": { "minHeight": "34px" }
-                        },
-                        "children": [
-                          {
-                            "type": "we-text",
-                            "props": {
-                              "variant": "overline",
-                              "tag": "span",
-                              "whiteSpace": "nowrap",
-                              "flex": "1",
-                              "minWidth": "0",
-                              "textAlign": "start",
-                              "fontWeight": { "$": "local.at == 0 ? '700' : '400'" }
-                            },
-                            "children": ["Introduction"]
-                          },
-                          {
-                            "type": "we-icon",
-                            "props": {
-                              "name": "caret-down",
-                              "size": "14px",
-                              "color": "currentColor",
-                              "mr": "10px",
-                              "flexShrink": "0"
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "type": "$each",
-                    "props": { "items": { "$": "local.principles" }, "as": "principle" },
                     "children": [
                       {
                         "type": "we-button",
                         "props": {
                           "variant": "bare",
-                          "width": "100%",
-                          "onClick": { "$invoke": "viewState.scrollToId", "args": [{ "$": "principle.id" }] },
+                          "onClick": [
+                            { "$setLocal": "indexOpen", "value": false },
+                            { "$invoke": "viewState.scrollToId", "args": ["introduction"] }
+                          ],
                           "color": "inherit",
-                          "hoverProps": { "opacity": "0.58" }
+                          "hoverProps": { "opacity": "0.58" },
+                          "flex": "1",
+                          "minWidth": "0"
                         },
                         "children": [
                           {
@@ -2598,9 +2606,6 @@
                               "py": "8px",
                               "gap": "12px",
                               "ay": "center",
-                              "borderBottom": {
-                                "$": "local.at > index + 1 ? '1px solid currentColor' : '1px solid color-mix(in oklab, currentColor 15%, transparent)'"
-                              },
                               "mdUpProps": { "minHeight": "34px" }
                             },
                             "children": [
@@ -2610,23 +2615,113 @@
                                   "variant": "overline",
                                   "tag": "span",
                                   "whiteSpace": "nowrap",
-                                  "width": "26px",
-                                  "fontWeight": { "$": "local.at == index + 1 ? '700' : '400'" }
-                                },
-                                "children": [{ "$": "index < 9 ? `0${index + 1}` : `${index + 1}`" }]
-                              },
-                              {
-                                "type": "we-text",
-                                "props": {
-                                  "variant": "overline",
-                                  "tag": "span",
-                                  "whiteSpace": "nowrap",
                                   "flex": "1",
                                   "minWidth": "0",
                                   "textAlign": "start",
-                                  "fontWeight": { "$": "local.at == index + 1 ? '700' : '400'" }
+                                  "fontWeight": { "$": "local.at == 0 ? '700' : '400'" }
                                 },
-                                "children": [{ "$": "principle.title" }]
+                                "children": ["Introduction"]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "we-button",
+                        "props": {
+                          "variant": "bare",
+                          "onClick": { "$toggleLocal": "chaptersOpen" },
+                          "color": "inherit",
+                          "hoverProps": { "opacity": "0.58" },
+                          "label": { "$": "local.chaptersOpen ? 'Fold the list away' : 'Open the list'" },
+                          "expanded": { "$": "local.chaptersOpen" },
+                          "alignSelf": "stretch",
+                          "px": "10px"
+                        },
+                        "children": [
+                          {
+                            "type": "we-icon",
+                            "props": {
+                              "name": { "$": "local.chaptersOpen ? 'caret-down' : 'caret-right'" },
+                              "size": "14px",
+                              "color": "currentColor",
+                              "flexShrink": "0"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "$animate",
+                    "props": {
+                      "condition": { "$": "local.chaptersOpen" },
+                      "enterTransition": { "type": "reveal", "duration": 220 },
+                      "exitTransition": { "type": "reveal", "duration": 180 }
+                    },
+                    "children": [
+                      {
+                        "type": "Column",
+                        "props": { "width": "100%" },
+                        "children": [
+                          {
+                            "type": "$each",
+                            "props": { "items": { "$": "local.principles" }, "as": "principle" },
+                            "children": [
+                              {
+                                "type": "we-button",
+                                "props": {
+                                  "variant": "bare",
+                                  "onClick": [
+                                    { "$setLocal": "indexOpen", "value": false },
+                                    { "$invoke": "viewState.scrollToId", "args": [{ "$": "principle.id" }] }
+                                  ],
+                                  "color": "inherit",
+                                  "hoverProps": { "opacity": "0.58" },
+                                  "width": "100%"
+                                },
+                                "children": [
+                                  {
+                                    "type": "Row",
+                                    "props": {
+                                      "width": "100%",
+                                      "minHeight": "44px",
+                                      "py": "8px",
+                                      "gap": "12px",
+                                      "ay": "center",
+                                      "borderBottom": {
+                                        "$": "local.at > index + 1 ? '1px solid currentColor' : '1px solid color-mix(in oklab, currentColor 15%, transparent)'"
+                                      },
+                                      "mdUpProps": { "minHeight": "34px" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "we-text",
+                                        "props": {
+                                          "variant": "overline",
+                                          "tag": "span",
+                                          "whiteSpace": "nowrap",
+                                          "width": "26px",
+                                          "fontWeight": { "$": "local.at == index + 1 ? '700' : '400'" }
+                                        },
+                                        "children": [{ "$": "index < 9 ? `0${index + 1}` : `${index + 1}`" }]
+                                      },
+                                      {
+                                        "type": "we-text",
+                                        "props": {
+                                          "variant": "overline",
+                                          "tag": "span",
+                                          "whiteSpace": "nowrap",
+                                          "flex": "1",
+                                          "minWidth": "0",
+                                          "textAlign": "start",
+                                          "fontWeight": { "$": "local.at == index + 1 ? '700' : '400'" }
+                                        },
+                                        "children": [{ "$": "principle.title" }]
+                                      }
+                                    ]
+                                  }
+                                ]
                               }
                             ]
                           }
@@ -2638,10 +2733,13 @@
                     "type": "we-button",
                     "props": {
                       "variant": "bare",
-                      "width": "100%",
-                      "onClick": { "$invoke": "viewState.scrollToId", "args": ["declaration"] },
+                      "onClick": [
+                        { "$setLocal": "indexOpen", "value": false },
+                        { "$invoke": "viewState.scrollToId", "args": ["sign"] }
+                      ],
                       "color": "inherit",
-                      "hoverProps": { "opacity": "0.58" }
+                      "hoverProps": { "opacity": "0.58" },
+                      "width": "100%"
                     },
                     "children": [
                       {
@@ -2679,10 +2777,13 @@
                     "type": "we-button",
                     "props": {
                       "variant": "bare",
-                      "width": "100%",
-                      "onClick": { "$invoke": "navigation.navigate", "args": ["~/stories"] },
+                      "onClick": [
+                        { "$setLocal": "indexOpen", "value": false },
+                        { "$invoke": "navigation.navigate", "args": ["~/stories"] }
+                      ],
                       "color": "inherit",
-                      "hoverProps": { "opacity": "0.58" }
+                      "hoverProps": { "opacity": "0.58" },
+                      "width": "100%"
                     },
                     "children": [
                       {
@@ -2718,8 +2819,8 @@
                               "name": "caret-right",
                               "size": "14px",
                               "color": "currentColor",
-                              "mr": "10px",
-                              "flexShrink": "0"
+                              "flexShrink": "0",
+                              "mr": "10px"
                             }
                           }
                         ]
@@ -2849,7 +2950,7 @@
                         "type": "we-button",
                         "props": {
                           "variant": "bare",
-                          "onClick": { "$invoke": "viewState.scrollToId", "args": ["declaration"] },
+                          "onClick": { "$invoke": "viewState.scrollToId", "args": ["sign"] },
                           "color": "inherit",
                           "hoverProps": { "opacity": "0.58" },
                           "mt": "12px",
@@ -3283,6 +3384,44 @@
                                                 },
                                                 "children": [
                                                   { "$": "mine.listed ? 'On the list' : 'Private signature'" }
+                                                ]
+                                              }
+                                            ]
+                                          },
+                                          {
+                                            "type": "Row",
+                                            "props": {
+                                              "minHeight": "48px",
+                                              "py": "12px",
+                                              "gap": "clamp(10px, 2cqi, 22px)",
+                                              "ay": "baseline",
+                                              "borderBottom": "1px solid color-mix(in oklab, currentColor 34%, transparent)"
+                                            },
+                                            "children": [
+                                              {
+                                                "type": "we-text",
+                                                "props": {
+                                                  "tag": "span",
+                                                  "flex": "1",
+                                                  "fontFamily": "var(--we-font-mono)",
+                                                  "fontSize": "11px",
+                                                  "color": "inherit"
+                                                },
+                                                "children": ["Signing as"]
+                                              },
+                                              {
+                                                "type": "we-text",
+                                                "props": {
+                                                  "tag": "span",
+                                                  "flex": "1.5",
+                                                  "minWidth": "0",
+                                                  "fontSize": "clamp(17px, 1.33cqi, 23px)",
+                                                  "color": "inherit"
+                                                },
+                                                "children": [
+                                                  {
+                                                    "$": "mine.signingAs == 'group' && mine.group != '' ? mine.group : 'Myself'"
+                                                  }
                                                 ]
                                               }
                                             ]
@@ -5060,7 +5199,11 @@
                                           "fontSize": "clamp(17px, 1.33cqi, 23px)",
                                           "color": "inherit"
                                         },
-                                        "children": [{ "$": "signatory.name" }]
+                                        "children": [
+                                          {
+                                            "$": "signatory.signingAs == 'group' && signatory.group != '' ? signatory.group : signatory.name"
+                                          }
+                                        ]
                                       },
                                       {
                                         "type": "we-text",
@@ -5158,7 +5301,7 @@
                   "ax": "between",
                   "gap": "28px",
                   "pointerEvents": { "$": "local.at < count(local.principles) + 1 ? 'auto' : 'none'" },
-                  "onClick": { "$invoke": "viewState.scrollToId", "args": ["declaration"] },
+                  "onClick": { "$invoke": "viewState.scrollToId", "args": ["sign"] },
                   "hoverProps": { "shadow": "0 8px 28px rgb(21 58 25 / 0.12)" },
                   "transition": "box-shadow 200 ease"
                 },
@@ -5195,6 +5338,7 @@
           "at": { "type": "number", "initial": 0 },
           "indexOpen": { "type": "boolean", "initial": false },
           "story": { "type": "string", "initial": "", "syncParam": "story" },
+          "storiesOpen": { "type": "boolean", "initial": true },
           "principles": { "type": "array", "initial": [] }
         },
         "children": [
@@ -5236,7 +5380,10 @@
                       "variant": "bare",
                       "color": "inherit",
                       "label": "Shared Ground, to the top",
-                      "onClick": { "$invoke": "navigation.navigate", "args": ["~/declaration"] },
+                      "onClick": [
+                        { "$setLocal": "indexOpen", "value": false },
+                        { "$invoke": "navigation.navigate", "args": ["~/declaration"] }
+                      ],
                       "mdUpProps": { "mt": "19px" }
                     },
                     "children": [
@@ -5271,6 +5418,7 @@
                           "color": "inherit",
                           "display": "flex",
                           "mdUpProps": { "display": "none" },
+                          "expanded": { "$": "local.indexOpen" },
                           "onClick": { "$toggleLocal": "indexOpen" }
                         },
                         "children": [
@@ -5284,28 +5432,6 @@
                               "color": "inherit"
                             },
                             "children": [{ "$": "local.indexOpen ? 'Index −' : 'Index +'" }]
-                          }
-                        ]
-                      },
-                      {
-                        "type": "we-button",
-                        "props": {
-                          "variant": "bare",
-                          "onClick": { "$invoke": "navigation.navigate", "args": ["~/declaration"] },
-                          "color": "inherit",
-                          "hoverProps": { "opacity": "0.58" }
-                        },
-                        "children": [
-                          {
-                            "type": "Row",
-                            "props": { "gap": "6px", "ay": "center", "py": "6px" },
-                            "children": [
-                              {
-                                "type": "we-text",
-                                "props": { "variant": "overline", "tag": "span", "whiteSpace": "nowrap" },
-                                "children": ["Learn more"]
-                              }
-                            ]
                           }
                         ]
                       }
@@ -5353,10 +5479,13 @@
                     "type": "we-button",
                     "props": {
                       "variant": "bare",
-                      "width": "100%",
-                      "onClick": { "$invoke": "navigation.navigate", "args": ["~/declaration"] },
+                      "onClick": [
+                        { "$setLocal": "indexOpen", "value": false },
+                        { "$invoke": "navigation.navigate", "args": ["~/declaration"] }
+                      ],
                       "color": "inherit",
-                      "hoverProps": { "opacity": "0.58" }
+                      "hoverProps": { "opacity": "0.58" },
+                      "width": "100%"
                     },
                     "children": [
                       {
@@ -5392,8 +5521,8 @@
                               "name": "caret-right",
                               "size": "14px",
                               "color": "currentColor",
-                              "mr": "10px",
-                              "flexShrink": "0"
+                              "flexShrink": "0",
+                              "mr": "10px"
                             }
                           }
                         ]
@@ -5404,10 +5533,14 @@
                     "type": "we-button",
                     "props": {
                       "variant": "bare",
-                      "width": "100%",
-                      "onClick": { "$invoke": "navigation.navigate", "args": ["~/declaration"] },
+                      "onClick": [
+                        { "$setLocal": "indexOpen", "value": false },
+                        { "$invoke": "navigation.navigate", "args": ["~/declaration"] },
+                        { "$invoke": "viewState.scrollToId", "args": ["sign"] }
+                      ],
                       "color": "inherit",
-                      "hoverProps": { "opacity": "0.58" }
+                      "hoverProps": { "opacity": "0.58" },
+                      "width": "100%"
                     },
                     "children": [
                       {
@@ -5442,68 +5575,31 @@
                     ]
                   },
                   {
-                    "type": "we-button",
+                    "type": "Row",
                     "props": {
-                      "variant": "bare",
                       "width": "100%",
-                      "onClick": { "$setLocal": "story", "value": "" },
-                      "color": "inherit",
-                      "hoverProps": { "opacity": "0.58" }
+                      "minHeight": "44px",
+                      "py": "0",
+                      "gap": "0",
+                      "ay": "center",
+                      "borderBottom": {
+                        "$": "false ? '1px solid currentColor' : '1px solid color-mix(in oklab, currentColor 15%, transparent)'"
+                      },
+                      "mdUpProps": { "minHeight": "34px" }
                     },
-                    "children": [
-                      {
-                        "type": "Row",
-                        "props": {
-                          "width": "100%",
-                          "minHeight": "44px",
-                          "py": "8px",
-                          "gap": "12px",
-                          "ay": "center",
-                          "borderBottom": {
-                            "$": "false ? '1px solid currentColor' : '1px solid color-mix(in oklab, currentColor 15%, transparent)'"
-                          },
-                          "mdUpProps": { "minHeight": "34px" }
-                        },
-                        "children": [
-                          {
-                            "type": "we-text",
-                            "props": {
-                              "variant": "overline",
-                              "tag": "span",
-                              "whiteSpace": "nowrap",
-                              "flex": "1",
-                              "minWidth": "0",
-                              "textAlign": "start",
-                              "fontWeight": { "$": "local.story == '' ? '700' : '400'" }
-                            },
-                            "children": ["About"]
-                          },
-                          {
-                            "type": "we-icon",
-                            "props": {
-                              "name": "caret-down",
-                              "size": "14px",
-                              "color": "currentColor",
-                              "mr": "10px",
-                              "flexShrink": "0"
-                            }
-                          }
-                        ]
-                      }
-                    ]
-                  },
-                  {
-                    "type": "$each",
-                    "props": { "items": { "$": "local.stories" }, "as": "story" },
                     "children": [
                       {
                         "type": "we-button",
                         "props": {
                           "variant": "bare",
-                          "width": "100%",
-                          "onClick": { "$setLocal": "story", "value": { "$": "story.id" } },
+                          "onClick": [
+                            { "$setLocal": "indexOpen", "value": false },
+                            { "$setLocal": "story", "value": "" }
+                          ],
                           "color": "inherit",
-                          "hoverProps": { "opacity": "0.58" }
+                          "hoverProps": { "opacity": "0.58" },
+                          "flex": "1",
+                          "minWidth": "0"
                         },
                         "children": [
                           {
@@ -5514,9 +5610,6 @@
                               "py": "8px",
                               "gap": "12px",
                               "ay": "center",
-                              "borderBottom": {
-                                "$": "false ? '1px solid currentColor' : '1px solid color-mix(in oklab, currentColor 15%, transparent)'"
-                              },
                               "mdUpProps": { "minHeight": "34px" }
                             },
                             "children": [
@@ -5526,23 +5619,113 @@
                                   "variant": "overline",
                                   "tag": "span",
                                   "whiteSpace": "nowrap",
-                                  "width": "26px",
-                                  "fontWeight": { "$": "local.story == story.id ? '700' : '400'" }
-                                },
-                                "children": [{ "$": "`0${index + 1}`" }]
-                              },
-                              {
-                                "type": "we-text",
-                                "props": {
-                                  "variant": "overline",
-                                  "tag": "span",
-                                  "whiteSpace": "nowrap",
                                   "flex": "1",
                                   "minWidth": "0",
                                   "textAlign": "start",
-                                  "fontWeight": { "$": "local.story == story.id ? '700' : '400'" }
+                                  "fontWeight": { "$": "local.story == '' ? '700' : '400'" }
                                 },
-                                "children": [{ "$": "story.title" }]
+                                "children": ["About"]
+                              }
+                            ]
+                          }
+                        ]
+                      },
+                      {
+                        "type": "we-button",
+                        "props": {
+                          "variant": "bare",
+                          "onClick": { "$toggleLocal": "storiesOpen" },
+                          "color": "inherit",
+                          "hoverProps": { "opacity": "0.58" },
+                          "label": { "$": "local.storiesOpen ? 'Fold the list away' : 'Open the list'" },
+                          "expanded": { "$": "local.storiesOpen" },
+                          "alignSelf": "stretch",
+                          "px": "10px"
+                        },
+                        "children": [
+                          {
+                            "type": "we-icon",
+                            "props": {
+                              "name": { "$": "local.storiesOpen ? 'caret-down' : 'caret-right'" },
+                              "size": "14px",
+                              "color": "currentColor",
+                              "flexShrink": "0"
+                            }
+                          }
+                        ]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "$animate",
+                    "props": {
+                      "condition": { "$": "local.storiesOpen" },
+                      "enterTransition": { "type": "reveal", "duration": 220 },
+                      "exitTransition": { "type": "reveal", "duration": 180 }
+                    },
+                    "children": [
+                      {
+                        "type": "Column",
+                        "props": { "width": "100%" },
+                        "children": [
+                          {
+                            "type": "$each",
+                            "props": { "items": { "$": "local.stories" }, "as": "story" },
+                            "children": [
+                              {
+                                "type": "we-button",
+                                "props": {
+                                  "variant": "bare",
+                                  "onClick": [
+                                    { "$setLocal": "indexOpen", "value": false },
+                                    { "$setLocal": "story", "value": { "$": "story.id" } }
+                                  ],
+                                  "color": "inherit",
+                                  "hoverProps": { "opacity": "0.58" },
+                                  "width": "100%"
+                                },
+                                "children": [
+                                  {
+                                    "type": "Row",
+                                    "props": {
+                                      "width": "100%",
+                                      "minHeight": "44px",
+                                      "py": "8px",
+                                      "gap": "12px",
+                                      "ay": "center",
+                                      "borderBottom": {
+                                        "$": "false ? '1px solid currentColor' : '1px solid color-mix(in oklab, currentColor 15%, transparent)'"
+                                      },
+                                      "mdUpProps": { "minHeight": "34px" }
+                                    },
+                                    "children": [
+                                      {
+                                        "type": "we-text",
+                                        "props": {
+                                          "variant": "overline",
+                                          "tag": "span",
+                                          "whiteSpace": "nowrap",
+                                          "width": "26px",
+                                          "fontWeight": { "$": "local.story == story.id ? '700' : '400'" }
+                                        },
+                                        "children": [{ "$": "`0${index + 1}`" }]
+                                      },
+                                      {
+                                        "type": "we-text",
+                                        "props": {
+                                          "variant": "overline",
+                                          "tag": "span",
+                                          "whiteSpace": "nowrap",
+                                          "flex": "1",
+                                          "minWidth": "0",
+                                          "textAlign": "start",
+                                          "fontWeight": { "$": "local.story == story.id ? '700' : '400'" }
+                                        },
+                                        "children": [{ "$": "story.title" }]
+                                      }
+                                    ]
+                                  }
+                                ]
                               }
                             ]
                           }
@@ -5672,7 +5855,9 @@
                               "width": "100%",
                               "flex": "1",
                               "color": "inherit",
-                              "onClick": { "$setLocal": "story", "value": { "$": "story.id" } }
+                              "onClick": { "$setLocal": "story", "value": { "$": "story.id" } },
+                              "hoverProps": { "bg": "color-mix(in oklab, currentColor 4%, transparent)" },
+                              "transition": "background-color 300"
                             },
                             "children": [
                               {
