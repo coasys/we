@@ -156,34 +156,39 @@ extension, no session bus) closing the window quits the app, as Quit does, and t
 
 ## The identity: custody and the identity window
 
-The person's master key never rests in the executor or in a web view. This app runs the custody
-crate (`crates/custody`) as the `we-custody` sidecar: where keys rest, the flows, the sidecar's
-protocol, the identity store settings and how to test it are in `crates/custody/README.md`, shared
-with the Tauri app, which links the same crate.
+The person's master key never rests in the executor or in a web view. This app runs ad4m's custody
+crate (`ad4m-custody`) as the `ad4m-custody` sidecar: where keys rest, the flows, the sidecar's
+protocol, the identity store settings and how to test it are in `ad4m-custody/README.md` in the
+ad4m repository, shared with the Tauri app, which links the same crate.
 
 - **The sidecar** (`electron/custodySidecar.js`) starts once the executor answers, against its port,
   with the custody credential as the first line of its stdin — never on its command line or in its
   environment, and the admin credential does not reach it at all. It stops with the
   executor (an account switch, a settings restart, quitting), and exits on its own when this process
-  goes, because its stdin closes. In development it is the crate's release build
-  (`crates/custody/target/release/we-custody`); packaged, `resources/we-custody` beside the executor.
-  `pnpm electron:dev` and `pnpm electron:build` build it (`scripts/build-custody.mjs`, which needs
-  Rust; in development a failed build only turns identity off).
+  goes, because its stdin closes. In development it is `.custody/ad4m-custody`;
+  packaged, `resources/ad4m-custody` beside the executor. `pnpm electron:dev` and `pnpm electron:build`
+  build it (`scripts/build-custody.mjs`, which needs Rust; in development a failed build only turns
+  identity off). It is built from the ad4m commit WE pins (`cargo install --git … --rev <pin>
+ad4m-custody --locked`) and cached by commit in `~/.cache/we/ad4m-custody/<commit>/`, as the
+  executor is. `AD4M_CHECKOUT=<path to an ad4m checkout>` builds it in that checkout instead.
 - **The identity window** (`electron/identityWindow.js`, opened by `main.js`) is the only page that
   runs a flow. Its page is the shared window (`packages/identity-window`) built from `identity/` by
-  `vite.identity.config.ts` into `dist/identity/`, under the window's strict CSP. It is served on its
+  `vite.identity.config.ts` into `dist/identity/`, under the window's strict CSP. It wears the
+  deployment's app as the app's screens before a session do — that app's theme, name and mark, read
+  from the seed's bundles (`seedBase` in `scripts/seed-vite.mjs`) and worked into static CSS at build
+  time, so no theme code runs in it. It is served on its
   own scheme (`we-identity://window/`) in its own in-memory session, from the built bundle in
   development too, so it shares nothing with the app. It is sandboxed, has its own preload
   (`electron/identityPreload.js`) exposing only its four calls, may not navigate or open windows,
   and has no inspector in a packaged build.
 - **The main window** may open it on a step (`identity-open`, which resolves with how the step
-  ended), read public custody state (`identity-public-state`; what it may change is in `crates/custody/README.md`) and, around its
+  ended), read public custody state (`identity-public-state`; what it may change is in ad4m's `ad4m-custody/README.md`) and, around its
   own unlink of this computer, have custody delete the master key kept here
   (`identity-forget-unlinked`; custody deletes only once the identity's key log shows this computer's
   key ended). One identity window at a time: asking again focuses it and starts nothing; closing it
   mid-step cancels the step. `ipcSender.js` answers each channel for its own window only. No word,
   passphrase or key reaches the main window.
-- **The steps** it may open are the custody service's (`crates/custody/README.md`, "Devices and the
+- **The steps** it may open are the custody service's (ad4m's `ad4m-custody/README.md`, "Devices and the
   master key"): make the identity, add a server by link, scan or paste a new device's code, show
   this computer's code, take, ask for or send again the master key, answer another device's request,
   name a device, revoke one (and replace the master key with it), replace the master key with the 12
@@ -201,7 +206,7 @@ AD4M_IDENTITY_STORE_URL=<store url> AD4M_IDENTITY_STORE_KEYS=<store key> pnpm el
 
 The sidecar reads neither. Which store the executor uses, and whether it trusts it, the sidecar asks
 the executor (`identity.status`), as the Tauri app does; with no store, or a store URL without its
-key, it reports identity `blocked` and the first-run screen says why (`crates/custody/README.md`,
+key, it reports identity `blocked` and the first-run screen says why (ad4m's `ad4m-custody/README.md`,
 "The identity store").
 
 Linux and macOS only. On Windows the app starts without identity: the preload exposes none, so the

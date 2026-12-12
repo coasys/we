@@ -128,14 +128,52 @@ const avatar: SchemaNode = {
   },
 };
 
+/*
+  The identifier waits behind Advanced: a person is their name and picture on this page, and the
+  identifier is for whoever needs to paste it somewhere (a developer, a support question).
+*/
+const advancedIdentifier: SchemaNode = {
+  type: 'Column',
+  props: { gap: '300' },
+  $localState: { showAdvanced: { type: 'boolean', initial: false, persist: 'settings.profile.advanced' } },
+  children: [
+    {
+      type: 'Row',
+      props: { gap: '300', ay: 'center', ax: 'between' },
+      children: [
+        {
+          type: 'Column',
+          props: { gap: '100' },
+          children: [
+            { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Advanced'] },
+            {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: ['Show your identifier so you can copy it.'],
+            },
+          ],
+        },
+        {
+          type: 'we-switch',
+          props: {
+            checked: { $: 'local.showAdvanced' },
+            onChange: { $setLocal: 'showAdvanced', value: { $: 'event.detail' } },
+          },
+        },
+      ],
+    },
+    { type: '$if', props: { condition: { $: 'local.showAdvanced' }, then: identifier } },
+  ],
+};
+
 export const profilePage: SchemaNode = {
   type: 'Column',
   props: { gap: '400' },
   children: [
     heading('Profile', 'What other people see in spaces and on your messages.'),
     { type: 'Row', props: { gap: '400', ay: 'center' }, children: [avatar] },
-    identifier,
     profileEditor,
+    advancedIdentifier,
   ],
 };
 
@@ -344,7 +382,7 @@ const thisDeviceRow: SchemaNode = {
               type: 'Row',
               props: { gap: '300', ay: 'center' },
               children: [
-                { type: 'we-icon', props: { name: 'desktop', size: 'md' } },
+                { type: 'we-icon', props: { name: { $: 'deviceStore.serving.icon' }, size: 'md' } },
                 {
                   type: 'Column',
                   props: { gap: '0' },
@@ -352,12 +390,12 @@ const thisDeviceRow: SchemaNode = {
                     {
                       type: 'we-text',
                       props: { fontWeight: 'semibold' },
-                      children: [{ $: "sessionStore.host ? sessionStore.host.name : 'This computer'" }],
+                      children: [{ $: 'sessionStore.host ? sessionStore.host.name : deviceStore.serving.label' }],
                     },
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', color: 'text-muted' },
-                      children: ['In use'],
+                      children: [{ $: 'deviceStore.serving.subtitle' }],
                     },
                   ],
                 },
@@ -397,7 +435,7 @@ export const devicesPage: SchemaNode = {
       icon: 'qr-code',
       title: 'Link a device',
       description:
-        'Enter the code the new device shows, or send a link to a host. Then check that the code matches on both.',
+        'Enter the code the new device shows, or send a link to a host or a bot. Then check that the code matches on both.',
       preview: [actions('Link a device')],
       children: [{ type: 'Row', children: [addDeviceButton] }],
     }),
@@ -469,21 +507,3 @@ export function thisDevicePage(advanced: SchemaNode[]): SchemaNode {
     ],
   };
 }
-
-// ─── Bots ───────────────────────────────────────────────────────────────────────
-
-export const botsPage: SchemaNode = {
-  type: 'Column',
-  props: { gap: '400' },
-  children: [
-    heading('Bots', 'Bots act for you with keys of their own, inside what you grant them.'),
-    comingSoon({
-      available: can('bots'),
-      icon: 'robot',
-      title: 'Your bots',
-      description:
-        'Each bot signs as itself, never as you, in the spaces you let it into — with an AI budget you set, and a log of what it did.',
-      preview: [actions('Connect a bot')],
-    }),
-  ],
-};

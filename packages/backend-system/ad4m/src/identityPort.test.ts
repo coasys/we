@@ -103,8 +103,7 @@ describe('the AD4M identity port', () => {
           {
             keyId: 'd1',
             sign: 'z6MkOne',
-            bot: null,
-            expires: null,
+            bot: false,
             addedSeq: 0,
             unlinkedSeq: null,
             revokedSeq: null,
@@ -113,8 +112,7 @@ describe('the AD4M identity port', () => {
           {
             keyId: 'd2',
             sign: 'z6MkTwo',
-            bot: null,
-            expires: null,
+            bot: false,
             addedSeq: 1,
             unlinkedSeq: 2,
             revokedSeq: 3,
@@ -136,6 +134,22 @@ describe('the AD4M identity port', () => {
     ]);
     // Each device carries the DID its links are authored under, so the shell never builds one.
     expect(devices.map((d) => d.author)).toEqual(['did:key:z6MkOne', 'did:key:z6MkTwo']);
+  });
+
+  it('keeps the bot mark the key log gives a key', async () => {
+    const key = { addedSeq: 0, unlinkedSeq: null, revokedSeq: null, thisDevice: false };
+    const port = createAd4mIdentityPort(
+      client({
+        devices: [
+          { ...key, keyId: 'd1', sign: 'z6MkOne', bot: false },
+          { ...key, keyId: 'd2', sign: 'z6MkBot', bot: true },
+        ] satisfies DeviceView[],
+      }),
+    );
+    expect((await port.devices!()).map((d) => [d.keyId, d.bot])).toEqual([
+      ['d1', false],
+      ['d2', true],
+    ]);
   });
 
   it('turns the key log and devices on against an executor that answers', async () => {
@@ -245,6 +259,10 @@ describe('the AD4M identity port with a custody service', () => {
     const port = createAd4mIdentityPort(client({ status: {} }), host);
     // The custody service takes the 12 words back too: replacing the master key, restoring.
     expect(await port.capabilities()).toMatchObject({ masterKey: true, recoveryWords: true, linkDevice: true });
+    // A host that takes no words (the phone) keeps the master key and links devices, and offers
+    // neither replacing the master key nor restoring.
+    const phone = createAd4mIdentityPort(client({ status: {} }), { ...custody({}), takesWords: false });
+    expect(await phone.capabilities()).toMatchObject({ masterKey: true, recoveryWords: false, linkDevice: true });
     expect(await port.change!({ kind: 'replace-master' })).toBe('done');
     expect(host.open).toHaveBeenCalledWith({ kind: 'replace-master' });
     expect(await port.change!({ kind: 'revoke', keyId: 'd2' })).toBe('done');
@@ -259,12 +277,48 @@ describe('the AD4M identity port with a custody service', () => {
       endedHolders: [],
       requests: [],
       masterWaiting: false,
+      // The desktop's custody service runs beside the executor, so it names no device of its own.
+      thisDevice: null,
       anotherCopy: false,
       encMismatch: false,
       pending: null,
       unsent: false,
       masterLeft: false,
     });
+  });
+
+  it('names an identity made here whose publish has not gone through yet', async () => {
+    const made = createAd4mIdentityPort(
+      client({ status: {} }),
+      custody({ did: null, holdsMaster: null, pending: DID }),
+    );
+    expect(await made.custody!()).toMatchObject({ did: null, pending: DID });
+    // A custody service that predates it, or says something else, names none.
+    const older = createAd4mIdentityPort(
+      client({ status: {} }),
+      custody({ did: null, pending: 7 as unknown as string }),
+    );
+    expect((await older.custody!()).pending).toBeNull();
+  });
+
+  it('reads the device a custody service answers for apart from the executor’s', async () => {
+    const port = createAd4mIdentityPort(
+      client({ status: {} }),
+      custody({ thisDevice: { keyId: 'd2', kind: 'phone-app' } }),
+    );
+    expect((await port.custody!()).thisDevice).toEqual({ keyId: 'd2', kind: 'phone-app', form: 'phone' });
+    // Before the log lists the phone, it is still the device here, with no key id yet.
+    const unlisted = createAd4mIdentityPort(
+      client({ status: {} }),
+      custody({ thisDevice: { keyId: null, kind: 'phone-app' } }),
+    );
+    expect((await unlisted.custody!()).thisDevice).toEqual({ keyId: null, kind: 'phone-app', form: 'phone' });
+    // Any other kind is a computer's.
+    const laptop = createAd4mIdentityPort(
+      client({ status: {} }),
+      custody({ thisDevice: { keyId: 'd3', kind: 'desktop-app' } }),
+    );
+    expect((await laptop.custody!()).thisDevice?.form).toBe('computer');
   });
 
   it('carries the custody service’s word that another device proves it holds the master key', async () => {
@@ -401,6 +455,11 @@ describe('the AD4M identity port with a custody service', () => {
     await expect(port.forgetUnlinked!()).rejects.toThrow("The master key couldn't be deleted. Try again.");
     await expect(port.forgetUnlinked!()).resolves.toBeUndefined();
     expect(order).toEqual(['forget', 'forget']);
+  });
+
+  it('offers no delete on a host whose device never leaves from here, as a phone', () => {
+    const { forgetUnlinked: _, ...phone } = custody();
+    expect(createAd4mIdentityPort(client({ status: {} }), phone).forgetUnlinked).toBeUndefined();
   });
 
   it('says why changes are blocked', async () => {

@@ -527,8 +527,8 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
       .optional(),
     /** How this template draws one record, by type. See `TemplateMeta.recordViews`. */
     recordViews: z.record(z.string(), z.union([z.string(), lazySchemaNode])).optional(),
-    /** A space template, a view inside one, the app around them, an app's page, or a part kept to use again. See `TemplateMeta.role`. Absent means a space template. */
-    role: z.enum(['space', 'view', 'app', 'page', 'part']).optional(),
+    /** A space template, a view inside one, the app around them, an app's page, a part kept to use again, or the app before a session. See `TemplateMeta.role`. Absent means a space template. */
+    role: z.enum(['space', 'view', 'app', 'page', 'part', 'base']).optional(),
     /** A part's example rows, by the query they answer. See `TemplateMeta.sample`. */
     sample: z.record(z.string(), z.array(z.record(z.string(), z.unknown()))).optional(),
     /** The kinds of record a part reads. See `TemplateMeta.kinds`. */
@@ -565,6 +565,15 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
         right: z.number().optional(),
         top: z.number().optional(),
         bottom: z.number().optional(),
+        narrow: z
+          .object({
+            left: z.number().optional(),
+            right: z.number().optional(),
+            top: z.number().optional(),
+            bottom: z.number().optional(),
+          })
+          .strict()
+          .optional(),
       })
       .strict()
       .optional(),

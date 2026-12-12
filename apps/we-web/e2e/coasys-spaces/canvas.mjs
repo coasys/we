@@ -12,6 +12,54 @@ function cssAttr(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+/** A call's node on the canvas: it stands for what was interpreted from the call. */
+export const CALL_NODE = '.we-graph__node[data-type="origin"] .we-graph__card';
+
+/** The graph of the call whose view is open, framed over the Feed canvas: the second graph. */
+export const callView = (page) => page.locator('.we-graph').nth(1);
+
+/**
+ * Opens a call's graph by the button in the corner of its node, as a person does, unless its view is
+ * open already. What a call found is drawn only there. The view is fitted before the press: a press on
+ * something outside the canvas would scroll it out from under the pointer. A pointer press on "Fit to
+ * view" while a parked call stage covers it would miss, so that button is sent its click directly.
+ */
+export async function openCall(page) {
+  const node = page.locator('.we-graph__node[data-type="origin"]').first();
+  await node.locator('.we-graph__card').waitFor({ timeout: SLOW });
+  const view = callView(page);
+  // A view left open is mounted once the call has been read, a moment after the canvas.
+  const open = await view.waitFor({ timeout: 5_000 }).then(
+    () => true,
+    () => false,
+  );
+  if (open) return view;
+  await page.locator('.we-graph we-button[title="Fit to view"]').first().dispatchEvent('click');
+  // The camera travels to the fit.
+  await page.waitForTimeout(1_000);
+  await node.getByRole('button', { name: 'Show what it found', exact: true }).click();
+  await view.waitFor({ timeout: 30_000 });
+  return view;
+}
+
+/**
+ * Where each card of the Feed canvas is, in the graph's own coordinates, which the camera does not
+ * change: node id to its transform.
+ */
+export async function feedPositions(page) {
+  const nodes = await page
+    .locator('.we-graph')
+    .first()
+    .locator('.we-graph__node')
+    .evaluateAll((drawn) => drawn.map((node) => [node.dataset.id, node.style.transform]));
+  const positions = Object.fromEntries(nodes.filter(([id]) => id));
+  // Fewer entries than nodes would compare equal while a node nobody recorded moved.
+  if (Object.keys(positions).length !== nodes.length) {
+    throw new Error(`The Feed canvas has ${nodes.length} nodes, not all of them told apart by data-id.`);
+  }
+  return positions;
+}
+
 /**
  * Opens a record into the inspector by pressing its card on the canvas. Found inside the canvas's own
  * element: the Interpretation panel lists the same title, earlier in the page. The canvas names no role
@@ -29,7 +77,8 @@ function cssAttr(value) {
  * `type` is the record's class, `data-type` on the node (`node.type`). The words in the header are
  * the kind, and `modelLabel` draws both `Task` and `TaskBlock` as "Task", so the header cannot tell
  * them apart. `carrying` is text only the wanted card has, when two cards of one class share a title.
- * `timeout` is the wait for the card; the suite's own test passes a short one.
+ * `timeout` is the wait for the card; the suite's own test passes a short one. A record a call found is
+ * in that call's own view, which is opened when the card is not on the Feed canvas.
  */
 export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW } = {}) {
   await page.getByRole('button', { name: 'Canvas', exact: true }).click();
@@ -40,6 +89,8 @@ export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW
   if (carrying) nodes = nodes.filter({ hasText: carrying });
   const card = nodes.first().locator('.we-graph__card');
   try {
+    await card.or(page.locator(CALL_NODE)).first().waitFor({ timeout });
+    if (!(await card.count())) await openCall(page);
     await card.waitFor({ timeout });
   } catch (error) {
     const titles = await page

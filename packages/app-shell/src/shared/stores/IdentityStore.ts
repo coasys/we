@@ -36,7 +36,7 @@ import type {
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { type KeyLogRow, keyLogRows } from '../identityRows';
+import { custodyDevice, type KeyLogRow, keyLogRows } from '../identityRows';
 import type { PlatformPort, PlatformStorage } from '../platform/port';
 
 /**
@@ -125,9 +125,17 @@ export interface IdentityStore {
  */
 export const startNowKey = (deviceKey: string) => `we.identity.startNow:${deviceKey}`;
 
+/**
+ * Where the base app's "Skip for now" is remembered for this whole device, before any account: the base app asks the
+ * first-run question once for the computer (its custody service is the computer's, not an account's),
+ * and an answer given there is not asked again inside each session.
+ */
+export const START_NOW_HERE_KEY = 'we.identity.startNow';
+
 function readStartNow(storage: PlatformStorage, deviceKey: string): boolean {
-  if (!deviceKey) return false;
   try {
+    if (storage.getItem(START_NOW_HERE_KEY) === '1') return true;
+    if (!deviceKey) return false;
     return storage.getItem(startNowKey(deviceKey)) === '1';
   } catch {
     return false;
@@ -338,7 +346,11 @@ export function createIdentityStore({
     keyId,
     thisDeviceRevoked: () => status()?.revoked != null,
     thisDeviceUnlinked: () => status()?.unlinked != null,
-    keyLog: memo(() => keyLogRows(events(), keyId() || null)),
+    keyLog: memo(() => {
+      // A phone's custody service answers for the phone: its key is the one the log marks as here.
+      const here = custodyDevice(custody());
+      return here ? keyLogRows(events(), here.keyId, here.label) : keyLogRows(events(), keyId() || null);
+    }),
     keyLogLoaded,
     forked: () => fork() !== null,
     fork,

@@ -9,16 +9,23 @@
  * Fields are cleared once their call returns, except the 12 words: a refused phrase stays in its
  * fields so the person corrects the word named, and they are cleared once any other screen comes.
  */
-import '@we/tokens/css/color';
+import '@we/tokens/css';
 import 'virtual:we-identity-theme.css';
 import './identity.css';
 
+import brand from 'virtual:we-identity-brand';
+
 import {
+  blankThen,
+  canDateRevocation,
   deviceMatchActions,
   deviceMatchNote,
+  type DeviceNoun,
   heading,
   isLast,
   oneAtATime,
+  type PageFrames,
+  painted,
   refusedField,
   remaining,
   type Screen,
@@ -40,11 +47,24 @@ export interface IdentityTransport {
   /**
    * Ends the step and closes the window: `null`. A step that could not be ended (a new device that had
    * already joined, a cancel the identity service did not confirm) answers the screen to show instead,
-   * and the window stays.
+   * and the window stays. The window's screen is blank before this is called, and `drawn` resolves
+   * once a frame shows it so (never while the page is hidden): the step is ended at once, and only
+   * what would show the screen to others (a screenshot) waits for `drawn`.
    */
-  cancel(): Promise<Screen | null>;
-  /** Closes the window after the step's last screen. */
-  finish(): Promise<void>;
+  cancel(drawn: Promise<void>): Promise<Screen | null>;
+  /** Closes the window after the step's last screen. As [`cancel`](IdentityTransport.cancel) for `drawn`. */
+  finish(drawn: Promise<void>): Promise<void>;
+  /**
+   * Reads a QR code with the device's camera: the text of one that starts with `prefix`, or `null`
+   * when the person closed the camera. Rejects with why the camera could not be used. Absent where
+   * there is none to use (the desktop): the window then offers only the field to paste into.
+   */
+  scan?(prefix: string): Promise<string | null>;
+  /**
+   * What this device is, in the words a person reads on the screens that speak of it ("This phone
+   * is linked"). Absent means a computer: the desktop windows.
+   */
+  deviceNoun?: DeviceNoun;
 }
 
 let host: IdentityTransport;
@@ -136,7 +156,33 @@ function errorSlot(
     },
   };
 }
-/** Marked at each screen drawn and each step sent: a wait's answer is drawn only while it holds. */
+
+/**
+ * What a form that revokes shows and sends for "since when": the picker, filled for the devices
+ * `drawnFor`, its label (`field`) and error line (`problem`), and `read` for the devices sent. A
+ * device that cannot date a revocation has no picker: `problem` is the service's `error` alone, and
+ * the time is always now.
+ */
+function sinceForm(
+  drawnFor: string[],
+  error: string | null,
+): { field: Child[]; problem: Child[]; read: (keyIds: string[]) => number | undefined | null } {
+  if (!canDateRevocation(host.deviceNoun ?? 'computer')) {
+    return { field: [], problem: errorLine(error), read: () => undefined };
+  }
+  const since = sincePicker(devicesKey(drawnFor));
+  const problem = errorSlot(since.input, error);
+  return {
+    field: [since.label],
+    problem: [problem.line],
+    read: (keyIds) => pickedSince(since.input, devicesKey(keyIds), () => problem.show(HALF_TIME)),
+  };
+}
+
+/**
+ * Marked at each screen drawn, each step sent and each cancel: a step's or a wait's answer is drawn
+ * only while it holds.
+ */
 const turn = screenTurns();
 
 type Child = Node | string;
@@ -168,30 +214,64 @@ function secretField(label: string): { label: HTMLLabelElement; input: HTMLInput
   return { label: el('label', {}, label, input), input };
 }
 
-/** Runs a call, draws the screen it answers, and clears the fields it read. */
-async function run(call: () => Promise<Screen>, clear: HTMLInputElement[] = []) {
+/**
+ * Runs a call, draws the screen it answers, and clears the fields it read. The buttons are off while
+ * it runs, but those in `live`. An answer that comes after a cancel is not drawn.
+ */
+async function run(call: () => Promise<Screen>, clear: HTMLInputElement[] = [], live: HTMLButtonElement[] = []) {
   turn.mark();
-  for (const b of Array.from(root.querySelectorAll('button'))) b.disabled = true;
+  for (const b of Array.from(root.querySelectorAll('button'))) if (!live.includes(b)) b.disabled = true;
+  const current = turn.hold();
   try {
-    draw(await call());
+    const screen = await call();
+    if (current()) draw(screen);
   } catch (error) {
-    draw({ screen: 'failed', message: String(error) });
+    if (current()) draw({ screen: 'failed', message: String(error) });
   } finally {
     for (const input of clear) input.value = '';
   }
 }
 
-const step = (input: StepInput, clear: HTMLInputElement[] = []) => run(() => host.step(input), clear);
+const step = (input: StepInput, clear: HTMLInputElement[] = [], live: HTMLButtonElement[] = []) =>
+  run(() => host.step(input), clear, live);
 /*
   Cancel and Done close the window through the host. Where the host cannot be reached (its custody
   service has stopped), the window says so and closes itself, rather than leaving a button that does
   nothing and a window the person has to close by hand. A cancel that could not end the step answers
   the screen to show instead, and the window stays on it. While a cancel is out the window's buttons
-  are off, and a second click answers the cancel already sent rather than sending another.
+  are off, and a second click answers the cancel already sent rather than sending another. A cancel
+  ends the turn of the step that runs: its answer, if one comes, is not drawn.
+
+  Both blank the screen first and call the host at once, with the promise of a frame that shows it
+  blank: the phone's host ends the step straight away and lets screenshots in again only after that
+  frame, for the words must not be on the screen then.
 */
-async function leave(call: () => Promise<Screen | null | void>) {
+function blank() {
+  if (offerTimer !== undefined) {
+    window.clearInterval(offerTimer);
+    offerTimer = undefined;
+  }
+  forgetWords();
+  root.replaceChildren();
+}
+
+/** The page's frames, for [`painted`]: a blank screen counts as shown only while the page is. */
+const page: PageFrames = {
+  hidden: () => document.visibilityState === 'hidden',
+  shown(then) {
+    const seen = () => {
+      if (document.visibilityState === 'hidden') return;
+      document.removeEventListener('visibilitychange', seen);
+      then();
+    };
+    document.addEventListener('visibilitychange', seen);
+  },
+  frame: (then) => void requestAnimationFrame(() => then()),
+};
+
+async function leave(call: (drawn: Promise<void>) => Promise<Screen | null | void>) {
   try {
-    const instead = await call();
+    const instead = await blankThen(blank, () => painted(page), call);
     if (instead) draw(instead);
   } catch (error) {
     draw({ screen: 'failed', message: String(error) });
@@ -201,9 +281,9 @@ async function leave(call: () => Promise<Screen | null | void>) {
 const cancel = oneAtATime(() => {
   turn.mark();
   for (const b of Array.from(root.querySelectorAll('button'))) b.disabled = true;
-  return leave(() => host.cancel());
+  return leave((drawn) => host.cancel(drawn));
 });
-const finish = () => void leave(() => host.finish());
+const finish = () => void leave((drawn) => host.finish(drawn));
 
 function textField(label: string, value = '', placeholder = ''): { label: HTMLLabelElement; input: HTMLInputElement } {
   const input = el('input', { type: 'text', autocomplete: 'off', placeholder });
@@ -321,6 +401,30 @@ function whoAsks(screen: { keyId: string; fingerprint: string; code: string }): 
   ];
 }
 
+/**
+ * The code field's scan button, where the host has a camera: what it reads goes into `field` and is
+ * sent as if typed. Why the camera could not be used shows under the field, which stays usable.
+ */
+function scanInto(prefix: string, field: HTMLInputElement, go: () => unknown): { buttons: Child[]; problem: Child[] } {
+  const scan = host.scan?.bind(host);
+  if (!scan) return { buttons: [], problem: [] };
+  const problem = el('p', { className: 'error' });
+  problem.hidden = true;
+  const read = async () => {
+    problem.hidden = true;
+    try {
+      const text = await scan(prefix);
+      if (text === null) return;
+      field.value = text;
+      await go();
+    } catch (error) {
+      problem.textContent = error instanceof Error ? error.message : String(error);
+      problem.hidden = false;
+    }
+  };
+  return { buttons: [button('Scan code', read, 'primary')], problem: [problem] };
+}
+
 function body(screen: Screen): Child[] {
   switch (screen.screen) {
     case 'show-words': {
@@ -385,14 +489,51 @@ function body(screen: Screen): Child[] {
     case 'offer':
       // The claim can come at any moment: wait for it now.
       waitFor({ kind: 'wait-claim' });
-      return shareable(screen.link, screen.qrSvg, 'QR code for the link', screen.expires, 'Waiting for your device…');
+      return shareable(
+        screen.link,
+        screen.qrSvg,
+        'QR code for the link',
+        screen.expires,
+        screen.bot ? 'Waiting for the bot…' : 'Waiting for your device…',
+      );
     case 'enter-code': {
       const code = textField('Code', '', 'Paste the link from the new device');
       const go = () => step({ kind: 'code', code: code.input.value.trim() }, [code.input]);
+      const scan = scanInto('coasys:device:1:', code.input, go);
       return [
         code.label,
         ...errorLine(screen.error),
-        el('div', { className: 'row' }, button('Continue', go, 'primary'), button('Cancel', cancel)),
+        ...scan.problem,
+        el(
+          'div',
+          { className: 'row' },
+          ...scan.buttons,
+          button('Continue', go, scan.buttons.length ? '' : 'primary'),
+          button('Cancel', cancel),
+        ),
+      ];
+    }
+    case 'enter-offer': {
+      const link = textField('Link', '', 'coasys:offer:1:…');
+      const host = screen.host === undefined ? null : textField('Host address', screen.host, 'https://…');
+      if (host) host.input.type = 'url';
+      const go = () =>
+        step({ kind: 'offer', link: link.input.value.trim(), ...(host ? { host: host.input.value.trim() } : {}) }, [
+          link.input,
+        ]);
+      const scan = scanInto('coasys:offer:1:', link.input, go);
+      return [
+        link.label,
+        ...(host ? [host.label] : []),
+        ...errorLine(screen.error),
+        ...scan.problem,
+        el(
+          'div',
+          { className: 'row' },
+          ...scan.buttons,
+          button('Continue', go, scan.buttons.length ? '' : 'primary'),
+          button('Not now', cancel),
+        ),
       ];
     }
     case 'code-sent':
@@ -407,7 +548,7 @@ function body(screen: Screen): Child[] {
       return shareable(
         screen.code,
         screen.qrSvg,
-        'QR code for this computer',
+        `QR code for this ${host.deviceNoun ?? 'computer'}`,
         screen.expires,
         'Waiting for your other device…',
       );
@@ -417,6 +558,7 @@ function body(screen: Screen): Child[] {
       const note = deviceMatchNote(screen);
       const accept = actions.accept ? [button('Confirm', () => step({ kind: 'accept' }), 'primary')] : [];
       return [
+        ...(screen.notice ? [el('p', { className: 'error', textContent: screen.notice })] : []),
         el('div', { className: 'code', textContent: screen.code }),
         el('div', { className: 'link', textContent: screen.did }),
         ...(note ? [el('p', { className: 'note', textContent: note })] : []),
@@ -424,7 +566,9 @@ function body(screen: Screen): Child[] {
       ];
     }
     case 'match': {
-      const name = textField('Device name', screen.hint ?? '', 'Work laptop');
+      const name = screen.bot
+        ? textField('Bot name', screen.hint ?? '', 'Notes bot')
+        : textField('Device name', screen.hint ?? '', 'Work laptop');
       const own = screen.ownName ? textField('Name for this computer', '', 'Home desktop') : null;
       const keep = screen.canKeep ? el('input', { type: 'checkbox' }) : null;
       const confirm = () =>
@@ -451,11 +595,23 @@ function body(screen: Screen): Child[] {
         el(
           'ul',
           {},
-          el('li', { textContent: 'Post, send messages and edit as you' }),
-          el('li', { textContent: 'Join your spaces' }),
+          ...(screen.bot
+            ? [el('li', { textContent: 'Post, send messages and edit for you, marked as a bot' })]
+            : [
+                el('li', { textContent: 'Post, send messages and edit as you' }),
+                el('li', { textContent: 'Join your spaces' }),
+              ]),
         ),
-        el('p', { className: 'note', textContent: 'Only link a device you own or have with you.' }),
-        el('div', { className: 'row' }, button('Link', confirm, 'primary'), button('Deny', cancel)),
+        el('p', {
+          className: 'note',
+          textContent: screen.bot ? 'Only add a bot you trust.' : 'Only link a device you own or have with you.',
+        }),
+        el(
+          'div',
+          { className: 'row' },
+          button(screen.bot ? 'Add' : 'Link', confirm, 'primary'),
+          button('Deny', cancel),
+        ),
       ];
     }
     case 'request': {
@@ -493,14 +649,13 @@ function body(screen: Screen): Child[] {
     }
     case 'revoke-confirm': {
       const p = screen.passphrase ? secretField('Passphrase') : null;
-      const since = sincePicker(devicesKey([screen.keyId]));
-      const problem = errorSlot(since.input, screen.error);
+      const since = sinceForm([screen.keyId], screen.error);
       const rotate = el('input', { type: 'checkbox' });
       rotate.checked = screen.rotate;
       // With "Also replace master key" the rotation comes first and the revoke follows it, from the
       // same time: the picker stays.
       const go = () => {
-        const at = pickedSince(since.input, devicesKey([screen.keyId]), () => problem.show(HALF_TIME));
+        const at = since.read([screen.keyId]);
         if (at === null) return;
         void step(
           {
@@ -515,17 +670,16 @@ function body(screen: Screen): Child[] {
       // What replacing the master key adds, said only while it is ticked: unticked, no phrase is asked.
       const rotateNote = el('p', {
         className: 'note',
-        textContent:
-          "Any copy this device has stops working. You'll enter your recovery phrase next, and the device is revoked from the time above after your master key is replaced.",
+        textContent: `Any copy this device has stops working. You'll enter your recovery phrase next, and the device is revoked ${since.field.length ? 'from the time above ' : ''}after your master key is replaced.`,
       });
       rotateNote.hidden = !rotate.checked;
       rotate.addEventListener('change', () => (rotateNote.hidden = !rotate.checked));
       return [
-        since.label,
+        ...since.field,
         el('label', { className: 'check' }, rotate, 'Also replace master key'),
         rotateNote,
         ...(p ? [p.label] : []),
-        problem.line,
+        ...since.problem,
         el('div', { className: 'row' }, button('Revoke', go, 'danger'), button('Cancel', cancel)),
       ];
     }
@@ -542,15 +696,18 @@ function body(screen: Screen): Child[] {
       const ticks = screen.devices.map((d) => {
         const box = el('input', { type: 'checkbox' });
         box.checked = d.lockOut;
-        return { keyId: d.keyId, box, label: d.name ? `${d.name} (${d.keyId})` : d.keyId };
+        return { keyId: d.keyId, box, label: d.name || d.keyId };
       });
-      const name = textField('Name for this computer', '', 'Home desktop');
+      const noun = host.deviceNoun ?? 'computer';
+      const name = textField(`Name for this ${noun}`, '', noun === 'phone' ? 'My phone' : 'Home desktop');
       // Drawn for the devices ticked to start with, which is how the service sends the screen again.
-      const since = sincePicker(devicesKey(screen.devices.filter((d) => d.lockOut).map((d) => d.keyId)));
-      const problem = errorSlot(since.input, null);
+      const since = sinceForm(
+        screen.devices.filter((d) => d.lockOut).map((d) => d.keyId),
+        null,
+      );
       const go = () => {
         const keyIds = ticks.filter((t) => t.box.checked).map((t) => t.keyId);
-        const at = pickedSince(since.input, devicesKey(keyIds), () => problem.show(HALF_TIME));
+        const at = since.read(keyIds);
         if (at === null) return;
         void step({
           kind: 'lock-out',
@@ -559,12 +716,12 @@ function body(screen: Screen): Child[] {
           ...(at === undefined ? {} : { since: at }),
         });
       };
+      // No DID here: the person knows the identity by its devices, and sees a DID only where it is made.
       return [
-        el('div', { className: 'link', textContent: screen.did }),
         ...ticks.map((t) => el('label', { className: 'check' }, t.box, `Remove ${t.label}`)),
-        since.label,
+        ...since.field,
         name.label,
-        problem.line,
+        ...since.problem,
         el('div', { className: 'row' }, button('Restore', go, 'primary'), button('Cancel', cancel)),
       ];
     }
@@ -590,22 +747,20 @@ function body(screen: Screen): Child[] {
       ];
     case 'rotated-not-revoked': {
       // The rotation stands: closing leaves it; trying again publishes only the revoke.
-      const since = sincePicker(devicesKey(screen.keyIds));
-      const problem = errorSlot(since.input, null);
+      const since = sinceForm(screen.keyIds, null);
       const go = () => {
-        const at = pickedSince(since.input, devicesKey(screen.keyIds), () => problem.show(HALF_TIME));
+        const at = since.read(screen.keyIds);
         if (at === null) return;
         void step({ kind: 'retry-revoke', ...(at === undefined ? {} : { since: at }) });
       };
       return [
-        since.label,
-        problem.line,
+        ...since.field,
+        ...since.problem,
         el('div', { className: 'row' }, button('Revoke now', go, 'primary'), button('Close', cancel)),
       ];
     }
     case 'restore-not-linked':
       return [
-        el('div', { className: 'link', textContent: screen.did }),
         el(
           'div',
           { className: 'row' },
@@ -613,8 +768,28 @@ function body(screen: Screen): Child[] {
           button('Close', cancel),
         ),
       ];
+    case 'name-device': {
+      const name = textField('Name', screen.name);
+      // This step publishes to the store, which can be slow to answer: Cancel stays live while it
+      // runs, and reaches the flow's cancel.
+      const stop = button('Cancel', cancel);
+      const go = () => step({ kind: 'name-device', name: typed(name.input) }, [], [stop]);
+      return [name.label, el('div', { className: 'row' }, button('Continue', go, 'primary'), stop)];
+    }
+    case 'make-stopped': {
+      // Closing leaves a pending identity pending: it is published when the app next opens. The publish
+      // tried again can be slow to answer too, so Close stays live while it runs.
+      const close = button('Close', cancel);
+      return [
+        el(
+          'div',
+          { className: 'row' },
+          button('Try again', () => step({ kind: 'try-again' }, [], [close]), 'primary'),
+          close,
+        ),
+      ];
+    }
     case 'restored':
-      return [el('div', { className: 'link', textContent: screen.did })];
     case 'master-replaced':
     case 'master-removed':
       return [];
@@ -635,7 +810,8 @@ function body(screen: Screen): Child[] {
       ];
     case 'joined':
     case 'master-taken':
-      return [el('div', { className: 'link', textContent: screen.did })];
+      // The identifier is shown once, when the identity is made; a device joining it needs no copy.
+      return [];
     case 'asked':
       return whoAsks(screen);
     case 'linked':
@@ -656,7 +832,7 @@ function draw(screen: Screen) {
     offerTimer = undefined;
   }
   if (screen.screen !== 'enter-words') forgetWords();
-  const { title, lead } = heading(screen);
+  const { title, lead } = heading(screen, host.deviceNoun);
   const parts: Child[] = [el('h1', { textContent: title }), el('p', { textContent: lead }), ...body(screen)];
   if (isLast(screen)) parts.push(el('div', { className: 'row' }, button('Done', finish, 'primary')));
   root.replaceChildren(...parts);
@@ -673,15 +849,23 @@ export function runIdentityWindow(transport: IdentityTransport): void {
   root = el('main', {});
   root.id = 'screen';
   root.setAttribute('aria-live', 'polite');
-  const mark = el('span', { className: 'mark' });
-  mark.setAttribute('aria-hidden', 'true');
+  /*
+    The app's mark and name, as its screens before a session draw them, handed in by the host's build.
+    A deployment whose app brings none gets a plain mark, and its name stays the window's title.
+  */
+  const mark = brand?.mark ? el('img', { className: 'mark' }) : el('span', { className: 'mark plain' });
+  if (mark instanceof HTMLImageElement && brand?.mark) {
+    mark.alt = '';
+    mark.src = brand.mark;
+  } else mark.setAttribute('aria-hidden', 'true');
   document.body.replaceChildren(
     el(
       'header',
       { className: 'brand' },
       mark,
-      // The app's own name is the window's title, which the host sets; the page names no app.
-      el('strong', { textContent: 'Identity' }),
+      // The app's name where its build hands one in; otherwise the window's title names the app, which
+      // the host sets, and the page names none.
+      el('strong', { textContent: brand?.name ?? 'Identity' }),
     ),
     root,
   );

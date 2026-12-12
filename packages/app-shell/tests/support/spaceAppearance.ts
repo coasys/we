@@ -23,6 +23,7 @@ export function appearanceOf(
       const all = reactivity.untrack(overrides);
       const held = all[datasetId] ?? { template: FOLLOW_SPACE, theme: FOLLOW_SPACE };
       setOverrides({ ...all, [datasetId]: { ...held, [which]: id } });
+      return true;
     },
   };
 }

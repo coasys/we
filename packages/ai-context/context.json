@@ -245,6 +245,12 @@
           "type": "boolean",
           "optional": false,
           "default": "false"
+        },
+        {
+          "name": "autofocus",
+          "type": "boolean",
+          "optional": false,
+          "default": "false"
         }
       ]
     },
@@ -3723,6 +3729,11 @@
           "optional": true
         },
         {
+          "name": "pressableCards",
+          "type": "boolean",
+          "optional": true
+        },
+        {
           "name": "showControls",
           "type": "boolean",
           "optional": true
@@ -6590,16 +6601,17 @@
           "type": "array"
         }
       },
-      "actions": ["toggleLane", "setLaneCollapsed", "resetTemplateLayout"],
+      "actions": ["toggleLane", "setLaneCollapsed", "focusInLane", "resetTemplateLayout"],
       "homes": {
         "layoutDirty": "layoutStore",
         "collapsedLanes": "layoutStore",
         "toggleLane": "layoutStore",
         "setLaneCollapsed": "layoutStore",
+        "focusInLane": "layoutStore",
         "resetTemplateLayout": "layoutStore"
       },
-      "ambient": ["toggleLane", "setLaneCollapsed", "resetTemplateLayout"],
-      "needsArgs": ["toggleLane", "setLaneCollapsed"]
+      "ambient": ["toggleLane", "setLaneCollapsed", "focusInLane", "resetTemplateLayout"],
+      "needsArgs": ["toggleLane", "setLaneCollapsed", "focusInLane"]
     },
     {
       "name": "presence",
@@ -6858,6 +6870,12 @@
         "declared": {
           "type": "array"
         },
+        "spaceModels": {
+          "type": "array"
+        },
+        "hintable": {
+          "type": "array"
+        },
         "interpretable": {
           "type": "array"
         },
@@ -6871,6 +6889,8 @@
         "kinds": "recordStore",
         "creatable": "recordStore",
         "declared": "recordStore",
+        "spaceModels": "recordStore",
+        "hintable": "recordStore",
         "interpretable": "recordStore",
         "entitiesLoaded": "recordStore"
       }
@@ -7008,6 +7028,9 @@
         "toggleAssistant",
         "openCreateSpace",
         "openJoinSpace",
+        "openModelEditor",
+        "openModelHints",
+        "deleteModel",
         "reorderSpaces",
         "openChat",
         "startFork",
@@ -7035,6 +7058,9 @@
         "toggleAssistant": "assistantStore",
         "openCreateSpace": "shellStore",
         "openJoinSpace": "shellStore",
+        "openModelEditor": "shapeStore",
+        "openModelHints": "shapeStore",
+        "deleteModel": "shapeStore",
         "reorderSpaces": "spaceStore",
         "openChat": "chatStore",
         "startFork": "editorStore",
@@ -7053,13 +7079,24 @@
         "openAssistant",
         "closeAssistant",
         "toggleAssistant",
+        "openModelEditor",
+        "openModelHints",
         "startFork",
         "startFresh",
         "startView",
         "editView",
         "startThemeFork"
       ],
-      "needsArgs": ["openView", "reorderSpaces", "startView", "editView", "launchModule"]
+      "destructive": ["deleteModel"],
+      "needsArgs": [
+        "openView",
+        "openModelHints",
+        "deleteModel",
+        "reorderSpaces",
+        "startView",
+        "editView",
+        "launchModule"
+      ]
     },
     {
       "name": "accountStore",
@@ -7138,6 +7175,115 @@
       "name": "assistantStore",
       "state": {},
       "actions": []
+    },
+    {
+      "name": "baseStore",
+      "state": {
+        "stage": {
+          "type": "string"
+        },
+        "page": {
+          "type": "string"
+        },
+        "hostKind": {
+          "type": "string"
+        },
+        "brand": {
+          "type": "object"
+        },
+        "executorReason": {
+          "type": "string"
+        },
+        "executorStopped": {
+          "type": "boolean"
+        },
+        "identityKnown": {
+          "type": "boolean"
+        },
+        "did": {
+          "type": "string"
+        },
+        "unpublished": {
+          "type": "string"
+        },
+        "keepsLine": {
+          "type": "string"
+        },
+        "blocked": {
+          "type": "string"
+        },
+        "devices": {
+          "type": "array",
+          "properties": ["keyId", "label", "subtitle", "icon", "thisDevice", "master"]
+        },
+        "doors": {
+          "type": "object"
+        },
+        "signInFirst": {
+          "type": "string"
+        },
+        "connections": {
+          "type": "array",
+          "properties": ["id", "kind", "label", "detail", "icon", "chosen"]
+        },
+        "busy": {
+          "type": "boolean"
+        },
+        "lastOutcome": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
+        },
+        "offlineReason": {
+          "type": "string"
+        }
+      },
+      "actions": [
+        "makeIdentity",
+        "linkIdentity",
+        "useWords",
+        "signIn",
+        "startNow",
+        "choose",
+        "retry",
+        "showConnections",
+        "openPage",
+        "closePage"
+      ],
+      "groups": {
+        "blocked": "keys",
+        "brand": "session",
+        "busy": "session",
+        "choose": "session",
+        "closePage": "session",
+        "connections": "session",
+        "devices": "devices",
+        "did": "keys",
+        "doors": "keys",
+        "error": "session",
+        "executorReason": "session",
+        "executorStopped": "session",
+        "hostKind": "session",
+        "identityKnown": "keys",
+        "keepsLine": "keys",
+        "lastOutcome": "keys",
+        "linkIdentity": "keys",
+        "makeIdentity": "keys",
+        "offlineReason": "session",
+        "openPage": "session",
+        "page": "session",
+        "retry": "session",
+        "showConnections": "session",
+        "signIn": "session",
+        "signInFirst": "keys",
+        "stage": "session",
+        "startNow": "keys",
+        "unpublished": "keys",
+        "useWords": "keys"
+      },
+      "ambient": ["showConnections", "openPage", "closePage"],
+      "needsArgs": ["choose", "openPage"]
     },
     {
       "name": "bundleStore",
@@ -7301,6 +7447,7 @@
             "subtitle",
             "icon",
             "thisDevice",
+            "bot",
             "unlinked",
             "revoked",
             "status",
@@ -7314,6 +7461,13 @@
         },
         "devicesLoaded": {
           "type": "boolean"
+        },
+        "serving": {
+          "type": "object",
+          "properties": ["label", "subtitle", "icon"]
+        },
+        "deviceNoun": {
+          "type": "string"
         },
         "canManage": {
           "type": "boolean"
@@ -7390,6 +7544,7 @@
       },
       "actions": [
         "addDevice",
+        "addBot",
         "scanDevice",
         "showCode",
         "takeMaster",
@@ -7411,6 +7566,7 @@
         "removeServer"
       ],
       "groups": {
+        "addBot": "devices",
         "addDevice": "devices",
         "addServer": "devices",
         "answerRequest": "devices",
@@ -7426,6 +7582,7 @@
         "confirmingUnlink": "devices",
         "deleteMasterKey": "devices",
         "deletingMaster": "devices",
+        "deviceNoun": "devices",
         "devices": "devices",
         "devicesLoaded": "devices",
         "encMismatch": "devices",
@@ -7447,6 +7604,7 @@
         "serverBusy": "devices",
         "serverError": "devices",
         "servers": "devices",
+        "serving": "devices",
         "servingProblem": "devices",
         "sessionEnded": "devices",
         "setServerAddress": "devices",
@@ -7609,6 +7767,12 @@
         "panelMaximised": {
           "type": "boolean"
         },
+        "narrowWindow": {
+          "type": "boolean"
+        },
+        "chromeCovered": {
+          "type": "boolean"
+        },
         "dockPlacement": {
           "type": "object"
         },
@@ -7678,6 +7842,7 @@
         "beginDockMove": "chrome-only",
         "beginDockResize": "chrome-only",
         "beginTabDrag": "chrome-only",
+        "chromeCovered": "view-state",
         "closeModulePanel": "chrome-only",
         "customisingLayout": "chrome-only",
         "dockGeometry": "chrome-only",
@@ -7694,6 +7859,7 @@
         "moveDock": "chrome-only",
         "moveTab": "chrome-only",
         "movingDock": "chrome-only",
+        "narrowWindow": "view-state",
         "panelFrames": "chrome-only",
         "panelMaximised": "view-state",
         "panelSupplied": "chrome-only",
@@ -8396,7 +8562,6 @@
             "devices",
             "linkDevice",
             "switchDevice",
-            "bots",
             "plan",
             "billing"
           ]
@@ -8543,7 +8708,6 @@
         }
       },
       "actions": [
-        "openShapeWizard",
         "cancelShapeWizard",
         "setShapeField",
         "setIdentityMember",
@@ -8562,8 +8726,6 @@
         "requestCloseWizard",
         "cancelDiscard",
         "saveShapeDraft",
-        "deleteShape",
-        "openHintEditor",
         "closeHintEditor",
         "setHintDraft",
         "saveHintEditor",
@@ -8580,7 +8742,6 @@
         "commitDraft": "space-settings",
         "confirmDiscard": "space-settings",
         "confirmReplaceFields": "space-settings",
-        "deleteShape": "space-settings",
         "draftErrors": "space-settings",
         "draftNameMember": "space-settings",
         "editingShapeId": "space-settings",
@@ -8596,8 +8757,6 @@
         "interpretationNeedsIdentity": "space-settings",
         "memberOptions": "space-settings",
         "nameOptions": "space-settings",
-        "openHintEditor": "space-settings",
-        "openShapeWizard": "space-settings",
         "relationshipTargets": "space-settings",
         "removeMember": "space-settings",
         "reorderMembers": "space-settings",
@@ -8619,7 +8778,6 @@
         "toggleMemberExpanded": "space-settings"
       },
       "ambient": [
-        "openShapeWizard",
         "cancelShapeWizard",
         "setShapeField",
         "setIdentityMember",
@@ -8635,11 +8793,9 @@
         "cancelReplaceFields",
         "requestCloseWizard",
         "cancelDiscard",
-        "openHintEditor",
         "closeHintEditor",
         "setHintDraft"
       ],
-      "destructive": ["deleteShape"],
       "needsArgs": [
         "setShapeField",
         "setIdentityMember",
@@ -8649,8 +8805,6 @@
         "setMemberField",
         "reorderMembers",
         "toggleMemberExpanded",
-        "deleteShape",
-        "openHintEditor",
         "setHintDraft"
       ]
     },
@@ -8725,6 +8879,17 @@
         "spaceInvites": {
           "type": "object"
         },
+        "spaceSync": {
+          "type": "object"
+        },
+        "spaceStatus": {
+          "type": "object",
+          "properties": ["phase", "state", "light", "groups"]
+        },
+        "spaceLog": {
+          "type": "object",
+          "properties": ["available", "level", "following", "dropped", "text"]
+        },
         "spaceFeatures": {
           "type": "object"
         },
@@ -8781,6 +8946,11 @@
         }
       },
       "actions": [
+        "watchSpaceStatus",
+        "unwatchSpaceStatus",
+        "setSpaceLogLevel",
+        "followSpaceLog",
+        "copySpaceLog",
         "createSpace",
         "shareSpace",
         "initializeAsWeSpace",
@@ -8795,10 +8965,12 @@
         "agentModuleSettings": "space-settings",
         "copyGuestLink": "chrome-only",
         "copyShareLink": "chrome-only",
+        "copySpaceLog": "chrome-only",
         "createSpace": "space-admin",
         "defaultSharing": "space-admin",
         "enabledViewIds": "navigation",
         "firstScreenOpen": "content",
+        "followSpaceLog": "chrome-only",
         "foreignSpacePrefill": "space-admin",
         "initializeAsWeSpace": "space-admin",
         "interpretationTargets": "space-settings",
@@ -8809,17 +8981,28 @@
         "removeSpace": "space-admin",
         "setAgentModuleSetting": "space-settings",
         "setModuleInstalled": "agent",
+        "setSpaceLogLevel": "chrome-only",
         "shareSpace": "space-admin",
         "sharingOptions": "space-admin",
         "spaceFeatures": "chrome-only",
         "spaceGate": "space-admin",
         "spaceInvites": "chrome-only",
+        "spaceLog": "chrome-only",
         "spaceModuleSettings": "space-settings",
+        "spaceStatus": "chrome-only",
+        "spaceSync": "chrome-only",
         "starterChoices": "space-admin",
-        "viewSlots": "navigation"
+        "unwatchSpaceStatus": "chrome-only",
+        "viewSlots": "navigation",
+        "watchSpaceStatus": "chrome-only"
       },
+      "ambient": ["watchSpaceStatus", "unwatchSpaceStatus"],
       "destructive": ["removeSpace"],
       "needsArgs": [
+        "watchSpaceStatus",
+        "unwatchSpaceStatus",
+        "setSpaceLogLevel",
+        "followSpaceLog",
         "createSpace",
         "shareSpace",
         "initializeAsWeSpace",
@@ -9088,7 +9271,8 @@
     "TemplateCard",
     "TemplatePanelBody",
     "TemplateRecordPreview",
-    "WeCube"
+    "WeCube",
+    "WhileDrawn"
   ],
   "modules": [
     {
@@ -13886,6 +14070,10 @@
           "category": "seed"
         },
         {
+          "id": "social-dna",
+          "category": "seed"
+        },
+        {
           "id": "static",
           "category": "seed"
         },
@@ -13950,6 +14138,10 @@
           "category": "layout"
         },
         {
+          "id": "bands",
+          "category": "layout"
+        },
+        {
           "id": "manual",
           "category": "layout"
         },
@@ -13971,6 +14163,10 @@
         },
         {
           "id": "scaleWithZoom",
+          "category": "style"
+        },
+        {
+          "id": "labelPlate",
           "category": "style"
         },
         {
