@@ -5148,6 +5148,11 @@ export const contextData: ContextData = {
         },
         { name: 'canTakeWheel', kind: 'state', doc: 'Whether the wheel is free to take, or already this agent’s.' },
         { name: 'cursorsOn', kind: 'state', doc: 'Whether this agent’s pointer is shared, and other people’s shown.' },
+        {
+          name: 'cursorsOnRail',
+          kind: 'state',
+          doc: 'Whether the cursor switch belongs on the rail — cursors start on arrival here — rather than in the call’s More menu.',
+        },
         { name: 'dismissProblem', kind: 'action', doc: 'Dismiss the problem message.', ambient: true },
         { name: 'driverName', kind: 'state', doc: 'The name of whoever is driving, or empty when nobody is.' },
         { name: 'driving', kind: 'state', doc: 'Whether this agent has the wheel.' },
@@ -5188,6 +5193,21 @@ export const contextData: ContextData = {
           description: 'Let one person take the wheel, so others can follow their screen.',
           type: 'boolean',
           levels: ['deployment', 'space'],
+        },
+        {
+          key: 'cursorsOnArrival',
+          label: 'Cursors on arrival',
+          description:
+            'Start sharing pointers when somebody arrives in a space, switched from the rail. Off: they start off, are switched on from a call’s More menu, and end with the call.',
+          type: 'boolean',
+          levels: ['deployment'],
+        },
+        {
+          key: 'trails',
+          label: 'Cursor trails',
+          description: 'Draw a fading trail behind each cursor.',
+          type: 'boolean',
+          levels: ['deployment'],
         },
       ],
       activities: { live: { cursors: 'boolean' }, driving: { since: 'number' }, following: { id: 'string' } },

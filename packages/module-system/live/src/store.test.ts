@@ -260,6 +260,61 @@ describe('arriving in a space', () => {
   });
 });
 
+describe('a deployment that does not start cursors on arrival', () => {
+  /*
+    A white-label keeps cursors as they were before they started on: off until switched on from the
+    call's More menu, and off again when the call ends, since that menu goes with it.
+  */
+  const joinCall = (presence: ReturnType<typeof fakePresence>) => presence.publish(ME, { type: 'call', id: 'call:1' });
+
+  it('leaves them off on arrival, with the switch in the call’s menu rather than on the rail', () => {
+    const { store, presence } = setup({ startOn: true, settings: { cursorsOnArrival: false } });
+    expect(store.cursorsOn()).toBe(false);
+    expect(presence.published).toEqual([]);
+    expect(store.canShareCursors()).toBe(true);
+    expect(store.cursorsOnRail()).toBe(false);
+  });
+
+  it('turns off cursors arriving turned on when it says so late, and not ones the person turned on', () => {
+    const effects: (() => void)[] = [];
+    const settings: Record<string, boolean> = {};
+    const { store } = setup({ startOn: true, effects, settings });
+    expect(store.cursorsOn()).toBe(true);
+    settings.cursorsOnArrival = false;
+    for (const fn of effects) fn();
+    expect(store.cursorsOn()).toBe(false);
+
+    store.toggleCursors();
+    for (const fn of effects) fn();
+    expect(store.cursorsOn()).toBe(true);
+  });
+
+  it('ends them with the call', () => {
+    const effects: (() => void)[] = [];
+    const { store, presence } = setup({ effects, settings: { cursorsOnArrival: false } });
+    joinCall(presence);
+    for (const fn of effects) fn();
+    store.toggleCursors();
+    expect(store.cursorsOn()).toBe(true);
+
+    presence.kernel.clearActivity('call', 'call:1');
+    for (const fn of effects) fn();
+    expect(store.cursorsOn()).toBe(false);
+  });
+});
+
+describe('a deployment without trails', () => {
+  it('draws each cursor with no trail, and nothing for this agent’s own pointer', () => {
+    const { store, wire, view } = setup({ settings: { trails: false } });
+    store.toggleCursors();
+    wire.agent(ANA).channel('live').publish({ v: LIVE_PROTOCOL_VERSION, seq: 1, kind: 'cursor', at: WORLD });
+    view.move({ ...WORLD, x: 30 });
+    const marks = view.decorations();
+    expect(marks.map((mark) => mark.id)).toEqual([ANA]);
+    expect(marks[0].trail).toBe(false);
+  });
+});
+
 describe('switching cursors on', () => {
   it('tells peers, so they know there is somebody to publish to', () => {
     const { store, presence } = setup();
@@ -499,6 +554,8 @@ describe('receiving a peer’s cursor', () => {
     // Eased, because a cursor arrives in steps and is drawn as continuous movement; keyed by did, so
     // there is an element for the transition to run on.
     expect(mark.ease).toBe(true);
+    // With a trail where the deployment says nothing: trails are on unless it turns them off.
+    expect(mark.trail).toBe(true);
     expect(mark.node.type).toBe('we-live-cursor');
   });
 });
@@ -513,7 +570,7 @@ describe('this agent’s own pointer', () => {
     store.toggleCursors();
     view.move({ ...WORLD, x: 30 });
     const [own] = view.decorations();
-    expect(own).toMatchObject({ id: OWN_MARK_ID, trailOnly: true, at: { x: 30 } });
+    expect(own).toMatchObject({ id: OWN_MARK_ID, trail: true, trailOnly: true, at: { x: 30 } });
 
     view.move(null);
     expect(view.decorations()).toEqual([]);

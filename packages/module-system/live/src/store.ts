@@ -85,6 +85,8 @@ export function createLiveStore(deps: ModuleStoreDeps) {
    * `startCursors`) unless they have said "not now", which then holds until they switch them back on.
    */
   let offByHand = false;
+  /** Whether cursors are on because arriving turned them on, rather than the person. */
+  let byArrival = false;
   /**
    * Bumped whenever a peer's cursor moves or expires, so the marks are re-read.
    *
@@ -178,6 +180,14 @@ export function createLiveStore(deps: ModuleStoreDeps) {
    * declaration. What is resolved here is only *permission*; the switch below is this agent's own.
    */
   const cursorsAllowed = () => settings?.().cursors !== false;
+  /**
+   * Whether cursors start on when somebody arrives, with their switch on the rail. A deployment that
+   * says no keeps them as they were: off until switched on from the call's More menu, and off again
+   * when the call ends, since that menu goes with it.
+   */
+  const onArrival = () => settings?.().cursorsOnArrival !== false;
+  /** Whether a cursor leaves a fading trail. A deployment may turn them off. */
+  const trails = () => settings?.().trails !== false;
   const drivingAllowed = () => settings?.().driving !== false;
 
   // ── Who is here, and who is listening ──────────────────────────────────────
@@ -369,8 +379,11 @@ export function createLiveStore(deps: ModuleStoreDeps) {
    * and not after the person turned them off this session.
    */
   function startCursors(): void {
-    if (offByHand || !cursorsAllowed()) return;
-    if (!cursorsOn()) setCursorsOn(true);
+    if (offByHand || !cursorsAllowed() || !onArrival()) return;
+    if (!cursorsOn()) {
+      setCursorsOn(true);
+      byArrival = true;
+    }
     // Announced in each space arrived in, even where they were already on in the last one: it is what
     // tells the people here to start publishing theirs.
     setActivity({ type: 'live', cursors: true });
@@ -554,6 +567,7 @@ export function createLiveStore(deps: ModuleStoreDeps) {
         added to remove. Clamped at both ends — see `easeMsFor`.
       */
       easeMs: easeMsFor(cursor.gap_ms),
+      trail: trails(),
       node: {
         type: 'we-live-cursor',
         props: { hash: did, name: face('name'), image: face('image') },
@@ -566,7 +580,7 @@ export function createLiveStore(deps: ModuleStoreDeps) {
    * itself is drawn by the system. Not eased: the pointer is where it is, with no gap to cover.
    */
   function ownMark(at: LiveAnchor): LiveDecoration {
-    return { id: OWN_MARK_ID, at, ease: true, easeMs: 0, trailOnly: true, node: { type: 'Box' } };
+    return { id: OWN_MARK_ID, at, ease: true, easeMs: 0, trail: true, trailOnly: true, node: { type: 'Box' } };
   }
 
   const marks = (): LiveDecoration[] => {
@@ -581,7 +595,8 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     */
     const fakes = fakeMarks();
     if (!cursorsOn() || !cursorsAllowed()) return fakes;
-    const own = ownAt();
+    // Nothing but a trail, so nothing at all where trails are off.
+    const own = trails() ? ownAt() : null;
     return [...[...held].map(([did, cursor]) => cursorMark(did, cursor)), ...(own ? [ownMark(own)] : []), ...fakes];
   };
 
@@ -612,6 +627,7 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     // The tick, not the clock — see `devCursorAnchors` for why a recompute must not move anything.
     return devCursorMarks(
       devCursorAnchors(count, surface, surface.startsWith('canvas:') ? 'world' : 'viewport', fakeTick()),
+      trails(),
     );
   }
 
@@ -722,6 +738,7 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     ensureAttached();
     const next = !cursorsOn();
     offByHand = !next;
+    byArrival = false;
     setCursorsOn(next);
     setProblem('');
     if (next) {
@@ -920,6 +937,20 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     wasInCall = inCallNow;
     if (!ended) return;
     if (driving()) releaseWheel();
+    // Where the switch is the call's (cursors not on from arrival), they end with it too.
+    if (!onArrival() && cursorsOn()) stopCursors();
+  });
+
+  /*
+    A deployment that does not start cursors on arrival may say so after they started: settings are
+    read after the space is. Cursors arriving turned on are turned off again; ones the person turned
+    on stay on.
+  */
+  effect?.(() => {
+    if (!onArrival() && byArrival && cursorsOn()) {
+      byArrival = false;
+      stopCursors();
+    }
   });
 
   /*
@@ -951,6 +982,11 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     canShareCursors: state(
       () => cursorsAllowed() && shared() && Boolean(view),
       'Whether live cursors are possible here — false in a space with no transport, or where they are switched off.',
+    ),
+    /** Whether the cursor switch is the rail's: cursors are possible here and start on arrival. */
+    cursorsOnRail: state(
+      () => cursorsAllowed() && shared() && Boolean(view) && onArrival(),
+      'Whether the cursor switch belongs on the rail — cursors start on arrival here — rather than in the call’s More menu.',
     ),
     /** How many peers have their cursors on. What a readout counts. */
     watching: state(() => watchers().length, 'How many other people here have live cursors on.'),
