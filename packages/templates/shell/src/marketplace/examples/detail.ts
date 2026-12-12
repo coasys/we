@@ -39,8 +39,6 @@ const VIEW = `{
 }`.replace(/\s*\n\s*/g, ' ');
 
 const CURRENT = '(find(view.pages, { route: local.page }) ?? first(view.pages))';
-/** The phone's pictures from the current page on: two of them side by side. */
-const PHONES = `slice(concat(view.mobile.filter(s, s.route == ${CURRENT}.route), view.mobile.filter(s, s.route != ${CURRENT}.route)), 0, 2)`;
 
 /* ------------------------------------------------------------------------------------------------
    Top bar
@@ -184,6 +182,67 @@ const stageBar: SchemaNode = {
   ],
 };
 
+/** As large as the stage allows: four fit across a wide one, fewer are drawn larger. */
+const PHONE_WIDTH = `surface.tier == 'base' ? '150px' : count(view.mobile) <= 2 ? '230px' : count(view.mobile) == 3 ? '200px' : '170px'`;
+
+/**
+ * Every page's phone, side by side, the one on the stage ringed; more than fit scroll. The inner
+ * row centres itself with auto margins, which give way when it is wider than the stage, so the
+ * first phone is never cut off the way a centred overflowing row cuts it.
+ */
+const phoneRow: SchemaNode = {
+  type: 'Row',
+  props: { width: '100%', overflowX: 'auto', scrollbarWidth: 'thin', pb: '200' },
+  children: [
+    {
+      type: 'Row',
+      props: { gap: '500', mx: 'auto', flexShrink: 0, ay: 'start' },
+      children: [
+        {
+          type: '$each',
+          props: { items: { $: 'view.mobile' }, as: 'phone' },
+          children: [
+            {
+              type: 'Column',
+              props: {
+                role: 'button',
+                tabindex: 0,
+                'aria-pressed': { $: `phone.route == ${CURRENT}.route` },
+                'aria-label': { $: "'Show ' + phone.page" },
+                gap: '300',
+                ax: 'center',
+                flexShrink: 0,
+                width: { $: PHONE_WIDTH },
+                cursor: 'pointer',
+                hoverProps: { opacity: 0.85 },
+                onClick: { $setLocal: 'page', value: { $: 'phone.route' } },
+              },
+              children: [
+                {
+                  type: 'Column',
+                  props: {
+                    width: '100%',
+                    p: '3px',
+                    r: '22px',
+                    border: { $: `phone.route == ${CURRENT}.route ? '2px solid accent' : '2px solid transparent'` },
+                  },
+                  children: [phoneFrame(shot('phone.src', '390 / 844'), { width: '100%' })],
+                },
+                text([{ $: 'phone.page' }], {
+                  variant: 'footnote',
+                  truncate: true,
+                  maxWidth: '100%',
+                  color: { $: `phone.route == ${CURRENT}.route ? 'accent-text' : 'text-muted'` },
+                }),
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  ],
+};
+
 /** The picture on the stage, or the composition drawn in its theme where there is none. */
 const stageView: SchemaNode = {
   type: 'Column',
@@ -194,32 +253,15 @@ const stageView: SchemaNode = {
       props: {
         condition: { $: "local.device == 'mobile'" },
         then: {
-          type: 'Row',
-          props: { gap: '600', ax: 'center', width: '100%' },
-          children: [
-            {
-              type: '$if',
-              props: {
-                condition: { $: 'count(view.mobile) > 0' },
-                then: {
-                  type: '$each',
-                  props: { items: { $: PHONES }, as: 'phone' },
-                  children: [
-                    phoneFrame(shot('phone.src', '390 / 844'), {
-                      width: '34%',
-                      maxWidth: '260px',
-                      display: { $: "index > 0 ? 'none' : 'flex'" },
-                      smUpProps: { display: 'flex' },
-                    }),
-                  ],
-                },
-                else: phoneFrame(themedPage('view.theme', 'example.name', '390 / 844'), {
-                  width: '34%',
-                  maxWidth: '260px',
-                }),
-              },
-            },
-          ],
+          type: '$if',
+          props: {
+            condition: { $: 'count(view.mobile) > 0' },
+            then: phoneRow,
+            else: phoneFrame(themedPage('view.theme', 'example.name', '390 / 844'), {
+              width: '34%',
+              maxWidth: '260px',
+            }),
+          },
         },
         else: browserFrame(
           {
@@ -237,11 +279,11 @@ const stageView: SchemaNode = {
   ],
 };
 
-/** The pages, small, under the stage: pressing one puts it on the stage. */
+/** The pages, small, under the desktop stage: pressing one puts it on the stage. The phones are their own row. */
 const thumbnails: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(view.pages) > 1' },
+    condition: { $: "local.device != 'mobile' && count(view.pages) > 1" },
     then: {
       type: 'Row',
       props: {
@@ -275,7 +317,7 @@ const thumbnails: SchemaNode = {
                 onClick: { $setLocal: 'page', value: { $: 'thumb.route' } },
               },
               children: [
-                shot('thumb.src', { $: "local.device == 'mobile' ? '390 / 520' : '16 / 10'" } as never, {
+                shot('thumb.src', '16 / 10', {
                   r: '200',
                   border: '1px solid border',
                 }),
