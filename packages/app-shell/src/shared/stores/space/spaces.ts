@@ -1126,6 +1126,8 @@ export function createSpaceList(deps: SpaceListDeps) {
       // since — and the case that matters here is the one where neither covers it: a join this
       // client abandoned, finished by the backend while the page was reloading. Joining again there
       // is how one space becomes two.
+      // Validate first, so an address the join contract rejects cannot match a dataset either.
+      const target = joinTargetOf(id);
       const alreadyJoined = (await lifecycle.list().catch(() => null))?.find((ref) => datasetAnswersTo(ref, id));
       if (alreadyJoined) {
         trace('space', 'join:already', { id: alreadyJoined.id });
@@ -1136,7 +1138,7 @@ export function createSpaceList(deps: SpaceListDeps) {
       let joinedRef: DatasetRef | null = null;
       try {
         // The adapter normalizes bare shared ids to its own URI scheme.
-        joinedRef = await lifecycle.join!(joinTargetOf(id));
+        joinedRef = await lifecycle.join!(target);
       } catch (error) {
         // A backend that answered has been believed. Only a call that gave up leaves the question
         // open, and only then is it worth watching for the join to land without us.
