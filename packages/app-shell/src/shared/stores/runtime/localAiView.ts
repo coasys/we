@@ -204,7 +204,7 @@ export function runtimeView(runtime: LocalAiRuntimeStatus): LocalAiRuntimeView {
   };
 }
 
-/** Everything the "This device" section shows, from what the backend last said. */
+/** Everything the "Local AI" section shows, from what the backend last said. */
 export interface LocalAiView {
   /** The machine and the plan have been read. */
   loaded: boolean;

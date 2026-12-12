@@ -13,11 +13,11 @@ import { adminSection, confirmModal, discardGuard, emptyNote } from '@we/templat
  * OpenAI, Anthropic). So the page has two lists and two forms: the servers, with their addresses,
  * keys and health; and the models, each naming its server and the id the server knows it by.
  *
- * Where the backend can install and run model servers itself (local AI), "This device" comes first:
+ * Where the backend can install and run model servers itself (local AI), "Local AI" comes first:
  * the machine it found, the models and programs fitted to it, an install with its progress, and how
  * the servers run. Those servers are listed with the rest but are the backend's — edited and removed
- * only through "This device". Before anything is set up, the page asks which of three ways to go
- * (this device, a model server, or skip), the choice the launcher's onboarding offers.
+ * only through "Local AI". Before anything is set up, the page asks which of three ways to go
+ * (local, an external endpoint, or skip), the choice the launcher's onboarding offers.
  *
  * Both forms live in `modelAdminStore` rather than in `$localState`: their fields depend on each other
  * (the kind of model decides which servers fit, the server decides which models are listed), and a
@@ -460,7 +460,7 @@ const endpointCard: SchemaNode = {
     },
     // Its address is a port the backend chose and may change at the next start: what it is matters more.
     footnote({
-      $: "endpoint.managed ? 'Run by local AI on this device. Start, stop or remove it under This device.' : endpoint.baseUrl",
+      $: "endpoint.managed ? 'Runs on this computer. Start, stop or remove it under Local AI.' : endpoint.baseUrl",
     }),
     {
       type: 'Row',
@@ -741,7 +741,7 @@ const taskCard: SchemaNode = {
   ],
 };
 
-// ── This device ─────────────────────────────────────────────────────────────────
+// ── Local AI ─────────────────────────────────────────────────────────────────
 
 /** Nothing is set up yet: no server, and local AI not installed. When Settings offers the choice. */
 const UNSET = '!modelAdminStore.localAi.installed && !count(modelAdminStore.aiEndpoints)';
@@ -837,12 +837,17 @@ const setupChooser = (choosing: string, heading: boolean): SchemaNode => ({
           type: 'Row',
           props: { gap: '300', wrap: true },
           children: [
-            setupChoice('local', 'cpu', 'This device', 'Recommended. AI runs on this computer, and nothing leaves it.'),
+            setupChoice(
+              'local',
+              'cpu',
+              'Local (recommended)',
+              'Sets up a private AI server on this computer. Nothing leaves it.',
+            ),
             setupChoice(
               'server',
               'hard-drives',
-              'A model server',
-              'Use Ollama or another model server, or an online service such as OpenAI with your key.',
+              'External endpoint',
+              'Use a model server by its address, or a service such as OpenAI with your key.',
             ),
             // The first run has its own "Skip for now" beside Continue: a card for it as well is two
             // ways to say the same thing.
@@ -1073,7 +1078,7 @@ const localSection = (shown: string): SchemaNode => ({
       },
       children: [
         adminSection({
-          title: 'This device',
+          title: 'Local AI',
           icon: 'cpu',
           refresh: 'modelAdminStore.loadLocalAi',
           children: [
@@ -1199,7 +1204,7 @@ const localSection = (shown: string): SchemaNode => ({
 });
 
 /**
- * "Set up AI": the choice between this device, a model server and nothing for now, and what each
+ * "Set up AI": the choice between local AI, an external endpoint and nothing for now, and what each
  * choice opens — the device and its plan, or the servers. One fragment for the two places that ask
  * the question: the AI settings, and a first run's AI step (`aiSetupStep` in the sign-in screen).
  *

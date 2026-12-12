@@ -1575,7 +1575,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           tone: 'success',
         },
       ]);
-      expect(store.aiEndpoints()[0]).toMatchObject({ kindLabel: 'This device', editable: false });
+      expect(store.aiEndpoints()[0]).toMatchObject({ kindLabel: 'Local AI', editable: false });
     });
 
     it('keeps a failed install’s reason on screen', async () => {

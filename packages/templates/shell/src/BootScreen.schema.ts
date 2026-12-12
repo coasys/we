@@ -543,7 +543,7 @@ const settingUpState: SchemaNode = {
  *
  * The choice and what each answer opens are the AI settings' own (`aiSetupFlow`), so the step and
  * Settings cannot ask two different questions. The cards are those this connection can act on —
- * "This device" only where it may install on this computer — and Skip is always there. Wider
+ * "Local" only where it may install on this computer — and Skip is always there. Wider
  * than the other steps, since it holds a plan and a list of servers, and scrolled inside itself so
  * its buttons stay in reach on a short window.
  */

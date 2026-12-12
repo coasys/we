@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Screen, StepInput } from './screens';
@@ -524,8 +527,42 @@ describe('the identity created screen', () => {
   it('shows no DID and no key log', async () => {
     await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:QmSecretLooking', keyId: 'd1' });
     expect(document.body.textContent).toContain('Identity created');
-    expect(document.body.textContent).toContain('is your first device');
+    expect(document.body.textContent).not.toContain('first device');
     expect(document.body.textContent).not.toMatch(/did:|key log/i);
+  });
+
+  it('leads with nothing, and leaves by a button that says what comes next', async () => {
+    await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' });
+    expect(document.querySelector('h1 + p')).toBeNull();
+    const buttons = Array.from(document.querySelectorAll('button'));
+    expect(buttons.map((b) => b.textContent)).toEqual(['Get started']);
+    expect(buttons[0]!.classList.contains('start')).toBe(true);
+  });
+
+  it('names the app the build was made for on that button', async () => {
+    vi.doMock('virtual:we-identity-brand', () => ({ default: { name: 'Coasys', mark: null } }));
+    try {
+      await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' });
+      expect(Array.from(document.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Start using Coasys']);
+    } finally {
+      vi.doUnmock('virtual:we-identity-brand');
+    }
+  });
+
+  it('leads with the note a later step left, when there is one', async () => {
+    await openScreen({
+      screen: 'identity-ready',
+      did: 'did:scid:coasys:1:Qm',
+      keyId: 'd1',
+      note: 'Your devices were not saved.',
+    });
+    expect(document.querySelector('h1 + p')?.textContent).toBe('Your devices were not saved.');
+  });
+
+  it('gives the swirl to that button alone, and holds it still under reduced motion', () => {
+    const css = readFileSync(resolve(import.meta.dirname, 'identity.css'), 'utf8');
+    expect(css).toMatch(/button\.start[^{]*\{[^}]*animation: start-swirl/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*button\.start[^{]*\{\s*animation: none/);
   });
 });
 

@@ -284,7 +284,8 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'identity-ready':
       return {
         title: 'Identity created',
-        lead: [`This ${noun} is your first device.`, ...(screen.note ? [screen.note] : [])].join(' '),
+        // Only a warning the later steps left (the device list was not saved) leads; nothing else to say.
+        lead: screen.note ?? '',
       };
     case 'name-device':
       return {

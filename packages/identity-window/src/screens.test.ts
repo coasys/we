@@ -594,8 +594,9 @@ describe('the identity window', () => {
 
   it('adds a note to the identity being ready, which a later step left', () => {
     const ready: Screen = { screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1', note: 'Late.' };
-    expect(heading(ready).lead).toMatch(/ Late\.$/);
-    expect(heading({ ...ready, note: null }).lead).not.toContain('null');
+    expect(heading(ready).lead).toBe('Late.');
+    expect(heading({ ...ready, note: null }).lead).toBe('');
+    expect(heading(ready).lead).not.toContain('first device');
   });
 
   it('draws a DID on no screen that makes an identity, and no key log either', () => {

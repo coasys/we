@@ -205,7 +205,11 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** A button whose handler may be a step: `run` draws its outcome, failures included. */
-function button(label: string, onClick: () => unknown, kind: 'primary' | 'danger' | '' = ''): HTMLButtonElement {
+function button(
+  label: string,
+  onClick: () => unknown,
+  kind: 'primary' | 'primary start' | 'danger' | '' = '',
+): HTMLButtonElement {
   const b = el('button', { className: kind, type: 'button', textContent: label });
   b.addEventListener('click', () => void onClick());
   return b;
@@ -854,8 +858,24 @@ function draw(screen: Screen) {
   if (screen.screen !== 'enter-words') forgetWords();
   if (screen.screen !== 'set-passphrase') keptPassphrase = null;
   const { title, lead } = heading(screen, host.deviceNoun);
-  const parts: Child[] = [el('h1', { textContent: title }), el('p', { textContent: lead }), ...body(screen)];
-  if (isLast(screen)) parts.push(el('div', { className: 'row' }, button('Done', finish, 'primary')));
+  const parts: Child[] = [
+    el('h1', { textContent: title }),
+    ...(lead ? [el('p', { textContent: lead })] : []),
+    ...body(screen),
+  ];
+  if (isLast(screen)) {
+    // The identity is made: the one button that leaves the window is the app's way in, drawn to say so.
+    const start = screen.screen === 'identity-ready';
+    parts.push(
+      el(
+        'div',
+        { className: 'row' },
+        start
+          ? button(brand?.name ? `Start using ${brand.name}` : 'Get started', finish, 'primary start')
+          : button('Done', finish, 'primary'),
+      ),
+    );
+  }
   root.replaceChildren(...parts);
   // A refused word's field first, else the first field.
   (
