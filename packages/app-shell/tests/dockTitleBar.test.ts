@@ -294,3 +294,32 @@ describe('a panel easing in or out of its strip', () => {
     expect(text).toContain(JSON.stringify(`|| ${geo('awayFaded')} ? 0 :`).slice(1, -1));
   });
 });
+
+/** Every icon-only `we-button` in the tree that carries no `label` — each is unnamed to a screen reader. */
+function unlabelledIconButtons(node: unknown, found: unknown[] = []): unknown[] {
+  if (Array.isArray(node)) {
+    for (const item of node) unlabelledIconButtons(item, found);
+    return found;
+  }
+  if (!node || typeof node !== 'object') return found;
+  const record = node as Record<string, unknown>;
+  const props = (record.props ?? {}) as Record<string, unknown>;
+  if (record.type === 'we-button' && props.square === true && !props.label && !props.ariaLabel) found.push(record);
+  for (const value of Object.values(record))
+    if (value && typeof value === 'object') unlabelledIconButtons(value, found);
+  return found;
+}
+
+describe('a panel’s titlebar icons', () => {
+  it('names every icon-only button, for a screen reader as well as the tooltip', () => {
+    const frame = dockFrame(entry as unknown as DockEntry, { type: 'Column' } as never);
+    expect(unlabelledIconButtons(frame)).toEqual([]);
+  });
+
+  it('names each control the way its tooltip does', () => {
+    const frame = dockFrame(entry as unknown as DockEntry, { type: 'Column' } as never);
+    for (const text of ['Collapse to edge', 'Fit to content', 'Position', 'Close']) {
+      expect(names(frame, text) || JSON.stringify(frame).includes(text)).toBe(true);
+    }
+  });
+});

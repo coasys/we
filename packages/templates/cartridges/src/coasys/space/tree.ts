@@ -190,7 +190,10 @@ const calls = group(
         treeRow({
           nested: true,
           value: { $: "'call|' + call.id" },
-          label: { $: "call.title ? call.title : 'Call'" },
+          // A call has no name of its own unless somebody gave it one. While it runs, the Live tag
+          // beside "Call" says so (a longer name does not fit beside the tag); once it is over it
+          // says "Call ended", and the time beside it is when it was.
+          label: { $: `call.title ? call.title : (${LIVE} ? 'Call' : 'Call ended')` },
           icon: { $: `${LIVE} ? 'phone-call' : 'phone'` },
           badge: {
             type: '$if',
@@ -1008,6 +1011,18 @@ const findOrAsk: SchemaNode = {
 };
 
 /**
+ * True while a shared space is still being published, which is the whole of why a call cannot start
+ * yet: a call runs on the space's shared address, and a new shared space has none until the publish
+ * lands (it runs in the background and can take a while). The space's `access` says it is going to be shared, and `canCall`
+ * says it is not yet — a personal space is `personal` and never gets here, so this is never a
+ * button waiting on something that will not come.
+ *
+ * A template reads the space's own record for this rather than the host's share progress, which is
+ * chrome-only.
+ */
+export const CALL_PREPARING = "!modules.call.canCall && spaceSettings.currentSpace.access == 'shared'";
+
+/**
  * Start a call here. Shown only while no call is running, so this is only ever a new call.
  *
  * `startCall`, not `goToCall`: with nothing running, `goToCall` continues the call the address
@@ -1020,16 +1035,25 @@ const callButton: SchemaNode = {
   type: '$if',
   props: {
     // Only while there is no call here: once there is, its row under Calls, tagged Live, is the way in.
-    condition: { $: 'modules.call.canCall && !count(modules.call.liveCalls)' },
+    // Also while the space is getting ready, so the wait is shown rather than the button being absent.
+    condition: { $: `(modules.call.canCall || (${CALL_PREPARING})) && !count(modules.call.liveCalls)` },
     then: {
       type: 'Column',
       props: { p: '300', ax: 'start' },
       children: [
         {
           type: 'we-button',
-          // Solid, in the accent: starting a call is the one thing the tree invites.
-          props: { variant: 'solid', onClick: { $invoke: 'modules.call.startCall' } },
-          children: [{ type: 'we-icon', props: { name: 'phone' } }, 'Start a call'],
+          // Solid, in the accent: starting a call is the one thing the tree invites. `loading` while the
+          // space is getting ready: the button refuses the press and says why, rather than dimming.
+          props: {
+            variant: 'solid',
+            loading: { $: CALL_PREPARING },
+            onClick: { $invoke: 'modules.call.startCall' },
+          },
+          children: [
+            { type: 'we-icon', props: { name: 'phone' } },
+            { $: `${CALL_PREPARING} ? 'Getting ready…' : 'Start a call'` },
+          ],
         },
       ],
     },

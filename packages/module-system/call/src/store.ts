@@ -367,7 +367,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   const [stageReveal, setStageReveal] = signal(0);
   /**
-   * Whether the call-settings popover is up — a store flag because its openers live in two
+   * Whether the call-settings sheet is up — a store flag because its openers live in two
    * subtrees: the gear the row draws while it has room, and the menu line that replaces it below
    * `base`. A `$localState` on the gear's column answered the first of those and could not answer
    * the second — a menu line cannot write a local declared in a sibling subtree.
@@ -2316,7 +2316,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * the shape is state.
      *
      * The module's entire statement about geometry, and it is an opening bid and nothing else: the
-     * bottom edge, a small card, floating. It does not know the sidebar's width, the module rail's,
+     * right edge, a small card, floating. It does not know the sidebar's width, the module rail's,
      * or the size of the window — the host owns all of that, which is what lets the same declaration
      * inset on a monitor and overlay on a laptop with nothing here changing. Size, position, whether
      * it displaces content and whether it covers the screen are all the host's afterwards, on the
@@ -2334,7 +2334,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * Openness is the panel's own `open` key (`stageOpen`), so the bid says what it wants and
      * nothing else.
      */
-    stageBid: (): PanelBid => ({ edge: 'bottom', size: 'sm', float: true, aspect: stageAspect() }),
+    /*
+      The right edge, not the bottom: a floating card on the bottom edge sits dead centre over the
+      Feed's message box, so a person on a call could not write to the space they were calling in.
+      On the right it is vertically centred, which clears the composer along the bottom at the
+      smallest window this app supports, and the host still lets them move it anywhere.
+    */
+    stageBid: (): PanelBid => ({ edge: 'right', size: 'sm', float: true, aspect: stageAspect() }),
 
     /*
       Synthetic participants, and the two controls that change how many — see `devPeers`.
@@ -2380,7 +2386,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
      */
     stageReveal,
     /**
-     * Whether the call-settings popover is up — the gear's flag, now the menu line's too.
+     * Whether the call-settings sheet is up — the gear's flag, now the menu line's too.
      *
      * Unmarked plumbing like `stageOpen`: a space template has no business reaching into the call's
      * chrome, and it could not — `modules.call.*` outside the chrome surface is empty.
@@ -2899,14 +2905,14 @@ export function createCallStore(deps: ModuleStoreDeps) {
     /** Put the video away. The panel declaration's `close`, so the titlebar has a way to dismiss it. */
     closeStage: () => setVisible(false),
     /**
-     * Open or close the call-settings popover — the gear while the row is roomy, the menu line it
+     * Open or close the call-settings sheet — the gear while the row is roomy, the menu line it
      * folds into below `base`.
      *
      * Unmarked, like the stage plumbing beside it: chrome-tier vocabulary a fragment calls, not
      * state a template asks for.
      */
     toggleCallSettings: () => setSettingsOpen(!settingsOpen()),
-    /** Close the popover outright — the panel's own ×, and teardown's. */
+    /** Close the sheet outright — its own ×, and teardown's. */
     closeCallSettings: () => setSettingsOpen(false),
 
     /**

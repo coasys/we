@@ -2045,7 +2045,11 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: 'we-text',
                                             props: { truncate: true, flex: '1', minWidth: '0' },
-                                            children: [{ $: "call.title ? call.title : 'Call'" }],
+                                            children: [
+                                              {
+                                                $: "call.title ? call.title : (find(modules.call.liveCalls, { recordId: call.id }) ? 'Call' : 'Call ended')",
+                                              },
+                                            ],
                                           },
                                           {
                                             type: '$if',
@@ -3749,15 +3753,26 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: 'modules.call.canCall && !count(modules.call.liveCalls)' },
+                      condition: {
+                        $: "(modules.call.canCall || (!modules.call.canCall && spaceSettings.currentSpace.access == 'shared')) && !count(modules.call.liveCalls)",
+                      },
                       then: {
                         type: 'Column',
                         props: { p: '300', ax: 'start' },
                         children: [
                           {
                             type: 'we-button',
-                            props: { variant: 'solid', onClick: { $invoke: 'modules.call.startCall' } },
-                            children: [{ type: 'we-icon', props: { name: 'phone' } }, 'Start a call'],
+                            props: {
+                              variant: 'solid',
+                              loading: { $: "!modules.call.canCall && spaceSettings.currentSpace.access == 'shared'" },
+                              onClick: { $invoke: 'modules.call.startCall' },
+                            },
+                            children: [
+                              { type: 'we-icon', props: { name: 'phone' } },
+                              {
+                                $: "!modules.call.canCall && spaceSettings.currentSpace.access == 'shared' ? 'Getting ready…' : 'Start a call'",
+                              },
+                            ],
                           },
                         ],
                       },
@@ -27749,10 +27764,17 @@ export const seedBundles: Bundle[] = [
                                             type: 'we-button',
                                             props: {
                                               variant: 'bare',
-                                              label: 'Start a call',
+                                              label: {
+                                                $: "!modules.call.canCall && spaceSettings.currentSpace.access == 'shared' ? 'Getting ready…' : 'Start a call'",
+                                              },
                                               flex: '1 1 200px',
                                               onClick: { $invoke: 'modules.call.goToCall' },
-                                              disabled: { $: '!modules.call.canCall' },
+                                              disabled: {
+                                                $: "!modules.call.canCall && !(!modules.call.canCall && spaceSettings.currentSpace.access == 'shared')",
+                                              },
+                                              loading: {
+                                                $: "!modules.call.canCall && spaceSettings.currentSpace.access == 'shared'",
+                                              },
                                             },
                                             children: [
                                               {
@@ -27773,7 +27795,11 @@ export const seedBundles: Bundle[] = [
                                                   {
                                                     type: 'we-text',
                                                     props: { fontWeight: 'semibold' },
-                                                    children: ['Start a call'],
+                                                    children: [
+                                                      {
+                                                        $: "!modules.call.canCall && spaceSettings.currentSpace.access == 'shared' ? 'Getting ready…' : 'Start a call'",
+                                                      },
+                                                    ],
                                                   },
                                                   {
                                                     type: 'we-text',

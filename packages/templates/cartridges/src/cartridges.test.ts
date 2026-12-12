@@ -52,7 +52,7 @@ import {
 } from './coasys/space/dna.ts';
 import { callPath, groupPath, INSPECTOR_PANEL, personPath, SELECTED_EXPR, VIEW_PARAM } from './coasys/space/paths.ts';
 import { coasysSpace } from './coasys/space/template.ts';
-import { treeSection } from './coasys/space/tree.ts';
+import { CALL_PREPARING, treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
 import { bundleFileName, type Cartridge, cartridgeBundles, coasys, fieldGuide, toolLibrary } from './index.ts';
@@ -2225,7 +2225,7 @@ describe('the tree’s Start a call', () => {
       treeSection,
       (node) =>
         node.type === 'we-button' &&
-        JSON.stringify((node as { children?: unknown }).children ?? []).includes('"Start a call"'),
+        JSON.stringify((node as { children?: unknown }).children ?? []).includes('Start a call'),
     ) as { props: { onClick: unknown } } | undefined;
 
   it('starts a new call, never continuing the one the address names', () => {
@@ -2236,6 +2236,57 @@ describe('the tree’s Start a call', () => {
     const lineage = pathTo(treeSection, (node) => node === button()) ?? [];
     const gate = lineage.find((node) => node.type === '$if') as { props: { condition: { $: string } } };
     expect(gate.props.condition.$).toContain('!count(modules.call.liveCalls)');
+  });
+});
+
+describe('Start a call while a new space is still being shared', () => {
+  /*
+    `canCall` waits on the space's network address, which a new shared space does not have until its
+    background publish lands (about twenty seconds). Until then the button used to sit dimmed with no
+    word why; it now says it is getting ready, and is busy rather than clickable.
+  */
+  const evaluate = (source: string, roots: Record<string, unknown>) =>
+    evaluateExpression(parseExpression(source), {
+      root: (name) => ({ bound: name in roots, value: roots[name] }),
+      call: (name, args) =>
+        listFunctions()
+          .find((f) => f.name === name)
+          ?.impl(args, { context: {}, stores: {} }),
+    });
+  const at = (canCall: boolean, access: string) => ({
+    modules: { call: { canCall } },
+    spaceSettings: { currentSpace: { access } },
+  });
+
+  it('is preparing for a shared space that cannot call yet, and only then', () => {
+    expect(evaluate(CALL_PREPARING, at(false, 'shared'))).toBe(true);
+    expect(evaluate(CALL_PREPARING, at(true, 'shared'))).toBe(false);
+    expect(evaluate(CALL_PREPARING, at(false, 'personal'))).toBe(false);
+  });
+
+  it('shows the tree button busy and renamed while preparing', () => {
+    const button = findNode(
+      treeSection,
+      (node) => node.type === 'we-button' && JSON.stringify(node).includes('Getting ready…'),
+    ) as { props: { loading: { $: string }; onClick: unknown } };
+    expect(button.props.loading.$).toBe(CALL_PREPARING);
+    expect(JSON.stringify(button)).toContain('Start a call');
+    expect(button.props.onClick).toEqual({ $invoke: 'modules.call.startCall' });
+  });
+
+  it('shows the feed hint busy rather than dimmed while preparing', () => {
+    const json = JSON.stringify(spaceRoutes);
+    expect(json).toContain('Getting ready…');
+    expect(json).toContain(JSON.stringify(`!modules.call.canCall && !(${CALL_PREPARING})`).slice(1, -1));
+  });
+});
+
+describe('the Calls rows in the tree', () => {
+  it('say "Call ended" for an untitled call that is over, and keep "Call" with Live while it runs', () => {
+    const json = JSON.stringify(treeSection);
+    expect(json).toContain("? 'Call' : 'Call ended'");
+    // The Live badge is kept for a running call.
+    expect(json).toContain('Live');
   });
 });
 

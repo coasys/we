@@ -203,12 +203,13 @@ describe('what the call still decides about its own video', () => {
 
   it('always overlays, and leaves everything else about the panel to the host', () => {
     // The module's whole statement about layout, and it is now one sentence: a card, floating, on
-    // the bottom edge, when it opens. Position, size, whether it displaces content and whether it
-    // covers the screen are all the host's, on the panel's own titlebar.
+    // the right edge, when it opens — not the bottom, where a floating card covers the Feed's
+    // message box. Position, size, whether it displaces content and whether it covers the screen
+    // are all the host's, on the panel's own titlebar.
     const store = makeStore();
     store.toggleStage();
 
-    expect(store.stageBid()).toMatchObject({ edge: 'bottom', size: 'sm', float: true });
+    expect(store.stageBid()).toMatchObject({ edge: 'right', size: 'sm', float: true });
   });
 
   it('no longer offers a placement, a size, or a full screen', () => {

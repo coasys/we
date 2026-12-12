@@ -39,8 +39,15 @@ export async function inTheCall(page) {
     await count.first().waitFor({ state: 'visible', timeout: 5_000 });
     return await participants(count);
   } finally {
-    // The same control again: the gear and the menu line both toggle the popover.
-    await toggle().catch(() => {});
+    // Settings is a modal sheet now, so the gear is behind it: close it by its own Done button.
+    // `toggle` is kept for a page where the sheet is not there to close.
+    const done = page.getByRole('button', { name: 'Done', exact: true });
+    if (await anyVisible(done))
+      await done
+        .first()
+        .click({ timeout: 5_000 })
+        .catch(() => {});
+    else await toggle().catch(() => {});
   }
 }
 
@@ -58,7 +65,7 @@ async function anyVisible(locator) {
 }
 
 /**
- * Opens the call settings popover through the bar, and resolves with what closes it again — or null
+ * Opens the call settings sheet through the bar, and resolves with what closes it again — or null
  * when there is no bar to open it from. The gear while the bar has room, the "Call settings…" line
  * of its More menu when it does not; the gear has no name of its own, only its tooltip's
  * `aria-description`.
