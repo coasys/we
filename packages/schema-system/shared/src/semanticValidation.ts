@@ -1114,6 +1114,23 @@ function walkOperatorNode(
 
   if (type === VIEW_SLOT) checkViewSlot(props, path, ctx, state, errors);
 
+  // A name a handler binds for itself hides the item inside every handler below: `event.id` in an
+  // onClick reads the click, not the row, and the write lands nowhere with no error to say why.
+  // Only flagged when some handler below reads the name; a row named `event` that no handler
+  // touches is fine.
+  if (
+    BINDING_DEFAULTS[type] !== undefined &&
+    typeof props.as === 'string' &&
+    HANDLER_NAMES.has(props.as) &&
+    handlerReads(n, props.as)
+  ) {
+    errors.push({
+      path: `${path}.props.as`,
+      message: `"${props.as}" is a name every handler binds for what it was given, so inside an onClick or onChange below it reads that and not this ${type === '$each' ? 'row' : 'value'}. Name it something else ("ev", "row", "it").`,
+      severity: 'warning',
+    });
+  }
+
   // Walk children of operator nodes, with whatever name this one binds for them.
   walkChildren(n, path, ctx, withBoundName(type, props, state), errors);
 }
@@ -1160,6 +1177,30 @@ function checkViewSlot(
   const withSubject = { ...state, contextScope: new Set([...state.contextScope, 'subject']) };
   if (props.default && typeof props.default === 'object')
     checkBranchSlot(props.default, `${path}.props.default`, ctx, withSubject, errors);
+}
+
+/** Names a handler binds for what it was given (see `propResolvers`), and so hides inside it. */
+const HANDLER_NAMES = new Set(['event', 'result', 'arg']);
+
+/** Whether a handler anywhere under `node` reads `name` in one of its expressions. */
+function handlerReads(node: unknown, name: string): boolean {
+  const reads = new RegExp(`(^|[^\\w.$])${name}\\b`);
+  const inHandler = (value: unknown): boolean => {
+    if (typeof value === 'string') return false;
+    if (Array.isArray(value)) return value.some(inHandler);
+    if (!value || typeof value !== 'object') return false;
+    const record = value as Record<string, unknown>;
+    if (typeof record.$ === 'string' && reads.test(record.$)) return true;
+    return Object.values(record).some(inHandler);
+  };
+  const visit = (value: unknown): boolean => {
+    if (Array.isArray(value)) return value.some(visit);
+    if (!value || typeof value !== 'object') return false;
+    return Object.entries(value as Record<string, unknown>).some(([key, child]) =>
+      /^on[A-Z]/.test(key) || key.startsWith('on:') ? inHandler(child) : visit(child),
+    );
+  };
+  return visit(node);
 }
 
 /** The context name a binding operator gives its subtree, if this is one. */
