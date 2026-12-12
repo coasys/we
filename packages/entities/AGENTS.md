@@ -641,6 +641,11 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: edits any record type
 
+- ops.core.editRecords — Change the named fields of several records of any type as one act — marking a list read, archiving a selection — each { entity, id, fields }, leaving the rest of each record.
+  Params: records: list (required) — Each { entity, id, fields }.
+  Returns: nothing
+  Writes: edits any record type (may write many records in one call)
+
 - ops.core.ensureBoardFor — Give a collection a board once it holds a task, and not before; answers with the board’s id, or nothing while it holds no task.
   Params: collection: string (required) — The collection — a call, usually.; states: list (required) — The slugs a new board gets a column for, in order.
   Returns: a value, read in onSuccess as result
