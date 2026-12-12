@@ -53,11 +53,50 @@ describe('keyLogRows', () => {
 });
 
 describe('deviceRows', () => {
+  it('does not offer to remove the only active device, and shows no raw log position', () => {
+    const only = deviceRows([
+      {
+        keyId: 'd1',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: true,
+        addedSeq: 0,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
+    ]);
+    expect(only[0].canUnlink).toBe(false);
+    expect(only[0].subtitle).not.toContain('#');
+    expect(only[0].status).toBe('Active');
+
+    const two = deviceRows([
+      {
+        keyId: 'd1',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: true,
+        addedSeq: 0,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
+      {
+        keyId: 'd2',
+        sign: 'z',
+        author: 'did:key:z',
+        thisDevice: false,
+        addedSeq: 1,
+        unlinkedSeq: null,
+        revokedSeq: null,
+      },
+    ]);
+    expect(two.map((r) => r.canUnlink)).toEqual([true, true]);
+  });
+
   it('does not offer to unlink this computer once its key is unlinked or revoked', () => {
     const rows = deviceRows([
       { keyId: 'd1', sign: 'z', author: 'did:key:z', thisDevice: true, addedSeq: 0, unlinkedSeq: 3, revokedSeq: null },
     ]);
-    expect(rows.map((r) => [r.status, r.canUnlink, r.canRevoke])).toEqual([['Unlinked', false, false]]);
+    expect(rows.map((r) => [r.status, r.canUnlink, r.canRevoke])).toEqual([['Removed', false, false]]);
   });
 
   it('puts valid keys first and this computer on top, and offers revoke for the others only, unlink for any active key', () => {
@@ -85,10 +124,10 @@ describe('deviceRows', () => {
     expect(rows.map((r) => [r.keyId, r.label, r.status, r.canUnlink, r.canRevoke])).toEqual([
       ['d1', 'This computer', 'Active', true, false],
       ['d3', 'Unnamed device', 'Active', true, true],
-      ['d2', 'Unnamed device', 'Revoked', false, false],
+      ['d2', 'Unnamed device', 'Removed', false, false],
     ]);
     // A device row names no key id; the Key log page is where those are read.
-    expect(rows[1].subtitle).toBe('added at #3');
+    expect(rows[1].subtitle).toBe('');
     expect(rows.map((r) => r.icon)).toEqual(['laptop', 'key', 'key']);
   });
 
@@ -138,8 +177,8 @@ describe('deviceRows', () => {
     expect(rows.map((r) => [r.keyId, r.status, r.unlinked, r.revoked, r.canUnlink, r.canRevoke])).toEqual([
       ['d1', 'Active', false, false, true, false],
       ['d4', 'Active', false, false, true, true],
-      ['d2', 'Unlinked', true, false, false, true],
-      ['d3', 'Revoked', true, true, false, false],
+      ['d2', 'Removed', true, false, false, true],
+      ['d3', 'Removed', true, true, false, false],
     ]);
   });
 
@@ -197,7 +236,7 @@ describe('deviceRows', () => {
       ['Laptop', 'laptop', 'Master key sent'],
       ['Old', 'laptop', REVOKED_HOLDER],
     ]);
-    expect(rows[0].subtitle).toBe('This computer · added at #0');
+    expect(rows[0].subtitle).toBe('This computer');
     // Not a master key it keeps: a warning.
     expect(rows[3].holdsMaster).toBe('no');
   });
@@ -237,7 +276,7 @@ describe('deviceRows', () => {
     );
     expect(revoked.map((r) => [r.label, r.status, r.master])).toEqual([
       ['Desktop', 'Active', 'Has master key'],
-      ['Unnamed device', 'Revoked', REVOKED_MAY_HOLD],
+      ['Unnamed device', 'Removed', REVOKED_MAY_HOLD],
     ]);
 
     // A revoked device the log never let keep the master key carries no warning.
@@ -251,7 +290,7 @@ describe('deviceRows', () => {
     const unlinked = [keys[0], { ...keys[1], unlinkedSeq: 2 }];
     const kept = deviceRows(unlinked, [{ keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'yes' }]);
     expect([kept[1].status, kept[1].holdsMaster, kept[1].master, kept[1].rotateMaster]).toEqual([
-      'Unlinked',
+      'Removed',
       'no',
       "Still has your master key. Rotate it if you don't have this device any more.",
       true,
@@ -403,9 +442,9 @@ describe('this device, on a phone and on a desktop', () => {
     expect(custodyDevice(null)).toBeNull();
     const rows = deviceRows(keys, names, [], null, custodyDevice(custody(null)));
     expect(rows.map((r) => [r.keyId, r.label, r.subtitle, r.icon, r.thisDevice, r.canRevoke])).toEqual([
-      ['d1', 'Laptop', 'This computer · added at #0', 'laptop', true, false],
-      ['d2', 'Unnamed device', 'added at #1', 'key', false, true],
-      ['d3', 'Box', 'added at #2', 'hard-drives', false, true],
+      ['d1', 'Laptop', 'This computer', 'laptop', true, false],
+      ['d2', 'Unnamed device', '', 'key', false, true],
+      ['d3', 'Box', '', 'hard-drives', false, true],
     ]);
     // And exactly as before there was a custody device at all.
     expect(rows).toEqual(deviceRows(keys, names, [], null));
@@ -416,10 +455,10 @@ describe('this device, on a phone and on a desktop', () => {
     expect(here).toEqual({ keyId: 'd2', label: 'This phone', icon: 'device-mobile' });
     const rows = deviceRows(keys, names, [], null, here);
     expect(rows.map((r) => [r.keyId, r.label, r.subtitle, r.icon, r.thisDevice, r.canRevoke])).toEqual([
-      ['d2', 'This phone', 'added at #1', 'device-mobile', true, false],
+      ['d2', 'This phone', '', 'device-mobile', true, false],
       // The laptop: its name and kind, and no mark of this device.
-      ['d1', 'Laptop', 'added at #0', 'laptop', false, true],
-      ['d3', 'Box', 'added at #2', 'hard-drives', false, true],
+      ['d1', 'Laptop', '', 'laptop', false, true],
+      ['d3', 'Box', '', 'hard-drives', false, true],
     ]);
     // A name the record gives the phone stays its label, with "This phone" beside it.
     const named = deviceRows(
@@ -429,7 +468,7 @@ describe('this device, on a phone and on a desktop', () => {
       null,
       here,
     );
-    expect(named[0]).toMatchObject({ keyId: 'd2', label: 'Pixel', subtitle: 'This phone · added at #1' });
+    expect(named[0]).toMatchObject({ keyId: 'd2', label: 'Pixel', subtitle: 'This phone' });
   });
 
   it('a phone offers Unlink on no row: its identity page cannot unlink a key', () => {
@@ -500,7 +539,7 @@ describe('this device, on a phone and on a desktop', () => {
     expect(deviceRows(keys, unnamed, [], null, desktop)[0]).toMatchObject({
       keyId: 'd1',
       label: 'Linux computer',
-      subtitle: 'This computer · added at #0',
+      subtitle: 'This computer',
     });
     const phone = custodyDevice(custody({ keyId: 'd2', kind: 'phone-app', form: 'phone' }));
     expect(servingDevice(keys, unnamed, phone)).toEqual({
@@ -509,7 +548,7 @@ describe('this device, on a phone and on a desktop', () => {
       icon: 'laptop',
     });
     const host = deviceRows(keys, unnamed, [], null, phone).find((r) => r.keyId === 'd1');
-    expect(host).toMatchObject({ label: 'Linux computer', subtitle: 'added at #0' });
+    expect(host).toMatchObject({ label: 'Linux computer', subtitle: '' });
   });
 });
 
