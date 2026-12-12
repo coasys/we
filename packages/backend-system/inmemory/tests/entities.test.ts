@@ -85,6 +85,18 @@ describe('reading and writing', () => {
     expect(reloaded?.name).toBe('After');
   });
 
+  it('keeps a file handed over as FileData as its data URI, which reads back renderable', async () => {
+    const file = { name: 'heron.png', file_type: 'image/png', size: 3, data_base64: 'iVBO' };
+    const image = await ImageBlock.create(dataset, { src: file });
+    const reloaded = await ImageBlock.findOne(dataset, { where: { id: image.id as string } });
+    expect(reloaded?.src).toBe('data:image/png;base64,iVBO');
+    // An address already, as the block layer writes it, is kept as it is.
+    const again = await ImageBlock.create(dataset, { src: 'data:image/jpeg;base64,/9j/' });
+    expect((await ImageBlock.findOne(dataset, { where: { id: again.id as string } }))?.src).toBe(
+      'data:image/jpeg;base64,/9j/',
+    );
+  });
+
   it('deletes', async () => {
     const space = await Space.create(dataset, { name: 'Doomed' });
     await (space as unknown as { delete(): Promise<void> }).delete();
