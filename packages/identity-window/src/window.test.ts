@@ -563,10 +563,42 @@ describe('a link to hand over', () => {
     expect(document.body.textContent).toContain('Waiting for the bot');
   });
 
-  it('says "Copied" after Copy link', async () => {
+  const copyWith = async (clipboard: Partial<Clipboard> | undefined) => {
+    Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
     await openScreen(offer(true));
+    // Taken before the click: the test's step answers the claim wait at once, which replaces the screen.
     const copy = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Copy link')!;
+    const link = document.querySelector<HTMLElement>('.link')!;
+    const problem = Array.from(document.querySelectorAll<HTMLElement>('p.error')).find((p) =>
+      p.textContent?.includes("Couldn't copy"),
+    )!;
     copy.click();
+    // The click handler awaits the clipboard: let its promise settle.
+    await new Promise((r) => setTimeout(r, 0));
+    return { copy, link, problem };
+  };
+
+  it('says "Copied" only after the clipboard takes the link', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    const { copy, link, problem } = await copyWith({ writeText });
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^coasys:offer:1:/));
     expect(copy.textContent).toBe('Copied');
+    expect(link.hidden).toBe(true);
+    expect(problem.hidden).toBe(true);
+  });
+
+  it('shows the link to copy by hand when the clipboard refuses the write', async () => {
+    const { copy, link, problem } = await copyWith({ writeText: () => Promise.reject(new Error('denied')) });
+    expect(copy.textContent).toBe('Copy link');
+    expect(problem.hidden).toBe(false);
+    expect(link.hidden).toBe(false);
+    expect(link.textContent).toMatch(/^coasys:offer:1:/);
+  });
+
+  it('shows the link to copy by hand when there is no clipboard', async () => {
+    const { copy, link, problem } = await copyWith(undefined);
+    expect(copy.textContent).toBe('Copy link');
+    expect(problem.hidden).toBe(false);
+    expect(link.hidden).toBe(false);
   });
 });

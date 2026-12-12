@@ -305,14 +305,24 @@ function typed(input: HTMLInputElement | null): string | undefined {
  * still works.
  */
 function shareable(text: string, qrSvg: string, alt: string, expires: number, waiting: string, withQr = true): Child[] {
-  const copy = button('Copy link', () => {
-    void navigator.clipboard?.writeText(text);
-    copy.textContent = 'Copied';
-  });
-  // The link itself is long and means nothing to read: "Copy link" and the code carry it. It stays in
-  // the page, hidden, as the one place the copy and the code take it from.
+  // The link itself is long and means nothing to read: "Copy link" and the code carry it. It shows only
+  // when the copy fails, so the person can select it and copy it by hand.
   const link = el('div', { className: 'link', textContent: text });
   link.hidden = true;
+  const problem = el('p', { className: 'error', textContent: "Couldn't copy the link. Select it below and copy it." });
+  problem.hidden = true;
+  const copy = button('Copy link', async () => {
+    try {
+      // With no clipboard API, this throws a TypeError, which takes the same path as a refused write.
+      await navigator.clipboard.writeText(text);
+      copy.textContent = 'Copied';
+      problem.hidden = true;
+    } catch {
+      copy.textContent = 'Copy link';
+      problem.hidden = false;
+      link.hidden = false;
+    }
+  });
   const parts: Child[] = [countdown(expires, waiting)];
   if (withQr) {
     const qr = el('img', { className: 'qr' });
@@ -320,7 +330,7 @@ function shareable(text: string, qrSvg: string, alt: string, expires: number, wa
     qr.src = `data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`;
     parts.push(qr);
   }
-  parts.push(link, el('div', { className: 'row' }, copy, button('Cancel', cancel)));
+  parts.push(problem, link, el('div', { className: 'row' }, copy, button('Cancel', cancel)));
   return parts;
 }
 

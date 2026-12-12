@@ -267,6 +267,8 @@ button.danger:hover:not(:disabled) {
 }
 
 .link {
+  /* One click selects the whole link, for a copy by hand when the clipboard refuses. */
+  user-select: all;
   word-break: break-all;
   font-family: var(--mono);
   font-size: var(--we-font-size-100);
