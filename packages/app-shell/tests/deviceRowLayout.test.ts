@@ -2,7 +2,7 @@
  * A device row on Settings → Devices keeps its name readable however long its badges are.
  *
  * A revoked device whose key log let it keep the master key carried, in a badge, "May still have your
- * master key. Replace it to lock this device out.". The row was one line that could not wrap, the name column
+ * master key. Rotate it to lock this device out.". The row was one line that could not wrap, the name column
  * could shrink to nothing, and typography breaks text anywhere: the name came out one letter per
  * line. jsdom has no layout, so this checks the row's shape — the three things that together keep
  * the name whole.
@@ -86,7 +86,7 @@ describe('a device row', () => {
       };
       return !!evaluateExpression(parseExpression((node.props?.condition as { $: string }).$), env);
     };
-    const warning = 'May still have your master key. Replace it to lock this device out.';
+    const warning = 'May still have your master key. Rotate it to lock this device out.';
     const wraps = (line: Node) => {
       expect((line.props!.then as Node).type).toBe('we-text');
       expect((line.props!.then as Node).props?.overflowWrap).toBe('normal');

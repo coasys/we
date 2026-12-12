@@ -85,8 +85,8 @@ export interface DeviceRow {
    * took (or the key log let take) the master key, a warning that its copy is still valid.
    */
   master: string;
-  /** Whether its row leads to "Replace master key": a revoked device whose copy is still valid. */
-  replaceMaster: boolean;
+  /** Whether its row leads to "Rotate master key": a revoked device whose copy is still valid. */
+  rotateMaster: boolean;
 }
 
 /** One request of another device, waiting for an answer. */
@@ -195,7 +195,7 @@ export function keyLogRows(
           break;
         case 'rotate':
           icon = 'arrows-clockwise';
-          title = 'Replaced the master key';
+          title = 'Rotated the master key';
           detail = 'with your recovery phrase';
           break;
       }
@@ -225,20 +225,20 @@ export const DEVICE_ICONS: Record<string, string> = {
 const MASTER_WORDS = { yes: 'Has master key', offered: 'Master key sent', no: '' } as const;
 
 /**
- * A revoked or unlinked device's copy of the master key: neither a revoke nor an unlink replaces the
+ * A revoked or unlinked device's copy of the master key: neither a revoke nor an unlink rotates the
  * master key, so the copy stays valid. Known from the record when it still lists the device; else
  * the key log says the device was let keep the master key (`IdentityCustodyView.endedHolders`), not
  * that it took it. A revoked device is lost or stolen; an unlinked one the person may still have.
- * A rotation at or after the key ended replaced the master key, so the copy no longer counts.
+ * A rotation at or after the key ended rotated the master key, so the copy no longer counts.
  */
 const ENDED_MASTER_WORDS = {
   revoked: {
-    held: 'Still has your master key. Replace it to lock this device out.',
-    may: 'May still have your master key. Replace it to lock this device out.',
+    held: 'Still has your master key. Rotate it to lock this device out.',
+    may: 'May still have your master key. Rotate it to lock this device out.',
   },
   unlinked: {
-    held: "Still has your master key. Replace it if you don't have this device any more.",
-    may: "May still have your master key. Replace it if you don't have this device any more.",
+    held: "Still has your master key. Rotate it if you don't have this device any more.",
+    may: "May still have your master key. Rotate it if you don't have this device any more.",
   },
 } as const;
 
@@ -259,8 +259,8 @@ export function deviceRows(
   devices: DeviceKeyView[],
   names: DeviceNameView[] = [],
   endedHolders: string[] = [],
-  /** The seq of the key log's last rotation, or `null` when the master key was never replaced. */
-  masterReplacedSeq: number | null = null,
+  /** The seq of the key log's last rotation, or `null` when the master key was never rotated. */
+  masterRotatedSeq: number | null = null,
   /**
    * The device the custody service answers for ({@link custodyDevice}): its key, not the one the
    * backend marks, is this device. `null` leaves the backend's mark.
@@ -287,9 +287,9 @@ export function deviceRows(
       const words = revoked ? ENDED_MASTER_WORDS.revoked : unlinked ? ENDED_MASTER_WORDS.unlinked : null;
       const holdsMaster = words ? 'no' : listed;
       const endedSeq = Math.min(device.unlinkedSeq ?? Infinity, device.revokedSeq ?? Infinity);
-      const replacedSince = masterReplacedSeq !== null && endedSeq <= masterReplacedSeq;
+      const rotatedSince = masterRotatedSeq !== null && endedSeq <= masterRotatedSeq;
       const endedMaster =
-        !words || replacedSince
+        !words || rotatedSince
           ? ''
           : listed !== 'no'
             ? words.held
@@ -320,7 +320,7 @@ export function deviceRows(
         name,
         holdsMaster,
         master: endedMaster || MASTER_WORDS[holdsMaster],
-        replaceMaster: endedMaster !== '',
+        rotateMaster: endedMaster !== '',
       };
     });
 }
@@ -358,7 +358,7 @@ export function servingDevice(
   };
 }
 
-/** The seq of the last rotation in `events`, or `null` when the master key was never replaced. */
+/** The seq of the last rotation in `events`, or `null` when the master key was never rotated. */
 export function lastRotation(events: { seq: number; op: string }[]): number | null {
   return events.reduce<number | null>(
     (last, e) => (e.op === 'rotate' && (last === null || e.seq > last) ? e.seq : last),
@@ -388,8 +388,8 @@ export function requestRows(
       id: request.id,
       kind: request.kind,
       title: `${device} asks to remove ${keys}`,
-      // A revoke ends the device key; a copy of the master key stays valid until it is replaced.
-      detail: 'Their device keys stop working. A device with your master key keeps access until you replace it.',
+      // A revoke ends the device key; a copy of the master key stays valid until it is rotated.
+      detail: 'Their device keys stop working. A device with your master key keeps access until you rotate it.',
     };
   });
 }

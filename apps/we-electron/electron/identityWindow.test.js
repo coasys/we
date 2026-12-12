@@ -258,7 +258,7 @@ describe('the identity window', () => {
       { kind: 'take-master' },
       { kind: 'ask-master' },
       { kind: 'retry-send' },
-      { kind: 'replace-master' },
+      { kind: 'rotate-master' },
       { kind: 'restore' },
       { kind: 'remove-master' },
       { kind: 'add-bot' },

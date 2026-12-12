@@ -13,9 +13,9 @@ import {
   shortHash,
 } from '../src/shared/identityRows';
 
-const REVOKED_HOLDER = 'Still has your master key. Replace it to lock this device out.';
+const REVOKED_HOLDER = 'Still has your master key. Rotate it to lock this device out.';
 /** Where only the key log speaks: it let the device keep the master key, and the record is gone. */
-const REVOKED_MAY_HOLD = 'May still have your master key. Replace it to lock this device out.';
+const REVOKED_MAY_HOLD = 'May still have your master key. Rotate it to lock this device out.';
 
 describe('keyLogRows', () => {
   const events = [
@@ -30,7 +30,7 @@ describe('keyLogRows', () => {
     const rows = keyLogRows(events, 'd1');
     expect(rows.map((r) => [r.position, r.title, r.detail])).toEqual([
       ['#4', 'Scope', ''],
-      ['#3', 'Replaced the master key', 'with your recovery phrase'],
+      ['#3', 'Rotated the master key', 'with your recovery phrase'],
       ['#2', 'Revoked d2', 'd2'],
       ['#1', 'Added d2', 'd2'],
       ['#0', 'Created identity', 'with d1 · This computer'],
@@ -282,26 +282,26 @@ describe('deviceRows', () => {
     // A revoked device the log never let keep the master key carries no warning.
     const server = deviceRows([keys[0], { ...keys[1], revokedSeq: 2 }], [], []);
     expect(server[1].master).toBe('');
-    expect(server[1].replaceMaster).toBe(false);
-    expect(revoked[1].replaceMaster).toBe(true);
+    expect(server[1].rotateMaster).toBe(false);
+    expect(revoked[1].rotateMaster).toBe(true);
 
-    // An unlink does not replace the master key either: the row warns, in words for a device the
+    // An unlink does not rotate the master key either: the row warns, in words for a device the
     // person may still have. Before the record's write it still lists the device as a holder.
     const unlinked = [keys[0], { ...keys[1], unlinkedSeq: 2 }];
     const kept = deviceRows(unlinked, [{ keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'yes' }]);
-    expect([kept[1].status, kept[1].holdsMaster, kept[1].master, kept[1].replaceMaster]).toEqual([
+    expect([kept[1].status, kept[1].holdsMaster, kept[1].master, kept[1].rotateMaster]).toEqual([
       'Removed',
       'no',
-      "Still has your master key. Replace it if you don't have this device any more.",
+      "Still has your master key. Rotate it if you don't have this device any more.",
       true,
     ]);
     expect(deviceRows(unlinked, [], ['d2'])[1].master).toBe(
-      "May still have your master key. Replace it if you don't have this device any more.",
+      "May still have your master key. Rotate it if you don't have this device any more.",
     );
     expect(deviceRows(unlinked, [], [])[1].master).toBe('');
   });
 
-  it('stops warning once the master key was replaced at or after the revoke', () => {
+  it('stops warning once the master key was rotated at or after the revoke', () => {
     const keys = [
       {
         keyId: 'd1',
@@ -316,10 +316,10 @@ describe('deviceRows', () => {
     ];
     const stillListed = [{ keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'yes' as const }];
     // A rotation before the revoke left d2 a copy of the new key: the warning stands.
-    expect(deviceRows(keys, stillListed, ['d2'], 1)[1]).toMatchObject({ replaceMaster: true });
-    // The same event (a revoke that also replaced it), or a later one, shuts the copy out.
+    expect(deviceRows(keys, stillListed, ['d2'], 1)[1]).toMatchObject({ rotateMaster: true });
+    // The same event (a revoke that also rotated it), or a later one, shuts the copy out.
     for (const seq of [2, 3]) {
-      expect(deviceRows(keys, stillListed, ['d2'], seq)[1]).toMatchObject({ master: '', replaceMaster: false });
+      expect(deviceRows(keys, stillListed, ['d2'], seq)[1]).toMatchObject({ master: '', rotateMaster: false });
     }
     expect(
       lastRotation([
@@ -334,13 +334,13 @@ describe('deviceRows', () => {
     const unlinkedThenRevoked = [keys[0], { ...keys[1], unlinkedSeq: 2, revokedSeq: 4 }];
     expect(deviceRows(unlinkedThenRevoked, stillListed, ['d2'], 3)[1]).toMatchObject({
       master: '',
-      replaceMaster: false,
+      rotateMaster: false,
     });
-    expect(deviceRows(unlinkedThenRevoked, stillListed, ['d2'], 1)[1]).toMatchObject({ replaceMaster: true });
+    expect(deviceRows(unlinkedThenRevoked, stillListed, ['d2'], 1)[1]).toMatchObject({ rotateMaster: true });
   });
 
   it('does not warn for a device the rotation unlinked and the next event revoked', () => {
-    // "Revoke and replace master key": rotate at seq 3 unlinking d2, revoke at seq 4. d2 was never
+    // "Revoke and rotate master key": rotate at seq 3 unlinking d2, revoke at seq 4. d2 was never
     // sent the new master key, so the revoke one later does not bring the warning back.
     const keys = [
       {
@@ -355,13 +355,13 @@ describe('deviceRows', () => {
       { keyId: 'd2', sign: 'z', author: 'did:key:z', thisDevice: false, addedSeq: 1, unlinkedSeq: 3, revokedSeq: 4 },
     ];
     const stillListed = [{ keyId: 'd2', name: 'Laptop', kind: 'desktop-app', holdsMaster: 'yes' as const }];
-    expect(deviceRows(keys, stillListed, ['d2'], 3)[1]).toMatchObject({ master: '', replaceMaster: false });
-    expect(deviceRows(keys, [], ['d2'], 3)[1]).toMatchObject({ master: '', replaceMaster: false });
+    expect(deviceRows(keys, stillListed, ['d2'], 3)[1]).toMatchObject({ master: '', rotateMaster: false });
+    expect(deviceRows(keys, [], ['d2'], 3)[1]).toMatchObject({ master: '', rotateMaster: false });
     // A revoke after a rotation that did not unlink the key is a device that may hold the new key:
     // it warns.
     const later = [keys[0], { ...keys[1], unlinkedSeq: null, revokedSeq: 4 }];
-    expect(deviceRows(later, stillListed, ['d2'], 3)[1]).toMatchObject({ replaceMaster: true });
-    expect(deviceRows(later, [], ['d2'], 3)[1]).toMatchObject({ replaceMaster: true });
+    expect(deviceRows(later, stillListed, ['d2'], 3)[1]).toMatchObject({ rotateMaster: true });
+    expect(deviceRows(later, [], ['d2'], 3)[1]).toMatchObject({ rotateMaster: true });
   });
 });
 
@@ -380,9 +380,9 @@ describe('requestRows', () => {
       'Laptop asks for the master key',
       'Laptop asks to remove This computer, d3',
     ]);
-    // A removal revokes the device key; a copy of the master key stays valid until it is replaced.
+    // A removal revokes the device key; a copy of the master key stays valid until it is rotated.
     expect(rows[1].detail).toBe(
-      'Their device keys stop working. A device with your master key keeps access until you replace it.',
+      'Their device keys stop working. A device with your master key keeps access until you rotate it.',
     );
   });
 });
