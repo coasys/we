@@ -773,6 +773,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         await second;
       }
       expect(row('mcp_port')).toMatchObject({ value: '3002' });
+      // The MCP field shows what the row shows.
+      expect(store.mcpPort()).toBe(3002);
       expect(store.executorRestartPending()).toBe(true);
     });
 

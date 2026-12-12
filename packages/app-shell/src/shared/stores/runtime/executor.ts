@@ -199,6 +199,15 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   /** Counts the config reads, so a read that a newer one overtook is dropped. */
   let configLoad = 0;
 
+  /** Show MCP and log levels as `config` holds them; a key it leaves out shows its default. */
+  function showConfig(config: ExecutorConfig): void {
+    const value = (key: string) => config.entries.find((entry) => entry.key === key)?.value;
+    setMcpEnabledSignal(value('mcp_enabled') === true);
+    setMcpPortSignal(typeof value('mcp_port') === 'number' ? (value('mcp_port') as number) : 3001);
+    const levels = value('log_config');
+    setLogLevelMap(levels && typeof levels === 'object' ? { ...(levels as Record<string, string>) } : {});
+  }
+
   /**
    * Read the config file, and MCP and log levels out of it. The result of a read that a newer read
    * overtook, or that ends after the settings moved to another backend, is dropped. A failure of
@@ -220,10 +229,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
         config,
         held: Object.fromEntries(Object.entries(held).filter(([key]) => value(PAIRED_KEYS[key]) == null)),
       });
-      setMcpEnabledSignal(value('mcp_enabled') === true);
-      setMcpPortSignal(typeof value('mcp_port') === 'number' ? (value('mcp_port') as number) : 3001);
-      const levels = value('log_config');
-      setLogLevelMap(levels && typeof levels === 'object' ? { ...(levels as Record<string, string>) } : {});
+      showConfig(config);
       setExecutorRestartPending(config.restartPending);
     });
   }
@@ -252,16 +258,18 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
       const now = current();
       const gone = new Set([...written.map(([key]) => key), ...cleared]);
       const patch = new Map<string, unknown>([...cleared.map((key) => [key, null] as const), ...written]);
+      const config = now.config && {
+        ...now.config,
+        entries: now.config.entries.map((entry) =>
+          patch.has(entry.key) ? { ...entry, value: patch.get(entry.key) } : entry,
+        ),
+      };
       setRecord({
         target,
-        config: now.config && {
-          ...now.config,
-          entries: now.config.entries.map((entry) =>
-            patch.has(entry.key) ? { ...entry, value: patch.get(entry.key) } : entry,
-          ),
-        },
+        config,
         held: Object.fromEntries(Object.entries(now.held).filter(([key]) => !gone.has(key))),
       });
+      if (config) showConfig(config);
       setExecutorRestartPending(restartPending);
     });
     await loadExecutorConfig();
