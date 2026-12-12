@@ -19,6 +19,10 @@ import { shape } from '../../cartridge.ts';
 const plate = (name: string) =>
   `data:image/jpeg;base64,${readFileSync(new URL(`./assets/plates/${name}.jpg`, import.meta.url)).toString('base64')}`;
 
+/** A recording, carried the same way: a short MP3 made for the example, standing in for a field tape. */
+const recording = (name: string) =>
+  `data:audio/mpeg;base64,${readFileSync(new URL(`./assets/recordings/${name}.mp3`, import.meta.url)).toString('base64')}`;
+
 export const GLYPHS = ['square', 'bars', 'triangle', 'outline', 'diamond', 'circle'] as const;
 
 export const disciplineShape = shape('Discipline', {
@@ -77,8 +81,6 @@ export const articleShape = shape('Dispatch', {
     excerpt: { type: 'string', control: 'textarea' },
     date: { type: 'datetime', required: true, control: 'date' },
     tags: { type: 'json' },
-    // Recordings a listening feature carries: `{ kind, title }[]`.
-    media: { type: 'json' },
     caption: { type: 'string' },
   },
   relations: {
@@ -86,6 +88,21 @@ export const articleShape = shape('Dispatch', {
     author: { target: 'Contributor', cardinality: 'one' },
     plate: { target: 'ImageBlock', cardinality: 'one' },
     chapters: { target: 'Chapter', cardinality: 'many' },
+    // The recordings a listening piece carries, played in the reader.
+    recordings: { target: 'AudioBlock', cardinality: 'many' },
+  },
+});
+
+export const pitchShape = shape('Pitch', {
+  icon: 'paper-plane-right',
+  description: 'An idea for a dispatch, sent to the editors from the submission form on the front page.',
+  hint: 'Who is pitching, how to reach them, and the place or field note they want to write about.',
+  title: 'note',
+  summary: 'name',
+  properties: {
+    name: { type: 'string' },
+    email: { type: 'string' },
+    note: { type: 'string', required: true, control: 'textarea' },
   },
 });
 
@@ -119,7 +136,7 @@ export const issueShape = shape('Issue', {
   },
 });
 
-export const shapes = [disciplineShape, contributorShape, chapterShape, articleShape, issueShape];
+export const shapes = [disciplineShape, contributorShape, chapterShape, articleShape, issueShape, pitchShape];
 
 export const agents: FixtureAgent[] = [
   { did: 'did:fn:ines', firstName: 'Ines', lastName: 'Abara', handle: 'ines', bio: 'Keeps the tide books.' },
@@ -168,7 +185,7 @@ interface Dispatch {
   tags: string[];
   plate: string;
   caption?: string;
-  media?: Array<{ kind: 'audio' | 'video'; title: string }>;
+  recordings?: Array<{ title: string; file: string; duration: number }>;
   chapters?: Chapter[];
 }
 
@@ -248,9 +265,9 @@ const dispatches: Dispatch[] = [
     tags: ['Field recording', 'Calder', 'Weirs'],
     plate: 'night-31',
     caption: 'Brearley, 23:10',
-    media: [
-      { kind: 'audio', title: 'Calder weirs, source to confluence (excerpt)' },
-      { kind: 'audio', title: 'Brearley weir at night' },
+    recordings: [
+      { title: 'Calder weirs, source to confluence (excerpt)', file: 'calder-weirs', duration: 16 },
+      { title: 'Brearley weir at night', file: 'brearley-night', duration: 12 },
     ],
     chapters: [
       {
@@ -485,6 +502,13 @@ export const records: FixtureRecord[] = [
   })),
   ...plates.map((name) => ({ entity: 'ImageBlock', id: img(name), fields: { src: plate(name), altText: '' } })),
   ...dispatches.flatMap((d) =>
+    (d.recordings ?? []).map((r) => ({
+      entity: 'AudioBlock',
+      id: `fn-audio-${r.file}`,
+      fields: { title: r.title, audioUrl: recording(r.file), duration: r.duration },
+    })),
+  ),
+  ...dispatches.flatMap((d) =>
     (d.chapters ?? []).map((c, position) => ({
       entity: 'Chapter',
       id: `${rec(d.id)}-chapter-${position + 1}`,
@@ -503,7 +527,6 @@ export const records: FixtureRecord[] = [
       excerpt: d.excerpt,
       date: d.date,
       tags: d.tags,
-      ...(d.media ? { media: d.media } : {}),
       ...(d.caption ? { caption: d.caption } : {}),
     },
     relations: {
@@ -511,6 +534,7 @@ export const records: FixtureRecord[] = [
       author: `fn-contributor-${d.author}`,
       plate: img(d.plate),
       ...(d.chapters?.length ? { chapters: d.chapters.map((_, i) => `${rec(d.id)}-chapter-${i + 1}`) } : {}),
+      ...(d.recordings?.length ? { recordings: d.recordings.map((r) => `fn-audio-${r.file}`) } : {}),
     },
     author: 'did:fn:ines',
     // Same-day dispatches keep the order they are listed in, newest first.

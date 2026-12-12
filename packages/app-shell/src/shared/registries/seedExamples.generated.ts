@@ -23,7 +23,7 @@ export const seedExamples: ExampleSummary[] = [
       views: ['Issue', 'Archives', 'Read'],
       themes: ['Newsprint'],
       parts: ['Die-cut masthead', 'Recent soundings', 'Feature index', 'Plate grid', 'On the radar'],
-      kinds: ['Discipline', 'Contributor', 'Chapter', 'Dispatch', 'Issue'],
+      kinds: ['Discipline', 'Contributor', 'Chapter', 'Dispatch', 'Issue', 'Pitch'],
     },
   },
   {

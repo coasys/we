@@ -19,6 +19,7 @@ import {
   date,
   fl,
   G,
+  goTo,
   headline,
   inkButton,
   micro,
@@ -288,7 +289,7 @@ const registerStrip: SchemaNode = {
     barcode({ width: '25%', height: '18px' }),
     {
       type: 'we-button',
-      props: { variant: 'bare', onClick: { $invoke: 'navigation.navigate', args: ['~/archive'] } },
+      props: { variant: 'bare', onClick: goTo('~/archive') },
       children: [micro(['Open the archive ↗'], { hoverProps: { textDecoration: 'underline' } })],
     },
   ],
@@ -389,7 +390,8 @@ const leadMeta: SchemaNode[] = [
     slot('signal'),
     's',
     pressable(
-      openDispatch('s'),
+      // Opens the reader already playing the first recording, at the player.
+      goTo('~/read', '{ id: s.id, play: 0 }', 'fn-media'),
       {
         type: 'Column',
         props: {
@@ -502,7 +504,7 @@ const middle: SchemaNode = {
 /* ---------- right column ---------- */
 
 const mapTable: SchemaNode = pressable(
-  { $invoke: 'navigation.navigate', args: ['~/archive'] },
+  goTo('~/archive'),
   panel([
     blackbar(['Map table'], [stamp(1, '#e0e0e0', '17px')]),
     {
@@ -584,7 +586,8 @@ export const recentPanel = (items: string): SchemaNode =>
           props: {
             variant: 'bare',
             alignSelf: 'start',
-            onClick: { $invoke: 'navigation.navigate', args: ['~/archive'] },
+            // The radar is the last band of the front page; from a part drawn elsewhere, it goes there.
+            onClick: goTo('~/issue', undefined, 'fn-radar'),
           },
           children: [micro(['Open the radar ↗'], { textDecoration: 'underline', pt: '10px', pb: '3px' })],
         },
@@ -642,32 +645,96 @@ const surveyFile: SchemaNode = withValue(
   }),
 );
 
-const field = (label: string): SchemaNode => ({
-  type: 'Row',
-  props: { flex: '1', px: '4px', py: '2px', border: '1px solid text', r: '2px' },
-  children: [{ type: 'we-text', props: { variant: 'label', fontSize: '13px' }, children: [label] }],
+/** A ruled box on the submission form: a real input, drawn as the design's outlined slot. */
+const field = (label: string, key: string, flex = '1'): SchemaNode => ({
+  type: 'we-input',
+  props: {
+    size: 'sm',
+    flex,
+    minWidth: '0',
+    placeholder: label,
+    label,
+    value: { $: `local.${key}` },
+    onInput: { $setLocal: key, value: { $: 'event.detail' } },
+    ...(key === 'email' ? { type: 'email' } : {}),
+    fontFamily: MONO_FACE,
+    fontSize: '13px',
+    bg: 'transparent',
+    border: '1px solid text',
+    r: '2px',
+  },
 });
 
-const submissionMini: SchemaNode = panel([
-  blackbar(
-    ['Submission form'],
-    [{ type: 'we-text', props: { variant: 'heading-sm', fontSize: '24px' }, children: ['+'] }],
-    {},
-  ),
-  {
-    type: 'Column',
-    props: { gap: '5px', px: '8px', pt: '8px', pb: '6px' },
-    children: [
-      { type: 'Row', props: { gap: '5px' }, children: [field('Name'), field('Email')] },
-      field('Place / field note'),
-    ],
+const PITCH_FIELDS = ['name', 'email', 'note'];
+
+/**
+ * The submission form: a pitch for the editors, filed as a `Pitch` record. Only the place or field
+ * note is needed; once it is sent the form empties and says so.
+ */
+const submissionMini: SchemaNode = {
+  type: 'Column',
+  $localState: {
+    ...Object.fromEntries(PITCH_FIELDS.map((key) => [key, { type: 'string', initial: '' }])),
+    sent: { type: 'boolean', initial: false },
+    missing: { type: 'boolean', initial: false },
   },
-  {
-    type: 'Row',
-    props: { ax: 'end', px: '8px', pb: '7px' },
-    children: [inkButton('Open pitch desk ↗')],
-  },
-]);
+  children: [
+    panel([
+      blackbar(
+        ['Submission form'],
+        [{ type: 'we-text', props: { variant: 'heading-sm', fontSize: '24px' }, children: ['+'] }],
+        {},
+      ),
+      {
+        type: 'Column',
+        props: { gap: '5px', px: '8px', pt: '8px', pb: '6px' },
+        children: [
+          { type: 'Row', props: { gap: '5px' }, children: [field('Name', 'name'), field('Email', 'email')] },
+          field('Place / field note', 'note', 'none'),
+        ],
+      },
+      {
+        type: 'Row',
+        props: { ax: 'between', ay: 'center', gap: '8px', px: '8px', pb: '7px' },
+        children: [
+          micro(
+            [
+              {
+                $: "local.missing ? 'Name a place or a field note first' : local.sent ? 'Sent to the desk. Thank you' : ''",
+              },
+            ],
+            { textTransform: 'none' },
+          ),
+          inkButton('Send to the pitch desk ↗', {
+            $if: {
+              condition: { $: "trim(local.note) != ''" },
+              then: [
+                {
+                  $invoke: 'record.create',
+                  args: [
+                    'Pitch',
+                    {
+                      name: { $: 'trim(local.name)' },
+                      email: { $: 'trim(local.email)' },
+                      note: { $: 'trim(local.note)' },
+                    },
+                  ],
+                },
+                ...PITCH_FIELDS.map((key) => ({ $setLocal: key, value: '' })),
+                { $setLocal: 'missing', value: false },
+                { $setLocal: 'sent', value: true },
+              ],
+              else: [
+                { $setLocal: 'missing', value: true },
+                { $setLocal: 'sent', value: false },
+              ],
+            },
+          }),
+        ],
+      },
+    ]),
+  ],
+};
 
 const right: SchemaNode = {
   type: 'Column',
@@ -803,7 +870,7 @@ const articlesDesk: SchemaNode = {
   type: 'Column',
   props: { borderTop: '2px solid text', pt: '10px' },
   children: [
-    deskHeading('Articles', bandLink(['Browse records ↗'], { $invoke: 'navigation.navigate', args: ['~/archive'] })),
+    deskHeading('Articles', bandLink(['Browse records ↗'], goTo('~/archive'))),
     {
       type: 'Grid',
       props: { template: cols('1.15fr 1fr'), gap: G, py: G },
@@ -1002,14 +1069,8 @@ export const radarSix = (items: string): SchemaNode => ({
 
 const radarBand: SchemaNode = {
   type: 'Column',
-  props: { borderTop: '2px solid text', pt: '13px', pb: '1px' },
-  children: [
-    deskHeading(
-      'On the radar',
-      bandLink(['All dispatches ↗'], { $invoke: 'navigation.navigate', args: ['~/archive'] }),
-    ),
-    radarSix(RADAR),
-  ],
+  props: { id: 'fn-radar', borderTop: '2px solid text', pt: '13px', pb: '1px' },
+  children: [deskHeading('On the radar', bandLink(['All dispatches ↗'], goTo('~/archive'))), radarSix(RADAR)],
 };
 
 export const frontView: TemplateSchema & { id: string } = {

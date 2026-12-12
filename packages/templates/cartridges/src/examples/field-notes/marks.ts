@@ -49,11 +49,24 @@ export const withValue = (expr: string, as: string, ...children: SchemaNode[]): 
   children,
 });
 
+/** The id of the column every page is drawn in, under the masthead: the top of the page. */
+export const TOP_ID = 'fn-top';
+
+/**
+ * Go to one of the journal's pages, opened at its top the way a turned page is: the surface keeps
+ * its scroll across a navigation, so a link pressed low on the front page would otherwise open the
+ * reader as far down. `to` is a path, or an expression `{ $ }` for one; `query` an expression for the
+ * page's query, when it takes one; `at` the id of a place on that page to go on to from its top.
+ */
+export const goTo = (to: string | { $: string }, query?: string, at?: string): SchemaProp[] => [
+  { $invoke: 'navigation.navigate', args: query ? [to, { $: `{ query: ${query} }` }] : [to] },
+  { $invoke: 'viewState.scrollToId', args: [TOP_ID] },
+  ...(at ? [{ $invoke: 'viewState.scrollToId', args: [at] }] : []),
+];
+
 /** Open a dispatch in the reader. */
-export const openDispatch = (record: string) => ({
-  $invoke: 'navigation.navigate',
-  args: ['~/read', { $: `{ query: { id: ${record}.id } }` }],
-});
+export const openDispatch = (record: string, query = '') =>
+  goTo('~/read', `{ id: ${record}.id${query ? `, ${query}` : ''} }`);
 
 /**
  * Somewhere to press that looks like nothing: a whole card, a row. A bare button still sets its

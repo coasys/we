@@ -15,6 +15,7 @@ import {
   date,
   fl,
   G,
+  goTo,
   headline,
   micro,
   MONO_FACE,
@@ -25,7 +26,7 @@ import {
   WIDE,
   withValue,
 } from '../marks.ts';
-import { rubric, rubricText } from '../space.ts';
+import { rubric, rubricLink, rubricText } from '../space.ts';
 import { DISPATCH_QUERY, waveform } from './front.ts';
 
 const D = 'local.dispatches';
@@ -38,6 +39,7 @@ const FULL_INCLUDE = {
   discipline: true,
   author: true,
   chapters: true,
+  recordings: true,
 };
 
 /** Mono small print: a caption, a dateline, a tag. */
@@ -45,11 +47,6 @@ const small = (children: unknown[], props: Record<string, unknown> = {}): Schema
   type: 'we-text',
   props: { fontFamily: MONO_FACE, fontSize: fl(11, 0.85, 15), lineHeight: '1.38', textTransform: 'none', ...props },
   children: children as SchemaNode['children'],
-});
-
-const go = (to: string, query: string) => ({
-  $invoke: 'navigation.navigate',
-  args: [to, { $: `{ query: ${query} }` }],
 });
 
 const heading: SchemaNode = {
@@ -160,7 +157,7 @@ const opening: SchemaNode = {
               children: [
                 {
                   type: 'we-button',
-                  props: { variant: 'bare', onClick: go('~/archive', '{ q: tag }') },
+                  props: { variant: 'bare', onClick: goTo('~/archive', '{ q: tag }') },
                   children: [small([{ $: 'tag' }], { textDecoration: 'underline' })],
                 },
               ],
@@ -172,19 +169,27 @@ const opening: SchemaNode = {
   ],
 };
 
-/** The recordings a piece carries, each with its trace and a way to play it. */
+/**
+ * The recordings a piece carries, each with its trace and a way to play it. Which one is playing
+ * rides the address (`?play=` its place in the list), so "Play the selection" on the front page opens
+ * the reader already playing. A playing recording is a `we-audio` drawn for as long as it plays, and
+ * looped, as a field recording is listened to: pressing again stops it.
+ */
 const playback: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(a.media) > 0' },
+    condition: { $: 'count(a.recordings) > 0' },
     then: {
       type: 'Column',
       props: { id: 'fn-media', width: '100%', maxWidth: '930px', mx: 'auto', my: '28px', border: '1px solid text' },
       children: [
-        blackbar(['Playback'], [micro([{ $: "`${count(a.media)} source${count(a.media) > 1 ? 's' : ''}`" }])]),
+        blackbar(
+          ['Playback'],
+          [micro([{ $: "`${count(a.recordings)} source${count(a.recordings) > 1 ? 's' : ''}`" }])],
+        ),
         {
           type: '$each',
-          props: { items: { $: 'a.media' }, as: 'm' },
+          props: { items: { $: 'a.recordings' }, as: 'm' },
           children: [
             {
               type: 'Column',
@@ -194,11 +199,21 @@ const playback: SchemaNode = {
                   type: 'Row',
                   props: { gap: '14px' },
                   children: [
-                    small([{ $: "m.kind == 'audio' ? 'Audio' : 'Video'" }], { fontSize: '14px', fontWeight: '700' }),
+                    small([{ $: "local.playing == index ? 'Playing' : 'Audio'" }], {
+                      fontSize: '14px',
+                      fontWeight: '700',
+                    }),
                     small([{ $: 'm.title' }], { fontSize: '14px' }),
                   ],
                 },
-                waveform('a.id + m.title', '46px'),
+                {
+                  type: 'Column',
+                  props: {
+                    opacity: { $: 'local.playing == index ? 1 : 0.45' },
+                    transition: 'opacity 300 ease',
+                  },
+                  children: [waveform('a.id + m.title', '46px')],
+                },
                 {
                   type: 'we-button',
                   props: {
@@ -206,7 +221,14 @@ const playback: SchemaNode = {
                     alignSelf: 'start',
                     onClick: { $setLocal: 'playing', value: { $: 'local.playing == index ? -1 : index' } },
                   },
-                  children: [{ $: "local.playing == index ? '❚❚ Pause' : '▶ Listen'" }],
+                  children: [{ $: "local.playing == index ? '■ Stop' : '▶ Listen'" }],
+                },
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: 'local.playing == index' },
+                    then: { type: 'we-audio', props: { src: { $: 'm.audioUrl' }, autoplay: true, loop: true } },
+                  },
                 },
               ],
             },
@@ -288,7 +310,8 @@ const alongside: SchemaNode = {
           props: { items: { $: ALONGSIDE }, as: 'r' },
           children: [
             pressable(
-              openDispatch('r'),
+              // The next piece opens silent: what was playing belongs to the one being left.
+              [{ $setLocal: 'playing', value: -1 }, ...openDispatch('r')],
               {
                 type: 'Column',
                 props: { gap: '3px' },
@@ -356,19 +379,19 @@ export const readView: TemplateSchema & { id: string } = {
     dispatches: DISPATCH_QUERY,
     issue: { entity: 'Issue', order: { number: 'desc' }, limit: 1 },
   },
-  $localState: { playing: { type: 'number', initial: -1 } },
+  $localState: { playing: { type: 'number', initial: -1, syncParam: 'play' } },
   children: [
     withValue(
       READING,
       'a',
       rubric([
-        withValue('first(local.issue)', 'issue', rubricText([{ $: '`Field Notes / Issue ${issue.number}`' }])),
+        withValue(
+          'first(local.issue)',
+          'issue',
+          rubricLink([{ $: '`Field Notes / Issue ${issue.number}`' }], goTo('~/issue')),
+        ),
         rubricText([{ $: "a.kind == 'feature' ? 'Featured selection' : 'Archive article'" }]),
-        {
-          type: 'we-button',
-          props: { variant: 'bare', onClick: go('~/archive', '{ discipline: a.discipline.name }') },
-          children: [rubricText([{ $: 'a.discipline.name' }])],
-        },
+        rubricLink([{ $: 'a.discipline.name' }], goTo('~/archive', '{ discipline: a.discipline.name }')),
       ]),
       heading,
       opening,
@@ -379,11 +402,8 @@ export const readView: TemplateSchema & { id: string } = {
         type: 'Row',
         props: { ax: 'between', pt: cq(1.5), pb: cq(2.2) },
         children: [
-          tailLink('All archive records', { $invoke: 'navigation.navigate', args: ['~/archive'] }),
-          tailLink('Week in review', [
-            { $invoke: 'navigation.navigate', args: ['~/issue'] },
-            { $invoke: 'viewState.scrollToId', args: ['fn-week'] },
-          ]),
+          tailLink('All archive records', goTo('~/archive')),
+          tailLink('Week in review', goTo('~/issue', undefined, 'fn-week')),
         ],
       },
     ),

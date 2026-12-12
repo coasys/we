@@ -5,10 +5,10 @@
  * down under the nav — with the wordmark, the index code, the edition block and the nav on it. It
  * stays at the top while the page scrolls.
  */
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp, TemplateSchema } from '@we/schema-shared';
 import { VIEWS_MARKER } from '@we/schema-shared';
 
-import { barcode, cq, fl, G, micro, MONO_FACE, rule, stamp, withValue } from './marks.ts';
+import { barcode, cq, fl, G, goTo, micro, MONO_FACE, rule, stamp, TOP_ID, withValue } from './marks.ts';
 import { QR } from './model.ts';
 
 /**
@@ -95,7 +95,7 @@ const wordmark: SchemaNode = {
   type: 'we-button',
   props: {
     variant: 'bare',
-    onClick: { $invoke: 'navigation.navigate', args: ['~/'] },
+    onClick: goTo('~/'),
     label: 'Field Notes, this issue',
   },
   children: [
@@ -122,7 +122,7 @@ const indexCode: SchemaNode = {
   props: {
     variant: 'bare',
     label: 'Archive index',
-    onClick: { $invoke: 'navigation.navigate', args: ['~/archive'] },
+    onClick: goTo('~/archive'),
     hoverProps: { filter: 'invert(1)' },
   },
   children: [{ type: 'we-image', props: { src: QR, alt: '', width: fl(37, 3.55, 58), height: fl(37, 3.55, 58) } }],
@@ -179,7 +179,7 @@ const nav: SchemaNode = {
           type: 'we-button',
           props: {
             variant: 'bare',
-            onClick: { $invoke: 'navigation.navigate', args: [{ $: '`~/${page.segment}`' }] },
+            onClick: goTo({ $: '`~/${page.segment}`' }),
           },
           children: [
             {
@@ -278,10 +278,7 @@ const mobileCard: SchemaNode = {
                 textAlign: 'left',
                 py: '11px',
                 borderBottom: '1px solid #545454',
-                onClick: [
-                  { $setLocal: 'indexOpen', value: false },
-                  { $invoke: 'navigation.navigate', args: [{ $: '`~/${page.segment}`' }] },
-                ],
+                onClick: [{ $setLocal: 'indexOpen', value: false }, ...goTo({ $: '`~/${page.segment}`' })],
               },
               children: [
                 { type: 'we-text', props: { variant: 'label', fontSize: '22px' }, children: [{ $: 'page.label' }] },
@@ -348,7 +345,7 @@ const footer: SchemaNode = {
       children: [
         withValue(ISSUE, 'issue', {
           type: 'we-button',
-          props: { variant: 'bare', onClick: { $invoke: 'navigation.navigate', args: ['~/'] } },
+          props: { variant: 'bare', onClick: goTo('~/') },
           children: [
             {
               type: 'we-text',
@@ -359,7 +356,7 @@ const footer: SchemaNode = {
         }),
         {
           type: 'we-button',
-          props: { variant: 'bare', onClick: { $invoke: 'navigation.navigate', args: ['~/archive'] } },
+          props: { variant: 'bare', onClick: goTo('~/archive') },
           children: [
             {
               type: 'we-text',
@@ -370,7 +367,7 @@ const footer: SchemaNode = {
         },
         {
           type: 'we-button',
-          props: { variant: 'bare', onClick: { $invoke: 'viewState.scrollToId', args: ['fn-top'] } },
+          props: { variant: 'bare', onClick: { $invoke: 'viewState.scrollToId', args: [TOP_ID] } },
           children: [
             {
               type: 'we-text',
@@ -405,7 +402,7 @@ export const fieldNotesSpace: TemplateSchema & { id: string } = {
       path: '/space/:spaceId',
       type: 'Column',
       props: {
-        id: 'fn-top',
+        id: TOP_ID,
         width: '100%',
         maxWidth: '2048px',
         mx: 'auto',
@@ -435,3 +432,10 @@ export const rubric = (items: SchemaNode[]): SchemaNode => ({
 });
 
 export const rubricText = (children: unknown[]) => micro(children, { fontSize: fl(10, 0.85, 14) });
+
+/** A rubric entry that goes somewhere: the same small print, underlined under the pointer. */
+export const rubricLink = (children: unknown[], onClick: SchemaProp): SchemaNode => ({
+  type: 'we-button',
+  props: { variant: 'bare', onClick },
+  children: [micro(children, { fontSize: fl(10, 0.85, 14), hoverProps: { textDecoration: 'underline' } })],
+});

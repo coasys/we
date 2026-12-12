@@ -13,6 +13,7 @@ import {
   fl,
   G,
   glyph,
+  goTo,
   headline,
   inkButton,
   micro,
@@ -23,7 +24,7 @@ import {
   pressable,
   tone,
 } from '../marks.ts';
-import { rubric, rubricText } from '../space.ts';
+import { rubric, rubricLink, rubricText } from '../space.ts';
 import { DISPATCH_QUERY } from './front.ts';
 
 const D = 'local.dispatches';
@@ -257,7 +258,7 @@ export const archiveView: TemplateSchema & { id: string } = {
     icon: 'archive',
     role: 'view',
     segment: 'archive',
-    requires: { contracts: ['navigation'] },
+    requires: { contracts: ['navigation', 'view-state'] },
   },
   type: 'Column',
   props: { width: '100%' },
@@ -271,7 +272,7 @@ export const archiveView: TemplateSchema & { id: string } = {
     view: { type: 'string', initial: 'plates', syncParam: 'view' },
   },
   children: [
-    rubric([rubricText(['Field Notes / Current issue']), rubricText(['Permanent index'])]),
+    rubric([rubricLink(['Field Notes / Current issue'], goTo('~/issue')), rubricText(['Permanent index'])]),
     {
       type: 'Row',
       props: { ax: 'between', ay: 'center', gap: G, pt: cq(2.3), pb: cq(2) },
