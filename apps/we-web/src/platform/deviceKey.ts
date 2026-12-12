@@ -296,8 +296,9 @@ export interface DeviceKeyPlugin {
   askForMaster(): Promise<MasterAsked>;
   /**
    * Without taking anything (no prompt): `waiting`, a master key another device sent waits here;
-   * `owed`, this phone keeps the master key but its mark in the private record is still owed. Two
-   * independent facts (coasys/ad4m `mental-models/agents/identity/person-identity/README.md`).
+   * `owed`, this phone keeps the master key but its mark in the private record is still owed (false
+   * when that cannot be read, so it never hides a waiting key). Two independent facts (coasys/ad4m
+   * `mental-models/agents/identity/person-identity/README.md`).
    */
   masterWaiting(): Promise<{ waiting: boolean; owed: boolean }>;
   /** Requests of other devices this phone can answer. */
