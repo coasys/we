@@ -278,16 +278,7 @@ export function messageLine(opts: {
                                     badge's height is fixed per size, so a larger glyph fills it
                                     rather than stretching it.
                                   */
-                        // The word beside the glyph: a lone keyboard icon next to the time read as
-                        // an unexplained mark, and a tooltip alone is invisible on a touchscreen.
-                        children: [
-                          { type: 'we-icon', props: { name: 'keyboard', size: '14px' } },
-                          {
-                            type: 'we-text',
-                            props: { variant: 'footnote', whiteSpace: 'nowrap' },
-                            children: ['Typed'],
-                          },
-                        ],
+                        children: [{ type: 'we-icon', props: { name: 'keyboard', size: '14px' } }],
                       },
                     ],
                   },
@@ -379,9 +370,9 @@ export function messageLine(opts: {
                         type: 'we-button',
                         props: {
                           label: 'Reply',
-                          size: 'sm',
+                          size: 'xs',
                           variant: 'bare',
-                          color: 'text-muted',
+                          color: 'text-faint',
                           opacity: { $: 'local.pointerOnRow ? 1 : 0' },
                           onClick: {
                             $invoke: `${actions}.startReply`,
@@ -392,7 +383,7 @@ export function messageLine(opts: {
                             ],
                           },
                         },
-                        children: [{ type: 'we-icon', props: { size: 'sm', name: 'arrow-bend-up-left' } }],
+                        children: [{ type: 'we-icon', props: { name: 'arrow-bend-up-left' } }],
                       },
                     ],
                   },
@@ -410,9 +401,9 @@ export function messageLine(opts: {
                         type: 'we-button',
                         props: {
                           label: 'Edit text',
-                          size: 'sm',
+                          size: 'xs',
                           variant: 'bare',
-                          color: 'text-muted',
+                          color: 'text-faint',
                           /*
                                       Out of the way until the row is pointed at — and back the
                                       moment it is focused.
@@ -438,7 +429,7 @@ export function messageLine(opts: {
                             { $setLocal: 'mending', value: true },
                           ],
                         },
-                        children: [{ type: 'we-icon', props: { size: 'sm', name: 'pencil-simple' } }],
+                        children: [{ type: 'we-icon', props: { size: 'xs', name: 'pencil-simple' } }],
                       },
                     ],
                   },
@@ -572,7 +563,7 @@ export function messageLine(opts: {
                       condition: { $: `${as}.replyTo` },
                       then: {
                         type: 'we-text',
-                        props: { variant: 'body', color: 'text-muted', truncate: true },
+                        props: { variant: 'footnote', color: 'text-muted', truncate: true },
                         children: [
                           {
                             $: `'↳ ' + (${as}.replyTo.text ? ${as}.replyTo.text : 'original message removed')`,
