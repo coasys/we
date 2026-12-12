@@ -218,8 +218,8 @@ describe('the events template’s answers', () => {
   it('answers through core.respond, with the space’s own reflexive kinds, read back from involvements', () => {
     expect(events).toContain('"$invoke":"ops.core.respond"');
     expect(events).toContain('vocabulary.offeredInvolvementKinds.filter(k, k.reflexive');
-    expect(events).toContain('.answers[event.id]');
-    expect(events).toContain('.byNode[event.id].committed');
+    expect(events).toContain('.answers[meetup.id]');
+    expect(events).toContain('.byNode[meetup.id].committed');
     expect(events).toContain('"involvements":{"entity":"Involvement"}');
     expect(events).not.toContain('participants');
     expect(events).not.toContain('setAttending');
