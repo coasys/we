@@ -361,7 +361,7 @@ describe('a phone in no identity yet', () => {
       result.ports as unknown as { options: { custody?: { takesWords?: boolean; publicState?: unknown } } }
     ).options;
     expect(typeof options.custody?.publicState).toBe('function');
-    // The phone takes the 12 words as a computer does: Settings offers replacing the master key.
+    // The phone takes the 12 words as a computer does: Settings offers rotating the master key.
     expect(options.custody?.takesWords).toBeUndefined();
     await result.disconnect!();
   });

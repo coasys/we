@@ -2502,6 +2502,11 @@
           "optional": true
         },
         {
+          "name": "focusToken",
+          "type": "unknown",
+          "optional": true
+        },
+        {
           "name": "handles",
           "type": "boolean",
           "optional": true
@@ -5335,7 +5340,7 @@
           "name": "description",
           "type": "string",
           "predicate": "we://description",
-          "required": true
+          "required": false
         },
         {
           "name": "discovery",
@@ -7456,7 +7461,7 @@
             "name",
             "holdsMaster",
             "master",
-            "replaceMaster"
+            "rotateMaster"
           ]
         },
         "devicesLoaded": {
@@ -7478,7 +7483,7 @@
         "canAskMaster": {
           "type": "boolean"
         },
-        "canReplaceMaster": {
+        "canRotateMaster": {
           "type": "boolean"
         },
         "canRestore": {
@@ -7557,7 +7562,7 @@
         "cancelUnlink",
         "unlinkThisComputer",
         "revoke",
-        "replaceMaster",
+        "rotateMaster",
         "restore",
         "removeMaster",
         "setServerAddress",
@@ -7574,8 +7579,8 @@
         "canAskMaster": "devices",
         "canManage": "devices",
         "canRemoveMaster": "devices",
-        "canReplaceMaster": "devices",
         "canRestore": "devices",
+        "canRotateMaster": "devices",
         "canShowCode": "devices",
         "canSwitch": "devices",
         "cancelUnlink": "devices",
@@ -7593,10 +7598,10 @@
         "removeMaster": "devices",
         "removeServer": "devices",
         "rename": "devices",
-        "replaceMaster": "devices",
         "requests": "devices",
         "restore": "devices",
         "revoke": "devices",
+        "rotateMaster": "devices",
         "scanDevice": "devices",
         "sendMaster": "devices",
         "serveFrom": "devices",
@@ -10394,6 +10399,11 @@
           "name": "replyingTo",
           "kind": "state",
           "doc": "The line a reply is being written to — { id, text, author, surface } — or null. `surface` is the list it was started from, 'feed' or 'callFeed', so only that list's composer answers it."
+        },
+        {
+          "name": "replyStarts",
+          "kind": "state",
+          "doc": "How many replies have been started: it rises on every press of Reply. A composer passes it as `focusToken` to take focus when a reply starts."
         },
         {
           "name": "sendToCallFeed",

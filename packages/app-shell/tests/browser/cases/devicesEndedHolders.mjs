@@ -9,8 +9,8 @@ export const scenario = 'settings:devices-ended-holders';
 export const widths = [360, 420, 1024];
 
 const WARNINGS = {
-  unlinked: "May still have your master key. Replace it if you don't have this device any more.",
-  revoked: 'May still have your master key. Replace it to lock this device out.',
+  unlinked: "May still have your master key. Rotate it if you don't have this device any more.",
+  revoked: 'May still have your master key. Rotate it to lock this device out.',
 };
 
 export async function check({ count, measureText }, width) {

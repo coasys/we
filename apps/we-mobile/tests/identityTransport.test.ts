@@ -667,7 +667,7 @@ describe('naming and revoking a device', () => {
     expect(calls.find(([m]) => m === 'rename')?.[1]).toEqual({ keyId: 'd1', name: 'Old laptop' });
   });
 
-  it('revokes without replacing the master key, which Settings replaces after, and names the entry', async () => {
+  it('revokes without rotating the master key, which Settings rotates after, and names the entry', async () => {
     const calls: Calls = [];
     const transport = phoneTransport(
       { kind: 'revoke', keyId: 'd1' },
@@ -694,7 +694,7 @@ describe('naming and revoking a device', () => {
     const rotate = await transport.step({ kind: 'revoke', rotate: true });
     expect(rotate).toMatchObject({ screen: 'revoke-confirm', keyId: 'd1' });
     expect((rotate as { error: string }).error).toBe(ROTATE_AFTER);
-    expect((rotate as { error: string }).error).toContain('Replace master key');
+    expect((rotate as { error: string }).error).toContain('Rotate master key');
     expect(calls.map(([m]) => m)).not.toContain('revoke');
 
     expect(await transport.step({ kind: 'revoke', rotate: false })).toEqual({ screen: 'revoked', keyId: 'd1', seq: 5 });
@@ -1250,11 +1250,11 @@ describe('restoring an identity on the phone', () => {
   });
 });
 
-describe('replacing the master key on the phone', () => {
-  it('takes the 12 words and replaces the key, or says it could not keep it and tries again', async () => {
+describe('rotating the master key on the phone', () => {
+  it('takes the 12 words and rotates the key, or says it could not keep it and tries again', async () => {
     const calls: Calls = [];
     const transport = phoneTransport(
-      { kind: 'replace-master' },
+      { kind: 'rotate-master' },
       {
         plugin: plugin(
           {
@@ -1263,14 +1263,14 @@ describe('replacing the master key on the phone', () => {
             startRotate: {
               flow: 'm1',
               ended: false,
-              screen: { screen: 'enter-words', purpose: 'replace', error: null, position: null },
+              screen: { screen: 'enter-words', purpose: 'rotate', error: null, position: null },
             },
             identityStep: [
               {
                 ended: false,
                 screen: { screen: 'master-not-kept', index: 2, revoked: [], reason: 'Keystore busy.', note: null },
               },
-              { ended: true, screen: { screen: 'master-replaced', index: 2, revoked: [], note: null } },
+              { ended: true, screen: { screen: 'master-rotated', index: 2, revoked: [], note: null } },
             ],
           },
           calls,
@@ -1278,13 +1278,13 @@ describe('replacing the master key on the phone', () => {
         leave: () => {},
       },
     );
-    expect(await transport.start()).toMatchObject({ screen: 'enter-words', purpose: 'replace' });
+    expect(await transport.start()).toMatchObject({ screen: 'enter-words', purpose: 'rotate' });
     expect(await transport.step({ kind: 'twelve-words', words: WORDS })).toMatchObject({
       screen: 'master-not-kept',
       index: 2,
     });
     expect(await transport.step({ kind: 'try-again' })).toEqual({
-      screen: 'master-replaced',
+      screen: 'master-rotated',
       index: 2,
       revoked: [],
       note: null,
@@ -1294,15 +1294,15 @@ describe('replacing the master key on the phone', () => {
     expect(trail(calls).filter((m) => m.startsWith('secure'))).toEqual(['secure:on', 'secure:off']);
   });
 
-  it('says a phone in no identity has no master key to replace', async () => {
+  it('says a phone in no identity has no master key to rotate', async () => {
     const transport = phoneTransport(
-      { kind: 'replace-master' },
+      { kind: 'rotate-master' },
       {
         plugin: plugin({ status: { ...emptyStatus, keys }, setSecure: {}, startRotate: refusal('NoIdentity', 'x') }),
         leave: () => {},
       },
     );
-    expect(((await transport.start()) as { message: string }).message).toMatch(/no master key to replace/);
+    expect(((await transport.start()) as { message: string }).message).toMatch(/no master key to rotate/);
   });
 });
 

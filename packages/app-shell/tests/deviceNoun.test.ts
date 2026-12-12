@@ -50,7 +50,7 @@ describe('the master-key cards name the device they are on', () => {
       'Master key sent to this computer',
       'Accept it so this computer can add and remove devices.',
       'No master key on this computer',
-      'Replace it with your recovery phrase. This computer gets the new master key, and the old one stops working on every device.',
+      'Rotate it with your recovery phrase. This computer gets the new master key, and the old one stops working on every device.',
     ]);
     const phone = sources.map((s) => evaluate(s, 'phone'));
     expect(phone).toContain('No master key on this phone');

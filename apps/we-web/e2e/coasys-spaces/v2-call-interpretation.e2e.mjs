@@ -10,7 +10,15 @@ import { getEntityForDataset } from '@we/backend-ad4m';
 
 import { createSpace } from '../steps/space.mjs';
 import { leaveCall, startCall, stopTranscribing, typeIntoCall, unmute, untilHeard, watchCall } from './call.mjs';
-import { CALL_NODE, callView, feedPositions, openCall, parkCallStage, pointOnCard } from './canvas.mjs';
+import {
+  CALL_NODE,
+  callView,
+  dropPointOnCanvas,
+  feedPositions,
+  openCall,
+  parkCallStage,
+  pointOnCard,
+} from './canvas.mjs';
 import { SLOW, STUB, until, vertical, world } from './context.mjs';
 import { DNA, installDnaThroughUi, linked, spacePerspective } from './dna.mjs';
 import { HEARD, LINES } from './stub-llm.mjs';
@@ -130,8 +138,10 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
       const from = await pointOnCard(alice.page, card(), record.title);
       await alice.page.mouse.move(from.x, from.y);
       await alice.page.mouse.down();
-      await alice.page.mouse.move(from.x + 20, from.y - 40, { steps: 8 });
-      await alice.page.mouse.move(from.x + 40, from.y - 100, { steps: 8 });
+      // Released on this canvas's surface: over the view's title bar the drop goes to the Feed canvas instead.
+      const to = await dropPointOnCanvas(alice.page, card(), from);
+      await alice.page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 8 });
+      await alice.page.mouse.move(to.x, to.y, { steps: 8 });
       await alice.page.mouse.up();
       // Stored: a Placement of the call names the record as its node, and no other canvas holds one.
       const naming = async (query) => {

@@ -21,9 +21,9 @@ import {
   keyLogSummary,
   makeIdentityCard,
   masterKeyCards,
-  replaceMasterButton,
   requestList,
   restoreButton,
+  rotateMasterButton,
   servingFootnote,
   servingList,
   servingProblem,
@@ -205,8 +205,8 @@ export const securityPage: SchemaNode = {
       icon: 'key',
       title: 'Master key',
       description: 'Links and removes your devices. Keep it on a device you trust.',
-      preview: [actions('Send to a device', 'Replace')],
-      children: [{ type: 'Row', props: { gap: '200', wrap: true }, children: [replaceMasterButton] }],
+      preview: [actions('Send to a device', 'Rotate')],
+      children: [{ type: 'Row', props: { gap: '200', wrap: true }, children: [rotateMasterButton] }],
     }),
     comingSoon({
       available: can('recoveryWords'),
@@ -424,8 +424,9 @@ export const devicesPage: SchemaNode = {
       available: can('devices'),
       icon: 'devices',
       title: 'Your devices',
-      description: 'Unlink a device you no longer use, or revoke one that was lost or stolen.',
-      preview: [actions('Unlink device')],
+      description:
+        'Remove a device you still have or no longer use. If one was lost or stolen, choose "Lost or stolen…" instead.',
+      preview: [actions('Remove device')],
       children: [deviceList, deviceListFootnote, unlinkThisComputerConfirm],
     }),
     comingSoon({

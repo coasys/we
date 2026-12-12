@@ -652,7 +652,7 @@ function body(screen: Screen): Child[] {
       const since = sinceForm([screen.keyId], screen.error);
       const rotate = el('input', { type: 'checkbox' });
       rotate.checked = screen.rotate;
-      // With "Also replace master key" the rotation comes first and the revoke follows it, from the
+      // With "Also rotate master key" the rotation comes first and the revoke follows it, from the
       // same time: the picker stays.
       const go = () => {
         const at = since.read([screen.keyId]);
@@ -667,16 +667,16 @@ function body(screen: Screen): Child[] {
           p ? [p.input] : [],
         );
       };
-      // What replacing the master key adds, said only while it is ticked: unticked, no phrase is asked.
+      // What rotating the master key adds, said only while it is ticked: unticked, no phrase is asked.
       const rotateNote = el('p', {
         className: 'note',
-        textContent: `Any copy this device has stops working. You'll enter your recovery phrase next, and the device is revoked ${since.field.length ? 'from the time above ' : ''}after your master key is replaced.`,
+        textContent: `Any copy this device has stops working. You'll enter your recovery phrase next, and the device is revoked ${since.field.length ? 'from the time above ' : ''}after your master key is rotated.`,
       });
       rotateNote.hidden = !rotate.checked;
       rotate.addEventListener('change', () => (rotateNote.hidden = !rotate.checked));
       return [
         ...since.field,
-        el('label', { className: 'check' }, rotate, 'Also replace master key'),
+        el('label', { className: 'check' }, rotate, 'Also rotate master key'),
         rotateNote,
         ...(p ? [p.label] : []),
         ...since.problem,
@@ -790,7 +790,7 @@ function body(screen: Screen): Child[] {
       ];
     }
     case 'restored':
-    case 'master-replaced':
+    case 'master-rotated':
     case 'master-removed':
       return [];
     case 'pending-refused':
