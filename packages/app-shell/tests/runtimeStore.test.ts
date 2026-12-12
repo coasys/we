@@ -687,13 +687,12 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const writingA = store.setMcpEnabled(true);
       await vi.waitFor(() => expect(answerA).toBeDefined());
 
+      // B's edit waits in the queue for A's write and its read back.
       ports = { runtime: b.runtime };
-      await store.setMcpPort(3005);
-      expect(store.mcpPort()).toBe(3005);
-      expect(store.mcpEnabled()).toBe(false);
-
+      const writingB = store.setMcpPort(3005);
       answerA();
       await writingA;
+      await writingB;
       expect(store.mcpEnabled(), 'A’s late read does not land on B').toBe(false);
       expect(store.mcpPort()).toBe(3005);
     });
@@ -734,10 +733,47 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       ports = { runtime: a.runtime };
     });
 
-    // Reads back that end badly, as each of the writes sees them. A write is acknowledged before
-    // its read back, so the rows show it whether that read is dropped (a newer one began) or fails.
+    // The rows and the MCP field write the same key: their edits share one queue, and a restart
+    // waits for it, so the backend starts with the last edit made.
+    it('writes the edits of every control in the order they were made, then restarts', async () => {
+      const { runtime, host, calls } = configBackend();
+      executorHost = host;
+      setActiveView('settings');
+      ports = { runtime };
+      const store = mount();
+      await vi.waitFor(() => expect(store.executorConfigRows()).toHaveLength(6));
+
+      const releases: (() => void)[] = [];
+      const write = runtime.setExecutorConfig!;
+      runtime.setExecutorConfig = async (set, unset) => {
+        await new Promise<void>((resolve) => releases.push(resolve));
+        return write(set, unset);
+      };
+      const edits = [
+        store.setExecutorConfigValue('mcp_port', '3002'),
+        store.setExecutorConfigValue('mcp_port', '3003'),
+        store.setMcpPort(3004),
+      ];
+      const restarting = store.restartExecutor();
+      for (let n = 1; n <= 3; n++) {
+        await vi.waitFor(() => expect(releases).toHaveLength(n));
+        expect(calls).not.toContain('runtime.restart');
+        releases[n - 1]();
+      }
+      await Promise.all([...edits, restarting]);
+      expect(calls.filter((call) => call.startsWith('set:') || call === 'runtime.restart')).toEqual([
+        'set:{"mcp_port":3002}:',
+        'set:{"mcp_port":3003}:',
+        'set:{"mcp_port":3004}:',
+        'runtime.restart',
+      ]);
+      expect(store.mcpPort()).toBe(3004);
+    });
+
+    // Reads that end badly, as a write sees them. A write is acknowledged before its read back, so
+    // the rows show it whether an older read ends after it (and is dropped) or its read back fails.
     const readBackCases: [string, 'overtaken' | 'failing'][] = [
-      ['leaves the rows to the newer write when an overtaken read back is dropped', 'overtaken'],
+      ['leaves the rows to the write when an older read ends after it', 'overtaken'],
       ['keeps the acknowledged write and its restart notice when the newest read back fails', 'failing'],
     ];
     it.each(readBackCases)('%s', async (_name, mode) => {
@@ -755,22 +791,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       runtime.executorConfig = async () => {
         const n = answers.length;
         if (mode === 'failing') throw new Error('read failed');
+        // The first read answers with the file as it was before the write.
+        const before = n === 0 ? await read() : undefined;
         await new Promise<void>((resolve) => answers.push(resolve));
-        if (n === 0) return read();
+        if (before) return before;
         throw new Error('read failed');
       };
       if (mode === 'failing') {
         await store.setExecutorConfigValue('mcp_port', '3002');
       } else {
-        // The first read back ends after the second began, so it is dropped; the second fails.
-        const first = store.setExecutorConfigValue('mcp_port', '3001');
+        // A load of the settings begins, then the write and its read back; the load ends last.
+        switchBackend({ runtime });
         await vi.waitFor(() => expect(answers).toHaveLength(1));
-        const second = store.setMcpPort(3002);
+        const writing = store.setMcpPort(3002);
         await vi.waitFor(() => expect(answers).toHaveLength(2));
-        answers[0]();
-        await first;
         answers[1]();
-        await second;
+        await writing;
+        answers[0]();
+        // Let the older read land, if the store would let it.
+        await new Promise((resolve) => setTimeout(resolve, 10));
       }
       expect(row('mcp_port')).toMatchObject({ value: '3002' });
       // The MCP field shows what the row shows.

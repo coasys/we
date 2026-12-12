@@ -162,7 +162,7 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   const executorConfig = memo(() => current().config);
   const executorConfigFile = memo(() => executorConfig()?.file ?? '');
   const heldValues = memo(() => current().held);
-  /** Queues the edits of a row, so each decision reads the state after the previous write ended. */
+  /** Queues the settings edits (`edit`), so each decision reads the state after the previous write ended. */
   let queue: Promise<unknown> = Promise.resolve();
 
   const executorHost = () => platform.executor;
@@ -281,16 +281,20 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
   }
 
   /**
-   * The edit belongs to the backend the settings show now. It waits for the edits before it, and is
-   * dropped if the settings moved to another backend meanwhile.
+   * Every settings edit goes through here, from a row or from the MCP and log level controls. The
+   * edit belongs to the backend the settings show now. It waits for the edits before it, so a later
+   * edit never lands before an earlier one, and is dropped if the settings moved to another backend
+   * meanwhile.
    */
-  function setExecutorConfigValue(key: string, value: unknown): Promise<void> {
+  function edit(change: () => Promise<unknown>): Promise<void> {
     const target = runtime();
-    const raw: unknown = value && typeof value === 'object' && 'detail' in value ? value.detail : value;
-    queue = queue
-      .then(() => (runtime() === target ? editExecutorConfigValue(key, raw) : undefined))
-      .catch(() => undefined);
+    queue = queue.then(() => (runtime() === target ? change() : undefined)).catch(() => undefined);
     return queue as Promise<void>;
+  }
+
+  function setExecutorConfigValue(key: string, value: unknown): Promise<void> {
+    const raw: unknown = value && typeof value === 'object' && 'detail' in value ? value.detail : value;
+    return edit(() => editExecutorConfigValue(key, raw));
   }
 
   /** Runs with no wait before its write, so the write goes to the backend the queue checked. */
@@ -374,16 +378,19 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     setExecutorRestartPending(true);
   }
 
-  async function setLogLevel(crate: string, level: string): Promise<void> {
+  // The map is read when the edit runs, so it holds the edits before it.
+  function setLogLevel(crate: string, level: string): Promise<void> {
     const trimmed = crate.trim();
-    if (!trimmed) return;
-    await writeExecutorSettings({ logLevels: { ...logLevelMap(), [trimmed]: level } });
+    if (!trimmed) return Promise.resolve();
+    return edit(() => writeExecutorSettings({ logLevels: { ...logLevelMap(), [trimmed]: level } }));
   }
 
-  async function removeLogLevel(crate: string): Promise<void> {
-    const next = { ...logLevelMap() };
-    delete next[crate];
-    await writeExecutorSettings({ logLevels: next });
+  function removeLogLevel(crate: string): Promise<void> {
+    return edit(() => {
+      const next = { ...logLevelMap() };
+      delete next[crate];
+      return writeExecutorSettings({ logLevels: next });
+    });
   }
 
   /**
@@ -414,23 +421,26 @@ export function createExecutorAdmin(deps: ExecutorAdminDeps): {
     if (done.ok) setExecutorRestartPending(true);
   }
 
-  async function setMcpEnabled(enabled: boolean): Promise<void> {
-    await writeExecutorSettings({ mcpEnabled: enabled });
+  function setMcpEnabled(enabled: boolean): Promise<void> {
+    return edit(() => writeExecutorSettings({ mcpEnabled: enabled }));
   }
 
-  async function setMcpPort(port: number): Promise<void> {
+  function setMcpPort(port: number): Promise<void> {
     // The field reports whatever was typed, including nothing at all; the host is the one that
     // decides what is a usable port, and its refusal lands in the shared error slot.
-    await writeExecutorSettings({ mcpPort: Number(port) });
+    return edit(() => writeExecutorSettings({ mcpPort: Number(port) }));
   }
 
   /**
    * Where the backend keeps a config file, ask it to restart (`restartExecutor`: it stops, and the
    * host starts it again with the same arguments and reloads the window). Otherwise the host starts
-   * it over itself.
+   * it over itself. The edits made before the restart end first, so the backend starts with them;
+   * if the settings moved to another backend meanwhile, nothing restarts.
    */
   async function restartExecutor(): Promise<void> {
     const port = runtime();
+    await queue;
+    if (runtime() !== port) return;
     // A server restarts through its own supervisor, if it lets this caller ask; never through the
     // host, which would restart this computer's executor instead.
     if (onServer()) {
