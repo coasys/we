@@ -8,7 +8,7 @@
  * opens), so `open` leaves for that page with the change and where to come back to; WE boots again
  * when it returns, and Settings reads the state afresh.
  *
- * The phone takes the 12 words as a computer does: making an identity, restoring one and replacing
+ * The phone takes the 12 words as a computer does: making an identity, restoring one and rotating
  * the master key run on the identity page too. An identity made here whose publish did not go through
  * is published again each time the state is read (`finishPending`), as the desktop's custody service
  * does; until it is, the state names it as `pending`. Finishing a publish is the identity page's to

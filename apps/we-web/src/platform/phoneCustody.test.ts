@@ -91,7 +91,7 @@ const refusal = (code: string, message = code) => Object.assign(new Error(messag
 
 describe('the phone custody host', () => {
   it('takes the 12 words, as a computer does', () => {
-    // Absent means it does: Settings offers replacing the master key and restoring here.
+    // Absent means it does: Settings offers rotating the master key and restoring here.
     expect(phoneCustodyHost(plugin({})).takesWords).toBeUndefined();
   });
 

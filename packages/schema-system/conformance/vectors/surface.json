@@ -3032,7 +3032,7 @@
       "group": "devices",
       "kind": "state"
     },
-    "deviceStore.canReplaceMaster": {
+    "deviceStore.canRotateMaster": {
       "group": "devices",
       "kind": "state"
     },
@@ -3148,7 +3148,7 @@
       "group": "devices",
       "kind": "action"
     },
-    "deviceStore.replaceMaster": {
+    "deviceStore.rotateMaster": {
       "group": "devices",
       "kind": "action"
     },

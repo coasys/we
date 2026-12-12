@@ -1,6 +1,6 @@
 /**
  * DeviceStore — the devices that speak for the person: linking one, naming one, unlinking one,
- * revoking one, and who keeps the master key; and the 12 words typed back in, to replace the master
+ * revoking one, and who keeps the master key; and the 12 words typed back in, to rotate the master
  * key or restore the identity on a computer of none.
  *
  * Reads `IdentityPort.devices` (the device keys the key log lists) and names them from the private
@@ -107,12 +107,12 @@ export interface DeviceStore {
    */
   canAskMaster: Accessor<boolean>;
   /**
-   * "Replace master key" can be offered: a device of the identity, where the custody service takes
-   * the 12 words. It need not keep the master key: replacing it is how a lost holder is shut out.
+   * "Rotate master key" can be offered: a device of the identity, where the custody service takes
+   * the 12 words. It need not keep the master key: rotating it is how a lost holder is shut out.
    * Offered under `encMismatch` too: the words sign the rotation and the new key is kept here, so
    * nothing sent to this computer is needed.
    */
-  canReplaceMaster: Accessor<boolean>;
+  canRotateMaster: Accessor<boolean>;
   /**
    * "Restore with recovery phrase" can be offered: this computer can take the words, and speaks for
    * no identity.
@@ -206,11 +206,11 @@ export interface DeviceStore {
   unlinkThisComputer: () => Promise<UnlinkOutcome>;
   /**
    * Revokes the device key `keyId`, lost or stolen; the person says since when, where they unlock.
-   * The window offers to replace the master key too.
+   * The window offers to rotate the master key too.
    */
   revoke: (keyId: string) => Promise<IdentityChangeOutcome>;
-  /** Replaces the master key from the 12 words; this computer keeps the new one. */
-  replaceMaster: () => Promise<IdentityChangeOutcome>;
+  /** Rotates the master key from the 12 words; this computer keeps the new one. */
+  rotateMaster: () => Promise<IdentityChangeOutcome>;
   /** Restores the identity of the 12 words on this computer, locking out the devices picked. */
   restore: () => Promise<IdentityChangeOutcome>;
   /** Stops keeping the master key on this computer; refused when it is the only copy. */
@@ -538,7 +538,7 @@ export function createDeviceStore({
       !identity.custody()?.holdsMaster &&
       !masterWaiting() &&
       !encMismatch(),
-    canReplaceMaster: () => words() && !!identity.did() && !!identity.keyId() && !identity.thisDeviceRevoked(),
+    canRotateMaster: () => words() && !!identity.did() && !!identity.keyId() && !identity.thisDeviceRevoked(),
     canRestore: () => words() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
     canRemoveMaster: () => linking() && !!identity.did() && !!identity.custody()?.holdsMaster && anotherKeepsMaster(),
     masterWaiting,
@@ -585,7 +585,7 @@ export function createDeviceStore({
     },
     unlinkThisComputer,
     revoke: (keyId: string) => step(() => identity.open({ kind: 'revoke', keyId })),
-    replaceMaster: () => step(() => identity.open({ kind: 'replace-master' })),
+    rotateMaster: () => step(() => identity.open({ kind: 'rotate-master' })),
     restore: () => step(() => identity.open({ kind: 'restore' })),
     removeMaster: () => step(() => identity.open({ kind: 'remove-master' })),
     canSwitch,

@@ -76,7 +76,7 @@ export interface Ad4mCustodyHost {
   open(change: IdentityChange): Promise<IdentityChangeOutcome>;
   publicState(): Promise<Ad4mCustodyState>;
   /**
-   * Whether the host takes the 12 words back, to replace the master key or restore the identity.
+   * Whether the host takes the 12 words back, to rotate the master key or restore the identity.
    * Absent means it does, as the desktop custody service does; a phone, which takes no words, says
    * `false`, and the screens then offer neither.
    */
@@ -368,7 +368,7 @@ export function createAd4mIdentityPort(
       }
       // The log and the device list come from the executor. Changing either needs the master key,
       // which only the custody service holds: without one, this computer reads and changes nothing.
-      // The custody service also takes the 12 words back, to replace the master key or restore.
+      // The custody service also takes the 12 words back, to rotate the master key or restore.
       return {
         ...NO_IDENTITY_CAPABILITIES,
         keyLog: true,

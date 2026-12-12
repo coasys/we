@@ -7,7 +7,7 @@
  * What the phone can run: joining an identity by an offer (scanned or pasted), adding a device by
  * the code it shows, taking, asking for and sending the master key, answering a revoke request,
  * naming and revoking a device, and the three flows of the 12 words — making an identity
- * (`create`), restoring one (`restore`) and replacing the master key (`replace-master`) — which
+ * (`create`), restoring one (`restore`) and rotating the master key (`rotate-master`) — which
  * the plugin runs as step machines (`startMake`, `startRestore`, `startRotate`, `identityStep`).
  *
  * **The words.** They cross this page twice: shown once by `show-words`, and typed into
@@ -139,15 +139,15 @@ export const ON_A_COMPUTER = 'This phone can’t do this. Do it on a linked comp
 const NO_MASTER_WAITING =
   'The master key hasn’t been sent to this phone yet. Send it from the device that has it, then choose “Accept master key” again.';
 
-/** A revoke that also replaces the master key: the phone does the two one after the other. */
+/** A revoke that also rotates the master key: the phone does the two one after the other. */
 export const ROTATE_AFTER =
-  'Remove the device here without replacing the master key, then choose “Replace master key” in Settings.';
+  'Remove the device here without rotating the master key, then choose “Rotate master key” in Settings.';
 
-/** A revoke request that also replaces the master key, which the phone does not answer in one step. */
-export const ANSWER_ON_A_COMPUTER = 'This request also replaces the master key. Answer it on a linked computer.';
+/** A revoke request that also rotates the master key, which the phone does not answer in one step. */
+export const ANSWER_ON_A_COMPUTER = 'This request also rotates the master key. Answer it on a linked computer.';
 
 /** The changes the plugin runs as a flow of the 12 words, and the call that starts each. */
-const FLOWS = { create: 'startMake', restore: 'startRestore', 'replace-master': 'startRotate' } as const;
+const FLOWS = { create: 'startMake', restore: 'startRestore', 'rotate-master': 'startRotate' } as const;
 type FlowKind = keyof typeof FLOWS;
 
 const isFlow = (kind: string): kind is FlowKind => Object.hasOwn(FLOWS, kind);
@@ -167,7 +167,7 @@ export function flowRefusal(kind: FlowKind, error: unknown): string {
     case 'AlreadyJoined':
       return 'This phone is already linked. To create or restore an identity, use a phone that isn’t linked.';
     case 'NoIdentity':
-      return 'This phone isn’t linked yet, so it has no master key to replace.';
+      return 'This phone isn’t linked yet, so it has no master key to rotate.';
     case 'Unavailable':
       return 'Can’t save your identity. Nothing was changed. Try again when this phone is online.';
     default:
@@ -230,7 +230,7 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
   /** The request `answer-request` shows, and the device `revoke` and `rename` act on. */
   let request: (Screen & { screen: 'request' }) | null = null;
   let device: PhoneDeviceView | null = null;
-  /** The plugin's make, restore or replace while it runs, by its id. */
+  /** The plugin's make, restore or rotate while it runs, by its id. */
   let flow: string | null = null;
   /** Whether the window is marked secure now. */
   let secure = false;
@@ -273,7 +273,7 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
     }
   }
 
-  /** Starts the make, restore or replace: the window is secure before any word exists. */
+  /** Starts the make, restore or rotate: the window is secure before any word exists. */
   async function startFlow(kind: FlowKind): Promise<Screen> {
     const status = await plugin.status();
     if (!status.keys) await plugin.create();
