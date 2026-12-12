@@ -401,167 +401,278 @@ const insideCount = (icon: string, count: string, one: string, many: string): Sc
   ],
 });
 
-/** The composition the source opens on, larger, with what is inside it counted. */
-const hero: SchemaNode = {
-  type: '$single',
-  props: { item: { $: 'lib.compositions[local.hero] ?? first(lib.compositions)' }, as: 'featured' },
-  children: [
-    {
+const HERO_COUNT = 'count(lib.compositions)';
+
+/**
+ * A step through the featured compositions: a round button across the hero's edge, on a side that
+ * has another to show.
+ */
+const heroArrow = (side: 'left' | 'right'): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: side === 'left' ? 'local.hero > 0' : `local.hero < ${HERO_COUNT} - 1` },
+    then: {
       type: 'Column',
       props: {
-        position: 'relative',
+        role: 'button',
+        tabindex: 0,
+        'aria-label': side === 'left' ? 'Previous composition' : 'Next composition',
+        position: 'absolute',
+        top: 'calc(50% - 22px)',
+        [side]: '-22px',
+        width: '44px',
+        height: '44px',
+        r: 'pill',
+        ax: 'center',
+        ay: 'center',
         bg: 'surface',
         border: '1px solid border',
-        r: '800',
-        overflow: 'hidden',
-        mb: '700',
+        shadow: 'md',
+        cursor: 'pointer',
+        color: 'text',
+        hoverProps: { bg: 'surface-raised' },
+        transition: 'background-color 150',
+        onClick: { $setLocal: 'hero', value: { $: side === 'left' ? 'local.hero - 1' : 'local.hero + 1' } },
       },
+      children: [{ type: 'we-icon', props: { name: side === 'left' ? 'caret-left' : 'caret-right', size: 'sm' } }],
+    },
+  },
+});
+
+/**
+ * Where the hero is among the featured compositions, centred under it: a dot for each to jump to,
+ * and the count to read. Past ten the dots stop telling them apart, so only the count is left.
+ */
+const heroPager: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `${HERO_COUNT} > 1` },
+    then: {
+      type: 'Row',
+      // Positioned, as the grid above it is, so the grid's padding is not drawn over it.
+      props: { position: 'relative', ax: 'center', pb: '500', mt: '-200' },
       children: [
         {
-          type: 'Column',
-          theme: {
-            $: `${'first(concat(featured.bundle.themes, featured.bundle.theme ? [featured.bundle.theme] : []))'}.overrides`,
-          },
+          type: 'Row',
           props: {
-            position: 'absolute',
-            top: '0',
-            left: '0',
-            width: '100%',
-            height: '100%',
-            bgImage:
-              'radial-gradient(90% 120% at 0% 0%, color-mix(in oklch, accent 14%, transparent), transparent 65%), radial-gradient(80% 100% at 100% 100%, color-mix(in oklch, accent 8%, transparent), transparent 60%)',
-          },
-        },
-        {
-          type: 'Grid',
-          props: {
-            position: 'relative',
-            template: { $: "surface.tier == 'lg' ? '1.35fr 1fr' : '1fr'" },
-            gap: '600',
-            p: '400',
-            smUpProps: { p: '700', gap: '700' },
+            gap: '300',
             ay: 'center',
+            px: '400',
+            py: '200',
+            r: 'pill',
+            bg: 'surface',
+            border: '1px solid border',
+            shadow: 'sm',
           },
           children: [
             {
-              type: 'Column',
-              props: { gap: '500' },
-              children: [
-                compositionStage('featured', { aspect: '16 / 10.5', ground: false }),
-                {
-                  type: '$if',
-                  props: {
-                    condition: { $: 'count(lib.compositions) > 1' },
-                    then: {
-                      type: 'Row',
-                      props: { gap: '200' },
+              type: '$if',
+              props: {
+                condition: { $: `${HERO_COUNT} <= 10` },
+                then: {
+                  type: 'Row',
+                  props: { gap: '0', ay: 'center' },
+                  children: [
+                    {
+                      type: '$each',
+                      props: { items: { $: 'lib.compositions' }, as: 'pager' },
                       children: [
                         {
-                          type: '$each',
-                          props: { items: { $: 'lib.compositions' }, as: 'pager' },
+                          // The dot drawn inside a larger target, so a press needs no aim.
+                          type: 'Column',
+                          props: {
+                            role: 'button',
+                            tabindex: 0,
+                            'aria-label': { $: "'Show ' + pager.name" },
+                            'aria-current': { $: "pager.id == featured.id ? 'true' : 'false'" },
+                            p: '4px',
+                            cursor: 'pointer',
+                            onClick: { $setLocal: 'hero', value: { $: 'index' } },
+                          },
                           children: [
                             {
                               type: 'Column',
                               props: {
-                                role: 'button',
-                                tabindex: 0,
-                                'aria-label': { $: "'Show ' + pager.name" },
-                                height: '4px',
-                                width: { $: "pager.id == featured.id ? '32px' : '16px'" },
+                                height: '8px',
+                                width: { $: "pager.id == featured.id ? '24px' : '8px'" },
                                 r: 'pill',
-                                cursor: 'pointer',
                                 bg: { $: "pager.id == featured.id ? 'accent' : 'border-strong'" },
                                 transition: 'width 200, background-color 200',
-                                onClick: { $setLocal: 'hero', value: { $: 'index' } },
                               },
                             },
                           ],
                         },
                       ],
                     },
-                  },
+                  ],
                 },
-              ],
+              },
             },
             {
+              type: '$if',
+              props: {
+                condition: { $: `${HERO_COUNT} <= 10` },
+                then: { type: 'Column', props: { width: '1px', height: '16px', bg: 'border' } },
+              },
+            },
+            {
+              type: 'Row',
+              props: { gap: '100', ay: 'baseline', 'aria-live': 'polite' },
+              children: [
+                text([{ $: 'local.hero + 1' }], {
+                  fontSize: '200',
+                  fontWeight: 'semibold',
+                  fontVariantNumeric: 'tabular-nums',
+                }),
+                text([{ $: `'/ ' + ${HERO_COUNT}` }], {
+                  fontSize: '200',
+                  color: 'text-muted',
+                  fontVariantNumeric: 'tabular-nums',
+                }),
+              ],
+            },
+          ],
+        },
+      ],
+    },
+  },
+};
+
+/** The composition the source opens on, larger, with what is inside it counted. */
+const hero: SchemaNode = {
+  type: '$single',
+  props: { item: { $: 'lib.compositions[local.hero] ?? first(lib.compositions)' }, as: 'featured' },
+  children: [
+    {
+      // The card clips its own ground; the arrows sit across its edge, so they live outside it.
+      type: 'Column',
+      props: { position: 'relative', mb: '700' },
+      children: [
+        {
+          type: 'Column',
+          props: {
+            position: 'relative',
+            bg: 'surface',
+            border: '1px solid border',
+            r: '800',
+            overflow: 'hidden',
+          },
+          children: [
+            {
               type: 'Column',
-              props: { gap: '400', minWidth: '0' },
+              theme: {
+                $: `${'first(concat(featured.bundle.themes, featured.bundle.theme ? [featured.bundle.theme] : []))'}.overrides`,
+              },
+              props: {
+                position: 'absolute',
+                top: '0',
+                left: '0',
+                width: '100%',
+                height: '100%',
+                bgImage:
+                  'radial-gradient(90% 120% at 0% 0%, color-mix(in oklch, accent 14%, transparent), transparent 65%), radial-gradient(80% 100% at 100% 100%, color-mix(in oklch, accent 8%, transparent), transparent 60%)',
+              },
+            },
+            {
+              type: 'Grid',
+              props: {
+                position: 'relative',
+                template: { $: "surface.tier == 'lg' ? '1.35fr 1fr' : '1fr'" },
+                gap: '600',
+                p: '400',
+                smUpProps: { p: '700', gap: '700' },
+                ay: 'center',
+              },
               children: [
                 {
-                  type: 'Row',
-                  props: { gap: '200', ay: 'center', color: 'accent-text' },
-                  children: [
-                    { type: 'we-icon', props: { name: 'sparkle', size: 'sm' } },
-                    text(['Featured composition'], { variant: 'overline' }),
-                  ],
+                  type: 'Column',
+                  props: { gap: '500' },
+                  children: [compositionStage('featured', { aspect: '16 / 10.5', ground: false })],
                 },
-                text([{ $: 'featured.name' }], {
-                  tag: 'h2',
-                  fontSize: '700',
-                  smUpProps: { fontSize: '800' },
-                  fontWeight: 'medium',
-                  letterSpacing: 'tight',
-                  lineHeight: 'tight',
-                }),
-                text([{ $: 'featured.description' }], {
-                  fontSize: '300',
-                  smUpProps: { fontSize: '400' },
-                  lineHeight: 'snug',
-                }),
                 {
                   type: 'Column',
-                  props: { display: 'none', smUpProps: { display: 'flex' } },
-                  children: [
-                    text([{ $: "first(split(featured.note, '\\n\\n'))" }], {
-                      fontSize: '200',
-                      color: 'text-muted',
-                      lines: 3,
-                    }),
-                  ],
-                },
-                tags('concat(featured.labels.archetype, featured.labels.mood, [featured.labels.density])'),
-                {
-                  type: 'Row',
-                  props: { gap: '500', wrap: true },
-                  children: [
-                    insideCount('palette', `count(${themesOf('featured')})`, 'theme', 'themes'),
-                    insideCount('puzzle-piece', 'count(featured.parts)', 'part', 'parts'),
-                    insideCount('database', 'count(concat(featured.bundle.recordTypes))', 'kind', 'kinds'),
-                    insideCount(
-                      'browsers',
-                      "count(distinct(featured.screens.filter(s, s.device == 'desktop').map(s, s.route)))",
-                      'page',
-                      'pages',
-                    ),
-                  ],
-                },
-                {
-                  type: 'Row',
-                  props: { gap: '300', mt: '200', wrap: true },
+                  props: { gap: '400', minWidth: '0' },
                   children: [
                     {
-                      type: 'we-button',
-                      props: { variant: 'solid', onClick: openExample('featured.id') },
-                      children: [{ type: 'we-icon', props: { name: 'eye', slot: 'start' } }, 'Look inside'],
+                      type: 'Row',
+                      props: { gap: '200', ay: 'center', color: 'accent-text' },
+                      children: [
+                        { type: 'we-icon', props: { name: 'sparkle', size: 'sm' } },
+                        text(['Featured composition'], { variant: 'overline' }),
+                      ],
+                    },
+                    text([{ $: 'featured.name' }], {
+                      tag: 'h2',
+                      fontSize: '700',
+                      smUpProps: { fontSize: '800' },
+                      fontWeight: 'medium',
+                      letterSpacing: 'tight',
+                      lineHeight: 'tight',
+                    }),
+                    text([{ $: 'featured.description' }], {
+                      fontSize: '300',
+                      smUpProps: { fontSize: '400' },
+                      lineHeight: 'snug',
+                    }),
+                    {
+                      type: 'Column',
+                      props: { display: 'none', smUpProps: { display: 'flex' } },
+                      children: [
+                        text([{ $: "first(split(featured.note, '\\n\\n'))" }], {
+                          fontSize: '200',
+                          color: 'text-muted',
+                          lines: 3,
+                        }),
+                      ],
+                    },
+                    tags('concat(featured.labels.archetype, featured.labels.mood, [featured.labels.density])'),
+                    {
+                      type: 'Row',
+                      props: { gap: '500', wrap: true },
+                      children: [
+                        insideCount('palette', `count(${themesOf('featured')})`, 'theme', 'themes'),
+                        insideCount('puzzle-piece', 'count(featured.parts)', 'part', 'parts'),
+                        insideCount('database', 'count(concat(featured.bundle.recordTypes))', 'kind', 'kinds'),
+                        insideCount(
+                          'browsers',
+                          "count(distinct(featured.screens.filter(s, s.device == 'desktop').map(s, s.route)))",
+                          'page',
+                          'pages',
+                        ),
+                      ],
                     },
                     {
-                      type: 'we-button',
-                      props: {
-                        variant: 'outline',
-                        loading: { $: "bundleStore.marketplaceLoading == 'example-install:' + featured.id" },
-                        onClick: { $invoke: 'bundleStore.installExample', args: [{ $: 'featured.id' }] },
-                      },
+                      type: 'Row',
+                      props: { gap: '300', mt: '200', wrap: true },
                       children: [
-                        { type: 'we-icon', props: { name: 'download-simple', slot: 'start' } },
-                        'Use in this space',
+                        {
+                          type: 'we-button',
+                          props: { variant: 'solid', onClick: openExample('featured.id') },
+                          children: [{ type: 'we-icon', props: { name: 'eye', slot: 'start' } }, 'Look inside'],
+                        },
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'outline',
+                            loading: { $: "bundleStore.marketplaceLoading == 'example-install:' + featured.id" },
+                            onClick: { $invoke: 'bundleStore.installExample', args: [{ $: 'featured.id' }] },
+                          },
+                          children: [
+                            { type: 'we-icon', props: { name: 'download-simple', slot: 'start' } },
+                            'Use in this space',
+                          ],
+                        },
                       ],
                     },
                   ],
                 },
               ],
             },
+            heroPager,
           ],
         },
+        heroArrow('left'),
+        heroArrow('right'),
       ],
     },
   ],
