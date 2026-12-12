@@ -424,6 +424,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(identity.busy()).toBe(false);
     });
 
+    it('names the change that runs, so only the button that started it spins, and none once it ends', async () => {
+      let end: (outcome: 'done') => void = () => {};
+      setPorts({
+        identity: signing(backend({ did: null, events: [], devices: [] }).port, {
+          custody: async () => NO_CUSTODY,
+          change: () => new Promise((resolve) => (end = resolve)),
+        }),
+      });
+      const { identity } = mount();
+      await flush();
+      expect(identity.running()).toBeNull();
+      const opened = identity.open({ kind: 'scan-device' });
+      expect(identity.running()).toEqual({ kind: 'scan-device' });
+      expect(identity.busy()).toBe(true);
+      end('done');
+      expect(await opened).toBe('done');
+      expect(identity.running()).toBeNull();
+      expect(identity.busy()).toBe(false);
+    });
+
     it('offers no change while the backend has not said this computer can sign one', async () => {
       const b = backend({ did: null, events: [], devices: [] });
       setPorts({

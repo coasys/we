@@ -7556,6 +7556,10 @@
         "busy": {
           "type": "boolean"
         },
+        "running": {
+          "type": "object",
+          "properties": ["kind", "id", "keyId"]
+        },
         "lastOutcome": {
           "type": "string"
         },
@@ -7579,6 +7583,7 @@
         "needsFirstRun": "keys",
         "pending": "keys",
         "restoreIdentity": "keys",
+        "running": "keys",
         "startWithoutIdentity": "keys",
         "status": "keys",
         "statusLoaded": "keys"

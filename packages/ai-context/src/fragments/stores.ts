@@ -704,6 +704,7 @@ export const storeEntries: StoreEntry[] = [
       needsFirstRun: { type: 'boolean' },
       pending: { type: 'boolean' },
       busy: { type: 'boolean' },
+      running: { type: 'object', properties: ['kind', 'id', 'keyId'] },
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
     },
@@ -2076,7 +2077,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'boolean — ask the first-run question now: this computer can sign changes, this device speaks for nobody, and "Start now" was not chosen for this account on this computer. Still true where changeBlocked is set, so the person learns why; offer "Start now" then',
       pending:
         'boolean — an identity was made on this computer and not published yet. Nothing publishes it on its own: `makeIdentity` finishes it, so word that control "Finish"',
-      busy: 'boolean — a change is running',
+      busy: 'boolean — a change is running: disable every button that starts one',
+      running:
+        '{ kind, id?, keyId? } | null — the change that is running. Only the button that started it shows the spinner: `loading: { $: "identityStore.running.kind == \'scan-device\'" }` (a member of null reads as null)',
       lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last change ended",
       error:
         'string — why the last read or change failed, ready to show, or empty. A change never rejects: it resolves "failed" and the reason is here, so draw it beside the control that asked',

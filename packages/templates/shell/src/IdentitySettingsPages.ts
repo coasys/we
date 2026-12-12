@@ -516,18 +516,30 @@ export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
   busy: { $: 'deviceStore.unlinking' },
 });
 
-/** A button that opens a step in the identity window, idle while one runs. */
-const stepButton = (label: string, invoke: string, variant = 'solid', args: unknown[] = []): SchemaNode => ({
+/**
+ * A button that opens one identity change. While any change runs every such button is off, and only
+ * the one whose change it is (`running`, an expression over `identityStore.running`) spins.
+ */
+const stepButton = (
+  label: string,
+  invoke: string,
+  running: string,
+  variant = 'solid',
+  args: unknown[] = [],
+): SchemaNode => ({
   type: 'we-button',
   props: {
     variant,
     size: 'sm',
-    loading: { $: 'identityStore.busy' },
+    loading: { $: running },
     disabled: { $: 'identityStore.busy || deviceStore.unlinking' },
     onClick: { $invoke: invoke, ...(args.length ? { args } : {}) },
   },
   children: [label],
 });
+
+/** `running` for a change of this kind (an `IdentityChange` kind, as `deviceStore` opens it). */
+const runs = (kind: string) => `identityStore.running.kind == '${kind}'`;
 
 /**
  * "Link a device", where this computer can sign one in: by the code a device shows, or a host or a
@@ -541,9 +553,9 @@ export const addDeviceButton: SchemaNode = {
       type: 'Row',
       props: { gap: '200', wrap: true },
       children: [
-        stepButton('Enter link', 'deviceStore.scanDevice'),
-        stepButton('Link a host or phone', 'deviceStore.addDevice', 'soft'),
-        stepButton('Add a bot', 'deviceStore.addBot', 'soft'),
+        stepButton('Enter link', 'deviceStore.scanDevice', runs('scan-device')),
+        stepButton('Link a host or phone', 'deviceStore.addDevice', runs('add-device'), 'soft'),
+        stepButton('Add a bot', 'deviceStore.addBot', runs('add-bot'), 'soft'),
       ],
     },
   },
@@ -554,7 +566,7 @@ export const rotateMasterButton: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'deviceStore.canRotateMaster' },
-    then: stepButton('Rotate master key', 'deviceStore.rotateMaster', 'soft'),
+    then: stepButton('Rotate master key', 'deviceStore.rotateMaster', runs('rotate-master'), 'soft'),
   },
 };
 
@@ -563,7 +575,7 @@ export const restoreButton: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'deviceStore.canRestore' },
-    then: stepButton('Restore with recovery phrase', 'deviceStore.restore', 'soft'),
+    then: stepButton('Restore with recovery phrase', 'deviceStore.restore', runs('restore'), 'soft'),
   },
 };
 
@@ -615,7 +627,10 @@ export const masterKeyCards: SchemaNode[] = [
       naming(
         `Show this ${THIS}’s code, then enter it on a device you already use. Lost all your devices? Use your recovery phrase.`,
       ),
-      [when('deviceStore.canShowCode', stepButton('Show code', 'deviceStore.showCode')), restoreButton],
+      [
+        when('deviceStore.canShowCode', stepButton('Show code', 'deviceStore.showCode', runs('show-code'))),
+        restoreButton,
+      ],
     ),
   ),
   when(
@@ -624,13 +639,13 @@ export const masterKeyCards: SchemaNode[] = [
       'key',
       naming(`Master key sent to this ${THIS}`),
       naming(`Accept it so this ${THIS} can add and remove devices.`),
-      [stepButton('Accept master key', 'deviceStore.takeMaster')],
+      [stepButton('Accept master key', 'deviceStore.takeMaster', runs('take-master'))],
     ),
   ),
   when(
     'deviceStore.masterUnsent',
     stepCard('key', 'Master key not sent', 'It hasn’t reached your other device yet.', [
-      stepButton('Send master key', 'deviceStore.sendMaster'),
+      stepButton('Send master key', 'deviceStore.sendMaster', runs('retry-send')),
     ]),
   ),
   when(
@@ -656,7 +671,7 @@ export const masterKeyCards: SchemaNode[] = [
       'key',
       naming(`No master key on this ${THIS}`),
       'Ask for it, then send it from a device that has it, in Settings > Devices.',
-      [stepButton('Ask for master key', 'deviceStore.askMaster', 'soft')],
+      [stepButton('Ask for master key', 'deviceStore.askMaster', runs('ask-master'), 'soft')],
     ),
   ),
 ];
@@ -677,7 +692,15 @@ const requestRow: SchemaNode = listRow(
   },
   { type: 'we-text', children: [{ $: 'request.title' }] },
   { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [{ $: 'request.detail' }] },
-  [stepButton('Review', 'deviceStore.answerRequest', 'solid', [{ $: 'request.id' }])],
+  [
+    stepButton(
+      'Review',
+      'deviceStore.answerRequest',
+      `${runs('answer-request')} && identityStore.running.id == request.id`,
+      'solid',
+      [{ $: 'request.id' }],
+    ),
+  ],
 );
 
 /** What your other devices asked, while this computer keeps the master key. */

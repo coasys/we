@@ -1668,6 +1668,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     pending: state('keys'),
     needsFirstRun: state('keys'),
     busy: state('keys'),
+    running: state('keys'),
     lastOutcome: state('keys'),
     error: state('keys'),
     refresh: WIRING,
