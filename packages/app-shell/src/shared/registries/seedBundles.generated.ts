@@ -46,6 +46,8 @@ export const seedBundles: Bundle[] = [
             open: false,
           },
         ],
+        offersAssistant: false,
+        settings: { live: { cursorsOnArrival: false, trails: false } },
         themeId: 'glow',
         themeIds: ['glow', 'theme'],
       },

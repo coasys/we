@@ -184,6 +184,10 @@ export const coasysApp: TemplateSchema & { id: string } = {
     role: 'app',
     frame: { left: 72 },
     panels: chatPanels,
+    // What the Coasys team has not taken on yet, kept as it was in whichever deployment draws this
+    // app: the space's assistant, cursors that start on arrival, and the trails behind them.
+    offersAssistant: false,
+    settings: { live: { cursorsOnArrival: false, trails: false } },
   },
   props: { styles: { display: 'contents' } },
   children: [

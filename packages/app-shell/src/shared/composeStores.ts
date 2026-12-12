@@ -51,7 +51,7 @@ import { getSeed } from './seedRegistry';
 import { createAccountStore } from './stores/AccountStore';
 import { createAppearance } from './stores/appearance';
 import { createAppStore } from './stores/AppStore';
-import { createAssistantStore } from './stores/AssistantStore';
+import { assistantOffered, createAssistantStore } from './stores/AssistantStore';
 import { createBundleStore } from './stores/BundleStore';
 import { createChatStore } from './stores/ChatStore';
 import { createClockStore } from './stores/ClockStore';
@@ -425,8 +425,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   });
   const assistantStore = createAssistantStore({
     reactivity,
-    // A white-label offers it only where it says so; WE's own seed says nothing, and so offers it.
-    offered: getSeed().host?.ui?.assistant !== false,
+    // The app in use decides first (Coasys's says no), then the deployment; WE's says nothing, and so offers it.
+    offered: () => assistantOffered(templateStore.appTemplate().meta, getSeed().host?.ui?.assistant),
     timers: platform.timers,
     space: {
       dataset: () => {

@@ -272,7 +272,7 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     expect(store.assistantEdge()).toBe('right');
   });
   it('never opens where the deployment does not offer it, not even over a new space', async () => {
-    const store = mount({ isNew: () => true, deps: { offered: false } });
+    const store = mount({ isNew: () => true, deps: { offered: () => false } });
     await Promise.resolve();
     expect(store.assistantOpen()).toBe(false);
     expect(store.assistantCentred()).toBe(false);

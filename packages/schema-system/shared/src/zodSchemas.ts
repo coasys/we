@@ -573,6 +573,10 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
       .object({ left: zEdgeSetting, right: zEdgeSetting, top: zEdgeSetting, bottom: zEdgeSetting })
       .strict()
       .optional(),
+    /** The module settings an app ships with. See `TemplateMeta.settings`. */
+    settings: z.record(z.string(), z.record(z.string(), z.unknown())).optional(),
+    /** Whether an app offers the space's assistant. See `TemplateMeta.offersAssistant`. */
+    offersAssistant: z.boolean().optional(),
     /**
      * The panels this interface has, and where each starts. See `TemplatePanel`.
      *

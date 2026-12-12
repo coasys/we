@@ -320,10 +320,11 @@ export interface AssistantSpaceContext {
 export interface AssistantStoreDeps {
   reactivity: ReactivityPort;
   /**
-   * Whether this deployment offers the assistant at all (`host.ui.assistant` in its seed). Absent:
-   * it does. Where it does not, the panel never opens: not over a new space, and not when asked.
+   * Whether the assistant is offered here: the app in use's `meta.offersAssistant`, else the seed's
+   * `host.ui.assistant`. Absent: it is. Where it is not, the panel never opens: not over a new space,
+   * and not when asked. Read live, since the person can change app without reloading.
    */
-  offered?: boolean;
+  offered?: () => boolean;
   /** The platform's timers: how long a spotlight waits to be found, and the pause after speech. */
   timers: Pick<PlatformTimers, 'setTimeout' | 'clearTimeout'>;
   space: AssistantSpaceContext;
@@ -469,6 +470,17 @@ function whileHere<T extends object>(host: T, away: () => boolean): T {
   ) as T;
 }
 
+/**
+ * Whether the assistant is offered: the app in use says first (`meta.offersAssistant`), then the
+ * deployment (`host.ui.assistant`), and silence from both offers it.
+ */
+export function assistantOffered(
+  app: { offersAssistant?: boolean } | undefined,
+  deployment: boolean | undefined,
+): boolean {
+  return app?.offersAssistant ?? deployment !== false;
+}
+
 export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
   const { reactivity, space, timers } = deps;
   const { signal, untrack, effect } = reactivity;
@@ -488,8 +500,8 @@ export function createAssistantStore(deps: AssistantStoreDeps): AssistantStore {
   */
   const [chosenOpen, setChosenOpen] = signal(false);
   const [closedOn, setClosedOn] = signal<Record<string, true>>({});
-  const offered = deps.offered !== false;
-  const open = () => offered && (chosenOpen() || (!!space.dataset() && space.isNew() && !closedOn()[here()]));
+  const offered = () => deps.offered?.() !== false;
+  const open = () => offered() && (chosenOpen() || (!!space.dataset() && space.isNew() && !closedOn()[here()]));
   const setOpen = (value: boolean) => {
     setChosenOpen(value);
     const at = untrack(here);

@@ -104,7 +104,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           toggleModulePanel: () => {},
         },
         templateStore: {
-          appTemplate: () => null,
+          appTemplate: () => ({ type: 'Column' }),
           preloadSpaceTemplates: () => Promise.resolve(),
           currentTemplate: { type: 'Column' },
           allTemplates: () => [],

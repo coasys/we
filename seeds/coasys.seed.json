@@ -12,17 +12,11 @@
     "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
   },
   "bundles": ["coasys"],
-  "host": {
-    "ui": { "assistant": false }
-  },
   "contentSecurity": {
     "images": ["https://coasys.org"],
     "media": ["https://coasys.org"]
   },
   "modules": ["call", "transcribe", "feed", "live", "graph"],
-  "settings": {
-    "live": { "cursorsOnArrival": false, "trails": false }
-  },
   "templates": ["default", "workshop"],
   "views": ["about", "cards", "graph", "boards", "calendar"],
   "ad4m": {
