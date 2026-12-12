@@ -863,9 +863,6 @@ importers:
 
   packages/backend-system/ad4m:
     dependencies:
-      '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
       '@we/backend-shared':
         specifier: workspace:*
         version: link:../shared
@@ -876,6 +873,9 @@ importers:
         specifier: workspace:*
         version: link:../../query
     devDependencies:
+      '@coasys/ad4m':
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -940,6 +940,46 @@ importers:
 
   packages/backend-system/inmemory:
     dependencies:
+      '@we/backend-shared':
+        specifier: workspace:*
+        version: link:../shared
+      '@we/entities':
+        specifier: workspace:*
+        version: link:../../entities
+      '@we/query':
+        specifier: workspace:*
+        version: link:../../query
+    devDependencies:
+      '@types/node':
+        specifier: ^26.6.6
+        version: 26.6.6
+      '@we/backend-conformance':
+        specifier: workspace:*
+        version: link:../conformance
+      '@we/cli':
+        specifier: workspace:*
+        version: link:../../cli
+      tsup:
+        specifier: ^9.0.0
+        version: 9.0.0(jiti@2.7.0)(postcss@8.5.32)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+      vitest:
+        specifier: ^5.0.5
+        version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
+
+  packages/backend-system/scope:
+    dependencies:
+      '@ad4m-spec/adapter-ad4m':
+        specifier: link:../../../../ad4m-spec/packages/adapter-ad4m
+        version: link:../../../../ad4m-spec/packages/adapter-ad4m
+      '@ad4m-spec/core':
+        specifier: link:../../../../ad4m-spec/packages/core
+        version: link:../../../../ad4m-spec/packages/core
+      '@ad4m-spec/memory-scope':
+        specifier: link:../../../../ad4m-spec/packages/memory-scope
+        version: link:../../../../ad4m-spec/packages/memory-scope
+      '@we/backend-inmemory':
+        specifier: workspace:*
+        version: link:../inmemory
       '@we/backend-shared':
         specifier: workspace:*
         version: link:../shared
@@ -1835,11 +1875,10 @@ importers:
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/module-system/flux:
-    dependencies:
+    devDependencies:
       '@coasys/ad4m':
         specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
         version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
-    devDependencies:
       '@we/cli':
         specifier: workspace:*
         version: link:../../cli
@@ -2888,11 +2927,11 @@ packages:
     engines: {node: '>=22.0.0'}
 
   '@coasys/ad4m-connect@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@5850e3ba1e2f5beff214319a791c3709544f010a':
-    resolution: {integrity: sha512-YQSb6mJUzxCCuWADq5Dej8q0ZSj0Uk98HzK8l4UD5q6/wJr0JQc4eYonLktNFlZ5achV3XMS2mDPKMMdx0GnIw==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@5850e3ba1e2f5beff214319a791c3709544f010a}
+    resolution: {tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m-connect@5850e3ba1e2f5beff214319a791c3709544f010a}
     version: 0.13.1-staging.28
 
   '@coasys/ad4m@https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a':
-    resolution: {integrity: sha512-BA6M4jCO0llh3tjhgMd1lL76D2n5mjq2jk5mCBTxESXvYco4CuytmlJ+EQw2RXWgw8QeCBA+XAt7BctD+zIyFQ==, tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a}
+    resolution: {tarball: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a}
     version: 0.13.1-staging.28
     engines: {node: '>=22'}
 
