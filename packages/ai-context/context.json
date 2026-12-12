@@ -7321,6 +7321,9 @@
         "masterWaiting": {
           "type": "boolean"
         },
+        "recordOwed": {
+          "type": "boolean"
+        },
         "encMismatch": {
           "type": "boolean"
         },
@@ -7421,6 +7424,7 @@
         "masterLeft": "devices",
         "masterUnsent": "devices",
         "masterWaiting": "devices",
+        "recordOwed": "devices",
         "removeMaster": "devices",
         "removeServer": "devices",
         "rename": "devices",

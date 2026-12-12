@@ -401,6 +401,7 @@ describe('this device, on a phone and on a desktop', () => {
     endedHolders: [],
     requests: [],
     masterWaiting: false,
+    recordOwed: false,
     thisDevice,
     encMismatch: false,
     anotherCopy: false,

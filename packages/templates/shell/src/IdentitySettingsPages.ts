@@ -627,6 +627,12 @@ export const masterKeyCards: SchemaNode[] = [
     ),
   ),
   when(
+    'deviceStore.recordOwed',
+    stepCard('key', naming(`Finish setting up this ${THIS}`), 'Your device list wasn’t saved. Try again.', [
+      stepButton('Finish setting up', 'deviceStore.takeMaster'),
+    ]),
+  ),
+  when(
     'deviceStore.masterUnsent',
     stepCard('key', 'Master key not sent', 'It hasn’t reached your other device yet.', [
       stepButton('Send master key', 'deviceStore.sendMaster'),

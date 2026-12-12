@@ -289,7 +289,10 @@ class DeviceKeyPlugin : Plugin() {
 
   @PluginMethod
   fun masterWaiting(call: PluginCall) = run(call, Caller.APP) {
-    JSObject().put("waiting", identity().masterWaiting())
+    val identity = identity()
+    val waiting = identity.masterWaiting()
+    // The two facts are apart: a mark that cannot be read now must not hide a key known to wait.
+    JSObject().put("waiting", waiting).put("owed", runCatching { identity.recordOwed() }.getOrDefault(false))
   }
 
   @PluginMethod

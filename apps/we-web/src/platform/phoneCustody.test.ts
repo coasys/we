@@ -57,6 +57,8 @@ function plugin(answers: {
   devices?: PhoneDeviceView[];
   requests?: DeviceRequestView[];
   waiting?: boolean | Error;
+  /** The owed mark `masterWaiting` also answers. */
+  owed?: boolean;
   /** The identity's status in order: one per `identityStatus` call, the last one repeated. */
   statuses?: Array<PhoneIdentityView | Error>;
   /** An identity made here and not published yet. */
@@ -81,7 +83,7 @@ function plugin(answers: {
     requests: vi.fn(async () => ({ requests: answers.requests ?? [] })),
     masterWaiting: vi.fn(async () => {
       if (answers.waiting instanceof Error) throw answers.waiting;
-      return { waiting: answers.waiting ?? false };
+      return { waiting: answers.waiting ?? false, owed: answers.owed ?? false };
     }),
   };
   return p as typeof p & DeviceKeyPlugin;
@@ -189,6 +191,7 @@ describe('the phone custody host', () => {
       ],
       endedHolders: ['d4'],
       masterWaiting: false,
+      recordOwed: false,
       // The phone's own key is this device, not the key of the executor it reaches.
       thisDevice: { keyId: 'd2', kind: 'phone-app' },
       // The phone opens what is sealed to it with its own key: it has no custody enc key to lose.
@@ -210,6 +213,16 @@ describe('the phone custody host', () => {
 
     const current = plugin({ status: status({ masterIndex: 1 }), waiting: false });
     expect(await phoneCustodyHost(current).publicState()).toMatchObject({ masterWaiting: false });
+
+    // The native signal carries two facts: a mark owed with no key waiting is `recordOwed`, which
+    // the app shows as its own card, not as a key to accept; a key in the inbox is `masterWaiting`.
+    const owedMark = plugin({ status: status({ masterIndex: 1 }), waiting: false, owed: true });
+    const owedView = await phoneCustodyHost(owedMark).publicState();
+    expect(owedView).toMatchObject({ holdsMaster: { index: 1 }, masterWaiting: false, recordOwed: true });
+    const keyView = await phoneCustodyHost(
+      plugin({ status: status({ masterIndex: 1 }), waiting: true, owed: false }),
+    ).publicState();
+    expect(keyView).toMatchObject({ masterWaiting: true, recordOwed: false });
 
     const unread = plugin({ waiting: new Error('store-unavailable') });
     expect(await phoneCustodyHost(unread).publicState()).toMatchObject({ masterWaiting: false });
