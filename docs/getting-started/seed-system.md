@@ -265,7 +265,9 @@ Optional shell white-labeling: `host.theme` (color/font overrides),
 schema node replacing what stands at a space's address while the space cannot be drawn, placing
 `host.spaceGate.join` and `host.spaceGate.initialize`; see `docs/architecture/apps-as-data.md`, "A
 space not held") and `host.ui.app` (the app the deployment opens in, `we-app` for WE's own; without
-it, the first built-in bundle bringing an app).
+it, the first built-in bundle bringing an app). `host.ui.assistant: false` keeps the space's
+assistant closed, even over a new space, for a deployment that doesn't offer it; it is offered by
+default.
 
 A replacement boot screen draws everything except the password field. It places
 the host's own field, `CredentialField`, which keeps what is typed out of
