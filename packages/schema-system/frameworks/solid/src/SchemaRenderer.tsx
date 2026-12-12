@@ -1032,6 +1032,27 @@ function RenderNode(
           : baseSetter;
       scopeFields.push(name);
 
+      // The field follows its parameter when the address changes it — a link, Back or Forward —
+      // under the same precedence as at mount, so the address always describes what is on screen.
+      // A node that stays mounted across navigation (a template's root) otherwise kept the value it
+      // mounted with: the Library's "Mine", a link to `?shelf=mine`, drew the marketplace shelf.
+      // Only a change of the parameter's text is followed; a write's own mirror reads back as the
+      // value just written.
+      if (syncSpec && routeParams) {
+        let seen = untrack(() => routeParams.get(syncSpec.name));
+        createEffect(() => {
+          const text = routeParams.get(syncSpec.name);
+          if (text === seen) return;
+          seen = text;
+          baseSetter(
+            resolveLocalInitial(field, declaredInitial, {
+              routeParams,
+              storage: persistKey ? localStorage : undefined,
+            }),
+          );
+        });
+      }
+
       const [touched, setTouched] = createSignal(false);
       const rules: ValidationRule[] = field.validate ?? [];
 

@@ -172,4 +172,38 @@ describe('$localState syncParam and the address changing', () => {
     expect(mounts).toBe(1);
     expect(container.querySelector('[data-testid="counted"]')).toBe(counted);
   });
+
+  /*
+    A template's root stays mounted while its pages change. A link to `?shelf=mine` from one of its
+    pages left the root's synced field at what it mounted with, so the page drew the other shelf.
+  */
+  it('follows its parameter when the address changes it, and its initial when the parameter goes', () => {
+    const [params, setParams] = createSignal<Record<string, string>>({});
+    const binding = {
+      get: (name: string) => params()[name],
+      set: (name: string, value: string | null) =>
+        setParams((p) => {
+          const next = { ...p };
+          if (value === null) delete next[name];
+          else next[name] = value;
+          return next;
+        }),
+    };
+    const { container } = render(() => (
+      <RenderSchema node={node({ syncParam: 'type' })} stores={{ $routeParams: binding }} registry={registry} />
+    ));
+    const probe = () => container.querySelector('[data-testid="probe"]')!;
+    expect(probe().textContent).toBe('posts');
+
+    setParams({ type: 'spaces' });
+    expect(probe().textContent).toBe('spaces');
+
+    // A write's own mirror reads back as the value written.
+    (probe() as HTMLButtonElement).click();
+    expect(probe().textContent).toBe('users');
+    expect(params()).toEqual({ type: 'users' });
+
+    setParams({});
+    expect(probe().textContent).toBe('posts');
+  });
 });
