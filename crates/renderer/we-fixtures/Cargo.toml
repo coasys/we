@@ -1,0 +1,12 @@
+[package]
+name = "we-fixtures"
+version = "0.1.0"
+edition = "2021"
+description = "Test-only access to the recorded renderer fixtures (fetched, sha256-checked)"
+publish = false
+
+[dependencies]
+sha2.workspace = true
+
+[dev-dependencies]
+serde_json.workspace = true
