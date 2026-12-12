@@ -143,7 +143,7 @@ export interface SessionStore {
   identityCapabilities: Accessor<IdentityCapabilities>;
   /**
    * Whether this build has developer features: a dev server, or a deploy of work in progress
-   * (Netlify's `dev` and its previews). The ceiling for every developer affordance, and what shows
+   * (pull request previews and the staging deploy). The ceiling for every developer affordance, and what shows
    * Settings → Developer. Not the platform's `isDevelopment`, which a preview is not. See `DEV_FEATURES`.
    */
   devFeatures: Accessor<boolean>;

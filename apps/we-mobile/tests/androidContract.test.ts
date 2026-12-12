@@ -175,11 +175,19 @@ describe('who may call the identity plugin', () => {
 
   it('checks the document when the worker starts, before the body', () => {
     expect(plugin).toMatch(
-      /pool\.execute \{\s+try \{[^}]*?stillHolds\(ticket\)\s+sweepLinks\(\)\s+val out = body\(ticket\)/,
+      /pool\.execute \{\s+try \{[^}]*?stillHolds\(ticket\)\s+sweepLinks\(\)\s+deliver\(call, body\(ticket\), ticket, undelivered\)/,
     );
     expect(plugin).toMatch(/fun linkNext[\s\S]*?stillHolds\(ticket\)\s+val step = held\.link\.next\(\)/);
     expect(plugin).toMatch(
       /fun deviceScanned[\s\S]*?pool\.execute[\s\S]*?document\.holds\(ticket\)\) throw[\s\S]*?identity\(\)\.scanDevice/,
+    );
+  });
+
+  // `PluginCall.resolve` posts to whichever page spoke last, which may not be the one that asked.
+  it('never hands data to resolve, and delivers it by a script that checks the document', () => {
+    expect(plugin).not.toMatch(/call\.resolve\(\s*[^)\s]/);
+    expect(plugin).toMatch(
+      /fun deliver\([\s\S]*?holdsOrReleases[\s\S]*?CallerDelivery\.script\(call\.getString\("document"\)[\s\S]*?evaluateJavascript\(script/,
     );
   });
 
@@ -206,5 +214,13 @@ describe('who may call the identity plugin', () => {
     expect(/fun rename[\s\S]*?approve\(PromptText\.rename/.test(plugin)).toBe(true);
     expect(plugin).toMatch(/strongBiometricOnly = true/);
     expect(plugin).toMatch(/MatchCode\.matches\(claim\.code, typed\)/);
+  });
+});
+
+describe('a release build', () => {
+  // ad4m's release workflows build the APK from outside this repository, and number it there.
+  it('takes its version from the environment, and keeps 1 and "1.0" without it', () => {
+    expect(appBuild).toContain("versionCode((System.getenv('WE_VERSION_CODE') ?: '1').toInteger())");
+    expect(appBuild).toContain("versionName System.getenv('WE_VERSION_NAME') ?: '1.0'");
   });
 });

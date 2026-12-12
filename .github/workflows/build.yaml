@@ -7,7 +7,6 @@ on:
   push:
     branches: [dev]
   pull_request:
-  # The ad4m bump workflow starts this on its branch: a PR it opens with GITHUB_TOKEN starts nothing.
   workflow_dispatch:
 
 # One run per branch/PR — a second push cancels the in-flight run instead of
@@ -202,6 +201,11 @@ jobs:
       # Neither browser suite needs an executor; `docs/testing/e2e.md` has the kinds and their homes.
       - name: Browser layout tests
         run: pnpm --filter @we/app-shell test:browser
+
+      # The executor WE runs locally and in live tests: which one is chosen, and that a download
+      # which is not the file ad4m's manifest describes is refused.
+      - name: The executor chooser and download
+        run: node --test scripts/ad4m-executor-download.test.mjs scripts/ad4m-executor.test.mjs
 
       # `pnpm e2e`'s own plan: which steps each suite takes, and that the scripts it names exist.
       - name: The e2e runner

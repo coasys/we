@@ -6,7 +6,7 @@ import java.util.Locale
  * The words of each confirmation, built from what is about to be done and nothing else: the title
  * names the action and whom it is for, so the person is told what their fingerprint authorises.
  * Names and addresses come from the page, so they are cut to a length that fits and stripped of
- * line breaks and other control characters before they are shown.
+ * line breaks, other control characters and direction marks before they are shown.
  */
 object PromptText {
   /** A title and a description. */
@@ -14,9 +14,16 @@ object PromptText {
 
   private const val MAX_NAME = 40
 
-  /** `text` as one short line a person can read: no control characters, cut with an ellipsis. */
+  /** The line and paragraph separators, and the characters that reorder the text around them. */
+  private const val BREAKS_AND_BIDI =
+    "  ؜‎‏‪‫‬‭‮⁦⁧⁨⁩"
+
+  /**
+   * `text` as one short line a person can read: no control characters, line separators or direction
+   * marks, cut with an ellipsis.
+   */
   fun plain(text: String, max: Int = MAX_NAME): String {
-    val line = text.filter { !it.isISOControl() }.trim()
+    val line = text.filter { !it.isISOControl() && it !in BREAKS_AND_BIDI }.trim()
     return if (line.length <= max) line else line.take(max - 1) + "…"
   }
 

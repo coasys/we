@@ -16,8 +16,8 @@ New to WE? Start here.
   how to check it. Start here when you know what you want to build but not where it goes.
 - [CONTRIBUTING.md](../CONTRIBUTING.md) — The four contributor tracks, the workflow, working with an agent
 - [Pull Requests](contributing/pull-requests.md) — How a PR is described, reviewed and merged
-- [ad4m and Deploys](contributing/ad4m-and-deploys.md) — Which ad4m each build uses, where it deploys,
-  pinning an ad4m change a WE PR needs, bumping the pin, and making a release
+- [ad4m and Deploys](contributing/ad4m-and-deploys.md) — That ad4m builds, releases and deploys WE,
+  which ad4m each build uses, pinning an ad4m change a WE PR needs, and moving the pin
 - [End-to-end Tests](testing/e2e.md) — The three kinds of test past jsdom (browser layout, live
   contract, journeys): where each lives, how to run it with `pnpm e2e`, and where it runs in CI
 

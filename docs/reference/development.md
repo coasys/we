@@ -141,17 +141,18 @@ strings target/release/ad4m-executor | grep "your log string"
 The root `package.json`'s pnpm `overrides` pin `@coasys/ad4m` and `@coasys/ad4m-connect` to one
 **ad4m commit** — on `dev` and feature branches its pkg.pr.new snapshot
 (`https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@<full sha>`), on `main` a published npm version — and
-every WE build installs exactly that. Workspace packages declare `"*"`; never write a version into
+every build made from this repository installs exactly that. ad4m builds, releases and deploys WE from
+a pinned submodule, against its own SDK: a merged WE change ships once ad4m's bump PR moves the
+submodule, with its next staging release. Workspace packages declare `"*"`; never write a version into
 one. `scripts/ad4m-pin.mjs` is the one reader of the pin (`--commit` prints the ad4m commit), and
 `pnpm bump:ad4m` the one writer: `dev`, a sha, `'#<N>'` for an ad4m PR's head, or a version. It also
 writes each snapshot's integrity into the lockfile, which pnpm does not do for a URL, so move the pin
 with it rather than by hand.
 
 So a local `cd ad4m/core && pnpm run build` does NOT get picked up by WE — changes to `@coasys/ad4m`
-reach WE once they are pushed to an ad4m PR or `dev` and the pin moves to that commit. A bot keeps
-one PR open that moves it to ad4m `dev`'s head once a day (`.github/workflows/bump-ad4m.yaml`); a
-feature that needs a new ad4m pins it in its own PR. CI runs `pnpm verify:ad4m` on both (the `AD4M
-live` workflow); it is not a required check, so read its result before merging either.
+reach WE once they are pushed to an ad4m PR or `dev` and the pin moves to that commit. Nothing moves
+it by itself; a feature that needs a new ad4m pins it in its own PR. This repository's CI runs no live
+test, so run `pnpm verify:ad4m` before merging a pin move.
 The whole policy is in `docs/contributing/ad4m-and-deploys.md`.
 
 For active local iteration you can temporarily switch the override to

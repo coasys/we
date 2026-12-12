@@ -1,12 +1,13 @@
 #!/usr/bin/env bash
 # ---------------------------------------------------------------------------
-# Netlify build. Every build installs the @coasys/ad4m and @coasys/ad4m-connect this
-# branch pins, builds WE, and says which ad4m that was.
+# The Netlify preview of a pull request, the only build Netlify runs for WE
+# (netlify.toml; ad4m's release workflows deploy staging and production). It
+# installs the @coasys/ad4m and @coasys/ad4m-connect this branch pins, builds WE,
+# and says which ad4m that was.
 #
-# There is no special case for a deploy preview any more. A pull request that needs
-# an unmerged ad4m change pins that ad4m pull request's snapshot
-# (`pnpm bump:ad4m #<N>`), so its preview installs the change from the lockfile like
-# any other pin, and is the same build CI tests. See
+# A pull request that needs an unmerged ad4m change pins that ad4m pull request's
+# snapshot (`pnpm bump:ad4m #<N>`), so its preview installs the change from the
+# lockfile like any other pin, and is the same build CI tests. See
 # docs/contributing/ad4m-and-deploys.md.
 # ---------------------------------------------------------------------------
 set -euo pipefail
@@ -32,16 +33,9 @@ AD4M_PIN_VERSION="$(printf '%s\n' "$PIN" | sed -n 's/^version=//p')"
 AD4M_SHA="$(node scripts/ad4m-pin.mjs --commit 2>/dev/null || true)"
 echo "── ad4m: $AD4M_PIN_KIND ${AD4M_PIN_VERSION:-${AD4M_SHA:0:9}}"
 
-# Developer features (the showcase templates, pretend people, Settings → Developer) for everything
-# but production: `dev` and pull-request previews are where work in progress is looked at.
-# Production (`main`) is a published version and gets none of them. See
-# packages/module-system/shared/src/devFeatures.ts.
-# Named rather than "anything but production", so a build with no context says no.
-case "${CONTEXT:-}" in
-  branch-deploy | deploy-preview) export WE_DEV_FEATURES=true ;;
-  *) export WE_DEV_FEATURES=false ;;
-esac
-echo "── developer features: $WE_DEV_FEATURES (context: ${CONTEXT:-unset})"
+# Developer features (the showcase templates, pretend people, Settings → Developer): a preview is
+# where work in progress is looked at. See packages/module-system/shared/src/devFeatures.ts.
+export WE_DEV_FEATURES=true
 
 NODE_OPTIONS='--max-old-space-size=8192' pnpm build
 

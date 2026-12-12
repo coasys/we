@@ -276,10 +276,28 @@ describe('deviceKeyPlugin', () => {
     expect(plugin).not.toBeNull();
     await plugin!.waitJoined({ seconds: 5 });
     await plugin!.status();
+    const document = (globalThis as { __weDeviceKeyDocument?: string }).__weDeviceKeyDocument;
     expect(calls).toEqual([
-      ['DeviceKey', 'waitJoined', { seconds: 5 }],
-      ['DeviceKey', 'status', {}],
+      ['DeviceKey', 'waitJoined', { seconds: 5, document }],
+      ['DeviceKey', 'status', { document }],
     ]);
+  });
+
+  it('marks the document and sends the mark with every call, so only it is answered', async () => {
+    const sent: unknown[] = [];
+    const bridge = {
+      isPluginAvailable: () => true,
+      nativePromise: async (_plugin: string, _method: string, options?: unknown) => {
+        sent.push((options as { document?: unknown }).document);
+        return {};
+      },
+    };
+    await deviceKeyPlugin(bridge)!.status();
+    // The same document asking through a second handle keeps its mark.
+    await deviceKeyPlugin(bridge)!.setSecure({ on: false });
+    const mark = (globalThis as { __weDeviceKeyDocument?: string }).__weDeviceKeyDocument;
+    expect(mark).toMatch(/^[0-9a-f]{32}$/);
+    expect(sent).toEqual([mark, mark]);
   });
 
   it('calls the identity flows by the names and with the options the Kotlin plugin reads', async () => {
@@ -301,17 +319,26 @@ describe('deviceKeyPlugin', () => {
     await plugin.finishPending();
     await plugin.retryMasterPushes();
     await plugin.setSecure({ on: true });
+    const document = expect.stringMatching(/^[0-9a-f]{32}$/);
     expect(calls).toEqual([
-      ['DeviceKey', 'startMake', {}],
-      ['DeviceKey', 'startRestore', {}],
-      ['DeviceKey', 'startRotate', {}],
-      ['DeviceKey', 'identityStep', { flow: 'f1', input: { input: 'confirm-words', first: 'apple', second: 'zoo' } }],
-      ['DeviceKey', 'identityStep', { flow: 'f1', input: { input: 'lock-out', keyIds: ['d1'], name: 'Phone' } }],
-      ['DeviceKey', 'identityCancel', { flow: 'f1' }],
-      ['DeviceKey', 'pendingIdentity', {}],
-      ['DeviceKey', 'finishPending', {}],
-      ['DeviceKey', 'retryMasterPushes', {}],
-      ['DeviceKey', 'setSecure', { on: true }],
+      ['DeviceKey', 'startMake', { document }],
+      ['DeviceKey', 'startRestore', { document }],
+      ['DeviceKey', 'startRotate', { document }],
+      [
+        'DeviceKey',
+        'identityStep',
+        { flow: 'f1', input: { input: 'confirm-words', first: 'apple', second: 'zoo' }, document },
+      ],
+      [
+        'DeviceKey',
+        'identityStep',
+        { flow: 'f1', input: { input: 'lock-out', keyIds: ['d1'], name: 'Phone' }, document },
+      ],
+      ['DeviceKey', 'identityCancel', { flow: 'f1', document }],
+      ['DeviceKey', 'pendingIdentity', { document }],
+      ['DeviceKey', 'finishPending', { document }],
+      ['DeviceKey', 'retryMasterPushes', { document }],
+      ['DeviceKey', 'setSecure', { on: true, document }],
     ]);
   });
 });

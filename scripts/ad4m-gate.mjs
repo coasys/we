@@ -26,7 +26,7 @@
  *
  * With --pr, also puts the `waiting on ad4m` label on the PR while its pin is an ad4m commit not on
  * ad4m `dev`, and takes it off otherwise. A label it cannot write (a fork's read-only token) is a
- * warning, never a failure: the hourly job sets it from outside.
+ * warning, never a failure.
  *
  * Writes the verdict to the step summary when there is one. GITHUB_TOKEN authenticates and
  * GITHUB_REPOSITORY names the repository.
@@ -74,8 +74,7 @@ export const WAITING_LABEL = {
 
 /**
  * Puts the label on a PR, or takes it off. `labels` is the names the PR carries now, so nothing is
- * written when it is already right. `write(what, path, options)` makes the request — the hourly
- * job passes one that only prints on a dry run.
+ * written when it is already right. `write(what, path, options)` makes the request.
  */
 export async function setWaitingLabel(
   repo,
@@ -273,8 +272,8 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   }
 
   // Not a failure: pinning an older head can be deliberate, and once the ad4m PR merges the rules
-  // above decide. Said here so whoever pushed sees it, and hourly on the PR (scripts/ad4m-repin.mjs)
-  // because pushing to the ad4m PR starts nothing in this repository.
+  // above decide. Said here so whoever pushed sees it: pushing to the ad4m PR starts nothing in this
+  // repository.
   if (prNumber) {
     try {
       const pr = await github(`repos/${repo}/issues/${prNumber}`);

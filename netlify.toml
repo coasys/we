@@ -1,7 +1,13 @@
-# Netlify builds for the `coasys-we` site: `apps/we-web` for production (`main`), for the `dev`
-# branch, and as a preview per pull request. This file exists so those settings are reviewable in the repo rather than living
-# only in the Netlify UI, where nobody reading the codebase can see them and no change to
-# them shows up in a diff.
+# Netlify builds one thing from this repository: the preview of a pull request, `apps/we-web` built
+# against the ad4m this branch pins. This file exists so those settings are reviewable in the repo
+# rather than living only in the Netlify UI, where nobody reading the codebase can see them and no
+# change to them shows up in a diff.
+#
+# Production and staging are not deployed from here. ad4m holds WE as a submodule, builds it with
+# ad4m's own SDK, and its release workflows deploy `apps/we-web/dist` to the `coasys-we` site: staging
+# for ad4m's `staging` branch, production for its `main`. `ignore` below cancels every other Netlify
+# build, so a push to WE's `main` or `dev` cannot replace what ad4m deployed. See
+# docs/contributing/ad4m-and-deploys.md.
 #
 # NOTE: this file overrides the UI only for the fields it actually declares. Anything it
 # does not mention keeps whatever the UI holds, so a setting is not removed by being left
@@ -20,25 +26,11 @@
   # The build runs from the repo root: the web app is one package in a pnpm workspace and
   # cannot be built without the 40-odd packages it depends on.
   base = "/"
-  command = "pnpm build"
+  command = "bash scripts/netlify-build.sh"
   publish = "apps/we-web/dist"
-
-# Every context runs the same script, so every deploy writes /build-info.json saying which ad4m it
-# was built against: always the pin in `pnpm.overrides`. A pull request that needs an unmerged ad4m
-# change pins that change's snapshot, so its preview installs it like any pin. See the script's
-# header, and docs/contributing/ad4m-and-deploys.md.
-#
-#   production     `main`, at coasys-we.netlify.app. A published version.
-#   branch-deploy  `dev`, at dev--coasys-we.netlify.app. A snapshot of ad4m `dev`.
-#   deploy-preview a pull request. Whatever it pins.
-[context.production]
-  command = "bash scripts/netlify-build.sh"
-
-[context.branch-deploy]
-  command = "bash scripts/netlify-build.sh"
-
-[context.deploy-preview]
-  command = "bash scripts/netlify-build.sh"
+  # Netlify cancels the build when this exits 0, and builds when it does not: only a deploy preview
+  # is built.
+  ignore = "test \"$CONTEXT\" != deploy-preview"
 
 [build.environment]
   # Pinned rather than relying on Netlify's `.nvmrc` detection, which depends on where it

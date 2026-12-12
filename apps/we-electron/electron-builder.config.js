@@ -48,6 +48,9 @@ export default {
   directories: {
     output: 'dist-electron',
   },
+  // Packaging never uploads: ad4m's release workflows publish the files. Without this,
+  // electron-builder publishes on its own from a CI run that holds a GitHub token.
+  publish: null,
   /*
     `files` governs what goes into app.asar, which serves the MAIN PROCESS ONLY. The renderer is
     not in here: `extraResources` copies the Vite bundle to `resources/app/dist`, and main.js loads

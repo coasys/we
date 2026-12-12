@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 /**
  * pnpm bump:ad4m [dev | <commit> | #<ad4m PR> | <ad4m PR URL> | <version> | <npm tag> | staging]
- *                [--no-install | --lockfile-only] [--allow-older] [--if-newer] [--pr-body <file>]
+ *                [--no-install | --lockfile-only] [--allow-older]
  *
  * Moves WE's pin of @coasys/ad4m and @coasys/ad4m-connect: the root `pnpm.overrides`, which decide
  * what every workspace package installs. Nothing else declares a version (the packages say `*`), so
@@ -28,18 +28,12 @@
  * sha512 into the lockfile, where pnpm keeps and enforces it. The merge gate fails a lockfile
  * without it.
  *
- * Prints the ad4m commits between the old pin and the new, for the PR description, and with
- * --pr-body writes that description to a file. CI runs `pnpm verify:ad4m` on a bump, as the
- * `AD4M live` workflow; read its result before merging (docs/contributing/ad4m-and-deploys.md).
+ * Prints the ad4m commits between the old pin and the new, for the PR description. The live tests are
+ * the check on a bump: run `pnpm verify:ad4m` (docs/contributing/ad4m-and-deploys.md).
  *
- * A snapshot whose executor ad4m's CI is still building is not moved to yet, with --if-newer: WE
- * downloads the executor ad4m publishes for a commit, and a commit pinned before marvin's build
- * finishes gets compiled instead, for most of an hour. By hand it is a warning, since somebody
- * asking for a commit by name may want it now.
+ * A snapshot whose executor ad4m's CI is still building is moved to with a warning: WE downloads the
+ * executor ad4m publishes for a commit, and until that build finishes there is none to download.
  *
- * --if-newer is for the scheduled workflow (.github/workflows/bump-ad4m.yaml): a target that cannot
- * be moved to yet (not published, its executor still building, or not newer) ends the run quietly
- * rather than failing it.
  * --lockfile-only updates pnpm-lock.yaml without installing anything.
  */
 import { createHash } from 'node:crypto';
@@ -66,27 +60,14 @@ import { executorState, NotPublished } from './ad4m-executor-download.mjs';
 const REGISTRY = 'https://registry.npmjs.org';
 
 const args = process.argv.slice(2);
-const option = (name) => {
-  const i = args.indexOf(name);
-  return i >= 0 ? args[i + 1] : undefined;
-};
 const install = !args.includes('--no-install');
 const lockfileOnly = args.includes('--lockfile-only');
 const allowOlder = args.includes('--allow-older');
-const ifNewer = args.includes('--if-newer');
-const prBody = option('--pr-body');
-const wanted = args.find((a, i) => !a.startsWith('--') && args[i - 1] !== '--pr-body') ?? 'dev';
+const wanted = args.find((a) => !a.startsWith('--')) ?? 'dev';
 
 function fail(message) {
   console.error(`\n✗ ${message}\n`);
   process.exit(1);
-}
-
-/** A target there is nothing to do about yet: a failure by hand, a quiet stop on a schedule. */
-function notYet(message) {
-  if (!ifNewer) fail(message);
-  console.log(`Nothing to do: ${message}`);
-  process.exit(0);
 }
 
 async function getJson(url) {
@@ -141,7 +122,7 @@ async function snapshotTarballs(commit) {
     const url = snapshotUrl(name, commit);
     const response = await fetch(url);
     if (response.status === 404) {
-      notYet(
+      fail(
         `${name} has no snapshot at ${commit.slice(0, 9)} yet.\n` +
           `  ad4m publishes one for every commit on \`dev\` and every pull request head, a few minutes after the push.`,
       );
@@ -184,7 +165,7 @@ async function newestFromStaging() {
 async function resolveVersion(spec) {
   if (spec === 'staging') {
     const v = await newestFromStaging();
-    if (!v) notYet(`none of the newest ${STAGING_CANDIDATES} versions was published from ad4m's \`staging\` branch.`);
+    if (!v) fail(`none of the newest ${STAGING_CANDIDATES} versions was published from ad4m's \`staging\` branch.`);
     return v;
   }
   const tags = await getJson(`${REGISTRY}/-/package/${encodeURIComponent(PACKAGES[0])}/dist-tags`);
@@ -198,14 +179,14 @@ async function versionTarget(version) {
   );
   const missing = PACKAGES.filter((_, i) => !published[i]);
   if (missing.length) {
-    notYet(
+    fail(
       `${missing.join(' and ')} ${missing.length > 1 ? 'are' : 'is'} not published at ${version}.\n` +
         `  Both packages have to exist at one version before WE can move to it.`,
     );
   }
   const [sdk, connect] = published;
   if (sdk.gitHead && connect.gitHead && sdk.gitHead !== connect.gitHead) {
-    notYet(
+    fail(
       `${version} of the two packages was published from different commits ` +
         `(${sdk.gitHead.slice(0, 9)} and ${connect.gitHead.slice(0, 9)}). Publish both from one commit.`,
     );
@@ -214,10 +195,9 @@ async function versionTarget(version) {
 }
 
 /**
- * Waits, with --if-newer, while ad4m's CI is still building a commit's executor. A commit whose
- * build has finished goes ahead whether or not it published one: one built before ad4m published
- * executors never will, and WE builds those as it always has. A lookup that fails (a rate limit, an
- * outage) never stops a bump: the cost of going ahead is a build, and of stopping, no bump at all.
+ * Says whether ad4m has published a commit's executor, and warns while its CI is still building it.
+ * A lookup that fails (a rate limit, an outage) never stops a bump: the cost of going ahead is a
+ * build, and of stopping, no bump at all.
  */
 async function checkExecutor(commit) {
   let verdict;
@@ -230,10 +210,10 @@ async function checkExecutor(commit) {
   }
   console.log(verdict.reason);
   if (verdict.state !== 'pending') return;
-  const why =
-    'WE downloads the executor ad4m publishes for a commit, and pinning one before its build finishes means compiling it instead.';
-  if (ifNewer) notYet(`${verdict.reason} ${why} A later run moves to it.`);
-  console.warn(`Note: ${why} Wait for its build, or expect the first CI run to compile it.`);
+  console.warn(
+    'Note: WE downloads the executor ad4m publishes for a commit, and this one is still building. ' +
+      'Wait for its build before running it, or build it yourself.',
+  );
 }
 
 // ── What to move to, and from ──────────────────────────────────────────────
@@ -307,7 +287,7 @@ const from = before ? await pinCommit(before).catch(() => undefined) : undefined
 const compare = from && to && from !== to ? await ad4mApi(`compare/${from}...${to}`) : null;
 
 if (compare && compare.ahead_by === 0 && compare.behind_by > 0 && !allowOlder) {
-  notYet(
+  fail(
     `${describePin(next)} is ${compare.behind_by} ad4m commits behind the current pin (${describePin(before)}), and adds none.\n` +
       `  If that is really what you want, pass --allow-older.`,
   );
@@ -318,7 +298,7 @@ if (compare && compare.ahead_by === 0 && compare.behind_by > 0 && !allowOlder) {
 // WE code written for what that snapshot added meets an SDK and executor without it. ad4m publishes
 // from `staging` after merging `dev` into it, so the version that qualifies is the next one.
 if (next.kind === 'version' && before?.kind === 'snapshot' && compare && compare.behind_by > 0 && !allowOlder) {
-  notYet(
+  fail(
     `${version} does not contain the pinned ad4m commit ${before.commit.slice(0, 9)}: it is missing ${compare.behind_by} ` +
       `of its commits.\n  A release would ship an older ad4m than \`dev\` was tested against. Wait for a version ` +
       `published after ad4m merges \`dev\` into \`staging\`, or pass --allow-older.`,
@@ -332,7 +312,7 @@ if (next.kind === 'version' && before?.kind === 'snapshot' && compare && compare
 if (next.kind === 'version' && before?.kind === 'version' && !allowOlder) {
   const publishedAt = (await packument(PACKAGES[0]))?.time;
   if (publishedAt?.[version] && publishedAt?.[before.version] && publishedAt[version] < publishedAt[before.version]) {
-    notYet(
+    fail(
       `${version} was published ${publishedAt[version].slice(0, 10)}, before the current pin ` +
         `(${before.version}, ${publishedAt[before.version].slice(0, 10)}).\n` +
         `  If that is really what you want, pass --allow-older.`,
@@ -435,12 +415,10 @@ if (!from || !to) {
 }
 
 report.push(
-  `\nBefore merging, read the **AD4M live / Live tests** check: it runs \`pnpm verify:ad4m\` against an executor built from ` +
+  '\nBefore merging, run `pnpm verify:ad4m` against ' +
     (to ? `coasys/ad4m@${to.slice(0, 9)}` : 'the commit this version was published from') +
-    '. It is not a required check, so a red run does not block the merge on its own' +
-    ' (see docs/contributing/ad4m-and-deploys.md).',
+    "'s executor (see docs/contributing/ad4m-and-deploys.md).",
 );
 
 console.log('\n── For the PR description ──\n');
 console.log(report.join('\n'));
-if (prBody) writeFileSync(prBody, report.join('\n') + '\n');

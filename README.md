@@ -86,6 +86,13 @@ pnpm build:electron
 pnpm build:tauri
 ```
 
+## Releases and deployment
+
+ad4m builds, releases and deploys WE (desktop, Android, iOS, the web app and `@we/agent-tools`) from a
+submodule pinned to one WE commit. A change merged here reaches a release when ad4m's bump PR moves
+that submodule, with ad4m's next staging release. This repository runs the checks and a preview of
+each pull request. See [ad4m and Deploys](./docs/contributing/ad4m-and-deploys.md).
+
 ## Support
 
 For issues or questions, please open an issue on GitHub.
