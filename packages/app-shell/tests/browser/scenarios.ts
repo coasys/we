@@ -2333,6 +2333,32 @@ const spaceGateScenario = (gate: 'join' | 'initialize', theme?: Record<string, u
  * A card that lights on hover, with a border at rest: the state stylesheet once reset each side its
  * element had not named, so it drew no border at all, lit or not.
  */
+/**
+ * A segment button whose padding grows at a wider tier, and which only recolours when hovered. In a
+ * surface of its own, so its `smUpProps` answer to the width.
+ */
+const hoverKeepsTier = (): Scenario => ({
+  node: {
+    type: '$surface',
+    children: [
+      {
+        type: 'Row',
+        props: {
+          'data-probe': 'segment',
+          px: '300',
+          py: '200',
+          r: 'pill',
+          color: 'text-muted',
+          smUpProps: { px: '400' },
+          hoverProps: { color: 'text' },
+        },
+        children: ['Marketplace'],
+      },
+    ],
+  },
+  tables: {},
+});
+
 const borderWithHover = (): Scenario => ({
   node: {
     type: 'Column',
@@ -3583,6 +3609,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:community': () => viewSlotScenario('community'),
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
+  'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
   'signIn:we': signInScreen,

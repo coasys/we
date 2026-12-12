@@ -1101,37 +1101,54 @@ export function joinStateDeclsCSS(statePrefix: string, defaultPrefix: string, sp
 }
 
 /**
- * One property's declaration at one tier, falling back down through the tiers beneath it.
+ * The prefix of an element's resting values: what each property is at the tier the element is
+ * drawn at, before any state. `--we-ds-at-padding` is the padding of a row at `md` when nothing is
+ * hovered, focused or pressed.
  *
- * `md` resolves `var(--p-md-gap, var(--p-sm-gap, var(--p-gap, <token default>)))`, which is what
- * makes a tier *cascade through* rather than replace: something set only in `smUpProps` still
- * applies at `lg`, because every tier above it falls back through `sm` on the way to the base. The
- * state version of this is one level deep; this is the same shape, as deep as there are tiers.
+ * It exists so that a state falls back to *that*, not to the base. A state rule is more specific
+ * than a tier rule (`[x]:hover` outranks `[x]` inside `@container`), so when a state rule declared
+ * properties itself and fell back to the base value for those it did not set, hovering anything
+ * with `smUpProps: { px }` and a hover colour threw away its wider padding: the Library's source
+ * switch shrank under the pointer. Tier rules now set only these variables, and every declaration,
+ * resting or in a state, reads through them.
+ */
+export const restPrefix = (basePrefix: string) => `${basePrefix}at-`;
+
+/**
+ * One property's resting value at one tier, falling back down through the tiers beneath it.
  *
- * The base arm keeps the spec's own fallback so a tier declaration can never strip a component's
- * token default — a `mdUpProps` that mentions only `gap` must not blank out the radius.
+ * `md` writes `--p-at-gap: var(--p-md-gap, var(--p-sm-gap, var(--p-gap))))`, which is what makes a
+ * tier *cascade through* rather than replace: something set only in `smUpProps` still applies at
+ * `lg`, because every tier above it falls back through `sm` on the way to the base. The spec's own
+ * fallback is not here but where the variable is read (`declCSS` with `restPrefix`), so a
+ * `mdUpProps` that mentions only `gap` still leaves every other property its token default.
  */
 export function tierDeclCSS(tier: Exclude<Tier, 'base'>, basePrefix: string, spec: PropSpec): string {
-  const [cssProp, varSuffix, fallback] = spec;
-  const resolved = fallback?.replace(PREFIX_PLACEHOLDER, basePrefix);
+  const [, varSuffix] = spec;
   const below = TIERS.slice(1, TIERS.indexOf(tier) + 1) as Exclude<Tier, 'base'>[];
-
-  let chain = resolved ? `var(${basePrefix}${varSuffix}, ${resolved})` : `var(${basePrefix}${varSuffix})`;
+  let chain = `var(${basePrefix}${varSuffix})`;
   for (const t of below) chain = `var(${basePrefix}${t}-${varSuffix}, ${chain})`;
-  return `${cssProp}: ${chain};`;
+  return `${restPrefix(basePrefix)}${varSuffix}: ${chain};`;
 }
 
 export function joinTierDeclsCSS(tier: Exclude<Tier, 'base'>, basePrefix: string, specs: PropSpec[]): string {
   return specs.map((s) => tierDeclCSS(tier, basePrefix, s)).join('\n    ');
 }
 
+/** The resting values below every tier: the base props' own. */
+export function joinRestingDeclsCSS(basePrefix: string, specs: PropSpec[]): string {
+  return specs
+    .map(([, varSuffix]) => `${restPrefix(basePrefix)}${varSuffix}: var(${basePrefix}${varSuffix});`)
+    .join('\n    ');
+}
+
 /**
  * The responsive rules for one family of elements, ready to drop into a stylesheet.
  *
- * `target` is the selector the family is addressed by — `[data-we-responsive]` for the Solid layout
- * components, `:host` for a Lit primitive's own adopted sheet. Ascending, because container queries
- * add no specificity and every rule here has the same selector: which tier wins is decided purely
- * by declaration order, exactly as the interactive-state CSS already relies on.
+ * `target` is the selector the family is addressed by. Ascending, because container queries add no
+ * specificity and every rule here has the same selector: which tier wins is decided purely by
+ * declaration order. They set only the resting values (`restPrefix`), which the base and state
+ * declarations read, so no state rule can outrank a tier by specificity.
  */
 export function tierRulesCSS(target: string, basePrefix: string, specs: PropSpec[]): string {
   return TIERS.slice(1)
