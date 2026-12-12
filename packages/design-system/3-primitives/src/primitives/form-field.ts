@@ -57,6 +57,10 @@ const styles = css`
 
   /* Footnote-sized like the description, but weighted: it has to carry at the smaller size. */
   [part='error'] {
+    /* One value for both the line and the room kept for it, so the placeholder is as tall as the
+       message whatever line-height the parent sets (an inherited one made the message taller). */
+    --we-form-field-error-line-height: var(--we-line-height-normal, 1.5);
+    line-height: var(--we-form-field-error-line-height);
     font-size: var(--we-font-size-100);
     font-weight: 500;
     /* Status as a foreground is the danger-text role, which the contrast corrections measure
@@ -66,7 +70,7 @@ const styles = css`
 
   /* Room for one line of error, kept while there is none, so a form does not move when one arrives. */
   [part='error'][data-reserved] {
-    min-height: calc(var(--we-font-size-100) * var(--we-line-height-normal, 1.5));
+    min-height: calc(var(--we-font-size-100) * var(--we-form-field-error-line-height));
   }
 
   [part='control'] {
@@ -137,11 +141,30 @@ export default class FormField extends DesignSystemElement {
     }
   };
 
+  /**
+   * Tell a slotted control it is invalid and what to read about it.
+   *
+   * The group's `aria-invalid`/`aria-describedby` do not reach the native input inside a control's
+   * shadow root, and an id cannot cross it, so the text itself is passed down (error first, then the
+   * instructions). Only controls that expose `invalid` take it; cleared when the error is.
+   */
+  private _describeControls = () => {
+    const slot = this.renderRoot?.querySelector('slot');
+    const hint = [this.error, this.description].filter(Boolean).join(' ');
+    for (const node of slot?.assignedElements({ flatten: true }) ?? []) {
+      if (!node.tagName.startsWith('WE-') || !('invalid' in node)) continue;
+      const control = node as HTMLElement & { invalid: boolean; hint: string };
+      control.invalid = !!this.error;
+      control.hint = hint;
+    }
+  };
+
   // `super.updated` first — the base class writes the DS custom properties there, so an override
   // that skips it silently disables every DS prop on this element.
   updated(changed: PropertyValues) {
     super.updated(changed);
     if (changed.has('label')) this._nameControls();
+    if (changed.has('error') || changed.has('description')) this._describeControls();
   }
 
   render() {
@@ -177,7 +200,12 @@ export default class FormField extends DesignSystemElement {
           aria-describedby=${describedBy || ''}
           aria-invalid=${this.error ? 'true' : 'false'}
         >
-          <slot @slotchange=${this._nameControls}></slot>
+          <slot
+            @slotchange=${() => {
+              this._nameControls();
+              this._describeControls();
+            }}
+          ></slot>
         </div>
         ${
           this.error

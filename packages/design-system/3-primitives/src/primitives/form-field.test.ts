@@ -98,3 +98,52 @@ describe('type ramp', () => {
     expect(ruleFor('description')).not.toContain('font-weight');
   });
 });
+
+describe('error reaches the native input', () => {
+  type InputEl = HTMLElement & { updateComplete: Promise<unknown> };
+
+  async function makeInputField(props: { error?: string; description?: string }) {
+    await import('./input');
+    const el = document.createElement('we-form-field') as FieldEl;
+    Object.assign(el, { label: 'Password', ...props });
+    const input = document.createElement('we-input') as InputEl;
+    el.appendChild(input);
+    document.body.appendChild(el);
+    await el.updateComplete;
+    // slotchange is async in jsdom; the error/description update already pushed state down.
+    await input.updateComplete;
+    const native = () => input.shadowRoot?.querySelector('input') as HTMLInputElement;
+    const hintText = () => {
+      const id = native().getAttribute('aria-describedby');
+      return id ? input.shadowRoot?.getElementById(id)?.textContent : null;
+    };
+    return { el, input, native, hintText };
+  }
+
+  it('marks the inner input invalid and describes it with the error, then clears both', async () => {
+    const { el, input, native, hintText } = await makeInputField({ description: 'Use at least 8 characters.' });
+    expect(native().hasAttribute('aria-invalid')).toBe(false);
+    el.error = 'Enter a password';
+    await el.updateComplete;
+    await input.updateComplete;
+    expect(native().getAttribute('aria-invalid')).toBe('true');
+    expect(hintText()).toContain('Enter a password');
+    expect(hintText()).toContain('Use at least 8 characters.');
+    el.error = '';
+    await el.updateComplete;
+    await input.updateComplete;
+    expect(native().hasAttribute('aria-invalid')).toBe(false);
+    expect(hintText()).toBe('Use at least 8 characters.');
+  });
+});
+
+describe('reserved error line', () => {
+  it('sets its own line-height and reserves exactly that height', () => {
+    const rule = ruleFor('error');
+    expect(rule).toMatch(/line-height:\s*var\(--we-form-field-error-line-height\)/);
+    const reserved = /\[part='error'\]\[data-reserved\]\s*\{([^}]*)\}/.exec(
+      (FormField.styles as unknown as { cssText: string }[]).map((s) => s.cssText).join('\n'),
+    )?.[1];
+    expect(reserved).toContain('var(--we-form-field-error-line-height)');
+  });
+});

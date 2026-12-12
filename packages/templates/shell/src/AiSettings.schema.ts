@@ -574,7 +574,7 @@ const endpointsSection: SchemaNode = {
                   type: 'Row',
                   props: { gap: '200', ay: 'center', wrap: true },
                   children: [
-                    footnote('No model server is running on this computer. Install one, then look again:'),
+                    footnote('No model server found. Install one, then look again:'),
                     {
                       type: '$each',
                       props: { items: { $: 'modelAdminStore.aiInstallLinks' }, as: 'link' },
@@ -817,9 +817,11 @@ export function aiSetupHeading(variant: 'settings' | 'step'): SchemaNode {
         ? {
             type: 'we-text',
             props: { color: 'text-muted' },
-            children: ['Choose where Coasys runs AI. You can change this later in Settings.'],
+            children: [
+              { $: '`Choose where ${appearance.brand.name} runs AI. You can change this later in Settings.`' },
+            ],
           }
-        : footnote('Choose where Coasys runs AI.'),
+        : footnote({ $: '`Choose where ${appearance.brand.name} runs AI.`' }),
     ],
   };
 }
