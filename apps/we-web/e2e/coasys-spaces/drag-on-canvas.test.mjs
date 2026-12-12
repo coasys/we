@@ -285,21 +285,37 @@ describe('dropPointOnCanvas', () => {
     expect({ dx: after.x - before.x, dy: after.y - before.y }).toEqual({ dx: to.x - from.x, dy: to.y - from.y });
   });
 
-  it('is never over a bar covering the top of the surface', async () => {
+  /** A block over the page at (`x`, `y`), `size` px square around it: it takes the pointer there. */
+  const block = ({ x, y }, size = 40) =>
+    `<div class="call-stage" aria-label="Call" style="left: ${x - size / 2}px; top: ${y - size / 2}px; width: ${size}px; height: ${size}px"></div>`;
+
+  it('takes the mirrored move when a bar covers the top of the surface', async () => {
     const bar = `<div class="call-stage" aria-label="Call" style="left: 0; top: 0; width: 900px; height: 60px"></div>`;
     await show(page, graph(cardAt(400, 150), bar));
     const from = await pointOnCard(page, card(page));
+    // The wish (y - 100) is under the bar; the mirror (y + 100) is free.
     const to = await dropPointOnCanvas(page, card(page), from);
-    const hit = await page.evaluate(({ x, y }) => document.elementFromPoint(x, y)?.className, to);
-    expect(hit).toBe('we-graph__surface');
+    expect(to).toEqual({ x: from.x + 40, y: from.y + 100 });
   });
 
-  it('falls back to the mirrored move, then names what covers the surface', async () => {
-    // A card at the very top: the wish is clamped to a point too near the press, the mirror is free.
-    await show(page, graph(cardAt(400, 20)));
+  it('takes the mirrored move when only the wished point is covered', async () => {
+    await show(page, graph(cardAt(400, 300)));
     const from = await pointOnCard(page, card(page));
-    const to = await dropPointOnCanvas(page, card(page), from, { dy: -10 });
-    expect(Math.hypot(to.x - from.x, to.y - from.y)).toBeGreaterThanOrEqual(30);
+    await show(page, graph(cardAt(400, 300), block({ x: from.x + 40, y: from.y - 100 })));
+    const to = await dropPointOnCanvas(page, card(page), from);
+    expect(to).toEqual({ x: from.x + 40, y: from.y + 100 });
+  });
+
+  it("takes the surface's centre when the wished and mirrored points are covered", async () => {
+    await show(page, graph(cardAt(400, 300)));
+    const from = await pointOnCard(page, card(page));
+    const covers = block({ x: from.x + 40, y: from.y - 100 }) + block({ x: from.x + 40, y: from.y + 100 });
+    await show(page, graph(cardAt(400, 300), covers));
+    const to = await dropPointOnCanvas(page, card(page), from);
+    expect(to).toEqual({ x: SURFACE.width / 2, y: SURFACE.height / 2 });
+  });
+
+  it('names what covers the surface when no point is free', async () => {
     await show(
       page,
       graph(
