@@ -289,6 +289,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
     effect,
     dataset,
     datasetUri,
+    datasetSharing,
     selfId,
     identities,
     datasets,
@@ -2632,6 +2633,17 @@ export function createCallStore(deps: ModuleStoreDeps) {
     canCall: state(
       () => (datasetUri?.() ?? null) !== null,
       'Whether a call could be started here — false in a personal space, which has nobody to call.',
+    ),
+    /**
+     * True while no call can start yet because this space is still being shared.
+     *
+     * A new shared space is usable at once but has no neighbourhood — so no transport — until the
+     * publish lands. That wait ends by itself, unlike a personal space, so the button says so rather
+     * than going dim. A failed share is not preparing: it stays unavailable, as `canCall` says.
+     */
+    preparing: state(
+      () => (datasetUri?.() ?? null) === null && datasetSharing?.() === 'sharing',
+      'Whether a call cannot start yet only because this space is still being shared — it will be able to shortly.',
     ),
     ongoing: state(
       ongoingPeers,

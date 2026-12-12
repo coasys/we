@@ -782,6 +782,11 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
         ...navigation.moduleHostServices,
         ...content.moduleHostServices,
         ...taskWorkflow.moduleHostServices,
+        // Where publishing the space on screen stands, off the same row the chrome reads.
+        datasetSharing: () => {
+          const id = datasetStore.currentDataset()?.id;
+          return (id && spaces.members.spaceInvites()[id]?.sharing) || '';
+        },
       },
       agreementCheck: taskWorkflow.agreementCheck,
       identityDomain: spaces.identityDomain,

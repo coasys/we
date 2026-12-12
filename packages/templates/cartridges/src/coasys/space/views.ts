@@ -16,7 +16,7 @@ import {
 } from './paths.ts';
 import { personRoute } from './person.ts';
 import { dnaRoute } from './socialDna.ts';
-import { CALL_PREPARING, LATEST_CALLS } from './tree.ts';
+import { LATEST_CALLS } from './tree.ts';
 
 /**
  * The pages beside the tree: the Feed, the space's workflows, and — as its own page — a call. Each is
@@ -134,8 +134,8 @@ const firstSteps: SchemaNode = {
               'Everyone here can join. What is said is written down, and what is decided becomes work you can see.',
               { $invoke: 'modules.call.goToCall' },
               // Not disabled while the space is still being shared: that is a wait, shown as one below.
-              { $: `!modules.call.canCall && !(${CALL_PREPARING})` },
-              { when: CALL_PREPARING, title: 'Getting ready…' },
+              { $: '!modules.call.canCall && !modules.call.preparing' },
+              { when: 'modules.call.preparing', title: 'Getting ready…' },
             ),
             hint('chat-circle', 'Say hello', 'Write in the box below. Everyone in the space reads the Feed.'),
           ],

@@ -11,7 +11,7 @@
  * rendered exactly as written, in the wrong dependency.
  */
 import { moduleCapabilities, type ModulePart } from '@we/module-shared';
-import type { SchemaNode } from '@we/schema-shared';
+import { evaluateExpression, listFunctions, parseExpression, type SchemaNode } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import { callModule, callSettingsModal, createModule, SOLO_HINT_WHEN, soloHint } from './index';
@@ -37,6 +37,27 @@ const stageNode = (): SchemaNode =>
 /** Chrome and the stage — where the bar lives now that it has moved inside it. */
 const chrome = (): SchemaNode[] => [...slotNodes(), stageNode()];
 const part = (name: string) => callModule.contributes?.parts?.[name];
+
+/** Runs an expression with the renderer's own engine and function library over the given roots. */
+const evaluate = (source: string, roots: Record<string, unknown>) =>
+  evaluateExpression(parseExpression(source), {
+    root: (name) => ({ bound: name in roots, value: roots[name] }),
+    call: (name, args) =>
+      listFunctions()
+        .find((f) => f.name === name)
+        ?.impl(args, { context: {}, stores: {} }),
+  });
+
+/** Every `{ $: source }` expression anywhere under a node. */
+const expressionsIn = (node: unknown, out: string[] = []): string[] => {
+  if (Array.isArray(node)) for (const item of node) expressionsIn(item, out);
+  else if (node && typeof node === 'object') {
+    const record = node as Record<string, unknown>;
+    if (typeof record.$ === 'string') out.push(record.$);
+    for (const value of Object.values(record)) expressionsIn(value, out);
+  }
+  return out;
+};
 
 describe('audio', () => {
   it('plays from the chrome, which is mounted for the whole call', () => {
@@ -454,9 +475,28 @@ describe('a call with nobody else in it', () => {
   });
 
   it('shows only while you are alone with no picture, so a camera keeps your own picture', () => {
-    expect(SOLO_HINT_WHEN).toContain('count(modules.call.tiles) == 1');
-    expect(SOLO_HINT_WHEN).toContain('!modules.call.media.videoEnabled');
-    expect(SOLO_HINT_WHEN).toContain('!modules.call.media.screenShareEnabled');
+    const when = (over: Record<string, unknown> = {}, media: Record<string, unknown> = {}) =>
+      evaluate(SOLO_HINT_WHEN, {
+        modules: {
+          call: {
+            active: true,
+            elsewhere: false,
+            tiles: [{ id: 'me' }],
+            ...over,
+            media: { videoEnabled: false, screenShareEnabled: false, ...media },
+          },
+        },
+      });
+    expect(when()).toBe(true);
+    // Not alone.
+    expect(when({ tiles: [{ id: 'me' }, { id: 'you' }] })).toBe(false);
+    // Camera or screen share gives a picture worth keeping.
+    expect(when({}, { videoEnabled: true })).toBe(false);
+    expect(when({}, { screenShareEnabled: true })).toBe(false);
+    expect(when({}, { videoEnabled: true, screenShareEnabled: true })).toBe(false);
+    // The call is open on another device, or not open at all.
+    expect(when({ elsewhere: true })).toBe(false);
+    expect(when({ active: false })).toBe(false);
   });
 
   it('offers the invite only where there is a link to copy', () => {
@@ -491,7 +531,22 @@ describe('the microphone', () => {
   });
 
   it('labels your own tile "You\'re muted" while it is', () => {
-    expect(JSON.stringify(part('tile'))).toContain("You're muted");
+    const label = expressionsIn(part('tile')).find((source) => source.includes("You're muted"));
+    expect(label).toBeDefined();
+    const roots = (isSelf: boolean, audioEnabled: boolean) => ({
+      tile: { id: 't1', isSelf },
+      modules: {
+        call: {
+          tileStates: [{ id: 't1', audioEnabled, connection: 'connected' }],
+          tileFaces: [{ id: 't1', name: 'Ada' }],
+        },
+      },
+    });
+    expect(evaluate(label!, roots(true, true))).toBe('You');
+    expect(evaluate(label!, roots(true, false))).toBe("You're muted");
+    // Someone else's muted microphone is not your tile's business: they keep their name.
+    expect(evaluate(label!, roots(false, false))).toBe('Ada');
+    expect(evaluate(label!, roots(false, true))).toBe('Ada');
   });
 });
 

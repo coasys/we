@@ -61,6 +61,7 @@ import { addLiveMarks, addLivePointerListener } from '../liveView';
 export interface ModuleHostServices {
   dataset?: () => DatasetHandle | null;
   datasetUri?: () => string | null;
+  datasetSharing?: () => '' | 'sharing' | 'failed';
   /**
    * Resolve a dataset URI a module named, or `undefined` when this agent does not hold it.
    *
@@ -743,6 +744,7 @@ export function createModuleStoreDeps(
 
     dataset: tracked(() => services.dataset?.() ?? null),
     datasetUri: tracked(() => services.datasetUri?.() ?? null),
+    datasetSharing: tracked(() => services.datasetSharing?.() ?? ''),
     spaceRoot: tracked(() => services.spaceRoot?.() ?? ''),
     callOnScreen: tracked(() => services.callOnScreen?.() ?? null),
     showCallOnScreen: (recordId, datasetUri) => services.showCallOnScreen?.(recordId, datasetUri),

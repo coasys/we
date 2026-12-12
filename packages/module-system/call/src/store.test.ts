@@ -259,6 +259,7 @@ describe('what a template may reach', () => {
       'elsewhere',
       'callSpace',
       'canCall',
+      'preparing',
       'ongoing',
       'focusedId',
       'solo',
@@ -2682,5 +2683,52 @@ describe('the call record a surface follows', () => {
     expect(store.callRecordId()).toBe('rec-1');
     // The half a plain `let` fails: the reader heard about it.
     expect(seen).toContain('rec-1');
+  });
+});
+
+describe('preparing — a call that cannot start only because the space is still being shared', () => {
+  const build = (uri: string | null, sharing: '' | 'sharing' | 'failed') =>
+    createCallStore({
+      signal: <T>(initial: T): [() => T, (next: T) => void] => {
+        let value = initial;
+        return [() => value, (next: T) => (value = next)];
+      },
+      effect: () => {},
+      state: markState,
+      action: markAction,
+      dataset: () => ({ id: 'ds' }),
+      datasetUri: () => uri,
+      datasetSharing: () => sharing,
+      datasets: { get: () => undefined, open: () => {}, openRef: () => {}, onRemoved: () => () => {} },
+      selfId: () => 'did:test:me',
+      onDispose: () => {},
+      kernels: {},
+    } as never) as ReturnType<typeof createCallStore>;
+
+  it.each([
+    [null, '', false],
+    [null, 'sharing', true],
+    [null, 'failed', false],
+    ['inmemory://ds', '', false],
+    ['inmemory://ds', 'sharing', false],
+    ['inmemory://ds', 'failed', false],
+  ] as const)('with uri %s and sharing %j, preparing is %s', (uri, sharing, expected) => {
+    const store = build(uri, sharing);
+    expect(store.preparing()).toBe(expected);
+    expect(store.canCall()).toBe(uri !== null);
+  });
+
+  it('is false when the host lends no sharing state', () => {
+    const store = createCallStore({
+      signal: <T>(initial: T): [() => T, (next: T) => void] => [() => initial, () => {}],
+      effect: () => {},
+      state: markState,
+      action: markAction,
+      datasetUri: () => null,
+      selfId: () => null,
+      onDispose: () => {},
+      kernels: {},
+    } as never) as ReturnType<typeof createCallStore>;
+    expect(store.preparing()).toBe(false);
   });
 });

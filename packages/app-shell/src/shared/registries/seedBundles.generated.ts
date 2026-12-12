@@ -3754,7 +3754,7 @@ export const seedBundles: Bundle[] = [
                     type: '$if',
                     props: {
                       condition: {
-                        $: "(modules.call.canCall || (!modules.call.canCall && spaceSettings.currentSpace.access == 'shared')) && !count(modules.call.liveCalls)",
+                        $: '(modules.call.canCall || modules.call.preparing) && !count(modules.call.liveCalls)',
                       },
                       then: {
                         type: 'Column',
@@ -3764,14 +3764,12 @@ export const seedBundles: Bundle[] = [
                             type: 'we-button',
                             props: {
                               variant: 'solid',
-                              loading: { $: "!modules.call.canCall && spaceSettings.currentSpace.access == 'shared'" },
+                              loading: { $: 'modules.call.preparing' },
                               onClick: { $invoke: 'modules.call.startCall' },
                             },
                             children: [
                               { type: 'we-icon', props: { name: 'phone' } },
-                              {
-                                $: "!modules.call.canCall && spaceSettings.currentSpace.access == 'shared' ? 'Getting ready…' : 'Start a call'",
-                              },
+                              { $: "modules.call.preparing ? 'Getting ready…' : 'Start a call'" },
                             ],
                           },
                         ],
@@ -27765,16 +27763,12 @@ export const seedBundles: Bundle[] = [
                                             props: {
                                               variant: 'bare',
                                               label: {
-                                                $: "!modules.call.canCall && spaceSettings.currentSpace.access == 'shared' ? 'Getting ready…' : 'Start a call'",
+                                                $: "modules.call.preparing ? 'Getting ready…' : 'Start a call'",
                                               },
                                               flex: '1 1 200px',
                                               onClick: { $invoke: 'modules.call.goToCall' },
-                                              disabled: {
-                                                $: "!modules.call.canCall && !(!modules.call.canCall && spaceSettings.currentSpace.access == 'shared')",
-                                              },
-                                              loading: {
-                                                $: "!modules.call.canCall && spaceSettings.currentSpace.access == 'shared'",
-                                              },
+                                              disabled: { $: '!modules.call.canCall && !modules.call.preparing' },
+                                              loading: { $: 'modules.call.preparing' },
                                             },
                                             children: [
                                               {
@@ -27797,7 +27791,7 @@ export const seedBundles: Bundle[] = [
                                                     props: { fontWeight: 'semibold' },
                                                     children: [
                                                       {
-                                                        $: "!modules.call.canCall && spaceSettings.currentSpace.access == 'shared' ? 'Getting ready…' : 'Start a call'",
+                                                        $: "modules.call.preparing ? 'Getting ready…' : 'Start a call'",
                                                       },
                                                     ],
                                                   },

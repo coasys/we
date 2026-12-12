@@ -305,6 +305,30 @@ ancestor's scrollable area. The error view that replaces a failed overlay
 ([`TemplateBoundary.tsx`](../../packages/app-shell/src/frameworks/solid/components/TemplateBoundary.tsx))
 scrolls on its own for the same reason.
 
+### The call's own surfaces
+
+Three rules about the call keep its chrome from covering or clipping anything.
+
+**Settings are a sheet.** Call settings are `callSettingsModal`, a modal in the overlay layer
+(slot anchor `'overlay'`, order 121 in `callModule`). The store's `settingsOpen` opens it, from the
+gear or the More menu, the way `deviceSettingsModal` opens. A small floating call window cannot
+clip it, because it is not drawn inside the window. The transport section (topology, the mesh limit
+warning and the switch) shows only with developer tools on (`sessionStore.devTools`).
+
+**Alone, the stage shows a hint.** When you are alone with camera and screen share off
+(`SOLO_HINT_WHEN`), the stage shows `soloHint` in place of the tile grid. It takes no height from a
+picture. With your camera on you keep your own tile and no hint.
+
+**The window opens on the right.** The floating call window's opening bid is the right edge
+(`stageBid` in `packages/module-system/call/src/store.ts`). It is vertically centred, so it stays
+clear of the Feed's message box along the bottom. The host still lets a person move it anywhere.
+
+**A new shared space says it is getting ready.** Until a new shared space's publish lands it has no
+address to call on. The host lends the module `ModuleStoreDeps.datasetSharing` (`'sharing'`,
+`'failed'` or `''`, read off `spaceStore.spaceInvites`, which a template may not read), and the call
+store publishes `preparing` from it. The Coasys call button and Feed hint show "Getting ready…" on
+`modules.call.preparing`; a failed share is not preparing and stays dimmed.
+
 ### Home lanes
 
 A `$panels` outlet is a lane in the template's own flow. A `meta.panels` entry with `home:

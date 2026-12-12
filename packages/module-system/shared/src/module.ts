@@ -793,6 +793,12 @@ export interface ModuleStoreDeps {
   spaceRoot?: () => string;
   /** The current dataset's **global** uri — what presence puts in `Focus.datasetUri`. */
   datasetUri?: () => string | null;
+  /**
+   * Where sharing the current dataset stands while it is not yet shared: `'sharing'` while a new
+   * shared space is still being published, `'failed'` when that did not work, `''` otherwise (and
+   * outside a space). `datasetUri` is `null` for the whole of `'sharing'`.
+   */
+  datasetSharing?: () => '' | 'sharing' | 'failed';
   /** How the current dataset is named inside a record reference — `n:<cid>` or `p:<uuid>`. Empty while none is open. */
   datasetRefKey?: () => string;
   /**

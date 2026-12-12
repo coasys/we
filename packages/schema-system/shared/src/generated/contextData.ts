@@ -4447,6 +4447,11 @@ export const contextData: ContextData = {
         },
         { name: 'openDeviceSettings', kind: 'action', doc: 'Open the camera and microphone chooser.', ambient: true },
         {
+          name: 'preparing',
+          kind: 'state',
+          doc: 'Whether a call cannot start yet only because this space is still being shared — it will be able to shortly.',
+        },
+        {
           name: 'problem',
           kind: 'state',
           doc: 'Why the call could not start or a device could not be reached, as a sentence to show, or null.',
