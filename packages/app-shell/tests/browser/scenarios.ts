@@ -2359,6 +2359,19 @@ const hoverKeepsTier = (): Scenario => ({
   tables: {},
 });
 
+/** Two grid cells of different heights: one asked to sit at the top of its row, one left to stretch. */
+const gridAlign = (): Scenario => ({
+  node: {
+    type: 'Grid',
+    props: { template: '1fr 1fr', gap: '400', p: '400', ay: 'start', bg: 'page' },
+    children: [
+      { type: 'Column', props: { 'data-probe': 'short', p: '300', bg: 'surface' }, children: ['Short'] },
+      { type: 'Column', props: { 'data-probe': 'tall', height: '240px', bg: 'surface' }, children: ['Tall'] },
+    ],
+  },
+  tables: {},
+});
+
 const borderWithHover = (): Scenario => ({
   node: {
     type: 'Column',
@@ -3609,6 +3622,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:community': () => viewSlotScenario('community'),
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
+  'grid:align': gridAlign,
   'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
