@@ -22,41 +22,13 @@ import {
   SHOWN_COUNT,
   themesOf,
 } from './library';
-import { sectionHead, sourceSwitch, tags } from './pieces';
+import { libraryHeader, MEASURE, sectionHead, shelfTab, STRIP, tags } from './pieces';
 
 const text = (children: SchemaNode['children'], props: Record<string, SchemaProp> = {}): SchemaNode => ({
   type: 'we-text',
   props,
   children,
 });
-
-/** Narrow first: one row that scrolls sideways, which wraps once there is room. */
-const STRIP = {
-  wrap: false,
-  overflowX: 'auto',
-  scrollbarWidth: 'none',
-  smUpProps: { wrap: true, overflowX: 'visible' },
-};
-
-/** The page's measure: centred, at most 1200 wide. */
-const MEASURE = { width: '100%', maxWidth: '1200px', mx: 'auto' };
-
-/* ------------------------------------------------------------------------------------------------
-   Header
-   ------------------------------------------------------------------------------------------------ */
-
-function search(props: Record<string, SchemaProp>): SchemaNode {
-  return {
-    type: 'Search',
-    props: {
-      placeholder: 'Search examples, labels, kinds…',
-      value: { $: 'local.q' },
-      onSearch: { $setLocal: 'q', value: { $: 'arg' } },
-      width: '100%',
-      ...props,
-    },
-  };
-}
 
 const SHELF_TABS: Array<[string, string, string]> = [
   ['all', 'All', ''],
@@ -66,118 +38,14 @@ const SHELF_TABS: Array<[string, string, string]> = [
   ['kinds', 'Kinds', 'count(lib.kinds)'],
 ];
 
-function shelfTab([key, label, count]: [string, string, string]): SchemaNode {
-  const selected = `local.show == '${key}'`;
-  return {
-    type: 'Row',
-    props: {
-      role: 'tab',
-      tabindex: 0,
-      'aria-selected': { $: selected },
-      gap: '200',
-      ay: 'center',
-      py: '300',
-      flexShrink: 0,
-      cursor: 'pointer',
-      color: { $: `${selected} ? 'text' : 'text-muted'` },
-      borderBottom: { $: `${selected} ? '2px solid accent' : '2px solid transparent'` },
-      hoverProps: { color: 'text', borderColor: 'border-hover' },
-      onClick: { $setLocal: 'show', value: key },
-    },
-    children: [
-      text([label], { fontSize: '200', whiteSpace: 'nowrap' }),
-      ...(count
-        ? [
-            {
-              type: 'Row',
-              props: {
-                px: '200',
-                r: 'pill',
-                bg: { $: `${selected} ? 'accent-soft' : 'item-hover'` },
-                color: { $: `${selected} ? 'accent-text' : 'text-faint'` },
-              },
-              children: [text([{ $: count }], { fontSize: '100' })],
-            } as SchemaNode,
-          ]
-        : []),
-    ],
-  };
-}
-
-const header: SchemaNode = {
-  type: 'Column',
-  props: { bg: 'chrome', borderBottom: '1px solid border', px: '400', pt: '500', smUpProps: { px: '600', pt: '700' } },
-  children: [
-    {
-      type: 'Column',
-      props: { ...MEASURE, gap: '400' },
-      children: [
-        {
-          type: 'Row',
-          props: { gap: '400', ay: 'center' },
-          children: [
-            {
-              type: 'Column',
-              props: {
-                width: '44px',
-                height: '44px',
-                r: '500',
-                bg: 'accent-soft',
-                color: 'accent-text',
-                ax: 'center',
-                ay: 'center',
-                flexShrink: 0,
-              },
-              children: [{ type: 'we-icon', props: { name: 'book-open', size: 'lg' } }],
-            },
-            {
-              type: 'Column',
-              props: { gap: '0', flex: '1', minWidth: '0' },
-              children: [
-                text(['Library'], { tag: 'h1', fontSize: '600', fontWeight: 'medium', letterSpacing: 'tight' }),
-                text(['Prebuilt designs to learn from, borrow, or start a space with.'], {
-                  fontSize: '200',
-                  color: 'text-muted',
-                  display: 'none',
-                  smUpProps: { display: 'block' },
-                }),
-              ],
-            },
-            {
-              type: 'Column',
-              props: { width: '320px', display: 'none', mdUpProps: { display: 'flex' } },
-              children: [search({})],
-            },
-            {
-              type: '$if',
-              props: {
-                condition: { $: 'shell' },
-                then: {
-                  type: 'we-button',
-                  props: {
-                    variant: 'soft',
-                    tone: 'accent',
-                    display: 'none',
-                    smUpProps: { display: 'inline-flex' },
-                    onClick: { $invoke: 'shell.openAssistant' },
-                  },
-                  children: [{ type: 'we-icon', props: { name: 'sparkle', slot: 'start' } }, 'Ask the assistant'],
-                },
-              },
-            },
-          ],
-        },
-        sourceSwitch(true),
-        { type: 'Column', props: { mdUpProps: { display: 'none' } }, children: [search({})] },
-        {
-          type: 'Row',
-          props: { role: 'tablist', gap: '500', ...STRIP, smUpProps: { wrap: true, gap: '600' } },
-          children: SHELF_TABS.map(shelfTab),
-        },
-      ],
-    },
-  ],
-};
+const header = libraryHeader({
+  subtitle: 'Prebuilt designs to learn from, borrow, or start a space with.',
+  placeholder: 'Search examples, labels, kinds…',
+  onExamples: true,
+  tabs: SHELF_TABS.map(([key, label, count]) =>
+    shelfTab({ label, count, selected: `local.show == '${key}'`, onClick: { $setLocal: 'show', value: key } }),
+  ),
+});
 
 /* ------------------------------------------------------------------------------------------------
    Filters

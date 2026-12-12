@@ -206,7 +206,8 @@ export function sectionHead(opts: {
   icon: string;
   title: string;
   subtitle: string;
-  seeAll?: { shelf: string; count: string; when: string };
+  /** Where "See all" goes: the shelf's own tab, by default the page's `show`. */
+  seeAll?: { shelf: string; count: string; when: string; onClick?: SchemaProp };
 }): SchemaNode {
   return {
     type: 'Row',
@@ -239,7 +240,7 @@ export function sectionHead(opts: {
                     variant: 'ghost',
                     size: 'sm',
                     tone: 'accent',
-                    onClick: { $setLocal: 'show', value: opts.seeAll.shelf },
+                    onClick: opts.seeAll.onClick ?? { $setLocal: 'show', value: opts.seeAll.shelf },
                   },
                   children: [
                     { $: `'See all ' + ${opts.seeAll.count}` },
@@ -322,7 +323,7 @@ export function sourceSwitch(onExamples: boolean): SchemaNode {
   const fill = { flex: '1', smUpProps: { flex: 'none', px: '400' } };
   const toShelf = (value: string) =>
     onExamples
-      ? { $invoke: 'navigation.navigate', args: ['~/templates', { query: { shelf: value } }] }
+      ? { $invoke: 'navigation.navigate', args: ['~/', { query: { shelf: value } }] }
       : { $setLocal: 'shelf', value };
   return segmented(
     [
@@ -351,4 +352,163 @@ export function sourceSwitch(onExamples: boolean): SchemaNode {
     ],
     { width: '100%', smUpProps: { width: 'auto' }, alignSelf: 'start' },
   );
+}
+
+/* ------------------------------------------------------------------------------------------------
+   The Library's header, for every source
+   ------------------------------------------------------------------------------------------------ */
+
+/** Narrow first: one row that scrolls sideways, which wraps once there is room. */
+export const STRIP = {
+  wrap: false,
+  overflowX: 'auto',
+  scrollbarWidth: 'none',
+  smUpProps: { wrap: true, overflowX: 'visible' },
+};
+
+/** The page's measure: centred, at most 1200 wide. */
+export const MEASURE = { width: '100%', maxWidth: '1200px', mx: 'auto' };
+
+function librarySearch(placeholder: string, props: Record<string, SchemaProp> = {}): SchemaNode {
+  return {
+    type: 'Search',
+    props: {
+      placeholder,
+      value: { $: 'local.q' },
+      onSearch: { $setLocal: 'q', value: { $: 'arg' } },
+      width: '100%',
+      ...props,
+    },
+  };
+}
+
+/** One of a source's shelves, as a tab: its name, and how many it holds where that is known. */
+export function shelfTab(opts: { label: string; count?: string; selected: string; onClick: SchemaProp }): SchemaNode {
+  const { selected } = opts;
+  return {
+    type: 'Row',
+    props: {
+      role: 'tab',
+      tabindex: 0,
+      'aria-selected': { $: selected },
+      gap: '200',
+      ay: 'center',
+      py: '300',
+      flexShrink: 0,
+      cursor: 'pointer',
+      color: { $: `${selected} ? 'text' : 'text-muted'` },
+      borderBottom: { $: `${selected} ? '2px solid accent' : '2px solid transparent'` },
+      hoverProps: { color: 'text', borderColor: 'border-hover' },
+      onClick: opts.onClick,
+    },
+    children: [
+      text([opts.label], { fontSize: '200', whiteSpace: 'nowrap' }),
+      ...(opts.count
+        ? [
+            {
+              type: 'Row',
+              props: {
+                px: '200',
+                r: 'pill',
+                bg: { $: `${selected} ? 'accent-soft' : 'item-hover'` },
+                color: { $: `${selected} ? 'accent-text' : 'text-faint'` },
+              },
+              children: [text([{ $: opts.count }], { fontSize: '100' })],
+            } as SchemaNode,
+          ]
+        : []),
+    ],
+  };
+}
+
+/**
+ * The top of the Library, whichever source is open: its name, the search, the assistant, the
+ * switch between sources, and the source's shelves as tabs. The search is `local.q` on every source.
+ */
+export function libraryHeader(opts: {
+  subtitle: SchemaProp;
+  placeholder: string;
+  onExamples: boolean;
+  tabs: SchemaNode[];
+}): SchemaNode {
+  return {
+    type: 'Column',
+    props: {
+      bg: 'chrome',
+      borderBottom: '1px solid border',
+      px: '400',
+      pt: '500',
+      smUpProps: { px: '600', pt: '700' },
+    },
+    children: [
+      {
+        type: 'Column',
+        props: { ...MEASURE, gap: '400' },
+        children: [
+          {
+            type: 'Row',
+            props: { gap: '400', ay: 'center' },
+            children: [
+              {
+                type: 'Column',
+                props: {
+                  width: '44px',
+                  height: '44px',
+                  r: '500',
+                  bg: 'accent-soft',
+                  color: 'accent-text',
+                  ax: 'center',
+                  ay: 'center',
+                  flexShrink: 0,
+                },
+                children: [{ type: 'we-icon', props: { name: 'book-open', size: 'lg' } }],
+              },
+              {
+                type: 'Column',
+                props: { gap: '0', flex: '1', minWidth: '0' },
+                children: [
+                  text(['Library'], { tag: 'h1', fontSize: '600', fontWeight: 'medium', letterSpacing: 'tight' }),
+                  text([opts.subtitle as never], {
+                    fontSize: '200',
+                    color: 'text-muted',
+                    display: 'none',
+                    smUpProps: { display: 'block' },
+                  }),
+                ],
+              },
+              {
+                type: 'Column',
+                props: { width: '320px', display: 'none', mdUpProps: { display: 'flex' } },
+                children: [librarySearch(opts.placeholder)],
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: 'shell' },
+                  then: {
+                    type: 'we-button',
+                    props: {
+                      variant: 'soft',
+                      tone: 'accent',
+                      display: 'none',
+                      smUpProps: { display: 'inline-flex' },
+                      onClick: { $invoke: 'shell.openAssistant' },
+                    },
+                    children: [{ type: 'we-icon', props: { name: 'sparkle', slot: 'start' } }, 'Ask the assistant'],
+                  },
+                },
+              },
+            ],
+          },
+          sourceSwitch(opts.onExamples),
+          { type: 'Column', props: { mdUpProps: { display: 'none' } }, children: [librarySearch(opts.placeholder)] },
+          {
+            type: 'Row',
+            props: { role: 'tablist', gap: '500', ...STRIP, smUpProps: { wrap: true, gap: '600' } },
+            children: opts.tabs,
+          },
+        ],
+      },
+    ],
+  };
 }

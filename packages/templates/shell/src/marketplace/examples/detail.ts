@@ -95,7 +95,7 @@ const topBar: SchemaNode = {
             {
               type: 'Row',
               props: { gap: '100', ay: 'center', display: 'none', smUpProps: { display: 'flex' } },
-              children: [crumb('Library', { $invoke: 'navigation.navigate', args: ['~/templates'] }), caret],
+              children: [crumb('Library', { $invoke: 'navigation.navigate', args: ['~/'] }), caret],
             },
             crumb('Examples', { $invoke: 'navigation.navigate', args: ['~/examples'] }),
             caret,
