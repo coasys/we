@@ -203,7 +203,9 @@ here, under the control it was picked in.
 Where no host answers — a page with the design system alone — and where `raw` is set, `change`
 reports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,
 such as an editor inserting an image it draws at once.
-  Props: accept: string = '', multiple: boolean = false, disabled: boolean = false, name: string = '', raw: boolean = false, files: File[]
+
+With `forget`, `change` reports each pick alone and the control keeps nothing.
+  Props: accept: string = '', multiple: boolean = false, disabled: boolean = false, name: string = '', raw: boolean = false, forget: boolean = false, files: File[]
 - we-form-field (DesignSystemElement)
   Props: label: string = '', description: string = '', error: string = '', required: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-html (DesignSystemElement) — Renders a raw HTML string safely via DOMPurify sanitization.
