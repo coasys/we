@@ -64,7 +64,7 @@ import { Dynamic } from 'solid-js/web';
 
 import { AnimateRenderer } from './AnimateRenderer';
 import { ConditionalRenderer } from './ConditionalRenderer';
-import { keepRows } from './keptRows';
+import { copyPlain, keepRows } from './keptRows';
 import { READING_LINE_EVENTS, watchesReadingLine, watchReadingLine } from './readingLine';
 import { SurfaceRenderer } from './SurfaceRenderer';
 import type { RendererOutput, RenderProps, SchemaNode } from './types';
@@ -1493,7 +1493,8 @@ function RenderNode(
               } else {
                 // Rows arrive with `id` already copied off the prototype, so the store proxy has a
                 // stable id for $profile.id action args.
-                setItem(reconcile(rows[0], { merge: true }));
+                // Copied first, as everywhere a store is reconciled — see `copyPlain`.
+                setItem(reconcile(copyPlain(rows[0]), { merge: true }));
                 setHasItem(true);
               }
             },
@@ -1515,7 +1516,13 @@ function RenderNode(
       createEffect(() => {
         const value = readResolved(resolved);
         if (value && typeof value === 'object' && !Array.isArray(value)) {
-          setItem(reconcile(value as Record<string, unknown>, { merge: true }));
+          /*
+            Copied first. `reconcile` writes into the objects the store already holds, and the store
+            took the first value's nested objects as they were: moving from one value to the next
+            wrote the second into the first's own lists. The Library's featured composition did
+            that to the composition it opened on, so the grid below showed the featured one twice.
+          */
+          setItem(reconcile(copyPlain(value as Record<string, unknown>), { merge: true }));
           setHasItem(true);
         } else {
           setHasItem(false);
@@ -1551,7 +1558,9 @@ function RenderNode(
       // `get` reads reactively, so this effect re-runs once a `fetch` lands and the profile appears.
       const cached = identities.get(did);
       if (cached) {
-        setAgentStore(reconcile(cached, { merge: true }));
+        // Copied first: reconciled as it is, moving to another person wrote them into the first
+        // person's cached profile. See `copyPlain`.
+        setAgentStore(reconcile(copyPlain(cached), { merge: true }));
         setHasAgent(true);
       } else {
         identities.fetch(did);

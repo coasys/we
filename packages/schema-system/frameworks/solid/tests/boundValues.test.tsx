@@ -125,4 +125,46 @@ describe('$single over an expression', () => {
     setEntries([]);
     expect(view.queryByTestId('name')).toBeNull();
   });
+
+  /*
+    The Library's featured composition is a `$single` over `lib.compositions[local.hero]`. Moving it
+    from the first composition to the second wrote the second's pictures into the first's own list,
+    so the grid below showed the second twice, and moving back showed the second under the first's
+    name.
+  */
+  it('moving from one value to another leaves both as they were', () => {
+    const list = [
+      { id: 'a', name: 'A', screens: [{ src: 'a.webp' }] },
+      { id: 'b', name: 'B', screens: [{ src: 'b.webp' }] },
+    ];
+    const before = JSON.stringify(list);
+    const [at, setAt] = createSignal(0);
+    const stores = {
+      catalog: {
+        get entries() {
+          return list;
+        },
+        get at() {
+          return at();
+        },
+      },
+    };
+    const node: SchemaNode = {
+      type: 'Box',
+      children: [
+        {
+          type: '$single',
+          props: { item: { $: 'catalog.entries[catalog.at]' }, as: 'entry' },
+          children: [{ type: 'Box', props: { testid: 'shot' }, children: [{ $: 'first(entry.screens).src' }] }],
+        },
+      ],
+    };
+    const view = render(() => <RenderSchema node={node} stores={stores} registry={registry} />);
+    expect(view.getByTestId('shot').textContent).toBe('a.webp');
+    setAt(1);
+    expect(view.getByTestId('shot').textContent).toBe('b.webp');
+    setAt(0);
+    expect(view.getByTestId('shot').textContent).toBe('a.webp');
+    expect(JSON.stringify(list)).toBe(before);
+  });
 });
