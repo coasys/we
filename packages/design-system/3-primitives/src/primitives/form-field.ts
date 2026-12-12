@@ -64,6 +64,11 @@ const styles = css`
     color: var(--we-role-danger-text);
   }
 
+  /* Room for one line of error, kept while there is none, so a form does not move when one arrives. */
+  [part='error'][data-reserved] {
+    min-height: calc(var(--we-font-size-100) * var(--we-line-height-normal, 1.5));
+  }
+
   [part='control'] {
     display: flex;
     flex-direction: column;
@@ -86,6 +91,8 @@ export default class FormField extends DesignSystemElement {
   @property({ type: String }) description = '';
   @property({ type: String, reflect: true }) error = '';
   @property({ type: Boolean, reflect: true }) required = false;
+  /** Keep a line of space for the error while there is none, so the fields below do not move when one shows. */
+  @property({ type: Boolean, attribute: 'reserve-error', reflect: true }) reserveError = false;
   @property({ type: String, reflect: true }) size: ComponentSize = 'md';
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
@@ -172,7 +179,15 @@ export default class FormField extends DesignSystemElement {
         >
           <slot @slotchange=${this._nameControls}></slot>
         </div>
-        ${this.error ? html`<div part="error" id=${errorId!} role="alert">${this.error}</div>` : nothing}
+        ${
+          this.error
+            ? html`<div part="error" id=${errorId!} role="alert" ?data-reserved=${this.reserveError}>
+                ${this.error}
+              </div>`
+            : this.reserveError
+              ? html`<div part="error" data-reserved aria-hidden="true"></div>`
+              : nothing
+        }
       </div>
     `;
   }

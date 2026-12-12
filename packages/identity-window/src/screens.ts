@@ -11,7 +11,7 @@
  * The phone draws the same screens over its own flows (`apps/we-mobile/src/identity`), with two of its
  * own: naming the phone once its words are confirmed (`name-device`), and a make that stopped before
  * the identity was published (`make-stopped`). `noun` words each screen for the device it runs on. An
- * identity's DID shows on one screen only, `identity-ready`, where it is made.
+ * identity's DID shows on no screen that makes one: `identity-ready` says the device is the first.
  *
  * Pure, so the wording is tested without a window (`screens.test.ts`). `window.ts` draws them.
  */
@@ -264,7 +264,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'show-words':
       return {
         title: 'Save your recovery phrase',
-        lead: 'Write down these 12 words in order. They make your master key, which links and removes your devices. You need them to restore your identity or replace your master key. Only you see them, and only now.',
+        lead: 'Write down these 12 words in order. Only you see them, and only now.',
       };
     case 'confirm-words':
       return {
@@ -279,7 +279,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'enter-passphrase':
       return {
         title: 'Unlock master key',
-        lead: 'Enter your passphrase.',
+        lead: 'Enter your passphrase to approve this change.',
       };
     case 'identity-ready':
       return {
@@ -305,11 +305,11 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       return screen.bot
         ? {
             title: 'Add a bot',
-            lead: 'Copy the link and give it to your bot. For a bot on its own host, run ad4m-executor claim with the link.',
+            lead: 'Copy the link and give it to your bot. It works once.',
           }
         : {
-            title: 'Link a device',
-            lead: 'Scan the QR code with your other device, or copy the link and open it there. For a host, run ad4m-executor claim with the link.',
+            title: 'Link a host or phone',
+            lead: 'Scan the code with your phone, or copy the link and give it to your host. It works once.',
           };
     case 'match':
       return screen.bot
@@ -332,13 +332,13 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
       };
     case 'enter-code':
       return {
-        title: 'Enter code',
-        lead: 'On the new device, choose Show code. Copy the link it shows and paste it here.',
+        title: 'Enter link',
+        lead: 'On the new device, choose Link to another device. Copy the link it shows and paste it here.',
       };
     case 'enter-offer':
       return {
         title: `Link this ${noun}`,
-        lead: 'On your computer, go to Settings > Devices, choose Link a device and scan the code it shows.',
+        lead: 'On your computer, go to Settings > Devices, choose Link a host or phone and scan the code it shows.',
       };
     case 'code-sent':
       return {
@@ -348,7 +348,7 @@ export function heading(screen: Screen, noun: DeviceNoun = 'computer'): { title:
     case 'device-code':
       return {
         title: `Link this ${noun}`,
-        lead: 'On your other device, go to Settings > Devices, choose Enter code and paste this link.',
+        lead: 'On your other device, go to Settings > Devices, choose Enter link and paste this link.',
       };
     case 'device-match':
       return deviceMatch(screen, noun);

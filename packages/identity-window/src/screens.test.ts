@@ -199,15 +199,15 @@ describe('the identity window', () => {
   });
 
   it('titles the device steps as the Devices page names them', () => {
-    expect(heading({ screen: 'enter-code', error: null }).title).toBe('Enter code');
+    expect(heading({ screen: 'enter-code', error: null }).title).toBe('Enter link');
     // The phone joins by the offer a device of the identity shows; the screen is not a last one.
     const join = { screen: 'enter-offer', error: null } as const;
     expect(heading(join).title).toBe('Link this computer');
     expect(heading(join, 'phone').title).toBe('Link this phone');
-    expect(heading(join).lead).toContain('Link a device');
+    expect(heading(join).lead).toContain('Link a host or phone');
     expect(isLast(join)).toBe(false);
     expect(heading({ screen: 'device-code', code: 'coasys:device:1:x', qrSvg: '', expires: 0 }).lead).toContain(
-      'choose Enter code',
+      'choose Enter link',
     );
     const asked = heading({ screen: 'asked', keyId: 'd2', fingerprint: 'AbCd 1234', code: 'R7K Q2M' }).lead;
     expect(asked).toContain('Accept master key');
@@ -331,11 +331,9 @@ describe('the identity window', () => {
 
   it('says what the words do: add and remove devices, restore the identity, replace the master key', () => {
     const lead = heading({ screen: 'show-words', words: [] }).lead;
-    expect(lead).toContain('links and removes your devices');
-    expect(lead).toContain('restore your identity');
-    expect(lead).toContain('replace your master key');
-    // Nothing this app cannot do: the words bring back no stolen data and no other keys.
-    expect(lead).not.toMatch(/stolen|restore everything/);
+    expect(lead).toBe('Write down these 12 words in order. Only you see them, and only now.');
+    // No explanation of the master key on the screen that shows the words.
+    expect(lead).not.toMatch(/master key|stolen|restore everything/);
   });
 
   it('titles the words entry by what the words are for', () => {
@@ -600,13 +598,16 @@ describe('the identity window', () => {
     expect(heading({ ...ready, note: null }).lead).not.toContain('null');
   });
 
-  it('draws a DID only where the identity is made', () => {
+  it('draws a DID on no screen that makes an identity, and no key log either', () => {
     // Each `textContent: screen.did` in the window, by the case that draws it.
     const cases = [...windowSource.matchAll(/case '([a-z-]+)':(?:(?!case ')[\s\S])*?textContent: screen\.did/g)].map(
       (m) => m[1],
     );
-    expect(cases).toContain('identity-ready');
-    expect(cases.filter((c) => !['identity-ready', 'device-match', 'pending-refused'].includes(c))).toEqual([]);
+    expect(cases).not.toContain('identity-ready');
+    expect(cases.filter((c) => !['device-match', 'pending-refused'].includes(c))).toEqual([]);
+    expect(heading({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' }).lead).not.toMatch(
+      /did:|key log/i,
+    );
     for (const restoreScreen of ['restore-devices', 'restore-not-linked', 'restored']) {
       expect(cases).not.toContain(restoreScreen);
     }

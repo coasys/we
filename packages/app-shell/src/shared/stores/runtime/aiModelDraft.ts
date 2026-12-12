@@ -327,8 +327,8 @@ export function modelsForRoles(input: {
 // ── Display ───────────────────────────────────────────────────────────────────
 
 export const MODEL_KIND_LABELS: Record<AiModelKind, string> = {
-  llm: 'Language model',
-  embedding: 'Embeddings',
+  llm: 'Chat',
+  embedding: 'Search',
   transcription: 'Transcription',
   speech: 'Speech',
 };

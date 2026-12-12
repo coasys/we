@@ -110,8 +110,15 @@ export interface IdentityStore {
    * cannot start or fails on the way resolves `'failed'`, with the reason in `error`.
    */
   open: (change: IdentityChange) => Promise<IdentityChangeOutcome>;
-  /** "Make my identity here", or finish publishing one made here (`pending`). */
+  /** "Create new identity", or finish publishing one made here (`pending`). */
   makeIdentity: () => Promise<IdentityChangeOutcome>;
+  /**
+   * "Link to another device": this computer shows a code that a device holding the master key scans
+   * (`show-code`); the identity window runs it and the person is told there when it is linked.
+   */
+  linkToDevice: () => Promise<IdentityChangeOutcome>;
+  /** "Restore with recovery phrase": the identity window asks for the 12 words (`restore`). */
+  restoreIdentity: () => Promise<IdentityChangeOutcome>;
   /**
    * "Start now": use this account without an identity on this computer; remembered for it, and asked
    * again from Settings.
@@ -372,6 +379,8 @@ export function createIdentityStore({
     refresh,
     open,
     makeIdentity: () => open({ kind: 'create' }),
+    linkToDevice: () => open({ kind: 'show-code' }),
+    restoreIdentity: () => open({ kind: 'restore' }),
     startWithoutIdentity: () => {
       const key = deviceKey();
       try {

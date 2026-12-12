@@ -161,7 +161,7 @@ reports the picked `File`s themselves: `raw` is for code on this page that reads
 such as an editor inserting an image it draws at once.
   Props: accept: string = '', multiple: boolean = false, disabled: boolean = false, name: string = '', raw: boolean = false, files: File[]
 - we-form-field (DesignSystemElement)
-  Props: label: string = '', description: string = '', error: string = '', required: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: label: string = '', description: string = '', error: string = '', required: boolean = false, reserveError: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-html (DesignSystemElement) — Renders a raw HTML string safely via DOMPurify sanitization.
 
 Use this instead of `we-text` when content is stored as HTML (e.g. rich-text

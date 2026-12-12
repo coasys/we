@@ -134,7 +134,8 @@ p {
 }
 
 .error {
-  color: var(--danger);
+  /* The design system's error colour for text, which is measured against the page; not the button fill. */
+  color: var(--we-role-danger-text, var(--danger));
   font-size: var(--we-font-size-200);
 }
 

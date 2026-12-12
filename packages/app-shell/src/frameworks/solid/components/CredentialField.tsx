@@ -27,6 +27,7 @@
  * template would have to hold the value to run. Typing it twice only catches a typo; it says nothing
  * of how strong the password is.
  */
+import { MIN_PASSWORD_LENGTH } from '@shared/credential';
 import { Column } from '@we/components/solid';
 import { createEffect, createSignal, onCleanup, onMount, Show } from 'solid-js';
 
@@ -106,10 +107,15 @@ export default function CredentialField(props: CredentialFieldProps) {
     props.onEdit?.();
   };
 
-  const passwordError = () => (credential.touched() && !credential.entered() ? 'Enter a password' : '');
+  // One voice: what to do, in the imperative, with no "please".
+  const passwordError = () => {
+    if (!credential.touched()) return '';
+    if (!credential.entered()) return 'Enter a password';
+    return credential.longEnough() ? '' : `Use at least ${MIN_PASSWORD_LENGTH} characters`;
+  };
   const confirmError = () => {
-    if (credential.touched() && !credential.confirmationEntered()) return 'Please confirm your password';
-    if ((credential.touched() || confirmLeft()) && credential.confirmationEntered() && !credential.confirmed())
+    if (credential.touched() && !credential.confirmationEntered()) return 'Confirm your password';
+    if ((credential.touched() || confirmLeft()) && credential.confirmationEntered() && !credential.matching())
       return 'Passwords do not match';
     return '';
   };
@@ -133,7 +139,12 @@ export default function CredentialField(props: CredentialFieldProps) {
         }
       >
         <Column gap="400" width="100%">
-          <we-form-field label={props.label ?? 'Password'} error={passwordError()}>
+          <we-form-field
+            label={props.label ?? 'Password'}
+            description={`Use at least ${MIN_PASSWORD_LENGTH} characters.`}
+            error={passwordError()}
+            prop:reserveError={true}
+          >
             <we-input
               type="password"
               revealable
@@ -143,7 +154,11 @@ export default function CredentialField(props: CredentialFieldProps) {
               on:input={(e: CustomEvent) => edit(String(e.detail ?? ''), 'secret')}
             />
           </we-form-field>
-          <we-form-field label={props.confirmLabel ?? 'Confirm password'} error={confirmError()}>
+          <we-form-field
+            label={props.confirmLabel ?? 'Confirm password'}
+            error={confirmError()}
+            prop:reserveError={true}
+          >
             <we-input
               type="password"
               revealable

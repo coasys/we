@@ -1662,7 +1662,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     keyLogLoaded: state('keys'),
     forked: state('keys'),
     fork: WIRING,
-    custody: state('keys'),
+    // The device store reads the custody state; no schema names it since the first run stopped saying
+    // what the master key rests behind.
+    custody: WIRING,
     pending: state('keys'),
     needsFirstRun: state('keys'),
     busy: state('keys'),
@@ -1671,6 +1673,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     refresh: WIRING,
     open: WIRING,
     makeIdentity: action('keys'),
+    linkToDevice: action('keys'),
+    restoreIdentity: action('keys'),
     startWithoutIdentity: action('keys'),
   },
   /*

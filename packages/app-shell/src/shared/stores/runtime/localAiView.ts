@@ -106,7 +106,7 @@ export function planNotes(plan: LocalAiPlan): string[] {
       `No measurements exist for this class of device (${plan.hardwareClass}), so the plan takes the smallest model for ${kinds}`,
     );
   }
-  if (plan.device) notes.push(`The node's settings hold local AI to ${backendLabel(plan.device)}`);
+  if (plan.device) notes.push(`Settings limit local AI to ${backendLabel(plan.device)}`);
   return notes;
 }
 

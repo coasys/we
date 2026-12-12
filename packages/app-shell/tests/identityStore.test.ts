@@ -338,7 +338,40 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(stores.identity.needsFirstRun()).toBe(true);
     });
 
-    it('"Make my identity here" asks for create, then reads the new identity', async () => {
+    it('"Link to another device" asks for show-code and "Restore with recovery phrase" for restore', async () => {
+      const b = backend({ did: null, events: [], devices: [] });
+      const c = custody(b.port, () => {});
+      setPorts({ identity: c.identity });
+      const { identity } = mount();
+      await flush();
+      await flush();
+      expect(await identity.linkToDevice()).toBe('done');
+      expect(await identity.restoreIdentity()).toBe('done');
+      expect(c.changes).toEqual([{ kind: 'show-code' }, { kind: 'restore' }]);
+    });
+
+    it('does not open the link or restore flows where changes are blocked, and says why', async () => {
+      const why = 'This network has no identity store, so this computer cannot make or change an identity.';
+      const opened: IdentityChange[] = [];
+      setPorts({
+        identity: signing(backend({ did: null, events: [], devices: [] }).port, {
+          custody: async () => ({ ...NO_CUSTODY, blocked: why }),
+          async change(change) {
+            opened.push(change);
+            return 'done';
+          },
+        }),
+      });
+      const { identity } = mount();
+      await flush();
+      await flush();
+      expect(await identity.linkToDevice()).toBe('failed');
+      expect(await identity.restoreIdentity()).toBe('failed');
+      expect(opened).toEqual([]);
+      expect(identity.error()).toBe(why);
+    });
+
+    it('"Create new identity" asks for create, then reads the new identity', async () => {
       const b = backend({ did: null, events: [], devices: [] });
       const c = custody(b.port, (change) => {
         if (change.kind === 'create') {
@@ -378,7 +411,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const { identity, devices: deviceStore } = mount();
       await flush();
       await flush();
-      // The first run still comes up, so the person learns why; "Make my identity here" is off.
+      // The first run still comes up, so the person learns why; "Create new identity" is off.
       expect(identity.needsFirstRun()).toBe(true);
       expect(identity.changeBlocked()).toBe(why);
       expect(identity.canChange()).toBe(false);

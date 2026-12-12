@@ -469,3 +469,104 @@ describe('on a phone, which cannot date a revocation', () => {
     expect(sent).toEqual([{ kind: 'retry-revoke' }]);
   });
 });
+
+/** Opens the window on `first`, answering each step with the next of `answers`. */
+async function openScreen(first: Screen, answers: Screen[] = []) {
+  vi.resetModules();
+  const { runIdentityWindow } = await import('./window');
+  const sent: StepInput[] = [];
+  runIdentityWindow({
+    start: () => Promise.resolve(first),
+    step: (input) => {
+      sent.push(input);
+      return Promise.resolve(answers.shift() ?? { screen: 'failed', message: 'no more answers' });
+    },
+    cancel: () => Promise.resolve(null),
+    finish: () => Promise.resolve(),
+  });
+  await vi.waitFor(() => expect(document.body.textContent).not.toBe(''));
+  return sent;
+}
+
+describe('the passphrase screen', () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  it('keeps the first field and empties the second when the two did not match', async () => {
+    const sent = await openScreen({ screen: 'set-passphrase', error: null }, [
+      { screen: 'set-passphrase', error: 'The two passphrases do not match.' },
+    ]);
+    const [first, second] = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=password]'));
+    first!.value = 'a long enough passphrase';
+    second!.value = 'a different passphrase';
+    Array.from(document.querySelectorAll('button'))
+      .find((b) => b.textContent === 'Continue')!
+      .click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('do not match'));
+
+    const [again, confirmation] = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=password]'));
+    expect(again!.value).toBe('a long enough passphrase');
+    expect(confirmation!.value).toBe('');
+    expect(sent).toEqual([
+      { kind: 'passphrase', passphrase: 'a long enough passphrase', confirm: 'a different passphrase' },
+    ]);
+  });
+
+  it('starts empty on a first draw', async () => {
+    await openScreen({ screen: 'set-passphrase', error: null });
+    const fields = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=password]'));
+    expect(fields.map((f) => f.value)).toEqual(['', '']);
+  });
+});
+
+describe('the identity created screen', () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  it('shows no DID and no key log', async () => {
+    await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:QmSecretLooking', keyId: 'd1' });
+    expect(document.body.textContent).toContain('Identity created');
+    expect(document.body.textContent).toContain('is your first device');
+    expect(document.body.textContent).not.toMatch(/did:|key log/i);
+  });
+});
+
+describe('a link to hand over', () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  const offer = (bot: boolean): Screen => ({
+    screen: 'offer',
+    link: 'coasys:offer:1:' + 'x'.repeat(300),
+    qrSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    expires: Date.now() / 1000 + 300,
+    bot,
+  });
+
+  it('shows the status first, the link only behind "Copy link", and a QR for a phone', async () => {
+    await openScreen(offer(false));
+    const body = document.body;
+    const visible = Array.from(body.querySelectorAll<HTMLElement>('.link')).filter((n) => !n.hidden);
+    expect(visible).toEqual([]);
+    expect(body.querySelector('img.qr')).not.toBeNull();
+    const status = body.querySelector('p.note')!;
+    const copy = Array.from(body.querySelectorAll('button')).find((b) => b.textContent === 'Copy link')!;
+    expect(status.textContent).toContain('Waiting for your device');
+    // The status comes before the QR and the buttons, so it is above the fold.
+    expect(
+      status.compareDocumentPosition(body.querySelector('img.qr')!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(status.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(body.textContent).not.toContain('ad4m-executor');
+  });
+
+  it('draws no QR for a bot, which takes the link by copy', async () => {
+    await openScreen(offer(true));
+    expect(document.body.querySelector('img.qr')).toBeNull();
+    expect(document.body.textContent).toContain('Waiting for the bot');
+  });
+
+  it('says "Copied" after Copy link', async () => {
+    await openScreen(offer(true));
+    const copy = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Copy link')!;
+    copy.click();
+    expect(copy.textContent).toBe('Copied');
+  });
+});

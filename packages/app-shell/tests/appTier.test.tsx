@@ -274,7 +274,7 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
       ));
       const button = await vi.waitFor(() => {
         const found = [...container.querySelectorAll('we-button')].find((el) =>
-          el.textContent?.includes('Continue without AI'),
+          el.textContent?.includes('Skip for now'),
         );
         expect(found).toBeDefined();
         return found!;

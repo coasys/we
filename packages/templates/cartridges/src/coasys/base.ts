@@ -232,7 +232,7 @@ const PUBLISH_FAILED = 'Couldn’t publish your identity.';
 const firstRun = screen('base__first-run', [
   {
     type: 'Column',
-    props: { gap: '200' },
+    props: { gap: '200', ax: 'center', textAlign: 'center' },
     children: [
       {
         type: 'we-text',
@@ -244,7 +244,7 @@ const firstRun = screen('base__first-run', [
         props: { color: 'text-muted' },
         children: [
           {
-            $: "baseStore.signInFirst == 'create-account' ? 'Create an account first. Then set up your identity.' : baseStore.signInFirst == 'sign-in' ? 'Sign in first. Then set up your identity.' : baseStore.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
+            $: "baseStore.signInFirst == 'create-account' ? 'First, create an account on this computer.' : baseStore.signInFirst == 'sign-in' ? 'First, sign in to your account on this computer.' : baseStore.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
           },
         ],
       },
@@ -286,7 +286,7 @@ const firstRun = screen('base__first-run', [
       },
     },
     row({
-      icon: 'lightning',
+      icon: 'arrow-right',
       title: 'Skip for now',
       detail: 'Set up your identity later in Settings.',
       onClick: { $invoke: 'baseStore.startNow' },

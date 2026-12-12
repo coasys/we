@@ -373,12 +373,24 @@ describe('BaseBoot', () => {
   const DOORS = ['Create new identity', 'Link to another device', 'Restore with recovery phrase'];
 
   it.each([
-    ['a fresh desktop', { hasAgent: false, unlocked: false }, 'Create account', 'Create an account first.'],
-    ['a locked desktop', { hasAgent: true, unlocked: false }, 'Sign in', 'Sign in first.'],
-  ])('draws no identity door on %s, and the way to %s', async (_, agent, action, note) => {
+    [
+      'a fresh desktop',
+      { hasAgent: false, unlocked: false },
+      'Create account',
+      'Create an account first.',
+      'First, create an account on this computer.',
+    ],
+    [
+      'a locked desktop',
+      { hasAgent: true, unlocked: false },
+      'Sign in',
+      'Sign in first.',
+      'First, sign in to your account on this computer.',
+    ],
+  ])('draws no identity door on %s, and the way to %s', async (_, agent, action, note, line) => {
     const store = desktop(agent);
     await until(() => screen.queryByText(action) !== null);
-    expect(screen.getByText(`${note} Then set up your identity.`)).toBeTruthy();
+    expect(screen.getByText(line)).toBeTruthy();
     for (const door of DOORS) expect(screen.queryByText(door)).toBeNull();
     expect(screen.queryByText(/No email or password/)).toBeNull();
     expect(screen.getByText('Skip for now')).toBeTruthy();

@@ -644,6 +644,12 @@
           "default": "false"
         },
         {
+          "name": "reserveError",
+          "type": "boolean",
+          "optional": false,
+          "default": "false"
+        },
+        {
           "name": "size",
           "type": "'xs' | 'sm' | 'md' | 'lg' | 'xl'",
           "optional": false,
@@ -7524,9 +7530,6 @@
         "forked": {
           "type": "boolean"
         },
-        "custody": {
-          "type": "object"
-        },
         "pending": {
           "type": "boolean"
         },
@@ -7543,21 +7546,22 @@
           "type": "string"
         }
       },
-      "actions": ["makeIdentity", "startWithoutIdentity"],
+      "actions": ["makeIdentity", "linkToDevice", "restoreIdentity", "startWithoutIdentity"],
       "groups": {
         "busy": "keys",
         "canChange": "keys",
         "changeBlocked": "keys",
-        "custody": "keys",
         "did": "keys",
         "error": "keys",
         "forked": "keys",
         "keyLog": "keys",
         "keyLogLoaded": "keys",
         "lastOutcome": "keys",
+        "linkToDevice": "keys",
         "makeIdentity": "keys",
         "needsFirstRun": "keys",
         "pending": "keys",
+        "restoreIdentity": "keys",
         "startWithoutIdentity": "keys",
         "status": "keys",
         "statusLoaded": "keys"
