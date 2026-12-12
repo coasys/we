@@ -425,36 +425,19 @@ describe('the readouts the bar dropped', () => {
     for (const word of ['High', 'Medium', 'Low']) expect(json).toContain(word);
   });
 
-  it("keeps the topology switch behind the developer switch, not in a person's settings", () => {
-    const gate = walk([callSettingsModal]).find(
-      (node) =>
-        node.type === '$if' && JSON.stringify(props(node).condition) === JSON.stringify({ $: 'sessionStore.devTools' }),
-    ) as SchemaNode;
-    expect(gate).toBeDefined();
-    // Every mention of the transport sits inside that gate, none outside it.
-    const gated = JSON.stringify(gate);
-    expect(gated).toContain('SFU relay');
-    expect(gated).toContain('Peer-to-peer mesh');
-    const outside = JSON.stringify(callSettingsModal).split(gated).join('');
-    for (const word of ['Topology', 'SFU relay', 'Switch to mesh', 'Peer-to-peer mesh']) {
-      expect(outside).not.toContain(word);
+  it('shows the topology, the mesh warning and the switch in call settings, to everyone', () => {
+    const json = JSON.stringify(callSettingsModal);
+    for (const word of ['Topology', 'SFU relay', 'Peer-to-peer mesh', 'meshLimitReached']) {
+      expect(json).toContain(word);
     }
+    expect(json).not.toContain('sessionStore.devTools');
   });
 
-  it('says who is here in plain words, and keeps the transport and the mesh warning for developers', () => {
+  it('says who is here in plain words', () => {
     const json = JSON.stringify(callSettingsModal);
     expect(json).toContain('In this call');
     expect(json).toContain('participant');
     expect(json).not.toContain('"Connection"');
-    const developerOnly = walk([callSettingsModal]).find(
-      (node) => node.type === '$if' && JSON.stringify(props(node).condition) === '{"$":"sessionStore.devTools"}',
-    );
-    const developerJson = JSON.stringify(developerOnly);
-    expect(developerJson).toContain('meshLimitReached');
-    expect(developerJson).toContain('SFU relay');
-    const everyoneJson = json.replace(developerJson, '');
-    expect(everyoneJson).not.toContain('meshLimitReached');
-    expect(everyoneJson).not.toContain('SFU relay');
   });
 
   it('opens settings in the overlay layer, so a small call window cannot clip it', () => {

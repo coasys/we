@@ -312,8 +312,8 @@ Three rules about the call keep its chrome from covering or clipping anything.
 **Settings are a sheet.** Call settings are `callSettingsModal`, a modal in the overlay layer
 (slot anchor `'overlay'`, order 121 in `callModule`). The store's `settingsOpen` opens it, from the
 gear or the More menu, the way `deviceSettingsModal` opens. A small floating call window cannot
-clip it, because it is not drawn inside the window. The transport section (topology, the mesh limit
-warning and the switch) shows only with developer tools on (`sessionStore.devTools`).
+clip it, because it is not drawn inside the window. It shows the topology (SFU relay or mesh), the
+mesh limit warning and the switch to everyone.
 
 **Alone, the stage shows a hint.** When you are alone with camera and screen share off
 (`SOLO_HINT_WHEN`), the stage shows `soloHint` in place of the tile grid. It takes no height from a

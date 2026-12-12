@@ -1282,9 +1282,8 @@ const topologySwitch: SchemaNode = {
 };
 
 /**
- * The call's transport, as the call settings sheet shows it to a developer: which topology it runs
- * on, the mesh limit warning, and the switch to the other ({@link topologySwitch}). Not shown to
- * anyone else — see {@link callSettingsModal}.
+ * The call's transport, as the call settings sheet shows it: which topology it runs on, the mesh
+ * limit warning, and the switch to the other ({@link topologySwitch}). See {@link callSettingsModal}.
  */
 const topologySection: SchemaNode = {
   type: 'Column',
@@ -1385,7 +1384,7 @@ const callSettingsPopover: SchemaNode = {
 };
 
 /**
- * In-call settings — video quality, and for a developer the call's topology.
+ * In-call settings — the call's topology and its switch, who is here, and video quality.
  *
  * A modal sheet in the overlay layer, opened by the store's `settingsOpen` from the gear or from the
  * More menu's "Call settings…". Sized and centred by the host, so it is always inside the window
@@ -1417,31 +1416,11 @@ export const callSettingsModal: SchemaNode = {
               type: 'Column',
               props: { gap: '300' },
               children: [
-                /*
-                  ── Topology, for developers only ──
-
-                  How the call is carried (an SFU relay or a peer-to-peer mesh) is transport, not
-                  something a person on a call has a use for, and a switch that drops everyone's audio
-                  and video for a few seconds is not one to leave in reach of a stray press. It stays
-                  for a developer, who turns on Settings → Developer → Show developer tools — the one
-                  switch every developer affordance is gated on (`devToolsEnabled`). The call itself
-                  still picks its topology on its own, from the space's setting.
-                */
-                {
-                  type: '$if',
-                  props: {
-                    condition: { $: 'sessionStore.devTools' },
-                    then: {
-                      type: 'Column',
-                      props: { gap: '300' },
-                      children: [topologySection, { type: 'we-divider' }],
-                    },
-                  },
-                },
+                // ── Topology: how the call is carried (SFU relay or mesh), and the switch ──
+                topologySection,
+                { type: 'we-divider' },
                 // ── Who is here, in words ──
-                // Kept (it is the one place the call says how many are in it, which the end-to-end
-                // steps read), without the "Connection" heading it used to sit under: that named the
-                // transport, which is a developer's word.
+                // The one place the call says how many are in it, which the end-to-end steps read.
                 {
                   type: 'Column',
                   props: { gap: '100' },
