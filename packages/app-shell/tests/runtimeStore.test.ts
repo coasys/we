@@ -800,7 +800,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
       expect(store.aiModels()[0]).toMatchObject({
         endpointName: 'Ollama 11434',
-        kindLabel: 'Language model',
+        kindLabel: 'Chat',
         statusText: 'Downloading 30%',
         ready: false,
       });
@@ -1531,7 +1531,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         canInstall: true,
       });
       expect(store.localAi().items.map((item) => [item.label, item.name, item.sizeText])).toEqual([
-        ['Language model', 'test-chat', '2.5 GB'],
+        ['Chat', 'test-chat', '2.5 GB'],
         ['Model server', 'llama-server b1 · Vulkan', '40 MB'],
       ]);
     });
@@ -1569,13 +1569,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(store.localAi().runtimes).toEqual([
         {
           id: 'llama-server',
-          label: 'Language model · llama-server b1 · Vulkan',
+          label: 'Chat · llama-server b1 · Vulkan',
           stateText: 'Running · on the GPU (3.0 GB)',
           ok: true,
           tone: 'success',
         },
       ]);
-      expect(store.aiEndpoints()[0]).toMatchObject({ kindLabel: 'This device', editable: false });
+      expect(store.aiEndpoints()[0]).toMatchObject({ kindLabel: 'Local AI', editable: false });
     });
 
     it('keeps a failed install’s reason on screen', async () => {

@@ -249,7 +249,7 @@ export function EditableImage(allProps: EditableImageProps) {
         <Show
           when={props.src}
           fallback={
-            <Column width="100%" height="100%" ax="center" ay="center">
+            <Column class="editable-image__placeholder" width="100%" height="100%" ax="center" ay="center">
               <we-icon name={props.placeholderIcon || 'image'} size="32px" color="text-faint" />
             </Column>
           }

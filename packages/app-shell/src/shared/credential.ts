@@ -25,6 +25,12 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { distinctSignal } from './distinctSignal';
 
+/**
+ * The shortest password a new account takes. The one place the rule is written: the field's hint and
+ * error say it, and `confirmed` holds until it is met.
+ */
+export const MIN_PASSWORD_LENGTH = 8;
+
 export interface Credential {
   /** The host field's input. Nothing else writes here. */
   set: (value: string) => void;
@@ -34,9 +40,13 @@ export interface Credential {
   entered: Accessor<boolean>;
   /** The confirmation field has something in it — whether it matches is {@link confirmed}. */
   confirmationEntered: Accessor<boolean>;
+  /** The two fields hold the same, non-empty text. */
+  matching: Accessor<boolean>;
+  /** The password has at least {@link MIN_PASSWORD_LENGTH} characters. */
+  longEnough: Accessor<boolean>;
   /**
-   * A new password, typed twice and the same both times. What Create account is gated on. Typing it
-   * twice only catches a typo: it says nothing of how strong the password is.
+   * A new password, long enough and typed twice the same both times. What Create account is gated on.
+   * Typing it twice only catches a typo; the length is the only rule on its strength.
    */
   confirmed: Accessor<boolean>;
   /**
@@ -63,12 +73,16 @@ export function createCredential(reactivity: Pick<ReactivityPort, 'signal' | 'un
   const [entered, setEntered] = distinctSignal(reactivity, false);
   const [confirmationEntered, setConfirmationEntered] = distinctSignal(reactivity, false);
   const [matches, setMatches] = distinctSignal(reactivity, false);
+  const [long, setLong] = distinctSignal(reactivity, false);
+  const [confirmed, setConfirmed] = distinctSignal(reactivity, false);
   const [touched, setTouched] = distinctSignal(reactivity, false);
 
   function recompute(): void {
     setEntered(secret.length > 0);
     setConfirmationEntered(confirmation.length > 0);
     setMatches(secret.length > 0 && secret === confirmation);
+    setLong(secret.length >= MIN_PASSWORD_LENGTH);
+    setConfirmed(secret.length >= MIN_PASSWORD_LENGTH && secret === confirmation);
   }
 
   return {
@@ -82,7 +96,9 @@ export function createCredential(reactivity: Pick<ReactivityPort, 'signal' | 'un
     },
     entered,
     confirmationEntered,
-    confirmed: matches,
+    matching: matches,
+    longEnough: long,
+    confirmed,
     touched,
     touch() {
       setTouched(true);

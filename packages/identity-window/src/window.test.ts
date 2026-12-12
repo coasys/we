@@ -1,4 +1,7 @@
 // @vitest-environment happy-dom
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import type { Screen, StepInput } from './screens';
@@ -467,5 +470,172 @@ describe('on a phone, which cannot date a revocation', () => {
     press('Revoke now');
 
     expect(sent).toEqual([{ kind: 'retry-revoke' }]);
+  });
+});
+
+/** Opens the window on `first`, answering each step with the next of `answers`. */
+async function openScreen(first: Screen, answers: Screen[] = []) {
+  vi.resetModules();
+  const { runIdentityWindow } = await import('./window');
+  const sent: StepInput[] = [];
+  runIdentityWindow({
+    start: () => Promise.resolve(first),
+    step: (input) => {
+      sent.push(input);
+      return Promise.resolve(answers.shift() ?? { screen: 'failed', message: 'no more answers' });
+    },
+    cancel: () => Promise.resolve(null),
+    finish: () => Promise.resolve(),
+  });
+  await vi.waitFor(() => expect(document.body.textContent).not.toBe(''));
+  return sent;
+}
+
+describe('the passphrase screen', () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  it('keeps the first field and empties the second when the two did not match', async () => {
+    const sent = await openScreen({ screen: 'set-passphrase', error: null }, [
+      { screen: 'set-passphrase', error: 'The two passphrases do not match.' },
+    ]);
+    const [first, second] = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=password]'));
+    first!.value = 'a long enough passphrase';
+    second!.value = 'a different passphrase';
+    Array.from(document.querySelectorAll('button'))
+      .find((b) => b.textContent === 'Continue')!
+      .click();
+    await vi.waitFor(() => expect(document.body.textContent).toContain('do not match'));
+
+    const [again, confirmation] = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=password]'));
+    expect(again!.value).toBe('a long enough passphrase');
+    expect(confirmation!.value).toBe('');
+    expect(sent).toEqual([
+      { kind: 'passphrase', passphrase: 'a long enough passphrase', confirm: 'a different passphrase' },
+    ]);
+  });
+
+  it('starts empty on a first draw', async () => {
+    await openScreen({ screen: 'set-passphrase', error: null });
+    const fields = Array.from(document.querySelectorAll<HTMLInputElement>('input[type=password]'));
+    expect(fields.map((f) => f.value)).toEqual(['', '']);
+  });
+});
+
+describe('the identity created screen', () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  it('shows no DID and no key log', async () => {
+    await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:QmSecretLooking', keyId: 'd1' });
+    expect(document.body.textContent).toContain('Identity created');
+    expect(document.body.textContent).not.toContain('first device');
+    expect(document.body.textContent).not.toMatch(/did:|key log/i);
+  });
+
+  it('leads with nothing, and leaves by a button that says what comes next', async () => {
+    await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' });
+    expect(document.querySelector('h1 + p')).toBeNull();
+    const buttons = Array.from(document.querySelectorAll('button'));
+    expect(buttons.map((b) => b.textContent)).toEqual(['Get started']);
+    expect(buttons[0]!.classList.contains('start')).toBe(true);
+  });
+
+  it('names the app the build was made for on that button', async () => {
+    vi.doMock('virtual:we-identity-brand', () => ({ default: { name: 'Coasys', mark: null } }));
+    try {
+      await openScreen({ screen: 'identity-ready', did: 'did:scid:coasys:1:Qm', keyId: 'd1' });
+      expect(Array.from(document.querySelectorAll('button')).map((b) => b.textContent)).toEqual(['Start using Coasys']);
+    } finally {
+      vi.doUnmock('virtual:we-identity-brand');
+    }
+  });
+
+  it('leads with the note a later step left, when there is one', async () => {
+    await openScreen({
+      screen: 'identity-ready',
+      did: 'did:scid:coasys:1:Qm',
+      keyId: 'd1',
+      note: 'Your devices were not saved.',
+    });
+    expect(document.querySelector('h1 + p')?.textContent).toBe('Your devices were not saved.');
+  });
+
+  it('gives the swirl to that button alone, and holds it still under reduced motion', () => {
+    const css = readFileSync(resolve(import.meta.dirname, 'identity.css'), 'utf8');
+    expect(css).toMatch(/button\.start[^{]*\{[^}]*animation: start-swirl/);
+    expect(css).toMatch(/prefers-reduced-motion: reduce\)\s*\{\s*button\.start[^{]*\{\s*animation: none/);
+  });
+});
+
+describe('a link to hand over', () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  const offer = (bot: boolean): Screen => ({
+    screen: 'offer',
+    link: 'coasys:offer:1:' + 'x'.repeat(300),
+    qrSvg: '<svg xmlns="http://www.w3.org/2000/svg"/>',
+    expires: Date.now() / 1000 + 300,
+    bot,
+  });
+
+  it('shows the status first, the link only behind "Copy link", and a QR for a phone', async () => {
+    await openScreen(offer(false));
+    const body = document.body;
+    const visible = Array.from(body.querySelectorAll<HTMLElement>('.link')).filter((n) => !n.hidden);
+    expect(visible).toEqual([]);
+    expect(body.querySelector('img.qr')).not.toBeNull();
+    const status = body.querySelector('p.note')!;
+    const copy = Array.from(body.querySelectorAll('button')).find((b) => b.textContent === 'Copy link')!;
+    expect(status.textContent).toContain('Waiting for your device');
+    // The status comes before the QR and the buttons, so it is above the fold.
+    expect(
+      status.compareDocumentPosition(body.querySelector('img.qr')!) & Node.DOCUMENT_POSITION_FOLLOWING,
+    ).toBeTruthy();
+    expect(status.compareDocumentPosition(copy) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(body.textContent).not.toContain('ad4m-executor');
+  });
+
+  it('draws no QR for a bot, which takes the link by copy', async () => {
+    await openScreen(offer(true));
+    expect(document.body.querySelector('img.qr')).toBeNull();
+    expect(document.body.textContent).toContain('Waiting for the bot');
+  });
+
+  const copyWith = async (clipboard: Partial<Clipboard> | undefined) => {
+    Object.defineProperty(navigator, 'clipboard', { value: clipboard, configurable: true });
+    await openScreen(offer(true));
+    // Taken before the click: the test's step answers the claim wait at once, which replaces the screen.
+    const copy = Array.from(document.querySelectorAll('button')).find((b) => b.textContent === 'Copy link')!;
+    const link = document.querySelector<HTMLElement>('.link')!;
+    const problem = Array.from(document.querySelectorAll<HTMLElement>('p.error')).find((p) =>
+      p.textContent?.includes("Couldn't copy"),
+    )!;
+    copy.click();
+    // The click handler awaits the clipboard: let its promise settle.
+    await new Promise((r) => setTimeout(r, 0));
+    return { copy, link, problem };
+  };
+
+  it('says "Copied" only after the clipboard takes the link', async () => {
+    const writeText = vi.fn(() => Promise.resolve());
+    const { copy, link, problem } = await copyWith({ writeText });
+    expect(writeText).toHaveBeenCalledWith(expect.stringMatching(/^coasys:offer:1:/));
+    expect(copy.textContent).toBe('Copied');
+    expect(link.hidden).toBe(true);
+    expect(problem.hidden).toBe(true);
+  });
+
+  it('shows the link to copy by hand when the clipboard refuses the write', async () => {
+    const { copy, link, problem } = await copyWith({ writeText: () => Promise.reject(new Error('denied')) });
+    expect(copy.textContent).toBe('Copy link');
+    expect(problem.hidden).toBe(false);
+    expect(link.hidden).toBe(false);
+    expect(link.textContent).toMatch(/^coasys:offer:1:/);
+  });
+
+  it('shows the link to copy by hand when there is no clipboard', async () => {
+    const { copy, link, problem } = await copyWith(undefined);
+    expect(copy.textContent).toBe('Copy link');
+    expect(problem.hidden).toBe(false);
+    expect(link.hidden).toBe(false);
   });
 });

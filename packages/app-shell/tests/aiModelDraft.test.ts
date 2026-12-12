@@ -181,7 +181,7 @@ describe('display strings', () => {
     );
   });
 
-  it('points a stopped local AI server at This device rather than repeating the backend’s detail', () => {
+  it('points a stopped local AI server at Local AI rather than repeating the backend’s detail', () => {
     const stopped = describeEndpoint(
       endpoint({
         managed: true,
@@ -190,8 +190,8 @@ describe('display strings', () => {
       [],
     );
     expect(stopped).toMatchObject({
-      kindLabel: 'This device',
-      healthText: 'Not running — start it under This device',
+      kindLabel: 'Local AI',
+      healthText: 'Not running. Start it under Local AI.',
       healthy: false,
       editable: false,
     });

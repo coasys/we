@@ -541,8 +541,8 @@ export const addDeviceButton: SchemaNode = {
       type: 'Row',
       props: { gap: '200', wrap: true },
       children: [
-        stepButton('Enter code', 'deviceStore.scanDevice'),
-        stepButton('Link a host', 'deviceStore.addDevice', 'soft'),
+        stepButton('Enter link', 'deviceStore.scanDevice'),
+        stepButton('Link a host or phone', 'deviceStore.addDevice', 'soft'),
         stepButton('Add a bot', 'deviceStore.addBot', 'soft'),
       ],
     },

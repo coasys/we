@@ -20,7 +20,7 @@ const managed: AiSetupAbilities = { canConfigureLocalAi: false, canConfigureAi: 
 const fresh = { models: 0, localInstalled: false, answered: false };
 
 describe('what the AI step offers', () => {
-  it('offers this device, a model server and skip to the node’s operator', () => {
+  it('offers local, an external endpoint and skip to the node’s operator', () => {
     expect(aiSetupOptions(operator)).toEqual(['local', 'server', 'skip']);
   });
 

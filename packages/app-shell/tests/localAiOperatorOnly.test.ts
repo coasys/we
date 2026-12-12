@@ -1,5 +1,5 @@
 /**
- * Settings → This device: installing, starting, stopping and removing local AI are the operator's.
+ * Settings → Local AI: installing, starting, stopping and removing local AI are the operator's.
  *
  * The executor refuses those four calls to anything but the operator credential, and a grant never
  * is one, whatever its capabilities. WE web connects with such a grant, so the actions must not be
@@ -47,7 +47,7 @@ const invoking = (action: string) =>
     JSON.stringify((node.props as Node | undefined)?.onClick ?? '').includes(`modelAdminStore.${action}`),
   );
 
-describe('Settings → This device → the operator’s actions', () => {
+describe('Settings → Local AI → the operator’s actions', () => {
   it.each(ACTIONS)('draws %s only where the connection is the operator', (action) => {
     const nodes = invoking(action);
     expect(nodes.length).toBeGreaterThan(0);

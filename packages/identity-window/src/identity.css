@@ -134,7 +134,8 @@ p {
 }
 
 .error {
-  color: var(--danger);
+  /* The design system's error colour for text, which is measured against the page; not the button fill. */
+  color: var(--we-role-danger-text, var(--danger));
   font-size: var(--we-font-size-200);
 }
 
@@ -255,6 +256,46 @@ button.primary:hover:not(:disabled) {
   border-color: var(--we-role-accent-hover, var(--accent));
 }
 
+/*
+  The way in after the identity is made: the accent and two turns of its hue swirling slowly behind
+  the on-accent text, with a soft glow. Only this button wears it. The gradient is twice the button's width and drifts
+  across it by exactly one repeat, so the loop has no seam; under reduced motion it stands still.
+  The focus ring is the shared one, outside the glow. Colours are the theme's roles only.
+*/
+button.start,
+button.start:hover:not(:disabled) {
+  --start-a: var(--accent);
+  --start-b: oklch(from var(--accent) l c calc(h + 55));
+  --start-c: oklch(from var(--accent) l c calc(h + 110));
+
+  border-color: transparent;
+  color: var(--on-accent);
+  background: linear-gradient(115deg, var(--start-a), var(--start-b), var(--start-c), var(--start-a)) 0 50% / 200% 100%;
+  box-shadow:
+    0 0 18px color-mix(in oklab, var(--start-b) 55%, transparent),
+    0 0 40px color-mix(in oklab, var(--start-c) 35%, transparent);
+  animation: start-swirl 8s linear infinite;
+}
+
+button.start:hover:not(:disabled) {
+  box-shadow:
+    0 0 24px color-mix(in oklab, var(--start-b) 70%, transparent),
+    0 0 54px color-mix(in oklab, var(--start-c) 45%, transparent);
+}
+
+@keyframes start-swirl {
+  to {
+    background-position: 200% 50%;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button.start,
+  button.start:hover:not(:disabled) {
+    animation: none;
+  }
+}
+
 button.danger {
   background: var(--danger);
   color: var(--on-danger);
@@ -266,6 +307,8 @@ button.danger:hover:not(:disabled) {
 }
 
 .link {
+  /* One click selects the whole link, for a copy by hand when the clipboard refuses. */
+  user-select: all;
   word-break: break-all;
   font-family: var(--mono);
   font-size: var(--we-font-size-100);

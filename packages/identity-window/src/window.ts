@@ -72,6 +72,8 @@ let root: HTMLElement;
 let offerTimer: number | undefined;
 /** The 12 word fields while the words entry is up, so a refusal keeps what was typed. */
 let wordFields: HTMLInputElement[] | null = null;
+/** The passphrase's first field as last sent, so a refused pair keeps it; cleared once another screen is drawn. */
+let keptPassphrase: string | null = null;
 /**
  * The "missing since" the person last sent, and for which devices, drawn again when the custody
  * service answers with a screen that revokes the same devices (a wrong passphrase, a refused time,
@@ -203,7 +205,11 @@ function el<K extends keyof HTMLElementTagNameMap>(
 }
 
 /** A button whose handler may be a step: `run` draws its outcome, failures included. */
-function button(label: string, onClick: () => unknown, kind: 'primary' | 'danger' | '' = ''): HTMLButtonElement {
+function button(
+  label: string,
+  onClick: () => unknown,
+  kind: 'primary' | 'primary start' | 'danger' | '' = '',
+): HTMLButtonElement {
   const b = el('button', { className: kind, type: 'button', textContent: label });
   b.addEventListener('click', () => void onClick());
   return b;
@@ -247,6 +253,7 @@ const step = (input: StepInput, clear: HTMLInputElement[] = [], live: HTMLButton
   frame, for the words must not be on the screen then.
 */
 function blank() {
+  keptPassphrase = null;
   if (offerTimer !== undefined) {
     window.clearInterval(offerTimer);
     offerTimer = undefined;
@@ -301,21 +308,34 @@ function typed(input: HTMLInputElement | null): string | undefined {
  * A code or link the other device needs, as a QR code and as text with a copy button, and how long it
  * still works.
  */
-function shareable(text: string, qrSvg: string, alt: string, expires: number, waiting: string): Child[] {
-  const qr = el('img', { className: 'qr' });
-  qr.alt = alt;
-  qr.src = `data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`;
-  return [
-    qr,
-    el('div', { className: 'link', textContent: text }),
-    el(
-      'div',
-      { className: 'row' },
-      button('Copy link', () => void navigator.clipboard?.writeText(text)),
-      button('Cancel', cancel),
-    ),
-    countdown(expires, waiting),
-  ];
+function shareable(text: string, qrSvg: string, alt: string, expires: number, waiting: string, withQr = true): Child[] {
+  // The link itself is long and means nothing to read: "Copy link" and the code carry it. It shows only
+  // when the copy fails, so the person can select it and copy it by hand.
+  const link = el('div', { className: 'link', textContent: text });
+  link.hidden = true;
+  const problem = el('p', { className: 'error', textContent: "Couldn't copy the link. Select it below and copy it." });
+  problem.hidden = true;
+  const copy = button('Copy link', async () => {
+    try {
+      // With no clipboard API, this throws a TypeError, which takes the same path as a refused write.
+      await navigator.clipboard.writeText(text);
+      copy.textContent = 'Copied';
+      problem.hidden = true;
+    } catch {
+      copy.textContent = 'Copy link';
+      problem.hidden = false;
+      link.hidden = false;
+    }
+  });
+  const parts: Child[] = [countdown(expires, waiting)];
+  if (withQr) {
+    const qr = el('img', { className: 'qr' });
+    qr.alt = alt;
+    qr.src = `data:image/svg+xml;utf8,${encodeURIComponent(qrSvg)}`;
+    parts.push(qr);
+  }
+  parts.push(problem, link, el('div', { className: 'row' }, copy, button('Cancel', cancel)));
+  return parts;
 }
 
 /** "Single use · Expires in 4:52 · Waiting…", ticking. */
@@ -468,8 +488,13 @@ function body(screen: Screen): Child[] {
     case 'set-passphrase': {
       const p = secretField('Passphrase (at least 15 characters)');
       const again = secretField('Confirm passphrase');
-      const go = () =>
-        step({ kind: 'passphrase', passphrase: p.input.value, confirm: again.input.value }, [p.input, again.input]);
+      // A refused pair keeps the first field, so a mismatch is retyped once rather than twice; the
+      // second is always emptied. Held only until another screen is drawn (`draw`).
+      if (screen.error && keptPassphrase !== null) p.input.value = keptPassphrase;
+      const go = () => {
+        keptPassphrase = p.input.value;
+        void step({ kind: 'passphrase', passphrase: p.input.value, confirm: again.input.value }, [again.input]);
+      };
       return [
         p.label,
         again.label,
@@ -495,9 +520,10 @@ function body(screen: Screen): Child[] {
         'QR code for the link',
         screen.expires,
         screen.bot ? 'Waiting for the bot…' : 'Waiting for your device…',
+        !screen.bot,
       );
     case 'enter-code': {
-      const code = textField('Code', '', 'Paste the link from the new device');
+      const code = textField('Link', '', 'Paste the link from the new device');
       const go = () => step({ kind: 'code', code: code.input.value.trim() }, [code.input]);
       const scan = scanInto('coasys:device:1:', code.input, go);
       return [
@@ -804,10 +830,8 @@ function body(screen: Screen): Child[] {
         ),
       ];
     case 'identity-ready':
-      return [
-        el('div', { className: 'link', textContent: screen.did }),
-        el('p', { className: 'note', textContent: `Listed as ${screen.keyId} in your key log.` }),
-      ];
+      // No identifier and no log entry: the person is told the identity exists, and nothing more.
+      return [];
     case 'joined':
     case 'master-taken':
       // The identifier is shown once, when the identity is made; a device joining it needs no copy.
@@ -832,9 +856,26 @@ function draw(screen: Screen) {
     offerTimer = undefined;
   }
   if (screen.screen !== 'enter-words') forgetWords();
+  if (screen.screen !== 'set-passphrase') keptPassphrase = null;
   const { title, lead } = heading(screen, host.deviceNoun);
-  const parts: Child[] = [el('h1', { textContent: title }), el('p', { textContent: lead }), ...body(screen)];
-  if (isLast(screen)) parts.push(el('div', { className: 'row' }, button('Done', finish, 'primary')));
+  const parts: Child[] = [
+    el('h1', { textContent: title }),
+    ...(lead ? [el('p', { textContent: lead })] : []),
+    ...body(screen),
+  ];
+  if (isLast(screen)) {
+    // The identity is made: the one button that leaves the window is the app's way in, drawn to say so.
+    const start = screen.screen === 'identity-ready';
+    parts.push(
+      el(
+        'div',
+        { className: 'row' },
+        start
+          ? button(brand?.name ? `Start using ${brand.name}` : 'Get started', finish, 'primary start')
+          : button('Done', finish, 'primary'),
+      ),
+    );
+  }
   root.replaceChildren(...parts);
   // A refused word's field first, else the first field.
   (

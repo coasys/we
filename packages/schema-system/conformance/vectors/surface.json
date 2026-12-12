@@ -2845,8 +2845,7 @@
       "wiring": true
     },
     "identityStore.custody": {
-      "group": "keys",
-      "kind": "state"
+      "wiring": true
     },
     "identityStore.pending": {
       "group": "keys",
@@ -2875,6 +2874,14 @@
       "wiring": true
     },
     "identityStore.makeIdentity": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "identityStore.linkToDevice": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "identityStore.restoreIdentity": {
       "group": "keys",
       "kind": "action"
     },
