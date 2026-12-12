@@ -1472,7 +1472,9 @@ function navItem(label: string, icon: string, path: string): SchemaNode {
     },
     children: [
       { type: 'we-icon', props: { name: icon } },
-      { type: 'we-text', children: [label] },
+      // Never wider than the pill: a long label wraps onto a second line rather than spilling out of
+      // it, and rather than being cut ("Camera & micr…" says nothing).
+      { type: 'we-text', props: { minWidth: '0', whiteSpace: 'normal', textAlign: 'start' }, children: [label] },
     ],
   };
 }
@@ -1734,7 +1736,19 @@ export const settingsTemplate: TemplateSchema = {
                 width: '100%',
                 wrap: true,
                 display: { $: `${SETTINGS_PHONE_PAGE} ? 'none' : 'flex'` },
-                smUpProps: { gap: '300', width: '200px', minWidth: '200px' },
+                /*
+                  Sticky, so the nav stays in view as a long page scrolls. Set here and not in
+                  `smUpProps`, which does not carry `position` or `top`: the first try there left
+                  the nav scrolling away. Beside the page it is shorter than the row it sits in, so
+                  it has room to stick; on a phone's list it is the whole row and cannot move.
+                */
+                position: 'sticky',
+                top: '24px',
+                smUpProps: {
+                  gap: '300',
+                  width: '200px',
+                  minWidth: '200px',
+                },
               },
               children: [
                 navGroup('Account', [

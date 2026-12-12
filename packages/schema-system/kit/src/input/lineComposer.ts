@@ -38,6 +38,11 @@ export interface LineComposerOptions {
    * the box: `{ $callLocal: '<name>' }` from anything on the page that invites somebody to write.
    */
   focusLocal?: string;
+  /**
+   * An expression that changes to a truthy value when the box should take focus: a Reply pressed on
+   * a line elsewhere on the page. See `focusToken` on `BlockComposer`.
+   */
+  focusToken?: SchemaProp;
 }
 
 export function lineComposer(opts: LineComposerOptions): SchemaNode {
@@ -57,6 +62,7 @@ export function lineComposer(opts: LineComposerOptions): SchemaNode {
             props: {
               compact: true,
               autoFocus: false,
+              ...(opts.focusToken === undefined ? {} : { focusToken: opts.focusToken }),
               handles: false,
               placeholder: opts.placeholder,
               onReady: opts.focusLocal

@@ -319,7 +319,17 @@ const deviceRow: SchemaNode = listRow(
     children: [{ $: 'device.label' }],
   },
   [
-    { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [{ $: 'device.subtitle' }] },
+    {
+      type: '$if',
+      props: {
+        condition: { $: "device.subtitle != ''" },
+        then: {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [{ $: 'device.subtitle' }],
+        },
+      },
+    },
     // A master key sent and not yet taken is a sentence and pending, not a problem: a muted line that
     // wraps. As a badge it was drawn as a warning and, never wrapping, was cut off on a phone.
     {
@@ -367,8 +377,13 @@ const deviceRow: SchemaNode = listRow(
       },
     },
     {
-      type: 'we-badge',
-      props: { tone: { $: "device.revoked ? 'danger' : device.unlinked ? 'neutral' : 'success'" }, size: 'sm' },
+      // Plain text, not a badge: a pill beside the buttons reads as one more button.
+      type: 'we-text',
+      props: {
+        variant: 'footnote',
+        color: { $: "device.revoked || device.unlinked ? 'text-muted' : 'success-text'" },
+        whiteSpace: 'nowrap',
+      },
       children: [{ $: 'device.status' }],
     },
     {
@@ -408,7 +423,7 @@ const deviceRow: SchemaNode = listRow(
             disabled: { $: 'identityStore.busy || deviceStore.unlinking' },
             onClick: { $invoke: 'deviceStore.unlink', args: [{ $: 'device.keyId' }] },
           },
-          children: [{ $: "device.thisDevice ? 'Unlink this computer' : 'Unlink device'" }],
+          children: [{ $: "device.thisDevice ? 'Remove this computer' : 'Remove device'" }],
         },
       },
     },
@@ -470,7 +485,7 @@ export const deviceList: SchemaNode = {
 };
 
 /**
- * "Unlink this computer?", raised by `deviceStore.unlink` on this computer's own row. Dismissing it
+ * "Remove this computer?", raised by `deviceStore.unlink` on this computer's own row. Dismissing it
  * unlinks nothing. Unlinking deletes a master key kept here, and the confirm says so. It adds a
  * warning when this computer keeps the only copy a linked device could use
  * (`deviceStore.unlinkLeavesNoMaster`).
@@ -478,7 +493,7 @@ export const deviceList: SchemaNode = {
 export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
   open: { $: 'deviceStore.confirmingUnlink' },
   close: { $invoke: 'deviceStore.cancelUnlink' },
-  title: 'Unlink this computer?',
+  title: 'Remove this computer?',
   body: 'This computer leaves your identity and is signed out. Any master key kept here is deleted. What it did before stays yours.',
   children: [
     {
@@ -489,13 +504,13 @@ export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
           type: 'we-alert',
           props: { tone: 'warning' },
           children: [
-            'This computer has the only copy of your master key, and unlinking deletes it. To keep it, send it to another device and accept it there first.',
+            'This computer has the only copy of your master key, and removing this computer deletes it. To keep it, send it to another device and accept it there first.',
           ],
         },
       },
     },
   ],
-  confirmLabel: 'Unlink this computer',
+  confirmLabel: 'Remove this computer',
   cancelLabel: 'Cancel',
   confirm: { $invoke: 'deviceStore.unlinkThisComputer' },
   busy: { $: 'deviceStore.unlinking' },
@@ -693,7 +708,7 @@ export const requestList: SchemaNode = when('count(deviceStore.requests)', {
 
 export const deviceListFootnote: SchemaNode = footnote(
   'lock',
-  'Only your devices can see device names. Your public key log lists only keys. Unlinking a device takes effect from that entry in the log. Revoking one also stops trusting what arrives from it after the time you pick.',
+  'Removing a device signs it out of your identity. What it did before stays yours. Only your devices can see device names.',
 );
 
 // ─── Which device serves you ────────────────────────────────────────────────────

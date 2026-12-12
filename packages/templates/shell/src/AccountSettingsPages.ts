@@ -424,8 +424,8 @@ export const devicesPage: SchemaNode = {
       available: can('devices'),
       icon: 'devices',
       title: 'Your devices',
-      description: 'Unlink a device you no longer use, or revoke one that was lost or stolen.',
-      preview: [actions('Unlink device')],
+      description: 'Remove a device you no longer use, or one that was lost or stolen.',
+      preview: [actions('Remove device')],
       children: [deviceList, deviceListFootnote, unlinkThisComputerConfirm],
     }),
     comingSoon({

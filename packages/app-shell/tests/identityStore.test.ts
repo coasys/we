@@ -574,7 +574,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(c.changes).toEqual([{ kind: 'revoke', keyId: 'd2' }]);
       expect(deviceStore.devices().find((d) => d.keyId === 'd2')).toMatchObject({
         revoked: true,
-        status: 'Revoked',
+        status: 'Removed',
       });
       expect(identity.keyLog()[0].title).toBe('Revoked d2');
     });
@@ -605,7 +605,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(deviceStore.devices().find((d) => d.keyId === 'd2')).toMatchObject({
         unlinked: true,
         revoked: false,
-        status: 'Unlinked',
+        status: 'Removed',
         canUnlink: false,
         canRevoke: true,
       });
@@ -670,7 +670,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(deviceStore.devices().find((d) => d.keyId === 'd2')).toMatchObject({
         unlinked: true,
         revoked: false,
-        status: 'Unlinked',
+        status: 'Removed',
       });
       expect(identity.keyLog()[0].title).toBe('Unlinked d2');
     });

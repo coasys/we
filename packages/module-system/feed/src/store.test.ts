@@ -209,6 +209,16 @@ describe('messages written from the Feed', () => {
     expect(h.store.replyingTo()).toBeNull();
   });
 
+  it('counts each press of Reply, so the composer takes focus again for the same line', () => {
+    const h = harness();
+    const before = h.store.replyStarts() as number;
+    h.store.startReply({ id: 'line-1', text: 'who?', author: 'did:ann' });
+    h.store.startReply({ id: 'line-1', text: 'who?', author: 'did:ann' });
+    expect(h.store.replyStarts()).toBe(before + 2);
+    h.store.cancelReply();
+    expect(h.store.replyStarts()).toBe(before + 2);
+  });
+
   it('draws a reply under the line it answers at once, and puts the reply down as it is drawn', async () => {
     const h = harness();
     h.store.startReply({ id: 'line-1', text: 'who has the venue?', author: 'did:ann' });

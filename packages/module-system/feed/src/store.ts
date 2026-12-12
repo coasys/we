@@ -208,8 +208,12 @@ export function createFeedStore(deps: ModuleStoreDeps) {
   const [replyingTo, setReplyingTo] = signal<ReplyTarget | null>(null);
   // The reply as it stands, readable without subscribing — the deps have no `untrack`.
   let reply: ReplyTarget | null = null;
+  /** Counts the replies started, so a composer can take focus on each press, even on the same line. */
+  const [replyStarts, setReplyStarts] = signal(0);
+  let starts = 0;
   const setReply = (next: ReplyTarget | null) => {
     reply = next;
+    if (next) setReplyStarts(++starts);
     setReplyingTo(next);
   };
   effect?.(() => {
@@ -233,6 +237,10 @@ export function createFeedStore(deps: ModuleStoreDeps) {
     replyingTo: state(
       replyingTo,
       "The line a reply is being written to — { id, text, author, surface } — or null. `surface` is the list it was started from, 'feed' or 'callFeed', so only that list's composer answers it.",
+    ),
+    replyStarts: state(
+      replyStarts,
+      'How many replies have been started: it rises on every press of Reply. A composer passes it as `focusToken` to take focus when a reply starts.',
     ),
     startReply: action(
       (line: { id?: unknown; text?: unknown; author?: unknown; surface?: unknown }) =>

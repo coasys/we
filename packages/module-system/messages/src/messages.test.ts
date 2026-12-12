@@ -47,3 +47,18 @@ describe('how a line arrived', () => {
     expect(sourceAfterEdit(CORRECTED)).toBeUndefined();
   });
 });
+
+describe('a message line’s marks', () => {
+  const json = JSON.stringify(messageLine({ as: 'row', actions: 'modules.feed', surface: 'feed', relative: false }));
+
+  it('says Typed in words beside the keyboard glyph', () => {
+    expect(json).toContain('"name":"keyboard"');
+    expect(json).toContain('"children":["Typed"]');
+  });
+
+  it('draws Reply and Edit at a readable size', () => {
+    expect(json).toContain('"label":"Reply","size":"sm"');
+    expect(json).toContain('"label":"Edit text","size":"sm"');
+    expect(json).toContain('"size":"sm","name":"arrow-bend-up-left"');
+  });
+});
