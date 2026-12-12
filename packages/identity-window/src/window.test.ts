@@ -69,7 +69,7 @@ describe('the revoke confirm screen', () => {
     expect(document.body.textContent).toContain('Enter the whole date and time');
   });
 
-  it('keeps "Also replace master key" and the passphrase as set across a half-filled time', async () => {
+  it('keeps "Also rotate master key" and the passphrase as set across a half-filled time', async () => {
     const sent = await openOn([{ screen: 'failed', message: 'stop here' }]);
     const rotate = document.querySelector<HTMLInputElement>('input[type=checkbox]')!;
     rotate.checked = true;
@@ -93,7 +93,7 @@ describe('the revoke confirm screen', () => {
     expect(sent[0]).toEqual({ kind: 'revoke', rotate: false, passphrase: 'right' });
   });
 
-  it('sends the picked time with "Also replace master key": the revoke after the rotation carries it', async () => {
+  it('sends the picked time with "Also rotate master key": the revoke after the rotation carries it', async () => {
     const sent = await openOn([{ screen: 'failed', message: 'stop here' }]);
     picker().value = '2026-11-20T08:00';
     const rotate = document.querySelector<HTMLInputElement>('input[type=checkbox]')!;
@@ -128,7 +128,7 @@ describe('the revoke confirm screen', () => {
         reason: 'That is before this device was added. Pick a later time.',
         needsWords: true,
       },
-      { screen: 'master-replaced', index: 1, revoked: ['d2'], note: null },
+      { screen: 'master-rotated', index: 1, revoked: ['d2'], note: null },
     ]);
     picker().value = '2026-11-20T08:00';
     passphrase().value = 'right';
@@ -262,7 +262,7 @@ describe('the time a revoke is retried from', () => {
   });
 });
 
-describe('"Also replace master key"', () => {
+describe('"Also rotate master key"', () => {
   beforeEach(() => document.body.replaceChildren());
 
   const note = () =>

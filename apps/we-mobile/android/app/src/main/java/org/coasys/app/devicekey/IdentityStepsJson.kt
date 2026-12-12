@@ -18,7 +18,7 @@ import uniffi.ad4m_phone_custody.RestoreDeviceView
  *   {screen: "show-words", words: [12]}                       → input "words-written"
  *   {screen: "confirm-words", positions: [2], error}          → input "confirm-words" {first, second}
  *   {screen: "name-device"}                                   → input "name-device" {name?}
- *   {screen: "enter-words", purpose: "restore"|"replace", error, position}
+ *   {screen: "enter-words", purpose: "restore"|"rotate", error, position}
  *                                                             → input "twelve-words" {words}
  *   {screen: "restore-devices", did, devices: [{keyId, name, kind, lockOut}], note}
  *                                                             → input "lock-out" {keyIds, name?}
@@ -28,7 +28,7 @@ import uniffi.ad4m_phone_custody.RestoreDeviceView
  *   {screen: "rotated-not-revoked", index, keyIds, names, reason, needsWords: false}
  *                                                             → input "try-again"
  *   {screen: "restore-not-linked", did, revoked, reason}      → input "try-again"
- *   {screen: "master-replaced", index, revoked, note}         (the end)
+ *   {screen: "master-rotated",  index, revoked, note}         (the end)
  *   {screen: "master-not-kept", index, revoked, reason, note} → input "try-again"
  *
  * The words cross here as plain strings, which the JVM cannot wipe: the plugin holds no copy past
@@ -79,8 +79,8 @@ object IdentityStepsJson {
         .put("reason", screen.reason)
         // The phone holds the words for the flow: a retry asks for none.
         .put("needsWords", false)
-    is PhoneScreen.MasterReplaced ->
-      named("master-replaced")
+    is PhoneScreen.MasterRotated ->
+      named("master-rotated")
         .put("index", screen.index.toLong())
         .put("revoked", JSArray(screen.revoked))
         .put("note", screen.note.orNull())

@@ -430,19 +430,19 @@ const deviceRow: SchemaNode = listRow(
       },
     },
     {
-      // A revoked device whose copy of the master key still counts: replacing it is the way out.
+      // A revoked device whose copy of the master key still counts: rotating it is the way out.
       type: '$if',
       props: {
-        condition: { $: 'device.replaceMaster && deviceStore.canReplaceMaster' },
+        condition: { $: 'device.rotateMaster && deviceStore.canRotateMaster' },
         then: {
           type: 'we-button',
           props: {
             variant: 'ghost',
             size: 'sm',
             disabled: { $: 'identityStore.busy || deviceStore.unlinking' },
-            onClick: { $invoke: 'deviceStore.replaceMaster' },
+            onClick: { $invoke: 'deviceStore.rotateMaster' },
           },
-          children: ['Replace master key'],
+          children: ['Rotate master key'],
         },
       },
     },
@@ -534,12 +534,12 @@ export const addDeviceButton: SchemaNode = {
   },
 };
 
-/** "Replace master key": from the 12 words, on any device of the identity that takes them. */
-export const replaceMasterButton: SchemaNode = {
+/** "Rotate master key": from the 12 words, on any device of the identity that takes them. */
+export const rotateMasterButton: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'deviceStore.canReplaceMaster' },
-    then: stepButton('Replace master key', 'deviceStore.replaceMaster', 'soft'),
+    condition: { $: 'deviceStore.canRotateMaster' },
+    then: stepButton('Rotate master key', 'deviceStore.rotateMaster', 'soft'),
   },
 };
 
@@ -587,7 +587,7 @@ const when = (condition: string, then: SchemaNode): SchemaNode => ({
 /**
  * What this device can do about the master key and joining an identity: show its code to join
  * one, or bring it back from the 12 words; take the master key sent here, send one that did not go,
- * ask a device that keeps it, or delete one left behind by an unlink; replace it from the words.
+ * ask a device that keeps it, or delete one left behind by an unlink; rotate it from the words.
  * Each waits for the person to press it.
  */
 export const masterKeyCards: SchemaNode[] = [
@@ -644,14 +644,14 @@ export const masterKeyCards: SchemaNode[] = [
     ),
   ),
   when(
-    'deviceStore.canReplaceMaster',
+    'deviceStore.canRotateMaster',
     stepCard(
       'key',
       'Lost a device with the master key?',
       naming(
-        `Replace it with your recovery phrase. This ${THIS} gets the new master key, and the old one stops working on every device.`,
+        `Rotate it with your recovery phrase. This ${THIS} gets the new master key, and the old one stops working on every device.`,
       ),
-      [replaceMasterButton],
+      [rotateMasterButton],
     ),
   ),
 ];

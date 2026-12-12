@@ -77,12 +77,12 @@ import uniffi.ad4m_phone_custody.StoreConfig
  * `takeMaster`, `answer` and `revoke` also send a master key an earlier call of this phone could not
  * get to the store, behind one more prompt; they prompt for it only when such a send is left.
  *
- * Make, restore and replace the master key on the phone, with no computer (a step machine each,
+ * Make, restore and rotate the master key on the phone, with no computer (a step machine each,
  * ad4m's `ad4m-phone-custody/src/steps.rs`; the screens and inputs are [IdentityStepsJson]'s):
  *
  *   startMake()                     → {flow, screen}   (first screen: show-words, or make-stopped for one made before and not published)
  *   startRestore()                  → {flow, screen}   (first screen: enter-words, purpose "restore")
- *   startRotate()                   → {flow, screen}   (first screen: enter-words, purpose "replace"; needs a joined phone)
+ *   startRotate()                   → {flow, screen}   (first screen: enter-words, purpose "rotate"; needs a joined phone)
  *   identityStep({flow, input})     → {screen, ended}  (rejects `WrongInput` and stays on the screen; any other refusal ends the flow)
  *   identityCancel({flow})          → {}               (wipes the words the flow holds)
  *   pendingIdentity()               → {did | null}     (an identity made here and not published yet; no network)
@@ -106,7 +106,7 @@ import uniffi.ad4m_phone_custody.StoreConfig
  * already running (the biometric unlock in `takeMaster`, `answer` and `revoke`; a `linkNext` poll
  * waiting for the other device) is not cancelled by a navigation: only its result is refused, which
  * is acceptable because the identity page made the call and the person unlocked it. The page cannot
- * supply a scanned code or say the match codes agree. Making, restoring and replacing, everything
+ * supply a scanned code or say the match codes agree. Making, restoring and rotating, everything
  * that touches the 12 words, and publishing what was made are the identity page's alone;
  * `pendingIdentity` only reads.
  *
