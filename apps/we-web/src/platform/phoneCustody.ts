@@ -160,6 +160,8 @@ export function phoneCustodyHost(plugin: DeviceKeyPlugin, nav: PageNav = browser
         // a rotation that cleared the copy are not told here (the desktop's `endedHolders` tells both).
         endedHolders: devices.filter((d) => d.revokedSeq !== null && d.mayKeepMaster).map((d) => d.keyId),
         masterWaiting: waiting,
+        // The phone's plugin keeps no owed mark apart from the waiting key.
+        recordOwed: false,
       };
     },
   };

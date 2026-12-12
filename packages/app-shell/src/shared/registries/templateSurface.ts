@@ -1723,6 +1723,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     canRestore: state('devices'),
     canRemoveMaster: state('devices'),
     masterWaiting: state('devices'),
+    recordOwed: state('devices'),
     encMismatch: state('devices'),
     masterUnsent: state('devices'),
     masterLeft: state('devices'),

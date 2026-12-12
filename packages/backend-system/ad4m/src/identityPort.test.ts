@@ -277,6 +277,7 @@ describe('the AD4M identity port with a custody service', () => {
       endedHolders: [],
       requests: [],
       masterWaiting: false,
+      recordOwed: false,
       // The desktop's custody service runs beside the executor, so it names no device of its own.
       thisDevice: null,
       anotherCopy: false,
@@ -365,6 +366,7 @@ describe('the AD4M identity port with a custody service', () => {
         ],
         endedHolders: ['d4'],
         masterWaiting: true,
+        recordOwed: true,
       }),
     );
     const view = await port.custody!();
@@ -378,6 +380,7 @@ describe('the AD4M identity port with a custody service', () => {
       { id: 'r2', kind: 'confirm-revoke', by: 'd2', keyIds: ['d3'], expires: 99 },
     ]);
     expect(view.masterWaiting).toBe(true);
+    expect(view.recordOwed).toBe(true);
     expect(view.endedHolders).toEqual(['d4']);
   });
 

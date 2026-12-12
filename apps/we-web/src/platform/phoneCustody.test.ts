@@ -189,6 +189,7 @@ describe('the phone custody host', () => {
       ],
       endedHolders: ['d4'],
       masterWaiting: false,
+      recordOwed: false,
       // The phone's own key is this device, not the key of the executor it reaches.
       thisDevice: { keyId: 'd2', kind: 'phone-app' },
       // The phone opens what is sealed to it with its own key: it has no custody enc key to lose.
