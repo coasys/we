@@ -13,7 +13,8 @@
  * Environment:
  * - `WE_BROWSER_ONLY=<text>` — run only the cases whose file name contains it.
  * - `WE_BROWSER_PART=<n>/<parts>` — run only part n of the case files (every parts-th, from the nth).
- * - `WE_BROWSER_SHOTS=<dir>` — let a case photograph the page (`screenshot(label)`); off otherwise.
+ * - `WE_BROWSER_SHOTS=<dir>` — let a case photograph the page (`screenshot(label)`) or one element of it
+ *   (`screenshot(label, selector)`); off otherwise.
  * - `WE_BROWSER_CPU=1` — profile each case and print where the time went.
  * - `WE_BROWSER_CHAIN`, `WE_BROWSER_MEASURE`, `WE_BROWSER_DUMP` — layout diagnostics; see below.
  * - `WE_CHROME`, `WE_BROWSER_PORT` — which browser (else the one `chromePath()` in `@we/e2e`
@@ -278,9 +279,17 @@ async function main() {
           A picture of the page, for a case whose subject is how something looks — written only when
           `WE_BROWSER_SHOTS` names a directory, so an ordinary run stays a check rather than a camera.
         */
-        screenshot: async (label) => {
+        // With a selector, the picture is of that element alone.
+        screenshot: async (label, selector) => {
           const dir = process.env.WE_BROWSER_SHOTS;
           if (!dir) return;
+          if (selector) {
+            await page
+              .locator(selector)
+              .first()
+              .screenshot({ path: join(dir, `${label}-${width}.png`) });
+            return;
+          }
           // The app's base rules hold the document to the viewport, so a full-page shot stops at the
           // fold. Grow the viewport to the mount for the shot, then put it back.
           const before = page.viewportSize();

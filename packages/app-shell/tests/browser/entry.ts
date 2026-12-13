@@ -52,6 +52,7 @@ import { chromeCovered, COVER_ATTR, installWindowCover } from '@solid/windowCove
 import { Router, useNavigate } from '@solidjs/router';
 import { createInMemoryBackend } from '@we/backend-inmemory';
 import { BlockHostProvider } from '@we/block-solid';
+import { ClockRegistry } from '@we/clock';
 import type { ToastLook } from '@we/components/solid';
 import { ToastContainer, toastService } from '@we/components/solid';
 import {
@@ -90,6 +91,7 @@ import { RenderSchema } from '@we/schema-solid';
 import { VisualEditorProvider } from '@we/schema-solid';
 import { leavePrompt } from '@we/template-shell';
 import { THEME_PRESETS } from '@we/themes/presets';
+import { VisChart } from '@we/vis-solid';
 import { createComponent, createEffect, createSignal, type JSX, onCleanup } from 'solid-js';
 import { createStore } from 'solid-js/store';
 import { insert, render } from 'solid-js/web';
@@ -105,6 +107,14 @@ import { type Scenario, scenarios } from './scenarios';
 // The graph module's view, as the module contributes it when the host registers modules: a page that
 // draws a graph, like Coasys's spec map, needs it to be measured at all.
 registerModuleComponents({ GraphView: GraphViewOnDemand });
+/*
+  The chart, with clocks of its own: the host's version reads the app's clocks, which only the composed
+  stores lend, and a page here composes none. A spec naming a clock still binds to one.
+*/
+const harnessClocks = new ClockRegistry();
+registerModuleComponents({
+  VisChart: (props: Record<string, unknown>) => VisChart({ ...props, clocks: harnessClocks } as never),
+});
 
 installLayoutCounter();
 // As the app does, so a scenario rendered against a gated bag is judged by the same tracker.

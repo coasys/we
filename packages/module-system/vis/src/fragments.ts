@@ -322,7 +322,7 @@ export function roadmap(opts: RoadmapOptions): SchemaNode {
   const to = opts.to ?? 'to';
   const state = opts.state ?? 'state';
   const states = opts.states ?? ['done', 'doing', 'next'];
-  const colours = opts.colours ?? ['success', 'accent', 'neutral'];
+  const colours = opts.colours ?? ['success', 'accent', 'text-muted'];
   const spec: VisSpec = {
     height: opts.height ?? 240,
     time: opts.clock ? { clock: opts.clock } : {},

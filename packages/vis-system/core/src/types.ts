@@ -47,7 +47,7 @@ export interface MarkDef {
   size?: number;
   /** Points: `circle` (default) or `square`. */
   shape?: 'circle' | 'square';
-  /** Bars and rects: the thickness across the band, in pixels, when there is no band to fill. */
+  /** Bars and rects: the thickness across the axis in pixels — on a continuous axis, or narrower than a band (centred in it). */
   thickness?: number;
   /** Lines and areas: `linear` (default) or `step`. */
   interpolate?: 'linear' | 'step';

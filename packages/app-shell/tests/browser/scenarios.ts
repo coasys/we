@@ -9,6 +9,7 @@ import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
 import { feedView } from '@we/module-feed';
 import { transcriptLines } from '@we/module-transcribe';
+import { ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
 import {
   cardFace,
   cardShell,
@@ -1059,6 +1060,92 @@ const arkhiveDeck = (view: 'spread' | 'stack', id: string): SchemaNode => ({
       children: [
         { type: 'Column', props: { class: 'arkhive-card' }, children: [arkhiveCard('zome', 3), arkhiveCaption] },
       ],
+    },
+  ],
+});
+
+/**
+ * The chart engine's check cases and parts, side by side: a seasons wheel with a node in its centre,
+ * a year dial (spans of the circle, a hand at now, another chart nested in the middle), activity,
+ * an events timeline on a clock and a roadmap. `WE_BROWSER_SHOTS` photographs them.
+ */
+const visBox = (id: string, height: string, child: SchemaNode, width = '100%'): SchemaNode => ({
+  type: 'Column',
+  props: { id, width, height, bg: 'surface', p: '300', radius: 'md' },
+  children: [child],
+});
+const visCharts = (): Scenario => {
+  const dial = ringChart({
+    rings: [
+      {
+        name: 'terms',
+        data: [
+          { term: 'Winter', from: '2026-01-05', to: '2026-03-27' },
+          { term: 'Spring', from: '2026-04-13', to: '2026-07-10' },
+          { term: 'Autumn', from: '2026-09-01', to: '2026-12-18' },
+        ],
+        field: 'from',
+        to: 'to',
+        domain: ['2026-01-01', '2027-01-01'],
+        inner: '74%',
+        outer: '100%',
+        color: { field: 'term', range: ['blue', 'green', 'orange'] },
+        label: 'term',
+      },
+    ],
+    centre: activityRing,
+  });
+  const dialSpec = (dial.props as { spec: { layer?: unknown[] } }).spec;
+  dialSpec.layer = [
+    ...(dialSpec.layer ?? []),
+    {
+      name: 'hand',
+      data: [{}],
+      transform: [{ calculate: 'now', as: 'at' }],
+      mark: {
+        type: 'rule',
+        color: 'danger',
+        strokeWidth: 2,
+        innerRadius: '70%',
+        outerRadius: '104%',
+        decorative: true,
+      },
+      encoding: { theta: { field: 'at', type: 'temporal', scale: { domain: ['2026-01-01', '2027-01-01'] } } },
+    },
+  ];
+  return {
+    node: {
+      type: 'Column',
+      props: { gap: '400', p: '400', bg: 'page', maxWidth: '900px' },
+      children: [
+        {
+          type: 'Row',
+          props: { gap: '400' },
+          children: [visBox('vis-wheel', '380px', seasonsWheel, '380px'), visBox('vis-dial', '380px', dial, '380px')],
+        },
+        visBox('vis-activity', '260px', sampleActivity),
+        visBox('vis-timeline', '220px', sampleTimeline),
+        visBox('vis-roadmap', '280px', sampleRoadmap),
+      ],
+    },
+    tables: {},
+  };
+};
+/** The dial's centre: a pie of where the week went, itself a chart. */
+const activityRing: SchemaNode = ringChart({
+  rings: [
+    {
+      name: 'week',
+      data: [
+        { what: 'Making', hours: 18 },
+        { what: 'Meeting', hours: 9 },
+        { what: 'Reading', hours: 6 },
+      ],
+      field: 'what',
+      value: 'hours',
+      inner: '45%',
+      outer: '100%',
+      color: { field: 'what', range: ['accent', 'purple', 'teal'] },
     },
   ],
 });
@@ -4248,6 +4335,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:square-loading': squareLoading,
   'ds:animated-icons': animatedIcons,
   'arkhive:cards': arkhiveCards,
+  'vis:charts': visCharts,
   'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
   'ds:pinned-page': pinnedPage(120),

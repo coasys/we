@@ -366,7 +366,7 @@ function buildPosScale(
     if (lo === hi) {
       if (isTime) [lo, hi] = [lo - 864e5, hi + 864e5];
       else [lo, hi] = lo === 0 ? [0, 1] : [Math.min(0, lo), Math.max(0, hi)];
-    }
+    } else if (isTime) [lo, hi] = padTime(lo, hi);
     domain = !isTime && (scaleDef?.nice ?? true) ? niceDomain(lo, hi, tickCount) : [lo, hi];
   }
   const linear = linearScale(domain, r, scaleDef?.clamp ?? false, isTime ? 'time' : 'linear');
@@ -398,6 +398,15 @@ function buildPosScale(
     ticks,
     scene: { channel, type: kind, domain, range: r },
   };
+}
+
+/**
+ * A time range from data, widened by a twentieth each side, so the first and last datum (a dot, a
+ * bar centred on its day) are drawn whole rather than cut in half by the plot's edge.
+ */
+function padTime(lo: number, hi: number): [number, number] {
+  const pad = (hi - lo) / 20;
+  return [lo - pad, hi + pad];
 }
 
 // ─── Colour, opacity, size ────────────────────────────────────────────────────
@@ -738,8 +747,12 @@ function layoutCartesian(
     if (!def?.field || !s) return whole;
     if (s.kind === 'band' || s.kind === 'point') {
       const a = s.at(channelValue(def, datum, i));
-      if (s.bandwidth > 0) return [a, a + s.bandwidth];
-      const th = leaf.mark.thickness ?? 8;
+      // A thickness narrower than the band is centred in it: a slim span in a tall lane.
+      const th = leaf.mark.thickness ?? (s.bandwidth > 0 ? s.bandwidth : 8);
+      if (s.bandwidth > 0) {
+        const t = Math.min(th, s.bandwidth);
+        return [a + (s.bandwidth - t) / 2, a + (s.bandwidth + t) / 2];
+      }
       return [a - th / 2, a + th / 2];
     }
     const stack = stacks.get(leaf);
@@ -1236,5 +1249,5 @@ export function timeExtent(spec: VisSpec, data?: readonly Datum[], now?: number)
       });
     }
   }
-  return Number.isFinite(lo) ? [lo, hi] : null;
+  return Number.isFinite(lo) ? padTime(lo, hi) : null;
 }

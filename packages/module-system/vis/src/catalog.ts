@@ -25,7 +25,7 @@ const marks: PluginEntry[] = [
       {
         name: 'thickness',
         type: 'number',
-        description: 'Across the axis when there is no band to fill (a time axis), px.',
+        description: 'Across the axis, px: on a time axis, or narrower than a lane band (centred in it).',
       },
       { name: 'color', type: 'string', description: COLOUR },
     ],
