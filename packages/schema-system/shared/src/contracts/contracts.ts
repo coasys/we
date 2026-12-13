@@ -1,3 +1,4 @@
+import { READ_STATUS_SHAPE } from './readStatus';
 import type { HostContract } from './types';
 
 /** A space's task states, as `vocabulary` lists them. */
@@ -580,7 +581,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'identity',
     namespace: 'identity',
-    version: '0.4.0',
+    version: '0.5.0',
     title: 'Identity',
     description:
       'Who people are, as their profiles say: the person viewing, the people of the space on screen, and anybody a template has a DID for — and whom the person viewing has muted and what they have read. A person may write from several devices, each signing with a DID of its own; the host answers every one of those DIDs as the person. Profiles only — never keys, devices or accounts.',
@@ -588,19 +589,12 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       {
         path: 'identity.ownProfile',
         kind: 'state',
+        loads: true,
         group: 'identity',
         shape:
           '{ did: string, name: string, firstName?: string, lastName?: string, handle?: string, bio?: string, avatar?: string, coverImage?: string, location?: object } | undefined',
         description:
           'The viewing person’s own profile. `name` is assembled for display and never empty; ask firstName, lastName or handle whether they have set one.',
-        events: ['profiles'],
-      },
-      {
-        path: 'identity.ownProfileLoaded',
-        kind: 'state',
-        group: 'identity',
-        shape: 'boolean',
-        description: 'The own profile has answered, so an empty one is empty rather than not yet arrived.',
         events: ['profiles'],
       },
       {
@@ -698,7 +692,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
     events: [
       {
         name: 'profiles',
-        changes: ['identity.ownProfile', 'identity.ownProfileLoaded', 'identity.profiles'],
+        changes: ['identity.ownProfile', 'identity.profiles'],
         description: 'A profile arrived or changed.',
       },
       {
@@ -1051,7 +1045,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'vocabulary',
     namespace: 'vocabulary',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Vocabulary',
     description:
       'The words the space on screen has for its work: the states a task moves through and the kinds of part people have in a record, each in the community’s order and read the same way on every host, with the ones still offered. The `TaskState` and `InvolvementType` records stay the truth: they are changed through operations (`ops.core.*`), and a template may still `$query` them. A host providing this contract MUST order and normalise the rows by the rules its vectors record (`vectors/vocabularyOrder.json` in the reference host): task states by the community’s order (`Space.taskStates`), then by what each counts as (open, active, blocked, done, cancelled), then by slug, then by id; kinds by what each means (responsible, reviewing, committed, interested, declined), then by slug, then by id, leaving out a kind with no slug — slugs and ids compared by code point.',
@@ -1061,10 +1055,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'vocabulary.taskStates',
         definedBy: 'workflows/definition.md#states',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape: TASK_STATE_ROWS,
         description:
-          'Every state the space’s tasks can be in, withdrawn ones included, in the order above; empty until `vocabularyLoaded`. `slug` is what `TaskBlock.status` holds, and a rename keeps it. A field a record does not hold reads as its default: a name as the slug, an unknown semantic as `open`, approvals as 1, an approver kind as anybody’s (empty). `evidence` is what must be there before a task enters the state, each requirement as stored: an entity, conditions on it, the relation the task holds it through (empty for anywhere) and how many; `requirementLabel` words one.',
+          'Every state the space’s tasks can be in, withdrawn ones included, in the order above; empty while its status reads `loading` (`taskStatesStatus`). `slug` is what `TaskBlock.status` holds, and a rename keeps it. A field a record does not hold reads as its default: a name as the slug, an unknown semantic as `open`, approvals as 1, an approver kind as anybody’s (empty). `evidence` is what must be there before a task enters the state, each requirement as stored: an entity, conditions on it, the relation the task holds it through (empty for anywhere) and how many; `requirementLabel` words one.',
         events: ['taskStates'],
         freshness: { own: 'held', peers: 'live' },
       },
@@ -1072,6 +1067,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'vocabulary.offeredTaskStates',
         definedBy: 'workflows/definition.md#states',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape: TASK_STATE_ROWS,
         description:
@@ -1083,10 +1079,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'vocabulary.involvementKinds',
         definedBy: 'host-functions/catalogs.md#involvements',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape: INVOLVEMENT_KIND_ROWS,
         description:
-          'Every kind of part a person can have in a record here — assigned, reviewing, going — withdrawn ones included, in the order above; empty until `vocabularyLoaded`. `slug` is what `Involvement.kind` holds. A `reflexive` kind is one a person takes for themselves (an answer, such as going), rather than one somebody gives them. `appliesTo` lists the kinds of record it is offered on, empty for every kind; an unknown semantic reads as `responsible`.',
+          'Every kind of part a person can have in a record here — assigned, reviewing, going — withdrawn ones included, in the order above; empty while its status reads `loading` (`involvementKindsStatus`). `slug` is what `Involvement.kind` holds. A `reflexive` kind is one a person takes for themselves (an answer, such as going), rather than one somebody gives them. `appliesTo` lists the kinds of record it is offered on, empty for every kind; an unknown semantic reads as `responsible`.',
         events: ['involvementKinds'],
         freshness: { own: 'held', peers: 'live' },
       },
@@ -1094,6 +1091,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'vocabulary.offeredInvolvementKinds',
         definedBy: 'host-functions/catalogs.md#involvements',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape: INVOLVEMENT_KIND_ROWS,
         description: 'The kinds a person should be offered: `involvementKinds` without the withdrawn ones.',
@@ -1104,6 +1102,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'vocabulary.taskFlow',
         definedBy: 'workflows/definition.md',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape: 'string | undefined',
         description:
@@ -1111,32 +1110,17 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         events: ['taskStates'],
         freshness: { own: 'landed', peers: 'live' },
       },
-      {
-        path: 'vocabulary.vocabularyLoaded',
-        definedBy: 'host-contracts/README.md#answered-yet',
-        kind: 'state',
-        group: 'content',
-        shape: 'boolean',
-        description:
-          'The space’s task states, its kinds and its order of states have all answered, so an empty list is empty rather than not yet arrived; true outside a space. Gate a board on it, and it never draws its columns in one order and then moves them.',
-        events: ['taskStates', 'involvementKinds'],
-      },
     ],
     events: [
       {
         name: 'taskStates',
-        changes: [
-          'vocabulary.taskStates',
-          'vocabulary.offeredTaskStates',
-          'vocabulary.taskFlow',
-          'vocabulary.vocabularyLoaded',
-        ],
+        changes: ['vocabulary.taskStates', 'vocabulary.offeredTaskStates', 'vocabulary.taskFlow'],
         description:
           'A task state was made, changed, withdrawn or brought back, or the community reordered them; or a different space is on screen.',
       },
       {
         name: 'involvementKinds',
-        changes: ['vocabulary.involvementKinds', 'vocabulary.offeredInvolvementKinds', 'vocabulary.vocabularyLoaded'],
+        changes: ['vocabulary.involvementKinds', 'vocabulary.offeredInvolvementKinds'],
         description:
           'A kind of involvement was made, changed, withdrawn or brought back; or a different space is on screen.',
       },
@@ -1145,7 +1129,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'entities',
     namespace: 'entities',
-    version: '0.4.0',
+    version: '0.5.0',
     title: 'Entities',
     description:
       'The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.',
@@ -1155,6 +1139,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'entities.displays',
         definedBy: 'template/record-display.md#a-display',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape:
           "Record<string, { entity: string, label: string, icon: string, title: string, summary: string, media: string, mediaRelation: string, fields: { name: string, label: string, kind: string, role: 'title' | 'summary' | 'media' | 'detail', options: string[], vocabulary: string, target: string, many: boolean }[] }>",
@@ -1167,6 +1152,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'entities.kinds',
         definedBy: 'template/record-display.md#a-display',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape: '{ label: string, value: string, icon: string, hue: string, group: string }[]',
         description:
@@ -1178,6 +1164,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'entities.creatable',
         definedBy: 'records/record-types.md#a-record-type',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape:
           "{ label: string, value: string, icon: string, hue: string, group: string, description: string, via: 'form' | 'composer' }[]",
@@ -1190,6 +1177,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'entities.declared',
         definedBy: 'records/record-types.md#a-record-type',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape:
           "{ name: string, source: 'core' | 'module' | 'space' | 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string, label: string, icon: string, authorable: boolean, blockable: boolean, composed: boolean, authoring: string[] | null, fields: Record<string, { type: string, required?: boolean, default?: string | number | boolean | null, options?: (string | number)[], format?: 'file', control?: string }>, relations: Record<string, { target: string, many: boolean }>, shapeId?: string, targetClass?: string }[]",
@@ -1202,6 +1190,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'entities.spaceModels',
         definedBy: 'records/record-types.md#the-document',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape: '{ id: string, name: string, icon: string, description: string, version: number, problems: string[] }[]',
         description:
@@ -1213,6 +1202,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'entities.hintable',
         definedBy: 'records/record-types.md#annotations',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape: 'string[]',
         description:
@@ -1224,22 +1214,13 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'entities.interpretable',
         definedBy: 'records/record-types.md#annotations',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape: 'string[]',
         description:
           'The kinds a pass reading a conversation may write here: the built-ins that say they can be, the community’s models that say so, then the classes the space already held, those saying how to be read first. A held class named like one of the others is left out, since the name means the other.',
         events: ['entities'],
         freshness: { own: 'landed', peers: 'on-visit' },
-      },
-      {
-        path: 'entities.entitiesLoaded',
-        definedBy: 'host-contracts/README.md#answered-yet',
-        kind: 'state',
-        group: 'content',
-        shape: 'boolean',
-        description:
-          'The space’s own models and the classes it holds have answered, so a kind missing from these lists is missing rather than not yet arrived.',
-        events: ['entities'],
       },
     ],
     events: [
@@ -1253,7 +1234,6 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           'entities.spaceModels',
           'entities.hintable',
           'entities.interpretable',
-          'entities.entitiesLoaded',
         ],
         description:
           'A model was defined, changed or removed, the space’s key changed how a kind is drawn, or the space’s vocabulary changed (a field drawing from it offers its words); or a different space is on screen.',
@@ -1263,7 +1243,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'workflows',
     namespace: 'workflows',
-    version: '0.2.0',
+    version: '0.3.0',
     title: 'Workflows',
     description:
       'The space’s workflows — rules over a record’s state, each a set of steps, the moves allowed between them and what entering a step takes (people agreeing, or something being there) — and the records going through them. Every workflow the space runs is read here, the one the host keeps from the space’s task states (`vocabulary.taskFlow`) included; which one a template shows is the template’s own state, read as `workflows.details[name]`, and laid out as lanes by the `workflowLanes` function. Whoever administers the space writes and removes a workflow (`save`, `remove`); putting one away is the operation `ops.core.setWorkflowArchived`. Asking for a move and agreeing with one are the same call (`move`): there is no separate approval.',
@@ -1294,6 +1274,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'workflows.list',
         definedBy: 'workflows/definition.md',
         kind: 'state',
+        loads: true,
         group: 'content',
         shape:
           '{ name: string, label: string, editable: boolean, records: number, running: number, archived: boolean, entities: string[], steps: { name: string, label: string, final: boolean }[], moves: { from: string, to: string }[] }[]',
@@ -1301,16 +1282,6 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           'Every workflow in the space, put-away ones included (`archived`), by label. `entities` are the kinds of record one may be started on, empty for any; `records` how many are going through it, `running` how many of those are not at a final step (one nothing leaves). `steps` and `moves` are empty until its definition has been read. `editable` says the host’s own editor can write it; the task workflow never is, since the task states write it.',
         events: ['workflows', 'runs'],
         freshness: { own: 'landed', peers: 'live' },
-      },
-      {
-        path: 'workflows.listLoaded',
-        definedBy: 'host-contracts/README.md#answered-yet',
-        kind: 'state',
-        group: 'content',
-        shape: 'boolean',
-        description:
-          'The backend has answered with the space’s workflows, so an empty `list` is empty rather than not yet arrived. Draw the list as loading until it is.',
-        events: ['workflows'],
       },
       {
         path: 'workflows.runs',
@@ -1338,10 +1309,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'workflows.details',
         definedBy: 'workflows/definition.md',
         kind: 'state',
+        loads: true,
         group: 'content',
-        shape: `Record<string, { name: string, label: string, hint: string, entities: string[], editable: boolean, archived: boolean, rule: 'next' | 'next-and-back' | 'any', definition: { name: string, entities: string[], hint?: string, states: { name: string, requires?: Record<string, unknown>[], hint?: string }[], transitions: { from: string, to: string, name?: string }[] }, steps: ${STEP}[], transitions: { from: string, to: string, fromLabel: string, toLabel: string }[], records: { id: string, record: string, title: string, kind: string, startedAt: string, state: string | null, stateLabel: string, stalled: boolean, waiting: ${ASK}[], walk: { name: string, label: string, at: 'done' | 'current' | 'ahead' }[], next: { name: string, label: string }[] }[], recordsLoaded: boolean }>`,
+        shape: `Record<string, { name: string, label: string, hint: string, entities: string[], editable: boolean, archived: boolean, rule: 'next' | 'next-and-back' | 'any', definition: { name: string, entities: string[], hint?: string, states: { name: string, requires?: Record<string, unknown>[], hint?: string }[], transitions: { from: string, to: string, name?: string }[] }, steps: ${STEP}[], transitions: { from: string, to: string, fromLabel: string, toLabel: string }[], records: { id: string, record: string, title: string, kind: string, startedAt: string, state: string | null, stateLabel: string, stalled: boolean, waiting: ${ASK}[], walk: { name: string, label: string, at: 'done' | 'current' | 'ahead' }[], next: { name: string, label: string }[] }[], recordsStatus: ${READ_STATUS_SHAPE} }>`,
         description:
-          'By name, every workflow not put away, once its definition is read: the definition as stored (what an editor opens it from, `workflowDraftOpen`), each step with what entering it takes in words, every move it allows (`transitions`), the sequence rule its moves follow (`next`: only forward, one step at a time; `next-and-back`: and one back; `any`: anywhere), and each record going through it, newest first, as a walk — the steps taken, the one it is at, the ones ahead — with what it is called, the moves waiting on it and where it may go next. How it is drawn as lanes is not state: `workflowLanes` lays a definition out. `recordsLoaded` says the records have answered.',
+          'By name, every workflow not put away, once its definition is read: the definition as stored (what an editor opens it from, `workflowDraftOpen`), each step with what entering it takes in words, every move it allows (`transitions`), the sequence rule its moves follow (`next`: only forward, one step at a time; `next-and-back`: and one back; `any`: anywhere), and each record going through it, newest first, as a walk — the steps taken, the one it is at, the ones ahead — with what it is called, the moves waiting on it and where it may go next. How it is drawn as lanes is not state: `workflowLanes` lays a definition out. `recordsStatus` is the records’ read status.',
         events: ['workflows', 'runs'],
         freshness: { own: 'landed', peers: 'live' },
       },
@@ -1451,13 +1423,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
     events: [
       {
         name: 'workflows',
-        changes: [
-          'workflows.workflowsAvailable',
-          'workflows.capabilities',
-          'workflows.list',
-          'workflows.listLoaded',
-          'workflows.details',
-        ],
+        changes: ['workflows.workflowsAvailable', 'workflows.capabilities', 'workflows.list', 'workflows.details'],
         description:
           'A workflow was made, changed, put away, brought back or removed, or its definition was read; or a different space is on screen.',
       },

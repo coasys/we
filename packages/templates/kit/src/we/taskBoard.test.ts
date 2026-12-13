@@ -31,11 +31,13 @@ describe('the task board', () => {
     expect(queries.columns.limit).toBeUndefined();
     // And the pool waits for the board: its anchor is read off the board record, and an unresolved
     // anchor would be pruned into "the whole space" for a frame.
-    expect(queries.pool.when).toEqual({ $: 'local.boardLoaded' });
+    expect(queries.pool.when).toEqual({ $: 'answered(local.boardStatus)' });
   });
 
   it('holds a loading state until every subscription has answered, then fades the board in', () => {
-    expect(json).toContain('"condition":{"$":"local.boardLoaded && local.columnsLoaded && local.poolLoaded"}');
+    expect(json).toContain(
+      '"condition":{"$":"answered(local.boardStatus) && answered(local.columnsStatus) && answered(local.poolStatus)"}',
+    );
     expect(json).toContain('"enterTransition":{"type":"fade"');
     expect(json).toContain('"type":"we-animated-icon"');
   });

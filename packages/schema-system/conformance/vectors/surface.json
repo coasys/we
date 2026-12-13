@@ -917,8 +917,7 @@
       "kind": "state"
     },
     "profileStore.ownProfileLoaded": {
-      "group": "identity",
-      "kind": "state"
+      "wiring": true
     },
     "profileStore.fetchProfile": {
       "wiring": true
@@ -992,8 +991,7 @@
       "kind": "state"
     },
     "spaceStore.vocabularyLoaded": {
-      "group": "content",
-      "kind": "state"
+      "wiring": true
     },
     "spaceStore.firstScreenOpen": {
       "group": "content",
@@ -1355,8 +1353,7 @@
       "kind": "state"
     },
     "shapeStore.shapesLoaded": {
-      "group": "space-settings",
-      "kind": "state"
+      "wiring": true
     },
     "shapeStore.shapeDraft": {
       "group": "space-settings",
@@ -1605,8 +1602,7 @@
       "kind": "state"
     },
     "recordStore.entitiesLoaded": {
-      "group": "content",
-      "kind": "state"
+      "wiring": true
     },
     "recordStore.provideVocabularies": {
       "wiring": true
@@ -2844,8 +2840,7 @@
       "kind": "state"
     },
     "identityStore.statusLoaded": {
-      "group": "keys",
-      "kind": "state"
+      "wiring": true
     },
     "identityStore.did": {
       "group": "keys",
@@ -2865,8 +2860,7 @@
       "kind": "state"
     },
     "identityStore.keyLogLoaded": {
-      "group": "keys",
-      "kind": "state"
+      "wiring": true
     },
     "identityStore.forked": {
       "group": "keys",
@@ -3040,8 +3034,7 @@
       "kind": "state"
     },
     "deviceStore.devicesLoaded": {
-      "group": "devices",
-      "kind": "state"
+      "wiring": true
     },
     "deviceStore.serving": {
       "group": "devices",
@@ -3251,8 +3244,7 @@
       "kind": "state"
     },
     "workflowStore.listLoaded": {
-      "group": "content",
-      "kind": "state"
+      "wiring": true
     },
     "workflowStore.runs": {
       "group": "content",
@@ -3623,14 +3615,7 @@
       "presenceStore": ["available", "peers", "online", "onlineHere", "setAvailability", "setActivity", "clearActivity"]
     },
     "identity": {
-      "profileStore": [
-        "ownProfile",
-        "ownProfileLoaded",
-        "profiles",
-        "updateOwnProfile",
-        "setOwnProfileImage",
-        "updateOwnLocation"
-      ],
+      "profileStore": ["ownProfile", "profiles", "updateOwnProfile", "setOwnProfileImage", "updateOwnLocation"],
       "sessionStore": ["ownDids"],
       "spaceStore": ["memberDids", "mutedDids", "readMarkers", "markRead"]
     },
@@ -3670,33 +3655,16 @@
       ]
     },
     "vocabulary": {
-      "spaceStore": [
-        "taskStates",
-        "offeredTaskStates",
-        "involvementKinds",
-        "offeredInvolvementKinds",
-        "taskFlow",
-        "vocabularyLoaded"
-      ]
+      "spaceStore": ["taskStates", "offeredTaskStates", "involvementKinds", "offeredInvolvementKinds", "taskFlow"]
     },
     "entities": {
-      "recordStore": [
-        "displays",
-        "kinds",
-        "creatable",
-        "declared",
-        "spaceModels",
-        "hintable",
-        "interpretable",
-        "entitiesLoaded"
-      ]
+      "recordStore": ["displays", "kinds", "creatable", "declared", "spaceModels", "hintable", "interpretable"]
     },
     "workflows": {
       "workflowStore": [
         "workflowsAvailable",
         "capabilities",
         "list",
-        "listLoaded",
         "runs",
         "byRecord",
         "details",

@@ -134,7 +134,7 @@
         "icon": "leaf",
         "role": "view",
         "segment": "species",
-        "requires": { "contracts": { "entities": "^0.4" } }
+        "requires": { "contracts": { "entities": "^0.5" } }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -223,7 +223,7 @@
               "type": "$if",
               "props": {
                 "condition": {
-                  "$": "local.speciesLoaded && !count(local.species.filter(s, local.group == '' || s.group == local.group))"
+                  "$": "answered(local.speciesStatus) && !count(local.species.filter(s, local.group == '' || s.group == local.group))"
                 },
                 "then": {
                   "type": "$animate",
@@ -348,7 +348,7 @@
         "icon": "binoculars",
         "role": "view",
         "segment": "sightings",
-        "requires": { "contracts": { "entities": "^0.4" } }
+        "requires": { "contracts": { "entities": "^0.5" } }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -388,7 +388,7 @@
             {
               "type": "$if",
               "props": {
-                "condition": { "$": "local.sightingsLoaded && !count(local.sightings)" },
+                "condition": { "$": "answered(local.sightingsStatus) && !count(local.sightings)" },
                 "then": {
                   "type": "$animate",
                   "props": { "enterTransition": { "type": "fade", "duration": 200, "delay": 400 } },
@@ -533,7 +533,7 @@
         "icon": "map-trifold",
         "role": "view",
         "segment": "map",
-        "requires": { "contracts": { "entities": "^0.4" } },
+        "requires": { "contracts": { "entities": "^0.5" } },
         "keepAlive": true
       },
       "type": "Column",
@@ -552,7 +552,7 @@
               "props": { "color": "text-muted", "flex": "1", "minWidth": "0" },
               "children": [
                 {
-                  "$": "!local.sightingsLoaded ? '' : count(local.sightings) ? `${count(local.sightings)} ${plural(count(local.sightings), 'sighting', 'sightings')}` : 'No sightings yet — log the first one to see it here.'"
+                  "$": "!answered(local.sightingsStatus) ? '' : count(local.sightings) ? `${count(local.sightings)} ${plural(count(local.sightings), 'sighting', 'sightings')}` : 'No sightings yet — log the first one to see it here.'"
                 }
               ]
             },

@@ -1037,7 +1037,7 @@ const CURRENT = 'first(local.current)';
  * including ones equal to what the record holds, so they are compared once the record has answered;
  * until then every proposed value is listed, which is at worst one frame of "Fri → Fri".
  */
-const CHANGES = `(local.currentLoaded ? proposal.fields.filter(f, ('' + ${CURRENT}[f.name]) != f.value) : proposal.fields)`;
+const CHANGES = `(answered(local.currentStatus) ? proposal.fields.filter(f, ('' + ${CURRENT}[f.name]) != f.value) : proposal.fields)`;
 
 /** A value as a reader knows it: a state by its community's name rather than its slug. */
 const readableValue = (field: string, value: string) =>
@@ -3121,7 +3121,7 @@ export const transcriptLines: SchemaNode = {
       */
       subscribe: {
         $:
-          `${CALL_ON_SCREEN_LIVE} || (local.subjectKindLoaded && ` +
+          `${CALL_ON_SCREEN_LIVE} || (answered(local.subjectKindStatus) && ` +
           `(first(local.subjectKind).kind != 'call' || first(local.subjectKind).id in ${LIVE_CALL_RECORDS}))`,
       },
     },
@@ -3272,7 +3272,7 @@ export const transcriptLines: SchemaNode = {
                 then: {
                   type: '$if',
                   props: {
-                    condition: { $: 'local.utterancesLoaded' },
+                    condition: { $: 'answered(local.utterancesStatus)' },
                     then: noUtterances,
                     else: {
                       type: 'Column',
@@ -3879,7 +3879,7 @@ export const transcriptFeed: SchemaNode = timeline({
 
           Two branches holding the same node is what a key would be if the schema had one: `$if`
           unmounts the outgoing branch, so the part is rebuilt, its `$queries` start again, and
-          `local.utterancesLoaded` is false until the new answer lands — which is what draws the
+          `answered(local.utterancesStatus)` is false until the new answer lands — which is what draws the
           spinner above instead of somebody else's rows.
         */
         {

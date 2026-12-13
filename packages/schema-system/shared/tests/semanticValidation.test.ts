@@ -2,7 +2,6 @@ import { describe, expect, it } from 'vitest';
 
 import type { ContextData } from '../src/contextTypes';
 import type { ValidationContext } from '../src/semanticValidation';
-import { TEMPLATE_SCHEMA_VERSION } from '../src/templateFormat';
 import {
   asBuiltIn,
   buildValidationContext,
@@ -10,6 +9,7 @@ import {
   validateSchema,
   validateSemantic,
 } from '../src/semanticValidation';
+import { TEMPLATE_SCHEMA_VERSION } from '../src/templateFormat';
 
 // ── Test helpers ───────────────────────────────────────────────────
 
@@ -429,6 +429,34 @@ describe('unknown store member', () => {
     const result = validateSemantic({ type: 'we-button', props: { text: { $: 'sessionStore.loading' } } }, ctx());
     const memberErrors = result.errors.filter((e) => e.message.includes('Unknown member'));
     expect(memberErrors).toHaveLength(0);
+  });
+});
+
+describe('a read status', () => {
+  const unknown = (result: { errors: { message: string }[] }) =>
+    result.errors.filter((e) => e.message.includes('Unknown member') || e.message.includes('not declared'));
+
+  it("names a state member's status beside it", () => {
+    const result = validateSemantic(
+      { type: 'we-text', props: { text: { $: "sessionStore.loadingStatus.state == 'ready'" } } },
+      ctx(),
+    );
+    expect(unknown(result)).toHaveLength(0);
+  });
+
+  it('names nothing for a member that does not exist', () => {
+    const result = validateSemantic({ type: 'we-text', props: { text: { $: 'sessionStore.nopeStatus' } } }, ctx());
+    expect(result.errors.some((e) => e.message.includes('Unknown member "nopeStatus"'))).toBe(true);
+  });
+
+  it("names a hoisted query's status, and only the query's", () => {
+    const tree = (expr: string) => ({
+      type: 'Column',
+      $queries: { tasks: { entity: 'TaskBlock' } },
+      children: [{ type: 'we-text', props: { text: { $: expr } } }],
+    });
+    expect(unknown(validateSemantic(tree('answered(local.tasksStatus)'), ctx()))).toHaveLength(0);
+    expect(unknown(validateSemantic(tree('local.tasksLoaded'), ctx())).length).toBeGreaterThan(0);
   });
 });
 

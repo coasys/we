@@ -1281,11 +1281,15 @@ describe('the Coasys cartridge', () => {
         spaceRoutes.find((route) => route.path === '/dna'),
         (n) => n.type === '$if' && (n.props as { then?: { type?: string } }).then?.type === 'GraphView',
       )!.props as { condition: unknown };
-      const drawn = (entitiesLoaded: boolean, listLoaded: boolean) =>
+      const status = (answered: boolean) => ({ state: answered ? 'ready' : 'loading' });
+      const drawn = (entitiesAnswered: boolean, listAnswered: boolean) =>
         at(
           ['dna'],
           { dna: 'all' },
-          { entities: { entitiesLoaded }, workflows: { listLoaded } },
+          {
+            entities: { declaredStatus: status(entitiesAnswered) },
+            workflows: { listStatus: status(listAnswered) },
+          },
         )(gate.condition as never);
       expect(drawn(false, true)).toBe(false);
       expect(drawn(true, false)).toBe(false);

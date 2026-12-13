@@ -196,7 +196,7 @@ const boardList: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: `${ANCHOR_ID.$} && local.boardsLoaded && !count(local.boards)` },
+        condition: { $: `${ANCHOR_ID.$} && answered(local.boardsStatus) && !count(local.boards)` },
         then: emptyState({
           icon: 'kanban',
           label: 'boards',
@@ -261,10 +261,10 @@ export const boardsView: TemplateSchema = {
     requires: {
       contracts: {
         navigation: '^0.5',
-        identity: '^0.4',
+        identity: '^0.5',
         'space-settings': '^0.5',
-        vocabulary: '^0.1',
-        workflows: '^0.2',
+        vocabulary: '^0.2',
+        workflows: '^0.3',
       },
       functions: { boards: '^0.1' },
       modules: { transcribe: '*' },

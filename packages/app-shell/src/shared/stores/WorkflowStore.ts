@@ -41,6 +41,7 @@ import { nameFromProperties, namePropertyOf, validateWorkflowDefinition } from '
 import { getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
+import { LOADING, type ReadStatus, READY } from '@we/schema-shared';
 
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
@@ -108,10 +109,11 @@ export interface WorkflowDetailView extends Omit<WorkflowEditorView, 'fits' | 'l
   /** Newest first. */
   records: RecordView[];
   /**
-   * The records have been read. Until they have, an empty `records` is not yet an answer — so Delete,
-   * which is offered only for a workflow nothing is going through, waits for it rather than flashing.
+   * The records' read status. Until they have answered, an empty `records` is not yet an answer — so
+   * Delete, which is offered only for a workflow nothing is going through, waits for it rather than
+   * flashing.
    */
-  recordsLoaded: boolean;
+  recordsStatus: ReadStatus;
 }
 
 /** One workflow a record is going through, as a chip on its card says it. */
@@ -598,7 +600,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
         records: [...(all[name] ?? [])]
           .sort((a, b) => (b.since ?? 0) - (a.since ?? 0))
           .map((item) => recordView(definition, model, item, named[item.record] ?? NO_SUBJECT, me(), labels)),
-        recordsLoaded: name in all,
+        recordsStatus: name in all ? READY : LOADING,
       };
     }
     return out;

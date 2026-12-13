@@ -82,6 +82,12 @@ export {
   WE_APP_ROOT,
   weAppContractOf,
   weAppUses,
+  LOADING,
+  READ_STATUS_PROPERTIES,
+  READ_STATUS_SHAPE,
+  READ_STATUS_SUFFIX,
+  READY,
+  statusName,
 } from './contracts';
 export type {
   ModelNeed,
@@ -96,6 +102,8 @@ export type {
   ContractMember,
   WeAppContract,
   WeAppUse,
+  ReadState,
+  ReadStatus,
 } from './contracts';
 
 // The renderer's own `formatJson`, which store code that lays out the same text calls too.

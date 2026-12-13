@@ -306,8 +306,8 @@ export const declarationView: TemplateSchema & { id: string } = {
     segment: 'declaration',
     requires: {
       contracts: {
-        entities: '^0.4',
-        identity: '^0.4',
+        entities: '^0.5',
+        identity: '^0.5',
         navigation: '^0.5',
         'space-settings': '^0.5',
         'view-state': '^0.2',

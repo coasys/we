@@ -568,7 +568,7 @@ const folderContents: SchemaNode = {
       type: '$if',
       props: {
         condition: {
-          $: 'local.foldersLoaded && local.itemsLoaded && !count(local.folders) && !count(local.items)',
+          $: 'answered(local.foldersStatus) && answered(local.itemsStatus) && !count(local.folders) && !count(local.items)',
         },
         then: emptyPocket,
       },

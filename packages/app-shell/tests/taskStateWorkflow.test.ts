@@ -151,7 +151,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     // Every workflow the space runs, the task states' own included, in the store's runs and drawn.
     expect(built.workflowStore.runs()[TASK_WORKFLOW]).toEqual([]);
-    expect(built.workflowStore.details()[TASK_WORKFLOW]).toMatchObject({ editable: false, recordsLoaded: true });
+    expect(built.workflowStore.details()[TASK_WORKFLOW]).toMatchObject({
+      editable: false,
+      recordsStatus: { state: 'ready' },
+    });
     expect(built.watched.filter((name) => name === TASK_WORKFLOW)).toEqual([TASK_WORKFLOW]);
   });
 });

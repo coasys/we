@@ -561,8 +561,7 @@ describe('contracts call sites depend on', () => {
 
   it('a thread that is still fetching more replies refuses a second press, and says so', () => {
     /*
-      There is no "the query is running" signal to read — `local.<name>Loaded` latches true after
-      the first answer — so the note infers it from the two numbers already on screen: the limit it
+      The note infers "the query is running" (which its status would say as `stale`) from the two numbers already on screen: the limit it
       asked for against what has arrived. Both the refusal and the wheel hang off the SAME
       expression, which is the part worth pinning: two spellings of "in flight" is how a button ends
       up spinning forever while still taking clicks.

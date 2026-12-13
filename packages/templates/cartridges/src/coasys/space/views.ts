@@ -77,7 +77,7 @@ const firstSteps: SchemaNode = {
   type: '$if',
   props: {
     condition: {
-      $: `(${IN_ROOT_EXPR}) && local.anyCallLoaded && !count(local.anyCall)`,
+      $: `(${IN_ROOT_EXPR}) && answered(local.anyCallStatus) && !count(local.anyCall)`,
     },
     then: {
       type: 'Column',

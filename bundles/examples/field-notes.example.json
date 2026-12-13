@@ -6714,7 +6714,7 @@
             "type": "$if",
             "props": {
               "condition": {
-                "$": "count(local.dispatches.filter(a, (local.discipline == '' || a.discipline.name == local.discipline) && (local.q == '' || contains(join([a.title, a.dek, a.excerpt, a.discipline.name, a.author.name, join(a.tags, ' ')], ' '), local.q)))) == 0 && local.dispatchesLoaded"
+                "$": "count(local.dispatches.filter(a, (local.discipline == '' || a.discipline.name == local.discipline) && (local.q == '' || contains(join([a.title, a.dek, a.excerpt, a.discipline.name, a.author.name, join(a.tags, ' ')], ' '), local.q)))) == 0 && answered(local.dispatchesStatus)"
               },
               "then": {
                 "type": "Column",

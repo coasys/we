@@ -92,12 +92,34 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
   contract adds only how a template reads it: its name, shape, group, events and freshness. A contract
   over what only the host knows (the address, what is on screen, who is around) is its own definition.
 
-### Answered yet
+### Read status
 
-A member whose name ends in `Loaded` (`entities.entitiesLoaded`, `workflows.listLoaded`) is `true` once
-the members its description names have answered for the space on screen, and `false` before, so a
-template can tell an empty list from one not yet arrived. It MAY turn `false` again while the space on
-screen changes.
+Every state member has a **read status** beside it, read by the member's name with `Status` after it:
+`entities.declaredStatus`, `workflows.listStatus`. It is how a template tells an empty list from one
+not yet arrived, and it is the same shape as a hoisted query's
+([Template: queries](../template/query.md#hoisted-queries-queries)):
+
+```
+{ "state": "loading" | "ready" | "stale" | "error", "why"?: text }
+```
+
+| `state`   | The member's value                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| `loading` | No answer yet; the value reads as its empty default.                                               |
+| `ready`   | The latest answer.                                                                                 |
+| `stale`   | An earlier answer: the host is asking again, or a later read failed and the earlier answer stands. |
+| `error`   | No answer: the first read failed. `why` says why, in words for a person.                           |
+
+- A member the listing marks **`loads`** is one the host answers later than a template first draws.
+  Its status reads `loading` until it has answered for the space on screen, and MAY read `loading`
+  again while the space on screen changes. A member not marked `loads` reads `ready` always.
+- A host MUST answer every state member's status with exactly this shape, and MUST NOT add a state.
+  Detail goes in `why`.
+- A name ending in `Status` is never a member of its own, so a member's status cannot collide with
+  another member, and no member says only that another has answered.
+- The renderer's `answered(status)` is true for any state but `loading`
+  ([Functions](../template/expressions.md#functions)): `answered(workflows.listStatus) && !count(workflows.list)`
+  is "there are none".
 
 ## Change events
 
@@ -391,7 +413,7 @@ more:
   `stalled` and what is waiting (`to`, `approvers`, `note`); a record's workflows by `workflow`,
   `state`, `waiting`, `stalled`, the names in `next` and each ask's `to`, `approvers`, `needs`, `note`
   and `mine`, in workflow-name order; a workflow drawn by `editable`, `archived`, `entities`, `rule`,
-  `fits`, `recordsLoaded`, its steps' `name`, `final`, `approvals` and `approverKind`, and each record's
+  `fits`, `recordsStatus`, its steps' `name`, `final`, `approvals` and `approverKind`, and each record's
   `record`, `state`, `stalled`, walk (`name`, `at`), `next` and waiting asks; a move in `history` by
   `from`, `to`, `approvers`, `evidence` and `note`. Labels are the host's words for names, and when
   something happened is the backend's stamp, so neither is compared.

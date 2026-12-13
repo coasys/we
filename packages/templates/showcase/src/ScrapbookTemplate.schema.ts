@@ -263,7 +263,7 @@ const spread: SchemaNode = {
       */
       type: '$if',
       props: {
-        condition: { $: 'local.scrapsLoaded && count(local.scraps) == 0' },
+        condition: { $: 'answered(local.scrapsStatus) && count(local.scraps) == 0' },
         then: note({
           x: 90,
           y: 620,
@@ -335,7 +335,7 @@ export const scrapbookTemplate = {
     name: 'Scrapbook',
     description: 'The space as a spread somebody laid out by hand — placed, not arranged.',
     icon: 'scissors',
-    requires: { contracts: { navigation: '^0.5', identity: '^0.4', 'space-settings': '^0.5' } },
+    requires: { contracts: { navigation: '^0.5', identity: '^0.5', 'space-settings': '^0.5' } },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%' },

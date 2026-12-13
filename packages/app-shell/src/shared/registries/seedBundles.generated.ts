@@ -1354,12 +1354,12 @@ export const seedBundles: Bundle[] = [
               navigation: '^0.5',
               'view-state': '^0.2',
               layout: '^0.2',
-              identity: '^0.4',
+              identity: '^0.5',
               'space-settings': '^0.5',
               appearance: '^0.4',
-              vocabulary: '^0.1',
-              entities: '^0.4',
-              workflows: '^0.2',
+              vocabulary: '^0.2',
+              entities: '^0.5',
+              workflows: '^0.3',
               history: '^0.1',
               shell: '^0.6',
               'we://app/content': '^0.1',
@@ -6708,7 +6708,7 @@ export const seedBundles: Bundle[] = [
                                                   then: {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: 'local.connectionsLoaded' },
+                                                      condition: { $: 'answered(local.connectionsStatus)' },
                                                       else: {
                                                         type: 'Column',
                                                         props: { gap: '200', py: '100' },
@@ -11458,7 +11458,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$if',
                                                         props: {
                                                           condition: {
-                                                            $: "local.threadRowsLoaded && (count(local.threadRows.filter(r, r.respondsTo.id == (local.discussionRoot ? local.discussionRoot : row.id) && r.kind == 'reply')) || !count(local.threadRows))",
+                                                            $: "answered(local.threadRowsStatus) && (count(local.threadRows.filter(r, r.respondsTo.id == (local.discussionRoot ? local.discussionRoot : row.id) && r.kind == 'reply')) || !count(local.threadRows))",
                                                           },
                                                           else: {
                                                             type: 'Column',
@@ -27764,7 +27764,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$if',
                                 props: {
                                   condition: {
-                                    $: '((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root) && local.anyCallLoaded && !count(local.anyCall)',
+                                    $: '((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root) && answered(local.anyCallStatus) && !count(local.anyCall)',
                                   },
                                   then: {
                                     type: 'Column',
@@ -28338,7 +28338,7 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'workflows.listLoaded' },
+                                          condition: { $: 'answered(workflows.listStatus)' },
                                           then: {
                                             type: '$if',
                                             props: {
@@ -29489,7 +29489,7 @@ export const seedBundles: Bundle[] = [
                                                                     type: '$if',
                                                                     props: {
                                                                       condition: {
-                                                                        $: 'workflows.details[navigation.params.flow].recordsLoaded && !count(workflows.details[navigation.params.flow].records)',
+                                                                        $: 'answered(workflows.details[navigation.params.flow].recordsStatus) && !count(workflows.details[navigation.params.flow].records)',
                                                                       },
                                                                       then: {
                                                                         type: 'we-button',
@@ -31555,7 +31555,7 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: 'local.callsLoaded && !count(local.calls)' },
+                          condition: { $: 'answered(local.callsStatus) && !count(local.calls)' },
                           then: {
                             type: 'we-text',
                             props: { variant: 'footnote', color: 'text-muted', italic: true },
@@ -32311,7 +32311,9 @@ export const seedBundles: Bundle[] = [
                               {
                                 type: '$if',
                                 props: {
-                                  condition: { $: 'entities.entitiesLoaded && workflows.listLoaded' },
+                                  condition: {
+                                    $: 'answered(entities.declaredStatus) && answered(workflows.listStatus)',
+                                  },
                                   then: {
                                     type: 'GraphView',
                                     props: {
@@ -33595,7 +33597,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$if',
                                                                         props: {
                                                                           condition: {
-                                                                            $: 'workflows.details[local.flow].recordsLoaded && !count(workflows.details[local.flow].records)',
+                                                                            $: 'answered(workflows.details[local.flow].recordsStatus) && !count(workflows.details[local.flow].records)',
                                                                           },
                                                                           then: {
                                                                             type: 'we-button',
@@ -35265,7 +35267,7 @@ export const seedBundles: Bundle[] = [
                                         type: '$if',
                                         props: {
                                           condition: {
-                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['TaskState', 'InvolvementType'] || (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRowsLoaded : local.classRowsLoaded)",
+                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['TaskState', 'InvolvementType'] || (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['SignalType', 'RelationshipType', 'Topic'] ? answered(local.vocabRowsStatus) : answered(local.classRowsStatus))",
                                           },
                                           then: {
                                             type: 'we-text',

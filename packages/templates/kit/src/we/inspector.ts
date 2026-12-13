@@ -746,7 +746,7 @@ const cardConnections: SchemaNode = {
       */
           type: '$if',
           props: {
-            condition: { $: 'local.connectionsLoaded' },
+            condition: { $: 'answered(local.connectionsStatus)' },
             else: {
               type: 'Column',
               props: { gap: '200', py: '100' },
@@ -826,7 +826,7 @@ const cardConnections: SchemaNode = {
           The connect handles appear on a selected card's edges and nowhere else, so the gesture is
           easy to miss; this is the moment somebody is looking at a selected card and wondering.
 
-          No `Loaded` check of its own any more: the gate above only reaches here once the query has
+          No `answered()` check of its own any more: the gate above only reaches here once the query has
           answered, where before this was the only thing standing between a card and the claim that
           it was connected to nothing.
         */

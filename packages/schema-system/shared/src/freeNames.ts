@@ -16,7 +16,7 @@
  */
 import { parseCached, referencedPaths, referencedRoots } from '@we/expressions';
 
-import { CONTRACT_NAMESPACES, WE_APP_ROOT } from './contracts';
+import { CONTRACT_NAMESPACES, statusName, WE_APP_ROOT } from './contracts';
 
 export interface FreeNames {
   /** Context names read and never bound inside — `tile`, `block`, `item`. */
@@ -94,7 +94,7 @@ export function freeNames(subtree: unknown): FreeNames {
     let here = scope;
     const declared = [
       ...Object.keys((record.$localState as object | undefined) ?? {}),
-      ...Object.keys((record.$queries as object | undefined) ?? {}).flatMap((q) => [q, `${q}Loaded`]),
+      ...Object.keys((record.$queries as object | undefined) ?? {}).flatMap((q) => [q, statusName(q)]),
     ];
     if (declared.length) here = { names: scope.names, locals: new Set([...scope.locals, ...declared]) };
 

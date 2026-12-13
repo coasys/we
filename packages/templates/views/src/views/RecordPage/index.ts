@@ -468,7 +468,7 @@ const composedBody: SchemaNode = {
  * `$single` renders nothing until the record arrives, which is right for the ordinary case and wrong
  * for a link to something deleted — so the not-found state sits beside it rather than inside it,
  * gated on the query having answered. A page that stays blank forever is indistinguishable from one
- * that is still loading, which is the whole reason `<name>Loaded` exists.
+ * that is still loading, which is the whole reason `<name>Status` exists.
  */
 export const recordPage: SchemaNode = {
   ...pageShell({
@@ -533,7 +533,7 @@ export const recordPage: SchemaNode = {
           else: {
             type: '$if',
             props: {
-              condition: { $: 'local.foundLoaded' },
+              condition: { $: 'answered(local.foundStatus)' },
               then: {
                 type: 'Column',
                 props: { ax: 'center', ay: 'center', gap: '400', p: '600', flex: '1' },

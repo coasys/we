@@ -273,7 +273,7 @@ const ENTITIES = [
   'entities.spaceModels',
   'entities.hintable',
   'entities.interpretable',
-  'entities.entitiesLoaded',
+  'entities.declaredStatus',
 ];
 
 const task = (id: string, title: string, status: string): WorldRecord => ({
@@ -1142,7 +1142,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     address: '/space/garden',
     observe: [
       'identity.ownProfile',
-      'identity.ownProfileLoaded',
+      'identity.ownProfileStatus',
       'identity.profiles',
       'identity.memberDids',
       'identity.ownDids',
@@ -1156,7 +1156,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Somebody who published no name is still named: the name is assembled and never empty.',
     world: 'unnamed',
     address: '/space/notebook',
-    observe: ['identity.ownProfile', 'identity.ownProfileLoaded', 'identity.memberDids'],
+    observe: ['identity.ownProfile', 'identity.ownProfileStatus', 'identity.memberDids'],
   }),
   c({
     id: 'identity.devices-are-their-person',
@@ -1416,7 +1416,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'The states the community arranged come first, in its order; the rest follow by what each counts as, a withdrawn one listed but not offered.',
     world: 'vocabulary',
     address: '/space/garden',
-    observe: [...STATES, 'vocabulary.vocabularyLoaded'],
+    observe: [...STATES, 'vocabulary.taskStatesStatus'],
   }),
   c({
     id: 'vocabulary.ties-by-slug',
@@ -1528,7 +1528,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: [
       'workflows.workflowsAvailable',
       'workflows.list',
-      'workflows.listLoaded',
+      'workflows.listStatus',
       'workflows.runs',
       'workflows.byRecord',
       'workflows.details',

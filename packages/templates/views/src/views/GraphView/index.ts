@@ -228,9 +228,9 @@ export const graphView: TemplateSchema = {
     requires: {
       contracts: {
         'view-state': '^0.2',
-        identity: '^0.4',
+        identity: '^0.5',
         'space-settings': '^0.5',
-        entities: '^0.4',
+        entities: '^0.5',
         history: '^0.1',
         'we://app/content': '^0.1',
       },

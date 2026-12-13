@@ -25,7 +25,7 @@ export const speciesView: TemplateSchema & { id: string } = {
     icon: 'leaf',
     role: 'view',
     segment: 'species',
-    requires: { contracts: { entities: '^0.4' } },
+    requires: { contracts: { entities: '^0.5' } },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center' },
@@ -82,7 +82,7 @@ export const speciesView: TemplateSchema & { id: string } = {
         {
           type: '$if',
           props: {
-            condition: { $: `local.speciesLoaded && !count(${filteredSpecies})` },
+            condition: { $: `answered(local.speciesStatus) && !count(${filteredSpecies})` },
             then: emptyState({
               icon: 'leaf',
               label: 'species',
@@ -177,7 +177,7 @@ export const sightingsView: TemplateSchema & { id: string } = {
     icon: 'binoculars',
     role: 'view',
     segment: 'sightings',
-    requires: { contracts: { entities: '^0.4' } },
+    requires: { contracts: { entities: '^0.5' } },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center' },
@@ -198,7 +198,7 @@ export const sightingsView: TemplateSchema & { id: string } = {
         {
           type: '$if',
           props: {
-            condition: { $: 'local.sightingsLoaded && !count(local.sightings)' },
+            condition: { $: 'answered(local.sightingsStatus) && !count(local.sightings)' },
             then: emptyState({
               icon: 'binoculars',
               label: 'sightings',
@@ -298,7 +298,7 @@ export const mapView: TemplateSchema & { id: string } = {
     icon: 'map-trifold',
     role: 'view',
     segment: 'map',
-    requires: { contracts: { entities: '^0.4' } },
+    requires: { contracts: { entities: '^0.5' } },
     keepAlive: true,
   },
   type: 'Column',
@@ -317,7 +317,7 @@ export const mapView: TemplateSchema & { id: string } = {
           props: { color: 'text-muted', flex: '1', minWidth: '0' },
           children: [
             {
-              $: "!local.sightingsLoaded ? '' : count(local.sightings) ? `${count(local.sightings)} ${plural(count(local.sightings), 'sighting', 'sightings')}` : 'No sightings yet — log the first one to see it here.'",
+              $: "!answered(local.sightingsStatus) ? '' : count(local.sightings) ? `${count(local.sightings)} ${plural(count(local.sightings), 'sighting', 'sightings')}` : 'No sightings yet — log the first one to see it here.'",
             },
           ],
         },

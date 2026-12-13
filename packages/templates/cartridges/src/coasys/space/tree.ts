@@ -1058,7 +1058,7 @@ export const CALLS = {
  * same question, so the renderer holds one subscription for both rather than a second for a count.
  *
  * Read once the first screen is up: neither is on the Feed's first page, and the executor answers one
- * read at a time. The prompt waits for the answer (`anyCallLoaded`), so it is never shown wrongly
+ * read at a time. The prompt waits for the answer (`anyCallStatus`), so it is never shown wrongly
  * meanwhile.
  */
 export const LATEST_CALLS = { ...CALLS, limit: 12, when: { $: 'weApp.spaces.firstScreenOpen' } };

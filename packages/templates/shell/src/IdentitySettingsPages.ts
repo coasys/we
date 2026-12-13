@@ -169,7 +169,7 @@ export const keyLogList: SchemaNode = {
     },
     else: {
       type: 'we-text',
-      props: { color: 'text-muted', loading: { $: '!weApp.keys.keyLogLoaded' } },
+      props: { color: 'text-muted', loading: { $: '!answered(weApp.keys.keyLogStatus)' } },
       children: ['No key log yet. Create your identity on a computer that can keep your master key.'],
     },
   },
@@ -249,7 +249,7 @@ export const keyLogSummary: SchemaNode[] = [
 export const makeIdentityCard: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'weApp.keys.canChange && weApp.keys.statusLoaded && !weApp.keys.did' },
+    condition: { $: 'weApp.keys.canChange && answered(weApp.keys.statusStatus) && !weApp.keys.did' },
     then: {
       type: 'Card',
       props: { bg: 'surface', gap: '300' },
@@ -478,7 +478,7 @@ export const deviceList: SchemaNode = {
     },
     else: {
       type: 'we-text',
-      props: { color: 'text-muted', loading: { $: '!weApp.devices.devicesLoaded && !!weApp.keys.did' } },
+      props: { color: 'text-muted', loading: { $: '!answered(weApp.devices.devicesStatus) && !!weApp.keys.did' } },
       children: ['No devices yet. Create your identity first.'],
     },
   },

@@ -224,7 +224,7 @@ const empty: SchemaNode = {
 const results: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `count(${RESULTS}) == 0 && local.dispatchesLoaded` },
+    condition: { $: `count(${RESULTS}) == 0 && answered(local.dispatchesStatus)` },
     then: empty,
     else: {
       type: '$if',

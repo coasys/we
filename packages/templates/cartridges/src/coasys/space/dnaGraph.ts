@@ -413,7 +413,7 @@ export const dnaGraph: SchemaNode = {
           // The graph frames what it first draws, so it waits for the lists it is drawn from.
           type: '$if',
           props: {
-            condition: { $: 'entities.entitiesLoaded && workflows.listLoaded' },
+            condition: { $: 'answered(entities.declaredStatus) && answered(workflows.listStatus)' },
             then: graph,
             else: {
               type: 'Column',

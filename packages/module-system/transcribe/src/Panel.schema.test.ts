@@ -212,13 +212,13 @@ describe('a transcript with nothing in it', () => {
       here" about a transcript that is still arriving — which on a long one is the wrong sentence
       for as long as it takes to fetch.
     */
-    expect(linesJson).toContain('local.utterancesLoaded');
+    expect(linesJson).toContain('answered(local.utterancesStatus)');
   });
 
   it('gates on the flag alone, naming no subject a `$part` would have to rewrite', () => {
     /*
       THE regression, and one the assertion above cannot catch: it was
-      `local.utterancesLoaded && modules.transcribe.collectionId`, which contains that string and
+      `answered(local.utterancesStatus) && modules.transcribe.collectionId`, which contains that string and
       still never showed the placeholder on the transcripts it was written for.
 
       Substitution is whole-token — `moduleParts` rewrites a `{ $ }` whose expression IS the
@@ -230,8 +230,8 @@ describe('a transcript with nothing in it', () => {
       Nothing is lost by dropping the term — `when` (asserted below) refuses the query without a
       subject, and a query never asked never reports itself loaded.
     */
-    expect(linesJson).toContain('"condition":{"$":"local.utterancesLoaded"}');
-    expect(linesJson).not.toContain('local.utterancesLoaded &&');
+    expect(linesJson).toContain('"condition":{"$":"answered(local.utterancesStatus)"}');
+    expect(linesJson).not.toContain('answered(local.utterancesStatus) &&');
   });
 
   /**
@@ -282,7 +282,7 @@ describe('a transcript with nothing in it', () => {
    */
   it('subscribes to a call only while it is live, and to anything else always', () => {
     expect(linesJson).toContain(
-      `"subscribe":{"$":"modules.transcribe.callOnScreenLive || (local.subjectKindLoaded && (first(local.subjectKind).kind != 'call' || first(local.subjectKind).id in modules.transcribe.liveCallRecords))"}`,
+      `"subscribe":{"$":"modules.transcribe.callOnScreenLive || (answered(local.subjectKindStatus) && (first(local.subjectKind).kind != 'call' || first(local.subjectKind).id in modules.transcribe.liveCallRecords))"}`,
     );
     // The kind is read through the subject token, so a placement's substitution reaches it.
     expect(linesJson).toContain(
@@ -319,7 +319,7 @@ describe('a transcript with nothing in it', () => {
             : undefined,
         ),
         local: {
-          subjectKindLoaded: over.subject !== null,
+          subjectKindStatus: { state: over.subject !== null ? 'ready' : 'loading' },
           subjectKind: over.subject ? [over.subject] : [],
         },
       };
@@ -393,7 +393,7 @@ describe('a transcript with nothing in it', () => {
     */
     const gate = linesJson.indexOf('"condition":{"$":"modules.transcribe.collectionId"}');
     expect(gate).toBeGreaterThan(-1);
-    expect(gate).toBeLessThan(linesJson.indexOf('"condition":{"$":"local.utterancesLoaded"}'));
+    expect(gate).toBeLessThan(linesJson.indexOf('"condition":{"$":"answered(local.utterancesStatus)"}'));
   });
 
   it('says what to do next, which is different in each of the six situations', () => {

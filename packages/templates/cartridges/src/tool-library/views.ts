@@ -66,7 +66,7 @@ export const catalogueView: TemplateSchema & { id: string } = {
     icon: 'squares-four',
     role: 'view',
     segment: 'catalogue',
-    requires: { contracts: { entities: '^0.4' } },
+    requires: { contracts: { entities: '^0.5' } },
   },
   type: 'Column',
   props: { width: '100%' },
@@ -120,7 +120,7 @@ export const catalogueView: TemplateSchema & { id: string } = {
         {
           type: '$if',
           props: {
-            condition: { $: `local.itemsLoaded && !count(${filteredItems})` },
+            condition: { $: `answered(local.itemsStatus) && !count(${filteredItems})` },
             then: emptyState({
               icon: 'wrench',
               label: 'items',
@@ -289,7 +289,9 @@ export const deskView: TemplateSchema & { id: string } = {
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'local.loansLoaded && !count(local.loans.filter(l, l.status == col.key))' },
+                    condition: {
+                      $: 'answered(local.loansStatus) && !count(local.loans.filter(l, l.status == col.key))',
+                    },
                     then: emptyNote('None'),
                   },
                 },
@@ -327,7 +329,7 @@ export const mineView: TemplateSchema & { id: string } = {
     icon: 'user',
     role: 'view',
     segment: 'mine',
-    requires: { contracts: { identity: '^0.4' } },
+    requires: { contracts: { identity: '^0.5' } },
   },
   type: 'Column',
   props: { width: '100%' },

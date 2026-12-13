@@ -117,7 +117,7 @@
         "icon": "squares-four",
         "role": "view",
         "segment": "catalogue",
-        "requires": { "contracts": { "entities": "^0.4" } }
+        "requires": { "contracts": { "entities": "^0.5" } }
       },
       "type": "Column",
       "props": { "width": "100%" },
@@ -198,7 +198,7 @@
               "type": "$if",
               "props": {
                 "condition": {
-                  "$": "local.itemsLoaded && !count(local.items.filter(i, local.category == '' || i.category == local.category))"
+                  "$": "answered(local.itemsStatus) && !count(local.items.filter(i, local.category == '' || i.category == local.category))"
                 },
                 "then": {
                   "type": "$animate",
@@ -418,7 +418,9 @@
                     {
                       "type": "$if",
                       "props": {
-                        "condition": { "$": "local.loansLoaded && !count(local.loans.filter(l, l.status == col.key))" },
+                        "condition": {
+                          "$": "answered(local.loansStatus) && !count(local.loans.filter(l, l.status == col.key))"
+                        },
                         "then": {
                           "type": "we-text",
                           "props": { "variant": "footnote", "color": "text-muted", "italic": true },
@@ -537,7 +539,7 @@
         "icon": "user",
         "role": "view",
         "segment": "mine",
-        "requires": { "contracts": { "identity": "^0.4" } }
+        "requires": { "contracts": { "identity": "^0.5" } }
       },
       "type": "Column",
       "props": { "width": "100%" },

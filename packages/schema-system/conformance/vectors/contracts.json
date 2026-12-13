@@ -5,12 +5,12 @@
     "view-state": "0.2.0",
     "layout": "0.2.0",
     "presence": "0.1.0",
-    "identity": "0.4.0",
+    "identity": "0.5.0",
     "space-settings": "0.5.0",
     "appearance": "0.4.0",
-    "vocabulary": "0.1.0",
-    "entities": "0.4.0",
-    "workflows": "0.2.0",
+    "vocabulary": "0.2.0",
+    "entities": "0.5.0",
+    "workflows": "0.3.0",
     "history": "0.1.0",
     "shell": "0.6.0"
   },
@@ -7522,9 +7522,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -7593,9 +7590,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -7664,9 +7658,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -7745,10 +7736,7 @@
         "presence": ["roster"],
         "identity": ["members"],
         "space-settings": ["space", "policy"],
-        "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"]
+        "appearance": ["templates", "themes"]
       }
     },
     {
@@ -7977,9 +7965,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -8048,9 +8033,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -10757,7 +10739,7 @@
       "address": "/space/garden",
       "observe": [
         "identity.ownProfile",
-        "identity.ownProfileLoaded",
+        "identity.ownProfileStatus",
         "identity.profiles",
         "identity.memberDids",
         "identity.ownDids",
@@ -10773,7 +10755,9 @@
           "lastName": "Rivers",
           "name": "Mae Rivers"
         },
-        "identity.ownProfileLoaded": true,
+        "identity.ownProfileStatus": {
+          "state": "ready"
+        },
         "identity.profiles": [
           {
             "bio": "Grows beans.",
@@ -10817,7 +10801,7 @@
       "note": "Somebody who published no name is still named: the name is assembled and never empty.",
       "world": "unnamed",
       "address": "/space/notebook",
-      "observe": ["identity.ownProfile", "identity.ownProfileLoaded", "identity.memberDids"],
+      "observe": ["identity.ownProfile", "identity.ownProfileStatus", "identity.memberDids"],
       "state": {
         "identity.ownProfile": {
           "bio": "",
@@ -10827,7 +10811,9 @@
           "lastName": "",
           "name": "Anonymous"
         },
-        "identity.ownProfileLoaded": true,
+        "identity.ownProfileStatus": {
+          "state": "ready"
+        },
         "identity.memberDids": ["did:example:me"]
       }
     },
@@ -10929,9 +10915,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -10966,9 +10949,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -11229,9 +11209,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -12118,7 +12095,7 @@
       "note": "The states the community arranged come first, in its order; the rest follow by what each counts as, a withdrawn one listed but not offered.",
       "world": "vocabulary",
       "address": "/space/garden",
-      "observe": ["vocabulary.taskStates", "vocabulary.offeredTaskStates", "vocabulary.vocabularyLoaded"],
+      "observe": ["vocabulary.taskStates", "vocabulary.offeredTaskStates", "vocabulary.taskStatesStatus"],
       "state": {
         "vocabulary.taskStates": [
           {
@@ -12256,7 +12233,9 @@
             "slug": "waiting"
           }
         ],
-        "vocabulary.vocabularyLoaded": true
+        "vocabulary.taskStatesStatus": {
+          "state": "ready"
+        }
       }
     },
     {
@@ -13472,7 +13451,7 @@
         "entities.spaceModels",
         "entities.hintable",
         "entities.interpretable",
-        "entities.entitiesLoaded"
+        "entities.declaredStatus"
       ],
       "state": {
         "entities.displays": {
@@ -13899,7 +13878,9 @@
         "entities.spaceModels": [],
         "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
         "entities.interpretable": ["EventBlock", "Relationship", "TaskBlock"],
-        "entities.entitiesLoaded": true
+        "entities.declaredStatus": {
+          "state": "ready"
+        }
       }
     },
     {
@@ -13916,7 +13897,7 @@
         "entities.spaceModels",
         "entities.hintable",
         "entities.interpretable",
-        "entities.entitiesLoaded"
+        "entities.declaredStatus"
       ],
       "state": {
         "entities.displays": {
@@ -14385,7 +14366,9 @@
         ],
         "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
         "entities.interpretable": ["EventBlock", "Relationship", "TaskBlock", "Sighting"],
-        "entities.entitiesLoaded": true
+        "entities.declaredStatus": {
+          "state": "ready"
+        }
       }
     },
     {
@@ -14513,7 +14496,7 @@
       "observe": [
         "workflows.workflowsAvailable",
         "workflows.list",
-        "workflows.listLoaded",
+        "workflows.listStatus",
         "workflows.runs",
         "workflows.byRecord",
         "workflows.details"
@@ -14594,7 +14577,9 @@
             ]
           }
         ],
-        "workflows.listLoaded": true,
+        "workflows.listStatus": {
+          "state": "ready"
+        },
         "workflows.runs": {
           "review": [
             {
@@ -14749,7 +14734,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -14851,7 +14838,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -16200,7 +16189,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -16302,7 +16293,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -16449,7 +16442,9 @@
             "editable": true,
             "entities": ["TaskBlock"],
             "records": [],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -16529,7 +16524,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -16631,7 +16628,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -18219,9 +18218,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },

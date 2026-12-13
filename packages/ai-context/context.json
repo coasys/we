@@ -6653,9 +6653,6 @@
           "type": "object",
           "properties": ["did", "firstName", "lastName", "handle", "bio", "avatar", "coverImage", "location"]
         },
-        "ownProfileLoaded": {
-          "type": "boolean"
-        },
         "profiles": {
           "type": "array",
           "properties": ["did", "firstName", "lastName", "handle", "bio", "avatar", "coverImage", "location"]
@@ -6676,7 +6673,6 @@
       "actions": ["markRead", "updateOwnProfile", "setOwnProfileImage", "updateOwnLocation"],
       "homes": {
         "ownProfile": "profileStore",
-        "ownProfileLoaded": "profileStore",
         "profiles": "profileStore",
         "memberDids": "spaceStore",
         "ownDids": "sessionStore",
@@ -6841,9 +6837,6 @@
         },
         "taskFlow": {
           "type": "string"
-        },
-        "vocabularyLoaded": {
-          "type": "boolean"
         }
       },
       "actions": [],
@@ -6852,8 +6845,7 @@
         "offeredTaskStates": "spaceStore",
         "involvementKinds": "spaceStore",
         "offeredInvolvementKinds": "spaceStore",
-        "taskFlow": "spaceStore",
-        "vocabularyLoaded": "spaceStore"
+        "taskFlow": "spaceStore"
       }
     },
     {
@@ -6879,9 +6871,6 @@
         },
         "interpretable": {
           "type": "array"
-        },
-        "entitiesLoaded": {
-          "type": "boolean"
         }
       },
       "actions": [],
@@ -6892,8 +6881,7 @@
         "declared": "recordStore",
         "spaceModels": "recordStore",
         "hintable": "recordStore",
-        "interpretable": "recordStore",
-        "entitiesLoaded": "recordStore"
+        "interpretable": "recordStore"
       }
     },
     {
@@ -6908,9 +6896,6 @@
         "list": {
           "type": "array",
           "properties": ["name", "label", "editable", "records", "running", "archived", "entities", "steps", "moves"]
-        },
-        "listLoaded": {
-          "type": "boolean"
         },
         "runs": {
           "type": "object"
@@ -6946,7 +6931,6 @@
         "workflowsAvailable": "workflowStore",
         "capabilities": "workflowStore",
         "list": "workflowStore",
-        "listLoaded": "workflowStore",
         "runs": "workflowStore",
         "byRecord": "workflowStore",
         "details": "workflowStore",
@@ -7444,18 +7428,12 @@
         "status": {
           "type": "object"
         },
-        "statusLoaded": {
-          "type": "boolean"
-        },
         "did": {
           "type": "string"
         },
         "keyLog": {
           "type": "array",
           "properties": ["seq", "position", "icon", "title", "detail", "hash", "hashShort", "thisComputer"]
-        },
-        "keyLogLoaded": {
-          "type": "boolean"
         },
         "forked": {
           "type": "boolean"
@@ -7484,10 +7462,8 @@
         "canChange": "identityStore",
         "changeBlocked": "identityStore",
         "status": "identityStore",
-        "statusLoaded": "identityStore",
         "did": "identityStore",
         "keyLog": "identityStore",
-        "keyLogLoaded": "identityStore",
         "forked": "identityStore",
         "custody": "identityStore",
         "pending": "identityStore",
@@ -7507,14 +7483,12 @@
         "error": "keys",
         "forked": "keys",
         "keyLog": "keys",
-        "keyLogLoaded": "keys",
         "lastOutcome": "keys",
         "makeIdentity": "keys",
         "needsFirstRun": "keys",
         "pending": "keys",
         "startWithoutIdentity": "keys",
-        "status": "keys",
-        "statusLoaded": "keys"
+        "status": "keys"
       }
     },
     {
@@ -7539,9 +7513,6 @@
             "master",
             "rotateMaster"
           ]
-        },
-        "devicesLoaded": {
-          "type": "boolean"
         },
         "serving": {
           "type": "object",
@@ -7648,7 +7619,6 @@
       ],
       "homes": {
         "devices": "deviceStore",
-        "devicesLoaded": "deviceStore",
         "serving": "deviceStore",
         "deviceNoun": "deviceStore",
         "canManage": "deviceStore",
@@ -7715,7 +7685,6 @@
         "deletingMaster": "devices",
         "deviceNoun": "devices",
         "devices": "devices",
-        "devicesLoaded": "devices",
         "encMismatch": "devices",
         "error": "devices",
         "masterLeft": "devices",
@@ -8353,9 +8322,6 @@
             "problems"
           ]
         },
-        "shapesLoaded": {
-          "type": "boolean"
-        },
         "shapeDraft": {
           "type": "object",
           "properties": ["name", "description", "icon", "classHint", "identityMember", "members"]
@@ -8450,7 +8416,6 @@
       ],
       "homes": {
         "spaceShapes": "shapeStore",
-        "shapesLoaded": "shapeStore",
         "shapeDraft": "shapeStore",
         "editingShapeId": "shapeStore",
         "draftErrors": "shapeStore",
@@ -8536,7 +8501,6 @@
         "setNameMember": "space-settings",
         "setShapeField": "space-settings",
         "shapeDraft": "space-settings",
-        "shapesLoaded": "space-settings",
         "spaceShapes": "space-settings",
         "toggleMemberExpanded": "space-settings"
       },

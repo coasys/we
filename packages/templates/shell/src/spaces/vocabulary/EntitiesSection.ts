@@ -163,7 +163,7 @@ const modelList: SchemaNode[] = [
   {
     type: '$if',
     props: {
-      condition: { $: 'weApp.models.shapesLoaded' },
+      condition: { $: 'answered(weApp.models.spaceShapesStatus)' },
       then: {
         type: '$if',
         props: {

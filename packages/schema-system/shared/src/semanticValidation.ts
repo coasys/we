@@ -31,6 +31,7 @@ import {
   WE_APP_CONTRACTS,
   WE_APP_ROOT,
 } from './contracts';
+import { READ_STATUS_PROPERTIES, statusName } from './contracts/readStatus';
 import { expandDefinitions, REF_TYPE, type RefProps, unresolvedRef } from './definitions';
 import { HOST_PART_IDS, HOST_PARTS, type HostPartId, isHostPartId } from './hostPartIds';
 import { isRelativePath } from './navigationPaths';
@@ -490,6 +491,9 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     for (const [key, meta] of Object.entries(store.state)) {
       members.add(key);
       metaMap.set(key, meta);
+      // Every state member has its read status beside it (`entities.declaredStatus`).
+      members.add(statusName(key));
+      metaMap.set(statusName(key), { type: 'object', properties: [...READ_STATUS_PROPERTIES] });
     }
     for (const a of store.actions) members.add(a);
     storeMembers.set(store.name, members);
@@ -1531,10 +1535,9 @@ function updateLocalScope(n: Record<string, unknown>, state: WalkState): WalkSta
   if (hasQueries)
     for (const key of Object.keys(queries)) {
       newQueries.add(key);
-      // The renderer exposes a `<name>Loaded` flag beside each hoisted query —
-      // false until the first result set — so templates can hold a skeleton
-      // instead of flashing their empty state. Read-only, like the query itself.
-      newQueries.add(`${key}Loaded`);
+      // Each hoisted query has its read status beside it (`<name>Status`), so a template can hold a
+      // skeleton instead of flashing its empty state. Read-only, like the query itself.
+      newQueries.add(statusName(key));
     }
   // A `$localState` field on the same node shadows the hoisted query of that name, so the write
   // check below must not treat it as read-only any more.

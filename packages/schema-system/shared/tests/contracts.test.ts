@@ -9,6 +9,8 @@ import {
   contractMemberNamed,
   HOST_CONTRACTS,
   NEUTRAL_NAMESPACES,
+  READ_STATUS_SUFFIX,
+  statusName,
   weAppUses,
 } from '../src/contracts';
 
@@ -121,6 +123,28 @@ describe('host contracts', () => {
         expect([...member.events].sort(), member.path).toEqual(announcing.sort());
       }
     }
+  });
+});
+
+describe('one read status', () => {
+  const members = [...CONTRACT_MEMBERS.values()].map(({ member }) => member);
+  const names = new Set(members.map((member) => member.path));
+
+  it('has no member whose only job is to say another has answered', () => {
+    for (const member of members) {
+      expect(member.path.endsWith('Loaded'), member.path).toBe(false);
+      // A name ending in `Status` is the read status of the member before it, never a member.
+      expect(member.path.endsWith(READ_STATUS_SUFFIX), member.path).toBe(false);
+    }
+  });
+
+  it('gives every state member a status name no member holds', () => {
+    for (const member of members.filter((m) => m.kind === 'state'))
+      expect(names.has(statusName(member.path)), statusName(member.path)).toBe(false);
+  });
+
+  it('says only of state that it loads', () => {
+    for (const member of members.filter((m) => m.loads)) expect(member.kind, member.path).toBe('state');
   });
 });
 

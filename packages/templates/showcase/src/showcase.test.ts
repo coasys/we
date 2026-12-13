@@ -1683,7 +1683,9 @@ describe('the workshop’s canvas', () => {
     // must not flash the sentence while its queries are still out.
     const key = panel('key');
 
-    expect(key).toContain('"condition":{"$":"local.onCallLoaded && local.placementsLoaded && !count(distinct(');
+    expect(key).toContain(
+      '"condition":{"$":"answered(local.onCallStatus) && answered(local.placementsStatus) && !count(distinct(',
+    );
     expect(key).toContain('No kinds yet. They appear here as cards land on the canvas — double-click it to add one.');
     expect(key).not.toContain('Nothing on the canvas yet. Double-click it to add something.');
   });

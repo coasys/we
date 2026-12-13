@@ -26,7 +26,7 @@ import { getEntity, runOperation } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
-import { HOST_CONTRACTS, REACTIVE_ACCESSOR } from '@we/schema-shared';
+import { HOST_CONTRACTS, REACTIVE_ACCESSOR, statusName } from '@we/schema-shared';
 
 import { composeStores, type StoreCompositionDeps } from '../../src/shared/composeStores';
 import { createCredential } from '../../src/shared/credential';
@@ -271,7 +271,8 @@ export function worldEntities(names: readonly string[]): Record<string, { proper
 const STATE_MEMBERS = HOST_CONTRACTS.flatMap((contract) =>
   contract.members.filter((member) => member.kind === 'state').map((member) => member.path),
 );
-const STATE_SET = new Set(STATE_MEMBERS);
+// Each state member's read status is observable beside it (`entities.declaredStatus`).
+const STATE_SET = new Set([...STATE_MEMBERS, ...STATE_MEMBERS.map(statusName)]);
 /** How fresh each state member says it is, where it says. */
 const FRESHNESS = new Map(
   HOST_CONTRACTS.flatMap((contract) =>
@@ -561,7 +562,7 @@ function projected(path: string, value: unknown): unknown {
       return byFlow(value, (detail) => {
         const d = detail as Record<string, unknown>;
         return {
-          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'recordsLoaded']),
+          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'recordsStatus']),
           definition: pick(d.definition, ['states', 'transitions', 'entities']),
           steps: (d.steps as Record<string, unknown>[]).map((step) =>
             pick(step, ['name', 'final', 'approvals', 'approverKind']),

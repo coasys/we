@@ -155,7 +155,7 @@ const rowsOf = (id: string) =>
 /** The records of the class in focus. */
 export const CLASS_ROWS = onFocus((_kind, id) => rowsOf(id));
 /** Whether they have been read — a store's list is there already. */
-export const CLASS_ROWS_LOADED = `${LISTED} || (${ON_NAMED} ? local.vocabRowsLoaded : local.classRowsLoaded)`;
+export const CLASS_ROWS_LOADED = `${LISTED} || (${ON_NAMED} ? answered(local.vocabRowsStatus) : answered(local.classRowsStatus))`;
 /** How many there are, as the heading says it: `100+` where the read stops at a page and that page is full. */
 export const CLASS_ROWS_COUNT = onFocus(
   (_kind, id) =>

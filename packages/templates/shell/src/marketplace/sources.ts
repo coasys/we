@@ -299,7 +299,9 @@ function emptyShelf(spec: ShelfSpec, source: Source): SchemaNode {
   return {
     type: '$if',
     props: {
-      condition: { $: `${SHOWN} == '${spec.key}' && local.${spec.key}ItemsLoaded && count(${shown(spec)}) == 0` },
+      condition: {
+        $: `${SHOWN} == '${spec.key}' && answered(local.${spec.key}ItemsStatus) && count(${shown(spec)}) == 0`,
+      },
       then: {
         type: '$if',
         props: {
@@ -322,7 +324,7 @@ function emptyShelf(spec: ShelfSpec, source: Source): SchemaNode {
   };
 }
 
-const ALL_LOADED = SOURCE_SHELVES.map((s) => `local.${s.key}ItemsLoaded`).join(' && ');
+const ALL_LOADED = SOURCE_SHELVES.map((s) => `answered(local.${s.key}ItemsStatus)`).join(' && ');
 const ALL_SHOWN = SOURCE_SHELVES.map((s) => `count(${shown(s)})`).join(' + ');
 
 /** "All" open with nothing on any shelf. */

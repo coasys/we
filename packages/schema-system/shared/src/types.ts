@@ -727,8 +727,8 @@ export type QueryToken = {
     /** Store path to the dataset handle (e.g. '$currentDataset', 'testStore.dataset'). */
     dataset?: string;
     /**
-     * Run only while this expression is truthy. Until then the result is empty and `<name>Loaded`
-     * stays false — the query has not been asked, rather than asked and answered with nothing.
+     * Run only while this expression is truthy. Until then the result is empty and `<name>Status`
+     * reads `loading` — the query has not been asked, rather than asked and answered with nothing.
      *
      * For a query whose shape depends on another's answer. A board's pool narrows to whatever the
      * board record says it gathers; without this the pool ran once unanchored, drew the whole space,

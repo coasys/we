@@ -137,7 +137,7 @@ export function marketplaceList(opts: MarketplaceListOptions): SchemaNode {
         /*
           Three states, not two: still loading, loaded and empty, and loaded with nothing *matching*.
 
-          It gated on the unfiltered count with no `Loaded` check — though the `$queries` entry
+          It gated on the unfiltered count with no `answered()` check — though the `$queries` entry
           right above exposes one — so every marketplace page flashed "No … available yet" on load,
           across four routes. And because the count ignored the search box while the grid honoured
           it, a search with no matches rendered a blank area with no message at all: the count said
@@ -145,7 +145,7 @@ export function marketplaceList(opts: MarketplaceListOptions): SchemaNode {
         */
         type: '$if',
         props: {
-          condition: { $: `local.${key}Loaded` },
+          condition: { $: `answered(local.${key}Status)` },
           then: {
             type: '$if',
             props: {

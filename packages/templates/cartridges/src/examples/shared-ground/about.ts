@@ -133,7 +133,7 @@ export const aboutView: TemplateSchema & { id: string } = {
     // Not `about`: the built-in About section holds that segment, and a second view asking for it is
     // given its id instead.
     segment: 'stories',
-    requires: { contracts: { entities: '^0.4', navigation: '^0.5', 'space-settings': '^0.5', 'view-state': '^0.2' } },
+    requires: { contracts: { entities: '^0.5', navigation: '^0.5', 'space-settings': '^0.5', 'view-state': '^0.2' } },
   },
   // A wrapping row, as on the declaration: the rail above the page on a phone, beside it from md.
   type: 'Row',

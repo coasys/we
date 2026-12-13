@@ -888,7 +888,7 @@ const kindRows: SchemaNode = {
       type: '$if',
       props: {
         // Both answered and neither holds a kind: "loaded and empty", never "not asked yet".
-        condition: { $: `local.onCallLoaded && local.placementsLoaded && !count(${KINDS})` },
+        condition: { $: `answered(local.onCallStatus) && answered(local.placementsStatus) && !count(${KINDS})` },
         then: {
           /*
             Faded in late, the way the kit's empty state is. The interpretation targets this reads are

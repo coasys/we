@@ -510,8 +510,8 @@ are on this canvas", or anything whose total or emptiness you need to read above
 - order and limit apply to the WHOLE list, not to each entity. offset is refused.
 - A record two entities both answer with (an abstract model and a concrete one) is listed once, as
   the first entity in the list.
-- Nothing is shown, and local.<name>Loaded stays false, until every entity has answered once.
-- An EMPTY list is an answer: loaded, no rows. So { "$": "local.producedLoaded && !count(local.produced)" }
+- Nothing is shown, and local.<name>Status reads loading, until every entity has answered once.
+- An EMPTY list is an answer: loaded, no rows. So { "$": "answered(local.producedStatus) && !count(local.produced)" }
   is a sound empty-state condition even when the list of kinds is computed.
 - One entity that cannot be read is reported and counts as having no rows; the others still show.
 - A literal list is checked name by name, like a literal name.
@@ -752,10 +752,13 @@ Solves two problems: avoids N duplicate subscriptions inside $each loops, and ma
 "$queries": { "signalTypes": { "entity": "SignalType", "subscribe": true } }
 Results are injected into local as read-only reactive arrays, read as { "$": "local.signalTypes" }.
 Query options are identical to $each's $query prop (entity, where, order, limit, include, dataset, subscribe).
-Each entry also exposes a read-only boolean local.<name>Loaded — false until the first result set (or
-error) arrives, then true for good. Gate a loading skeleton on it so the empty state only ever
-asserts "loaded and empty", never "not answered yet":
-{ "type": "$if", "props": { "condition": { "$": "local.signalTypesLoaded" }, "then": <list-or-empty>, "else": <skeleton> } }
+Each entry also exposes its read status, local.<name>Status: { state, why? }, where state is 'loading'
+(no answer yet), 'ready', 'stale' (asked again over the rows it holds, which stand until the new ones
+arrive) or 'error' (the first read failed; why says why). Every contract state member has one too,
+by the same rule: entities.declaredStatus, workflows.listStatus. answered(status) is true for any state
+but 'loading'. Gate a loading skeleton on it so the empty state only ever asserts "answered and
+empty", never "not answered yet":
+{ "type": "$if", "props": { "condition": { "$": "answered(local.signalTypesStatus)" }, "then": <list-or-empty>, "else": <skeleton> } }
 $queries and $localState share the same local namespace — avoid duplicate names across both.
 $setLocal will warn and no-op on $queries entries (they are read-only).
 A query's where or scope may read a sibling declared on the same node — { "anchorId": { "$":
@@ -764,8 +767,8 @@ written in does not matter.
 An operand that has not resolved yet is PRUNED rather than sent, and pruning WIDENS: a where loses
 the condition, a scope is dropped and the query is space-wide. Right for an optional filter; wrong
 for a query whose scope is about to exist, which would draw everything for a frame and then narrow.
-Give such a query "when": { "$": "local.boardLoaded" } and it is not asked until the condition is
-truthy — the result stays empty and local.<name>Loaded stays false, so a loading state can hold.
+Give such a query "when": { "$": "answered(local.boardStatus)" } and it is not asked until the condition is
+truthy — the result stays empty and local.<name>Status reads loading, so a loading state can hold.
 A BOUND is the exception, and the only one: an unresolved "limit" or "offset" does NOT widen — the
 query is not asked at all, exactly as a falsy "when" leaves it unasked, and it runs once the bound
 arrives. Widening a filter answers a broader question, which is visible; widening a bound asks the

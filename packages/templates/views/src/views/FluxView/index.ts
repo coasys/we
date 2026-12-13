@@ -17,7 +17,7 @@ export const fluxView: TemplateSchema = {
       that contract. Declaring it is what lets the validator hold it there — a contract added later is
       reported until it is listed.
     */
-    requires: { contracts: { identity: '^0.4' } },
+    requires: { contracts: { identity: '^0.5' } },
   },
   type: 'Column',
   props: { p: '600', gap: '600', bg: 'page' },

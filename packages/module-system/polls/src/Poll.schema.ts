@@ -209,7 +209,7 @@ export const pollsView: TemplateSchema = {
         {
           type: '$if',
           props: {
-            condition: { $: 'local.pollsLoaded && !count(local.polls)' },
+            condition: { $: 'answered(local.pollsStatus) && !count(local.polls)' },
             then: {
               type: 'Column',
               props: { ax: 'center', gap: '200', p: '600' },

@@ -136,7 +136,9 @@ A call `f(…)` or `x.f(…)` is looked up in this order:
 2. **The renderer's functions**, which every renderer provides and no operation may call: the form
    readers `error`, `valid`, `touched` and `formValid`
    ([Validation rules](values.md#validation-rules)), which read the local-state scope rather than
-   their arguments alone, and `formatJson({ text })`, which answers a JSON string indented by two
+   their arguments alone; `answered(status)`, true when a read status
+   ([Host contracts: read status](../host-contracts/README.md#read-status)) is anything but
+   `loading` and false for anything that is not one; and `formatJson({ text })`, which answers a JSON string indented by two
    spaces for reading, or the text unchanged where it does not parse (the empty text for anything
    that is not text). They are in no catalog, so a template never declares them.
 3. **Host functions**, from the function catalogs a host provides and the modules it runs

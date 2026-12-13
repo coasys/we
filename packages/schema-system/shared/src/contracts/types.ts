@@ -47,6 +47,13 @@ export interface ContractMember {
    */
   freshness?: ContractFreshness;
   /**
+   * State: the host answers it later than a template first draws, so its status (`<name>Status`)
+   * reads `loading` until it has, and again while the space on screen changes. Absent, the host
+   * answers it at once and its status is always `ready`. Every state member has a status either way.
+   * See `docs/spec/host-contracts/README.md`, "Read status".
+   */
+  loads?: true;
+  /**
    * The section of the family's specs that defines what this member holds or does, as a path under
    * `docs/spec` with its anchor (`workflows/moves.md#asking-for-a-move`). Set on every member of a
    * contract over data another spec defines; a host provides the member by implementing that section.

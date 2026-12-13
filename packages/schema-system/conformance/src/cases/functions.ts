@@ -119,6 +119,10 @@ export const FUNCTION_CASES: FunctionCase[] = numbered([
   F('valid', U),
   F('touched', 'name'),
   F('touched', U),
+  F('answered', { state: 'ready' }),
+  F('answered', { state: 'loading' }),
+  F('answered', { state: 'error', why: 'no such dataset' }),
+  F('answered', U),
   F('formValid'),
   F('formValid', U),
 

@@ -43,7 +43,9 @@ function renderMarkdown(contracts: readonly HostContract[]): string {
     '',
     'Every member of every contract, with its shape, its arguments, its capability group and the change',
     'events it is part of, and for state how fresh it is: `Own` for the person’s own change and `Peers`',
-    'for somebody else’s ([Freshness](README.md#freshness)), `—` where the contract promises no timing.',
+    'for somebody else’s ([Freshness](README.md#freshness)), `—` where the contract promises no timing;',
+    'and whether it `Loads`: answers later than a template first draws, so its status reads `loading` until',
+    'it has ([Read status](README.md#read-status)).',
     'The normative rules for reading this listing are in [the README](README.md); the same data, for',
     'tooling, is [`contracts.json`](contracts.json).',
     '',
@@ -69,7 +71,17 @@ function renderMarkdown(contracts: readonly HostContract[]): string {
       lines.push('', '### State', '');
       lines.push(
         ...table(
-          ['Member', 'Shape', 'Group', 'Events', 'Own', 'Peers', ...(specColumn ? ['Defined by'] : []), 'Holds'],
+          [
+            'Member',
+            'Shape',
+            'Group',
+            'Events',
+            'Own',
+            'Peers',
+            'Loads',
+            ...(specColumn ? ['Defined by'] : []),
+            'Holds',
+          ],
           state.map((m) => [
             code(m.path),
             code(m.shape ?? ''),
@@ -77,6 +89,7 @@ function renderMarkdown(contracts: readonly HostContract[]): string {
             events(m),
             m.freshness ? code(m.freshness.own) : '—',
             m.freshness ? code(m.freshness.peers) : '—',
+            m.loads ? 'yes' : '—',
             ...(specColumn ? [definedBy(m)] : []),
             cell(m.description),
           ]),

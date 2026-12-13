@@ -58,10 +58,14 @@ import { memberAmbient, memberKind } from '@we/module-shared';
 import {
   claimGesture,
   isExpressionToken,
+  LOADING,
   markReactive,
   parseExpression,
+  type ReadStatus,
+  READY,
   referencedPaths,
   REFUSED,
+  statusName,
 } from '@we/schema-shared';
 
 import { withPredictedReads } from '../predictedBindings';
@@ -633,7 +637,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     personOf: WIRING,
     didsOf: WIRING,
     ownProfile: state('identity'),
-    ownProfileLoaded: state('identity'),
+    // Read as its members' status (`STATUS_OF`), never by name.
+    ownProfileLoaded: WIRING,
     fetchProfile: WIRING,
     pendingAvatar: state('agent'),
     setPendingAvatar: action('agent'),
@@ -662,7 +667,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     taskStates: state('content'),
     offeredTaskStates: state('content'),
     taskFlow: state('content'),
-    vocabularyLoaded: state('content'),
+    // Read as its members' status (`STATUS_OF`), never by name.
+    vocabularyLoaded: WIRING,
     firstScreenOpen: state('content'),
     // The host's own read. A template asks for the space's `SpaceLandmark` records with a query.
     landmarks: WIRING,
@@ -912,7 +918,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // All 'space-settings': defining what a "Sighting" is in this community is the same act as
     // renaming the space — the community shaping its own container, pinned to the space on screen.
     spaceShapes: state('space-settings'),
-    shapesLoaded: state('space-settings'),
+    // Read as its members' status (`STATUS_OF`), never by name.
+    shapesLoaded: WIRING,
     shapeDraft: state('space-settings'),
     editingShapeId: state('space-settings'),
     draftErrors: state('space-settings'),
@@ -983,7 +990,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     spaceModels: state('content'),
     hintable: state('content'),
     interpretable: state('content'),
-    entitiesLoaded: state('content'),
+    // Read as its members' status (`STATUS_OF`), never by name.
+    entitiesLoaded: WIRING,
     // SpaceStore fills this on the way past, with the lists a community owns — see `vocabulary` on
     // a property declaration. Wiring between two stores, never something a template names.
     provideVocabularies: WIRING,
@@ -1659,14 +1667,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     canChange: state('keys'),
     changeBlocked: state('keys'),
     status: state('keys'),
-    statusLoaded: state('keys'),
+    // Read as its members' status (`STATUS_OF`), never by name.
+    statusLoaded: WIRING,
     did: state('keys'),
     keyId: WIRING,
     // The device store reads these two; no schema names them.
     thisDeviceRevoked: WIRING,
     thisDeviceUnlinked: WIRING,
     keyLog: state('keys'),
-    keyLogLoaded: state('keys'),
+    // Read as its members' status (`STATUS_OF`), never by name.
+    keyLogLoaded: WIRING,
     forked: state('keys'),
     fork: WIRING,
     custody: state('keys'),
@@ -1720,7 +1730,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   },
   deviceStore: {
     devices: state('devices'),
-    devicesLoaded: state('devices'),
+    // Read as its members' status (`STATUS_OF`), never by name.
+    devicesLoaded: WIRING,
     serving: state('devices'),
     deviceNoun: state('devices'),
     canManage: state('devices'),
@@ -1783,7 +1794,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     workflowsAvailable: state('content'),
     capabilities: state('content'),
     list: state('content'),
-    listLoaded: state('content'),
+    // Read as its members' status (`STATUS_OF`), never by name.
+    listLoaded: WIRING,
     runs: state('content'),
     byRecord: state('content'),
     details: state('content'),
@@ -1999,14 +2011,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],
   },
   identity: {
-    profileStore: [
-      'ownProfile',
-      'ownProfileLoaded',
-      'profiles',
-      'updateOwnProfile',
-      'setOwnProfileImage',
-      'updateOwnLocation',
-    ],
+    profileStore: ['ownProfile', 'profiles', 'updateOwnProfile', 'setOwnProfileImage', 'updateOwnLocation'],
     sessionStore: ['ownDids'],
     spaceStore: ['memberDids', 'mutedDids', 'readMarkers', 'markRead'],
   },
@@ -2046,33 +2051,16 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
   },
   vocabulary: {
-    spaceStore: [
-      'taskStates',
-      'offeredTaskStates',
-      'involvementKinds',
-      'offeredInvolvementKinds',
-      'taskFlow',
-      'vocabularyLoaded',
-    ],
+    spaceStore: ['taskStates', 'offeredTaskStates', 'involvementKinds', 'offeredInvolvementKinds', 'taskFlow'],
   },
   entities: {
-    recordStore: [
-      'displays',
-      'kinds',
-      'creatable',
-      'declared',
-      'spaceModels',
-      'hintable',
-      'interpretable',
-      'entitiesLoaded',
-    ],
+    recordStore: ['displays', 'kinds', 'creatable', 'declared', 'spaceModels', 'hintable', 'interpretable'],
   },
   workflows: {
     workflowStore: [
       'workflowsAvailable',
       'capabilities',
       'list',
-      'listLoaded',
       'runs',
       'byRecord',
       'details',
@@ -2257,7 +2245,6 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.devices': {
     deviceStore: [
       'devices',
-      'devicesLoaded',
       'serving',
       'deviceNoun',
       'canManage',
@@ -2328,10 +2315,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'canChange',
       'changeBlocked',
       'status',
-      'statusLoaded',
       'did',
       'keyLog',
-      'keyLogLoaded',
       'forked',
       'custody',
       'pending',
@@ -2389,7 +2374,6 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.models': {
     shapeStore: [
       'spaceShapes',
-      'shapesLoaded',
       'shapeDraft',
       'editingShapeId',
       'draftErrors',
@@ -2716,6 +2700,62 @@ export const DATASET_NAMES: ReadonlyMap<string, string> = new Map([
   ['weApp.spaces.globalDataset', 'globalDataset'],
   ['weApp.spaces.marketplaceDataset', 'marketplaceDataset'],
 ]);
+
+/**
+ * Where WE learns that a state member has answered: the store flag behind its read status.
+ *
+ * Every state member a template reaches has a status beside it (`entities.declaredStatus`, see
+ * `ReadStatus`). A member listed here reads `loading` until its flag turns true; every other one is
+ * one WE answers at once and reads `ready`. The flags themselves are wiring: no template names them.
+ * A neutral member listed here is one its contract marks `loads`, and the test says so.
+ */
+export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: string]> = new Map(
+  (
+    [
+      [['identity.ownProfile'], 'profileStore', 'ownProfileLoaded'],
+      [
+        [
+          'vocabulary.taskStates',
+          'vocabulary.offeredTaskStates',
+          'vocabulary.taskFlow',
+          'vocabulary.involvementKinds',
+          'vocabulary.offeredInvolvementKinds',
+        ],
+        'spaceStore',
+        'vocabularyLoaded',
+      ],
+      [
+        [
+          'entities.displays',
+          'entities.kinds',
+          'entities.creatable',
+          'entities.declared',
+          'entities.spaceModels',
+          'entities.hintable',
+          'entities.interpretable',
+        ],
+        'recordStore',
+        'entitiesLoaded',
+      ],
+      [['workflows.list', 'workflows.details'], 'workflowStore', 'listLoaded'],
+      [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
+      [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
+      [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],
+      [['weApp.models.spaceShapes'], 'shapeStore', 'shapesLoaded'],
+    ] as const
+  ).flatMap(([paths, store, flag]) => paths.map((path) => [path, [store, flag]] as const)),
+);
+
+/** A member's read status, from its store flag in `stores`; `READY` for one answered at once. */
+function statusReader(path: string, stores: Record<string, unknown>): () => ReadStatus {
+  const source = STATUS_OF.get(path);
+  if (!source) return () => READY;
+  const [store, flag] = source;
+  return () => {
+    const value = (stores[store] as Record<string, unknown> | undefined)?.[flag];
+    return (typeof value === 'function' ? (value as () => unknown)() : value) ? READY : LOADING;
+  };
+}
 
 /** The store holding a contract namespace's member in WE, or undefined when the namespace has none. */
 export function contractHome(namespace: string, member: string): string | undefined {
@@ -3161,6 +3201,15 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
       const into = namespace ? (contracts[namespace] ??= {}) : filtered;
 
       if (spec.kind === 'state') {
+        /*
+          Its read status beside it, granted with it: `entities.declared` → `entities.declaredStatus`.
+          Not enumerable: a status belongs to its read rather than being a member, so a namespace lists
+          its members alone.
+        */
+        if (namespace) {
+          const read = statusReader(`${namespace}.${name}`, stores);
+          Object.defineProperty(into, statusName(name), { enumerable: false, get: read });
+        }
         /*
           A member behind a getter is read through it on every access. The template on screen is one:
           its live document may hand out a new tree per edit, and copied once here the bag would keep

@@ -20,3 +20,13 @@ export {
   type WeAppContract,
   weAppContractOf,
 } from './weApp';
+export {
+  LOADING,
+  READ_STATUS_PROPERTIES,
+  READ_STATUS_SHAPE,
+  READ_STATUS_SUFFIX,
+  type ReadState,
+  type ReadStatus,
+  READY,
+  statusName,
+} from './readStatus';

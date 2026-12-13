@@ -2790,7 +2790,7 @@ const coasysFlowsPage = (): Scenario => {
             hint: '',
             lanes: [],
             exceptions: [],
-            recordsLoaded: true,
+            recordsStatus: { state: 'ready' },
             records: [
               record('r1', 'Fix the roof', 'Checking'),
               record('r2', 'Paint the gate', 'Draft'),
