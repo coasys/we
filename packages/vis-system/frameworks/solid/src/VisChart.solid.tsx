@@ -64,6 +64,10 @@ export function VisChart(props: VisChartProps) {
   const [brush, setBrush] = createSignal<[number, number] | null>(null);
   const [localView, setLocalView] = createSignal<[number, number] | null>(null);
   const [clockView, setClockView] = createSignal<[number, number] | null>(null);
+  // What `now` reads as in the spec's expressions: a now line moves on by itself, a minute at a time.
+  const [now, setNow] = createSignal(Date.now());
+  const ticking = setInterval(() => setNow(Date.now()), 60_000);
+  onCleanup(() => clearInterval(ticking));
 
   const spec = () => props.spec ?? {};
   const clockName = () => props.clock ?? spec().time?.clock;
@@ -93,7 +97,7 @@ export function VisChart(props: VisChartProps) {
   createEffect(() => {
     const c = clock();
     if (!c) return;
-    const extent = timeExtent(spec(), props.data);
+    const extent = timeExtent(spec(), props.data, now());
     c.contribute(`vis:${id}`, extent);
     onCleanup(() => c.contribute(`vis:${id}`, null));
   });
@@ -114,9 +118,10 @@ export function VisChart(props: VisChartProps) {
       data: props.data,
       view: view(),
       resolveColour,
+      now: now(),
     });
   });
-  const text = createMemo(() => describe(spec(), props.data));
+  const text = createMemo(() => describe(spec(), props.data, now()));
   const selectable = createMemo(() =>
     scene()
       .marks.map((m, i) => (m.selectable && m.role === 'data' ? i : -1))

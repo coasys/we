@@ -21,8 +21,12 @@ export function readField(datum: Datum | null | undefined, field: string): unkno
   return value;
 }
 
-/** A WE expression over one datum. A broken expression is false (or undefined): it never throws into a render. */
-export function evalOver(source: string, datum: Datum, index = 0): unknown {
+/**
+ * A WE expression over one datum: `datum`, its `index`, and `now` (ms) — the one moment a template
+ * cannot spell, which a now line or a "lived so far" band needs. A broken expression is undefined:
+ * it never throws into a render.
+ */
+export function evalOver(source: string, datum: Datum, index = 0, now: number = Date.now()): unknown {
   try {
     return evaluateExpression(parseCached(source), {
       root: (name) =>
@@ -30,7 +34,9 @@ export function evalOver(source: string, datum: Datum, index = 0): unknown {
           ? { bound: true, value: datum }
           : name === 'index'
             ? { bound: true, value: index }
-            : { bound: false, value: undefined },
+            : name === 'now'
+              ? { bound: true, value: now }
+              : { bound: false, value: undefined },
       call: (name, args) => getFunction(name)?.impl(args, { context: {}, stores: {} }),
     });
   } catch {
@@ -102,13 +108,13 @@ export function groupRows(rows: Datum[], fields: readonly string[]): { key: Datu
 }
 
 /** The transforms applied in order. Unknown transforms are skipped (the validator names them). */
-export function applyTransforms(rows: Datum[], transforms: readonly Transform[] | undefined): Datum[] {
+export function applyTransforms(rows: Datum[], transforms: readonly Transform[] | undefined, now?: number): Datum[] {
   let out = rows;
   for (const t of transforms ?? []) {
     if ('filter' in t && typeof t.filter === 'string') {
-      out = out.filter((row, i) => evalOver(t.filter, row, i) === true);
+      out = out.filter((row, i) => evalOver(t.filter, row, i, now) === true);
     } else if ('calculate' in t && typeof t.calculate === 'string' && t.as) {
-      out = out.map((row, i) => ({ ...row, [t.as]: evalOver(t.calculate, row, i) }));
+      out = out.map((row, i) => ({ ...row, [t.as]: evalOver(t.calculate, row, i, now) }));
     } else if ('aggregate' in t && Array.isArray(t.aggregate)) {
       const by = t.groupby ?? [];
       out = groupRows(out, by).map(({ key, rows: members }) => {

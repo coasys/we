@@ -1,8 +1,8 @@
 /**
  * Framework components the host lends to bundled modules that contribute them.
  *
- * The globe module contributes `CesiumGlobe` and the graph module `GraphView`, and neither package
- * may import Solid — a module package importing a framework is the second-runtime hazard the whole
+ * The globe module contributes `CesiumGlobe`, the graph module `GraphView` and the vis module
+ * `VisChart`, and none of them may import Solid — a module package importing a framework is the second-runtime hazard the whole
  * contract is arranged to avoid. So the host holds the Solid half, hands it to each module's
  * `createModule(host)`, and the module hands it back as a contribution the registry records. That
  * round trip is what makes `moduleRegistry.components()` the truth about which module a component
@@ -80,8 +80,22 @@ export function GlobeOnDemand(props: Record<string, unknown>) {
 /** The graph engine, its expanders, layouts and d3-force — loaded when a template first draws one. */
 export const GraphViewOnDemand = lazy(() => import('../components/GraphHost'));
 
+/**
+ * The chart, loaded when a template first draws one. The app's clocks are filled in here, as they
+ * are for the globe, so a spec's `time.clock` names the same clock a scrubber or a globe follows.
+ */
+const VisChartEngine = lazy(async () => {
+  const { VisChart } = await import('@we/vis-solid');
+  return { default: (props: Record<string, unknown>) => <VisChart {...props} clocks={appClocks()} /> };
+});
+
+export function VisChartOnDemand(props: Record<string, unknown>) {
+  return <VisChartEngine {...props} />;
+}
+
 /** What `initializeIntegrations` hands each module factory. */
 export const moduleHostComponents: Record<string, unknown> = {
   CesiumGlobe: GlobeOnDemand,
   GraphView: GraphViewOnDemand,
+  VisChart: VisChartOnDemand,
 };

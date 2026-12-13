@@ -41,5 +41,9 @@
     "vite-plugin-solid": "^2.11.15",
     "vitest": "^5.0.5"
   },
+  "context": {
+    "type": "widgets",
+    "src": "src"
+  },
   "sideEffects": false
 }

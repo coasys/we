@@ -94,6 +94,7 @@ group('transforms', () => {
   it('filters and calculates with WE expressions over datum', () => {
     expect(applyTransforms(rows, [{ filter: "datum.kind == 'voice'" }])).toHaveLength(2);
     expect(applyTransforms(rows, [{ calculate: 'datum.n * 2', as: 'm' }]).map((r) => r.m)).toEqual([6, 10, 8]);
+    expect(applyTransforms([{}], [{ calculate: 'now', as: 'at' }], 42)).toEqual([{ at: 42 }]);
     // A broken expression filters everything out rather than throwing into a render.
     expect(applyTransforms(rows, [{ filter: 'datum.n >' }])).toEqual([]);
   });

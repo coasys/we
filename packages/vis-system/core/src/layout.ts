@@ -59,6 +59,8 @@ export interface LayoutOptions {
   view?: readonly [number, number];
   /** Turns a colour name (a theme role, a palette token, CSS) into what the renderer draws. */
   resolveColour?: (name: string) => string;
+  /** The moment `now` reads as in the spec's expressions, ms. Default: the current time. */
+  now?: number;
 }
 
 /** One drawable layer after inheritance: its rows, mark and encoding. */
@@ -117,11 +119,11 @@ function aggregateEncoding(rows: Datum[], encoding: Encoding): { rows: Datum[]; 
 }
 
 /** The spec's drawable layers, with data, transforms and encoding inherited down the layer tree. */
-export function flatten(spec: VisSpec, data?: readonly Datum[]): Leaf[] {
+export function flatten(spec: VisSpec, data?: readonly Datum[], now?: number): Leaf[] {
   const leaves: Leaf[] = [];
   const walk = (unit: UnitSpec, inherited: { rows: Datum[]; encoding: Encoding }, isRoot: boolean) => {
     const base = (isRoot && data ? [...data] : undefined) ?? rowsOf(unit.data) ?? inherited.rows;
-    const rows = applyTransforms(base, unit.transform);
+    const rows = applyTransforms(base, unit.transform, now);
     const encoding = { ...inherited.encoding, ...(unit.encoding ?? {}) };
     const mark = markDef(unit.mark);
     if (mark) {
@@ -493,7 +495,7 @@ export function layout(spec: VisSpec, options: LayoutOptions = {}): Scene {
   const resolve = options.resolveColour ?? ((name: string) => name);
   const width = spec.width ?? options.width ?? DEFAULT_WIDTH;
   const height = spec.height ?? options.height ?? DEFAULT_HEIGHT;
-  const leaves = flatten(spec, options.data);
+  const leaves = flatten(spec, options.data, options.now);
   const polar = isPolar(leaves);
   const kinds = polar ? { x: null, y: null } : { x: posKind('x', leaves, spec), y: posKind('y', leaves, spec) };
   const axisOn = (ch: 'x' | 'y') =>
@@ -1216,11 +1218,11 @@ export type { PlacedSlot };
  * clock (and a scrubber on it) reaches every datum. Decorative layers — a lived band that runs from a
  * birth date, say — are left out, so they do not stretch the range.
  */
-export function timeExtent(spec: VisSpec, data?: readonly Datum[]): [number, number] | null {
+export function timeExtent(spec: VisSpec, data?: readonly Datum[], now?: number): [number, number] | null {
   if (!spec.time) return null;
   let lo = Infinity;
   let hi = -Infinity;
-  for (const leaf of flatten(spec, data)) {
+  for (const leaf of flatten(spec, data, now)) {
     if (leaf.mark.decorative) continue;
     for (const channel of ['x', 'x2'] as const) {
       const def = leaf.encoding[channel];

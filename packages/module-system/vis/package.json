@@ -1,0 +1,46 @@
+{
+  "name": "@we/module-vis",
+  "version": "0.1.0",
+  "description": "Visualisation feature module — charts drawn from a declarative spec, with ring and timeline parts",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build": "we-build",
+    "build:steps": "tsup",
+    "dev": "tsup --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "main": "./dist/index.js",
+  "module": "./dist/index.js",
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@we/vis-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@we/module-shared": "workspace:*",
+    "@we/schema-shared": "workspace:*"
+  },
+  "devDependencies": {
+    "@we/cli": "workspace:*",
+    "@we/module-shared": "workspace:*",
+    "@we/schema-shared": "workspace:*",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.5"
+  },
+  "context": {
+    "type": "plugins",
+    "src": "src/catalog.ts"
+  },
+  "sideEffects": false
+}

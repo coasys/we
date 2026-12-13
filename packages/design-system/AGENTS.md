@@ -574,6 +574,8 @@ the relations between them. Picks up model types added later with no template ch
 - **A canvas with a grid** — `backdrop: { pattern: 'dots', gap: 24 }`, or `'lines'`; it pans and
 zooms with the canvas and is coloured from a role (`border` unless `color` says otherwise).
   Props: seeds?: SeedSpec | SeedSpec[], expansion?: ExpansionSpec, revision?: string | number | boolean, live?: boolean, layout?: LayoutSpec, nodeStyle?: NodeStyleRules, edgeStyle?: EdgeStyleRules, behaviours?: BehaviourSpec[], reified?: Record<string, { source: string; target: string; type?: string; sourceType?: string; targetType?: string; }>, width?: string, height?: string, bg?: string, backdrop?: GraphBackdrop, showStatus?: boolean, empty?: string, emptyIcon?: string, emptyGradient?: string, emptyAction?: JSX.Element, pressableCards?: boolean, showControls?: boolean, controls?: string[], onNodeClick?: ((node: GraphNode & { recordId?: string; recordType?: string; fields: { name: string; value: string; }[]; }) => void), expandRequest?: { id: string; expanders?: string[]; direction?: "in" | "out" | "both"; } | null, onNodeDoubleClick?: ((node: GraphNode & { recordId?: string; recordType?: string; }) => void), onEdgeClick?: ((edge: GraphEdge & { recordId?: string; recordType?: string; }) => void), onEdgeRetarget?: ((payload: { id: string; end: "source" | "target"; nodeId: string; nodeType: string; recordId?: string; recordType?: string; }) => void), onEdgeReroute?: ((payload: { id: string; points: EdgeWaypoint[]; recordId?: string; recordType?: string; }) => void), onEdgeAnchor?: ((payload: { id: string; end: "source" | "target"; side: "" | "n" | "e" | "s" | "w"; recordId?: string; recordType?: string; }) => void), onEdgeCreate?: ((payload: { source: GraphNode; target: GraphNode; sourceId: string; sourceType: string; targetId: string; targetType: string; sourceLabel: string; targetLabel: string; }) => void), onCanvasDoubleClick?: ((payload: { x: number; y: number; }) => void), onCanvasClick?: ((payload: { x: number; y: number; }) => void), onSelectionChange?: ((ids: string[]) => void), onNodeDragEnd?: ((payload: { id: string; x: number; y: number; recordId?: string; recordType?: string; opened?: boolean; carried?: { recordId: string; recordType: string; x: number; y: number; }[]; cards: { recordId: string; recordType: string; x: number; y: number; }[]; }) => void), onSeedSummary?: ((payload: { source: string; } & Record<string, unknown>) => void), onNodeArrange?: ((payload: { id: string; into: "child" | "sibling" | "loose"; recordId: string; recordType: string; pending?: boolean; changed?: boolean; edge?: { id: string; type: string; data?: Record<string, GraphValue>; }; targetId?: string; targetType?: string; before?: boolean; order?: string[]; x: number; y: number; }) => void), resizable?: boolean, onNodeResize?: ((payload: { id: string; x: number; y: number; width: number; height: number; recordId?: string; recordType?: string; }) => void), onDrop?: ((payload: { entity: string; id: string; dataset?: string; label: string; x: number; y: number; within?: { entity: string; id: string; }; preview?: { thumbnail?: string; author?: string; source?: string; }; }) => void), nodeActions?: NodeAction[], onNodeAction?: ((payload: { action: string; id: string; recordId?: string; recordType?: string; value?: unknown; preview?: boolean; x: number; y: number; }) => void), focus?: string, focusCentre?: boolean, folded?: string[], onNodeFold?: ((payload: { id: string; recordId?: string; recordType?: string; folded: boolean; count: number; }) => void), open?: string[], onNodeOpen?: ((payload: { id: string; recordId?: string; recordType?: string; open: boolean; }) => void), onDeleteSelection?: ((payload: { recordId?: string; recordType?: string; kind?: "node" | "edge"; count: number; records?: { recordId: string; recordType: string; }[]; }) => void), carry?: boolean, selectionActions?: NodeAction[], onSelectionAction?: ((payload: { action: string; records: { recordId: string; recordType: string; }[]; count: number; value?: unknown; preview?: boolean; }) => void), onUndo?: (() => void), onRedo?: (() => void), onPointerAt?: ((at: { x: number; y: number; } | null) => void), onViewport?: ((region: GraphRegion) => void), region?: GraphRegion | null, reframeOn?: string | number | boolean | null, host?: GraphHostBindings
+- VisChart
+  Props: spec?: VisSpec, data?: Datum[], clock?: string, clocks?: VisClocks, selection?: "point" | "interval" | "none", onSelect?: ((datum: Datum | null) => void), onHover?: ((datum: Datum | null) => void), onBrush?: ((brush: VisBrush | null) => void), canvasAbove?: number, showTable?: boolean, children?: JSX.Element
 
 ---
 
@@ -584,3 +586,111 @@ a name not listed here does not exist, and the component will warn rather than r
 
 - CesiumGlobe: [`packages/module-system/globe/AGENTS.md`](../module-system/globe/AGENTS.md)
 - GraphView: [`packages/graph-system/AGENTS.md`](../graph-system/AGENTS.md)
+
+### VisChart
+
+VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer, transform) plus slots (template children placed at positions in the chart) and time (an x axis bound to a clock). Data comes from the data prop or data.values in the spec or a layer; layers inherit data and encoding. Expressions in filter, calculate and condition.test are WE expressions over datum. Not drawn: facet/concat/repeat, selections declared in the spec (use onSelect, onHover, onBrush), maps (use the globe), 3D, log/pow scales, binning and time units (use calculate). visProblems({ spec }) lists what a spec uses that is not drawn.
+
+**mark**
+
+- `bar` — Bars: from zero to the value along the quantitative axis, across a band of the other. With x and x2 on a time axis and y on lanes, a span (a roadmap task, a project). Stacks when a color field splits a band.
+  - cornerRadius: number — Rounded corners, px.
+  - thickness: number — Across the axis when there is no band to fill (a time axis), px.
+  - color: string — A theme role (accent, text-muted, green, blue), a palette position (green-500) or CSS.
+  - Example: `{ "mark": "bar", "encoding": { "x": { "field": "day", "type": "nominal" }, "y": { "field": "posts", "type": "quantitative", "aggregate": "sum" } } }`
+- `rect` — A box from x to x2 and y to y2; a channel left out fills the plot that way (a background band).
+  - cornerRadius: number
+  - decorative: boolean — Not hit-tested and left out of the text alternative.
+  - Example: `{ "mark": { "type": "rect", "color": "accent-soft", "decorative": true }, "encoding": { "x": { "field": "from", "type": "temporal" }, "x2": { "field": "to" } } }`
+- `point` — A dot at x, y (or at theta, radius in a polar chart).
+  - size: number — Area in square px; default 48.
+  - shape: 'circle' | 'square'
+  - Example: `{ "mark": "point", "encoding": { "x": { "field": "at", "type": "temporal" }, "y": { "field": "lane", "type": "nominal" } } }`
+- `line` — A line through the data sorted along x, one per color value. Cartesian only.
+  - interpolate: 'linear' | 'step'
+  - strokeWidth: number
+  - strokeDash: number[]
+  - Example: `{ "mark": "line", "encoding": { "x": { "field": "day", "type": "temporal" }, "y": { "field": "count", "type": "quantitative" } } }`
+- `area` — A filled band under a line, or between y and y2; stacks by color. Cartesian only.
+  - interpolate: 'linear' | 'step'
+  - Example: `{ "mark": "area", "encoding": { "x": { "field": "day", "type": "temporal" }, "y": { "field": "count", "type": "quantitative" }, "color": { "field": "kind" } } }`
+- `rule` — A line: across the whole plot at an x (or a y) — a now line, a target — or from y to y2 at x. In a polar chart, a hand from innerRadius to outerRadius at theta.
+  - strokeDash: number[]
+  - innerRadius: number | "N%" — Polar: where the hand starts.
+  - Example: `{ "data": [{}], "transform": [{ "calculate": "now", "as": "at" }], "mark": { "type": "rule", "color": "danger" }, "encoding": { "x": { "field": "at", "type": "temporal" } } }`
+- `arc` — A ring segment or pie slice. theta nominal: equal segments, one per value. theta quantitative alone: a pie, each datum its share. theta with theta2 (or a scale domain): a span of the circle. radius nominal: one ring per value. Rings of one chart share its centre; layers with different innerRadius/outerRadius nest.
+  - innerRadius: number | "N%" — px, or a share of the chart radius.
+  - outerRadius: number | "N%"
+  - padAngle: number — Gap between neighbours, radians.
+  - Example: `{ "mark": { "type": "arc", "innerRadius": "60%", "padAngle": 0.01 }, "encoding": { "theta": { "field": "season", "type": "nominal" }, "color": { "field": "season" } } }`
+- `text` — A label at x, y, or in a polar chart at the middle of theta and at mark.radius.
+  - text: string — The text when no text channel gives it.
+  - radius: number | "N%" — Polar: how far out the label sits.
+  - fontSize: number
+  - fontWeight: number | string
+  - align: 'left' | 'center' | 'right'
+  - baseline: 'top' | 'middle' | 'bottom'
+  - dx: number
+  - dy: number
+  - Example: `{ "mark": { "type": "text", "radius": "85%" }, "encoding": { "theta": { "field": "season", "type": "nominal" }, "text": { "field": "season" } } }`
+
+**channel**
+
+- `x` — Horizontal position. temporal makes a time axis (bound to spec.time when given); nominal/ordinal a band axis; quantitative a linear one.
+- `y` — Vertical position. A nominal y lists lanes from the top down.
+- `x2` — Where a bar, rect or rule ends along x: a span from x to x2.
+- `y2` — Where a bar, rect, rule or area ends along y.
+- `theta` — Angle, clockwise from twelve o’clock. Makes the chart polar.
+- `theta2` — Where an arc ends: a span of the circle from theta to theta2.
+- `radius` — Distance from the centre: quantitative scales from innerRadius to outerRadius; nominal gives each value its own ring.
+- `radius2` — Where an arc starts radially, with radius its outer edge.
+- `color` — Fill (and stroke of lines). A field: a palette by value, or a blend for quantitative; scale.range names the colours. value: one colour.
+- `fill` — Fill only.
+- `stroke` — Outline only.
+- `opacity` — Opacity, 0–1; a quantitative field scales from 0.15 to 1.
+- `size` — Point area; a quantitative field scales from 12 to 320 square px.
+- `text` — A text mark’s text; format applies to numbers.
+- `key` — A datum’s identity, so selection survives the data changing.
+- `tooltip` — What hovering a mark (and its row in the text alternative) shows; by default every encoded field.
+
+**transform**
+
+- `filter` — Keep the rows a WE expression over datum holds for (WE expressions, not Vega’s).
+  - Example: `{ "transform": [{ "filter": "datum.kind == 'voice' && datum.count > 0" }] }`
+- `calculate` — Add a field computed by a WE expression over datum, index and now (the current time, ms).
+  - as: string — The new field.
+  - Example: `{ "transform": [{ "calculate": "datum.minutes / 60", "as": "hours" }] }`
+- `aggregate` — Group by fields and summarise: count, sum, mean, min, max, median, distinct. A channel may also aggregate itself (y: { field, aggregate: "sum" }).
+  - aggregate: { op, field?, as }[]
+  - groupby: string[]
+  - Example: `{ "transform": [{ "aggregate": [{ "op": "count", "as": "n" }], "groupby": ["author"] }] }`
+
+**scale**
+
+- `linear` — Numbers. Options on a channel’s scale: domain, range, zero, nice, clamp, reverse.
+- `band` — Categories as bands (bars); padding sets the gap.
+- `point` — Categories as points (lines, dots).
+- `ordinal` — Categories to colours, by scale.range.
+- `time` — Instants on a time axis; ticks come from spec.time.calendar’s units when one is named, else from the gregorian calendar.
+
+**slot**
+
+- `center` — The chart’s middle; in a polar chart sized to the free disc inside its innermost ring, so a node (or another chart) placed there nests.
+  - Example: `{ "slots": [{ "at": "center" }] }`
+- `each` — One child node per datum of a named layer, each centred on its mark: the remaining children are consumed in order.
+  - Example: `{ "slots": [{ "at": { "each": "months" }, "width": 40, "height": 40 }] }`
+- `mark` — The middle of one mark, by layer name and datum index.
+  - Example: `{ "slots": [{ "at": { "mark": "seasons", "index": 2 } }] }`
+- `point` — A point in data terms, read through the chart’s scales: { x, y }, or { theta, radius } in a polar chart.
+  - Example: `{ "slots": [{ "at": { "x": "2026-05-01", "y": "Moments" } }] }`
+
+**time**
+
+- `time` — spec.time ties the x axis to one of the app’s clocks: the clock’s range in view is the axis, and dragging pans it, the wheel and +/- zoom it, so a globe or list on the same clock moves with the chart. calendar (a shipped id such as mementer, or a Space calendar) names the ticks by its units, the finest of units that fits.
+  - clock: string — The clock’s name; the VisChart clock prop overrides it.
+  - calendar: string | Calendar — A shipped calendar id or a calendar document.
+  - units: string[] — The calendar units to tick by, largest first.
+  - interactive: boolean — Pan and zoom; default true.
+  - minSpan: number — The narrowest view a zoom reaches, ms.
+  - maxSpan: number — The widest, ms.
+  - Example: `{ "time": { "clock": "main", "calendar": "mementer", "units": ["game", "spin", "play"] } }`

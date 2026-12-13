@@ -79,8 +79,8 @@ function tableOf(leaf: Leaf): VisTable {
 }
 
 /** A summary line and one table per layer that draws data (decorative layers are left out). */
-export function describe(spec: VisSpec, data?: readonly Datum[]): VisDescription {
-  const leaves = flatten(spec, data).filter((l) => !l.mark.decorative && l.rows.length > 0);
+export function describe(spec: VisSpec, data?: readonly Datum[], now?: number): VisDescription {
+  const leaves = flatten(spec, data, now).filter((l) => !l.mark.decorative && l.rows.length > 0);
   const tables = leaves.map(tableOf).filter((t) => t.columns.length > 0);
   const kinds = [...new Set(leaves.map((l) => MARK_NOUN[l.mark.type] ?? l.mark.type))];
   const top = markDef(spec.mark);
