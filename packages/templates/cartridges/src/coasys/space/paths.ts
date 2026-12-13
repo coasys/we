@@ -1,5 +1,5 @@
 import type { SchemaNode, SchemaProp, ViewDraws } from '@we/schema-shared';
-import { openRecord } from '@we/template-kit';
+import { CARD_ON_PARAM, openRecord } from '@we/template-kit';
 
 import { VOCABULARY_NAMES } from './vocabulary.ts';
 
@@ -77,11 +77,23 @@ export const dnaPage = (focus: string): SchemaProp => ({
 export const INSPECTOR_PANEL = 'inspector';
 
 /**
- * Open a record in the inspector beside the view: name it in the address, which is what the inspector
- * reads, and open the inspector's panel, which starts closed.
+ * `CARD_ON_PARAM` is the canvas the inspected card was opened from, where it was not the space's own,
+ * as `<canvas>|<card>`. Every way in through `openRecord` writes it; it names the card too, so that an
+ * address changed some other way says nothing about the next card.
  */
-export const inspect = (id: string, type: SchemaProp): SchemaProp[] => [
-  ...openRecord(id, type),
+export { CARD_ON_PARAM };
+
+/** The canvas the inspected card was opened from, or `otherwise`. Both are expressions. */
+export const openedOn = (otherwise: string): string =>
+  `split(navigation.params.${CARD_ON_PARAM} ?? '', '|')[1] == navigation.params.card ? split(navigation.params.${CARD_ON_PARAM} ?? '', '|')[0] : (${otherwise})`;
+
+/**
+ * Open a record in the inspector beside the view: name it in the address, which is what the inspector
+ * reads, and open the inspector's panel, which starts closed. `canvas` is an expression for the canvas
+ * the record was pressed on, where that is not the space's own — see `CARD_ON_PARAM`.
+ */
+export const inspect = (id: string, type: SchemaProp, canvas?: string): SchemaProp[] => [
+  ...openRecord(id, type, canvas ? { $: `(${canvas}) + '|' + ${id}` } : ''),
   { $invoke: 'viewState.openTemplatePanel', args: [INSPECTOR_PANEL] },
 ];
 
@@ -132,6 +144,21 @@ export const personPath = (didExpr: string): string => `navigation.spacePath + '
 
 /** Which part of the page the address is on — '' for a channel's chat. */
 export const PAGE_EXPR = "navigation.templateSegments[0] ? navigation.templateSegments[0] : ''";
+
+/**
+ * A channel's chat covering the whole window: on a phone, once the tree lane is folded, the thread
+ * is the window — the app's bar included — and its own bar's way back opens the lane again. Only on
+ * a phone: on a desktop a folded lane and the view sit side by side, as they always have.
+ *
+ * The phone is the surface at `base` — under `sm`, the same breakpoint `layoutStore.narrowWindow`
+ * answers to. A template answers to its own surface, never to the window: `narrowWindow` is
+ * chrome's. It is the host, not this mark, that says when the ask holds — a `"window"` mark is
+ * granted only while the window is narrow (`windowCover.ts`), so a wider window keeps its chrome and
+ * its bands whatever this answers. Which is exactly what lets the mark read the surface's tier: the
+ * frame it could empty only under a narrow window never moves on a wider one, so the mark cannot
+ * chase the tier that writes it.
+ */
+export const CHAT_COVERS = "surface.tier == 'base' && ('tree' in layout.collapsedLanes)";
 
 /**
  * The groups of the tree that are pages as well: pressing the row opens the page, a full view of what

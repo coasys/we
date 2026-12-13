@@ -30,6 +30,24 @@ export type Display =
   | 'table-cell'
   | 'list-item'
   | 'none';
+/** How an element may mix with what is behind it: `mix-blend-mode`'s keywords. */
+export type BlendMode =
+  | 'normal'
+  | 'multiply'
+  | 'screen'
+  | 'overlay'
+  | 'darken'
+  | 'lighten'
+  | 'color-dodge'
+  | 'color-burn'
+  | 'hard-light'
+  | 'soft-light'
+  | 'difference'
+  | 'exclusion'
+  | 'hue'
+  | 'saturation'
+  | 'color'
+  | 'luminosity';
 export type FlexDirection = 'row' | 'row-reverse' | 'column' | 'column-reverse';
 export type FlexMainAxis = 'start' | 'center' | 'end' | 'between' | 'around' | 'even';
 export type FlexCrossAxis = 'start' | 'center' | 'end' | 'stretch';
@@ -198,6 +216,28 @@ export interface DesignSystemProps {
   x?: number | string;
   y?: number | string;
   rotate?: number | string;
+  /**
+   * How the element is drawn: CSS filter functions — `grayscale(1)`, `sepia(0.4) contrast(1.2)`,
+   * `blur(4px)`, `drop-shadow(0 2px 6px rgb(0 0 0 / 0.3))` — or `none`.
+   *
+   * With `hoverProps: { filter: 'none' }` a photograph printed in grey comes up in colour under the
+   * pointer; bound to a record (`filter: { $: "row.mono ? 'grayscale(1)' : 'none'" }`) each picture
+   * keeps its own treatment. Only the functions: a `url()` would name an SVG filter somewhere else,
+   * which is a fetch, so a value with one (or with a backslash, which can spell one) is dropped.
+   */
+  filter?: string;
+  /**
+   * How the element mixes with what is behind it (`mix-blend-mode`): `multiply` lays ink on paper —
+   * black type stays black, white goes clear — and `screen` the light equivalent. `normal` by default.
+   */
+  blend?: BlendMode;
+  /**
+   * Where the element is cut (`clip-path`): one basic shape — `polygon(0 0, 100% 0, 100% 70%, 85% 100%,
+   * 0 100%)`, `inset(0 0 12px 0 round 8px)`, `circle(50%)`, `ellipse(…)`, `path('M0 0 …')` — perhaps
+   * with its reference box, or `none`. What is cut away takes no pointer and shows what is behind.
+   * Shapes only: no `url()`.
+   */
+  clip?: string;
   transition?: string;
 
   // Typography

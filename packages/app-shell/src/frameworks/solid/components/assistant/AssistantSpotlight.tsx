@@ -12,11 +12,10 @@
  * assistant's next reply does not claim to be showing something nobody can see.
  */
 import { tokenVar } from '@we/design-utils';
-import { createEffect, createSignal, onCleanup, Show, untrack } from 'solid-js';
+import { createEffect, createSignal, onCleanup, Show } from 'solid-js';
 
 import { pointSelector } from '../../../../shared/assistant/screenActions';
 import type { Pointing } from '../../../../shared/stores/AssistantStore';
-import type { LauncherRow } from '../../../../shared/stores/space/types';
 import { useStore } from '../../stores/useStore';
 
 /** How long the spotlight stays without a press. */
@@ -25,9 +24,9 @@ const SHOWN_MS = 7000;
 const FIND_MS = 2000;
 const PAD = 6;
 
-function selectorOf(pointing: Pointing, launchers: LauncherRow[]): { selector: string; nth?: number } | undefined {
+function selectorOf(pointing: Pointing): { selector: string; nth?: number } | undefined {
   if ('node' in pointing.what) return { selector: `[data-we-node-id="${CSS.escape(pointing.what.node)}"]` };
-  return pointSelector(pointing.what.target, launchers);
+  return pointSelector(pointing.what.target);
 }
 
 /**
@@ -65,14 +64,13 @@ function find({ selector, nth }: { selector: string; nth?: number }): Element | 
 
 export function AssistantSpotlight() {
   const assistant = useStore('assistantStore');
-  const spaceStore = useStore('spaceStore');
   const [box, setBox] = createSignal<DOMRect | null>(null);
 
   createEffect(() => {
     const pointing = assistant.pointing();
     setBox(null);
     if (!pointing) return;
-    const selector = selectorOf(pointing, untrack(spaceStore.moduleLaunchers));
+    const selector = selectorOf(pointing);
     const began = performance.now();
     let frame = 0;
     let target: Element | null = null;

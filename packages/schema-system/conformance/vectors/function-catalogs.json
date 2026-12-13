@@ -2841,6 +2841,52 @@
       "result": "2026"
     },
     {
+      "id": "calendar.calendarFile.1",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "title": "Seed swap, Hall; bring jars",
+        "start": "2026-12-13T10:30:00Z",
+        "end": "2026-12-13T12:00:00Z",
+        "location": "Polytunnel",
+        "description": "Line one\nline two",
+        "uid": "ev:1"
+      },
+      "result": "data:text/calendar;charset=utf-8,BEGIN%3AVCALENDAR%0D%0AVERSION%3A2.0%0D%0APRODID%3A-%2F%2FWE%2F%2FCalendar%20file%2F%2FEN%0D%0ABEGIN%3AVEVENT%0D%0AUID%3Aev%3A1%0D%0ADTSTAMP%3A20261213T103000Z%0D%0ADTSTART%3A20261213T103000Z%0D%0ADTEND%3A20261213T120000Z%0D%0ASUMMARY%3ASeed%20swap%5C%2C%20Hall%3B%20bring%20jars%0D%0ALOCATION%3APolytunnel%0D%0ADESCRIPTION%3ALine%20one%5Cnline%20two%0D%0AEND%3AVEVENT%0D%0AEND%3AVCALENDAR"
+    },
+    {
+      "id": "calendar.calendarFile.2",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "title": "No end",
+        "start": "2026-12-13T10:30:00Z"
+      },
+      "result": "data:text/calendar;charset=utf-8,BEGIN%3AVCALENDAR%0D%0AVERSION%3A2.0%0D%0APRODID%3A-%2F%2FWE%2F%2FCalendar%20file%2F%2FEN%0D%0ABEGIN%3AVEVENT%0D%0AUID%3A20261213T103000Z-No%20end%0D%0ADTSTAMP%3A20261213T103000Z%0D%0ADTSTART%3A20261213T103000Z%0D%0ADTEND%3A20261213T103000Z%0D%0ASUMMARY%3ANo%20end%0D%0AEND%3AVEVENT%0D%0AEND%3AVCALENDAR"
+    },
+    {
+      "id": "calendar.calendarFile.3",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "title": "No start"
+      },
+      "result": ""
+    },
+    {
+      "id": "calendar.calendarFile.4",
+      "note": "calendarFile, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarFile",
+      "options": {
+        "$undefined": true
+      },
+      "result": ""
+    },
+    {
       "id": "boards.arrangedBoard.1",
       "note": "arrangedBoard, from the boards catalog",
       "catalog": "boards",

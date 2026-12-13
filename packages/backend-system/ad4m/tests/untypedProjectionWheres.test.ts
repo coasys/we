@@ -65,7 +65,12 @@ describe('a projection’s where over an untyped relation', () => {
       },
     });
     // Only the classes that declare `kind` can hold a member with one.
-    expect([...new Set(asked.map((a) => a.entity))].sort()).toEqual(['CollectionBlock', 'Involvement', 'ModelRun']);
+    expect([...new Set(asked.map((a) => a.entity))].sort()).toEqual([
+      'BundleListing',
+      'CollectionBlock',
+      'Involvement',
+      'ModelRun',
+    ]);
     expect(asked[0].query).toEqual({ where: { kind: 'reply', id: ['r1', 'call1', 'r2'] }, properties: ['kind'] });
     expect(rows.map((r) => [r.$replyCount, r.$mine, r.$first])).toEqual([
       [2, ['r1', 'r2'], 'r2'],

@@ -1,28 +1,27 @@
 /**
  * What the space's assistant may do on the person's screen, and how each is done.
  *
- * A short list on purpose. Each entry is something the person could have pressed themselves — a rail
- * button, a sidebar entry, a template's press — so the assistant gains no reach a template lacks; it
+ * A short list on purpose. Each entry is something the person could have pressed themselves — a
+ * sidebar entry, a template's press, a module's panel — so the assistant gains no reach a template lacks; it
  * can take somebody to the place it is talking about. Nothing here writes: a change to the space
  * goes through the assistant's own tools, under the space's rules.
  *
  * Two kinds ask first (`confirm`): a press that begins something with the person's microphone or
- * camera (a call), and one that takes them out of the space this conversation belongs to. Opening a
+ * camera (a call), and one that takes them to another space. Opening a
  * dialog does not ask: the dialog is the question. Never here: signing out, deleting a space, keys
  * and identity, anything on the way to signing in.
  */
-import type { PointTarget, UiToolsetOptions } from '@we/agent-tools';
+import type { PointTarget, UiAction, UiToolsetOptions } from '@we/agent-tools';
 import type { Accessor } from '@we/reactivity';
 
 import type { EditorStore } from '../stores/EditorStore';
 import { MARKETPLACE_TABS, MY_SETTINGS_SECTIONS, SPACE_SETTINGS_SECTIONS } from '../stores/shell/views';
 import type { ShellStore } from '../stores/ShellStore';
-import type { LauncherRow } from '../stores/space/types';
 import type { SpaceStore } from '../stores/SpaceStore';
 
 /**
  * The space's layout in the editor, as the assistant panel's switch and the assistant drive it: the
- * editing session the rail's layout button opens, in visual editing or in preview.
+ * editing session the editor's own way in opens, in visual editing or in preview.
  */
 export interface LayoutEditing {
   /** The space keeps its own copy of the layout, which is the only one edited from here. */
@@ -38,16 +37,12 @@ export interface LayoutEditing {
   stop: () => void;
 }
 
-/** A rail button's key, as the spotlight finds it — see `ChromeRail.schema.ts` and `accountRail.ts`. */
+/** A piece of chrome's key, as the spotlight finds it — see `Sidebar.schema.ts` and `accountRail.ts`. */
 const KEYED_TARGETS: Record<string, { key: string; description: string }> = {
-  space_settings_button: {
-    key: 'space-settings',
-    description:
-      'The button in the rail that opens the space’s settings: its name and picture, people and what they may do, its look, features and workflows.',
-  },
   assistant_button: {
     key: 'assistant',
-    description: 'The button in the rail that opens and closes this conversation.',
+    description:
+      'The Assistant entry at the top of the sidebar, which opens and closes this conversation from anywhere.',
   },
   edit_toggle_button: {
     key: 'assistant-edit-toggle',
@@ -69,37 +64,17 @@ const KEYED_TARGETS: Record<string, { key: string; description: string }> = {
   },
 };
 
-/** The rail's module buttons share one key: each is found by where it comes in the rail. */
-const LAUNCHER_KEY = 'module-launcher';
-const PANEL = 'panel:';
-
 /**
- * The parts of the host's screen the assistant may point at by name (`point_at`), as they are now:
- * the fixed ones, and a `panel:<id>` for each of the space's rail buttons. A layout's own nodes need
- * no entry: they are pointed at by id.
+ * The parts of the host's screen the assistant may point at by name (`point_at`): the fixed ones. A
+ * layout's own nodes need no entry: they are pointed at by id. A module's panel has no button on WE's
+ * own screen to point at — the assistant opens it (`open_panel`).
  */
-export function assistantPointTargets(launchers: LauncherRow[]): PointTarget[] {
-  return [
-    ...Object.entries(KEYED_TARGETS).map(([name, { description }]) => ({ name, description })),
-    ...launchers.map((l) => ({
-      name: `${PANEL}${l.id}`,
-      description: `The rail button “${l.label}”${l.starts ? `; pressing it starts ${l.starts}` : ''}.`,
-    })),
-  ];
+export function assistantPointTargets(): PointTarget[] {
+  return Object.entries(KEYED_TARGETS).map(([name, { description }]) => ({ name, description }));
 }
 
-/**
- * Where a target is on the page: the selector, and which of its matches. Undefined for a name that is
- * not one of {@link assistantPointTargets}.
- */
-export function pointSelector(
-  target: string,
-  launchers: LauncherRow[],
-): { selector: string; nth?: number } | undefined {
-  if (target.startsWith(PANEL)) {
-    const nth = launchers.findIndex((l) => l.id === target.slice(PANEL.length));
-    return nth < 0 ? undefined : { selector: `[data-we-key="${LAUNCHER_KEY}"]`, nth };
-  }
+/** Where a target is on the page. Undefined for a name that is not one of {@link assistantPointTargets}. */
+export function pointSelector(target: string): { selector: string; nth?: number } | undefined {
   const keyed = KEYED_TARGETS[target];
   return keyed ? { selector: `[data-we-key="${keyed.key}"]` } : undefined;
 }
@@ -124,68 +99,82 @@ export function assistantScreenActions(deps: ScreenActionDeps): UiToolsetOptions
     );
   };
   return {
-    actions: [
-      {
-        name: 'open_space_settings',
-        description:
-          'Opens the space’s settings: its name and picture, who is in it and what they may do, its look, its features, its words for things, and its workflows.',
-        arg: { name: 'section', description: 'the part to open at', options: [...SPACE_SETTINGS_SECTIONS] },
-      },
-      {
-        name: 'edit_layout',
-        description:
-          'Switches the space’s layout to visual editing, where the person selects a part and changes it by hand. The same as the pencil at the top of this conversation.',
-      },
-      {
-        name: 'preview_layout',
-        description:
-          'Switches the layout back from visual editing to preview: as everyone sees it, with the editor still open. The same as the eye at the top of this conversation.',
-      },
-      { name: 'stop_editing', description: 'Closes the layout editor.' },
-      {
-        name: 'edit_look',
-        description: 'Opens the theme editor on the space’s look, for changing colours and type by hand.',
-      },
-      {
-        name: 'open_panel',
-        description:
-          'Presses one of the space’s rail buttons — a call, transcription, notes — as the person would. Pass its id; the ids are the ones the space has (each `panel:<id>` among the point targets).',
-        arg: { name: 'panel', description: 'the rail button’s id' },
-        confirm: (arg) => {
-          const starts = launcher(arg)?.starts;
-          return starts ? `Start ${starts}?` : undefined;
+    // Read at each reply: which panels there are to open is the space's, as it is then.
+    get actions(): UiAction[] {
+      return [
+        {
+          name: 'open_space_settings',
+          description:
+            'Opens the space’s settings: its name and picture, who is in it and what they may do, its look, its features, its words for things, and its workflows.',
+          arg: { name: 'section', description: 'the part to open at', options: [...SPACE_SETTINGS_SECTIONS] },
         },
-      },
-      {
-        name: 'open_my_settings',
-        description: `Opens the person’s own settings (not the space’s), at a section: ${MY_SETTINGS_SECTIONS.map((s) => `${s.name} (${s.holds})`).join(', ')}.`,
-        arg: { name: 'section', description: 'the section', options: MY_SETTINGS_SECTIONS.map((s) => s.name) },
-      },
-      {
-        name: 'open_marketplace',
-        description: 'Opens the marketplace, where templates, views, themes and apps are found and installed.',
-        arg: { name: 'tab', description: 'the tab to open at', options: [...MARKETPLACE_TABS] },
-      },
-      {
-        name: 'go_to_space',
-        description:
-          'Takes the person to another of their spaces, by its name. This conversation stays with this space, so the reply ends there: say anything else first.',
-        arg: { name: 'space', description: 'the space’s name' },
-        confirm: (arg) => {
-          const space = spaceNamed(arg);
-          return space ? `Go to ${space.name}? This conversation stays here.` : undefined;
+        {
+          name: 'edit_layout',
+          description:
+            'Switches the space’s layout to visual editing, where the person selects a part and changes it by hand. The same as the pencil at the top of this conversation.',
         },
-      },
-      {
-        name: 'start_new_space',
-        description: 'Opens the dialog for making a new space. The person fills it in themselves.',
-      },
-      {
-        name: 'join_space',
-        description: 'Opens the dialog for joining a space by the address an invitation gave them.',
-        arg: { name: 'link', description: 'the invitation’s address, if they gave it' },
-      },
-    ],
+        {
+          name: 'preview_layout',
+          description:
+            'Switches the layout back from visual editing to preview: as everyone sees it, with the editor still open. The same as the eye at the top of this conversation.',
+        },
+        { name: 'stop_editing', description: 'Closes the layout editor.' },
+        {
+          name: 'edit_look',
+          description: 'Opens the theme editor on the space’s look, for changing colours and type by hand.',
+        },
+        {
+          name: 'open_panel',
+          description:
+            'Opens one of the panels the space’s features offer — a call, transcription, notes — as the person would.',
+          arg: {
+            name: 'panel',
+            description: 'the panel’s id',
+            options: deps.spaceStore.moduleLaunchers().map((l) => l.id),
+          },
+          confirm: (arg) => {
+            const starts = launcher(arg)?.starts;
+            return starts ? `Start ${starts}?` : undefined;
+          },
+        },
+        {
+          name: 'open_my_settings',
+          description: `Opens the person’s own settings (not the space’s), at a section: ${MY_SETTINGS_SECTIONS.map((s) => `${s.name} (${s.holds})`).join(', ')}.`,
+          arg: { name: 'section', description: 'the section', options: MY_SETTINGS_SECTIONS.map((s) => s.name) },
+        },
+        {
+          name: 'open_marketplace',
+          description:
+            'Opens the marketplace, where templates, views, themes, parts, apps, kinds of record, flows and rules are found and installed.',
+          arg: { name: 'tab', description: 'the tab to open at', options: [...MARKETPLACE_TABS] },
+        },
+        {
+          name: 'open_my_library',
+          description:
+            'Opens their own library: what they have kept from their spaces and installed, drawn as it looks, on the marketplace’s shelves.',
+          arg: { name: 'tab', description: 'the shelf to open at', options: [...MARKETPLACE_TABS] },
+        },
+        {
+          name: 'go_to_space',
+          description:
+            'Takes the person to another of their spaces, by its name. The reply ends there: say anything else first.',
+          arg: { name: 'space', description: 'the space’s name' },
+          confirm: (arg) => {
+            const space = spaceNamed(arg);
+            return space ? `Go to ${space.name}? This conversation stays here.` : undefined;
+          },
+        },
+        {
+          name: 'start_new_space',
+          description: 'Opens the dialog for making a new space. The person fills it in themselves.',
+        },
+        {
+          name: 'join_space',
+          description: 'Opens the dialog for joining a space by the address an invitation gave them.',
+          arg: { name: 'link', description: 'the invitation’s address, if they gave it' },
+        },
+      ];
+    },
     invoke(action, arg) {
       switch (action) {
         case 'open_space_settings':
@@ -237,6 +226,11 @@ export function assistantScreenActions(deps: ScreenActionDeps): UiToolsetOptions
           deps.shellStore.openView('marketplace', `/${tab}`);
           return Promise.resolve(`The marketplace is open at ${tab}.`);
         }
+        case 'open_my_library': {
+          const tab = arg && MARKETPLACE_TABS.includes(arg) ? arg : 'parts';
+          deps.shellStore.openView('marketplace', `/${tab}?shelf=mine`);
+          return Promise.resolve(`Their library is open at ${tab}.`);
+        }
         case 'go_to_space': {
           const space = spaceNamed(arg);
           if (!space) {
@@ -254,7 +248,7 @@ export function assistantScreenActions(deps: ScreenActionDeps): UiToolsetOptions
           void deps.spaceStore.navigateToSpace(space.spaceId);
           return Promise.resolve({
             text: `They are in ${space.name} now.`,
-            ends: `Here is ${space.name}. Its own assistant is in its panel, for anything you want to change there.`,
+            ends: `Here is ${space.name}. Ask me here for anything you want to change in it.`,
           });
         }
         case 'start_new_space':

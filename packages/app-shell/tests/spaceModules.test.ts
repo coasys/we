@@ -82,7 +82,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         spaces = createSpaceList({
           ...h.ctx,
           routeStore: { segments: () => [], navigate: () => {} },
-          templateStore: { appTemplate: () => null, preloadSpaceTemplates: () => Promise.resolve() } as never,
+          templateStore: {
+            appTemplate: () => ({ type: 'Column' }),
+            preloadSpaceTemplates: () => Promise.resolve(),
+          } as never,
           shapeStore: { addRecordTypes: () => Promise.resolve([]) } as never,
         });
         const writes = createSpaceWrites(h.ctx);
@@ -93,6 +96,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             draftOf: () => undefined,
             defaultTemplateId: () => '',
             currentTemplate: { type: 'Column' },
+            appTemplate: () => ({ type: 'Column' }),
           } as never,
           layoutStore: {
             dockGeometry: () => ({}),

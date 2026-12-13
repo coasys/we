@@ -96,6 +96,11 @@ export function templateNodeId(record: RecordInput, alias: string): string | und
   return prepareForModel(readRecord(record).template).realId(alias);
 }
 
+/** The template a stored record holds, as the model reads it: every node by its alias (`n12`). */
+export function templateTree(record: RecordInput): SchemaNode {
+  return prepareForModel(readRecord(record).template).schema;
+}
+
 const strings = (value: unknown): string[] => (Array.isArray(value) ? value.map(String) : []);
 
 const readTool: AgentTool = {

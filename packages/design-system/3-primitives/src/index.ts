@@ -14,6 +14,7 @@ import './primitives/divider';
 import './primitives/draggable';
 import './primitives/drop-zone';
 import './primitives/drawer';
+import './primitives/field';
 import './primitives/file-upload';
 import './primitives/form-field';
 import './primitives/icon';

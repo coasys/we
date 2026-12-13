@@ -32,7 +32,15 @@
 import { defineModule, type ModuleDefinition, type ModuleHost } from '@we/module-shared';
 
 import { devCursorsAvailable } from './devCursors';
-import { cursorToggle, driverStrip, fakeCursorControls, problemStrip, wheelButton, wheelMenuItem } from './Live.schema';
+import {
+  cursorMenuItem,
+  cursorToggle,
+  driverStrip,
+  fakeCursorControls,
+  problemStrip,
+  wheelButton,
+  wheelMenuItem,
+} from './Live.schema';
 import { createLiveStore } from './store';
 
 export { CURSOR_TTL_MS, cursorIntervalMs, LIVE_PROTOCOL_VERSION, parseLiveMessage, VIEW_REPEAT_MS } from './protocol';
@@ -104,6 +112,11 @@ export const liveModule: ModuleDefinition = defineModule({
         `we-menu-item`s, contributed as such rather than asking the call to translate a button it
         cannot read. Sharing your pointer is on the rail instead (below).
       */
+      /*
+        Sharing your pointer, in a deployment where cursors do not start on arrival: there the switch
+        is the call's, as it was, and cursors end with the call. Elsewhere it is on the rail.
+      */
+      { anchor: 'call-menu', node: cursorMenuItem, order: 20 },
       { anchor: 'call-menu', node: wheelMenuItem, order: 21 },
       { anchor: 'call-status', node: driverStrip, order: 10 },
       { anchor: 'call-status', node: problemStrip, order: 11 },
@@ -141,7 +154,8 @@ export const liveModule: ModuleDefinition = defineModule({
         activeLabel: 'Stop sharing your pointer',
         action: 'toggleCursors',
         activeWhen: 'cursorsOn',
-        availableWhen: 'canShareCursors',
+        // Only where cursors start on arrival; elsewhere the call's More menu holds the switch.
+        availableWhen: 'cursorsOnRail',
       },
       /*
         Somebody else is driving, so what is on offer is following them.
@@ -202,6 +216,24 @@ export const liveModule: ModuleDefinition = defineModule({
         // `override`, not `restrict`: following is opted into per person at the moment it happens, so
         // there is nothing here a member needs a veto over that the Stop button does not already give.
         levels: ['deployment', 'space'],
+      },
+      {
+        key: 'cursorsOnArrival',
+        label: 'Cursors on arrival',
+        description:
+          'Start sharing pointers when somebody arrives in a space, switched from the rail. Off: they start off, are switched on from a call’s More menu, and end with the call.',
+        type: 'boolean',
+        default: true,
+        // A deployment's choice of how cursors behave, not a community's or a person's.
+        levels: ['deployment'],
+      },
+      {
+        key: 'trails',
+        label: 'Cursor trails',
+        description: 'Draw a fading trail behind each cursor.',
+        type: 'boolean',
+        default: true,
+        levels: ['deployment'],
       },
     ],
   },

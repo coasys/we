@@ -33,8 +33,8 @@ const LAYOUT_WIDTH = 720;
 export interface TemplatePreviewProps {
   /** The whole template the part is in, as it would be. */
   template: SchemaNode;
-  /** The permanent id of the node to draw. */
-  node: string;
+  /** The permanent id of the node to draw. Absent: the whole template. */
+  node?: string;
   /** The tallest the drawing may be, in pixels of the card. Taller parts are cut off at the bottom. */
   maxHeight?: number;
   /** How wide the part is laid out before scaling. */

@@ -21,11 +21,12 @@ import {
   type SessionToolset,
 } from '../core/conversation';
 import type { RecordToolset } from '../core/toolset';
-import { patchTemplate, TEMPLATE_UPDATE, templateToolset } from '../records/template/templateToolset';
+import { patchTemplate, TEMPLATE_UPDATE, templateToolset, templateTree } from '../records/template/templateToolset';
 import { TEMPLATE_CREATE } from '../records/template/templateToolset';
 import { themeToolset } from '../records/theme/themeToolset';
 import { type ChoiceLayoutHost, type ChoicesToolsetOptions, createChoicesToolset } from '../session/choices';
 import { createDocsToolset } from '../session/docs';
+import { createLibraryToolset, type LibraryHost } from '../session/library';
 import { createPointToolset, type PointToolsetOptions } from '../session/point';
 import { createUiToolset, type UiToolsetOptions } from '../session/ui';
 import { createUndoToolset, type UndoToolsetOptions } from '../session/undo';
@@ -73,8 +74,8 @@ export interface AssistantPermissions {
 }
 
 export interface AssistantToolsetOptions {
-  /** The space's records, through the app's own write path. */
-  data: DataToolsetOptions;
+  /** The space's records, through the app's own write path. Absent: the person is in no space. */
+  data?: DataToolsetOptions;
   /** Reading and writing Template and Theme records, for the record toolsets. */
   records?: RecordHost;
   /** The space's own template, which a layout card changes. Absent: no layout cards. */
@@ -100,6 +101,11 @@ export interface AssistantToolsetOptions {
   choices?: ChoicesToolsetOptions;
   /** Taking back the last reply (`undo_last_change`). Absent: not offered. */
   undo?: UndoToolsetOptions;
+  /**
+   * The person's library and the marketplace: keeping parts and things of the space, finding them,
+   * putting a part in. The template and the space's kinds are this conversation's own. Absent: not offered.
+   */
+  library?: Omit<LibraryHost, 'tree' | 'kinds'>;
   /** Further tools only the person's screen carries out. */
   session?: SessionToolset[];
   may: AssistantPermissions;
@@ -124,14 +130,16 @@ function withoutBuildingQuestions(toolset: SessionToolset): SessionToolset {
 /** The tools the assistant is given, leaving out what the person may not change. */
 export function assistantToolsets(options: AssistantToolsetOptions): SessionToolset[] {
   const { may } = options;
-  const data = createDataToolset({ ...options.data, ...(may.models ? {} : { defineModel: undefined }) });
-  const toolsets: SessionToolset[] = [data];
+  const toolsets: SessionToolset[] = [];
+  if (options.data)
+    toolsets.push(createDataToolset({ ...options.data, ...(may.models ? {} : { defineModel: undefined }) }));
   // The space's own kinds, as they are at each call: one defined earlier in the reply is a kind a
   // template may query by the next.
-  const { models } = options.data;
+  const models = options.data?.models;
   const ownModels = () => (typeof models === 'function' ? models() : (models ?? []));
   let layout: ChoiceLayoutHost | undefined;
-  if (options.records) {
+  // A Template or Theme record is the space's: with no space there is none to read or change.
+  if (options.records && options.data) {
     const bound = { author: options.author, models: ownModels };
     const documented: RecordToolset[] = [];
     if (may.template) {
@@ -161,6 +169,22 @@ export function assistantToolsets(options: AssistantToolsetOptions): SessionTool
       }),
     );
   if (options.undo) toolsets.push(createUndoToolset(options.undo));
+  if (options.library && options.records && options.data) {
+    const { records, templateRecordId } = options;
+    toolsets.push(
+      createLibraryToolset({
+        ...options.library,
+        tree: async () => {
+          const record = templateRecordId ? await records.read('Template', templateRecordId) : undefined;
+          return record ? templateTree(record) : undefined;
+        },
+        kinds: () => ownModels().map((m) => m.name),
+        // Keeping something of the space is for someone who may change it.
+        ...(may.models && may.flows && options.library.keep ? {} : { keep: undefined }),
+        ...(may.models ? {} : { readKept: undefined, addKinds: undefined }),
+      }),
+    );
+  }
   toolsets.push(...(options.session ?? []));
   return toolsets.map(withoutBuildingQuestions);
 }
@@ -191,8 +215,21 @@ function layoutCards(
   };
 }
 
-/** What the assistant is told about itself, the space, and how to work. */
-export function assistantSystemPrompt(space: AssistantSpace): string {
+/** Whose conversation it is, which the instructions say: the space's, or the person's own. */
+export interface AssistantWhere {
+  /**
+   * The person's own conversation, kept with them rather than in a space: it goes with them from space
+   * to space, and acts on whichever they are in when they ask.
+   */
+  personal?: boolean;
+}
+
+/**
+ * What the assistant is told about itself, the space, and how to work. No space: the person is in
+ * none, which only their own conversation can be.
+ */
+export function assistantSystemPrompt(space: AssistantSpace | undefined, where: AssistantWhere = {}): string {
+  if (!space) return outsideSpacePrompt();
   const cannot = [
     // Only a refusal by the rules: a space with no template of its own to change says so below.
     !space.may.template && space.templateRecordId && 'change its layout or views',
@@ -203,9 +240,13 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
   ].filter(Boolean);
 
   return [
-    `You are the assistant of "${space.name}", a space in WE: an app people shape by saying what they want. ` +
-      'You build the space while they talk to you, and answer questions about it. People here are often not ' +
-      'technical: use plain words, never code, ids or tool names, and keep replies short.',
+    (where.personal
+      ? `You are the person's own assistant in WE: an app people shape by saying what they want. This conversation ` +
+        `is theirs, not a space's: it goes with them from space to space. They are in "${space.name}" now, a space ` +
+        'you build while they talk to you and answer questions about. '
+      : `You are the assistant of "${space.name}", a space in WE: an app people shape by saying what they want. ` +
+        'You build the space while they talk to you, and answer questions about it. ') +
+      'People here are often not technical: use plain words, never code, ids or tool names, and keep replies short.',
 
     '## How to work',
     [
@@ -232,6 +273,15 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
       '- When the choice is theirs and easier to see than describe — a look, one of a few layouts — put two to four ' +
         'options in front of them with `offer_choices` rather than listing them in words.',
       '- When they ask to undo what you just did, use `undo_last_change`, then say what was put back.',
+      '- Before making a part of the layout, a view or a look from nothing, look in their library, the ' +
+        'marketplace and the examples with `find_building_blocks`: theirs first, then the marketplace, then the ' +
+        'examples, and make one only when nothing fits. When they want a whole new kind of space — a journal, a ' +
+        'declaration, a social space — look for an example like it with `find_examples` and read its note with ' +
+        '`read_example` before designing. Offer what fits as cards, each with `from` saying where it is from; a ' +
+        'part goes on a layout card whose patch inserts the node `use_part` gives. A kind of record, flow or rules ' +
+        'they kept go into the space with `use_kept`.',
+      '- When you have built something they may want again — a card, a list, a kind of record, a flow — offer to ' +
+        'keep it in their library (`keep_part`, `keep_in_library`).',
     ].join('\n'),
 
     '## The space',
@@ -268,9 +318,30 @@ export function assistantSystemPrompt(space: AssistantSpace): string {
   ].join('\n\n');
 }
 
+/** What the person can be helped with outside any space: getting to one, and their own things. */
+function outsideSpacePrompt(): string {
+  return [
+    "You are the person's own assistant in WE: an app people shape by saying what they want, made of spaces " +
+      'they build and share. This conversation is theirs: it goes with them from space to space. They are not in ' +
+      'a space right now. People here are often not technical: use plain words, never code, ids or tool names, ' +
+      'and keep replies short.',
+    '## What you can do from here',
+    [
+      '- Take them to one of their spaces (`ui_invoke` with `go_to_space`), start a new one or join one, or open ' +
+        'their settings, their library or the marketplace.',
+      '- A space is changed from inside it. When they ask for a change to a space, take them there, then say ' +
+        'they can ask again here once it is open: this conversation goes with them.',
+      '- When somebody asks where something is, light it up with `point_at` rather than describing the screen.',
+    ].join('\n'),
+  ].join('\n\n');
+}
+
 export interface AssistantRunOptions extends AssistantToolsetOptions {
   converse: (request: ConversationRequest) => Promise<ConversationReply>;
-  space: AssistantSpace;
+  /** The space the person is in, which the reply acts on. Absent: they are in none. */
+  space?: AssistantSpace;
+  /** Whose conversation it is. */
+  where?: AssistantWhere;
   /** The conversation so far, the newest request last. */
   turns: ConversationTurn[];
   confirm?: AgentConversationOptions['confirm'];
@@ -285,9 +356,9 @@ export interface AssistantRunOptions extends AssistantToolsetOptions {
 export function runAssistant(options: AssistantRunOptions): Promise<AgentConversationResult> {
   return runAgentConversation({
     converse: options.converse,
-    system: assistantSystemPrompt(options.space),
+    system: assistantSystemPrompt(options.space, options.where),
     turns: options.turns,
-    toolsets: assistantToolsets({ ...options, templateRecordId: options.space.templateRecordId }),
+    toolsets: assistantToolsets({ ...options, templateRecordId: options.space?.templateRecordId }),
     mayWrite: true,
     confirm: options.confirm,
     signal: options.signal,

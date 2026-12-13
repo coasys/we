@@ -69,17 +69,19 @@ describe('sharing your pointer and taking the wheel', () => {
     expect(homes).toEqual(['live → cursors']);
   });
 
-  it('reaches a call only through the More menu’s anchor, and only with the wheel', () => {
-    const homes = modules.flatMap((module) =>
+  it('reaches a call only through the More menu’s anchor: the wheel always, the pointer only where the rail does not offer it', () => {
+    const slots = modules.flatMap((module) =>
       (module.contributes?.slots ?? [])
         .filter((slot) => POINTER_OR_WHEEL.test(JSON.stringify(slot.node)))
-        .map((slot) => `${module.manifest.id} → ${slot.anchor}`),
+        .map((slot) => ({ home: `${module.manifest.id} → ${slot.anchor}`, json: JSON.stringify(slot.node) })),
     );
-    expect(homes).toEqual(['live → call-menu']);
-    const slot = modules
-      .flatMap((module) => module.contributes?.slots ?? [])
-      .find((entry) => WHEEL.test(JSON.stringify(entry.node)));
-    expect(JSON.stringify(slot?.node)).not.toMatch(POINTER);
+    expect(slots.map((slot) => slot.home)).toEqual(['live → call-menu', 'live → call-menu']);
+    const wheel = slots.filter((slot) => WHEEL.test(slot.json));
+    const pointer = slots.filter((slot) => POINTER.test(slot.json));
+    expect(wheel).toHaveLength(1);
+    expect(pointer).toHaveLength(1);
+    expect(wheel[0].json).not.toMatch(POINTER);
+    expect(pointer[0].json).toContain('!modules.live.cursorsOnRail');
   });
 
   it('is in no panel, and placed by no template, view or bundle', () => {

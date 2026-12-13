@@ -572,6 +572,44 @@ space to whatever box it lands in — so one authored layout is never *broken*, 
 a page is a \`Column\`. The test is whether the coordinates carry meaning the author chose: two
 photos overlapping at an angle, yes; three cards in a row, no.
 
+### A living drawing behind a section — we-field
+
+\`we-field\` draws a slow generative pattern in hairlines and answers the pointer: a backdrop for a
+hero, a chapter opener, a landing page. It fills its box, so it goes behind content like this:
+
+\`\`\`json
+{
+  "type": "Column",
+  "props": { "position": "relative", "minHeight": "480px", "p": "600" },
+  "children": [
+    {
+      "type": "we-field",
+      "props": { "pattern": "filings", "position": "absolute", "top": "0", "right": "0", "bottom": "0", "left": "0" }
+    },
+    { "type": "Column", "props": { "position": "relative", "gap": "400" }, "children": ["…"] }
+  ]
+}
+\`\`\`
+
+- **Patterns**, named for what is drawn: \`network\` (clusters of nodes; activity spreads, new nodes
+  bud toward the pointer), \`mend\` (a maze of short lines that wears away and is repaired),
+  \`play\` (soft outlined shapes that drift, merge and split), \`filings\` (dashes in a flow, like
+  iron filings; the one under the pointer turns and the turn spreads), \`cycles\` (dandelions that
+  grow, seed and sink; the pointer is wind). \`seed\` changes the layout; the same seed always
+  draws the same picture.
+- **Colour comes from the theme.** Strokes are shades of the field's \`color\` (default
+  \`text-muted\`) and of the accent, so \`color\`, \`tone\` and the theme all reach it, light or dark.
+  Do not try to colour it any other way.
+- **The content after it needs \`position: "relative"\`.** The field is positioned, so it paints over
+  anything that is not; the parent needs \`position: "relative"\` and a height for the field to fill.
+- **It takes no pointer events.** It reads the pointer from its section (or its parent), so it
+  answers a hand over the text in front of it without taking clicks from that text.
+- **\`interactive\` makes the field itself the thing:** it takes the pointer, becomes a labelled
+  button (a click acts where it lands; Enter acts near the middle), and in \`play\` shapes can be
+  grabbed and thrown. Only where nothing in front of it needs the clicks.
+- **Reduced motion is handled:** for somebody who asked for less motion it draws one still frame
+  and moves only in answer to input. It also stops while off-screen.
+
 ### Titled section on a card
 
 \`\`\`json
@@ -679,6 +717,14 @@ themselves come from a \`$query\`.
 The label is mounted only while the rail is open rather than narrowed to nothing: at collapsed width
 there is no room for it, and a hidden-but-present label is still in the accessibility tree and still
 found by find-in-page.
+
+On a phone there is no hover: a tap reports the pointer arriving and nothing reports it leaving.
+Below \`sm\` (\`layoutStore.narrowWindow\`) WE's rail is a bar across the top instead — the kit's
+\`railShell({ compact })\` draws it — whose mark is a \`we-button\` labelled "Menu"
+(\`{ "$toggleLocal": "expanded" }\`, \`expanded\` bound to \`local.expanded\`) that opens the rail over
+the whole window. \`onMouseEnter\` is gated on \`!layoutStore.narrowWindow\`, and every row that goes
+somewhere also shuts the rail (\`closeWhenCompact\`), so the place chosen is what shows. The app's
+\`meta.frame.narrow\` gives the page the band under the bar rather than the column beside it.
 
 A group heading toggles its own id in the set, and its body reveals on the block axis:
 

@@ -1,8 +1,8 @@
 # Space policy
 
 A space's **policy** says who may do what to its records. It is held in the space, so it survives a
-template switch, a fork and an export, and every write anybody makes in the space is judged by it at
-the one point every write passes.
+template switch, a fork and an export, and every write made through WE is judged by it at the one
+point every such write passes.
 
 The format and the evaluator are in `packages/backend-system/shared/src/policy.ts`. What the host adds
 (presets, the version in force, the write check) is in `packages/app-shell/src/shared/spacePolicy.ts`.
@@ -72,9 +72,21 @@ and the write goes through as soon as a read succeeds.
 
 The same holds for what the policy is judged with. A space whose roles or grants cannot be read
 refuses the write as `unreadable`, since no roles would leave the space with no admins and its
-creator's word. So does a dataset known to be a space (the one on screen, or one the agent holds a
-`Space` record of) whose own `Space` record cannot be read. Any other dataset whose record cannot be
-read cannot be told from one that is not a space, and its write is not judged.
+creator's word. So does a dataset whose own `Space` record cannot be read: a failed read does not say
+it is not a space, and a space just joined may not be listed yet. Only the global discovery space and
+the marketplace, which are directories rather than spaces of this agent's, are not judged when theirs
+cannot be read. Nor is another app's dataset that is not known as a space: it holds its own schema
+and none of WE's (`isSpaceAwaitingRecord`), so the read fails there for want of the `Space` shape.
+A schema check that fails, or a session with no schema port, refuses.
+
+Nor does a read that answers with no `Space` record say it. For a space this agent already holds, or
+a joined dataset, the record has not synced yet: the space is **still arriving**, so writes are
+refused until the record has. A directory, a dataset made here and not shared, and another app's
+dataset (one holding its own schema and none of WE's, `isSpaceAwaitingRecord`) are not spaces waiting
+for a record, and are not judged. A dataset counts as another app's only when the schema check
+answers so: one that fails, or no schema port to ask, counts as still arriving. Neither is the dataset on screen that opened as another app's while
+it is being made a space: it holds WE's schema by then, and the writes that make it one are checked
+before its record can be read.
 
 ## Where it is enforced
 
@@ -129,7 +141,9 @@ through the record, which is an edit.) For the same reason, setting a relation's
   space's roles have not been read, which a settings page says rather than guessing — and
   `canAdministerCurrentSpace`, which templates read as `spaceSettings.canAdministerCurrentSpace`. The
   write check the composition registers is the policy store's, then the space store's agreement
-  rule.
+  rule. The `id` of `canAdministerSpace(id)` is the local dataset id. A joined space's record is
+  found through the dataset's shared address (`isSpaceSelf`), never by the record's `uuid`: that is
+  the creator's id for the record, and it differs from a joiner's dataset id.
 - **Templates.** `spaceSettings.policy` is the policy in force, with each permission as a sentence.
   `can({ policy: spaceSettings.policy, action, record })` lets a template decide what to offer. It is a
   convenience only: the write is judged again when it is made.
@@ -212,15 +226,23 @@ closed names its actions.
 ## What it does not do yet
 
 - **Reads are not governed.** Everything in a space is visible to everybody in it.
+- **A grant or revoke can be erased.** A revoke is the grant's `revokedAt`, and on AD4M two writes
+  can remove it. `RoleGrant.revokedAt` is a plain property, and its setter removes every
+  existing `we://revoked_at` link before it adds the new one, so another member's write erases an
+  admin's revoke, and the grant counts as held again. The executor also applies a peer's removal of a
+  shared link without an authority check, so a raw `removeLinks` can erase a revoke or the grant
+  itself. Append-only governance records are the fix
+  ([coasys/we#691](https://github.com/coasys/we/issues/691)).
 - **Approvals and evidence** belong to workflows (see [workflows.md](./workflows.md)), not to
   permissions. A permission that needs several people to agree, or a record to exist first, is later.
-  So is a workflow transition as an action the policy names.
+  So is a workflow transition as an action the policy names. In a workflow, the backend does not count
+  a bot's vote as its owner's.
 - **Membership is open.** Everybody who has joined is a member, and joining is by link. A permission
   to join comes first after this.
 - **Judged by the writer's own app.** The check runs in the app making the write, so it holds where
-  every member uses a version of WE that has it. A write made by other software straight to the
-  space's data, or by a version from before policies, is not judged. Counting only permitted writes
-  when reading is the next step for the production adapter.
+  every member uses a version of WE that has it. Writes that skip WE (MCP, scripts, other software, a
+  version from before policies) are not checked by WE, so a role grant written that way gives its
+  role; the executor will check writes ([ad4m#2163](https://github.com/coasys/ad4m/issues/2163)).
 - **Who "me" is to the policy.** The viewer is the session's `me.person`, from its one read of who
   this device speaks for (the same read `identity.ownDids` and the identity store come from), and
   never asked of `PersonPort`; the write check, the roles and `spaceSettings.policy` all read it.

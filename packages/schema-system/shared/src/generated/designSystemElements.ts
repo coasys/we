@@ -18,6 +18,7 @@ export const DESIGN_SYSTEM_ELEMENTS: readonly string[] = [
   'we-draggable',
   'we-drawer',
   'we-drop-zone',
+  'we-field',
   'we-file-upload',
   'we-form-field',
   'we-html',
