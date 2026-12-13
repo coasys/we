@@ -88,39 +88,48 @@ export function readHosts(storage: HostStorage | undefined = safeLocalStorage())
   try {
     const stored: unknown = JSON.parse(storage?.getItem(HOSTS_KEY) ?? '[]');
     if (Array.isArray(stored)) {
-      for (const item of stored) if (typeof item === 'string' && isHttpUrl(item)) hosts.push(item.replace(/\/+$/, ''));
+      for (const item of stored) {
+        const host = typeof item === 'string' ? normaliseHost(item) : null;
+        if (host) hosts.push(host);
+      }
     }
   } catch {
     // A list that cannot be read is no list: the join page's host below is still there.
   }
-  const joined = readKeyHost(storage);
+  const joined = normaliseHost(readKeyHost(storage) ?? '');
   if (joined) hosts.push(joined);
   return [...new Set(hosts)];
 }
 
-/** Whether `host` is this computer, the one place `http://` is allowed. */
-function isLoopback(hostname: string): boolean {
-  return hostname === 'localhost' || hostname === '[::1]' || /^127(\.\d{1,3}){3}$/.test(hostname);
+/**
+ * The one form a host is kept and compared in: origin and path, without a trailing slash, query or
+ * fragment. The path stays because the key login uses the address whole (a host behind a reverse
+ * proxy lives under one) and the join page keeps the full address it was given, so both sources name
+ * the same host the same way. `null` when it is not an http(s) address.
+ */
+export function normaliseHost(value: string): string | null {
+  try {
+    const url = new URL(value.trim());
+    if (url.protocol !== 'https:' && url.protocol !== 'http:') return null;
+    return (url.origin + url.pathname).replace(/\/+$/, '');
+  } catch {
+    return null;
+  }
 }
 
 /**
- * The origin a typed address names, or an error in words for the person. `https://` for any host;
- * `http://` only for one on this device, where no one can read the traffic on the way.
+ * The address a typed host names, in the form hosts are kept in ({@link normaliseHost}), or an error
+ * in words for the person. `https://` only: the release app allows no cleartext traffic.
  */
 export function parseHostAddress(input: string): string {
-  const text = input.trim();
   let url: URL;
   try {
-    url = new URL(text);
+    url = new URL(input.trim());
   } catch {
     throw new Error('That isn’t an address. Use one like https://host.example:12000.');
   }
-  if (url.protocol === 'https:') return url.origin;
-  if (url.protocol === 'http:') {
-    if (isLoopback(url.hostname)) return url.origin;
-    throw new Error('Use an https:// address. http:// works only for a host on this device.');
-  }
-  throw new Error('Use an https:// address, like https://host.example:12000.');
+  if (url.protocol !== 'https:') throw new Error('Use an https:// address, like https://host.example:12000.');
+  return normaliseHost(url.href) as string;
 }
 
 /** Adds the host at `input` to the list; a host already listed is not listed twice. */
@@ -141,7 +150,9 @@ export function addHostAddress(input: string, storage: HostStorage | undefined =
 /** Forgets the host at `address`, including as the join page's host. */
 export function removeHostAddress(address: string, storage: HostStorage | undefined = safeLocalStorage()): void {
   if (!storage) return;
-  const rest = readHosts(storage).filter((host) => host !== address);
+  const target = normaliseHost(address) ?? address;
+  const rest = readHosts(storage).filter((host) => host !== target);
   storage.setItem(HOSTS_KEY, JSON.stringify(rest));
-  if (readKeyHost(storage) === address) storage.removeItem(KEY_HOST_KEY);
+  const joined = readKeyHost(storage);
+  if (joined !== null && normaliseHost(joined) === target) storage.removeItem(KEY_HOST_KEY);
 }

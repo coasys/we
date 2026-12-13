@@ -330,6 +330,22 @@ describe('baseStore, the first run', () => {
     const { store } = make(host({ identity: source }));
     await until(() => store.stage() === 'connect');
   });
+
+  it('ignores a stored skip where hosts are added: a phone with no identity always lands on the first run', async () => {
+    const platform = createTestPlatform();
+    platform.storage.setItem(START_NOW_HERE_KEY, '1');
+    const hosts = fakeHosts(['https://a.example']);
+    const source = { ...fakeIdentity(view()).source, skipped: () => true };
+    const { store } = make(
+      host({ kind: 'phone', identity: source, hosts: hosts.list, connections: hosts.connections }),
+      { platform },
+    );
+    await until(() => store.stage() === 'first-run');
+    expect(store.canAddHosts()).toBe(true);
+    // Settings stays reachable from the first run.
+    store.openPage('settings');
+    expect(store.page()).toBe('settings');
+  });
 });
 
 describe('baseStore, the connection', () => {

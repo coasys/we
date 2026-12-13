@@ -12,7 +12,7 @@ import { COLLAPSED } from './lockup.ts';
  * - **starting / failed** — the desktop's own backend coming up, and why it did not, with "Try
  *   again". It used to be an error box and a quit.
  * - **first-run** — this device speaks for nobody yet: "Create new identity", "Link to another device",
- *   "Restore with recovery phrase", and "Skip for now", on a phone as on a computer: a phone makes an
+ *   "Restore with recovery phrase", and, on a computer, "Skip for now" (a phone has no skip: it cannot sign in to a host without an identity): a phone makes an
  *   identity and keeps its master key, links to one, or restores one from the 12 words. A door a host
  *   cannot open is drawn closed with its reason. Every door opens the host's own identity window — the
  *   only place the 12 words are ever shown or typed. A desktop whose account is not made yet, or is
@@ -311,12 +311,20 @@ const firstRun = screen('base__first-run', [
         },
       },
     },
-    row({
-      icon: 'arrow-right',
-      title: 'Skip for now',
-      detail: 'Set up your identity later in Settings.',
-      onClick: { $invoke: 'baseStore.startNow' },
-    }),
+    // Only where there are no hosts to add: a phone with no identity cannot sign in to any host, so
+    // it has no way to start without one.
+    {
+      type: '$if',
+      props: {
+        condition: { $: '!baseStore.canAddHosts' },
+        then: row({
+          icon: 'arrow-right',
+          title: 'Skip for now',
+          detail: 'Set up your identity later in Settings.',
+          onClick: { $invoke: 'baseStore.startNow' },
+        }),
+      },
+    },
   ]),
   // A step that made the identity and could not publish it did change something: the master key
   // is kept here. Said whenever it is so, after the step and after a relaunch alike.
@@ -400,7 +408,7 @@ const connect = screen('base__connect', [
           },
           {
             type: 'we-button',
-            props: { variant: 'primary', onClick: { $invoke: 'baseStore.openPage', args: ['devices'] } },
+            props: { variant: 'solid', onClick: { $invoke: 'baseStore.openPage', args: ['devices'] } },
             children: ['Add a host'],
           },
         ],
@@ -465,7 +473,7 @@ const offline = screen('chrome__offline', [
     children: [
       {
         type: 'we-button',
-        props: { variant: 'primary', loading: { $: 'baseStore.busy' }, onClick: { $invoke: 'baseStore.retry' } },
+        props: { variant: 'solid', loading: { $: 'baseStore.busy' }, onClick: { $invoke: 'baseStore.retry' } },
         children: ['Try again'],
       },
       {
@@ -512,7 +520,7 @@ const failed = screen('chrome__executor-failed', [
     children: [
       {
         type: 'we-button',
-        props: { variant: 'primary', loading: { $: 'baseStore.busy' }, onClick: { $invoke: 'baseStore.retry' } },
+        props: { variant: 'solid', loading: { $: 'baseStore.busy' }, onClick: { $invoke: 'baseStore.retry' } },
         children: [{ $: "baseStore.executorStopped ? 'Start Coasys' : 'Try again'" }],
       },
     ],
@@ -743,7 +751,7 @@ const hostsSection: SchemaNode = {
             {
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-muted' },
-              children: ['Use an https:// address. http:// works only for a host on this device.'],
+              children: ['Use an https:// address.'],
             },
             failedAlert("baseStore.hostError != ''", 'baseStore.hostError'),
           ],
@@ -757,7 +765,7 @@ const hostsSection: SchemaNode = {
               children: [
                 {
                   type: 'we-button',
-                  props: { variant: 'primary', onClick: { $invoke: 'baseStore.showConnections' } },
+                  props: { variant: 'solid', onClick: { $invoke: 'baseStore.showConnections' } },
                   children: ['Choose a host to connect to'],
                 },
               ],

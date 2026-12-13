@@ -49,6 +49,21 @@ if (guestTarget) writeGuestBootTarget({ spaceId: guestTarget.spaceId, autoJoin: 
 
 const root = document.getElementById('root');
 
+/** Plain page for a start that could not finish, with a way to try again. */
+function showLoadFailure(into: HTMLElement | null): void {
+  const page = document.createElement('div');
+  page.setAttribute('role', 'alert');
+  page.style.cssText = 'font-family:system-ui,sans-serif;padding:24px;max-width:28rem;margin:auto';
+  const text = document.createElement('p');
+  text.textContent = 'Couldn’t load the sign-in. Check your connection and try again.';
+  const retry = document.createElement('button');
+  retry.type = 'button';
+  retry.textContent = 'Try again';
+  retry.addEventListener('click', () => location.reload());
+  page.append(text, retry);
+  (into ?? document.body).replaceChildren(page);
+}
+
 if (import.meta.env.DEV && !(root instanceof HTMLElement)) {
   console.error('Root element not found. Did you forget to add it to your index.html?');
 }
@@ -78,7 +93,12 @@ if (guestTarget && !storedSession) {
   */
   if (!plugin) registerHostChromeReserve('ad4m-connect', { bottom: 54 });
   // AD4M Connect is loaded here, for a browser only: the phone's path never imports it.
-  void chooseHost({ plugin, webConnector: () => import('./platform/ad4mConnector').then((m) => m.ad4mConnector) }).then(
+  chooseHost({ plugin, webConnector: () => import('./platform/ad4mConnector').then((m) => m.ad4mConnector) }).then(
     (host) => render(() => <BaseBoot host={host} platform={webPlatform} seed={weSeed} />, root!),
+    // The connector's chunk did not load (offline, a deploy in between): say so, and offer a reload.
+    (error) => {
+      console.error('[WE] Could not load the sign-in:', error);
+      showLoadFailure(root);
+    },
   );
 }

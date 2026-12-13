@@ -2298,6 +2298,26 @@ describe('the Coasys first run on a phone', () => {
     expect(json).toContain('Enter the code from a computer that has your master key.');
     expect(json).not.toContain('Enter the code from a device');
   });
+
+  // A phone with no identity signs in to no host, so a skip would strand it: only a host that adds
+  // no hosts (a computer) is offered "Skip for now".
+  it('offers "Skip for now" only where hosts are not added', () => {
+    const skip = findNode(coasysBase, (n) => {
+      const node = n as { type?: string; props?: { condition?: { $?: string }; then?: unknown } };
+      return (
+        node.type === '$if' &&
+        node.props?.condition?.$ === '!baseStore.canAddHosts' &&
+        JSON.stringify(node.props.then ?? '').includes('Skip for now')
+      );
+    });
+    expect(skip).toBeDefined();
+    // The one place the title appears, so no unguarded copy exists.
+    expect(JSON.stringify(coasysBase).match(/Skip for now/g)).toHaveLength(1);
+  });
+
+  it('uses only variants the design system has', () => {
+    expect(JSON.stringify(coasysBase)).not.toContain('"variant":"primary"');
+  });
 });
 
 describe('the Coasys space’s inspector', () => {

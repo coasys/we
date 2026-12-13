@@ -43771,7 +43771,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-button',
                           props: {
-                            variant: 'primary',
+                            variant: 'solid',
                             loading: { $: 'baseStore.busy' },
                             onClick: { $invoke: 'baseStore.retry' },
                           },
@@ -44180,56 +44180,64 @@ export const seedBundles: Bundle[] = [
                           },
                         },
                         {
-                          type: 'we-button',
+                          type: '$if',
                           props: {
-                            variant: 'bare',
-                            width: '100%',
-                            disabled: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.startNow' },
-                          },
-                          children: [
-                            {
-                              type: 'Row',
+                            condition: { $: '!baseStore.canAddHosts' },
+                            then: {
+                              type: 'we-button',
                               props: {
+                                variant: 'bare',
                                 width: '100%',
-                                gap: '400',
-                                ay: 'center',
-                                px: '400',
-                                py: '400',
-                                borderBottom: '1px solid border',
-                                opacity: 1,
-                                hoverProps: { bg: 'surface-hover' },
+                                disabled: { $: 'baseStore.busy' },
+                                onClick: { $invoke: 'baseStore.startNow' },
                               },
                               children: [
                                 {
                                   type: 'Row',
                                   props: {
-                                    width: '44px',
-                                    height: '44px',
-                                    r: 'full',
-                                    bg: 'surface-sunken',
-                                    ax: 'center',
+                                    width: '100%',
+                                    gap: '400',
                                     ay: 'center',
-                                    flexShrink: '0',
+                                    px: '400',
+                                    py: '400',
+                                    borderBottom: '1px solid border',
+                                    opacity: 1,
+                                    hoverProps: { bg: 'surface-hover' },
                                   },
-                                  children: [{ type: 'we-icon', props: { name: 'arrow-right', color: 'accent-text' } }],
-                                },
-                                {
-                                  type: 'Column',
-                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
                                   children: [
-                                    { type: 'we-text', children: ['Skip for now'] },
                                     {
-                                      type: 'we-text',
-                                      props: { variant: 'footnote', color: 'text-muted' },
-                                      children: ['Set up your identity later in Settings.'],
+                                      type: 'Row',
+                                      props: {
+                                        width: '44px',
+                                        height: '44px',
+                                        r: 'full',
+                                        bg: 'surface-sunken',
+                                        ax: 'center',
+                                        ay: 'center',
+                                        flexShrink: '0',
+                                      },
+                                      children: [
+                                        { type: 'we-icon', props: { name: 'arrow-right', color: 'accent-text' } },
+                                      ],
                                     },
+                                    {
+                                      type: 'Column',
+                                      props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                      children: [
+                                        { type: 'we-text', children: ['Skip for now'] },
+                                        {
+                                          type: 'we-text',
+                                          props: { variant: 'footnote', color: 'text-muted' },
+                                          children: ['Set up your identity later in Settings.'],
+                                        },
+                                      ],
+                                    },
+                                    { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
                                   ],
                                 },
-                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
                               ],
                             },
-                          ],
+                          },
                         },
                       ],
                     },
@@ -44505,7 +44513,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: 'we-button',
                               props: {
-                                variant: 'primary',
+                                variant: 'solid',
                                 onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
                               },
                               children: ['Add a host'],
@@ -44695,7 +44703,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-button',
                           props: {
-                            variant: 'primary',
+                            variant: 'solid',
                             loading: { $: 'baseStore.busy' },
                             onClick: { $invoke: 'baseStore.retry' },
                           },
@@ -45232,7 +45240,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: 'we-text',
                                   props: { variant: 'footnote', color: 'text-muted' },
-                                  children: ['Use an https:// address. http:// works only for a host on this device.'],
+                                  children: ['Use an https:// address.'],
                                 },
                                 {
                                   type: '$if',
@@ -45256,7 +45264,7 @@ export const seedBundles: Bundle[] = [
                                   children: [
                                     {
                                       type: 'we-button',
-                                      props: { variant: 'primary', onClick: { $invoke: 'baseStore.showConnections' } },
+                                      props: { variant: 'solid', onClick: { $invoke: 'baseStore.showConnections' } },
                                       children: ['Choose a host to connect to'],
                                     },
                                   ],

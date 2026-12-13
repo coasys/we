@@ -9,7 +9,10 @@ is replaced or patched in.
 The Coasys app boots before any session (`apps/we-web/README.md`). On the phone it finds the
 `DeviceKey` plugin and uses the phone's host: the first run asks how the phone comes in (make an
 identity here, link to one, or use the 12 words), and the connection choice lists the hosts the person added
-in Settings (and the one the join page was given, `we-phone/key-host`). AD4M Connect is not on the phone. With no network it shows the offline screen
+in Settings (and the one the join page was given, `we-phone/key-host`; both are kept as `https://` origin and
+path, so one host is listed once). The first run has no "Skip for now" on the phone: with no identity it
+could sign in to no host. A host address is `https://` only, as the release build allows no cleartext.
+AD4M Connect is not on the phone. With no network it shows the offline screen
 rather than a connect screen that cannot answer. WE's app mounts in the same page once a connection
 is chosen.
 
@@ -106,7 +109,7 @@ built for Android with uniffi bindings:
   Follow-up: a zeroizing transfer path for secret bytes across the FFI.
 
 The device key once had no screens of its own (the identity page, below, is how a person does it
-now). The hosts are the localStorage list `we-phone/hosts` (Settings → Devices writes it); `we-phone/key-host` (an http(s) URL) still counts as a host; the
+now). The hosts are the localStorage list `we-phone/hosts` (Settings → Devices writes it); `we-phone/key-host` (an http(s) URL; Settings adds `https://` only, an `http://` loopback one is for a debug build) still counts as a host; the
 plugin's calls can still be driven from DevTools:
 
 ```sh

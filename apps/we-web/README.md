@@ -47,7 +47,8 @@ pnpm --filter @we/app-web acceptance # the built page in Chrome, with no executo
 
 The acceptance test (`acceptance/base.acceptance.mjs`) serves `dist/` and acts as a person does: the
 phone's first run and its three doors, "Link to another device" leaving for the phone's identity page,
-"Skip for now" → where to connect → the hand-off, offline → "Try again" → back online, then the
+no "Skip for now" on the phone (a stored skip is ignored), Settings and Devices from the first run, with
+an identity where to connect → offline → "Try again" → back online, then the
 browser's connection choice → the hand-off, and a browser's stored session resumed. The phone's native
 `DeviceKey` plugin is the one stand-in. `WE_CHROME` names the Chrome to run (`/usr/bin/google-chrome`
 by default), and `WE_COASYS_SHOTS=<dir>` keeps a screenshot after each step.

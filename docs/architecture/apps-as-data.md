@@ -226,6 +226,9 @@ read-only) and the read-only `security`. What needs a session (Profile, Spaces, 
 drawn disabled with "Connect to a host first."; adding a host and the identity pages work without one.
 Adding a host here, including the person's own executor, is the one way in on the phone: with no host
 the connect screen says so and has one button, "Add a host". Nothing on the phone path loads AD4M Connect.
+A host address is `https://` only (the release build forbids cleartext), kept as origin and path.
+On a host that adds hosts the first run has no "Skip for now", and a stored skip is ignored: a phone with no
+identity cannot sign in to any host, so it always lands on Create / Link / Restore, with Settings in the header.
 
 **With no base.** The host's own `baseFallback` (`@we/template-shell`) still draws the executor's
 failure and the offline state, so those are never a blank page.

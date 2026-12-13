@@ -3,8 +3,9 @@
  * anywhere. Each case acts as a person does — reads the words on screen, presses a control by them —
  * and checks what the page shows next.
  *
- * - The phone: the first run's three doors, each leaving for the phone's identity page, "Skip for
- *   now" → where to connect → the hand-off to WE's app; and offline → "Try again".
+ * - The phone: the first run's three doors, each leaving for the phone's identity page, with no "Skip
+ *   for now" (a stored skip is ignored), Settings and Devices open from the first run; and, with an
+ *   identity, where to connect → offline → "Try again".
  * - The browser: where to connect → the hand-off; and one already holding a session is not asked.
  *
  * The phone's native layer is the one stand-in. A Playwright init script answers as the phone app's
@@ -66,7 +67,7 @@ function serve() {
  * The phone app's bridge, answering for a phone with no identity. A port nothing listens on is the
  * host the phone was given (`hosts`, the default): there is no executor. Without it, no host is added.
  */
-function phoneBridge({ hosts }) {
+function phoneBridge({ hosts, identity }) {
   const NO_EXECUTOR = 'http://127.0.0.1:9';
   if (hosts && !localStorage.getItem('we-phone/hosts')) localStorage.setItem('we-phone/key-host', NO_EXECUTOR);
   const refuse = (code) => Promise.reject(Object.assign(new Error(code), { code }));
@@ -80,6 +81,9 @@ function phoneBridge({ hosts }) {
       if (method === 'requests') return Promise.resolve({ requests: [] });
       if (method === 'masterWaiting') return Promise.resolve({ waiting: false });
       if (method === 'pendingIdentity') return Promise.resolve({ did: null });
+      if (method === 'identityStatus' && identity) {
+        return Promise.resolve({ did: 'did:scid:coasys:1:test', masterIndex: null, keyId: 'phone-key', revoked: null });
+      }
       return refuse('NoIdentity');
     },
   };
@@ -105,7 +109,8 @@ after(async () => {
 /** A fresh page, as a first start: nothing stored. */
 async function open({ phone = false } = {}) {
   const context = await browser.newContext({ viewport: { width: 420, height: 860 } });
-  if (phone) await context.addInitScript(phoneBridge, { hosts: phone.hosts ?? true });
+  if (phone)
+    await context.addInitScript(phoneBridge, { hosts: phone.hosts ?? true, identity: phone.identity ?? false });
   const page = await context.newPage();
   /** Every URL the page asked for. */
   const fetched = [];
@@ -185,19 +190,20 @@ describe('the phone, with no identity and no executor', () => {
     });
   }
 
-  it('starts now and offers only the hosts it was given, never AD4M Connect', async () => {
+  it('offers no "Skip for now", ignores a stored skip, and never loads AD4M Connect', async () => {
     const { context, page, fetched } = await open({ phone: true });
     await sees(page, 'Set up Coasys');
-    await control(page, 'Skip for now').click();
-    await sees(page, 'Where to keep your spaces');
-    await sees(page, '127.0.0.1:9');
-    await sees(page, 'Hosts run by Coasys and by communities will appear here.');
-    assert.equal(await control(page, 'A host').count(), 0);
-    await shot(page, 'phone-connection-choice');
-    // "Skip for now" is remembered on the device: a reload asks no first-run question again.
+    assert.equal(await page.getByText('Skip for now').count(), 0);
+    // A skip stored by an older version, and the join page's "Not now", change nothing here: with no
+    // identity the phone signs in to no host, so it is asked to set one up.
+    await page.evaluate(() => {
+      localStorage.setItem('we.identity.startNow', '1');
+      localStorage.setItem('we-phone/join-declined', '1');
+    });
     await page.reload();
-    await sees(page, 'Where to keep your spaces');
-    assert.equal(await page.getByText('Set up Coasys').count(), 0);
+    await sees(page, 'Set up Coasys');
+    assert.equal(await page.getByText('Where to keep your spaces').count(), 0);
+    await shot(page, 'phone-first-run-skip-ignored');
     // The phone's page never loads AD4M Connect: its connector is a chunk only the browser fetches.
     assert.deepEqual(
       fetched.filter((url) => /ad4mConnector/.test(url)),
@@ -206,9 +212,8 @@ describe('the phone, with no identity and no executor', () => {
     await context.close();
   });
 
-  it('with no host, sends the person to Devices, where they add one and choose it', async () => {
-    const { context, page } = await open({ phone: { hosts: false } });
-    await control(page, 'Skip for now').click();
+  it('with an identity and no host, sends the person to Devices, where they add one and choose it', async () => {
+    const { context, page } = await open({ phone: { hosts: false, identity: true } });
     await sees(page, 'You haven’t added a host yet.');
     await shot(page, 'phone-no-host');
     await control(page, 'Add a host').click();
@@ -223,10 +228,22 @@ describe('the phone, with no identity and no executor', () => {
     await context.close();
   });
 
-  it('opens Settings with no host: what needs one is shown and cannot be pressed', async () => {
+  it('opens Settings from the first run, and adds a host in Devices', async () => {
+    const { context, page } = await open({ phone: { hosts: false } });
+    await sees(page, 'Set up Coasys');
+    await control(page, 'Settings').click();
+    await sees(page, 'Your hosts and linked devices.');
+    await control(page, 'Your hosts and linked devices.').click();
+    await sees(page, 'Linked devices');
+    await page.locator('we-input input').first().fill('https://host.example:12000');
+    await control(page, 'Add host').click();
+    await sees(page, 'https://host.example:12000');
+    await context.close();
+  });
+
+  it('opens Settings with no session: what needs one is shown and cannot be pressed', async () => {
     const { context, page } = await open({ phone: true });
-    await control(page, 'Skip for now').click();
-    await sees(page, 'Where to keep your spaces');
+    await sees(page, 'Set up Coasys');
     await control(page, 'Settings').click();
     await sees(page, 'Your hosts and linked devices.');
     await sees(page, 'Connect to a host first.');
@@ -243,9 +260,12 @@ describe('the phone, with no identity and no executor', () => {
   });
 
   it('shows the device offline when its host does not answer, and a relaunch tries the same host', async () => {
-    const { context, page } = await open({ phone: true });
-    await control(page, 'Skip for now').click();
+    const { context, page } = await open({ phone: { identity: true } });
     await sees(page, 'Where to keep your spaces');
+    await sees(page, '127.0.0.1:9');
+    await sees(page, 'Hosts run by Coasys and by communities will appear here.');
+    assert.equal(await control(page, 'A host').count(), 0);
+    await shot(page, 'phone-connection-choice');
     await context.setOffline(true);
     await control(page, '127.0.0.1:9').click();
     await sees(page, 'Can’t connect');

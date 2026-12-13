@@ -147,16 +147,30 @@ describe('the hosts a phone keeps', () => {
     expect(readHosts(memory({ [HOSTS_KEY]: 'not json' }))).toEqual([]);
   });
 
-  it('adds an https address once, as its origin', () => {
+  it('adds an https address once, keeping its path but not its query or trailing slash', () => {
     const storage = memory();
-    expect(addHostAddress(' https://a.example:12000/some/path ', storage)).toBe('https://a.example:12000');
-    addHostAddress('https://a.example:12000', storage);
-    expect(readHosts(storage)).toEqual(['https://a.example:12000']);
+    expect(addHostAddress(' https://a.example:12000/some/path/?x=1#y ', storage)).toBe(
+      'https://a.example:12000/some/path',
+    );
+    addHostAddress('https://a.example:12000/some/path', storage);
+    expect(readHosts(storage)).toEqual(['https://a.example:12000/some/path']);
   });
 
-  it('takes http only for a host on this device', () => {
-    expect(parseHostAddress('http://127.0.0.1:12000')).toBe('http://127.0.0.1:12000');
-    expect(parseHostAddress('http://localhost:12000')).toBe('http://localhost:12000');
+  it('lists the join page’s host and the same host added in Settings once, and removes both', () => {
+    const storage = memory({
+      [HOSTS_KEY]: JSON.stringify(['https://a.example:12000/proxy']),
+      [KEY_HOST_KEY]: 'https://a.example:12000/proxy/',
+    });
+    expect(readHosts(storage)).toEqual(['https://a.example:12000/proxy']);
+    removeHostAddress('https://a.example:12000/proxy', storage);
+    expect(readHosts(storage)).toEqual([]);
+    expect(storage.getItem(KEY_HOST_KEY)).toBeNull();
+  });
+
+  it('takes https only, even for a host on this device', () => {
+    expect(parseHostAddress('https://127.0.0.1:12000')).toBe('https://127.0.0.1:12000');
+    expect(() => parseHostAddress('http://127.0.0.1:12000')).toThrow('Use an https:// address');
+    expect(() => parseHostAddress('http://localhost:12000')).toThrow('Use an https:// address');
     expect(() => parseHostAddress('http://host.example')).toThrow('Use an https:// address');
   });
 
