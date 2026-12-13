@@ -271,7 +271,7 @@ describe('createDeviceKeyConnector', () => {
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
       const cases: [string, string][] = [
         [
-          'RPC error 403: no-public-origin: the statement\'s audience is no origin this executor takes key statements for (without public_origins, only its own loopback origins). Set public_origins (--public-origin) to the origin clients reach it at',
+          "RPC error 403: no-public-origin: the statement's audience is no origin this executor takes key statements for (without public_origins, only its own loopback origins). Set public_origins (--public-origin) to the origin clients reach it at",
           'b.example doesn’t take sign-ins from other devices yet. On that computer, set its public address to the address this phone uses.',
         ],
         [
@@ -289,8 +289,14 @@ describe('createDeviceKeyConnector', () => {
         ],
         ['RPC error 403: challenge', 'The sign-in took too long. Try again.'],
         ['RPC error 429: too-many-challenges', 'b.example is busy with sign-ins. Try again in a moment.'],
-        ['RPC error 403: signature', 'b.example didn’t accept this phone’s sign-in. Try again, or choose another host.'],
-        ['something nobody wrote down', 'b.example didn’t accept this phone’s sign-in. Try again, or choose another host.'],
+        [
+          'RPC error 403: signature',
+          'b.example didn’t accept this phone’s sign-in. Try again, or choose another host.',
+        ],
+        [
+          'something nobody wrote down',
+          'b.example didn’t accept this phone’s sign-in. Try again, or choose another host.',
+        ],
       ];
       for (const [raw, sentence] of cases) {
         agent.loginWithKey.mockRejectedValueOnce(new Error(raw));
