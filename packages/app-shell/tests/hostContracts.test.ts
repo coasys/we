@@ -7,14 +7,18 @@
  * one grant while WE enforced another, so every member must match — classified where
  * `CONTRACT_HOMES` says WE keeps it.
  */
-import { CONTRACT_MEMBERS, HOST_CONTRACTS, HOST_ONLY_EQUIVALENTS } from '@we/schema-shared';
+import { CONTRACT_MEMBERS, HOST_CONTRACTS } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import {
+  buildTemplateBag,
   CAPABILITY_GROUPS,
+  CHROME_TIER,
   CONTRACT_HOMES,
   contractHome,
+  STATUS_OF,
   TEMPLATE_SURFACE,
+  WE_APP_HOMES,
 } from '../src/shared/registries/templateSurface';
 
 const classified = (path: string) => {
@@ -58,16 +62,65 @@ describe('host contracts against the template surface', () => {
     }
   });
 
-  it('offer neutral equivalents only for members the surface still has under their store', () => {
-    for (const path of Object.keys(HOST_ONLY_EQUIVALENTS)) {
+  it('home every member a template reaches in exactly one contract, neutral or WE app', () => {
+    const homes = new Map<string, string[]>();
+    for (const [namespace, stores] of [...Object.entries(CONTRACT_HOMES), ...Object.entries(WE_APP_HOMES)])
+      for (const [store, members] of Object.entries(stores))
+        for (const member of members)
+          homes.set(`${store}.${member}`, [...(homes.get(`${store}.${member}`) ?? []), namespace]);
+    for (const [path, namespaces] of homes) {
       const [store, member] = path.split('.');
-      const spec = TEMPLATE_SURFACE[store]?.[member];
-      expect(spec, `${path} is not classified`).toBeDefined();
-      expect(spec, `${path} is host wiring`).not.toBe('wiring');
-      expect(
-        Object.values(CONTRACT_HOMES).some((stores) => stores[store]?.includes(member)),
-        `${path} is a contract member`,
-      ).toBe(false);
+      expect(namespaces, `${path} is homed more than once`).toHaveLength(1);
+      expect(TEMPLATE_SURFACE[store]?.[member], `${path} is not classified`).toBeDefined();
+      expect(TEMPLATE_SURFACE[store]?.[member], `${path} is host wiring`).not.toBe('wiring');
     }
+    // The record pseudo-store is the data door, reached as record.* by every host.
+    for (const [store, members] of Object.entries(TEMPLATE_SURFACE)) {
+      if (store === 'record') continue;
+      for (const [member, spec] of Object.entries(members))
+        if (spec !== 'wiring') expect(homes.has(`${store}.${member}`), `${store}.${member} has no contract`).toBe(true);
+    }
+  });
+});
+
+describe('a read status for every state member', () => {
+  const homed = (path: string): string | undefined => {
+    const at = path.lastIndexOf('.');
+    const [namespace, member] = [path.slice(0, at), path.slice(at + 1)];
+    const stores = CONTRACT_HOMES[namespace] ?? WE_APP_HOMES[namespace];
+    return stores && Object.keys(stores).find((store) => stores[store].includes(member));
+  };
+
+  it('learns a member has answered from a store flag no template names', () => {
+    for (const [path, [store, flag]] of STATUS_OF) {
+      const home = homed(path);
+      expect(home, `${path} is not homed`).toBeDefined();
+      const member = path.slice(path.lastIndexOf('.') + 1);
+      expect(TEMPLATE_SURFACE[home!][member], path).toMatchObject({ kind: 'state' });
+      expect(TEMPLATE_SURFACE[store]?.[flag], `${store}.${flag}`).toBe('wiring');
+    }
+  });
+
+  it('answers later exactly for the neutral members their contract says load', () => {
+    const loads = [...CONTRACT_MEMBERS.values()].filter(({ member }) => member.loads).map(({ member }) => member.path);
+    const neutral = [...STATUS_OF.keys()].filter((path) => !path.startsWith('weApp.'));
+    expect(neutral.sort()).toEqual(loads.sort());
+  });
+
+  it('reads loading until the flag turns, ready after, and ready at once for a member WE holds', () => {
+    let answered = false;
+    const bag = buildTemplateBag(
+      {
+        recordStore: { declared: () => [], entitiesLoaded: () => answered },
+        routeStore: { currentPath: () => '/' },
+      },
+      { grants: CHROME_TIER },
+    ) as Record<string, Record<string, unknown>>;
+    expect(bag.recordTypes.declaredStatus).toEqual({ state: 'loading' });
+    answered = true;
+    expect(bag.recordTypes.declaredStatus).toEqual({ state: 'ready' });
+    expect(bag.navigation.currentPathStatus).toEqual({ state: 'ready' });
+    // The flag itself is not in the bag, under any name.
+    expect(bag.recordTypes).not.toHaveProperty('entitiesLoaded');
   });
 });

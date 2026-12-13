@@ -32,6 +32,7 @@ import {
   type SchemaNode,
   type TemplatePanel,
   type TemplateSchema,
+  withRequirement,
 } from '@we/schema-shared';
 import { type OwnerRef, useVisualEditor } from '@we/schema-solid';
 import { createEffect, createMemo, createSignal, For, type JSX, Show } from 'solid-js';
@@ -1055,11 +1056,7 @@ export function PartsPalette(props: { node: SchemaNode }) {
       if (!found) return false;
       (found.node.children ??= []).push(placed);
       const meta = (template as TemplateSchema).meta;
-      if (meta) {
-        const requires = (meta.requires ??= {});
-        const modules = (requires.modules ??= []);
-        if (!modules.includes(part.moduleId)) modules.push(part.moduleId);
-      }
+      if (meta) meta.requires = withRequirement(meta.requires, 'modules', part.moduleId);
       return true;
     });
     if (written && placed.id) visualEditor.onSelect(placed.id);

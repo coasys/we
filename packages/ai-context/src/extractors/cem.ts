@@ -115,6 +115,8 @@ interface CEMDeclaration {
   customElement?: boolean;
   superclass?: { name: string; module: string };
   members?: CEMMember[];
+  /** The schema's own field: `true`, or the reason and what to use instead. */
+  deprecated?: boolean | string;
 }
 
 interface CEMMember {
@@ -124,6 +126,7 @@ interface CEMMember {
   default?: string;
   privacy?: string;
   inheritedFrom?: { name: string; module: string };
+  deprecated?: boolean | string;
 }
 
 interface CEMManifest {
@@ -192,6 +195,12 @@ function resolveType(rawType: string, typeAliases: Map<string, string>): string 
  * Extract primitive web components from Custom Elements Manifest.
  * Only includes own props (not inherited DesignSystemProps).
  */
+/** The manifest's `deprecated` as the context carries it: the reason, or `''` when it gives none. */
+function deprecation(flag: boolean | string | undefined): { deprecated?: string } {
+  if (flag === undefined || flag === false) return {};
+  return { deprecated: typeof flag === 'string' ? flag : '' };
+}
+
 export function extractPrimitives(cemPath?: string): PrimitiveEntry[] {
   const resolvedPath = cemPath ?? resolve(__dirname, '../../../../design-system/3-primitives/custom-elements.json');
 
@@ -219,6 +228,7 @@ export function extractPrimitives(cemPath?: string): PrimitiveEntry[] {
           type: resolvedType,
           optional: member.type?.text?.includes('undefined') ?? false,
           default: member.default,
+          ...deprecation(member.deprecated),
         });
       }
 
@@ -228,6 +238,7 @@ export function extractPrimitives(cemPath?: string): PrimitiveEntry[] {
         description: decl.description || undefined,
         superclass: decl.superclass?.name,
         ownProps,
+        ...deprecation(decl.deprecated),
       });
     }
   }

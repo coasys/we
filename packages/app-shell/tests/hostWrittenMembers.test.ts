@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import { TEMPLATE_SURFACE } from '../src/shared/registries/templateSurface';
+import { classify } from '../src/shared/registries/templateSurface';
 import { ENABLED_VIEWS, notHereNode, noViewsNode } from '../src/shared/registries/viewGate';
 
 /*
@@ -9,25 +9,24 @@ import { ENABLED_VIEWS, notHereNode, noViewsNode } from '../src/shared/registrie
   section the space has. Those are evaluated against the template's bag, not the host's, so every
   store member they name has to be in that bag.
 
-  `spaceStore.enabledViewIds` was once taken out of the bag as host wiring, because no template
+  `weApp.spaces.enabledViewIds` was once taken out of the bag as host wiring, because no template
   names it, and every section page said the space had no sections.
 */
 function storeMembers(value: unknown): string[] {
   const text = typeof value === 'string' ? value : JSON.stringify(value);
-  return [...text.matchAll(/\b([a-z]+Store)\.([a-zA-Z]+)/g)].map(([, store, member]) => `${store}.${member}`);
+  return [...text.matchAll(/\bweApp\.([a-zA-Z]+)\.([a-zA-Z]+)/g)].map(([, area, member]) => `weApp.${area}.${member}`);
 }
 
 const members = [...new Set([ENABLED_VIEWS, noViewsNode, notHereNode].flatMap(storeMembers))].sort();
 
 describe("members the host writes into a template's space routes", () => {
   it('include the section gate', () => {
-    expect(members).toContain('spaceStore.enabledViewIds');
+    expect(members).toContain('weApp.spaces.enabledViewIds');
   });
 
   for (const path of members) {
     it(`${path} is in the template's bag, not host wiring`, () => {
-      const [store, member] = path.split('.');
-      const spec = TEMPLATE_SURFACE[store]?.[member];
+      const spec = classify(path)?.spec;
       expect(spec, `${path} is not on the template surface`).toBeDefined();
       expect(spec, `${path} is host wiring, but a template's route reads it`).not.toBe('wiring');
     });

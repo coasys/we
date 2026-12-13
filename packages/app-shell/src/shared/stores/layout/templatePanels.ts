@@ -155,7 +155,7 @@ export function createLayoutTemplatePanels(deps: {
 
             Those three are read in TypeScript, through `readDockKey`, which resolves against
             `hostDockStores` — where these keys live. The close button is not: it is rendered into the
-            titlebar as a schema `$invoke` against `storeRef`, and the renderer resolves `shellStore`
+            titlebar as a schema `$invoke` against `storeRef`, and the renderer resolves `weApp.chrome`
             to this store's real surface, where `close:interpretation` is not a member. It rendered, took
             the click, and logged. See `closeAction` in `dockRegistry.ts`.
           */
@@ -164,7 +164,7 @@ export function createLayoutTemplatePanels(deps: {
           title: panel.title,
           // Named outright rather than through `modules.<id>`, the way the editor's and the shell's
           // own docks are — this store is the host's, not an installable module's.
-          storeRef: 'shellStore',
+          storeRef: 'weApp.chrome',
           node: panel.node as SchemaNode,
           order: panel.order,
         };
@@ -212,7 +212,7 @@ export function createLayoutTemplatePanels(deps: {
           min: `min:${key}`,
           closeAction: { $invoke: 'viewState.closePanel', args: [instance.id] },
           title: instance.title ?? panel.title,
-          storeRef: 'shellStore',
+          storeRef: 'weApp.chrome',
           node: panel.node as SchemaNode,
           order: panel.order,
         };

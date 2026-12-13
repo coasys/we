@@ -190,6 +190,30 @@ describe.each(reactivityPorts)('routeStore, under %s', (_name, makePort) => {
       expect(nav).not.toHaveBeenCalled();
     });
 
+    // A search page's "Clear" goes to the same page with `{ q: '' }`. Read as a bare path, that was
+    // the page already on screen and nothing moved; had it moved, it would have restored `?q=`.
+    it('a query of empty values clears the page’s query rather than keeping it', () => {
+      const store = mountStore();
+      const nav = vi.fn();
+      store.setNavigateFunction(nav as never);
+      store.setCurrentPath('/home', '?q=frost');
+
+      store.navigate('/home', { query: { q: '' } });
+      expect(nav).toHaveBeenLastCalledWith('/home', undefined);
+    });
+
+    // The page the router is about to draw reads the params as it is set up; they must be the
+    // target's by then, not the page it is leaving.
+    it('publishes the target’s query before the router draws it', () => {
+      const store = mountStore();
+      let seen: Record<string, string> | undefined;
+      store.setNavigateFunction((() => void (seen = { ...store.params() })) as unknown as never);
+      store.setCurrentPath('/front', '?id=a');
+
+      store.navigate('/archive', { query: { tag: 'frost' } });
+      expect(seen).toEqual({ tag: 'frost' });
+    });
+
     /*
     A record id is a URI. Pasted into a path it is several segments and the route never matches;
     pasted into a query by hand, one holding `&`, `+` or `#` reads back as something else. Handed to

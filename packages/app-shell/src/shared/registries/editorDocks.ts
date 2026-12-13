@@ -90,7 +90,7 @@ export function registerEditorDocks(): void {
       float: 'editorDockFloat',
       close: panel.close,
       // Not a module, so its store is not under `modules.<id>` — see `DockEntry.storeRef`.
-      storeRef: 'editorStore',
+      storeRef: 'weApp.editor',
       node,
       order: panel.order,
     });

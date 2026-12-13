@@ -29,9 +29,14 @@ import {
   Property,
 } from '@coasys/ad4m';
 import {
+  classIri,
   CONTAINMENT_PREDICATE,
+  CORE_RECORD_NAMESPACE,
   type EntityManifest,
   type EntitySchema,
+  fieldIri,
+  type IriOptions,
+  namespaceOf,
   type RelationSchema,
   resolvesPolymorphically,
 } from '@we/backend-shared';
@@ -76,17 +81,23 @@ export const CORE_VOCABULARY: Record<string, string> = {
   role: 'we://role',
 };
 
-/** camelCase / PascalCase → snake_case, matching WE's predicate style. */
-function snakeCase(name: string): string {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
-    .toLowerCase();
+/** The author's namespace and where inherited core types are found, for `recordIris.ts`. */
+function iriOptions(opts: CompileManifestOptions): IriOptions {
+  return {
+    fallback: opts.namespace ?? `we://module/${opts.moduleId}/`,
+    external: (name) =>
+      CORE_MANIFEST.entities[name] ? { manifest: CORE_MANIFEST, fallback: CORE_RECORD_NAMESPACE } : undefined,
+  };
 }
 
 export interface CompileManifestOptions {
-  /** Predicates and flag values mint under `we://module/<moduleId>/…` (the enforced module subtree). */
+  /**
+   * Who declared the manifest. Unless the manifest or a type names its own namespace, classes and
+   * undeclared predicates form under `we://module/<moduleId>/` (the enforced module subtree).
+   */
   moduleId: string;
+  /** The author's namespace, where it is not the module subtree (a bundle's). See `recordIris.ts`. */
+  namespace?: string;
   /** Explicit predicate overrides, keyed `"Entity.property"`. Wins over minting and core vocabulary. */
   predicates?: Record<string, string>;
   /**
@@ -269,12 +280,17 @@ function schemaOf(manifest: EntityManifest, name: string): EntitySchema {
 
 /**
  * Project a neutral manifest onto AD4M-side entries: resolve each property/relation to a concrete
- * predicate (override → core vocabulary → mint under the module subtree).
+ * predicate (override → declared predicate → the declaring type's namespace and the field's name).
  */
 export function manifestToEntries(manifest: EntityManifest, opts: CompileManifestOptions): CompilableEntry[] {
-  const prefix = `we://module/${opts.moduleId}/`;
+  const iriOpts = iriOptions(opts);
+  // The Records spec's rule, shared with every other binding: a declared predicate, else the
+  // declaring type's namespace and the field's name. An explicit override still wins.
   const resolvePredicate = (entity: string, prop: string): string =>
-    opts.predicates?.[`${entity}.${prop}`] ?? `${prefix}${snakeCase(prop)}`;
+    opts.predicates?.[`${entity}.${prop}`] ??
+    // `false`: the field's own IRI. `relationPredicate` below decides which end a reverse reads.
+    fieldIri(manifest, entity, prop, iriOpts, false) ??
+    `${namespaceOf(manifest, entity, iriOpts.fallback)}${prop}`;
 
   /** Everything an entity declares, including whatever it inherits. */
   const resolved = (name: string): EntitySchema => {
@@ -316,7 +332,9 @@ export function manifestToEntries(manifest: EntityManifest, opts: CompileManifes
       name,
       targetClass: '',
       flag: entity.flag,
-      ...(entity.namespace !== undefined ? { namespace: entity.namespace } : {}),
+      // Always set, so the class is `<namespace><Name>` by the spec's rule and never the SDK's guess
+      // from the first field's scheme — which put every module's `Task` in one class, `we://Task`.
+      namespace: namespaceOf(manifest, name, iriOpts.fallback),
       // The *declared* parent, even after flattening merged its members in: the class binding in
       // buildEntityFromEntry is what a stored shape can name, the members alone cannot.
       ...(entity.extends ? { extends: entity.extends } : {}),
@@ -387,7 +405,7 @@ export function moduleOfModel(model: typeof Ad4mModel): string | undefined {
 /**
  * Compile a neutral manifest into ready-to-install AD4M model classes.
  *
- * Every entity gets a type flag (`we://flag` → `we://module/<id>/<entity>`) so instances are
+ * Every entity gets a type flag (`we://flag` → its class IRI, `we://module/<id>/<Entity>`) so instances are
  * queryable by type — the same discrimination hand-written WE models declare with `@Flag`.
  * The returned record can be passed to `installModuleSdna` / `ensureEntitiesRegistered` directly.
  */
@@ -397,7 +415,7 @@ export function compileManifest(
 ): Record<string, typeof Ad4mModel> {
   const classes: Record<string, typeof Ad4mModel> = {};
   const resolver = (name: string) => classes[name] ?? opts.resolveExternal?.(name);
-  const prefix = `we://module/${opts.moduleId}/`;
+  const iriOpts = iriOptions(opts);
 
   /*
     Parents before children: an entry's `extends` binds the parent's *class*, so one this manifest
@@ -426,7 +444,8 @@ export function compileManifest(
   for (const entry of ordered) {
     classes[entry.name] = buildEntityFromEntry(entry, {
       classResolver: resolver,
-      flag: { through: 'we://flag', value: `${prefix}${snakeCase(entry.name)}` },
+      // The minted type marker is the class's own IRI, so it is derived by the same rule.
+      flag: { through: 'we://flag', value: classIri(manifest, entry.name, iriOpts) },
     });
     declaringModule.set(classes[entry.name], opts.moduleId);
   }

@@ -261,6 +261,7 @@ export function createTemplateApp(deps: TemplateAppDeps) {
     appGrants(template, {
       builtIn: (id) => seedBundlePieces.some((pieces) => pieces.bundleId === id),
       granted: (id) => rememberedBundles().find((entry) => entry.id === id)?.granted,
+      authorship: (id) => rememberedBundles().find((entry) => entry.id === id)?.authorship?.level,
     });
   let lastGrants: readonly CapabilityGroup[] | null = null;
   const appGrantsOf = memo<readonly CapabilityGroup[] | null>(() => {

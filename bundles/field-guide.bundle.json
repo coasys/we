@@ -8,7 +8,7 @@
   "icon": "binoculars",
   "author": { "name": "WE" },
   "app": {
-    "schemaVersion": 1,
+    "schemaVersion": 2,
     "id": "app",
     "type": "Column",
     "meta": {
@@ -24,13 +24,20 @@
   },
   "templates": [
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "shell",
       "meta": {
         "name": "Field Guide",
         "description": "A naturalist group’s species and sightings",
         "icon": "binoculars",
-        "requires": { "contracts": ["navigation", "space-settings"], "modules": ["globe"] },
+        "requires": {
+          "catalogs": { "core": "^1" },
+          "contracts": { "navigation": "^0.5", "space-settings": "^0.5" },
+          "functions": { "messages": "^0.1" },
+          "modules": { "globe": "*" }
+        },
+        "language": "en",
+        "messages": { "en": { "opening": "Opening the field guide…" }, "cy": { "opening": "Yn agor y canllaw maes…" } },
         "themeId": "moss"
       },
       "type": "Column",
@@ -117,6 +124,11 @@
                       "children": [{ "type": "$routes" }]
                     }
                   ]
+                },
+                "else": {
+                  "type": "we-text",
+                  "props": { "color": "text-muted", "p": "600" },
+                  "children": [{ "$": "t({ key: 'opening' })" }]
                 }
               }
             }
@@ -126,7 +138,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "species",
       "meta": {
         "name": "Species",
@@ -134,7 +146,7 @@
         "icon": "leaf",
         "role": "view",
         "segment": "species",
-        "requires": { "contracts": ["entities"] }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "record-types": "^0.6" } }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -223,7 +235,7 @@
               "type": "$if",
               "props": {
                 "condition": {
-                  "$": "local.speciesLoaded && !count(local.species.filter(s, local.group == '' || s.group == local.group))"
+                  "$": "answered(local.speciesStatus) && !count(local.species.filter(s, local.group == '' || s.group == local.group))"
                 },
                 "then": {
                   "type": "$animate",
@@ -340,7 +352,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "sightings",
       "meta": {
         "name": "Sightings",
@@ -348,7 +360,7 @@
         "icon": "binoculars",
         "role": "view",
         "segment": "sightings",
-        "requires": { "contracts": ["entities"] }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "record-types": "^0.6" } }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -388,7 +400,7 @@
             {
               "type": "$if",
               "props": {
-                "condition": { "$": "local.sightingsLoaded && !count(local.sightings)" },
+                "condition": { "$": "answered(local.sightingsStatus) && !count(local.sightings)" },
                 "then": {
                   "type": "$animate",
                   "props": { "enterTransition": { "type": "fade", "duration": 200, "delay": 400 } },
@@ -525,7 +537,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "map",
       "meta": {
         "name": "Map",
@@ -533,7 +545,7 @@
         "icon": "map-trifold",
         "role": "view",
         "segment": "map",
-        "requires": { "contracts": ["entities"] },
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "record-types": "^0.6" } },
         "keepAlive": true
       },
       "type": "Column",
@@ -552,7 +564,7 @@
               "props": { "color": "text-muted", "flex": "1", "minWidth": "0" },
               "children": [
                 {
-                  "$": "!local.sightingsLoaded ? '' : count(local.sightings) ? `${count(local.sightings)} ${plural(count(local.sightings), 'sighting', 'sightings')}` : 'No sightings yet — log the first one to see it here.'"
+                  "$": "!answered(local.sightingsStatus) ? '' : count(local.sightings) ? `${count(local.sightings)} ${plural(count(local.sightings), 'sighting', 'sightings')}` : 'No sightings yet — log the first one to see it here.'"
                 }
               ]
             },
@@ -720,5 +732,393 @@
       }
     }
   ],
-  "display": { "spaces": "ours", "template": "shell" }
+  "display": { "spaces": "ours", "template": "shell" },
+  "bootScreen": {
+    "type": "$if",
+    "props": {
+      "condition": { "$": "session.signInStep != 'ready'" },
+      "exitTransition": { "type": "fade", "duration": 300, "easing": "ease-out" },
+      "then": {
+        "type": "Column",
+        "props": {
+          "width": "100%",
+          "height": "100%",
+          "ax": "center",
+          "ay": "center",
+          "bg": "page",
+          "position": "absolute",
+          "zIndex": 9999
+        },
+        "children": [
+          {
+            "type": "Column",
+            "props": {
+              "bg": "surface",
+              "p": "600",
+              "r": "surface",
+              "shadow": "md",
+              "width": "100%",
+              "maxWidth": "26rem",
+              "ax": "center"
+            },
+            "children": [
+              {
+                "type": "Column",
+                "$localState": {
+                  "signInValues": { "type": "object", "initial": { "$": "{}" } },
+                  "signInError": { "type": "string", "initial": "" }
+                },
+                "props": { "gap": "400", "width": "100%", "maxWidth": "24rem" },
+                "children": [
+                  {
+                    "type": "Row",
+                    "props": { "gap": "200", "ay": "center" },
+                    "children": [
+                      { "type": "we-icon", "props": { "name": "leaf", "size": "md", "color": "accent-text" } },
+                      {
+                        "type": "we-text",
+                        "props": { "variant": "label", "color": "text-muted" },
+                        "children": ["Field Guide"]
+                      }
+                    ]
+                  },
+                  {
+                    "type": "we-text",
+                    "props": { "variant": "heading-sm" },
+                    "children": [{ "$": "session.signIn.title" }]
+                  },
+                  {
+                    "type": "$if",
+                    "props": {
+                      "condition": { "$": "session.signIn.message" },
+                      "then": {
+                        "type": "we-text",
+                        "props": { "color": "text-muted" },
+                        "children": [{ "$": "session.signIn.message" }]
+                      }
+                    }
+                  },
+                  {
+                    "type": "$each",
+                    "props": { "items": { "$": "session.signIn.fields" }, "as": "row" },
+                    "children": [
+                      {
+                        "type": "$if",
+                        "props": {
+                          "condition": { "$": "row.control == 'credential'" },
+                          "then": {
+                            "type": "we-form-field",
+                            "props": {
+                              "label": { "$": "row.label" },
+                              "required": { "$": "row.required" },
+                              "width": "100%"
+                            },
+                            "children": [
+                              {
+                                "type": "CredentialField",
+                                "props": {
+                                  "purpose": { "$": "row.purpose" },
+                                  "onSubmit": {
+                                    "$invoke": "session.submitSignIn",
+                                    "args": [
+                                      { "$": "find(session.signIn.actions, { primary: true }).id" },
+                                      { "$": "local.signInValues" }
+                                    ],
+                                    "onSuccess": [{ "$resetLocal": "signInError" }, { "$resetLocal": "signInValues" }],
+                                    "onRefused": [
+                                      { "$setLocal": "signInError", "value": { "$": "result.message ?? result.why" } }
+                                    ]
+                                  }
+                                }
+                              }
+                            ]
+                          },
+                          "else": {
+                            "type": "we-form-field",
+                            "props": {
+                              "label": { "$": "row.label" },
+                              "required": { "$": "row.required" },
+                              "error": { "$": "error('signInValues', row.name, row.rules)" },
+                              "width": "100%"
+                            },
+                            "children": [
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'text'" },
+                                  "then": {
+                                    "type": "we-input",
+                                    "props": {
+                                      "value": { "$": "local.signInValues[row.name] ?? row.initial" },
+                                      "width": "100%",
+                                      "onInput": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      },
+                                      "placeholder": { "$": "row.placeholder" }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'url'" },
+                                  "then": {
+                                    "type": "we-input",
+                                    "props": {
+                                      "value": { "$": "local.signInValues[row.name] ?? row.initial" },
+                                      "width": "100%",
+                                      "onInput": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      },
+                                      "type": "url",
+                                      "placeholder": { "$": "row.placeholder" }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'textarea'" },
+                                  "then": {
+                                    "type": "we-textarea",
+                                    "props": {
+                                      "value": { "$": "local.signInValues[row.name] ?? row.initial" },
+                                      "width": "100%",
+                                      "onInput": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      },
+                                      "rows": 3,
+                                      "placeholder": { "$": "row.placeholder" }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'number'" },
+                                  "then": {
+                                    "type": "we-number-input",
+                                    "props": {
+                                      "value": { "$": "local.signInValues[row.name] ?? row.initial" },
+                                      "width": "12rem",
+                                      "maxWidth": "100%",
+                                      "alignSelf": "start",
+                                      "onChange": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      },
+                                      "placeholder": { "$": "row.placeholder" }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'switch'" },
+                                  "then": {
+                                    "type": "we-switch",
+                                    "props": {
+                                      "checked": { "$": "local.signInValues[row.name] ?? row.initial" },
+                                      "width": "100%",
+                                      "onChange": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'select'" },
+                                  "then": {
+                                    "type": "we-select",
+                                    "props": {
+                                      "value": { "$": "local.signInValues[row.name] ?? row.initial" },
+                                      "width": "12rem",
+                                      "maxWidth": "100%",
+                                      "alignSelf": "start",
+                                      "onChange": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      },
+                                      "options": { "$": "row.options" }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'date'" },
+                                  "then": {
+                                    "type": "we-date-picker",
+                                    "props": {
+                                      "value": { "$": "local.signInValues[row.name] ?? row.initial" },
+                                      "width": "100%",
+                                      "onChange": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      },
+                                      "placeholder": { "$": "row.placeholder" }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'datetime'" },
+                                  "then": {
+                                    "type": "we-date-picker",
+                                    "props": {
+                                      "value": { "$": "local.signInValues[row.name] ?? row.initial" },
+                                      "width": "100%",
+                                      "onChange": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      },
+                                      "showTime": true,
+                                      "placeholder": { "$": "row.placeholder" }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'color'" },
+                                  "then": {
+                                    "type": "we-color-picker",
+                                    "props": {
+                                      "value": { "$": "local.signInValues[row.name] ?? row.initial" },
+                                      "width": "100%",
+                                      "onChange": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'icon'" },
+                                  "then": {
+                                    "type": "we-icon-picker",
+                                    "props": {
+                                      "value": { "$": "local.signInValues[row.name] ?? row.initial" },
+                                      "width": "100%",
+                                      "onChange": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'file'" },
+                                  "then": {
+                                    "type": "we-file-upload",
+                                    "props": {
+                                      "width": "100%",
+                                      "onChange": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      },
+                                      "accept": { "$": "row.accept" }
+                                    }
+                                  }
+                                }
+                              },
+                              {
+                                "type": "$if",
+                                "props": {
+                                  "condition": { "$": "row.control == 'image'" },
+                                  "then": {
+                                    "type": "we-file-upload",
+                                    "props": {
+                                      "width": "100%",
+                                      "onChange": {
+                                        "$setLocal": "signInValues",
+                                        "value": { "$": "put(local.signInValues, row.name, event.detail)" }
+                                      },
+                                      "accept": { "$": "row.accept" }
+                                    }
+                                  }
+                                }
+                              }
+                            ]
+                          }
+                        }
+                      }
+                    ]
+                  },
+                  {
+                    "type": "$if",
+                    "props": {
+                      "condition": { "$": "session.signIn.error || local.signInError" },
+                      "then": {
+                        "type": "we-text",
+                        "props": { "color": "danger-text" },
+                        "children": [{ "$": "session.signIn.error || local.signInError" }]
+                      }
+                    }
+                  },
+                  {
+                    "type": "$if",
+                    "props": {
+                      "condition": { "$": "session.signIn.part" },
+                      "then": { "type": "$part", "props": { "id": { "$": "session.signIn.part" } } }
+                    }
+                  },
+                  {
+                    "type": "Row",
+                    "props": { "gap": "200", "ax": "end" },
+                    "children": [
+                      {
+                        "type": "$each",
+                        "props": { "items": { "$": "session.signIn.actions" }, "as": "action" },
+                        "children": [
+                          {
+                            "type": "we-button",
+                            "props": {
+                              "variant": { "$": "action.primary ? 'solid' : 'ghost'" },
+                              "loading": { "$": "session.signIn.busy && action.primary" },
+                              "disabled": { "$": "session.signIn.busy" },
+                              "onClick": {
+                                "$invoke": "session.submitSignIn",
+                                "args": [{ "$": "action.id" }, { "$": "local.signInValues" }],
+                                "onSuccess": [{ "$resetLocal": "signInError" }, { "$resetLocal": "signInValues" }],
+                                "onRefused": [
+                                  { "$setLocal": "signInError", "value": { "$": "result.message ?? result.why" } }
+                                ]
+                              }
+                            },
+                            "children": [{ "$": "action.label" }]
+                          }
+                        ]
+                      }
+                    ]
+                  }
+                ]
+              }
+            ]
+          }
+        ]
+      }
+    }
+  }
 }

@@ -26,7 +26,7 @@ const kinds = [
 
 const lists = typePickerLists({ lead: ['TaskBlock', 'EventBlock'], composedLabel: 'Note' });
 const values = (source: string, search = '') =>
-  (run(source, { entities: { creatable: kinds }, local: { typeSearch: search } }) as { value: string }[]).map(
+  (run(source, { recordTypes: { creatable: kinds }, local: { typeSearch: search } }) as { value: string }[]).map(
     (kind) => kind.value,
   );
 

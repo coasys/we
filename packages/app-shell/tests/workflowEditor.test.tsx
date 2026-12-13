@@ -31,7 +31,7 @@ function mount() {
   };
   const stores = {
     $sources: hostSourceBag(),
-    workflows: { workflowsAvailable: true, list: [], listLoaded: true, capabilities: null, details: {} },
+    workflows: { workflowsAvailable: true, list: [], listStatus: { state: 'ready' }, capabilities: null, details: {} },
     vocabulary: { involvementKinds: [] },
     spaceSettings: { canAdministerCurrentSpace: true },
     workflowStore: { definitions: {} },

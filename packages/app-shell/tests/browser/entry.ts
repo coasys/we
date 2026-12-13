@@ -23,7 +23,13 @@ import { dockFrame, dockRegistry, registerHostDockStore } from '@shared/registri
 import { registerShellDocks, SHELL_DOCK_STORE_ID, SPACE_SETTINGS_DOCK_ID } from '@shared/registries/shellDocks';
 import { provideChromeBag, provideTemplateBag } from '@shared/registries/templateBag';
 import { setTemplatePanels } from '@shared/registries/templatePanels';
-import { buildTemplateBag, CHROME_TIER, CONTRACT_HOMES, SPACE_TIER } from '@shared/registries/templateSurface';
+import {
+  buildTemplateBag,
+  CHROME_TIER,
+  CONTRACT_HOMES,
+  SPACE_TIER,
+  WE_APP_HOMES,
+} from '@shared/registries/templateSurface';
 import { graphModuleFunctions, hostSourceBag } from '@shared/sources';
 import { createLayoutStore, type LayoutStore } from '@shared/stores/LayoutStore';
 import { createShellStore, type ShellStore } from '@shared/stores/ShellStore';
@@ -150,7 +156,7 @@ function defaultStores(): Record<string, unknown> {
  */
 function underTemplateNames(stores: Record<string, unknown>): Record<string, unknown> {
   const out: Record<string, unknown> = { ...stores };
-  for (const [namespace, homes] of Object.entries(CONTRACT_HOMES)) {
+  const face = (homes: Readonly<Record<string, readonly string[]>>) => {
     const members: Record<string, unknown> = {};
     for (const [store, names] of Object.entries(homes)) {
       const source = stores[store] as Record<string, unknown> | undefined;
@@ -158,8 +164,13 @@ function underTemplateNames(stores: Record<string, unknown>): Record<string, unk
       for (const name of names)
         if (name in source) Object.defineProperty(members, name, { enumerable: true, get: () => source[name] });
     }
-    out[namespace] = members;
-  }
+    return members;
+  };
+  for (const [namespace, homes] of Object.entries(CONTRACT_HOMES)) out[namespace] = face(homes);
+  // WE's own app contracts, one segment deeper: `weApp.bundles.pendingInstall` from `bundleStore`.
+  const weApp: Record<string, unknown> = {};
+  for (const [area, homes] of Object.entries(WE_APP_HOMES)) weApp[area.slice(area.indexOf('.') + 1)] = face(homes);
+  out.weApp = weApp;
   return out;
 }
 

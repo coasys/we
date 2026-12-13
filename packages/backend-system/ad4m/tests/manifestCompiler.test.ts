@@ -178,7 +178,7 @@ describe('compileManifest — module-declared entities', () => {
     expect(byName.title).toBe('we://module/notes/title');
     expect(byName.content).toBe('we://module/notes/content');
     expect(byName.pinned).toBe('we://module/notes/pinned');
-    expect(byName.viewCount).toBe('we://module/notes/view_count');
+    expect(byName.viewCount).toBe('we://module/notes/viewCount');
     expect(byName.attachments).toBe('we://module/notes/attachments');
   });
 
@@ -327,7 +327,7 @@ describe('compileManifest — module-declared entities', () => {
     // The type flag: fixed-value property under the module subtree.
     const flag = noteShape.properties.find((p) => p.hasValue !== undefined);
     expect(flag?.path).toBe('we://flag');
-    expect(flag?.hasValue).toBe('we://module/notes/note');
+    expect(flag?.hasValue).toBe('we://module/notes/Note');
 
     // Typed relation carries its target class for include/conformance.
     const attachments = noteShape.properties.find((p) => p.name === 'attachments');

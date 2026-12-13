@@ -51,7 +51,7 @@ prohibition is not a policy of this profile.
 | ----------------------------- | ------------------------------------------------------------------------------ |
 | [This file](#levels)          | What a policy is for, levels, terms, open questions.                           |
 | [Format](format.md)           | The policy document: permissions, actions, actors, conditions; a valid policy. |
-| [Judgement](judgement.md)     | Whether a write is allowed; refusals; the policy in force.                     |
+| [Judgement](judgement.md)     | Whether a write is allowed; refusals; the policy in force; asking first.       |
 | [ODRL reading](odrl.md)       | The ODRL policy each document is.                                              |
 | [Conformance](conformance.md) | The vectors.                                                                   |
 

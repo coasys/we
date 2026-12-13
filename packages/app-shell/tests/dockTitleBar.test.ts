@@ -75,7 +75,7 @@ describe('a panel’s titlebar in full screen', () => {
     // on that panel's own maximised flag. Hidden rather than disabled, which is the choice `fitButton`
     // already makes for a module publishing no aspect: a control that does nothing is worse than one
     // that is not there.
-    const maximised = gates(frame).filter((path) => path === `layoutStore.dockPlacement['${entry.id}'].maximised`);
+    const maximised = gates(frame).filter((path) => path === `weApp.layout.dockPlacement['${entry.id}'].maximised`);
     expect(maximised).toHaveLength(5);
 
     // Named, for the one whose tooltip is a plain string — the others write theirs conditionally,
@@ -130,13 +130,13 @@ describe('the way back to the layout an interface declared', () => {
   it('is disabled rather than absent when there is nothing to go back to', () => {
     // The same choice displaceButton makes: a control that vanishes when you move a panel is one you
     // stop looking for, and the disabled state carries the actual rule.
-    expect(reset?.disabled).toEqual({ $: `!layoutStore.layoutPinned['${entry.id}']` });
+    expect(reset?.disabled).toEqual({ $: `!weApp.layout.layoutPinned['${entry.id}']` });
   });
 
   it('forgets the stored placement rather than writing the declared one', () => {
     // Deleting is what keeps the panel following the layout afterwards, including when the template
     // changes it. Writing the declared placement would pin it to today's version for ever.
-    expect(reset?.onAction).toEqual({ $invoke: 'layoutStore.resetDockToLayout', args: [entry.id] });
+    expect(reset?.onAction).toEqual({ $invoke: 'weApp.layout.resetDockToLayout', args: [entry.id] });
   });
 
   it('comes before the eight positions, not among them', () => {
@@ -203,7 +203,7 @@ function gatedOn(node: unknown, condition: string): Record<string, unknown> | un
   return undefined;
 }
 
-const geo = (field: string) => `layoutStore.dockGeometry['${entry.id}'].${field}`;
+const geo = (field: string) => `weApp.layout.dockGeometry['${entry.id}'].${field}`;
 
 /**
  * A folded panel says what it is.
@@ -238,14 +238,14 @@ describe('putting a lane away to its edge', () => {
     const button = gatedOn(frame, geo('canStow'));
 
     expect(button).toBeDefined();
-    expect(JSON.stringify(button)).toContain('layoutStore.toggleStowLane');
+    expect(JSON.stringify(button)).toContain('weApp.layout.toggleStowLane');
   });
 
   it('comes first on the bar, ahead of the tabs and the grip', () => {
     const text = JSON.stringify(frame);
 
-    expect(text.indexOf('layoutStore.toggleStowLane')).toBeLessThan(text.indexOf('"label":"Move panel"'));
-    expect(text.indexOf('layoutStore.toggleStowLane')).toBeLessThan(text.indexOf('layoutStore.beginTabDrag'));
+    expect(text.indexOf('weApp.layout.toggleStowLane')).toBeLessThan(text.indexOf('"label":"Move panel"'));
+    expect(text.indexOf('weApp.layout.toggleStowLane')).toBeLessThan(text.indexOf('weApp.layout.beginTabDrag'));
   });
 });
 
@@ -261,7 +261,7 @@ describe('the displace control, by where the panel is', () => {
     const displace = items.find((item) => item.id === 'displace');
 
     expect(displace?.hidden).toEqual({ $: geo('floating') });
-    expect(displace?.onToggle).toEqual({ $invoke: 'layoutStore.toggleDockDisplace', args: [entry.id] });
+    expect(displace?.onToggle).toEqual({ $invoke: 'weApp.layout.toggleDockDisplace', args: [entry.id] });
   });
 });
 

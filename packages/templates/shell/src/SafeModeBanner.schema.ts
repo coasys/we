@@ -18,7 +18,7 @@ import type { SchemaNode } from '@we/schema-shared';
 export const safeModeBanner: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'templateStore.safeMode.on' },
+    condition: { $: 'weApp.templates.safeMode.on' },
     then: {
       type: 'Row',
       // Empty is the app the agent chose, which is where leaving goes unless another is picked.
@@ -46,13 +46,13 @@ export const safeModeBanner: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: "templateStore.safeMode.reason == 'unfinished-render'" },
+            condition: { $: "weApp.templates.safeMode.reason == 'unfinished-render'" },
             then: {
               type: 'we-text',
               props: { color: 'text' },
               children: [
                 'Safe mode: “',
-                { $: 'templateStore.safeMode.template' },
+                { $: 'weApp.templates.safeMode.template' },
                 '” did not finish loading last time, so WE’s own templates and themes are in use.',
               ],
             },
@@ -66,7 +66,7 @@ export const safeModeBanner: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'count(templateStore.appTemplateOptions) > 1' },
+            condition: { $: 'count(weApp.templates.appTemplateOptions) > 1' },
             then: {
               type: 'we-select',
               props: {
@@ -74,7 +74,7 @@ export const safeModeBanner: SchemaNode = {
                 flexShrink: '0',
                 label: 'App to leave into',
                 placeholder: 'The app you chose',
-                options: { $: 'templateStore.appTemplateOptions' },
+                options: { $: 'weApp.templates.appTemplateOptions' },
                 value: { $: 'local.leaveInto' },
                 onChange: { $setLocal: 'leaveInto', value: { $: 'event.detail' } },
               },
@@ -90,8 +90,8 @@ export const safeModeBanner: SchemaNode = {
             onClick: {
               $if: {
                 condition: { $: 'local.leaveInto' },
-                then: { $invoke: 'templateStore.leaveSafeModeInto', args: [{ $: 'local.leaveInto' }] },
-                else: { $invoke: 'templateStore.leaveSafeMode' },
+                then: { $invoke: 'weApp.templates.leaveSafeModeInto', args: [{ $: 'local.leaveInto' }] },
+                else: { $invoke: 'weApp.templates.leaveSafeMode' },
               },
             },
           },

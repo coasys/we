@@ -12,6 +12,8 @@ export interface PrimitiveEntry {
   tagName: string;
   className: string;
   description?: string;
+  /** Set when the element is deprecated: what to use instead, from its `@deprecated` tag. */
+  deprecated?: string;
   superclass?: string;
   ownProps: PropEntry[];
 }
@@ -20,6 +22,8 @@ export interface PrimitiveEntry {
 export interface ComponentEntry {
   name: string;
   description?: string;
+  /** Set when the component is deprecated: what to use instead, from its `@deprecated` tag. */
+  deprecated?: string;
   superclass?: string;
   props: PropEntry[];
   source: 'components' | 'widgets';
@@ -30,6 +34,8 @@ export interface PropEntry {
   type: string;
   optional: boolean;
   default?: string;
+  /** Set when the prop is deprecated: what to use instead, from its `@deprecated` tag. */
+  deprecated?: string;
 }
 
 /** A block or entity model from @we/entities */
@@ -99,8 +105,8 @@ export interface StoreEntry {
   homes?: Record<string, string>;
   /**
    * The capability group each member is granted under (`session`, `content`, `runtime-admin`), by
-   * member. Absent on a contract namespace. What the schema CLI sorts a template's WE-host-only uses
-   * by, so the report says which kinds of host state a template leans on.
+   * member. Absent on a neutral contract's namespace. What the schema CLI sorts a template's uses of
+   * WE's app contracts by, so the report says which kinds of host state a template leans on.
    */
   groups?: Record<string, string>;
 }
@@ -253,7 +259,13 @@ export interface ModuleCatalogEntry {
   icon?: string;
   scope: 'space' | 'agent';
   /** What it needs from a host — its manifest's `requires`. */
-  requires: { backends?: string[]; frameworks?: string[]; kernels?: string[]; permissions?: string[] };
+  requires: {
+    backends?: string[];
+    frameworks?: string[];
+    kernels?: string[];
+    permissions?: string[];
+    groups?: string[];
+  };
   /** What a person agrees to, derived. */
   capabilities: string[];
   /** The store's public members — `modules.<id>.<name>` — with what each is and means. */

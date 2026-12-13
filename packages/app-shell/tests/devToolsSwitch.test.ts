@@ -41,7 +41,7 @@ const nodes = walk(settingsTemplate);
 /** The switch itself, found by the action it calls rather than by position. */
 const toggle = nodes.find((node) => {
   const action = (node.props as Node | undefined)?.onChange as Node | undefined;
-  return action?.$invoke === 'sessionStore.setDevTools';
+  return action?.$invoke === 'weApp.session.setDevTools';
 });
 
 describe('Settings → Developer', () => {
@@ -49,7 +49,7 @@ describe('Settings → Developer', () => {
     // The whole reason this section exists: `localStorage.setItem('we.devTools', 'off')` is a thing
     // you look up every time, and therefore a thing you leave in whichever position you left it.
     expect(toggle).toBeDefined();
-    expect((toggle?.props as Node).checked).toEqual({ $: 'sessionStore.devTools' });
+    expect((toggle?.props as Node).checked).toEqual({ $: 'weApp.session.devTools' });
   });
 
   it('passes the switch value straight through', () => {
@@ -84,19 +84,19 @@ describe('Settings → Developer', () => {
     expect(gate, 'the Developer nav entry must be behind an $if').toBeDefined();
     // The build's answer: whether it has developer features, which a preview does and is not a
     // development build.
-    expect((gate?.props as Node).condition).toEqual({ $: 'sessionStore.devFeatures' });
+    expect((gate?.props as Node).condition).toEqual({ $: 'weApp.session.devFeatures' });
   });
 
   it('offers the test people as a switch of their own, shown with the developer tools', () => {
     // Off until turned on, so the fake participants and pretend people appear only when asked for.
     const testPeople = nodes.find((node) => {
       const action = (node.props as Node | undefined)?.onChange as Node | undefined;
-      return action?.$invoke === 'sessionStore.setTestPeople';
+      return action?.$invoke === 'weApp.session.setTestPeople';
     });
-    expect((testPeople?.props as Node).checked).toEqual({ $: 'sessionStore.testPeople' });
+    expect((testPeople?.props as Node).checked).toEqual({ $: 'weApp.session.testPeople' });
     const gate = nodes.find(
       (node) => node.type === '$if' && walk((node.props as Node).then).includes(testPeople as Node),
     );
-    expect((gate?.props as Node).condition).toEqual({ $: 'sessionStore.devTools' });
+    expect((gate?.props as Node).condition).toEqual({ $: 'weApp.session.devTools' });
   });
 });

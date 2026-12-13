@@ -67,7 +67,20 @@ function extractFromDir(project: Project, dir: string, source: 'components' | 'w
         let typeText = sym.getTypeAtLocation(decl).getText(decl);
         const optional = !!(sym.getFlags() & 16777216); // ts.SymbolFlags.Optional
         if (optional) typeText = typeText.replace(/ \| undefined$/, '');
-        props.push({ name: sym.getName(), type: typeText, optional, default: undefined });
+        const deprecated = sym
+          .getJsDocTags()
+          .find((tag) => tag.getName() === 'deprecated')
+          ?.getText()
+          .map((part) => part.text)
+          .join('')
+          .trim();
+        props.push({
+          name: sym.getName(),
+          type: typeText,
+          optional,
+          default: undefined,
+          ...(deprecated !== undefined ? { deprecated } : {}),
+        });
       }
 
       const aiTag = getAiDescription(fn, paramType);
@@ -78,9 +91,11 @@ function extractFromDir(project: Project, dir: string, source: 'components' | 'w
       // PrimitiveEntry.ownProps works for web components).
       const ownProps = superclassTag ? filterOwnProps(props) : props;
 
+      const deprecated = deprecationOf(fn.getJsDocs());
       entries.push({
         name,
         description: aiTag || undefined,
+        ...(deprecated !== undefined ? { deprecated } : {}),
         superclass: superclassTag || undefined,
         props: ownProps,
         source,
@@ -141,6 +156,13 @@ const DS_PROP_NAMES = new Set<string>([...designSystemKeys, 'reverse']);
 
 function getAiTagFromJsDocs(jsDocs: JSDoc[]): string | undefined {
   return getTagFromJsDocs(jsDocs, 'ai');
+}
+
+/** A `@deprecated` tag's text, `''` for a bare tag, or undefined without one. */
+function deprecationOf(jsDocs: JSDoc[]): string | undefined {
+  for (const jsDoc of jsDocs)
+    for (const tag of jsDoc.getTags()) if (tag.getTagName() === 'deprecated') return tag.getCommentText()?.trim() ?? '';
+  return undefined;
 }
 
 function getTagFromJsDocs(jsDocs: JSDoc[], tagName: string): string | undefined {

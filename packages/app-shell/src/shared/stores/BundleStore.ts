@@ -21,16 +21,30 @@
  * about and cannot be removed — but a space can be set up for one all the same, and it is listed.
  */
 import type { WorkflowDefinition } from '@we/backend-shared';
+import { saveFile } from '@we/design-utils';
+import { asFileField, BundleListing, decodeJsonFile, encodeJsonFileData } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import { type Bundle, type BundleRecordType, readBundle, type TemplateSchema } from '@we/schema-shared';
+import {
+  type AuthorshipCheck,
+  type Bundle,
+  type BundleRecordType,
+  checkAuthorship,
+  type ExampleEntry,
+  type ExampleSummary,
+  readBundle,
+  signWork,
+  type TemplateSchema,
+} from '@we/schema-shared';
 
 import { selectBootSnapshot, writeBootSnapshot } from '../bundles/bootSnapshot';
 import { currentProductName } from '../bundles/brand';
 import { syncBundleOperations } from '../bundles/bundleOperations';
 import { bundlePieces } from '../bundles/bundlePieces';
-import { bundleDigest, type BundleGrant, grantOf, whatIsNew } from '../bundles/consent';
+import { type BundleGrant, grantOf, whatIsNew } from '../bundles/consent';
+import { bundleIdOf, type SpaceFacts, spaceToBundle } from '../bundles/exportSpace';
 import {
+  type InstalledAuthorship,
   installedEntry,
   installedThemes,
   readInstalledBundles,
@@ -43,11 +57,13 @@ import { setUpForApp } from '../bundles/setUpForApp';
 import { distinctSignal } from '../distinctSignal';
 import { type FileTable, isFileToken, type PickedFile } from '../fileTable';
 import type { PlatformPort } from '../platform/port';
+import { exampleSummaries, loadExamples } from '../registries/examples';
 import { moduleRegistry } from '../registries/moduleRegistry';
 import { seedBundlePieces } from '../registries/seedBundles';
 import type { Toasts } from '../toasts';
 import { explain } from '../userMessage';
 import type { DatasetStore } from './DatasetStore';
+import { createLibraryFlow, type LibraryEntity } from './libraryFlow';
 import type { PolicyStore } from './PolicyStore';
 import type { HostPrompts } from './prompts';
 import type { SessionStore } from './SessionStore';
@@ -66,6 +82,11 @@ export interface PendingBundleInstall {
   /** Who the file says made it, or empty. Never attested — the prompt says so. */
   author: string;
   fileName: string;
+  /**
+   * Where it came from and who can be shown to have made it, as one sentence: the file, whether it
+   * is signed and by which key, and what that earns it. See `provenanceOf`.
+   */
+  provenance: string;
   /** The version already installed, when this is an update; empty otherwise. */
   updates: string;
   /**
@@ -142,6 +163,30 @@ export interface BundleStore {
   closeSetUp: () => void;
   confirmSetUp: () => Promise<void>;
   removeBundle: (bundleId: string) => Promise<void>;
+  /**
+   * Save the space on screen as an app file someone else can install: its layout, look, kinds of
+   * record, flows, and a starter for a space like it. See `bundles/exportSpace.ts`.
+   */
+  exportSpace: () => Promise<boolean>;
+  /**
+   * Publish the space on screen to the marketplace as an app, under the id its name gives it —
+   * updating this agent's own listing there. Answers whether it was published.
+   */
+  publishSpace: (options?: { name?: string; description?: string }) => Promise<boolean>;
+  /** Raise the install prompt for an app listed in the marketplace, as for one from a file. */
+  installFromMarketplace: (listingId: string) => Promise<void>;
+  /** What a long marketplace action is doing — `publish-marketplace`, `marketplace-install:<id>` — or null. */
+  marketplaceLoading: Accessor<string | null>;
+  /** WE's examples this deployment offers, as their cards need them. */
+  examples: Accessor<readonly ExampleSummary[]>;
+  /**
+   * The examples whole — their parts, themes, note and pictures — once they have been read; empty
+   * until then. Reading it is what asks for them: they are a module of their own, kept off the app's
+   * first load, and the Examples shelf is the first thing that wants one.
+   */
+  exampleDetails: Accessor<readonly ExampleEntry[]>;
+  /** Raise the install prompt for an example's design, as for an app from a file. */
+  installExample: (exampleId: string) => Promise<void>;
 }
 
 /** What setting a space up needs to know of a bundle, wherever it came from. */
@@ -150,6 +195,8 @@ interface SetUpSource {
   name: string;
   views: string[];
   recordTypes: BundleRecordType[];
+  /** What its templates name by IRI and do not bring; the space must hold each. */
+  requiredRecordTypes: Record<string, string>;
   /** The workflows its records move through, installed after the record types they are about. */
   workflows: WorkflowDefinition[];
   /**
@@ -206,21 +253,26 @@ export interface BundleSpaces {
 export interface BundleStoreDeps {
   reactivity: ReactivityPort;
   toasts: Pick<Toasts, 'success' | 'error'>;
-  sessionStore: Pick<SessionStore, 'me' | 'backendPorts'>;
-  datasetStore: Pick<DatasetStore, 'agentSettings' | 'currentDataset' | 'datasets' | 'updateAgentSettings'>;
+  sessionStore: Pick<SessionStore, 'me' | 'backendPorts' | 'ownDids'>;
+  datasetStore: Pick<
+    DatasetStore,
+    'agentSettings' | 'currentDataset' | 'datasets' | 'updateAgentSettings' | 'marketplaceDataset'
+  >;
   templateStore: BundleTemplates;
   themeStore: BundleThemes;
   /** What it reads and writes of a space's models: which it has, and an app's record types added. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes' | 'addRecordTypes'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined' | 'addRecordTypes'>;
   spaceStore: BundleSpaces;
   /** Reads a space's rules, so a space not on screen can say whether this agent runs it. */
   policyStore: Pick<PolicyStore, 'governance'>;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
-  platform: Pick<PlatformPort, 'storage' | 'now'>;
+  platform: Pick<PlatformPort, 'storage' | 'now' | 'images'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
   prompts: Pick<HostPrompts, 'cell'>;
   /** The composition's held files, where the file an app is installed from is taken from. */
   files: Pick<FileTable, 'take'>;
+  /** The space on screen, read for an export. Absent: nothing can be exported. */
+  spaceFacts?: () => SpaceFacts | null;
 }
 
 /** An app read from a file and judged, waiting in the host's prompt for a person's answer. */
@@ -231,6 +283,37 @@ export interface HeldBundleInstall {
   grant: BundleGrant;
   /** The file's digest, kept on the install record. */
   digest: string;
+  /** Who made it, as far as checking could tell: kept on the install record with the digest. */
+  authorship: InstalledAuthorship;
+}
+
+/** A key, shortened to what a person can compare by eye: its last eight characters. */
+const shortKey = (key: string) => `…${key.slice(-8)}`;
+
+/**
+ * The prompt's first sentence: where the app came from, whether anything attests to who made it, and
+ * what follows from that, in the host's words. A signature is the one thing a file can carry that a
+ * host can check; without one, nothing agreed for this file can follow it to the next, so it runs at
+ * the space tier whatever is agreed (`appTier.ts`).
+ */
+export function provenanceOf(input: {
+  fileName: string;
+  author: string;
+  updates: string;
+  check: AuthorshipCheck;
+  newAuthor: boolean;
+}): string {
+  const says = input.author ? ` It says it is by ${input.author}.` : '';
+  const had = input.updates ? ` You have version ${input.updates}.` : '';
+  const from = `From the file ${input.fileName}.`;
+  if (input.check.level === 'signed') {
+    const changed = input.newAuthor
+      ? ' The version you have was not signed by this key, so everything it asks for is listed as new.'
+      : '';
+    return `${from} Signed by the key ${shortKey(input.check.key ?? '')}.${says}${had}${changed}`;
+  }
+  const why = input.check.problem ? ` Its signature does not check: ${input.check.problem}` : ' It is not signed.';
+  return `${from}${why}${says} Nothing attests to who made it, so it runs with only what any space template gets.${had}`;
 }
 
 export function createBundleStore(deps: BundleStoreDeps): BundleStore {
@@ -293,6 +376,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       name: pieces.name,
       views: pieces.views.map((view) => view.id),
       recordTypes: pieces.recordTypes,
+      requiredRecordTypes: pieces.requiredRecordTypes,
       workflows: pieces.workflows,
       copyViews: false,
     })),
@@ -301,6 +385,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       name: entry.name,
       views: entry.views,
       recordTypes: entry.recordTypes,
+      requiredRecordTypes: entry.requiredRecordTypes ?? {},
       workflows: entry.workflows ?? [],
       copyViews: true,
     })),
@@ -338,7 +423,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
     if (!source.views.every((id) => enabled.has(id))) return false;
     if (spaceId !== datasetStore.currentDataset()?.id) return source.views.length > 0;
-    const shapes = new Set(shapeStore.spaceShapes().map((shape) => shape.name));
+    const shapes = new Set(shapeStore.spaceDefined().map((shape) => shape.name));
     return source.recordTypes.every((type) => shapes.has(type.name));
   };
 
@@ -425,11 +510,20 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       toasts.error('That file is not an app: it is not JSON');
       return;
     }
+    await holdBundle(decoded, file.name, 'That file');
+  }
+
+  /**
+   * Read an app, judge it, and raise the install prompt for it — from a file or a marketplace
+   * listing alike, so a listing grants nothing a file would not. `source` is what the prompt names
+   * it by; `what` is how a refusal refers to it.
+   */
+  async function holdBundle(decoded: unknown, source: string, what: string): Promise<void> {
     const read = readBundle(decoded);
     if (!read.bundle) {
       const first = read.problems[0];
       console.warn('Not a bundle:', read.problems);
-      toasts.error(`That file is not an app this version of ${currentProductName()} can read — ${first.message}`);
+      toasts.error(`${what} is not an app this version of ${currentProductName()} can read — ${first.message}`);
       return;
     }
     const bundle = read.bundle;
@@ -484,18 +578,35 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
 
     const recordTypes = judged.adds.recordTypes;
     const previous = installedList().find((entry) => entry.id === bundle.id);
-    const news = previous ? whatIsNew(judged, previous.granted) : null;
-    const digest = await bundleDigest(bundle);
+    const check = await checkAuthorship(bundle);
+    const authorship: InstalledAuthorship = { level: check.level, ...(check.key ? { key: check.key } : {}) };
+    /*
+      The install lock's question: is this the same author as the version installed? Only a signature
+      by the key that signed that one says so. Anything else is a new author as far as anybody can
+      show, so nothing agreed before is taken as agreed now, and the whole list is shown as new.
+    */
+    const newAuthor = !!previous && check.level === 'signed' && previous.authorship?.key !== check.key;
+    const sameAuthor = !!previous && check.level === 'signed' && previous.authorship?.key === check.key;
+    const news = sameAuthor ? whatIsNew(judged, previous.granted) : null;
+    const digest = check.hash;
     setPending({
       bundle,
       grant: grantOf(judged),
       digest,
+      authorship,
       view: {
         name: bundle.name,
         icon: bundle.icon || 'app-window',
         version: bundle.version,
         author: bundle.author?.name ?? '',
-        fileName: file.name,
+        fileName: source,
+        provenance: provenanceOf({
+          fileName: source,
+          author: bundle.author?.name ?? '',
+          updates: previous?.version ?? '',
+          check,
+          newAuthor,
+        }),
         updates: previous?.version ?? '',
         unchanged: !!previous?.digest && previous.digest === digest,
         newInVersion: news && {
@@ -552,9 +663,24 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
               },
             }
           : template;
+      /*
+        Each piece carries the install lock — the bundle's hash and, for a signed one, its key — in its
+        `source`, so a section copied into a space records there what the space installed.
+      */
+      const locked = (template: TemplateSchema): TemplateSchema =>
+        template.source
+          ? {
+              ...template,
+              source: {
+                ...template.source,
+                hash: request.digest,
+                ...(request.authorship.key ? { key: request.authorship.key } : {}),
+              },
+            }
+          : template;
       await templateStore.writeLibraryTemplates(
         [...(pieces.app ? [pieces.app] : []), ...pieces.spaceTemplates, ...pieces.views, ...pieces.pages].map(
-          pointAtTheme,
+          (template) => locked(pointAtTheme(template)),
         ),
         'bundle',
       );
@@ -567,6 +693,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         at: new Date(platform.now()).toISOString(),
         granted: request.grant,
         digest: request.digest,
+        authorship: request.authorship,
       });
       await datasetStore.updateAgentSettings({
         installedBundles: withInstalled(installedList(), {
@@ -658,7 +785,9 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     // records as though they were this app's, so a space that refused one gets no sections either.
     const problems = await setUpForApp({
       addRecordTypes: async () =>
-        source.recordTypes.length ? shapeStore.addRecordTypes(source.id, source.recordTypes, spaceId) : [],
+        source.recordTypes.length || Object.keys(source.requiredRecordTypes).length
+          ? shapeStore.addRecordTypes(source.id, source.recordTypes, spaceId, source.requiredRecordTypes)
+          : [],
       installWorkflows: () =>
         installBundleWorkflows(
           session.backendPorts()?.workflows,
@@ -723,6 +852,158 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     }
   }
 
+  /**
+   * The bundle signed by the person's key where the backend lends one (`BackendPorts.signer`), so a
+   * host installing it can show who made it and hold later versions to the same key. Unsigned where
+   * there is none, or the signing fails: the file still installs, as unverified, which the install
+   * prompt says.
+   */
+  async function signedForExport(bundle: Bundle): Promise<Bundle> {
+    const signer = untrack(() => deps.sessionStore.backendPorts()?.signer);
+    if (!signer) return bundle;
+    try {
+      return await signWork(bundle, signer);
+    } catch (error) {
+      console.warn('The bundle could not be signed; it goes unsigned:', error);
+      return bundle;
+    }
+  }
+
+  async function exportSpace(): Promise<boolean> {
+    const facts = untrack(() => deps.spaceFacts?.() ?? null);
+    if (!facts) {
+      toasts.error('Open a space to save it as an app');
+      return false;
+    }
+    const exported = spaceToBundle(facts);
+    if (!exported.bundle) {
+      console.warn('The space could not be exported:', exported.problems);
+      toasts.error(`“${facts.name}” could not be saved as an app — ${exported.problems[0]}`);
+      return false;
+    }
+    const bundle = await signedForExport(exported.bundle);
+    const outcome = await saveFile({
+      name: `${bundle.id}.bundle.json`,
+      type: 'application/json',
+      content: JSON.stringify(bundle, null, 2),
+    });
+    if (outcome !== 'saved' && outcome !== 'downloaded') return false;
+    toasts.success([`Saved “${facts.name}” as an app.`, ...exported.notes].join(' '));
+    return true;
+  }
+
+  /*
+    The marketplace's listings of apps, through the flow templates and themes are published with: one
+    listing per slug, only its author may update it, and its pictures are uploaded before it changes.
+    Installing does not go through the flow's own prompt: a listing is read out and held in the app
+    install prompt, the one an app from a file waits in.
+  */
+  const flow = createLibraryFlow<BundleListing, never>({
+    reactivity,
+    toasts: toasts as Toasts,
+    images: platform.images,
+    now: () => platform.now(),
+    entity: BundleListing as unknown as LibraryEntity<BundleListing>,
+    noun: 'app',
+    marketplace: () => deps.datasetStore.marketplaceDataset()?.handle,
+    space: () => deps.datasetStore.currentDataset()?.handle,
+    datasetOf: (id) => deps.datasetStore.datasets().find((d) => d.id === id)?.handle,
+    me: () => deps.sessionStore.ownDids(),
+    judge: () => ({ refused: 'An app from the marketplace is installed through the app install prompt.' }),
+    apply: () => Promise.resolve(),
+  });
+
+  async function publishSpace(options: { name?: string; description?: string } = {}): Promise<boolean> {
+    const facts = untrack(() => deps.spaceFacts?.() ?? null);
+    if (!facts) {
+      toasts.error('Open a space to share it as an app');
+      return false;
+    }
+    /*
+      The bundle carries the listing's version, as the publish below will number it, so the marketplace
+      can tell an install of this publish from one of an earlier publish (and offer the update).
+    */
+    const marketplace = untrack(() => deps.datasetStore.marketplaceDataset()?.handle);
+    const listed = marketplace
+      ? await BundleListing.findOne(marketplace, { where: { slug: bundleIdOf(options.name?.trim() || facts.name) } })
+      : null;
+    const exported = spaceToBundle({
+      ...facts,
+      version: String(listed ? (listed.version || 1) + 1 : 1),
+      ...(options.name?.trim() ? { name: options.name.trim() } : {}),
+      ...(options.description?.trim() ? { description: options.description.trim() } : {}),
+    });
+    if (!exported.bundle) {
+      console.warn('The space could not be exported:', exported.problems);
+      toasts.error(`“${facts.name}” could not be shared as an app — ${exported.problems[0]}`);
+      return false;
+    }
+    const bundle = await signedForExport(exported.bundle);
+    return flow.publish({
+      name: bundle.name,
+      description: bundle.description,
+      icon: bundle.icon,
+      slug: bundle.id,
+      /*
+        The file is the bundle and when it was published: the time makes each publish a new file, which
+        a store keeping files by their content needs to accept a republish of the same app. The bundle
+        itself is left as it is, so its digest is what an install compares.
+      */
+      content: {
+        bundleId: bundle.id,
+        bundle: asFileField(encodeJsonFileData({ bundle, publishedAt: platform.now() }, `${bundle.id}.bundle.json`)),
+      },
+      screenshots: [],
+    });
+  }
+
+  async function installFromMarketplace(listingId: string): Promise<void> {
+    const marketplace = untrack(() => deps.datasetStore.marketplaceDataset()?.handle);
+    if (!marketplace) {
+      toasts.error('Marketplace not connected');
+      return;
+    }
+    flow.setOperationLoading(`marketplace-install:${listingId}`);
+    try {
+      const listing = await BundleListing.findOne(marketplace, { where: { id: listingId } });
+      if (!listing) {
+        toasts.error('That app is no longer in the marketplace');
+        return;
+      }
+      const file = decodeJsonFile(listing.bundle) as { bundle?: unknown } | undefined;
+      await holdBundle(file?.bundle, `${listing.name}, from the marketplace`, `“${listing.name}”`);
+    } finally {
+      flow.setOperationLoading(null);
+    }
+  }
+
+  const [exampleDetails, setExampleDetails] = signal<readonly ExampleEntry[]>([]);
+  let askedForExamples = false;
+  const readExamples = () => {
+    if (askedForExamples) return;
+    askedForExamples = true;
+    loadExamples().then(setExampleDetails, (error: unknown) => {
+      askedForExamples = false;
+      console.warn('The examples could not be read:', error);
+    });
+  };
+
+  async function installExample(exampleId: string): Promise<void> {
+    flow.setOperationLoading(`example-install:${exampleId}`);
+    try {
+      const example = (await loadExamples()).find((e) => e.id === exampleId);
+      if (!example) {
+        toasts.error('That example is not in this version of the app');
+        return;
+      }
+      await holdBundle(example.bundle, `${example.name}, one of the examples`, `“${example.name}”`);
+    } catch (error) {
+      toasts.error(explain(error, 'The example could not be read'));
+    } finally {
+      flow.setOperationLoading(null);
+    }
+  }
+
   const store: BundleStore = {
     pendingInstall: () => pending()?.view ?? null,
     installed,
@@ -744,6 +1025,16 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     closeSetUp: () => setPickerFor(null),
     confirmSetUp,
     removeBundle,
+    exportSpace,
+    publishSpace,
+    installFromMarketplace,
+    marketplaceLoading: flow.operationLoading,
+    examples: () => exampleSummaries,
+    exampleDetails: () => {
+      readExamples();
+      return exampleDetails();
+    },
+    installExample,
   };
 
   return store;

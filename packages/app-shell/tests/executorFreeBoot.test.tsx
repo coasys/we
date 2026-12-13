@@ -2780,11 +2780,11 @@ describe('what the stores actually wrote', () => {
     await stores.datasets.switchDataset(ref.id);
 
     const { shapes } = stores;
-    shapes.openModelEditor();
-    shapes.setShapeField('name', 'Sighting');
+    shapes.openRecordTypeEditor();
+    shapes.setDraftField('name', 'Sighting');
     shapes.addProperty();
     shapes.addProperty();
-    const [species, notes] = shapes.shapeDraft()!.members.filter((m) => m.kind === 'property');
+    const [species, notes] = shapes.draft()!.members.filter((m) => m.kind === 'property');
     shapes.setMemberField(species.rowId, 'name', 'species');
     shapes.setMemberField(notes.rowId, 'name', 'notes');
 
@@ -5421,7 +5421,7 @@ describe('what a collection interprets', () => {
       },
     };
     expect(await stores.shapes.addRecordTypes('test', [{ name: 'Ledger', manifest }])).toEqual([]);
-    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Ledger'));
+    await vi.waitFor(() => expect(stores.shapes.spaceDefined().map((s) => s.name)).toContain('Ledger'));
     // Not a candidate on screen either — the call's stored list is the thing out of step.
     expect(stores.records.interpretable()).not.toContain('Ledger');
     const call = await CollectionBlock.create(handleA, {
@@ -5464,7 +5464,7 @@ describe('what a collection interprets', () => {
       },
     };
     expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
-    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Sighting'));
+    await vi.waitFor(() => expect(stores.shapes.spaceDefined().map((s) => s.name)).toContain('Sighting'));
     const compiled = getEntityForDataset('Sighting', handleA);
     expect(compiled).toBeDefined();
 
@@ -5498,7 +5498,7 @@ describe('what a collection interprets', () => {
       },
     };
     expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
-    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Sighting'));
+    await vi.waitFor(() => expect(stores.shapes.spaceDefined().map((s) => s.name)).toContain('Sighting'));
     await enterSpace(stores, 'Elsewhere');
 
     const schemas = stores.session.backendPorts()!.schemas;
@@ -5527,7 +5527,7 @@ describe('what a collection interprets', () => {
       },
     };
     expect(await stores.shapes.addRecordTypes('test', [{ name: 'Sighting', manifest }])).toEqual([]);
-    await vi.waitFor(() => expect(stores.shapes.spaceShapes().map((s) => s.name)).toContain('Sighting'));
+    await vi.waitFor(() => expect(stores.shapes.spaceDefined().map((s) => s.name)).toContain('Sighting'));
     // The class WE registered for it is gone, as it is for a model the session never compiled.
     unregisterEntity('Sighting');
     await enterSpace(stores, 'Elsewhere');
@@ -5920,7 +5920,7 @@ describe('a schema install the backend refuses', () => {
       '"Clash" could not be added — Shape garden://ClashShape already belongs to class other-app://Clash',
     ]);
     expect(await shapes.list(handle)).toEqual([]);
-    expect(stores.shapes.spaceShapes()).toEqual([]);
+    expect(stores.shapes.spaceDefined()).toEqual([]);
 
     // Once nothing refuses, the same call adds both.
     expect(await stores.shapes.addRecordTypes('garden-app', [type('Plant')] as never)).toEqual([]);
@@ -5973,7 +5973,7 @@ describe('a schema install the backend refuses', () => {
     await vi.waitFor(() => expect(stores.shapes.shapesLoaded()).toBe(true));
 
     // Listed, adopted for queries — and never re-registered.
-    expect(stores.shapes.spaceShapes()).toEqual([
+    expect(stores.shapes.spaceDefined()).toEqual([
       expect.objectContaining({ name: 'Sighting', editable: false, problems: [] }),
     ]);
     expect(declared).toContain('Sighting');

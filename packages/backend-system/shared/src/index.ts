@@ -77,6 +77,7 @@ export {
   getEntity,
   getProperty,
   getRelation,
+  isIriPrefix,
   modelManifestSchema,
   OPERATION_CATEGORIES,
   OPERATION_VERBS,
@@ -116,6 +117,8 @@ export type {
   Cardinality,
   ManifestError,
 } from './manifest';
+export { allFields, classIri, CORE_RECORD_NAMESPACE, fieldIri, manifestIris, namespaceOf } from './recordIris';
+export type { IriOptions, ManifestIris } from './recordIris';
 
 /**
  * How one record names another that lives in a different dataset — the address a gathered item, an
@@ -185,6 +188,7 @@ export type {
   ReferencePort,
   Referrer,
   SchemaPort,
+  SignerPort,
   UploadFile,
 } from './backendPorts';
 export type {
@@ -330,6 +334,7 @@ export type {
   WriteKind,
 } from './policy';
 export type { ShapeInput, ShapeStore, StoredShape } from './shapes';
+export { shapeNamespace } from './shapes';
 export type { PersonPort } from './persons';
 export type {
   CustodyDeviceView,
@@ -374,3 +379,4 @@ export {
 export type { InterpretationActivity, InterpretationLlmExchange, InterpretationPhase } from './interpretationActivity';
 export { createInterpretationRelay, INTERPRETATION_ACTIVITY_CHANNEL } from './interpretationRelay';
 export type { InterpretationRelay, RelayOptions } from './interpretationRelay';
+export { didKeyFromPublicKey, publicKeyFromDidKey } from './didKey';

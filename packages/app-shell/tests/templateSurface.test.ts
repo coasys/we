@@ -118,22 +118,28 @@ describe('what the space tier can reach', () => {
   const spaceBag = buildTemplateBag(fakeStores, { grants: SPACE_TIER });
   const chromeBag = buildTemplateBag(fakeStores, { grants: CHROME_TIER });
 
+  // The owner is every segment but the last: `weApp.chrome.copy` is `copy` in `bag.weApp.chrome`.
   const reaches = (bag: Record<string, unknown>, path: string) => {
-    const [store, member] = path.split('.');
-    return member in ((bag[store] ?? {}) as Record<string, unknown>);
+    const segments = path.split('.');
+    const member = segments.pop()!;
+    const owner = segments.reduce<unknown>(
+      (at, segment) => (at as Record<string, unknown> | undefined)?.[segment],
+      bag,
+    );
+    return member in ((owner ?? {}) as Record<string, unknown>);
   };
 
   it('lends the clipboard to chrome and not to a community template', () => {
     // Chrome's copy buttons call it — unclassified, the bag dropped it and they did nothing at all.
     // A space template could show one thing and copy another, so it waits for a decision.
-    expect(reaches(chromeBag, 'clipboard.copy')).toBe(true);
-    expect(reaches(spaceBag, 'clipboard.copy')).toBe(false);
+    expect(reaches(chromeBag, 'weApp.chrome.copy')).toBe(true);
+    expect(reaches(spaceBag, 'weApp.chrome.copy')).toBe(false);
   });
 
   it('keeps a space’s invite links off the clipboard of anything but WE’s own chrome', () => {
     // Held by every space template, they put another space's invite link on the clipboard on a press.
     const appBag = buildTemplateBag(fakeStores, { grants: APP_TIER });
-    for (const path of ['spaceStore.copyShareLink', 'spaceStore.copyGuestLink', 'spaceStore.spaceInvites']) {
+    for (const path of ['weApp.spaces.copyShareLink', 'weApp.spaces.copyGuestLink', 'weApp.spaces.spaceInvites']) {
       expect(reaches(chromeBag, path), path).toBe(true);
       expect(reaches(spaceBag, path), path).toBe(false);
       expect(reaches(appBag, path), path).toBe(false);
@@ -143,14 +149,14 @@ describe('what the space tier can reach', () => {
   it('cannot reach the things that made this necessary', () => {
     // Every one of these was reachable from a marketplace template before this existed.
     for (const path of [
-      'runtimeStore.trustAgent',
-      'runtimeStore.importDatabase',
-      'runtimeStore.restartExecutor',
+      'weApp.runtime.trustAgent',
+      'weApp.runtime.importDatabase',
+      'weApp.runtime.restartExecutor',
       'accountStore.removeAccount',
-      'sessionStore.logout',
-      'spaceStore.removeSpace',
-      'templateStore.deleteTemplate',
-      'themeStore.deleteTheme',
+      'weApp.session.logout',
+      'weApp.spaces.removeSpace',
+      'weApp.templates.deleteTemplate',
+      'weApp.themes.deleteTheme',
       'profileStore.updateOwnProfile',
     ]) {
       expect(reaches(spaceBag, path), path).toBe(false);
@@ -180,8 +186,8 @@ describe('what the space tier can reach', () => {
       expect(reaches(spaceBag, path), `space: ${path}`).toBe(false);
       expect(reaches(chromeBag, path), `chrome: ${path}`).toBe(false);
     }
-    expect(reaches(chromeBag, 'sessionStore.unlock')).toBe(true);
-    expect(reaches(chromeBag, 'sessionStore.credentialEntered')).toBe(true);
+    expect(reaches(chromeBag, 'weApp.session.unlock')).toBe(true);
+    expect(reaches(chromeBag, 'weApp.session.credentialEntered')).toBe(true);
   });
 
   it('keeps the agent root dataset for chrome, and away from a space', () => {
@@ -194,8 +200,8 @@ describe('what the space tier can reach', () => {
       comparing ids against it. Grouping it with the credentials meant it was unreachable
       everywhere, and that switch quietly stopped working.
     */
-    expect(reaches(spaceBag, 'datasetStore.rootDataset')).toBe(false);
-    expect(reaches(chromeBag, 'datasetStore.rootDataset')).toBe(true);
+    expect(reaches(spaceBag, 'weApp.spaces.rootDataset')).toBe(false);
+    expect(reaches(chromeBag, 'weApp.spaces.rootDataset')).toBe(true);
   });
 
   it('can still render and take part in a space', () => {
@@ -203,7 +209,7 @@ describe('what the space tier can reach', () => {
       'spaceSettings.currentSpace',
       'workflows.move',
       'identity.memberDids',
-      'spaceStore.firstScreenOpen',
+      'weApp.spaces.firstScreenOpen',
       'identity.markRead',
       'presence.onlineHere',
       'navigation.navigate',
@@ -217,11 +223,11 @@ describe('what the space tier can reach', () => {
 
   it('gives chrome what it needs to be the app', () => {
     for (const path of [
-      'runtimeStore.trustAgent',
-      'accountStore.switchAccount',
-      'spaceStore.removeSpace',
-      'templateStore.installFromMarketplace',
-      'themeStore.setCurrentTheme',
+      'weApp.runtime.trustAgent',
+      'weApp.session.switchAccount',
+      'weApp.spaces.removeSpace',
+      'weApp.templates.installFromMarketplace',
+      'weApp.themes.setCurrentTheme',
       'shell.startFork',
     ]) {
       expect(reaches(chromeBag, path), path).toBe(true);
@@ -256,9 +262,11 @@ describe('what the space tier can reach', () => {
         return shown;
       },
     };
-    const bag = buildTemplateBag({ templateStore }, { grants: SPACE_TIER }) as { templateStore: typeof templateStore };
+    const bag = buildTemplateBag({ templateStore }, { grants: SPACE_TIER }) as unknown as {
+      weApp: { templates: typeof templateStore };
+    };
     shown = { id: 'second' };
-    expect(bag.templateStore.currentTemplate.id).toBe('second');
+    expect(bag.weApp.templates.currentTemplate.id).toBe('second');
   });
 
   it('never puts host wiring in either bag', () => {
@@ -291,14 +299,14 @@ describe('destructive actions', () => {
       },
     );
 
-    const spaceStore = bag.spaceStore as Record<string, (arg: string) => unknown>;
+    const spaceStore = (bag.weApp as Record<string, Record<string, (arg: string) => unknown>>).spaces;
     spaceStore.removeSpace('space-1');
     spaceStore.copyShareLink('x');
 
     // The guard is consulted for the destructive one and nothing else, and refusing means the
     // method never runs — the template gets `REFUSED`, which `$invoke` treats as the nothing any
     // action it cannot reach answers.
-    expect(asked).toEqual(['spaceStore.removeSpace']);
+    expect(asked).toEqual(['weApp.spaces.removeSpace']);
     expect(removed).toEqual(['read']);
   });
 });
@@ -615,12 +623,11 @@ describe('contract namespaces', () => {
     const { bag } = bagOver();
     expect(Object.keys(bag.navigation).sort()).toEqual(['navigate', 'params']);
     expect(Object.keys(bag.spaceSettings).sort()).toEqual(['currentSpace', 'policy', 'setViewVisible']);
-    expect('params' in bag.routeStore).toBe(false);
-    expect('navigate' in bag.routeStore).toBe(false);
-    expect('currentSpace' in bag.spaceStore).toBe(false);
-    expect('policy' in bag.policyStore).toBe(false);
-    // What no contract holds stays under the store, so the name says it is WE's.
-    expect('firstScreenOpen' in bag.spaceStore).toBe(true);
+    // No store is in the bag by its name: what the neutral contracts do not hold is in WE's own.
+    expect(bag.routeStore).toBeUndefined();
+    expect(bag.spaceStore).toBeUndefined();
+    expect(bag.policyStore).toBeUndefined();
+    expect('firstScreenOpen' in (bag.weApp as unknown as Record<string, Record<string, unknown>>).spaces).toBe(true);
   });
 
   it('hand out the store’s own accessor, tagged, so a read stays reactive', () => {
@@ -656,7 +663,7 @@ describe('contract namespaces', () => {
       children: [
         { $: 'navigation.params.id' },
         { $: 'routeStore.params.id' },
-        { $: 'spaceStore.firstScreenOpen' },
+        { $: 'weApp.spaces.firstScreenOpen' },
         { type: 'we-button', props: { onClick: { $invoke: 'viewState.openPanel', args: ['x'] } } },
         // A row bound under a namespace's name reads its own fields; that is not a grant question.
         {
@@ -670,8 +677,8 @@ describe('contract namespaces', () => {
     expect(allowed.map((r) => r.path).sort()).toEqual([
       'navigation.params.id',
       'navigation.viewNav',
-      'spaceStore.firstScreenOpen',
       'viewState.openPanel',
+      'weApp.spaces.firstScreenOpen',
     ]);
     expect(blocked).toEqual([{ path: 'routeStore.params.id', via: 'store', group: null }]);
   });

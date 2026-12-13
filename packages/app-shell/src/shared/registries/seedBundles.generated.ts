@@ -17,7 +17,7 @@ export const seedBundles: Bundle[] = [
     icon: 'tree-structure',
     author: { name: 'WE' },
     app: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       id: 'app',
       type: 'Column',
       meta: {
@@ -46,6 +46,8 @@ export const seedBundles: Bundle[] = [
             open: false,
           },
         ],
+        offersAssistant: false,
+        settings: { live: { cursorsOnArrival: false, trails: false } },
         themeId: 'glow',
         themeIds: ['glow', 'theme'],
       },
@@ -54,20 +56,20 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "sessionStore.bootState == 'ready'" },
+            condition: { $: "weApp.session.bootState == 'ready'" },
             then: {
               type: 'Column',
               props: { display: 'contents' },
               children: [
                 {
                   type: 'Column',
-                  props: { display: { $: "layoutStore.panelMaximised ? 'none' : 'flex'" } },
+                  props: { display: { $: "weApp.layout.panelMaximised ? 'none' : 'flex'" } },
                   children: [
                     {
                       type: 'Column',
                       props: {
-                        width: { $: "layoutStore.narrowWindow ? '100%' : (local.expanded ? '256px' : '72px')" },
-                        height: { $: "(layoutStore.narrowWindow && !local.expanded) ? '56px' : '100%'" },
+                        width: { $: "weApp.layout.narrowWindow ? '100%' : (local.expanded ? '256px' : '72px')" },
+                        height: { $: "(weApp.layout.narrowWindow && !local.expanded) ? '56px' : '100%'" },
                         transition: 'width 300 ease-in-out',
                         overflow: 'hidden',
                         bg: 'chrome',
@@ -77,20 +79,20 @@ export const seedBundles: Bundle[] = [
                         top: '0',
                         left: '0',
                         display: {
-                          $: "((layoutStore.narrowWindow && !local.expanded) && layoutStore.chromeCovered) ? 'none' : 'flex'",
+                          $: "((weApp.layout.narrowWindow && !local.expanded) && weApp.layout.chromeCovered) ? 'none' : 'flex'",
                         },
                         'data-we-covers-window': {
-                          $: "(layoutStore.narrowWindow && local.expanded) ? 'true' : 'false'",
+                          $: "(weApp.layout.narrowWindow && local.expanded) ? 'true' : 'false'",
                         },
                         onKeyDown: {
                           $if: {
-                            condition: { $: "(layoutStore.narrowWindow && local.expanded) && event.key == 'Escape'" },
+                            condition: { $: "(weApp.layout.narrowWindow && local.expanded) && event.key == 'Escape'" },
                             then: { $setLocal: 'expanded', value: false },
                           },
                         },
                         onMouseEnter: {
                           $if: {
-                            condition: { $: '!layoutStore.narrowWindow' },
+                            condition: { $: '!weApp.layout.narrowWindow' },
                             then: { $setLocal: 'expanded', value: true },
                           },
                         },
@@ -110,7 +112,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: 'layoutStore.narrowWindow' },
+                                condition: { $: 'weApp.layout.narrowWindow' },
                                 then: {
                                   type: 'Row',
                                   props: {
@@ -213,7 +215,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: '!layoutStore.narrowWindow || local.expanded' },
+                                condition: { $: '!weApp.layout.narrowWindow || local.expanded' },
                                 then: {
                                   type: 'Column',
                                   props: { px: '200', width: '100%' },
@@ -234,7 +236,7 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
@@ -305,7 +307,7 @@ export const seedBundles: Bundle[] = [
                             ay: 'center',
                             overflowY: 'auto',
                             overflowX: 'hidden',
-                            display: { $: "(layoutStore.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
+                            display: { $: "(weApp.layout.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
                           },
                           children: [
                             {
@@ -383,7 +385,7 @@ export const seedBundles: Bundle[] = [
                                                     onClick: [
                                                       {
                                                         $if: {
-                                                          condition: { $: 'layoutStore.narrowWindow' },
+                                                          condition: { $: 'weApp.layout.narrowWindow' },
                                                           then: { $setLocal: 'expanded', value: false },
                                                         },
                                                       },
@@ -517,7 +519,7 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
@@ -570,6 +572,7 @@ export const seedBundles: Bundle[] = [
                                           },
                                         },
                                       ],
+                                      key: 'create-space',
                                     },
                                     {
                                       type: 'we-button',
@@ -587,7 +590,7 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
@@ -640,6 +643,7 @@ export const seedBundles: Bundle[] = [
                                           },
                                         },
                                       ],
+                                      key: 'join-space',
                                     },
                                   ],
                                 },
@@ -654,7 +658,7 @@ export const seedBundles: Bundle[] = [
                             gap: '200',
                             px: '200',
                             py: '300',
-                            display: { $: "(layoutStore.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
+                            display: { $: "(weApp.layout.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
                           },
                           children: [
                             {
@@ -664,7 +668,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: 'sessionStore.devTools' },
+                                    condition: { $: 'weApp.session.devTools' },
                                     then: {
                                       type: 'we-button',
                                       props: {
@@ -681,11 +685,11 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
-                                          { $invoke: 'appStore.deactivateApp' },
+                                          { $invoke: 'weApp.apps.deactivateApp' },
                                           { $invoke: 'shell.openView', args: ['specs'] },
                                         ],
                                         bg: { $: "(shell.activeView == 'specs') ? 'accent-soft' : ''" },
@@ -754,11 +758,11 @@ export const seedBundles: Bundle[] = [
                                     onClick: [
                                       {
                                         $if: {
-                                          condition: { $: 'layoutStore.narrowWindow' },
+                                          condition: { $: 'weApp.layout.narrowWindow' },
                                           then: { $setLocal: 'expanded', value: false },
                                         },
                                       },
-                                      { $invoke: 'appStore.deactivateApp' },
+                                      { $invoke: 'weApp.apps.deactivateApp' },
                                       { $invoke: 'shell.openView', args: ['settings'] },
                                     ],
                                     bg: { $: "(shell.activeView == 'settings') ? 'accent-soft' : ''" },
@@ -812,7 +816,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: 'DropdownMenu',
                                   props: {
-                                    placement: { $: "layoutStore.narrowWindow ? 'top-start' : 'right-end'" },
+                                    placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
                                     items: [
                                       { id: 'profile', label: 'Profile', icon: 'user' },
                                       { id: 'about', label: 'About Coasys', icon: 'info' },
@@ -825,10 +829,11 @@ export const seedBundles: Bundle[] = [
                                           then: [
                                             {
                                               $if: {
-                                                condition: { $: 'layoutStore.narrowWindow' },
+                                                condition: { $: 'weApp.layout.narrowWindow' },
                                                 then: { $setLocal: 'expanded', value: false },
                                               },
                                             },
+                                            { $invoke: 'weApp.apps.deactivateApp' },
                                             { $invoke: 'shell.openView', args: ['profile'] },
                                           ],
                                         },
@@ -839,7 +844,7 @@ export const seedBundles: Bundle[] = [
                                           then: [
                                             {
                                               $if: {
-                                                condition: { $: 'layoutStore.narrowWindow' },
+                                                condition: { $: 'weApp.layout.narrowWindow' },
                                                 then: { $setLocal: 'expanded', value: false },
                                               },
                                             },
@@ -852,9 +857,9 @@ export const seedBundles: Bundle[] = [
                                           condition: { $: "arg.id == 'logout'" },
                                           then: {
                                             $if: {
-                                              condition: { $: 'sessionStore.isGuest' },
+                                              condition: { $: 'weApp.session.isGuest' },
                                               then: { $setLocal: 'confirmGuestLogout', value: true },
-                                              else: { $invoke: 'sessionStore.logout' },
+                                              else: { $invoke: 'weApp.session.logout' },
                                             },
                                           },
                                         },
@@ -981,7 +986,7 @@ export const seedBundles: Bundle[] = [
                                                 variant: 'solid',
                                                 tone: 'danger',
                                                 onClick: {
-                                                  $invoke: 'sessionStore.logout',
+                                                  $invoke: 'weApp.session.logout',
                                                   onSuccess: [{ $setLocal: 'confirmGuestLogout', value: false }],
                                                 },
                                               },
@@ -1004,7 +1009,7 @@ export const seedBundles: Bundle[] = [
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'identityStore.needsFirstRun' },
+                    condition: { $: 'weApp.keys.needsFirstRun' },
                     then: {
                       type: 'Column',
                       props: {
@@ -1055,8 +1060,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: "identityStore.busy || identityStore.changeBlocked != ''" },
-                                    onClick: { $invoke: 'identityStore.makeIdentity' },
+                                    disabled: { $: "weApp.keys.busy || weApp.keys.changeBlocked != ''" },
+                                    onClick: { $invoke: 'weApp.keys.makeIdentity' },
                                   },
                                   children: [
                                     {
@@ -1068,7 +1073,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: "identityStore.changeBlocked != '' ? 0.55 : 1" },
+                                        opacity: { $: "weApp.keys.changeBlocked != '' ? 0.55 : 1" },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -1097,7 +1102,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "identityStore.changeBlocked ? identityStore.changeBlocked : 'No email or password needed.'",
+                                                  $: "weApp.keys.changeBlocked ? weApp.keys.changeBlocked : 'No email or password needed.'",
                                                 },
                                               ],
                                             },
@@ -1114,9 +1119,9 @@ export const seedBundles: Bundle[] = [
                                     variant: 'bare',
                                     width: '100%',
                                     disabled: {
-                                      $: "identityStore.busy || identityStore.changeBlocked != '' || !sessionStore.identityCapabilities.linkDevice",
+                                      $: "weApp.keys.busy || weApp.keys.changeBlocked != '' || !weApp.session.identityCapabilities.linkDevice",
                                     },
-                                    onClick: { $invoke: 'identityStore.linkToDevice' },
+                                    onClick: { $invoke: 'weApp.keys.linkToDevice' },
                                   },
                                   children: [
                                     {
@@ -1129,7 +1134,7 @@ export const seedBundles: Bundle[] = [
                                         py: '400',
                                         borderBottom: '1px solid border',
                                         opacity: {
-                                          $: "identityStore.changeBlocked != '' || !sessionStore.identityCapabilities.linkDevice ? 0.55 : 1",
+                                          $: "weApp.keys.changeBlocked != '' || !weApp.session.identityCapabilities.linkDevice ? 0.55 : 1",
                                         },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
@@ -1172,9 +1177,9 @@ export const seedBundles: Bundle[] = [
                                     variant: 'bare',
                                     width: '100%',
                                     disabled: {
-                                      $: "identityStore.busy || identityStore.changeBlocked != '' || !sessionStore.identityCapabilities.recoveryWords",
+                                      $: "weApp.keys.busy || weApp.keys.changeBlocked != '' || !weApp.session.identityCapabilities.recoveryWords",
                                     },
-                                    onClick: { $invoke: 'identityStore.restoreIdentity' },
+                                    onClick: { $invoke: 'weApp.keys.restoreIdentity' },
                                   },
                                   children: [
                                     {
@@ -1187,7 +1192,7 @@ export const seedBundles: Bundle[] = [
                                         py: '400',
                                         borderBottom: '1px solid border',
                                         opacity: {
-                                          $: "identityStore.changeBlocked != '' || !sessionStore.identityCapabilities.recoveryWords ? 0.55 : 1",
+                                          $: "weApp.keys.changeBlocked != '' || !weApp.session.identityCapabilities.recoveryWords ? 0.55 : 1",
                                         },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
@@ -1227,8 +1232,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'identityStore.busy' },
-                                    onClick: { $invoke: 'identityStore.startWithoutIdentity' },
+                                    disabled: { $: 'weApp.keys.busy' },
+                                    onClick: { $invoke: 'weApp.keys.startWithoutIdentity' },
                                   },
                                   children: [
                                     {
@@ -1282,13 +1287,13 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: "identityStore.lastOutcome == 'failed'" },
+                                condition: { $: "weApp.keys.lastOutcome == 'failed'" },
                                 then: {
                                   type: 'we-alert',
                                   props: { tone: 'danger' },
                                   children: [
                                     {
-                                      $: "identityStore.error != '' ? `That did not work: ${identityStore.error}` : 'That did not work. Nothing was published. Try again.'",
+                                      $: "weApp.keys.error != '' ? `That did not work: ${weApp.keys.error}` : 'That did not work. Nothing was published. Try again.'",
                                     },
                                   ],
                                 },
@@ -1309,7 +1314,7 @@ export const seedBundles: Bundle[] = [
     },
     templates: [
       {
-        schemaVersion: 1,
+        schemaVersion: 2,
         id: 'space',
         meta: {
           name: 'Coasys',
@@ -1317,21 +1322,32 @@ export const seedBundles: Bundle[] = [
             'A space as one tree and one view: its channels, calls, workflows and people beside what you chose.',
           icon: 'tree-structure',
           requires: {
-            contracts: [
-              'navigation',
-              'view-state',
-              'layout',
-              'identity',
-              'space-settings',
-              'appearance',
-              'vocabulary',
-              'entities',
-              'workflows',
-              'history',
-              'shell',
-            ],
-            functions: ['reactions', 'involvements', 'requirements', 'permissions', 'records'],
-            modules: ['call', 'feed', 'transcribe', 'graph'],
+            catalogs: { core: '^1' },
+            contracts: {
+              navigation: '^0.5',
+              'view-state': '^0.2',
+              layout: '^0.2',
+              identity: '^0.5',
+              'space-settings': '^0.5',
+              appearance: '^0.4',
+              vocabulary: '^0.2',
+              'record-types': '^0.6',
+              workflows: '^0.3',
+              history: '^0.1',
+              shell: '^0.7',
+              'we://app/content': '^0.1',
+              'we://app/recordTypes': '^0.1',
+              'we://app/spaces': '^0.1',
+              'we://app/themes': '^0.1',
+            },
+            functions: {
+              reactions: '^0.1',
+              involvements: '^0.1',
+              requirements: '^0.3',
+              permissions: '^0.2',
+              records: '^0.1',
+            },
+            modules: { call: '*', feed: '*', transcribe: '*', graph: '*' },
           },
           panels: [
             {
@@ -1349,7 +1365,7 @@ export const seedBundles: Bundle[] = [
                     order: { createdAt: 'desc' },
                     select: ['title', 'createdAt'],
                     limit: 12,
-                    when: { $: 'spaceStore.firstScreenOpen' },
+                    when: { $: 'weApp.spaces.firstScreenOpen' },
                   },
                 },
                 children: [
@@ -1365,6 +1381,7 @@ export const seedBundles: Bundle[] = [
                           image: { $: 'spaceSettings.currentSpace.avatar' },
                           initials: { $: 'spaceSettings.currentSpace.name' },
                           hash: { $: 'spaceSettings.currentSpace.uuid' },
+                          flexShrink: '0',
                         },
                       },
                       {
@@ -2349,14 +2366,14 @@ export const seedBundles: Bundle[] = [
                                         type: '$if',
                                         props: {
                                           condition: {
-                                            $: "sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
+                                            $: "sum([{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
                                           },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
                                             children: [
                                               {
-                                                $: "sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
+                                                $: "sum([{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
                                               },
                                             ],
                                           },
@@ -2370,7 +2387,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
+                                    $: "[{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
                                   },
                                   as: 'group',
                                 },
@@ -2733,7 +2750,7 @@ export const seedBundles: Bundle[] = [
                                   open: { $: "'group|templates' in local.openRows" },
                                   onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|templates' },
                                   expandable: {
-                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)) > 0",
+                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)) > 0",
                                   },
                                 },
                                 children: [
@@ -2755,14 +2772,14 @@ export const seedBundles: Bundle[] = [
                                             type: '$if',
                                             props: {
                                               condition: {
-                                                $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
+                                                $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
                                               },
                                               then: {
                                                 type: 'we-badge',
                                                 props: { variant: 'soft', size: 'xs' },
                                                 children: [
                                                   {
-                                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
+                                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
                                                   },
                                                 ],
                                               },
@@ -2793,7 +2810,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$each',
                                     props: {
                                       items: {
-                                        $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
+                                        $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
                                       },
                                       as: 'template',
                                     },
@@ -2834,7 +2851,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$if',
                                                 props: {
                                                   condition: {
-                                                    $: 'template.id == spaceSettings.spaceDefaultTemplateId',
+                                                    $: 'template.id == spaceSettings.currentSpace.defaultTemplateId',
                                                   },
                                                   then: {
                                                     type: 'we-tooltip',
@@ -2965,7 +2982,7 @@ export const seedBundles: Bundle[] = [
                                   open: { $: "'group|views' in local.openRows" },
                                   onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|views' },
                                   expandable: {
-                                    $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options))) > 0',
+                                    $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options))) > 0',
                                   },
                                 },
                                 children: [
@@ -2990,14 +3007,14 @@ export const seedBundles: Bundle[] = [
                                             type: '$if',
                                             props: {
                                               condition: {
-                                                $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
+                                                $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
                                               },
                                               then: {
                                                 type: 'we-badge',
                                                 props: { variant: 'soft', size: 'xs' },
                                                 children: [
                                                   {
-                                                    $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
+                                                    $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
                                                   },
                                                 ],
                                               },
@@ -3006,7 +3023,7 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: '$if',
                                             props: {
-                                              condition: { $: 'shell && count(spaceStore.viewSlots) > 0' },
+                                              condition: { $: 'shell && count(spaceSettings.viewSlots) > 0' },
                                               then: {
                                                 type: 'DropdownMenu',
                                                 props: {
@@ -3017,11 +3034,11 @@ export const seedBundles: Bundle[] = [
                                                   itemSize: 'sm',
                                                   placement: 'bottom-end',
                                                   items: {
-                                                    $: "spaceStore.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })",
+                                                    $: "spaceSettings.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })",
                                                   },
                                                   onSelect: {
                                                     $invoke: 'shell.startView',
-                                                    args: [{ $: 'find(spaceStore.viewSlots, { id: arg.id })' }],
+                                                    args: [{ $: 'find(spaceSettings.viewSlots, { id: arg.id })' }],
                                                   },
                                                 },
                                               },
@@ -3034,7 +3051,7 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: '$each',
                                     props: {
-                                      items: { $: 'spaceStore.viewSlots.filter(s, count(s.options) > 0)' },
+                                      items: { $: 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)' },
                                       as: 'slot',
                                     },
                                     children: [
@@ -3182,7 +3199,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
+                                    $: "[{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
                                   },
                                   as: 'group',
                                 },
@@ -3505,7 +3522,7 @@ export const seedBundles: Bundle[] = [
                               open: { $: "'group|themes' in local.openRows" },
                               onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|themes' },
                               expandable: {
-                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)) > 0',
+                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)) > 0',
                               },
                             },
                             children: [
@@ -3527,14 +3544,14 @@ export const seedBundles: Bundle[] = [
                                         type: '$if',
                                         props: {
                                           condition: {
-                                            $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
+                                            $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
                                           },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
                                             children: [
                                               {
-                                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
+                                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
                                               },
                                             ],
                                           },
@@ -3565,7 +3582,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: 'distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)',
+                                    $: 'distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)',
                                   },
                                   as: 'theme',
                                 },
@@ -3602,7 +3619,7 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: '$if',
                                             props: {
-                                              condition: { $: 'theme.id == spaceSettings.spaceDefaultThemeId' },
+                                              condition: { $: 'theme.id == spaceSettings.currentSpace.defaultThemeId' },
                                               then: {
                                                 type: 'we-tooltip',
                                                 props: { content: "This space's default", placement: 'top' },
@@ -3664,7 +3681,7 @@ export const seedBundles: Bundle[] = [
                                                       hoverProps: { color: 'text' },
                                                       onClick: [
                                                         {
-                                                          $invoke: 'themeStore.setCurrentTheme',
+                                                          $invoke: 'weApp.themes.setCurrentTheme',
                                                           args: [{ $: 'theme.id' }],
                                                         },
                                                         {
@@ -3845,7 +3862,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$if',
                                 props: {
                                   condition: {
-                                    $: "count(local.card) && (count(entities.displays[navigation.params.cardType].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']))) || first(local.card).editorState)",
+                                    $: "count(local.card) && (count(recordTypes.displays[navigation.params.cardType].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']))) || first(local.card).editorState)",
                                   },
                                   then: {
                                     type: 'we-tooltip',
@@ -3970,7 +3987,7 @@ export const seedBundles: Bundle[] = [
                                     $localState: {
                                       display: {
                                         type: 'object',
-                                        initial: { $: 'entities.displays[navigation.params.cardType]' },
+                                        initial: { $: 'recordTypes.displays[navigation.params.cardType]' },
                                       },
                                       showEmpty: { type: 'boolean', initial: false },
                                     },
@@ -3983,13 +4000,13 @@ export const seedBundles: Bundle[] = [
                                             type: '$if',
                                             props: {
                                               condition: {
-                                                $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : entities.displays[navigation.params.cardType].icon)",
+                                                $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : recordTypes.displays[navigation.params.cardType].icon)",
                                               },
                                               then: {
                                                 type: 'we-icon',
                                                 props: {
                                                   name: {
-                                                    $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : entities.displays[navigation.params.cardType].icon)",
+                                                    $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : recordTypes.displays[navigation.params.cardType].icon)",
                                                   },
                                                   color: 'accent-text',
                                                 },
@@ -4001,7 +4018,7 @@ export const seedBundles: Bundle[] = [
                                             props: { fontSize: '400', color: 'text-muted' },
                                             children: [
                                               {
-                                                $: "(navigation.params.cardType == 'CollectionBlock' ? 'Note' : entities.displays[navigation.params.cardType].label ? entities.displays[navigation.params.cardType].label : navigation.params.cardType)",
+                                                $: "(navigation.params.cardType == 'CollectionBlock' ? 'Note' : recordTypes.displays[navigation.params.cardType].label ? recordTypes.displays[navigation.params.cardType].label : navigation.params.cardType)",
                                               },
                                             ],
                                           },
@@ -4394,12 +4411,15 @@ export const seedBundles: Bundle[] = [
                                                                     },
                                                                   },
                                                                   else: {
-                                                                    $invoke: 'recordStore.updateRecordField',
+                                                                    $invoke: 'ops.core.editRecord',
                                                                     args: [
-                                                                      { $: 'navigation.params.cardType' },
-                                                                      { $: 'navigation.params.card' },
-                                                                      { $: 'field.name' },
-                                                                      { $: 'event.detail' },
+                                                                      {
+                                                                        entity: { $: 'navigation.params.cardType' },
+                                                                        id: { $: 'navigation.params.card' },
+                                                                        fields: {
+                                                                          $: 'put({}, field.name, event.detail)',
+                                                                        },
+                                                                      },
                                                                     ],
                                                                   },
                                                                 },
@@ -4426,12 +4446,15 @@ export const seedBundles: Bundle[] = [
                                                                   size: 'sm',
                                                                   checked: { $: 'row[field.name]' },
                                                                   onChange: {
-                                                                    $invoke: 'recordStore.updateRecordField',
+                                                                    $invoke: 'ops.core.editRecord',
                                                                     args: [
-                                                                      { $: 'navigation.params.cardType' },
-                                                                      { $: 'navigation.params.card' },
-                                                                      { $: 'field.name' },
-                                                                      { $: 'event.detail' },
+                                                                      {
+                                                                        entity: { $: 'navigation.params.cardType' },
+                                                                        id: { $: 'navigation.params.card' },
+                                                                        fields: {
+                                                                          $: 'put({}, field.name, event.detail)',
+                                                                        },
+                                                                      },
                                                                     ],
                                                                   },
                                                                 },
@@ -4457,12 +4480,15 @@ export const seedBundles: Bundle[] = [
                                                                       width: '100%',
                                                                       value: { $: 'row[field.name]' },
                                                                       onChange: {
-                                                                        $invoke: 'recordStore.updateRecordField',
+                                                                        $invoke: 'ops.core.editRecord',
                                                                         args: [
-                                                                          { $: 'navigation.params.cardType' },
-                                                                          { $: 'navigation.params.card' },
-                                                                          { $: 'field.name' },
-                                                                          { $: 'event.detail' },
+                                                                          {
+                                                                            entity: { $: 'navigation.params.cardType' },
+                                                                            id: { $: 'navigation.params.card' },
+                                                                            fields: {
+                                                                              $: 'put({}, field.name, event.detail)',
+                                                                            },
+                                                                          },
                                                                         ],
                                                                       },
                                                                     },
@@ -4491,12 +4517,17 @@ export const seedBundles: Bundle[] = [
                                                                           value: { $: 'row[field.name]' },
                                                                           showTime: { $: "field.kind == 'datetime'" },
                                                                           onChange: {
-                                                                            $invoke: 'recordStore.updateRecordField',
+                                                                            $invoke: 'ops.core.editRecord',
                                                                             args: [
-                                                                              { $: 'navigation.params.cardType' },
-                                                                              { $: 'navigation.params.card' },
-                                                                              { $: 'field.name' },
-                                                                              { $: 'event.detail' },
+                                                                              {
+                                                                                entity: {
+                                                                                  $: 'navigation.params.cardType',
+                                                                                },
+                                                                                id: { $: 'navigation.params.card' },
+                                                                                fields: {
+                                                                                  $: 'put({}, field.name, event.detail)',
+                                                                                },
+                                                                              },
                                                                             ],
                                                                           },
                                                                         },
@@ -4523,13 +4554,17 @@ export const seedBundles: Bundle[] = [
                                                                               autoGrow: true,
                                                                               value: { $: 'row[field.name]' },
                                                                               onChange: {
-                                                                                $invoke:
-                                                                                  'recordStore.updateRecordField',
+                                                                                $invoke: 'ops.core.editRecord',
                                                                                 args: [
-                                                                                  { $: 'navigation.params.cardType' },
-                                                                                  { $: 'navigation.params.card' },
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'event.detail' },
+                                                                                  {
+                                                                                    entity: {
+                                                                                      $: 'navigation.params.cardType',
+                                                                                    },
+                                                                                    id: { $: 'navigation.params.card' },
+                                                                                    fields: {
+                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                    },
+                                                                                  },
                                                                                 ],
                                                                               },
                                                                             },
@@ -4554,15 +4589,19 @@ export const seedBundles: Bundle[] = [
                                                                                   tokens: true,
                                                                                   value: { $: 'row[field.name]' },
                                                                                   onChange: {
-                                                                                    $invoke:
-                                                                                      'recordStore.updateRecordField',
+                                                                                    $invoke: 'ops.core.editRecord',
                                                                                     args: [
                                                                                       {
-                                                                                        $: 'navigation.params.cardType',
+                                                                                        entity: {
+                                                                                          $: 'navigation.params.cardType',
+                                                                                        },
+                                                                                        id: {
+                                                                                          $: 'navigation.params.card',
+                                                                                        },
+                                                                                        fields: {
+                                                                                          $: 'put({}, field.name, event.detail)',
+                                                                                        },
                                                                                       },
-                                                                                      { $: 'navigation.params.card' },
-                                                                                      { $: 'field.name' },
-                                                                                      { $: 'event.detail' },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -4587,15 +4626,19 @@ export const seedBundles: Bundle[] = [
                                                                                   },
                                                                                   value: { $: 'row[field.name]' },
                                                                                   onChange: {
-                                                                                    $invoke:
-                                                                                      'recordStore.updateRecordField',
+                                                                                    $invoke: 'ops.core.editRecord',
                                                                                     args: [
                                                                                       {
-                                                                                        $: 'navigation.params.cardType',
+                                                                                        entity: {
+                                                                                          $: 'navigation.params.cardType',
+                                                                                        },
+                                                                                        id: {
+                                                                                          $: 'navigation.params.card',
+                                                                                        },
+                                                                                        fields: {
+                                                                                          $: 'put({}, field.name, event.detail)',
+                                                                                        },
                                                                                       },
-                                                                                      { $: 'navigation.params.card' },
-                                                                                      { $: 'field.name' },
-                                                                                      { $: 'event.detail' },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -5107,12 +5150,12 @@ export const seedBundles: Bundle[] = [
                                                                         type: 'we-icon',
                                                                         props: {
                                                                           name: {
-                                                                            $: "entities.displays[field.target].icon ?? 'cube'",
+                                                                            $: "recordTypes.displays[field.target].icon ?? 'cube'",
                                                                           },
                                                                         },
                                                                       },
                                                                       {
-                                                                        $: 'other[entities.displays[field.target].title] ?? entities.displays[field.target].label ?? field.target',
+                                                                        $: 'other[recordTypes.displays[field.target].title] ?? recordTypes.displays[field.target].label ?? field.target',
                                                                       },
                                                                     ],
                                                                   },
@@ -5162,12 +5205,15 @@ export const seedBundles: Bundle[] = [
                                                               },
                                                               value: { $: 'row.relationshipTypeId' },
                                                               onChange: {
-                                                                $invoke: 'recordStore.updateRecordField',
+                                                                $invoke: 'ops.core.editRecord',
                                                                 args: [
-                                                                  'Relationship',
-                                                                  { $: 'navigation.params.card' },
-                                                                  'relationshipTypeId',
-                                                                  { $: 'event.detail' },
+                                                                  {
+                                                                    entity: 'Relationship',
+                                                                    id: { $: 'navigation.params.card' },
+                                                                    fields: {
+                                                                      relationshipTypeId: { $: 'event.detail' },
+                                                                    },
+                                                                  },
                                                                 ],
                                                               },
                                                             },
@@ -5189,12 +5235,13 @@ export const seedBundles: Bundle[] = [
                                                                       label: 'Leave the kind unnamed',
                                                                       flexShrink: '0',
                                                                       onClick: {
-                                                                        $invoke: 'recordStore.updateRecordField',
+                                                                        $invoke: 'ops.core.editRecord',
                                                                         args: [
-                                                                          'Relationship',
-                                                                          { $: 'navigation.params.card' },
-                                                                          'relationshipTypeId',
-                                                                          '',
+                                                                          {
+                                                                            entity: 'Relationship',
+                                                                            id: { $: 'navigation.params.card' },
+                                                                            fields: { relationshipTypeId: '' },
+                                                                          },
                                                                         ],
                                                                       },
                                                                     },
@@ -5415,13 +5462,17 @@ export const seedBundles: Bundle[] = [
                                                                                 },
                                                                               },
                                                                               else: {
-                                                                                $invoke:
-                                                                                  'recordStore.updateRecordField',
+                                                                                $invoke: 'ops.core.editRecord',
                                                                                 args: [
-                                                                                  { $: 'navigation.params.cardType' },
-                                                                                  { $: 'navigation.params.card' },
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'event.detail' },
+                                                                                  {
+                                                                                    entity: {
+                                                                                      $: 'navigation.params.cardType',
+                                                                                    },
+                                                                                    id: { $: 'navigation.params.card' },
+                                                                                    fields: {
+                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                    },
+                                                                                  },
                                                                                 ],
                                                                               },
                                                                             },
@@ -5448,13 +5499,17 @@ export const seedBundles: Bundle[] = [
                                                                               size: 'sm',
                                                                               checked: { $: 'row[field.name]' },
                                                                               onChange: {
-                                                                                $invoke:
-                                                                                  'recordStore.updateRecordField',
+                                                                                $invoke: 'ops.core.editRecord',
                                                                                 args: [
-                                                                                  { $: 'navigation.params.cardType' },
-                                                                                  { $: 'navigation.params.card' },
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'event.detail' },
+                                                                                  {
+                                                                                    entity: {
+                                                                                      $: 'navigation.params.cardType',
+                                                                                    },
+                                                                                    id: { $: 'navigation.params.card' },
+                                                                                    fields: {
+                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                    },
+                                                                                  },
                                                                                 ],
                                                                               },
                                                                             },
@@ -5480,15 +5535,19 @@ export const seedBundles: Bundle[] = [
                                                                                   width: '100%',
                                                                                   value: { $: 'row[field.name]' },
                                                                                   onChange: {
-                                                                                    $invoke:
-                                                                                      'recordStore.updateRecordField',
+                                                                                    $invoke: 'ops.core.editRecord',
                                                                                     args: [
                                                                                       {
-                                                                                        $: 'navigation.params.cardType',
+                                                                                        entity: {
+                                                                                          $: 'navigation.params.cardType',
+                                                                                        },
+                                                                                        id: {
+                                                                                          $: 'navigation.params.card',
+                                                                                        },
+                                                                                        fields: {
+                                                                                          $: 'put({}, field.name, event.detail)',
+                                                                                        },
                                                                                       },
-                                                                                      { $: 'navigation.params.card' },
-                                                                                      { $: 'field.name' },
-                                                                                      { $: 'event.detail' },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -5519,17 +5578,19 @@ export const seedBundles: Bundle[] = [
                                                                                         $: "field.kind == 'datetime'",
                                                                                       },
                                                                                       onChange: {
-                                                                                        $invoke:
-                                                                                          'recordStore.updateRecordField',
+                                                                                        $invoke: 'ops.core.editRecord',
                                                                                         args: [
                                                                                           {
-                                                                                            $: 'navigation.params.cardType',
+                                                                                            entity: {
+                                                                                              $: 'navigation.params.cardType',
+                                                                                            },
+                                                                                            id: {
+                                                                                              $: 'navigation.params.card',
+                                                                                            },
+                                                                                            fields: {
+                                                                                              $: 'put({}, field.name, event.detail)',
+                                                                                            },
                                                                                           },
-                                                                                          {
-                                                                                            $: 'navigation.params.card',
-                                                                                          },
-                                                                                          { $: 'field.name' },
-                                                                                          { $: 'event.detail' },
                                                                                         ],
                                                                                       },
                                                                                     },
@@ -5561,16 +5622,19 @@ export const seedBundles: Bundle[] = [
                                                                                           },
                                                                                           onChange: {
                                                                                             $invoke:
-                                                                                              'recordStore.updateRecordField',
+                                                                                              'ops.core.editRecord',
                                                                                             args: [
                                                                                               {
-                                                                                                $: 'navigation.params.cardType',
+                                                                                                entity: {
+                                                                                                  $: 'navigation.params.cardType',
+                                                                                                },
+                                                                                                id: {
+                                                                                                  $: 'navigation.params.card',
+                                                                                                },
+                                                                                                fields: {
+                                                                                                  $: 'put({}, field.name, event.detail)',
+                                                                                                },
                                                                                               },
-                                                                                              {
-                                                                                                $: 'navigation.params.card',
-                                                                                              },
-                                                                                              { $: 'field.name' },
-                                                                                              { $: 'event.detail' },
                                                                                             ],
                                                                                           },
                                                                                         },
@@ -5600,16 +5664,19 @@ export const seedBundles: Bundle[] = [
                                                                                               },
                                                                                               onChange: {
                                                                                                 $invoke:
-                                                                                                  'recordStore.updateRecordField',
+                                                                                                  'ops.core.editRecord',
                                                                                                 args: [
                                                                                                   {
-                                                                                                    $: 'navigation.params.cardType',
+                                                                                                    entity: {
+                                                                                                      $: 'navigation.params.cardType',
+                                                                                                    },
+                                                                                                    id: {
+                                                                                                      $: 'navigation.params.card',
+                                                                                                    },
+                                                                                                    fields: {
+                                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                                    },
                                                                                                   },
-                                                                                                  {
-                                                                                                    $: 'navigation.params.card',
-                                                                                                  },
-                                                                                                  { $: 'field.name' },
-                                                                                                  { $: 'event.detail' },
                                                                                                 ],
                                                                                               },
                                                                                             },
@@ -5637,16 +5704,19 @@ export const seedBundles: Bundle[] = [
                                                                                               },
                                                                                               onChange: {
                                                                                                 $invoke:
-                                                                                                  'recordStore.updateRecordField',
+                                                                                                  'ops.core.editRecord',
                                                                                                 args: [
                                                                                                   {
-                                                                                                    $: 'navigation.params.cardType',
+                                                                                                    entity: {
+                                                                                                      $: 'navigation.params.cardType',
+                                                                                                    },
+                                                                                                    id: {
+                                                                                                      $: 'navigation.params.card',
+                                                                                                    },
+                                                                                                    fields: {
+                                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                                    },
                                                                                                   },
-                                                                                                  {
-                                                                                                    $: 'navigation.params.card',
-                                                                                                  },
-                                                                                                  { $: 'field.name' },
-                                                                                                  { $: 'event.detail' },
                                                                                                 ],
                                                                                               },
                                                                                             },
@@ -6472,7 +6542,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$each',
                                                     props: {
                                                       items: {
-                                                        $: "count(local.link) ? [{ role: 'From', end: first(local.link).source, stored: first(local.link).sourceType }, { role: 'To', end: first(local.link).target, stored: first(local.link).targetType }].map(e, { role: e.role, end: e.end, type: (e.stored ? e.stored : e.end.__subjectClass) }).map(e, { role: e.role, id: e.end.id ?? e.end, type: e.type, name: (!e.end ? 'Removed' : e.end[entities.displays[e.type].title] ? e.end[entities.displays[e.type].title] : e.end.textContent ? e.end.textContent : (e.type == 'CollectionBlock' ? 'Note' : entities.displays[e.type].label ? entities.displays[e.type].label : e.type)), icon: (e.type == 'CollectionBlock' ? 'note' : entities.displays[e.type].icon) }) : []",
+                                                        $: "count(local.link) ? [{ role: 'From', end: first(local.link).source, stored: first(local.link).sourceType }, { role: 'To', end: first(local.link).target, stored: first(local.link).targetType }].map(e, { role: e.role, end: e.end, type: (e.stored ? e.stored : e.end.__subjectClass) }).map(e, { role: e.role, id: e.end.id ?? e.end, type: e.type, name: (!e.end ? 'Removed' : e.end[recordTypes.displays[e.type].title] ? e.end[recordTypes.displays[e.type].title] : e.end.textContent ? e.end.textContent : (e.type == 'CollectionBlock' ? 'Note' : recordTypes.displays[e.type].label ? recordTypes.displays[e.type].label : e.type)), icon: (e.type == 'CollectionBlock' ? 'note' : recordTypes.displays[e.type].icon) }) : []",
                                                       },
                                                       as: 'end',
                                                     },
@@ -6611,7 +6681,7 @@ export const seedBundles: Bundle[] = [
                                                   then: {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: 'local.connectionsLoaded' },
+                                                      condition: { $: 'answered(local.connectionsStatus)' },
                                                       else: {
                                                         type: 'Column',
                                                         props: { gap: '200', py: '100' },
@@ -6670,7 +6740,7 @@ export const seedBundles: Bundle[] = [
                                                             type: '$each',
                                                             props: {
                                                               items: {
-                                                                $: "local.connections.map(link, { link: link, out: (link.source.id ?? link.source) == navigation.params.card }).map(c, { link: c.link, out: c.out, other: c.out ? c.link.target : c.link.source, stored: c.out ? c.link.targetType : c.link.sourceType, kind: find(local.relationshipKinds, { id: c.link.relationshipTypeId }) }).map(c, { link: c.link, out: c.out, other: c.other, kind: c.kind, type: (c.stored ? c.stored : c.other.__subjectClass) }).map(c, { id: c.link.id, otherId: c.other.id ?? c.other, otherType: c.type, name: (!c.other ? 'Removed' : c.other[entities.displays[c.type].title] ? c.other[entities.displays[c.type].title] : c.other.textContent ? c.other.textContent : (c.type == 'CollectionBlock' ? 'Note' : entities.displays[c.type].label ? entities.displays[c.type].label : c.type)), icon: (c.type == 'CollectionBlock' ? 'note' : entities.displays[c.type].icon), verb: c.out ? (c.kind.name ? c.kind.name : c.link.label) : (c.kind.inverseName ? c.kind.inverseName : c.kind.name ? c.kind.name : c.link.label), arrow: c.kind.directed == false ? 'arrows-left-right' : c.out ? 'arrow-right' : 'arrow-left', tint: c.kind.color })",
+                                                                $: "local.connections.map(link, { link: link, out: (link.source.id ?? link.source) == navigation.params.card }).map(c, { link: c.link, out: c.out, other: c.out ? c.link.target : c.link.source, stored: c.out ? c.link.targetType : c.link.sourceType, kind: find(local.relationshipKinds, { id: c.link.relationshipTypeId }) }).map(c, { link: c.link, out: c.out, other: c.other, kind: c.kind, type: (c.stored ? c.stored : c.other.__subjectClass) }).map(c, { id: c.link.id, otherId: c.other.id ?? c.other, otherType: c.type, name: (!c.other ? 'Removed' : c.other[recordTypes.displays[c.type].title] ? c.other[recordTypes.displays[c.type].title] : c.other.textContent ? c.other.textContent : (c.type == 'CollectionBlock' ? 'Note' : recordTypes.displays[c.type].label ? recordTypes.displays[c.type].label : c.type)), icon: (c.type == 'CollectionBlock' ? 'note' : recordTypes.displays[c.type].icon), verb: c.out ? (c.kind.name ? c.kind.name : c.link.label) : (c.kind.inverseName ? c.kind.inverseName : c.kind.name ? c.kind.name : c.link.label), arrow: c.kind.directed == false ? 'arrows-left-right' : c.out ? 'arrow-right' : 'arrow-left', tint: c.kind.color })",
                                                               },
                                                               as: 'conn',
                                                             },
@@ -8774,11 +8844,11 @@ export const seedBundles: Bundle[] = [
                                                                                                   $: '{ post: focused.id, parts: (focused.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                 },
                                                                                               ],
-                                                                                              onError: [
+                                                                                              onRefused: [
                                                                                                 {
                                                                                                   $if: {
                                                                                                     condition: {
-                                                                                                      $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                      $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                     },
                                                                                                     then: {
                                                                                                       $invoke:
@@ -11361,7 +11431,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$if',
                                                         props: {
                                                           condition: {
-                                                            $: "local.threadRowsLoaded && (count(local.threadRows.filter(r, r.respondsTo.id == (local.discussionRoot ? local.discussionRoot : row.id) && r.kind == 'reply')) || !count(local.threadRows))",
+                                                            $: "answered(local.threadRowsStatus) && (count(local.threadRows.filter(r, r.respondsTo.id == (local.discussionRoot ? local.discussionRoot : row.id) && r.kind == 'reply')) || !count(local.threadRows))",
                                                           },
                                                           else: {
                                                             type: 'Column',
@@ -11828,11 +11898,11 @@ export const seedBundles: Bundle[] = [
                                                                                                           $: '{ post: reply.id, parts: (reply.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                         },
                                                                                                       ],
-                                                                                                      onError: [
+                                                                                                      onRefused: [
                                                                                                         {
                                                                                                           $if: {
                                                                                                             condition: {
-                                                                                                              $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                              $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                             },
                                                                                                             then: {
                                                                                                               $invoke:
@@ -15213,13 +15283,13 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                   $: '{ post: reply2.id, parts: (reply2.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                                                                                 },
                                                                                                                                                               ],
-                                                                                                                                                              onError:
+                                                                                                                                                              onRefused:
                                                                                                                                                                 [
                                                                                                                                                                   {
                                                                                                                                                                     $if: {
                                                                                                                                                                       condition:
                                                                                                                                                                         {
-                                                                                                                                                                          $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                          $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                                                                                         },
                                                                                                                                                                       then: {
                                                                                                                                                                         $invoke:
@@ -18746,13 +18816,13 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                               $: '{ post: reply3.id, parts: (reply3.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                                                                                                                                             },
                                                                                                                                                                                                                           ],
-                                                                                                                                                                                                                          onError:
+                                                                                                                                                                                                                          onRefused:
                                                                                                                                                                                                                             [
                                                                                                                                                                                                                               {
                                                                                                                                                                                                                                 $if: {
                                                                                                                                                                                                                                   condition:
                                                                                                                                                                                                                                     {
-                                                                                                                                                                                                                                      $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                                                                                      $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                                                                                                                                                     },
                                                                                                                                                                                                                                   then: {
                                                                                                                                                                                                                                     $invoke:
@@ -22950,7 +23020,7 @@ export const seedBundles: Bundle[] = [
                                         props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                                         children: [
                                           {
-                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                           },
                                         ],
                                       },
@@ -23001,7 +23071,7 @@ export const seedBundles: Bundle[] = [
                                                 props: { variant: 'heading-sm', truncate: true, minWidth: '0' },
                                                 children: [
                                                   {
-                                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                                   },
                                                 ],
                                               },
@@ -23039,7 +23109,7 @@ export const seedBundles: Bundle[] = [
                                         props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                                         children: [
                                           {
-                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[entities.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
+                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[recordTypes.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
                                           },
                                         ],
                                       },
@@ -23063,7 +23133,7 @@ export const seedBundles: Bundle[] = [
                                             },
                                             children: [
                                               {
-                                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[entities.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
+                                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[recordTypes.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
                                               },
                                             ],
                                           },
@@ -23241,7 +23311,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$if',
                                 props: {
                                   condition: {
-                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' && (entities.spaceModels.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id)",
+                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' && (recordTypes.spaceDefined.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id)",
                                   },
                                   then: {
                                     type: 'we-button',
@@ -23249,10 +23319,10 @@ export const seedBundles: Bundle[] = [
                                       variant: 'ghost',
                                       size: 'sm',
                                       onClick: {
-                                        $invoke: 'shell.openModelEditor',
+                                        $invoke: 'shell.openRecordTypeEditor',
                                         args: [
                                           {
-                                            $: "entities.spaceModels.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id",
+                                            $: "recordTypes.spaceDefined.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id",
                                           },
                                         ],
                                       },
@@ -23303,27 +23373,27 @@ export const seedBundles: Bundle[] = [
                           {
                             type: '$if',
                             props: {
-                              condition: { $: "find(spaceStore.viewSlots, { id: 'canvas' })" },
+                              condition: { $: "find(spaceSettings.viewSlots, { id: 'canvas' })" },
                               then: {
                                 type: 'DropdownMenu',
                                 props: {
                                   triggerIcon: 'squares-four',
                                   triggerVariant: 'ghost',
                                   triggerTitle: {
-                                    $: "'Show ' + find(spaceStore.viewSlots, { id: 'canvas' }).label + ' as…'",
+                                    $: "'Show ' + find(spaceSettings.viewSlots, { id: 'canvas' }).label + ' as…'",
                                   },
                                   size: 'sm',
                                   itemSize: 'sm',
                                   placement: 'bottom-end',
                                   items: {
-                                    $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'canvas' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'canvas' }).label + '…', icon: 'plus' }] : [])",
+                                    $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceSettings.viewSlots, { id: 'canvas' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'canvas' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceSettings.viewSlots, { id: 'canvas' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'canvas' }).label + '…', icon: 'plus' }] : [])",
                                   },
                                   onSelect: {
                                     $if: {
                                       condition: { $: "arg.id == '$new'" },
                                       then: {
                                         $invoke: 'shell.startView',
-                                        args: [{ $: "find(spaceStore.viewSlots, { id: 'canvas' })" }],
+                                        args: [{ $: "find(spaceSettings.viewSlots, { id: 'canvas' })" }],
                                       },
                                       else: {
                                         $invoke: 'navigation.setParam',
@@ -23407,7 +23477,7 @@ export const seedBundles: Bundle[] = [
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
                                       },
                                       members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
-                                      contains: { $: 'entities.interpretable' },
+                                      contains: { $: 'recordTypes.interpretable' },
                                       origin: 'extractedFrom',
                                       madeBy: 'generatedBy',
                                       connections: 'Relationship',
@@ -23451,7 +23521,7 @@ export const seedBundles: Bundle[] = [
                                       },
                                     },
                                     {
-                                      $: "entities.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) } })",
+                                      $: "recordTypes.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) } })",
                                     },
                                     {
                                       when: { kind: 'cluster' },
@@ -23577,7 +23647,7 @@ export const seedBundles: Bundle[] = [
                                     },
                                   },
                                   onEdgeAnchor: {
-                                    $invoke: 'recordStore.anchorOnCanvas',
+                                    $invoke: 'weApp.content.anchorOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23586,7 +23656,7 @@ export const seedBundles: Bundle[] = [
                                     ],
                                   },
                                   onEdgeReroute: {
-                                    $invoke: 'recordStore.rerouteOnCanvas',
+                                    $invoke: 'weApp.content.rerouteOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23595,7 +23665,7 @@ export const seedBundles: Bundle[] = [
                                     ],
                                   },
                                   onEdgeRetarget: {
-                                    $invoke: 'recordStore.retargetOnCanvas',
+                                    $invoke: 'weApp.content.retargetOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23604,7 +23674,7 @@ export const seedBundles: Bundle[] = [
                                     ],
                                   },
                                   onDrop: {
-                                    $invoke: 'recordStore.dropOnCanvas',
+                                    $invoke: 'weApp.content.dropOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23618,24 +23688,15 @@ export const seedBundles: Bundle[] = [
                                       $if: {
                                         condition: { $: 'count(event.records)' },
                                         then: {
-                                          $if: {
-                                            condition: { $: 'local.treeMode' },
-                                            then: {
-                                              $invoke: 'recordStore.deleteRecords',
-                                              args: [{ $: 'event.records' }],
+                                          $invoke: 'ops.core.deleteRecords',
+                                          args: [
+                                            {
+                                              $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                             },
-                                            else: {
-                                              $invoke: 'ops.core.deleteRecords',
-                                              args: [
-                                                {
-                                                  $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
-                                                },
-                                                {
-                                                  $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
-                                                },
-                                              ],
+                                            {
+                                              $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
                                             },
-                                          },
+                                          ],
                                         },
                                       },
                                     },
@@ -23643,26 +23704,15 @@ export const seedBundles: Bundle[] = [
                                       $if: {
                                         condition: { $: "event.kind == 'edge' && event.recordId" },
                                         then: {
-                                          $if: {
-                                            condition: { $: 'local.treeMode' },
-                                            then: {
-                                              $invoke: 'recordStore.deleteRecords',
-                                              args: [
-                                                { $: '[{ recordId: event.recordId, recordType: event.recordType }]' },
-                                              ],
+                                          $invoke: 'ops.core.deleteRecords',
+                                          args: [
+                                            {
+                                              $: '{ records: [{ recordId: event.recordId, recordType: event.recordType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                             },
-                                            else: {
-                                              $invoke: 'ops.core.deleteRecords',
-                                              args: [
-                                                {
-                                                  $: '{ records: [{ recordId: event.recordId, recordType: event.recordType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
-                                                },
-                                                {
-                                                  $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
-                                                },
-                                              ],
+                                            {
+                                              $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
                                             },
-                                          },
+                                          ],
                                         },
                                       },
                                     },
@@ -23671,7 +23721,7 @@ export const seedBundles: Bundle[] = [
                                     $if: {
                                       condition: { $: 'local.treeMode' },
                                       then: {
-                                        $invoke: 'recordStore.undoCanvas',
+                                        $invoke: 'weApp.content.undoCanvas',
                                         args: [
                                           {
                                             $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23692,7 +23742,7 @@ export const seedBundles: Bundle[] = [
                                     $if: {
                                       condition: { $: 'local.treeMode' },
                                       then: {
-                                        $invoke: 'recordStore.redoCanvas',
+                                        $invoke: 'weApp.content.redoCanvas',
                                         args: [
                                           {
                                             $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23723,24 +23773,15 @@ export const seedBundles: Bundle[] = [
                                       $if: {
                                         condition: { $: "event.action == 'delete'" },
                                         then: {
-                                          $if: {
-                                            condition: { $: 'local.treeMode' },
-                                            then: {
-                                              $invoke: 'recordStore.deleteRecords',
-                                              args: [{ $: 'event.records' }],
+                                          $invoke: 'ops.core.deleteRecords',
+                                          args: [
+                                            {
+                                              $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                             },
-                                            else: {
-                                              $invoke: 'ops.core.deleteRecords',
-                                              args: [
-                                                {
-                                                  $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
-                                                },
-                                                {
-                                                  $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
-                                                },
-                                              ],
+                                            {
+                                              $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
                                             },
-                                          },
+                                          ],
                                         },
                                       },
                                     },
@@ -23943,7 +23984,7 @@ export const seedBundles: Bundle[] = [
                                     },
                                   ],
                                   onNodeArrange: {
-                                    $invoke: 'recordStore.arrangeOnTree',
+                                    $invoke: 'weApp.content.arrangeOnTree',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -24107,7 +24148,7 @@ export const seedBundles: Bundle[] = [
                                                     },
                                                     via: 'extracted',
                                                   },
-                                                  contains: { $: 'entities.interpretable' },
+                                                  contains: { $: 'recordTypes.interpretable' },
                                                   origin: 'extractedFrom',
                                                   madeBy: 'generatedBy',
                                                   connections: 'Relationship',
@@ -24142,7 +24183,7 @@ export const seedBundles: Bundle[] = [
                                                   },
                                                 },
                                                 {
-                                                  $: "entities.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) } })",
+                                                  $: "recordTypes.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) } })",
                                                 },
                                                 {
                                                   style: {
@@ -24560,7 +24601,7 @@ export const seedBundles: Bundle[] = [
                                             source: 'vocabulary',
                                             options: {
                                               buckets: {
-                                                $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: entities.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: entities.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { name: n }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceSettings.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
+                                                $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: recordTypes.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: recordTypes.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { name: n }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceSettings.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
                                               },
                                             },
                                           },
@@ -24596,10 +24637,10 @@ export const seedBundles: Bundle[] = [
                                             },
                                             { when: { kind: 'literal' }, style: { shape: 'circle', size: 12 } },
                                             {
-                                              $: "((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') ? [{ when: { 'data.bucket': { exists: true, not: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))))[0] } }, style: { opacity: 0.1 } }] : []",
+                                              $: "((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') ? [{ when: { 'data.bucket': { exists: true, not: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))))[0] } }, style: { opacity: 0.1 } }] : []",
                                             },
                                             {
-                                              $: "([split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] || (p[0] == 'policy' && p[1]) || (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']))[0]) ? [{ when: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[2] ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.recordId': { not: p[2] } } : p[0] == 'policy' ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.item': { not: p[1] } } : { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.entity': { not: p[1] } }))[0], style: { opacity: 0.1 } }] : []",
+                                              $: "([split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] || (p[0] == 'policy' && p[1]) || (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']))[0]) ? [{ when: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[2] ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.recordId': { not: p[2] } } : p[0] == 'policy' ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.item': { not: p[1] } } : { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.entity': { not: p[1] } }))[0], style: { opacity: 0.1 } }] : []",
                                             },
                                           ],
                                           edgeStyle: [
@@ -24620,7 +24661,7 @@ export const seedBundles: Bundle[] = [
                                             { when: { type: 'move' }, style: { dashed: true, color: 'accent-text' } },
                                           ],
                                           open: {
-                                            $: "distinct(local.vocabOpen, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all' ? [[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))))[0]] : [], [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] ? [p[2]] : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? [p[1]] : [])[0])",
+                                            $: "distinct(local.vocabOpen, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all' ? [[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))))[0]] : [], [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] ? [p[2]] : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? [p[1]] : [])[0])",
                                           },
                                           onNodeOpen: {
                                             $setLocal: 'vocabOpen',
@@ -24629,7 +24670,7 @@ export const seedBundles: Bundle[] = [
                                             },
                                           },
                                           focus: {
-                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? '' : p[2] ? p[2] : p[0] == 'policy' ? (p[1] ? 'policy:' + p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other')))) : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))))[0]",
+                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? '' : p[2] ? p[2] : p[0] == 'policy' ? (p[1] ? 'policy:' + p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other')))) : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))))[0]",
                                           },
                                           focusCentre: true,
                                           onNodeClick: [
@@ -24748,7 +24789,7 @@ export const seedBundles: Bundle[] = [
                                                   placeholder: 'Any connection',
                                                   value: { $: 'local.spine' },
                                                   options: {
-                                                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })',
+                                                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined, foreign: weApp.spaces.currentDatasetEntities })',
                                                   },
                                                   onChange: { $setLocal: 'spine', value: { $: 'event.detail' } },
                                                 },
@@ -25041,7 +25082,7 @@ export const seedBundles: Bundle[] = [
                             type: '$if',
                             props: {
                               condition: {
-                                $: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })',
+                                $: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })',
                               },
                               then: {
                                 type: 'we-modal',
@@ -25070,7 +25111,7 @@ export const seedBundles: Bundle[] = [
                                   recordModel: {
                                     type: 'object',
                                     initial: {
-                                      $: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })',
+                                      $: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })',
                                     },
                                   },
                                   recordMakesInline: { type: 'boolean', initial: true },
@@ -25159,7 +25200,7 @@ export const seedBundles: Bundle[] = [
                                             props: {
                                               name: { $: 'local.recordModel.icon' },
                                               color: {
-                                                $: "(((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue) ? (find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue) : 'text'))",
+                                                $: "(((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(recordTypes.kinds, { value: local.recordModel.entity }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(recordTypes.kinds, { value: local.recordModel.entity }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(recordTypes.kinds, { value: local.recordModel.entity }).hue) ? (find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(recordTypes.kinds, { value: local.recordModel.entity }).hue) : 'text'))",
                                               },
                                             },
                                           },
@@ -25330,13 +25371,13 @@ export const seedBundles: Bundle[] = [
                                                           onChange: {
                                                             $if: {
                                                               condition: {
-                                                                $: 'placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), detail: event.detail })',
+                                                                $: 'placeEntry({ declaration: find(recordTypes.declared, { name: row.relation.target }), detail: event.detail })',
                                                               },
                                                               then: [
                                                                 {
                                                                   $setLocal: 'recordEntries',
                                                                   value: {
-                                                                    $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != (merge(placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })).id), [merge(placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })]) : [merge(placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })])',
+                                                                    $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != (merge(placeEntry({ declaration: find(recordTypes.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })).id), [merge(placeEntry({ declaration: find(recordTypes.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })]) : [merge(placeEntry({ declaration: find(recordTypes.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })])',
                                                                   },
                                                                 },
                                                                 {
@@ -25619,7 +25660,7 @@ export const seedBundles: Bundle[] = [
                                                                             type: 'we-icon',
                                                                             props: {
                                                                               name: {
-                                                                                $: "entities.displays[entry.entity].icon ?? 'cube'",
+                                                                                $: "recordTypes.displays[entry.entity].icon ?? 'cube'",
                                                                               },
                                                                               size: 'xs',
                                                                               color: 'text-muted',
@@ -25698,13 +25739,13 @@ export const seedBundles: Bundle[] = [
                                                                                 $: '`Choose ${lower(row.relation.targetLabel)}…`',
                                                                               },
                                                                               options: {
-                                                                                $: 'local.candidates.map(c, { label: c[entities.displays[row.relation.target].title] ?? c.id, value: c.id })',
+                                                                                $: 'local.candidates.map(c, { label: c[recordTypes.displays[row.relation.target].title] ?? c.id, value: c.id })',
                                                                               },
                                                                               value: '',
                                                                               onChange: {
                                                                                 $setLocal: 'recordEntries',
                                                                                 value: {
-                                                                                  $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != ({ id: event.detail, label: find(local.candidates, { id: event.detail })[entities.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }).id), [{ id: event.detail, label: find(local.candidates, { id: event.detail })[entities.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }]) : [{ id: event.detail, label: find(local.candidates, { id: event.detail })[entities.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }])',
+                                                                                  $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != ({ id: event.detail, label: find(local.candidates, { id: event.detail })[recordTypes.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }).id), [{ id: event.detail, label: find(local.candidates, { id: event.detail })[recordTypes.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }]) : [{ id: event.detail, label: find(local.candidates, { id: event.detail })[recordTypes.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }])',
                                                                                 },
                                                                               },
                                                                             },
@@ -25965,6 +26006,23 @@ export const seedBundles: Bundle[] = [
                                                   },
                                                 },
                                               },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'image'" },
+                                                  then: {
+                                                    type: 'we-file-upload',
+                                                    props: {
+                                                      width: '100%',
+                                                      onChange: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                      accept: { $: 'row.accept' },
+                                                    },
+                                                  },
+                                                },
+                                              },
                                             ],
                                           },
                                         },
@@ -26052,7 +26110,7 @@ export const seedBundles: Bundle[] = [
                                                           { $resetLocal: 'recordSaving' },
                                                           { $resetLocal: 'recordError' },
                                                         ],
-                                                        onError: [
+                                                        onRefused: [
                                                           { $setLocal: 'recordError', value: { $: 'result.message' } },
                                                         ],
                                                         onFinally: [{ $setLocal: 'recordSaving', value: false }],
@@ -26074,7 +26132,7 @@ export const seedBundles: Bundle[] = [
                                                           { $resetLocal: 'recordSaving' },
                                                           { $resetLocal: 'recordError' },
                                                         ],
-                                                        onError: [
+                                                        onRefused: [
                                                           { $setLocal: 'recordError', value: { $: 'result.message' } },
                                                         ],
                                                         onFinally: [{ $setLocal: 'recordSaving', value: false }],
@@ -26107,7 +26165,7 @@ export const seedBundles: Bundle[] = [
                                           nestedModel: {
                                             type: 'object',
                                             initial: {
-                                              $: 'recordForm({ entity: local.recordNested.entity, declared: entities.declared, nested: true })',
+                                              $: 'recordForm({ entity: local.recordNested.entity, declared: recordTypes.declared, nested: true })',
                                             },
                                           },
                                         },
@@ -26381,6 +26439,25 @@ export const seedBundles: Bundle[] = [
                                                       },
                                                     },
                                                   },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'image'" },
+                                                      then: {
+                                                        type: 'we-file-upload',
+                                                        props: {
+                                                          width: '100%',
+                                                          onChange: {
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
+                                                          },
+                                                          accept: { $: 'row.accept' },
+                                                        },
+                                                      },
+                                                    },
+                                                  },
                                                 ],
                                               },
                                             ],
@@ -26587,14 +26664,14 @@ export const seedBundles: Bundle[] = [
                                       onKeyDown: {
                                         $if: {
                                           condition: {
-                                            $: "arg.detail.key == 'Enter' && count(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n }))))",
+                                            $: "arg.detail.key == 'Enter' && count(distinct(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordTypes.creatable, { value: n }))))",
                                           },
                                           then: [
                                             { $setLocal: 'chooserOpen', value: false },
                                             {
                                               $if: {
                                                 condition: {
-                                                  $: "first(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))).via == 'composer'",
+                                                  $: "first(distinct(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordTypes.creatable, { value: n })))).via == 'composer'",
                                                 },
                                                 then: { $setLocal: 'newNoteOpen', value: true },
                                                 else: [
@@ -26610,7 +26687,7 @@ export const seedBundles: Bundle[] = [
                                                     $setLocal: 'recordForm',
                                                     merge: {
                                                       entity: {
-                                                        $: "first(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))).value",
+                                                        $: "first(distinct(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordTypes.creatable, { value: n })))).value",
                                                       },
                                                       canvas: {
                                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -26625,7 +26702,7 @@ export const seedBundles: Bundle[] = [
                                                         $setLocal: 'recordForm',
                                                         merge: {
                                                           entity: {
-                                                            $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                            $: "local.recordForm.link ? 'Relationship' : first(recordTypes.creatable.filter(k, k.via == 'form')).value ?? ''",
                                                           },
                                                         },
                                                       },
@@ -26650,7 +26727,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "count(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'))",
+                                        $: "count(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'))",
                                       },
                                       then: {
                                         type: 'Column',
@@ -26681,7 +26758,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer')",
+                                                    $: "recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer')",
                                                   },
                                                   as: 'kind',
                                                 },
@@ -26733,7 +26810,7 @@ export const seedBundles: Bundle[] = [
                                                                     $setLocal: 'recordForm',
                                                                     merge: {
                                                                       entity: {
-                                                                        $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                                        $: "local.recordForm.link ? 'Relationship' : first(recordTypes.creatable.filter(k, k.via == 'form')).value ?? ''",
                                                                       },
                                                                     },
                                                                   },
@@ -26759,7 +26836,7 @@ export const seedBundles: Bundle[] = [
                                                               ax: 'center',
                                                               ay: 'center',
                                                               bg: {
-                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
+                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
                                                               },
                                                             },
                                                             children: [
@@ -26770,7 +26847,7 @@ export const seedBundles: Bundle[] = [
                                                                     $: "kind.via == 'composer' ? 'note' : kind.icon ? kind.icon : 'cube'",
                                                                   },
                                                                   color: {
-                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) : 'text'))",
+                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) : 'text'))",
                                                                   },
                                                                 },
                                                               },
@@ -26818,7 +26895,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "count(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'))",
+                                        $: "count(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'))",
                                       },
                                       then: {
                                         type: 'Column',
@@ -26849,7 +26926,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space')",
+                                                    $: "recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space')",
                                                   },
                                                   as: 'kind',
                                                 },
@@ -26901,7 +26978,7 @@ export const seedBundles: Bundle[] = [
                                                                     $setLocal: 'recordForm',
                                                                     merge: {
                                                                       entity: {
-                                                                        $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                                        $: "local.recordForm.link ? 'Relationship' : first(recordTypes.creatable.filter(k, k.via == 'form')).value ?? ''",
                                                                       },
                                                                     },
                                                                   },
@@ -26927,7 +27004,7 @@ export const seedBundles: Bundle[] = [
                                                               ax: 'center',
                                                               ay: 'center',
                                                               bg: {
-                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
+                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
                                                               },
                                                             },
                                                             children: [
@@ -26938,7 +27015,7 @@ export const seedBundles: Bundle[] = [
                                                                     $: "kind.via == 'composer' ? 'note' : kind.icon ? kind.icon : 'cube'",
                                                                   },
                                                                   color: {
-                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) : 'text'))",
+                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) : 'text'))",
                                                                   },
                                                                 },
                                                               },
@@ -26986,7 +27063,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "count(distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))",
+                                        $: "count(distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordTypes.creatable, { value: n })))",
                                       },
                                       then: {
                                         type: 'Column',
@@ -27017,7 +27094,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n }))",
+                                                    $: "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordTypes.creatable, { value: n }))",
                                                   },
                                                   as: 'kind',
                                                 },
@@ -27069,7 +27146,7 @@ export const seedBundles: Bundle[] = [
                                                                     $setLocal: 'recordForm',
                                                                     merge: {
                                                                       entity: {
-                                                                        $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                                        $: "local.recordForm.link ? 'Relationship' : first(recordTypes.creatable.filter(k, k.via == 'form')).value ?? ''",
                                                                       },
                                                                     },
                                                                   },
@@ -27095,7 +27172,7 @@ export const seedBundles: Bundle[] = [
                                                               ax: 'center',
                                                               ay: 'center',
                                                               bg: {
-                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
+                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
                                                               },
                                                             },
                                                             children: [
@@ -27106,7 +27183,7 @@ export const seedBundles: Bundle[] = [
                                                                     $: "kind.via == 'composer' ? 'note' : kind.icon ? kind.icon : 'cube'",
                                                                   },
                                                                   color: {
-                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) : 'text'))",
+                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) : 'text'))",
                                                                   },
                                                                 },
                                                               },
@@ -27154,7 +27231,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!count(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)))",
+                                        $: "!count(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)))",
                                       },
                                       then: {
                                         type: 'we-text',
@@ -27244,7 +27321,7 @@ export const seedBundles: Bundle[] = [
                                         props: {
                                           name: 'note',
                                           color: {
-                                            $: "(((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue) ? (find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue) : 'text'))",
+                                            $: "(((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordTypes.kinds, { value: 'CollectionBlock' }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordTypes.kinds, { value: 'CollectionBlock' }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordTypes.kinds, { value: 'CollectionBlock' }).hue) ? (find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordTypes.kinds, { value: 'CollectionBlock' }).hue) : 'text'))",
                                           },
                                         },
                                       },
@@ -27272,7 +27349,7 @@ export const seedBundles: Bundle[] = [
                                       onSave: [
                                         { $setLocal: 'submitting', value: true },
                                         {
-                                          $invoke: 'recordStore.createCardOnCanvas',
+                                          $invoke: 'weApp.content.createCardOnCanvas',
                                           args: [
                                             { $: 'arg' },
                                             {
@@ -27463,7 +27540,7 @@ export const seedBundles: Bundle[] = [
                 order: { createdAt: 'desc' },
                 select: ['title', 'createdAt'],
                 limit: 12,
-                when: { $: 'spaceStore.firstScreenOpen' },
+                when: { $: 'weApp.spaces.firstScreenOpen' },
               },
             },
             $localState: {
@@ -27597,25 +27674,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'channel' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'channel' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'channel' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'channel' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channel' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'channel' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channel' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'channel' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channel' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'channel' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'channel' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'channel' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -27694,7 +27773,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$if',
                                 props: {
                                   condition: {
-                                    $: '((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root) && local.anyCallLoaded && !count(local.anyCall)',
+                                    $: '((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root) && answered(local.anyCallStatus) && !count(local.anyCall)',
                                   },
                                   then: {
                                     type: 'Column',
@@ -28068,25 +28147,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'flows' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'flows' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'flows' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'flows' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'flows' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'flows' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceSettings.viewSlots, { id: 'flows' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'flows' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceSettings.viewSlots, { id: 'flows' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'flows' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'flows' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'flows' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -28266,7 +28347,7 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'workflows.listLoaded' },
+                                          condition: { $: 'answered(workflows.listStatus)' },
                                           then: {
                                             type: '$if',
                                             props: {
@@ -29417,7 +29498,7 @@ export const seedBundles: Bundle[] = [
                                                                     type: '$if',
                                                                     props: {
                                                                       condition: {
-                                                                        $: 'workflows.details[navigation.params.flow].recordsLoaded && !count(workflows.details[navigation.params.flow].records)',
+                                                                        $: 'answered(workflows.details[navigation.params.flow].recordsStatus) && !count(workflows.details[navigation.params.flow].records)',
                                                                       },
                                                                       then: {
                                                                         type: 'we-button',
@@ -31138,27 +31219,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'channels' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'channels' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
                           triggerTitle: {
-                            $: "'Show ' + find(spaceStore.viewSlots, { id: 'channels' }).label + ' as…'",
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'channels' }).label + ' as…'",
                           },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channels' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'channels' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channels' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'channels' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channels' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'channels' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'channels' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'channels' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -31397,25 +31478,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'calls' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'calls' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'calls' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'calls' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'calls' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'calls' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceSettings.viewSlots, { id: 'calls' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'calls' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceSettings.viewSlots, { id: 'calls' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'calls' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'calls' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'calls' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -31481,7 +31564,7 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: 'local.callsLoaded && !count(local.calls)' },
+                          condition: { $: 'answered(local.callsStatus) && !count(local.calls)' },
                           then: {
                             type: 'we-text',
                             props: { variant: 'footnote', color: 'text-muted', italic: true },
@@ -31678,25 +31761,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'people' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'people' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'people' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'people' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'people' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'people' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceSettings.viewSlots, { id: 'people' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'people' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceSettings.viewSlots, { id: 'people' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'people' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'people' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'people' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -32019,7 +32104,7 @@ export const seedBundles: Bundle[] = [
                                 props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                                 children: [
                                   {
-                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                   },
                                 ],
                               },
@@ -32064,7 +32149,7 @@ export const seedBundles: Bundle[] = [
                                         props: { variant: 'heading-sm', truncate: true, minWidth: '0' },
                                         children: [
                                           {
-                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                           },
                                         ],
                                       },
@@ -32091,7 +32176,7 @@ export const seedBundles: Bundle[] = [
                             props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                             children: [
                               {
-                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[entities.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
+                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[recordTypes.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
                               },
                             ],
                           },
@@ -32103,7 +32188,7 @@ export const seedBundles: Bundle[] = [
                     type: '$if',
                     props: {
                       condition: {
-                        $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' && (entities.spaceModels.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id)",
+                        $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' && (recordTypes.spaceDefined.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id)",
                       },
                       then: {
                         type: 'we-button',
@@ -32111,10 +32196,10 @@ export const seedBundles: Bundle[] = [
                           variant: 'ghost',
                           size: 'sm',
                           onClick: {
-                            $invoke: 'shell.openModelEditor',
+                            $invoke: 'shell.openRecordTypeEditor',
                             args: [
                               {
-                                $: "entities.spaceModels.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id",
+                                $: "recordTypes.spaceDefined.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id",
                               },
                             ],
                           },
@@ -32135,25 +32220,25 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'dna' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'dna' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'dna' }).label + ' as…'" },
+                          triggerTitle: { $: "'Show ' + find(spaceSettings.viewSlots, { id: 'dna' }).label + ' as…'" },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'dna' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'dna' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceSettings.viewSlots, { id: 'dna' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'dna' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceSettings.viewSlots, { id: 'dna' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'dna' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'dna' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'dna' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -32235,7 +32320,9 @@ export const seedBundles: Bundle[] = [
                               {
                                 type: '$if',
                                 props: {
-                                  condition: { $: 'entities.entitiesLoaded && workflows.listLoaded' },
+                                  condition: {
+                                    $: 'answered(recordTypes.declaredStatus) && answered(workflows.listStatus)',
+                                  },
                                   then: {
                                     type: 'GraphView',
                                     props: {
@@ -32246,13 +32333,13 @@ export const seedBundles: Bundle[] = [
                                             $: "workflows.list.filter(f, !f.archived).map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '' })",
                                           },
                                           models: {
-                                            $: "distinct(entities.spaceModels.map(s, { id: s.name, name: s.name, label: s.name, icon: s.icon, version: s.version }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, name: n }))",
+                                            $: "distinct(recordTypes.spaceDefined.map(s, { id: s.name, name: s.name, label: s.name, icon: s.icon, version: s.version }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, name: n }))",
                                           },
                                           templates: {
-                                            $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
+                                            $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
                                           },
                                           known: {
-                                            $: 'entities.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })',
+                                            $: 'recordTypes.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })',
                                           },
                                           add: {
                                             $: "workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace ? { flows: 'New flow', models: 'New model' } : { models: 'New model' }",
@@ -32308,7 +32395,7 @@ export const seedBundles: Bundle[] = [
                                         {
                                           $if: {
                                             condition: { $: "event.type == 'dna-add' && event.data.name == 'models'" },
-                                            then: { $invoke: 'shell.openModelEditor' },
+                                            then: { $invoke: 'shell.openRecordTypeEditor' },
                                           },
                                         },
                                         {
@@ -33519,7 +33606,7 @@ export const seedBundles: Bundle[] = [
                                                                         type: '$if',
                                                                         props: {
                                                                           condition: {
-                                                                            $: 'workflows.details[local.flow].recordsLoaded && !count(workflows.details[local.flow].records)',
+                                                                            $: 'answered(workflows.details[local.flow].recordsStatus) && !count(workflows.details[local.flow].records)',
                                                                           },
                                                                           then: {
                                                                             type: 'we-button',
@@ -34584,13 +34671,13 @@ export const seedBundles: Bundle[] = [
                                             type: '$if',
                                             props: {
                                               condition: {
-                                                $: "count(entities.spaceModels.filter(s, s.name == (split(local.picked, '|')[1])))",
+                                                $: "count(recordTypes.spaceDefined.filter(s, s.name == (split(local.picked, '|')[1])))",
                                               },
                                               then: {
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "entities.spaceModels.filter(s, s.name == (split(local.picked, '|')[1]))",
+                                                    $: "recordTypes.spaceDefined.filter(s, s.name == (split(local.picked, '|')[1]))",
                                                   },
                                                   as: 'shape',
                                                 },
@@ -34633,7 +34720,7 @@ export const seedBundles: Bundle[] = [
                                                         props: { variant: 'footnote', color: 'text-muted' },
                                                         children: [
                                                           {
-                                                            $: "find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }) ? `${(count(keys(find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }).fields)) + count(keys(find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations)))} ${plural((count(keys(find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }).fields)) + count(keys(find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations))), 'field', 'fields')} · v${shape.version}` : `v${shape.version}`",
+                                                            $: "find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }) ? `${(count(keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).fields)) + count(keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations)))} ${plural((count(keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).fields)) + count(keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations))), 'field', 'fields')} · v${shape.version}` : `v${shape.version}`",
                                                           },
                                                         ],
                                                       },
@@ -34661,7 +34748,7 @@ export const seedBundles: Bundle[] = [
                                                             type: '$each',
                                                             props: {
                                                               items: {
-                                                                $: "keys(find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }).fields)",
+                                                                $: "keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).fields)",
                                                               },
                                                               as: 'field',
                                                             },
@@ -34677,7 +34764,7 @@ export const seedBundles: Bundle[] = [
                                                             type: '$each',
                                                             props: {
                                                               items: {
-                                                                $: "keys(find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations)",
+                                                                $: "keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations)",
                                                               },
                                                               as: 'field',
                                                             },
@@ -34696,7 +34783,7 @@ export const seedBundles: Bundle[] = [
                                                                     props: { size: 'xs' },
                                                                     children: [
                                                                       {
-                                                                        $: "find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].many ? `[${(find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target ? find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target : 'anything')}]` : `→ ${(find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target ? find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target : 'anything')}`",
+                                                                        $: "find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].many ? `[${(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target ? find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target : 'anything')}]` : `→ ${(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target ? find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target : 'anything')}`",
                                                                       },
                                                                     ],
                                                                   },
@@ -34716,7 +34803,7 @@ export const seedBundles: Bundle[] = [
                                                               size: 'sm',
                                                               variant: 'soft',
                                                               onClick: {
-                                                                $invoke: 'shell.openModelEditor',
+                                                                $invoke: 'shell.openRecordTypeEditor',
                                                                 args: [{ $: 'shape.id' }],
                                                               },
                                                             },
@@ -34731,7 +34818,7 @@ export const seedBundles: Bundle[] = [
                                                               size: 'sm',
                                                               variant: 'ghost',
                                                               onClick: {
-                                                                $invoke: 'shell.openModelHints',
+                                                                $invoke: 'shell.openRecordTypeHints',
                                                                 args: [{ $: 'shape.name' }],
                                                               },
                                                             },
@@ -34764,7 +34851,7 @@ export const seedBundles: Bundle[] = [
                                                               size: 'sm',
                                                               variant: 'ghost',
                                                               onClick: {
-                                                                $invoke: 'shell.deleteModel',
+                                                                $invoke: 'shell.deleteRecordType',
                                                                 args: [{ $: 'shape.id' }],
                                                               },
                                                             },
@@ -34813,7 +34900,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$if',
                                                     props: {
                                                       condition: {
-                                                        $: "(split(local.picked, '|')[1]) in entities.hintable",
+                                                        $: "(split(local.picked, '|')[1]) in recordTypes.hintable",
                                                       },
                                                       then: {
                                                         type: 'Column',
@@ -34838,7 +34925,7 @@ export const seedBundles: Bundle[] = [
                                                                   size: 'sm',
                                                                   variant: 'ghost',
                                                                   onClick: {
-                                                                    $invoke: 'shell.openModelHints',
+                                                                    $invoke: 'shell.openRecordTypeHints',
                                                                     args: [{ $: "split(local.picked, '|')[1]" }],
                                                                   },
                                                                 },
@@ -34936,7 +35023,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)).filter(t, t.id == (split(local.picked, '|')[1]))",
+                                                    $: "(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)).filter(t, t.id == (split(local.picked, '|')[1]))",
                                                   },
                                                   as: 'template',
                                                 },
@@ -34978,7 +35065,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$if',
                                                         props: {
                                                           condition: {
-                                                            $: 'template.id == spaceSettings.spaceDefaultTemplateId',
+                                                            $: 'template.id == spaceSettings.currentSpace.defaultTemplateId',
                                                           },
                                                           then: {
                                                             type: 'we-text',
@@ -35050,7 +35137,7 @@ export const seedBundles: Bundle[] = [
                                         type: 'we-icon',
                                         props: {
                                           name: {
-                                            $: "({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
+                                            $: "({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
                                           },
                                           color: 'text-muted',
                                         },
@@ -35060,7 +35147,7 @@ export const seedBundles: Bundle[] = [
                                         props: { variant: 'subheading', fontWeight: 'semibold' },
                                         children: [
                                           {
-                                            $: "({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                            $: "({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                           },
                                         ],
                                       },
@@ -35143,7 +35230,7 @@ export const seedBundles: Bundle[] = [
                                                         type: 'we-icon',
                                                         props: {
                                                           name: {
-                                                            $: "row.icon ? row.icon : ({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
+                                                            $: "row.icon ? row.icon : ({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
                                                           },
                                                           color: 'accent-text',
                                                           size: 'md',
@@ -35158,7 +35245,7 @@ export const seedBundles: Bundle[] = [
                                                             props: { fontWeight: 'semibold', truncate: true },
                                                             children: [
                                                               {
-                                                                $: "row[entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].title] ?? row.name ?? row.id",
+                                                                $: "row[recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].title] ?? row.name ?? row.id",
                                                               },
                                                             ],
                                                           },
@@ -35171,7 +35258,7 @@ export const seedBundles: Bundle[] = [
                                                             },
                                                             children: [
                                                               {
-                                                                $: "row[entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].summary] ?? row.description ?? ''",
+                                                                $: "row[recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].summary] ?? row.description ?? ''",
                                                               },
                                                             ],
                                                           },
@@ -35189,7 +35276,7 @@ export const seedBundles: Bundle[] = [
                                         type: '$if',
                                         props: {
                                           condition: {
-                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['TaskState', 'InvolvementType'] || (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRowsLoaded : local.classRowsLoaded)",
+                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['TaskState', 'InvolvementType'] || (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['SignalType', 'RelationshipType', 'Topic'] ? answered(local.vocabRowsStatus) : answered(local.classRowsStatus))",
                                           },
                                           then: {
                                             type: 'we-text',
@@ -35976,27 +36063,27 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: "find(spaceStore.viewSlots, { id: 'person' })" },
+                          condition: { $: "find(spaceSettings.viewSlots, { id: 'person' })" },
                           then: {
                             type: 'DropdownMenu',
                             props: {
                               triggerIcon: 'squares-four',
                               triggerVariant: 'ghost',
                               triggerTitle: {
-                                $: "'Show ' + find(spaceStore.viewSlots, { id: 'person' }).label + ' as…'",
+                                $: "'Show ' + find(spaceSettings.viewSlots, { id: 'person' }).label + ' as…'",
                               },
                               size: 'sm',
                               itemSize: 'sm',
                               placement: 'bottom-end',
                               items: {
-                                $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'person' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'person' }).label + '…', icon: 'plus' }] : [])",
+                                $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceSettings.viewSlots, { id: 'person' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'person' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceSettings.viewSlots, { id: 'person' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'person' }).label + '…', icon: 'plus' }] : [])",
                               },
                               onSelect: {
                                 $if: {
                                   condition: { $: "arg.id == '$new'" },
                                   then: {
                                     $invoke: 'shell.startView',
-                                    args: [{ $: "find(spaceStore.viewSlots, { id: 'person' })" }],
+                                    args: [{ $: "find(spaceSettings.viewSlots, { id: 'person' })" }],
                                   },
                                   else: {
                                     $invoke: 'navigation.setParam',
@@ -36198,7 +36285,7 @@ export const seedBundles: Bundle[] = [
     ],
     pages: [
       {
-        schemaVersion: 1,
+        schemaVersion: 2,
         id: 'about',
         meta: {
           name: 'About Coasys',
@@ -38017,7 +38104,7 @@ export const seedBundles: Bundle[] = [
         ],
       },
       {
-        schemaVersion: 1,
+        schemaVersion: 2,
         id: 'specs',
         meta: {
           name: 'Spec family',
@@ -42330,7 +42417,7 @@ export const seedBundles: Bundle[] = [
           {
             type: '$if',
             props: {
-              condition: { $: 'sessionStore.devTools' },
+              condition: { $: 'weApp.session.devTools' },
               then: {
                 type: 'Column',
                 props: { width: '100%', height: '100%' },
@@ -43524,7 +43611,7 @@ export const seedBundles: Bundle[] = [
     bootScreen: {
       type: '$if',
       props: {
-        condition: { $: "sessionStore.signInStep != 'ready'" },
+        condition: { $: "session.signInStep != 'ready'" },
         exitTransition: { type: 'fade', duration: 400, easing: 'ease-out' },
         then: {
           type: 'Column',
@@ -43542,7 +43629,7 @@ export const seedBundles: Bundle[] = [
               type: '$if',
               props: {
                 condition: {
-                  $: "accountStore.activeAccount && !(accountStore.isFirstRun && sessionStore.signInStep == 'starting')",
+                  $: "weApp.session.activeAccount && !(weApp.session.isFirstRun && session.signInStep == 'starting')",
                 },
                 then: {
                   type: 'Column',
@@ -43591,7 +43678,7 @@ export const seedBundles: Bundle[] = [
       },
     },
     base: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       id: 'base',
       type: 'Column',
       meta: {
@@ -43606,7 +43693,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'starting'" },
+            condition: { $: "weApp.start.stage == 'starting'" },
             then: {
               id: 'base__starting',
               type: 'Column',
@@ -43624,7 +43711,7 @@ export const seedBundles: Bundle[] = [
               children: [
                 {
                   type: 'we-image',
-                  props: { src: { $: 'baseStore.brand.mark' }, alt: '', width: '48px', height: '48px' },
+                  props: { src: { $: 'weApp.start.brand.mark' }, alt: '', width: '48px', height: '48px' },
                 },
                 { type: 'we-animated-icon', props: { name: 'spinner', size: 'lg' } },
                 { type: 'we-text', props: { color: 'text-muted' }, children: ['Starting Coasys…'] },
@@ -43635,7 +43722,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'failed'" },
+            condition: { $: "weApp.start.stage == 'failed'" },
             then: {
               id: 'chrome__executor-failed',
               type: 'Column',
@@ -43662,7 +43749,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'baseStore.brand.mark' },
+                            src: { $: 'weApp.start.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -43672,7 +43759,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
+                          children: [{ $: 'weApp.start.brand.name' }],
                         },
                       ],
                     },
@@ -43683,13 +43770,13 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'baseStore.canAddHosts' },
+                            condition: { $: 'weApp.start.canAddHosts' },
                             then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['settings'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['settings'] },
                               },
                               children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
                             },
@@ -43699,7 +43786,7 @@ export const seedBundles: Bundle[] = [
                           type: '$if',
                           props: {
                             condition: {
-                              $: "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''",
+                              $: "!weApp.start.canAddHosts && weApp.start.identityKnown && weApp.start.did != ''",
                             },
                             then: {
                               type: 'Row',
@@ -43710,7 +43797,7 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'ghost',
                                     size: 'sm',
-                                    onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
                                   },
                                   children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
                                 },
@@ -43719,7 +43806,7 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'ghost',
                                     size: 'sm',
-                                    onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
                                   },
                                   children: [
                                     { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
@@ -43745,12 +43832,12 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'heading-xl', tag: 'h1' },
-                          children: [{ $: "baseStore.executorStopped ? 'Coasys stopped' : 'Coasys couldn’t start'" }],
+                          children: [{ $: "weApp.start.executorStopped ? 'Coasys stopped' : 'Coasys couldn’t start'" }],
                         },
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'baseStore.executorStopped' },
+                            condition: { $: 'weApp.start.executorStopped' },
                             then: {
                               type: 'we-text',
                               props: { color: 'text-muted' },
@@ -43764,7 +43851,9 @@ export const seedBundles: Bundle[] = [
                       type: 'we-alert',
                       props: { tone: 'danger' },
                       children: [
-                        { $: "baseStore.executorReason != '' ? baseStore.executorReason : 'Something went wrong.'" },
+                        {
+                          $: "weApp.start.executorReason != '' ? weApp.start.executorReason : 'Something went wrong.'",
+                        },
                       ],
                     },
                     {
@@ -43774,10 +43863,10 @@ export const seedBundles: Bundle[] = [
                           type: 'we-button',
                           props: {
                             variant: 'solid',
-                            loading: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.retry' },
+                            loading: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.retry' },
                           },
-                          children: [{ $: "baseStore.executorStopped ? 'Start Coasys' : 'Try again'" }],
+                          children: [{ $: "weApp.start.executorStopped ? 'Start Coasys' : 'Try again'" }],
                         },
                       ],
                     },
@@ -43790,7 +43879,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'loading' || baseStore.stage == 'handing-off'" },
+            condition: { $: "weApp.start.stage == 'loading' || weApp.start.stage == 'handing-off'" },
             then: {
               id: 'base__connecting',
               type: 'Column',
@@ -43808,13 +43897,13 @@ export const seedBundles: Bundle[] = [
               children: [
                 {
                   type: 'we-image',
-                  props: { src: { $: 'baseStore.brand.mark' }, alt: '', width: '48px', height: '48px' },
+                  props: { src: { $: 'weApp.start.brand.mark' }, alt: '', width: '48px', height: '48px' },
                 },
                 { type: 'we-animated-icon', props: { name: 'spinner', size: 'lg' } },
                 {
                   type: 'we-text',
                   props: { color: 'text-muted' },
-                  children: [{ $: "baseStore.stage == 'loading' ? 'Loading…' : 'Opening your spaces…'" }],
+                  children: [{ $: "weApp.start.stage == 'loading' ? 'Loading…' : 'Opening your spaces…'" }],
                 },
               ],
             },
@@ -43823,7 +43912,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'first-run'" },
+            condition: { $: "weApp.start.stage == 'first-run'" },
             then: {
               id: 'base__first-run',
               type: 'Column',
@@ -43850,7 +43939,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'baseStore.brand.mark' },
+                            src: { $: 'weApp.start.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -43860,7 +43949,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
+                          children: [{ $: 'weApp.start.brand.name' }],
                         },
                       ],
                     },
@@ -43871,13 +43960,13 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'baseStore.canAddHosts' },
+                            condition: { $: 'weApp.start.canAddHosts' },
                             then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['settings'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['settings'] },
                               },
                               children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
                             },
@@ -43887,7 +43976,7 @@ export const seedBundles: Bundle[] = [
                           type: '$if',
                           props: {
                             condition: {
-                              $: "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''",
+                              $: "!weApp.start.canAddHosts && weApp.start.identityKnown && weApp.start.did != ''",
                             },
                             then: {
                               type: 'Row',
@@ -43898,7 +43987,7 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'ghost',
                                     size: 'sm',
-                                    onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
                                   },
                                   children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
                                 },
@@ -43907,7 +43996,7 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'ghost',
                                     size: 'sm',
-                                    onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
                                   },
                                   children: [
                                     { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
@@ -43936,7 +44025,7 @@ export const seedBundles: Bundle[] = [
                           props: { color: 'text-muted' },
                           children: [
                             {
-                              $: "baseStore.signInFirst == 'create-account' ? 'First, create an account on this computer.' : baseStore.signInFirst == 'sign-in' ? 'First, sign in to your account on this computer.' : baseStore.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
+                              $: "weApp.start.signInFirst == 'create-account' ? 'First, create an account on this computer.' : weApp.start.signInFirst == 'sign-in' ? 'First, sign in to your account on this computer.' : weApp.start.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
                             },
                           ],
                         },
@@ -43949,14 +44038,14 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: "baseStore.signInFirst != ''" },
+                            condition: { $: "weApp.start.signInFirst != ''" },
                             then: {
                               type: 'we-button',
                               props: {
                                 variant: 'bare',
                                 width: '100%',
-                                disabled: { $: 'baseStore.busy' },
-                                onClick: { $invoke: 'baseStore.signIn' },
+                                disabled: { $: 'weApp.start.busy' },
+                                onClick: { $invoke: 'weApp.start.signIn' },
                               },
                               children: [
                                 {
@@ -43993,7 +44082,7 @@ export const seedBundles: Bundle[] = [
                                           type: 'we-text',
                                           children: [
                                             {
-                                              $: "baseStore.signInFirst == 'create-account' ? 'Create account' : 'Sign in'",
+                                              $: "weApp.start.signInFirst == 'create-account' ? 'Create account' : 'Sign in'",
                                             },
                                           ],
                                         },
@@ -44012,8 +44101,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'baseStore.busy || !baseStore.doors.make.open' },
-                                    onClick: { $invoke: 'baseStore.makeIdentity' },
+                                    disabled: { $: 'weApp.start.busy || !weApp.start.doors.make.open' },
+                                    onClick: { $invoke: 'weApp.start.makeIdentity' },
                                   },
                                   children: [
                                     {
@@ -44025,7 +44114,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: '!baseStore.doors.make.open ? 0.55 : 1' },
+                                        opacity: { $: '!weApp.start.doors.make.open ? 0.55 : 1' },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -44054,7 +44143,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "baseStore.doors.make.open ? (baseStore.hostKind == 'phone' ? 'Your master key stays on this phone.' : 'Your master key stays on this computer.') : baseStore.doors.make.note",
+                                                  $: "weApp.start.doors.make.open ? (weApp.start.hostKind == 'phone' ? 'Your master key stays on this phone.' : 'Your master key stays on this computer.') : weApp.start.doors.make.note",
                                                 },
                                               ],
                                             },
@@ -44070,8 +44159,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'baseStore.busy || !baseStore.doors.link.open' },
-                                    onClick: { $invoke: 'baseStore.linkIdentity' },
+                                    disabled: { $: 'weApp.start.busy || !weApp.start.doors.link.open' },
+                                    onClick: { $invoke: 'weApp.start.linkIdentity' },
                                   },
                                   children: [
                                     {
@@ -44083,7 +44172,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: '!baseStore.doors.link.open ? 0.55 : 1' },
+                                        opacity: { $: '!weApp.start.doors.link.open ? 0.55 : 1' },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -44112,7 +44201,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "baseStore.doors.link.open ? (baseStore.hostKind == 'phone' ? 'Enter the code from a computer that has your master key.' : 'Show a code to scan on a device that has your master key.') : baseStore.doors.link.note",
+                                                  $: "weApp.start.doors.link.open ? (weApp.start.hostKind == 'phone' ? 'Enter the code from a computer that has your master key.' : 'Show a code to scan on a device that has your master key.') : weApp.start.doors.link.note",
                                                 },
                                               ],
                                             },
@@ -44128,8 +44217,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'baseStore.busy || !baseStore.doors.words.open' },
-                                    onClick: { $invoke: 'baseStore.useWords' },
+                                    disabled: { $: 'weApp.start.busy || !weApp.start.doors.words.open' },
+                                    onClick: { $invoke: 'weApp.start.useWords' },
                                   },
                                   children: [
                                     {
@@ -44141,7 +44230,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: '!baseStore.doors.words.open ? 0.55 : 1' },
+                                        opacity: { $: '!weApp.start.doors.words.open ? 0.55 : 1' },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -44168,7 +44257,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "baseStore.doors.words.open ? 'Enter your 12 words.' : baseStore.doors.words.note",
+                                                  $: "weApp.start.doors.words.open ? 'Enter your 12 words.' : weApp.start.doors.words.note",
                                                 },
                                               ],
                                             },
@@ -44186,14 +44275,14 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: '!baseStore.canAddHosts' },
+                            condition: { $: '!weApp.start.canAddHosts' },
                             then: {
                               type: 'we-button',
                               props: {
                                 variant: 'bare',
                                 width: '100%',
-                                disabled: { $: 'baseStore.busy' },
-                                onClick: { $invoke: 'baseStore.startNow' },
+                                disabled: { $: 'weApp.start.busy' },
+                                onClick: { $invoke: 'weApp.start.startNow' },
                               },
                               children: [
                                 {
@@ -44248,13 +44337,13 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.unpublished != ''" },
+                        condition: { $: "weApp.start.unpublished != ''" },
                         then: {
                           type: 'we-alert',
                           props: { tone: 'warning' },
                           children: [
                             {
-                              $: "baseStore.signInFirst != '' ? 'Couldn’t publish your identity. It is kept on this computer.' : 'Couldn’t publish your identity. To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'",
+                              $: "weApp.start.signInFirst != '' ? 'Couldn’t publish your identity. It is kept on this computer.' : 'Couldn’t publish your identity. To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'",
                             },
                           ],
                         },
@@ -44263,12 +44352,12 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.lastOutcome == 'failed' && baseStore.unpublished == ''" },
+                        condition: { $: "weApp.start.lastOutcome == 'failed' && weApp.start.unpublished == ''" },
                         then: {
                           type: 'we-alert',
                           props: { tone: 'danger' },
                           children: [
-                            { $: "baseStore.error != '' ? baseStore.error : 'Something went wrong. Try again.'" },
+                            { $: "weApp.start.error != '' ? weApp.start.error : 'Something went wrong. Try again.'" },
                           ],
                         },
                       },
@@ -44277,16 +44366,16 @@ export const seedBundles: Bundle[] = [
                       type: '$if',
                       props: {
                         condition: {
-                          $: "baseStore.lastOutcome == 'failed' && baseStore.unpublished != '' && baseStore.error != ''",
+                          $: "weApp.start.lastOutcome == 'failed' && weApp.start.unpublished != '' && weApp.start.error != ''",
                         },
-                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'baseStore.error' }] },
+                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.start.error' }] },
                       },
                     },
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.lastOutcome != 'failed' && baseStore.error != ''" },
-                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'baseStore.error' }] },
+                        condition: { $: "weApp.start.lastOutcome != 'failed' && weApp.start.error != ''" },
+                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.start.error' }] },
                       },
                     },
                   ],
@@ -44298,7 +44387,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'connect'" },
+            condition: { $: "weApp.start.stage == 'connect'" },
             then: {
               id: 'base__connect',
               type: 'Column',
@@ -44325,7 +44414,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'baseStore.brand.mark' },
+                            src: { $: 'weApp.start.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -44335,7 +44424,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
+                          children: [{ $: 'weApp.start.brand.name' }],
                         },
                       ],
                     },
@@ -44346,13 +44435,13 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'baseStore.canAddHosts' },
+                            condition: { $: 'weApp.start.canAddHosts' },
                             then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['settings'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['settings'] },
                               },
                               children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
                             },
@@ -44362,7 +44451,7 @@ export const seedBundles: Bundle[] = [
                           type: '$if',
                           props: {
                             condition: {
-                              $: "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''",
+                              $: "!weApp.start.canAddHosts && weApp.start.identityKnown && weApp.start.did != ''",
                             },
                             then: {
                               type: 'Row',
@@ -44373,7 +44462,7 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'ghost',
                                     size: 'sm',
-                                    onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
                                   },
                                   children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
                                 },
@@ -44382,7 +44471,7 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'ghost',
                                     size: 'sm',
-                                    onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
                                   },
                                   children: [
                                     { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
@@ -44409,7 +44498,7 @@ export const seedBundles: Bundle[] = [
                           id: 'base__connect-title',
                           type: '$if',
                           props: {
-                            condition: { $: 'baseStore.canAddHosts' },
+                            condition: { $: 'weApp.start.canAddHosts' },
                             then: {
                               type: 'Column',
                               props: { gap: '200' },
@@ -44417,7 +44506,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: 'baseStore.connections.length == 0' },
+                                    condition: { $: 'weApp.start.connections.length == 0' },
                                     then: {
                                       type: 'we-text',
                                       props: { variant: 'heading-xl', tag: 'h1' },
@@ -44449,22 +44538,22 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'baseStore.connections.length > 0' },
+                        condition: { $: 'weApp.start.connections.length > 0' },
                         then: {
                           type: 'Column',
                           props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
                           children: [
                             {
                               type: '$each',
-                              props: { items: { $: 'baseStore.connections' }, as: 'place' },
+                              props: { items: { $: 'weApp.start.connections' }, as: 'place' },
                               children: [
                                 {
                                   type: 'we-button',
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'baseStore.busy' },
-                                    onClick: { $invoke: 'baseStore.choose', args: [{ $: 'place.id' }] },
+                                    disabled: { $: 'weApp.start.busy' },
+                                    onClick: { $invoke: 'weApp.start.choose', args: [{ $: 'place.id' }] },
                                   },
                                   children: [
                                     {
@@ -44538,7 +44627,7 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'baseStore.canAddHosts && baseStore.connections.length == 0' },
+                        condition: { $: 'weApp.start.canAddHosts && weApp.start.connections.length == 0' },
                         then: {
                           type: 'Row',
                           props: { ax: 'start' },
@@ -44547,7 +44636,7 @@ export const seedBundles: Bundle[] = [
                               type: 'we-button',
                               props: {
                                 variant: 'solid',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
                               },
                               children: ['Add a host'],
                             },
@@ -44583,14 +44672,14 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.error != ''" },
-                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'baseStore.error' }] },
+                        condition: { $: "weApp.start.error != ''" },
+                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.start.error' }] },
                       },
                     },
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.error != ''" },
+                        condition: { $: "weApp.start.error != ''" },
                         then: {
                           type: 'Row',
                           children: [
@@ -44598,8 +44687,8 @@ export const seedBundles: Bundle[] = [
                               type: 'we-button',
                               props: {
                                 variant: 'secondary',
-                                loading: { $: 'baseStore.busy' },
-                                onClick: { $invoke: 'baseStore.retry' },
+                                loading: { $: 'weApp.start.busy' },
+                                onClick: { $invoke: 'weApp.start.retry' },
                               },
                               children: ['Try again'],
                             },
@@ -44616,7 +44705,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'offline'" },
+            condition: { $: "weApp.start.stage == 'offline'" },
             then: {
               id: 'chrome__offline',
               type: 'Column',
@@ -44643,7 +44732,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'baseStore.brand.mark' },
+                            src: { $: 'weApp.start.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -44653,7 +44742,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
+                          children: [{ $: 'weApp.start.brand.name' }],
                         },
                       ],
                     },
@@ -44664,13 +44753,13 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'baseStore.canAddHosts' },
+                            condition: { $: 'weApp.start.canAddHosts' },
                             then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['settings'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['settings'] },
                               },
                               children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
                             },
@@ -44680,7 +44769,7 @@ export const seedBundles: Bundle[] = [
                           type: '$if',
                           props: {
                             condition: {
-                              $: "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''",
+                              $: "!weApp.start.canAddHosts && weApp.start.identityKnown && weApp.start.did != ''",
                             },
                             then: {
                               type: 'Row',
@@ -44691,7 +44780,7 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'ghost',
                                     size: 'sm',
-                                    onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
                                   },
                                   children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
                                 },
@@ -44700,7 +44789,7 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'ghost',
                                     size: 'sm',
-                                    onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
                                   },
                                   children: [
                                     { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
@@ -44727,7 +44816,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { color: 'text-muted' },
-                          children: [{ $: 'baseStore.offlineReason' }],
+                          children: [{ $: 'weApp.start.offlineReason' }],
                         },
                       ],
                     },
@@ -44739,8 +44828,8 @@ export const seedBundles: Bundle[] = [
                           type: 'we-button',
                           props: {
                             variant: 'solid',
-                            loading: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.retry' },
+                            loading: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.retry' },
                           },
                           children: ['Try again'],
                         },
@@ -44748,8 +44837,8 @@ export const seedBundles: Bundle[] = [
                           type: 'we-button',
                           props: {
                             variant: 'secondary',
-                            disabled: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.showConnections' },
+                            disabled: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.showConnections' },
                           },
                           children: ['Choose another'],
                         },
@@ -44764,7 +44853,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.page == 'settings'" },
+            condition: { $: "weApp.start.page == 'settings'" },
             then: {
               id: 'base__settings',
               type: 'Column',
@@ -44787,7 +44876,7 @@ export const seedBundles: Bundle[] = [
                   children: [
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', onClick: { $invoke: 'baseStore.closePage' } },
+                      props: { variant: 'ghost', onClick: { $invoke: 'weApp.start.closePage' } },
                       children: [{ type: 'we-icon', props: { name: 'arrow-left', slot: 'start' } }, 'Back'],
                     },
                   ],
@@ -44806,8 +44895,8 @@ export const seedBundles: Bundle[] = [
                           props: {
                             variant: 'bare',
                             width: '100%',
-                            disabled: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                            disabled: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
                           },
                           children: [
                             {
@@ -44858,8 +44947,8 @@ export const seedBundles: Bundle[] = [
                           props: {
                             variant: 'bare',
                             width: '100%',
-                            disabled: { $: "baseStore.busy || baseStore.did == ''" },
-                            onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                            disabled: { $: "weApp.start.busy || weApp.start.did == ''" },
+                            onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
                           },
                           children: [
                             {
@@ -44871,7 +44960,7 @@ export const seedBundles: Bundle[] = [
                                 px: '400',
                                 py: '400',
                                 borderBottom: '1px solid border',
-                                opacity: { $: "baseStore.did == '' ? 0.55 : 1" },
+                                opacity: { $: "weApp.start.did == '' ? 0.55 : 1" },
                                 hoverProps: { bg: 'surface-hover' },
                               },
                               children: [
@@ -44900,7 +44989,7 @@ export const seedBundles: Bundle[] = [
                                       props: { variant: 'footnote', color: 'text-muted' },
                                       children: [
                                         {
-                                          $: "baseStore.did != '' ? 'Where your master key is kept.' : 'Set up your identity first.'",
+                                          $: "weApp.start.did != '' ? 'Where your master key is kept.' : 'Set up your identity first.'",
                                         },
                                       ],
                                     },
@@ -44916,8 +45005,8 @@ export const seedBundles: Bundle[] = [
                           props: {
                             variant: 'bare',
                             width: '100%',
-                            disabled: { $: 'baseStore.busy || true' },
-                            onClick: { $invoke: 'baseStore.closePage' },
+                            disabled: { $: 'weApp.start.busy || true' },
+                            onClick: { $invoke: 'weApp.start.closePage' },
                           },
                           children: [
                             {
@@ -44968,8 +45057,8 @@ export const seedBundles: Bundle[] = [
                           props: {
                             variant: 'bare',
                             width: '100%',
-                            disabled: { $: 'baseStore.busy || true' },
-                            onClick: { $invoke: 'baseStore.closePage' },
+                            disabled: { $: 'weApp.start.busy || true' },
+                            onClick: { $invoke: 'weApp.start.closePage' },
                           },
                           children: [
                             {
@@ -45020,8 +45109,8 @@ export const seedBundles: Bundle[] = [
                           props: {
                             variant: 'bare',
                             width: '100%',
-                            disabled: { $: 'baseStore.busy || true' },
-                            onClick: { $invoke: 'baseStore.closePage' },
+                            disabled: { $: 'weApp.start.busy || true' },
+                            onClick: { $invoke: 'weApp.start.closePage' },
                           },
                           children: [
                             {
@@ -45072,8 +45161,8 @@ export const seedBundles: Bundle[] = [
                           props: {
                             variant: 'bare',
                             width: '100%',
-                            disabled: { $: 'baseStore.busy || true' },
-                            onClick: { $invoke: 'baseStore.closePage' },
+                            disabled: { $: 'weApp.start.busy || true' },
+                            onClick: { $invoke: 'weApp.start.closePage' },
                           },
                           children: [
                             {
@@ -45132,7 +45221,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.page == 'devices'" },
+            condition: { $: "weApp.start.page == 'devices'" },
             then: {
               id: 'base__devices',
               type: 'Column',
@@ -45155,7 +45244,7 @@ export const seedBundles: Bundle[] = [
                   children: [
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', onClick: { $invoke: 'baseStore.closePage' } },
+                      props: { variant: 'ghost', onClick: { $invoke: 'weApp.start.closePage' } },
                       children: [{ type: 'we-icon', props: { name: 'arrow-left', slot: 'start' } }, 'Back'],
                     },
                   ],
@@ -45168,7 +45257,7 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'baseStore.canAddHosts' },
+                        condition: { $: 'weApp.start.canAddHosts' },
                         then: {
                           type: 'Column',
                           props: { gap: '400' },
@@ -45187,7 +45276,7 @@ export const seedBundles: Bundle[] = [
                               children: [
                                 {
                                   type: '$each',
-                                  props: { items: { $: 'baseStore.hosts' }, as: 'entry' },
+                                  props: { items: { $: 'weApp.start.hosts' }, as: 'entry' },
                                   children: [
                                     {
                                       type: 'Row',
@@ -45218,7 +45307,7 @@ export const seedBundles: Bundle[] = [
                                             variant: 'ghost',
                                             size: 'sm',
                                             onClick: {
-                                              $invoke: 'baseStore.removeHost',
+                                              $invoke: 'weApp.start.removeHost',
                                               args: [{ $: 'entry.address' }],
                                             },
                                           },
@@ -45231,7 +45320,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: 'baseStore.hosts.length == 0' },
+                                    condition: { $: 'weApp.start.hosts.length == 0' },
                                     then: {
                                       type: 'we-text',
                                       props: { color: 'text-muted', px: '400', py: '400' },
@@ -45256,17 +45345,20 @@ export const seedBundles: Bundle[] = [
                                         minWidth: '0',
                                         label: 'Host address',
                                         placeholder: 'https://host.example:12000',
-                                        value: { $: 'baseStore.hostAddress' },
-                                        onInput: { $invoke: 'baseStore.setHostAddress', args: [{ $: 'event.detail' }] },
+                                        value: { $: 'weApp.start.hostAddress' },
+                                        onInput: {
+                                          $invoke: 'weApp.start.setHostAddress',
+                                          args: [{ $: 'event.detail' }],
+                                        },
                                       },
                                     },
                                     {
                                       type: 'we-button',
                                       props: {
                                         variant: 'solid',
-                                        loading: { $: 'baseStore.hostBusy' },
-                                        disabled: { $: "baseStore.hostBusy || baseStore.hostAddress == ''" },
-                                        onClick: { $invoke: 'baseStore.addHost' },
+                                        loading: { $: 'weApp.start.hostBusy' },
+                                        disabled: { $: "weApp.start.hostBusy || weApp.start.hostAddress == ''" },
+                                        onClick: { $invoke: 'weApp.start.addHost' },
                                       },
                                       children: ['Add host'],
                                     },
@@ -45280,11 +45372,11 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: "baseStore.hostError != ''" },
+                                    condition: { $: "weApp.start.hostError != ''" },
                                     then: {
                                       type: 'we-alert',
                                       props: { tone: 'danger' },
-                                      children: [{ $: 'baseStore.hostError' }],
+                                      children: [{ $: 'weApp.start.hostError' }],
                                     },
                                   },
                                 },
@@ -45293,13 +45385,13 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: 'baseStore.hosts.length > 0' },
+                                condition: { $: 'weApp.start.hosts.length > 0' },
                                 then: {
                                   type: 'Row',
                                   children: [
                                     {
                                       type: 'we-button',
-                                      props: { variant: 'solid', onClick: { $invoke: 'baseStore.showConnections' } },
+                                      props: { variant: 'solid', onClick: { $invoke: 'weApp.start.showConnections' } },
                                       children: ['Choose a host to connect to'],
                                     },
                                   ],
@@ -45317,7 +45409,7 @@ export const seedBundles: Bundle[] = [
                       children: [
                         {
                           type: '$each',
-                          props: { items: { $: 'baseStore.devices' }, as: 'device' },
+                          props: { items: { $: 'weApp.start.devices' }, as: 'device' },
                           children: [
                             {
                               type: 'Row',
@@ -45360,7 +45452,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'baseStore.devices.length == 0' },
+                            condition: { $: 'weApp.start.devices.length == 0' },
                             then: {
                               type: 'we-text',
                               props: { color: 'text-muted', px: '400', py: '400' },
@@ -45384,7 +45476,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.page == 'security'" },
+            condition: { $: "weApp.start.page == 'security'" },
             then: {
               id: 'base__security',
               type: 'Column',
@@ -45407,7 +45499,7 @@ export const seedBundles: Bundle[] = [
                   children: [
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', onClick: { $invoke: 'baseStore.closePage' } },
+                      props: { variant: 'ghost', onClick: { $invoke: 'weApp.start.closePage' } },
                       children: [{ type: 'we-icon', props: { name: 'arrow-left', slot: 'start' } }, 'Back'],
                     },
                   ],
@@ -45433,7 +45525,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: 'we-text',
                               props: { flex: '1', minWidth: '0' },
-                              children: [{ $: "baseStore.did != '' ? 'Set up' : 'Not set up'" }],
+                              children: [{ $: "weApp.start.did != '' ? 'Set up' : 'Not set up'" }],
                             },
                           ],
                         },
@@ -45449,14 +45541,14 @@ export const seedBundles: Bundle[] = [
                             {
                               type: 'we-text',
                               props: { flex: '1', minWidth: '0' },
-                              children: [{ $: 'baseStore.keepsLine' }],
+                              children: [{ $: 'weApp.start.keepsLine' }],
                             },
                           ],
                         },
                         {
                           type: '$if',
                           props: {
-                            condition: { $: "baseStore.blocked != ''" },
+                            condition: { $: "weApp.start.blocked != ''" },
                             then: {
                               type: 'Row',
                               props: {
@@ -45475,7 +45567,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: 'we-text',
                                   props: { flex: '1', minWidth: '0' },
-                                  children: [{ $: 'baseStore.blocked' }],
+                                  children: [{ $: 'weApp.start.blocked' }],
                                 },
                               ],
                             },

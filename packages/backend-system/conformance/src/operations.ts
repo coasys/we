@@ -3629,6 +3629,43 @@ const CORE_CASES: OperationCase[] = [
       { entity: 'TypeStyle', fields: ['nodeType', 'color', 'display'], relations: [] },
     ],
   },
+  /*
+    A kind's colour on one canvas: an empty colour makes nothing where the canvas has no style for
+    the kind, and takes the colour away where it has one, as the value the canvas reads as none.
+  */
+  {
+    id: 'core-color-canvas-type-clear-makes-nothing',
+    note: 'core.colorCanvasType with an empty colour makes no style where the canvas has none',
+    operations: CORE_OPERATIONS,
+    dataset: [{ entity: 'CollectionBlock', id: 'urn:example:canvas', fields: { kind: 'canvas' } }],
+    operation: 'colorCanvasType',
+    args: { canvas: 'urn:example:canvas', nodeType: 'TaskBlock', color: '' },
+    invocationId: '00000000-0000-4000-8000-0000000000fb',
+    invokedAt: AT,
+    observe: [
+      { entity: 'CollectionBlock', fields: ['kind'], relations: ['children'] },
+      { entity: 'TypeStyle', fields: ['nodeType', 'color'], relations: [] },
+    ],
+  },
+  {
+    id: 'core-color-canvas-type-clear',
+    note: 'core.colorCanvasType with an empty colour takes a canvas’s colour for the kind away',
+    operations: CORE_OPERATIONS,
+    dataset: [
+      { entity: 'TypeStyle', id: 'urn:example:style', fields: { nodeType: 'TaskBlock', color: '#336699' } },
+      {
+        entity: 'CollectionBlock',
+        id: 'urn:example:canvas',
+        fields: { kind: 'canvas' },
+        relations: { children: ['urn:example:style'] },
+      },
+    ],
+    operation: 'colorCanvasType',
+    args: { canvas: 'urn:example:canvas', nodeType: 'TaskBlock', color: '' },
+    invocationId: '00000000-0000-4000-8000-0000000000fc',
+    invokedAt: AT,
+    observe: [{ entity: 'TypeStyle', fields: ['nodeType', 'color'], relations: [] }],
+  },
 ];
 
 /** The suite's own operations a definition calls, by bare name, and their callees in turn. */

@@ -29,7 +29,7 @@ function find(value: unknown, match: (node: Node) => boolean, seen = new Set<unk
 const deviceRow = (): Node => {
   const each = find(
     shell,
-    (n) => n.type === '$each' && (n.props?.items as { $?: string } | undefined)?.$ === 'deviceStore.devices',
+    (n) => n.type === '$each' && (n.props?.items as { $?: string } | undefined)?.$ === 'weApp.devices.devices',
   );
   expect(each, 'the device list').toBeDefined();
   return each!.children![0] as Node;
@@ -132,7 +132,7 @@ describe('a device row', () => {
 
 /*
   A linked device without the master key may rename itself (the custody service refuses only a
-  rename of another device there), but Rename was gated on `deviceStore.canManage` alone, which needs
+  rename of another device there), but Rename was gated on `weApp.devices.canManage` alone, which needs
   the master key: no row offered it.
 */
 describe("a device row's Rename", () => {
@@ -155,8 +155,7 @@ describe("a device row's Rename", () => {
   ) => {
     const scope: Record<string, unknown> = {
       device,
-      deviceStore: { canManage, encMismatch },
-      identityStore: { canChange },
+      weApp: { devices: { canManage, encMismatch }, keys: { canChange } },
     };
     const env: EvaluationEnv = {
       root: (name) => ({ bound: name in scope, value: scope[name] }),
@@ -207,7 +206,7 @@ describe('the Devices page, on a computer that lost its enc key', () => {
     // On Devices, beside the page's heading.
     const page = find(shell, (n) => Array.isArray(n.children) && n.children.includes(warning));
     expect(JSON.stringify(page?.children?.[0])).toContain('"Devices"');
-    expect((warning.props?.condition as { $: string }).$).toBe('deviceStore.encMismatch');
+    expect((warning.props?.condition as { $: string }).$).toBe('weApp.devices.encMismatch');
     expect(warning.props?.then).toMatchObject({ type: 'we-alert', props: { tone: 'warning' } });
   });
 });

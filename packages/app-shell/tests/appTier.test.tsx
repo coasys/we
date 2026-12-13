@@ -26,16 +26,17 @@ import { chromeComponentRegistry } from '@solid/registries/componentRegistry';
 import { cleanup, fireEvent, render } from '@solidjs/testing-library';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { markState } from '@we/module-shared';
-import { markReactive, readBundle, runWithGesture, type SchemaNode } from '@we/schema-shared';
+import { type AuthorshipLevel, markReactive, readBundle, runWithGesture, type SchemaNode } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import type { JSX } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(cleanup);
 
-const installed = (groups: string[] | undefined) => ({
+const installed = (groups: string[] | undefined, level: AuthorshipLevel = 'signed') => ({
   builtIn: (id: string) => id === 'shipped',
   granted: (id: string) => (id === 'theirs' && groups ? { groups, modules: [], recordTypes: [] } : undefined),
+  authorship: (id: string) => (id === 'theirs' ? level : undefined),
 });
 const from = (bundle?: string) => (bundle ? { source: { bundle, version: '1', piece: 'app' } } : {});
 
@@ -61,7 +62,7 @@ describe('which groups the app in use is drawn with', () => {
     expect(appGrants(from('shipped'), installed(undefined))).toBe(APP_TIER);
   });
 
-  it('is the app tier cut to what was agreed for an installed one', () => {
+  it('is the app tier cut to what was agreed for a signed installed one', () => {
     expect(appGrants(from('theirs'), installed(['content', 'session', 'runtime-admin']))).toEqual([
       'content',
       'session',
@@ -72,6 +73,17 @@ describe('which groups the app in use is drawn with', () => {
     expect(appGrants({ ...from('shipped'), _fromStranger: true }, installed(undefined))).toBe(SPACE_TIER);
     expect(appGrants({ ...from('theirs'), _fromStranger: true }, installed([...APP_TIER]))).toBe(SPACE_TIER);
     expect(appGrants({ _fromStranger: true }, installed(undefined))).toBe(SPACE_TIER);
+  });
+
+  it('is the space tier for an unsigned install, or one whose signature failed, whatever was agreed', () => {
+    expect(appGrants(from('theirs'), installed(['content', 'session'], 'unverified'))).toBe(SPACE_TIER);
+    // An install from before authorship was checked records no level, and reads as unverified.
+    expect(
+      appGrants(from('theirs'), {
+        ...installed(['content', 'session']),
+        authorship: () => undefined,
+      }),
+    ).toBe(SPACE_TIER);
   });
 
   it('is the space tier for an install with no grant on record', () => {
@@ -147,11 +159,11 @@ describe('an installed app’s bag', () => {
       destructive: async () => true,
       join: async () => true,
     });
-    const app = bag.shellStore as Record<string, unknown>;
-    expect(app.pendingDestructive).toBeUndefined();
-    expect(app.confirmDestructive).toBeUndefined();
+    const weApp = bag.weApp as Record<string, Record<string, unknown>>;
+    expect(weApp.chrome.pendingDestructive).toBeUndefined();
+    expect(weApp.chrome.confirmDestructive).toBeUndefined();
     // What it needs to hide its own rail under a maximised panel, it still has.
-    expect((bag.layoutStore as Record<string, unknown>).panelMaximised).toBeDefined();
+    expect(weApp.layout.panelMaximised).toBeDefined();
   });
 
   it('reads the person’s spaces, and never how to reach one from outside', () => {
@@ -165,29 +177,33 @@ describe('an installed app’s bag', () => {
     };
     const app = buildStrangerBag({ spaceStore }, APP_TIER, { destructive: async () => true, join: async () => true });
     expect((app.shell as Record<string, () => unknown[]>).spaces()).toHaveLength(1);
-    expect((app.spaceStore as Record<string, unknown> | undefined)?.spaceInvites).toBeUndefined();
+    expect((app.weApp as Record<string, Record<string, unknown>>).spaces.spaceInvites).toBeUndefined();
     const chrome = buildTemplateBag({ spaceStore }, { grants: CHROME_TIER });
-    expect((chrome.spaceStore as Record<string, () => unknown>).spaceInvites()).toEqual(spaceStore.spaceInvites());
+    expect((chrome.weApp as Record<string, Record<string, () => unknown>>).spaces.spaceInvites()).toEqual(
+      spaceStore.spaceInvites(),
+    );
   });
 
-  it('cannot reach runtimeStore.trustAgent', () => {
+  it('cannot reach weApp.runtime.trustAgent', () => {
     const { bag } = appBag();
-    expect((bag.runtimeStore as Record<string, unknown> | undefined)?.trustAgent).toBeUndefined();
+    expect((bag.weApp as Record<string, Record<string, unknown>>).runtime.trustAgent).toBeUndefined();
   });
 
   it('asks the host before a destructive action, and runs it only when the person agrees', async () => {
     const { bag, confirm, confirmRemoval } = appBag();
-    await asked(() => (bag.accountStore as { confirmRemoval: () => Promise<void> }).confirmRemoval());
-    expect(confirm).toHaveBeenCalledWith('accountStore.confirmRemoval', []);
+    const session = (bag.weApp as Record<string, { confirmRemoval: () => Promise<void> }>).session;
+    await asked(() => session.confirmRemoval());
+    expect(confirm).toHaveBeenCalledWith('weApp.session.confirmRemoval', []);
     expect(confirmRemoval).toHaveBeenCalledTimes(1);
   });
 
   it('refuses an action nobody asked for', () => {
     const { bag, switchAccount } = appBag();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    (bag.accountStore as { switchAccount: (id: string) => void }).switchAccount('other');
+    const session = (bag.weApp as Record<string, { switchAccount: (id: string) => void }>).session;
+    session.switchAccount('other');
     expect(switchAccount).not.toHaveBeenCalled();
-    asked(() => (bag.accountStore as { switchAccount: (id: string) => void }).switchAccount('other'));
+    asked(() => session.switchAccount('other'));
     expect(switchAccount).toHaveBeenCalledWith('other');
   });
 });
@@ -204,7 +220,7 @@ describe('judging an installed app', () => {
         app: {
           ...coasys.app!,
           children: [
-            { type: 'we-button', props: { onClick: { $invoke: 'runtimeStore.trustAgent', args: ['did:x'] } } },
+            { type: 'we-button', props: { onClick: { $invoke: 'weApp.runtime.trustAgent', args: ['did:x'] } } },
           ],
         },
       },
@@ -216,7 +232,7 @@ describe('judging an installed app', () => {
         vocabulary: CORE_MANIFEST.entities,
       },
     );
-    expect(judged.blocked).toContain('runtimeStore.trustAgent');
+    expect(judged.blocked).toContain('weApp.runtime.trustAgent');
     expect(judged.groups).not.toContain('runtime-admin');
   });
 });
@@ -231,7 +247,7 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
   it('places a form whose AI step the pre-sign-in tier could not draw', () => {
     const form = hostPartTree('host.signIn.form')!;
     const blocked = inspectTemplateSurface(form, PRE_SIGN_IN_TIER).blocked.map((reference) => reference.path);
-    expect(blocked).toContain('modelAdminStore.skipAiSetup');
+    expect(blocked).toContain('weApp.ai.skipAiSetup');
     expect(inspectTemplateSurface(form, CHROME_TIER).blocked).toEqual([]);
   });
 
@@ -261,7 +277,7 @@ describe('Coasys’s sign-in screen, which places WE’s sign-in form', () => {
         destructive: async () => true,
         join: async () => true,
       });
-      expect(signIn.modelAdminStore).toEqual({});
+      expect((signIn.weApp as Record<string, unknown>).ai).toEqual({});
       const registry = {
         ...chromeComponentRegistry,
         PartFrame: (props: { children?: JSX.Element }) => <>{props.children}</>,

@@ -1,7 +1,7 @@
 import type { SchemaNode } from '@we/schema-shared';
 import { formModal } from '@we/template-kit';
 
-const close = { $invoke: 'shellStore.setJoinSpaceOpen', args: [false] };
+const close = { $invoke: 'weApp.chrome.setJoinSpaceOpen', args: [false] };
 
 /**
  * Somewhere to put an address somebody sent you.
@@ -39,13 +39,13 @@ const close = { $invoke: 'shellStore.setJoinSpaceOpen', args: [false] };
  * whether the one dialog was open, and a page-scoped flag can only be set from inside its page.
  */
 const joinSpaceModal: SchemaNode = formModal({
-  open: { $: 'shellStore.joinSpaceOpen' },
+  open: { $: 'weApp.chrome.joinSpaceOpen' },
   close,
   title: 'Join a space',
   size: 'sm',
   // Holding whatever address its opener passed (`shell.openJoinSpace(link)`), or — where the host can
   // read the clipboard silently, and it holds a space link — that, or nothing.
-  localState: { link: { type: 'string', initial: { $: 'shellStore.joinSpaceLink' } } },
+  localState: { link: { type: 'string', initial: { $: 'weApp.chrome.joinSpaceLink' } } },
   /*
     No discard guard. The convention's own rule is that a guard covering one short field costs more
     attention than the field is worth — and what is in here was pasted from somewhere else, so it is
@@ -73,7 +73,7 @@ const joinSpaceModal: SchemaNode = formModal({
             // Nothing else in this dialog to reach, and it opens because somebody is holding an
             // address they want to paste.
             autofocus: true,
-            disabled: { $: 'spaceStore.joiningSpace' },
+            disabled: { $: 'weApp.spaces.joiningSpace' },
             onInput: { $setLocal: 'link', value: { $: 'event.detail' } },
           },
         },
@@ -90,7 +90,7 @@ const joinSpaceModal: SchemaNode = formModal({
     {
       type: '$if',
       props: {
-        condition: { $: 'spaceStore.joinSlow' },
+        condition: { $: 'weApp.spaces.joinSlow' },
         then: {
           type: 'Row',
           props: { gap: '200', ay: 'center' },
@@ -109,18 +109,18 @@ const joinSpaceModal: SchemaNode = formModal({
       And why it did not work, when it did not.
 
       From the store rather than a local, because the failure happens inside `joinSpace` and a schema
-      has no way to catch it — `onError` fires, but the message it carries is the rejection, where
+      has no way to catch it — `onRefused` fires, but the message it carries is the rejection, where
       `joinError` is the one the store has already made fit to read. Matched on nothing: this dialog
       only ever asks about the address in it, so the last failure is about this one.
     */
     {
       type: '$if',
       props: {
-        condition: { $: 'spaceStore.joinError' },
+        condition: { $: 'weApp.spaces.joinError' },
         then: {
           type: 'we-alert',
           props: { variant: 'soft', tone: 'danger' },
-          children: [{ $: 'spaceStore.joinError.message' }],
+          children: [{ $: 'weApp.spaces.joinError.message' }],
         },
       },
     },
@@ -128,7 +128,7 @@ const joinSpaceModal: SchemaNode = formModal({
   // Whether an address resolves is only knowable by trying it, so the button asks rather than
   // predicts — the same reasoning the settings field carried. In flight, `formModal` disables it.
   disabled: { $: '!local.link' },
-  busy: { $: 'spaceStore.joiningSpace' },
+  busy: { $: 'weApp.spaces.joiningSpace' },
   submitLabel: 'Join',
   /*
     `joinSpace` navigates to the space on success, so there is nothing to do after it but get out of

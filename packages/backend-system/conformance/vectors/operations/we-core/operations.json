@@ -16273,6 +16273,282 @@
         ],
         "TypeStyle": []
       }
+    },
+    {
+      "id": "core-color-canvas-type-clear-makes-nothing",
+      "note": "core.colorCanvasType with an empty colour makes no style where the canvas has none",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "colorCanvasType": {
+            "description": "Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none. An empty colour takes the colour away, and makes no style where there is none.",
+            "params": {
+              "canvas": {
+                "type": "string",
+                "required": true,
+                "description": "The canvas."
+              },
+              "nodeType": {
+                "type": "string",
+                "required": true,
+                "description": "The kind of record."
+              },
+              "color": {
+                "type": "string",
+                "required": true,
+                "description": "The colour; empty for none."
+              },
+              "create": {
+                "type": "boolean",
+                "description": "Whether to make a style where there is none. False when clearing."
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "styles",
+                  "entity": "TypeStyle",
+                  "scope": {
+                    "anchor": "CollectionBlock",
+                    "via": "children",
+                    "anchorId": {
+                      "$": "canvas"
+                    }
+                  },
+                  "where": {
+                    "nodeType": {
+                      "$": "nodeType"
+                    }
+                  }
+                }
+              },
+              {
+                "update": {
+                  "entity": "TypeStyle",
+                  "id": {
+                    "$": "first(styles)"
+                  },
+                  "fields": {
+                    "color": {
+                      "$": "color != '' ? color : 'we:unset'"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "count(styles) > 0"
+                }
+              },
+              {
+                "create": {
+                  "entity": "TypeStyle",
+                  "fields": {
+                    "nodeType": {
+                      "$": "nodeType"
+                    },
+                    "color": {
+                      "$": "color != '' ? color : 'we:unset'"
+                    }
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "canvas"
+                    },
+                    "relation": "children",
+                    "entity": "CollectionBlock"
+                  }
+                },
+                "when": {
+                  "$": "count(styles) == 0 && create != false && color != '' && color != 'we:unset'"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:canvas",
+          "fields": {
+            "kind": "canvas"
+          }
+        }
+      ],
+      "operation": "colorCanvasType",
+      "args": {
+        "canvas": "urn:example:canvas",
+        "nodeType": "TaskBlock",
+        "color": ""
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000fb",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "CollectionBlock",
+          "fields": ["kind"],
+          "relations": ["children"]
+        },
+        {
+          "entity": "TypeStyle",
+          "fields": ["nodeType", "color"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "CollectionBlock": [
+          {
+            "id": "urn:example:canvas",
+            "kind": "canvas"
+          }
+        ],
+        "TypeStyle": []
+      }
+    },
+    {
+      "id": "core-color-canvas-type-clear",
+      "note": "core.colorCanvasType with an empty colour takes a canvas’s colour for the kind away",
+      "manifest": {
+        "version": "1",
+        "operations": {
+          "colorCanvasType": {
+            "description": "Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none. An empty colour takes the colour away, and makes no style where there is none.",
+            "params": {
+              "canvas": {
+                "type": "string",
+                "required": true,
+                "description": "The canvas."
+              },
+              "nodeType": {
+                "type": "string",
+                "required": true,
+                "description": "The kind of record."
+              },
+              "color": {
+                "type": "string",
+                "required": true,
+                "description": "The colour; empty for none."
+              },
+              "create": {
+                "type": "boolean",
+                "description": "Whether to make a style where there is none. False when clearing."
+              }
+            },
+            "steps": [
+              {
+                "find": {
+                  "as": "styles",
+                  "entity": "TypeStyle",
+                  "scope": {
+                    "anchor": "CollectionBlock",
+                    "via": "children",
+                    "anchorId": {
+                      "$": "canvas"
+                    }
+                  },
+                  "where": {
+                    "nodeType": {
+                      "$": "nodeType"
+                    }
+                  }
+                }
+              },
+              {
+                "update": {
+                  "entity": "TypeStyle",
+                  "id": {
+                    "$": "first(styles)"
+                  },
+                  "fields": {
+                    "color": {
+                      "$": "color != '' ? color : 'we:unset'"
+                    }
+                  }
+                },
+                "when": {
+                  "$": "count(styles) > 0"
+                }
+              },
+              {
+                "create": {
+                  "entity": "TypeStyle",
+                  "fields": {
+                    "nodeType": {
+                      "$": "nodeType"
+                    },
+                    "color": {
+                      "$": "color != '' ? color : 'we:unset'"
+                    }
+                  },
+                  "parent": {
+                    "id": {
+                      "$": "canvas"
+                    },
+                    "relation": "children",
+                    "entity": "CollectionBlock"
+                  }
+                },
+                "when": {
+                  "$": "count(styles) == 0 && create != false && color != '' && color != 'we:unset'"
+                }
+              }
+            ]
+          }
+        }
+      },
+      "calls": {},
+      "dataset": [
+        {
+          "entity": "TypeStyle",
+          "id": "urn:example:style",
+          "fields": {
+            "nodeType": "TaskBlock",
+            "color": "#336699"
+          }
+        },
+        {
+          "entity": "CollectionBlock",
+          "id": "urn:example:canvas",
+          "fields": {
+            "kind": "canvas"
+          },
+          "relations": {
+            "children": ["urn:example:style"]
+          }
+        }
+      ],
+      "operation": "colorCanvasType",
+      "args": {
+        "canvas": "urn:example:canvas",
+        "nodeType": "TaskBlock",
+        "color": ""
+      },
+      "invoker": "did:example:invoker",
+      "invocationId": "00000000-0000-4000-8000-0000000000fc",
+      "invokedAt": "2026-11-24T00:00:00.000Z",
+      "observe": [
+        {
+          "entity": "TypeStyle",
+          "fields": ["nodeType", "color"],
+          "relations": []
+        }
+      ],
+      "outcome": {
+        "result": null
+      },
+      "records": {
+        "TypeStyle": [
+          {
+            "id": "urn:example:style",
+            "nodeType": "TaskBlock",
+            "color": "we:unset"
+          }
+        ]
+      }
     }
   ]
 }

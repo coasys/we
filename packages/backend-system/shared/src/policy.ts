@@ -173,6 +173,11 @@ export class PolicyRefusal extends Error {
     this.name = 'PolicyRefusal';
     this.refusal = refusal;
   }
+
+  /** The refusal's reason, read as the `why` of the refused action it ends. */
+  get code(): string {
+    return this.refusal.reason;
+  }
 }
 
 /** A refusal as a sentence a person reads. */

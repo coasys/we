@@ -15,15 +15,15 @@ import { confirmModal } from '@we/template-kit';
  * Staying is the safe answer, so it is the one every way of dismissing the dialog lands on.
  */
 export const leavePrompt: SchemaNode = confirmModal({
-  open: { $: 'shellStore.pendingLeave' },
+  open: { $: 'weApp.chrome.pendingLeave' },
   // Dismissing is staying. The backdrop, Escape, the close button and Stay all land here, and the
   // held navigation is dropped rather than left hanging.
-  close: { $invoke: 'shellStore.cancelLeave' },
+  close: { $invoke: 'weApp.chrome.cancelLeave' },
   title: 'Leave this page?',
   body: {
-    $: "shellStore.pendingLeave.message ? shellStore.pendingLeave.message : 'What you have typed here will be lost.'",
+    $: "weApp.chrome.pendingLeave.message ? weApp.chrome.pendingLeave.message : 'What you have typed here will be lost.'",
   },
   cancelLabel: 'Stay',
   confirmLabel: 'Leave',
-  confirm: { $invoke: 'shellStore.confirmLeave' },
+  confirm: { $invoke: 'weApp.chrome.confirmLeave' },
 });

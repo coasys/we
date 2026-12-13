@@ -18,7 +18,7 @@ import { dnaPage } from './paths.ts';
  * space's own models in full; one of WE's classes is there only where something links to it, as a locked
  * reference, and the rest stay in the sidebar's tree. Pressing a node opens its
  * editor beside the graph, and the card at the end of a band makes a new one. The editors are the ones
- * the settings and the Workflows page use: the host's model dialogs (`shell.openModelEditor`), and the
+ * the settings and the Workflows page use: the host's model dialogs (`shell.openRecordTypeEditor`), and the
  * kit's workflow editor, whose modals are mounted on the route.
  */
 
@@ -34,12 +34,12 @@ const SEED_OPTIONS = {
   // The space's own models first, then another app's: the order the band is drawn in.
   models: {
     $: [
-      'distinct(entities.spaceModels.map(s, { id: s.name, name: s.name, label: s.name, icon: s.icon, version: s.version }),',
+      'distinct(recordTypes.spaceDefined.map(s, { id: s.name, name: s.name, label: s.name, icon: s.icon, version: s.version }),',
       `${OTHER_APP_CLASS_NAMES}.map(n, { id: n, name: n }))`,
     ].join(' '),
   },
   templates: { $: SPACE_TEMPLATE_CHOICES },
-  known: { $: 'entities.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })' },
+  known: { $: 'recordTypes.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })' },
   add: {
     $: `${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New model' } : { models: 'New model' }`,
   },
@@ -53,7 +53,7 @@ const pick = (value: string): SchemaProp => ({ $setLocal: 'picked', value: { $: 
 const when = (condition: string, then: SchemaProp): SchemaProp => ({ $if: { condition: { $: condition }, then } });
 
 const NODE_CLICK: SchemaProp[] = [
-  when("event.type == 'dna-add' && event.data.name == 'models'", { $invoke: 'shell.openModelEditor' }),
+  when("event.type == 'dna-add' && event.data.name == 'models'", { $invoke: 'shell.openRecordTypeEditor' }),
   when("event.type == 'dna-add' && event.data.name == 'flows'", { $setLocal: 'newWorkflowOpen', value: true }),
   // The flow shown is the page's own (`LOCAL_FLOW`), and choosing one drops a draft, as its page does.
   when("event.type == 'dna-flow'", { $setLocal: 'workflowEdit', value: null }),
@@ -183,14 +183,14 @@ const actions = (children: SchemaNode[]): SchemaNode => ({
 });
 
 const hintsButton = (entity: string): SchemaNode =>
-  button('AI hints', 'sparkle', { $invoke: 'shell.openModelHints', args: [{ $: entity }] });
+  button('AI hints', 'sparkle', { $invoke: 'shell.openRecordTypeHints', args: [{ $: entity }] });
 
 const recordsButton = (name: string): SchemaNode => button('See records', 'list', dnaPage(`'model|' + ${name}`));
 
 /** One of the space's own models: what it is, and every action on one. */
-const SPACE_MODEL = `entities.spaceModels.filter(s, s.name == (${PICKED_ID}))`;
+const SPACE_MODEL = `recordTypes.spaceDefined.filter(s, s.name == (${PICKED_ID}))`;
 /** Its fields and relations, as the class declares them. A model that cannot be adopted declares none. */
-const DECLARED = `find(entities.declared, { name: ${PICKED_ID}, source: 'space' })`;
+const DECLARED = `find(recordTypes.declared, { name: ${PICKED_ID}, source: 'space' })`;
 const FIELD_COUNT = `(count(keys(${DECLARED}.fields)) + count(keys(${DECLARED}.relations)))`;
 const SHAPE_RELATION = `${DECLARED}.relations[field]`;
 const SHAPE_TARGET = `(${SHAPE_RELATION}.target ? ${SHAPE_RELATION}.target : 'anything')`;
@@ -256,13 +256,13 @@ const spaceModel: SchemaNode = {
           button(
             'Edit model',
             'pencil-simple',
-            { $invoke: 'shell.openModelEditor', args: [{ $: 'shape.id' }] },
+            { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'shape.id' }] },
             'soft',
           ),
           hintsButton('shape.name'),
           recordsButton('shape.name'),
           // The host asks before it runs — see DestructivePrompt.schema.ts.
-          button('Delete', 'trash', { $invoke: 'shell.deleteModel', args: [{ $: 'shape.id' }] }),
+          button('Delete', 'trash', { $invoke: 'shell.deleteRecordType', args: [{ $: 'shape.id' }] }),
         ]),
       ],
     },
@@ -270,7 +270,7 @@ const spaceModel: SchemaNode = {
 };
 
 /** A model the space did not write: one of WE's, whose AI hints are still the space's, or another app's. */
-const CORE_MODEL = `(${PICKED_ID}) in entities.hintable`;
+const CORE_MODEL = `(${PICKED_ID}) in recordTypes.hintable`;
 const otherModel: SchemaNode = {
   type: 'Column',
   props: { gap: '300' },
@@ -318,7 +318,7 @@ const templatePanel: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'template.id == spaceSettings.spaceDefaultTemplateId' },
+            condition: { $: 'template.id == spaceSettings.currentSpace.defaultTemplateId' },
             then: text('The space’s default template.', { color: 'text-muted' }),
           },
         },
@@ -413,7 +413,7 @@ export const dnaGraph: SchemaNode = {
           // The graph frames what it first draws, so it waits for the lists it is drawn from.
           type: '$if',
           props: {
-            condition: { $: 'entities.entitiesLoaded && workflows.listLoaded' },
+            condition: { $: 'answered(recordTypes.declaredStatus) && answered(workflows.listStatus)' },
             then: graph,
             else: {
               type: 'Column',

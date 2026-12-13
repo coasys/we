@@ -5,7 +5,7 @@ import { describe, expect, it } from 'vitest';
 /**
  * The buttons in Settings that open an identity change. Pressing one used to spin every one of them
  * ("Enter link", "Link a host or phone" and "Add a bot" together), because each read
- * `identityStore.busy`. Now each spins only for its own change (`identityStore.running`), and all stay
+ * `weApp.keys.busy`. Now each spins only for its own change (`weApp.keys.running`), and all stay
  * off while any change runs.
  */
 
@@ -21,7 +21,7 @@ function stepButtons(node: unknown, found: Button[] = []): Button[] {
   else if (node && typeof node === 'object') {
     const { type, props, children } = node as { type?: unknown; props?: Record<string, unknown>; children?: unknown };
     const loading = (props?.loading as { $?: unknown } | undefined)?.$;
-    if (type === 'we-button' && typeof loading === 'string' && loading.includes('identityStore.running')) {
+    if (type === 'we-button' && typeof loading === 'string' && loading.includes('weApp.keys.running')) {
       found.push({
         label: String((children as unknown[])[0]),
         loading,
@@ -36,8 +36,11 @@ function stepButtons(node: unknown, found: Button[] = []): Button[] {
 const evaluate = (source: string, running: unknown, request?: { id: string }) =>
   evaluateExpression(parseExpression(source), {
     root: (name: string) => {
-      if (name === 'identityStore') return { bound: true, value: { running, busy: running !== null } };
-      if (name === 'deviceStore') return { bound: true, value: { unlinking: false } };
+      if (name === 'weApp')
+        return {
+          bound: true,
+          value: { keys: { running, busy: running !== null }, devices: { unlinking: false } },
+        };
       if (name === 'request' && request) return { bound: true, value: request };
       return { bound: false, value: undefined };
     },

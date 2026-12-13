@@ -8,7 +8,7 @@
 export type * from '@we/globe-protocol';
 
 import type { ClockRegistry, ClockSettings } from '@we/clock';
-import type { LayerConfig, LayerKinds } from '@we/globe-protocol';
+import type { GeoBounds, LayerConfig, LayerKinds } from '@we/globe-protocol';
 
 /**
  * A clock for a globe to follow, written out. `id` names one of the app's clocks, shared with
@@ -21,6 +21,12 @@ export interface GlobeClockOptions extends ClockSettings {
   /** Start playing as soon as the globe has its data. */
   autoplay?: boolean;
 }
+
+/**
+ * Where a globe looks: a point and how close — `zoom` as a web map counts it, 0 the whole earth, 10 a
+ * city, 16 a street; absent, 10 — or an area to fill the view with, in degrees.
+ */
+export type GlobeView = { longitude: number; latitude: number; zoom?: number } | GeoBounds;
 
 /** A commercial imagery provider and the key to reach it. See `imagery.ts`. */
 export interface ImageryChoice {
@@ -59,4 +65,14 @@ export interface CesiumGlobeProps {
   clock?: string | GlobeClockOptions;
   /** The app's clocks, which a name resolves against. Injected by the host. */
   clocks?: ClockRegistry;
+  /**
+   * Where the globe opens: `{ longitude, latitude, zoom }`, or an area `{ west, south, east, north }`.
+   * Changed later, the globe flies there. Absent: the whole earth.
+   */
+  view?: GlobeView;
+  /**
+   * Frame the data the layers draw once it has arrived — the street whose tools are on it, the
+   * country its events are in. Once: turning the globe afterwards is left alone.
+   */
+  fit?: boolean;
 }

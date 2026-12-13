@@ -43,15 +43,15 @@ WE's data layer is [AD4M](https://ad4m.dev): agent-centric, local-first, peer-to
 - **Agent / DID** — user identity; `sessionStore.me.did` (prefer the `$me` token in schemas).
 - **Perspective / dataset** — a local knowledge graph (links/triples). The codebase says
   **dataset** at the contract layer (`DatasetStore`, `currentDataset`) and perspective at the AD4M
-  layer; every Space is backed by one. `datasetStore.currentDataset` = the active dataset;
-  `datasetStore.rootDataset` = we-root, the app's configuration (AgentSettings, Template,
-  installed templates/themes); `datasetStore.personalDataset` = we-personal, the agent's own things
+  layer; every Space is backed by one. `currentDataset` = the active dataset;
+  `weApp.spaces.rootDataset` = we-root, the app's configuration (AgentSettings, Template,
+  installed templates/themes); `weApp.spaces.personalDataset` = we-personal, the agent's own things
   (notes, the Pocket) with the ordinary space schema. Both chrome tier. See
   `packages/app-shell/src/shared/systemDatasets.ts`.
 - **Neighbourhood** — a _shared_ perspective, synced peer-to-peer via Holochain. A shared Space is
   a neighbourhood.
 - **SDNA (Social DNA)** — SHACL schemas installed into a perspective defining its data model. WE's
-  models are SDNA-typed. `spaceStore.initializeAsWeSpace` installs WE's Space SDNA into a
+  models are SDNA-typed. `weApp.spaces.initializeAsWeSpace` installs WE's Space SDNA into a
   foreign/joined perspective (e.g. one synced in from Flux) so WE can read/write it.
 - **Expression / Language** — content addressed by a URL, stored/retrieved via a Language plugin
   (e.g. image uploads → FILE_STORAGE_LANGUAGE → an expression URL published to a perspective).
