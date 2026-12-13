@@ -12,15 +12,15 @@
  * On a real executor it is `perspectives.add` without the publish call; here each lane's fake
  * does its equivalent.
  */
+import { createAd4mHome, createAd4mScope } from '@ad4m-spec/adapter-ad4m';
+import { createFakeHome, createSharedFake, FakePerspective } from '@ad4m-spec/adapter-ad4m/test-utils';
+import type { Scope } from '@ad4m-spec/core';
+import { createMemoryHome, createMemoryScope } from '@ad4m-spec/memory-scope';
 import { describeBackendConformance } from '@we/backend-conformance';
 import { describe, expect, it } from 'vitest';
 
-import type { Scope } from '@ad4m-spec/core';
-import { createAd4mHome, createAd4mScope } from '@ad4m-spec/adapter-ad4m';
-import { createFakeHome, createSharedFake, FakePerspective } from '@ad4m-spec/adapter-ad4m/test-utils';
-import { createMemoryHome, createMemoryScope } from '@ad4m-spec/memory-scope';
-
 import { createScopeBackendPorts } from '../src/index';
+import { classNameBridge, REAL, realClient } from './realAd4m';
 
 const AGENT = 'did:test:me';
 
@@ -63,21 +63,67 @@ function adapterLane() {
   return ports;
 }
 
-for (const [name, make] of [
-  ['scope/memory', memoryLane],
-  ['scope/adapter-ad4m', adapterLane],
-] as const) {
+/**
+ * **real** (`AD4M_REAL=1` only): the adapter over a real executor's client. Home = the client's
+ * agent/perspective/neighbourhood clients; every `create` is a fresh `perspectives.add` (one
+ * perspective per test, since `setup` runs per test), wrapped by `createAd4mScope` over the
+ * real `PerspectiveProxy`.
+ */
+async function realLane() {
+  const { client, did } = await realClient();
+  const home = createAd4mHome({
+    agent: client.agent,
+    perspectives: client.perspective,
+    neighbourhoods: client.neighbourhood,
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped PerspectiveProxy
+  const scopeOf = (proxy: any, address: string) => {
+    const p = process.env.AD4M_NO_BRIDGE === '1' ? proxy : classNameBridge(proxy);
+    return createAd4mScope({ perspective: p, agent: did, neighbourhood: p, address });
+  };
+  const ports = createScopeBackendPorts(
+    { selfId: () => did },
+    {
+      home,
+      scopeFor: async (address) => {
+        const all = await client.perspective.all();
+
+        const p = all.find(
+          // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped handle
+          (x: any) => x.sharedUrl === address || `ad4m://perspective/${x.uuid}` === address || x.uuid === address,
+        );
+        return p ? scopeOf(p, address) : undefined;
+      },
+      createLocal: async (name) => {
+        const p = await client.perspective.add(
+          `we-real-${name}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
+        );
+        return scopeOf(p, `persp://${p.uuid}`);
+      },
+    },
+  );
+  return { ports, did };
+}
+
+const lanes: [string, () => Promise<{ ports: ReturnType<typeof createScopeBackendPorts>; did: string }>][] = REAL
+  ? [['scope/adapter-ad4m-real', realLane]]
+  : [
+      ['scope/memory', async () => ({ ports: memoryLane(), did: AGENT })],
+      ['scope/adapter-ad4m', async () => ({ ports: adapterLane(), did: AGENT })],
+    ];
+
+for (const [name, make] of lanes) {
   describeBackendConformance(name, {
     async setup() {
-      const ports = make();
+      const { ports, did } = await make();
       const ref = await ports.lifecycle.create('main');
       // A fresh dataset holds every record type: compile + register, then emit the SHAPE defs.
       const { CORE_MANIFEST } = await import('@we/entities/manifest');
       const compiled = ports.schemas.declareInDataset(ref.handle, CORE_MANIFEST, { moduleId: 'core' });
       await ports.schemas.installModules(ref.handle, Object.values(compiled));
-      return { ports, dataset: ref.handle, agent: AGENT };
+      return { ports, dataset: ref.handle, agent: did };
     },
-    timing: { settle: 200, quiet: 10 },
+    timing: REAL ? { settle: 1500, quiet: 300 } : { settle: 200, quiet: 10 },
     knownGaps: {},
   });
 }
