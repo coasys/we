@@ -1111,6 +1111,35 @@ function menuAction(opts: { icon: string; label: string; action: string; args?: 
 }
 
 /**
+ * Direct or Relay: how this call is carried, for everyone in it, for this call only. Two sides of one
+ * switch, drawn like the bar's Page and Canvas (`modeSwitch` in the Coasys cartridge); pressing the
+ * other side switches the call (`switchTopology`) and everyone reconnects. Disabled where the backend
+ * cannot switch, and while a switch is under way. It is the one row in {@link moreMenu} that is not a
+ * `we-menu-item`: a menu line carries one action and this carries two. Pressing a side does not
+ * dismiss the menu, so the switch stays reachable until the person has chosen.
+ */
+const topologySection: SchemaNode = {
+  type: 'Row',
+  props: { gap: '100', p: '100', r: 'control', bg: 'surface-sunken', width: '100%' },
+  children: [
+    { icon: 'graph', label: 'Direct', topology: 'mesh' },
+    { icon: 'broadcast', label: 'Relay', topology: 'sfu' },
+  ].map(({ icon, label, topology }) => ({
+    type: 'we-button',
+    props: {
+      flex: '1',
+      variant: { $: `modules.call.topology == '${topology}' ? 'soft' : 'ghost'` },
+      disabled: {
+        $: '!(modules.call.hasSessionBackend && modules.call.callConfigSupported) || modules.call.switchingTopology',
+      },
+      // The store ignores a press on the side that is already on.
+      onClick: { $invoke: 'modules.call.switchTopology', args: [topology] },
+    },
+    children: [{ type: 'we-icon', props: { name: icon } }, label],
+  })),
+};
+
+/**
  * The bar's secondary controls: everything that is not a device the call cannot run without.
  *
  * A `we-popover` around a ghost square rather than the design system's `DropdownMenu`, and this
@@ -1126,7 +1155,10 @@ function menuAction(opts: { icon: string; label: string; action: string; args?: 
  * lines that never had a square: choosing a device, and starting a second call from inside one.
  * Mute, camera and hang-up are not here: they are the call, and a menu between a person and their
  * microphone is a step too many at the moment they need it. Screen share is here only below `base`,
- * as the gear is, because its square would cost Leave at 390px.
+ * because its square would cost Leave at 390px. The Direct | Relay switch is one row of its own.
+ *
+ * The menu is a popover (`popover="auto"`), so it is drawn in the top layer and the small call
+ * window's `overflow: hidden` does not cut it off.
  */
 const moreMenu: SchemaNode = {
   type: 'we-popover',
@@ -1159,22 +1191,8 @@ const moreMenu: SchemaNode = {
         // module's toggles and its actions, inside the same `we-menu` they are written for.
         { type: '$slot', props: { anchor: CALL_MENU_ANCHOR } },
         { type: 'we-divider' },
-        /*
-          The gear, folded in. Below `base` the row drops it — at 390px a square that is not mute,
-          camera or Leave is a square too many, and its seat is what clipped Leave beside the
-          back-to-call control. The same tier, negated, so exactly one of gear and line exists.
-        */
-        {
-          type: '$if',
-          props: {
-            condition: { $: "surface.tier == 'base'" },
-            then: menuAction({
-              icon: 'gear',
-              label: 'Call settings…',
-              action: 'modules.call.toggleCallSettings',
-            }),
-          },
-        },
+        // How the call is carried: Direct or Relay, one row, no heading. See `topologySection`.
+        { type: 'Row', props: { px: '300', py: '100', width: '100%' }, children: [topologySection] },
         /*
           Which microphone and camera this agent is sending.
 
@@ -1206,110 +1224,6 @@ const moreMenu: SchemaNode = {
       ],
     },
   ],
-};
-
-/**
- * Direct or Relay: how this call is carried, for everyone in it, for this call only. Two sides of one
- * switch, drawn like the bar's Page and Canvas (`modeSwitch` in the Coasys cartridge); pressing the
- * other side switches the call (`switchTopology`) and everyone reconnects. Disabled where the backend cannot switch,
- * and while a switch is under way. See {@link callSettingsModal}.
- */
-const topologySection: SchemaNode = {
-  type: 'Row',
-  props: { gap: '100', p: '100', r: 'control', bg: 'surface-sunken', width: '100%' },
-  children: [
-    { icon: 'graph', label: 'Direct', topology: 'mesh' },
-    { icon: 'broadcast', label: 'Relay', topology: 'sfu' },
-  ].map(({ icon, label, topology }) => ({
-    type: 'we-button',
-    props: {
-      flex: '1',
-      variant: { $: `modules.call.topology == '${topology}' ? 'soft' : 'ghost'` },
-      disabled: {
-        $: '!(modules.call.hasSessionBackend && modules.call.callConfigSupported) || modules.call.switchingTopology',
-      },
-      // The store ignores a press on the side that is already on.
-      onClick: { $invoke: 'modules.call.switchTopology', args: [topology] },
-    },
-    children: [{ type: 'we-icon', props: { name: icon } }, label],
-  })),
-};
-
-/**
- * The call settings button — a gear in the call bar that opens {@link callSettingsModal}.
- *
- * It was a popover drawn inside the stage, and that is what clipped it: the stage is a floating box
- * with `overflow: hidden` (the tiles divide a definite box), so a settings form taller or wider than
- * a small call window was cut off by the window's own edge. A sheet in the overlay layer is
- * placed against the screen instead, which is also what the device chooser does — see
- * `deviceSettingsModal`.
- *
- * The gear shows while the row has room for it. Below `base` it folds into the More menu, which is
- * where its seat went: at 390px a square that is not mute, camera or Leave is a square too many.
- * Either way it opens the sheet by the store's `settingsOpen`, since a menu line cannot write a
- * `$localState`.
- */
-const callSettingsPopover: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: 'modules.call.active' },
-    then: whenRoomy({
-      type: 'we-tooltip',
-      props: { content: 'Call settings', placement: 'bottom' },
-      children: [
-        {
-          type: 'we-button',
-          props: {
-            square: true,
-            label: 'Call settings',
-            variant: 'ghost',
-            onClick: { $invoke: 'modules.call.toggleCallSettings' },
-          },
-          children: [{ type: 'we-icon', props: { name: 'gear' } }],
-        },
-      ],
-    }),
-  },
-};
-
-/**
- * In-call settings: the Direct or Relay switch ({@link topologySection}). Video quality is automatic
- * and the participant count is on the stage, so neither is here.
- *
- * A modal sheet in the overlay layer, opened by the store's `settingsOpen` from the gear or from the
- * More menu's "Call settings…". Sized and centred by the host, so it is always inside the window
- * however small the call's own box is, and scrolls rather than spilling when the window is short.
- */
-export const callSettingsModal: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: 'modules.call.active && modules.call.settingsOpen' },
-    then: {
-      type: 'we-modal',
-      props: { size: 'sm', close: { $invoke: 'modules.call.closeCallSettings' } },
-      children: [
-        {
-          type: 'we-text',
-          props: { variant: 'heading-sm', tag: 'h2' },
-          slot: 'header',
-          children: ['Call settings'],
-        },
-        topologySection,
-        {
-          type: 'Row',
-          props: { ax: 'end', width: '100%' },
-          slot: 'footer',
-          children: [
-            {
-              type: 'we-button',
-              props: { variant: 'solid', onClick: { $invoke: 'modules.call.closeCallSettings' } },
-              children: ['Done'],
-            },
-          ],
-        },
-      ],
-    },
-  },
 };
 
 /**
@@ -1441,7 +1355,7 @@ const controls: SchemaNode = {
           tip: { on: 'Turn camera off', off: 'Turn camera on' },
         }),
         // Beside the devices it sends with: sharing is reached for mid-call, not set and left. Below
-        // `base` it folds into More, as the gear does: its seat would cost Leave at 390px.
+        // `base` it folds into More: its seat would cost Leave at 390px.
         whenRoomy(mediaToggle(SCREEN_SHARE)),
         {
           // Where other modules put their call controls — see `anchors` below. The marker is replaced
@@ -1461,12 +1375,6 @@ const controls: SchemaNode = {
               through `call-menu`.
             */
         moreMenu,
-        /*
-          Call settings — the gear — where the route lives as a Relay toggle with a sentence under it,
-          rather than as a broadcast glyph and a signal-strength glyph nobody could press. Quality is
-          automatic and has no control. A glyph with a tooltip is a sentence hiding behind a hover.
-        */
-        callSettingsPopover,
         /*
               Development only, and last, which is the whole arrangement in one line: a shipped bar and
               a developer's bar differ by this trailing group and nothing else. Absent rather than inert
@@ -2320,9 +2228,6 @@ export const callModule = defineModule({
         Order above the bar so a sheet is never drawn behind the row that raised it.
       */
       { anchor: 'overlay', node: deviceSettingsModal, order: 120 },
-      // Call settings, for the same reason: opened from the bar's gear and from its More menu, and a
-      // sheet in the overlay layer cannot be clipped by the call window it was opened from.
-      { anchor: 'overlay', node: callSettingsModal, order: 121 },
     ],
 
     /**

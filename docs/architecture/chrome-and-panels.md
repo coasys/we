@@ -309,14 +309,13 @@ scrolls on its own for the same reason.
 
 Three rules about the call keep its chrome from covering or clipping anything.
 
-**Settings are a sheet.** Call settings are `callSettingsModal`, a modal in the overlay layer
-(slot anchor `'overlay'`, order 121 in `callModule`). The store's `settingsOpen` opens it, from the
-gear or the More menu, the way `deviceSettingsModal` opens. A small floating call window cannot
-clip it, because it is not drawn inside the window. It holds one switch with two sides, Direct and
-Relay, drawn like the bar's Page and Canvas. Pressing the other side switches the call for everyone
-in it; the switch is disabled, not hidden, where switching is not supported. Video quality is
-automatic and the sheet has no control for it; the number of people in the call is read from the
-stage's tiles (`data-call-tile`), not from the sheet.
+**The route is one row of the More menu.** The call has no settings gear and no settings sheet. The
+bar's More menu (`moreMenu`) holds one row with a switch of two sides, Direct and Relay, drawn like
+the bar's Page and Canvas, with no heading or sentence. Pressing the other side switches the call for
+everyone in it and leaves the menu open; the switch is disabled, not hidden, where switching is not
+supported. The menu is a `we-popover`, drawn in the top layer, so a small floating call window's
+`overflow: hidden` does not clip it. Video quality is automatic and has no control; the number of
+people in the call is read from the stage's tiles (`data-call-tile`).
 
 **Alone, the stage shows a hint.** When you are alone with camera and screen share off
 (`SOLO_HINT_WHEN`), the stage shows `soloHint` in place of the tile grid. It takes no height from a
