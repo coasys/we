@@ -61,7 +61,7 @@ writes them into the build. Their app, templates, sections and theme join the bu
 read-only, forkable, updated by every deploy, nobody asked. The first one bringing an app is the
 deployment's app unless `host.ui.app` names another. Its sections are available but not defaults.
 
-**Installed, from a file.** Settings → Apps & templates. `bundleStore.installFromFile` reads and
+**Installed, from a file.** Settings → Apps & templates. `weApp.bundles.installFromFile` reads and
 judges the file and raises the host's prompt (`core:bundlePrompt`, a protected slot): provenance,
 what it adds, what it can do, modules it turns on and modules this deployment lacks, its record types
 for this space, and how it shows spaces. Confirming writes the app, templates and theme into the
@@ -101,7 +101,7 @@ app's — and says so. That is decided per space, never at install: installing w
 person's library, so the install checks a record type's name against WE's own vocabulary alone.
 An installed app's sections are first **copied into the space**, because a section switched on is a
 section every member is shown, and they live only in one person's library. Which spaces is asked, as
-a checklist of the spaces the installer runs (`bundleStore.spaceChoices`), with the one on screen
+a checklist of the spaces the installer runs (`weApp.bundles.spaceChoices`), with the one on screen
 ticked to start with: the install prompt carries it, and Settings → Apps → "Set up a space…" opens
 it on its own for an app already installed. Nobody is offered a space they do not run, and a space
 already set up is shown as such rather than offered again.
@@ -187,8 +187,8 @@ the bundle's `base`, a template with `meta.role: 'base'`. The Coasys cartridge's
   identity page on a phone. The base only says how the step ended.
 - **A desktop is signed in to first.** The custody service's steps run against the executor's agent,
   which only a session makes or unlocks. Until it is unlocked (`BaseIdentitySource.signInFirst`) the
-  doors stay closed, `baseStore.signInFirst` says which of "Create account" and "Sign in" is due, and
-  `baseStore.signIn` goes there. A phone and a browser need neither.
+  doors stay closed, `weApp.start.signInFirst` says which of "Create account" and "Sign in" is due, and
+  `weApp.start.signIn` goes there. A phone and a browser need neither.
 - **Only a built-in bundle's base is drawn.** An installed bundle is installed into a session, which
   exists by then. The deployment's app (the first built-in bundle with an app, or `host.ui.app`) gives
   the base; `deploymentBase` in `app-shell/src/frameworks/solid/base/BaseApp.tsx` finds it.
@@ -251,7 +251,7 @@ template (a toast, the failure screen) reads `currentProductName()` from `shared
     app's own surface, corner and decoration around them. The form's words change through its inputs
     (`unlockLabel`, `passwordLabel`), each defaulting to WE's. Every step of signing in, and every
     fix to one, arrives in the app's screen as it does in WE's. Coasys's is this (`coasys/boot.ts`).
-  - **The app's own entirely** — its own steps, read from `sessionStore.signInStep` (one answer for
+  - **The app's own entirely** — its own steps, read from `weApp.session.signInStep` (one answer for
     which step is showing), around the host's `CredentialField`. It then keeps up with every new step
     itself, and a step it lacks draws nothing.
 - **Before anybody has signed in**, the library is out of reach, so the device keeps the brand, the
@@ -279,7 +279,7 @@ arriving — nothing is drawn. The rule is `spaceGateFor` in `@we/schema-shared`
 The gate WE draws places two of WE's own parts, one for each case: `host.spaceGate.join` (what the
 space is, the button that joins it, how a slow join is going and why one failed) and
 `host.spaceGate.initialize` (setting up another app's dataset as a WE space). Which case stands is
-`spaceStore.spaceGate` (`join`, `initialize`, `pending` or nothing). The gate is not a safety prompt,
+`weApp.spaces.spaceGate` (`join`, `initialize`, `pending` or nothing). The gate is not a safety prompt,
 so it can be redrawn at two levels:
 
 - **A deployment** replaces the slot with `seed.host.ui.spaceGate`, drawn as WE's chrome is.
@@ -312,7 +312,7 @@ the Workshop starter it grew out of differed mostly in their look.
 The first is chosen until somebody changes it. The app's come first because a space made inside
 Coasys is meant to be a Coasys space; but a space is the community's, and the app somebody happens to
 be in should not decide its defaults silently, so the dialog's last field shows the starter that will
-apply, with Change to choose another (`spaceStore.starterChoices`, the id passed to `createSpace`).
+apply, with Change to choose another (`weApp.spaces.starterChoices`, the id passed to `createSpace`).
 What each one includes is counted from its records, so the line cannot drift from what it writes.
 
 **Only a built-in bundle's starters are offered.** One installed from a file is somebody else's, and its
@@ -342,7 +342,7 @@ as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice bet
   judged against it, and the install prompt lists what they reach inside it. What an app's chrome
   needs of the host's — its views, the space's settings, the dialogs for a new space, the module
   launchers — is the `shell` contract; whether a panel covers the window, which an app's rail hides
-  for, is `layoutStore.panelMaximised`, in `view-state`.
+  for, is `weApp.layout.panelMaximised`, in `view-state`.
 - **Which spaces the person is in** — `shell.spaces`, keeping them in order (`shell.reorderSpaces`)
   and the dataset list behind them — is the `spaces` group. An app reaches it when the person agrees
   at install, as any group; a space template never does, so it sees only the space it is in. The

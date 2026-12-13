@@ -165,15 +165,16 @@ own), may name whatever that host offers, and is checked as before.
 - a host part the template places that neither `parts` nor `optionalParts` lists, and an id in
   either that is not a host part.
 
-**Writing `contracts` declares the template portable**: it runs on any host that provides those
-contracts and modules. A validator MUST report each [host-only](../host-contracts/README.md#we-host-only)
-member such a template uses as an error, since it would not run elsewhere; a deployment MAY hold its
-own templates to a recorded baseline while they convert, a count per member that a template may not
-rise above and is lowered as uses are converted away, and MAY require every space and view template it
-ships to write `contracts`. `contracts: {}` is a template that
-needs no contract at all, only records and operations. `modules` written alone keeps the older
-meaning — a template for its own host saying which modules it leans on — and does not declare the
-template portable; nor does `functions` written alone.
+**What `contracts` lists is where a template runs.** It runs on any host that provides those
+contracts and modules. A template that lists only [neutral contracts](../host-contracts/README.md) runs
+on any host providing them; one that lists a [host's own contract](../host-contracts/README.md#a-hosts-own-contracts)
+(WE's `we://app/<area>`) needs that host, and a catalog SHOULD label it so ("needs WE"). Which it is
+follows from the list: nothing else declares it, and nothing a template writes can name a host member
+outside a contract. A deployment MAY require every space and view template it ships to write
+`contracts`. `contracts: {}` is a template that needs no contract at all, only records and operations.
+`modules` written alone keeps the older meaning — a template for its own host saying which modules it
+leans on — and does not hold the template to listing its contracts; nor does `functions` written
+alone.
 
 A host that lacks a module a template's `modules` lists:
 
@@ -213,14 +214,14 @@ Implemented by: [`types.ts`](../../../packages/schema-system/shared/src/types.ts
 [`requiresShape.ts`](../../../packages/schema-system/shared/src/requiresShape.ts) (`normalizeRequires`,
 `satisfies`, `requiresProblems`), [`hostProvides.ts`](../../../packages/app-shell/src/shared/hostProvides.ts),
 [`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts) (`checkRequires`,
-required modules, `withHostOnlyBaseline`), [`requires.ts`](../../../packages/schema-system/shared/src/contracts/requires.ts)
+required modules), [`requires.ts`](../../../packages/schema-system/shared/src/contracts/requires.ts)
 (`catalogsNamedBy`), [`catalogs/functions.ts`](../../../packages/schema-system/shared/src/catalogs/functions.ts)
 (`FUNCTION_CATALOGS`), [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts)
 (refusal at install), [`we-validate-schemas.ts`](../../../packages/schema-system/shared/src/cli/we-validate-schemas.ts)
-and [`portability-baseline.json`](../../../packages/schema-system/shared/portability-baseline.json)
-(WE's own templates, which must declare, and their baseline), [`templateElements.ts`](../../../packages/schema-system/shared/src/templateElements.ts)
+(WE's own templates, which must declare), [`templateElements.ts`](../../../packages/schema-system/shared/src/templateElements.ts)
 (`isUndefinedWeElement`).
-Pinned by: validate vectors `validate.requires.*`, `validate.portable.*` and `validate.builtin.*`;
+Pinned by: validate vectors `validate.requires.*`, `validate.portable.*`, `validate.weapp.*` and
+`validate.builtin.*`;
 [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts);
 [`requiresShape.test.ts`](../../../packages/schema-system/shared/src/requiresShape.test.ts);
 [`templateAcceptance.test.ts`](../../../packages/app-shell/tests/templateAcceptance.test.ts).
@@ -237,15 +238,16 @@ under a store. Each member keeps the [capability group](safety.md#capability-gra
 
 Beside them are the host values every host provides by name (`me`, the person viewing;
 `currentDataset`, the dataset on screen; the person's profile as `$agent` binds it) and the actions on
-records (`record.*`), specified with the format itself. A member a host offers outside every contract
-is [host-only](../host-contracts/README.md#we-host-only): a template naming one depends on that host, and a
-validator says so.
+records (`record.*`), specified with the format itself. What only one host has is in that host's
+[own contracts](../host-contracts/README.md#a-hosts-own-contracts), written under its root
+(`weApp.session.bootState`) and listed by id like any contract; a template naming one needs that
+host.
 
 ---
 
 Implemented by: [`contracts.ts`](../../../packages/schema-system/shared/src/contracts/contracts.ts),
-[`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts)
-(`withHostOnlyReport`).
+[`weApp.ts`](../../../packages/schema-system/shared/src/contracts/weApp.ts) (WE's own),
+[`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts).
 Pinned by: the contract vectors (`navigation.*`, `view-state.*` and the rest, in
 [`contracts.json`](../../../packages/schema-system/conformance/vectors/contracts.json)),
 [`contractsCoverage.test.ts`](../../../packages/schema-system/conformance/tests/contractsCoverage.test.ts).

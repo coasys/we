@@ -1444,7 +1444,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "contracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/models, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
         }
       ]
     },
@@ -1509,14 +1509,39 @@
     {
       "id": "validate.portable.host-only-error-store-member",
       "note": "a template that writes contracts declares itself portable, so a member only its first host has is an error",
+      "retired": "there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)"
+    },
+    {
+      "id": "validate.portable.ratchet-allows-store-member",
+      "note": "a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds",
+      "retired": "there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)"
+    },
+    {
+      "id": "validate.portable.ratchet-above-fails-store-member",
+      "note": "a use past the baseline is an error",
+      "retired": "there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)"
+    },
+    {
+      "id": "validate.portable.ratchet-below-fails-store-member",
+      "note": "a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back",
+      "retired": "there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)"
+    },
+    {
+      "id": "validate.portable.ratchet-new-member-fails-store-member",
+      "note": "a member the baseline does not hold is an error, however few its uses",
+      "retired": "there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)"
+    },
+    {
+      "id": "validate.weapp.unlisted",
+      "note": "a member of WE's own app contract is a contract member like any other: named and not listed is an error",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "meta": {
           "name": "Case",
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "contracts": []
+            "contracts": {}
           }
         },
         "type": "Column",
@@ -1525,7 +1550,7 @@
             "type": "we-text",
             "children": [
               {
-                "$": "spaceStore.spaceGate.length"
+                "$": "weApp.spaces.spaceGate.length"
               }
             ]
           }
@@ -1534,22 +1559,24 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires"],
-          "message": "Uses spaceStore.spaceGate once, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts)."
+          "at": ["meta", "requires", "contracts"],
+          "message": "Names weApp.spaces.spaceGate, a member of the \"we://app/spaces\" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add \"we://app/spaces\" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: 'weApp.spaces' }."
         }
       ]
     },
     {
-      "id": "validate.portable.ratchet-allows-store-member",
-      "note": "a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds",
+      "id": "validate.weapp.listed",
+      "note": "a WE app contract listed by its id and a range is valid, and says the template needs WE",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "meta": {
           "name": "Case",
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "contracts": []
+            "contracts": {
+              "we://app/spaces": "^0.1"
+            }
           }
         },
         "type": "Column",
@@ -1558,29 +1585,28 @@
             "type": "we-text",
             "children": [
               {
-                "$": "spaceStore.spaceGate.length"
+                "$": "weApp.spaces.spaceGate.length"
               }
             ]
           }
         ]
-      },
-      "baseline": {
-        "spaceStore.spaceGate": 1
       },
       "valid": true,
       "errors": []
     },
     {
-      "id": "validate.portable.ratchet-above-fails-store-member",
-      "note": "a use past the baseline is an error",
+      "id": "validate.weapp.out-of-range",
+      "note": "a WE app contract listed at a range its host does not provide is an error",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "meta": {
           "name": "Case",
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "contracts": []
+            "contracts": {
+              "we://app/spaces": "^0.2"
+            }
           }
         },
         "type": "Column",
@@ -1589,42 +1615,31 @@
             "type": "we-text",
             "children": [
               {
-                "$": "spaceStore.spaceGate.length"
-              }
-            ]
-          },
-          {
-            "type": "we-text",
-            "children": [
-              {
-                "$": "spaceStore.spaceGate"
+                "$": "weApp.spaces.spaceGate.length"
               }
             ]
           }
         ]
       },
-      "baseline": {
-        "spaceStore.spaceGate": 1
-      },
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires"],
-          "message": "Uses spaceStore.spaceGate 2 times, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts). Its recorded baseline allows once."
+          "at": ["meta", "requires", "contracts", "we://app/spaces"],
+          "message": "Asks for \"we://app/spaces\" at ^0.2; this host provides 0.1.0, so it would refuse the template."
         }
       ]
     },
     {
-      "id": "validate.portable.ratchet-below-fails-store-member",
-      "note": "a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back",
+      "id": "validate.weapp.unknown-area",
+      "note": "a weApp area WE does not have is an error",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "meta": {
           "name": "Case",
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "contracts": []
+            "contracts": {}
           }
         },
         "type": "Column",
@@ -1633,34 +1648,68 @@
             "type": "we-text",
             "children": [
               {
-                "$": "spaceStore.spaceGate.length"
+                "$": "weApp.nowhere.thing"
               }
             ]
           }
         ]
       },
-      "baseline": {
-        "spaceStore.spaceGate": 2
-      },
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires"],
-          "message": "Uses spaceStore.spaceGate once, below the 2 its recorded baseline holds: lowered; run `pnpm validate:schemas --lower-baseline` and commit it."
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: Unknown member \"nowhere\" on weApp (column 0)"
         }
       ]
     },
     {
-      "id": "validate.portable.ratchet-new-member-fails-store-member",
-      "note": "a member the baseline does not hold is an error, however few its uses",
+      "id": "validate.weapp.unknown-member",
+      "note": "a member WE's app contract does not hold is an error",
       "document": {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "meta": {
           "name": "Case",
           "description": "A validator case",
           "icon": "check",
           "requires": {
-            "contracts": []
+            "contracts": {
+              "we://app/spaces": "^0.1"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "weApp.spaces.notAMember"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: Unknown member \"notAMember\" on weApp.spaces (column 0)"
+        }
+      ]
+    },
+    {
+      "id": "validate.weapp.store-name",
+      "note": "a member written under the store that holds it in WE is an error, naming the app contract's name",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "we://app/spaces": "^0.1"
+            }
           }
         },
         "type": "Column",
@@ -1672,27 +1721,48 @@
                 "$": "spaceStore.spaceGate.length"
               }
             ]
-          },
-          {
-            "type": "we-text",
-            "children": [
-              {
-                "$": "sessionStore.bootState"
-              }
-            ]
           }
         ]
-      },
-      "baseline": {
-        "spaceStore.spaceGate": 1
       },
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires"],
-          "message": "Uses sessionStore.bootState once, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts). Its recorded baseline does not hold it."
+          "at": ["children", 0, "children", 0, "$"],
+          "message": "Expression: spaceStore.spaceGate is not reachable under its store: it is a contract member, written weApp.spaces.spaceGate (column 0)"
         }
       ]
+    },
+    {
+      "id": "validate.weapp.invoke",
+      "note": "an action of WE's app contract is called by its three-part name",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "we://app/chrome": "^0.1"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "onClick": {
+                "$invoke": "weApp.chrome.setCreateSpaceOpen",
+                "args": [true]
+              }
+            },
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
     },
     {
       "id": "validate.portable.module-member-undeclared",
@@ -1893,7 +1963,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "optionalContracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/models, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
         }
       ]
     },

@@ -54,7 +54,7 @@ describe('deleting a set of records', () => {
 
 describe('removing an app', () => {
   it('says what goes and, as plainly, what stays', () => {
-    const { title, body } = describeDestructive('bundleStore.removeBundle', ['field-guide']);
+    const { title, body } = describeDestructive('weApp.bundles.removeBundle', ['field-guide']);
     expect(title).toBe('Remove this app?');
     expect(body).toMatch(/go from your library/);
     expect(body).toMatch(/kinds of record it added.*stay/);

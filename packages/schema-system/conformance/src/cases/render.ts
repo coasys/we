@@ -119,7 +119,7 @@ const SPACE_TEMPLATE: SchemaNode = {
 /** The host's gate, saying which of its two cases stands at the address. */
 const GATE: SchemaNode = {
   type: 'Column',
-  children: [text({ $: "spaceStore.spaceGate == 'join' ? 'Join this space' : 'Set up this space'" })],
+  children: [text({ $: "weApp.spaces.spaceGate == 'join' ? 'Join this space' : 'Set up this space'" })],
 };
 
 export const RENDER_CASES: RenderCase[] = [

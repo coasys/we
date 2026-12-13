@@ -18,11 +18,11 @@ import { confirmModal } from '@we/template-kit';
 export const identityProblem: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "identityStore.error != '' || deviceStore.error != ''" },
+    condition: { $: "weApp.keys.error != '' || weApp.devices.error != ''" },
     then: {
       type: 'we-alert',
       props: { tone: 'danger' },
-      children: [{ $: "identityStore.error != '' ? identityStore.error : deviceStore.error" }],
+      children: [{ $: "weApp.keys.error != '' ? weApp.keys.error : weApp.devices.error" }],
     },
   },
 };
@@ -36,7 +36,7 @@ export const identityProblem: SchemaNode = {
 export const encMismatchWarning: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'deviceStore.encMismatch' },
+    condition: { $: 'weApp.devices.encMismatch' },
     then: {
       type: 'we-alert',
       props: { tone: 'warning' },
@@ -155,21 +155,21 @@ const keyLogRow: SchemaNode = listRow(
 export const keyLogList: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(identityStore.keyLog)' },
+    condition: { $: 'count(weApp.keys.keyLog)' },
     then: {
       type: 'Column',
       props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
       children: [
         {
           type: '$each',
-          props: { items: { $: 'identityStore.keyLog' }, as: 'event' },
+          props: { items: { $: 'weApp.keys.keyLog' }, as: 'event' },
           children: [keyLogRow],
         },
       ],
     },
     else: {
       type: 'we-text',
-      props: { color: 'text-muted', loading: { $: '!identityStore.keyLogLoaded' } },
+      props: { color: 'text-muted', loading: { $: '!weApp.keys.keyLogLoaded' } },
       children: ['No key log yet. Create your identity on a computer that can keep your master key.'],
     },
   },
@@ -184,7 +184,7 @@ export const keyLogPage: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'identityStore.forked' },
+        condition: { $: 'weApp.keys.forked' },
         then: {
           type: 'we-alert',
           props: { tone: 'danger' },
@@ -198,7 +198,7 @@ export const keyLogPage: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'identityStore.status.head' },
+        condition: { $: 'weApp.keys.status.head' },
         then: {
           type: 'Row',
           props: { gap: '200', ay: 'center', wrap: true },
@@ -207,7 +207,7 @@ export const keyLogPage: SchemaNode = {
             {
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-muted' },
-              children: [{ $: '`Confirmed by the identity store up to #${identityStore.status.head.seq}.`' }],
+              children: [{ $: '`Confirmed by the identity store up to #${weApp.keys.status.head.seq}.`' }],
             },
           ],
         },
@@ -226,7 +226,7 @@ export const keyLogSummary: SchemaNode[] = [
       {
         type: 'we-text',
         props: { color: 'text-muted' },
-        children: [{ $: "count(identityStore.keyLog) == 1 ? '1 entry' : `${count(identityStore.keyLog)} entries`" }],
+        children: [{ $: "count(weApp.keys.keyLog) == 1 ? '1 entry' : `${count(weApp.keys.keyLog)} entries`" }],
       },
       {
         type: 'we-button',
@@ -249,7 +249,7 @@ export const keyLogSummary: SchemaNode[] = [
 export const makeIdentityCard: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'identityStore.canChange && identityStore.statusLoaded && !identityStore.did' },
+    condition: { $: 'weApp.keys.canChange && weApp.keys.statusLoaded && !weApp.keys.did' },
     then: {
       type: 'Card',
       props: { bg: 'surface', gap: '300' },
@@ -262,7 +262,7 @@ export const makeIdentityCard: SchemaNode = {
             {
               type: 'we-text',
               props: { fontWeight: 'semibold' },
-              children: [{ $: "identityStore.pending ? 'Finish creating your identity' : 'Create your identity'" }],
+              children: [{ $: "weApp.keys.pending ? 'Finish creating your identity' : 'Create your identity'" }],
             },
           ],
         },
@@ -271,7 +271,7 @@ export const makeIdentityCard: SchemaNode = {
           props: { variant: 'body', color: 'text-muted' },
           children: [
             {
-              $: "identityStore.pending ? 'Your identity is made on this computer but not published yet.' : 'No email or password needed. This computer becomes your first device and keeps your master key.'",
+              $: "weApp.keys.pending ? 'Your identity is made on this computer but not published yet.' : 'No email or password needed. This computer becomes your first device and keeps your master key.'",
             },
           ],
         },
@@ -283,11 +283,11 @@ export const makeIdentityCard: SchemaNode = {
               props: {
                 variant: 'solid',
                 size: 'sm',
-                loading: { $: 'identityStore.busy' },
-                disabled: { $: 'identityStore.busy' },
-                onClick: { $invoke: 'identityStore.makeIdentity' },
+                loading: { $: 'weApp.keys.busy' },
+                disabled: { $: 'weApp.keys.busy' },
+                onClick: { $invoke: 'weApp.keys.makeIdentity' },
               },
-              children: [{ $: "identityStore.pending ? 'Finish' : 'Create identity'" }],
+              children: [{ $: "weApp.keys.pending ? 'Finish' : 'Create identity'" }],
             },
           ],
         },
@@ -392,15 +392,15 @@ const deviceRow: SchemaNode = listRow(
         // Any linked device may name itself; naming another needs the master key here. A name goes in
         // the private record, which a computer that lost its enc key cannot open.
         condition: {
-          $: '!device.revoked && !deviceStore.encMismatch && (deviceStore.canManage || (device.thisDevice && identityStore.canChange))',
+          $: '!device.revoked && !weApp.devices.encMismatch && (weApp.devices.canManage || (device.thisDevice && weApp.keys.canChange))',
         },
         then: {
           type: 'we-button',
           props: {
             variant: 'ghost',
             size: 'sm',
-            disabled: { $: 'identityStore.busy || deviceStore.unlinking' },
-            onClick: { $invoke: 'deviceStore.rename', args: [{ $: 'device.keyId' }] },
+            disabled: { $: 'weApp.keys.busy || weApp.devices.unlinking' },
+            onClick: { $invoke: 'weApp.devices.rename', args: [{ $: 'device.keyId' }] },
           },
           children: ['Rename'],
         },
@@ -413,15 +413,15 @@ const deviceRow: SchemaNode = listRow(
         // confirm: any linked computer that can sign changes may offer it. Another device's unlink
         // needs the master key here, and the confirm is the custody window's.
         condition: {
-          $: 'device.canUnlink && (deviceStore.canManage || (device.thisDevice && identityStore.canChange))',
+          $: 'device.canUnlink && (weApp.devices.canManage || (device.thisDevice && weApp.keys.canChange))',
         },
         then: {
           type: 'we-button',
           props: {
             variant: 'ghost',
             size: 'sm',
-            disabled: { $: 'identityStore.busy || deviceStore.unlinking' },
-            onClick: { $invoke: 'deviceStore.unlink', args: [{ $: 'device.keyId' }] },
+            disabled: { $: 'weApp.keys.busy || weApp.devices.unlinking' },
+            onClick: { $invoke: 'weApp.devices.unlink', args: [{ $: 'device.keyId' }] },
           },
           children: [{ $: "device.thisDevice ? 'Remove this computer' : 'Remove device'" }],
         },
@@ -430,15 +430,15 @@ const deviceRow: SchemaNode = listRow(
     {
       type: '$if',
       props: {
-        condition: { $: 'device.canRevoke && deviceStore.canManage' },
+        condition: { $: 'device.canRevoke && weApp.devices.canManage' },
         then: {
           type: 'we-button',
           props: {
             variant: 'ghost',
             size: 'sm',
             tone: 'danger',
-            disabled: { $: 'identityStore.busy || deviceStore.unlinking' },
-            onClick: { $invoke: 'deviceStore.revoke', args: [{ $: 'device.keyId' }] },
+            disabled: { $: 'weApp.keys.busy || weApp.devices.unlinking' },
+            onClick: { $invoke: 'weApp.devices.revoke', args: [{ $: 'device.keyId' }] },
           },
           children: ['Lost or stolen…'],
         },
@@ -448,14 +448,14 @@ const deviceRow: SchemaNode = listRow(
       // A revoked device whose copy of the master key still counts: rotating it is the way out.
       type: '$if',
       props: {
-        condition: { $: 'device.rotateMaster && deviceStore.canRotateMaster' },
+        condition: { $: 'device.rotateMaster && weApp.devices.canRotateMaster' },
         then: {
           type: 'we-button',
           props: {
             variant: 'ghost',
             size: 'sm',
-            disabled: { $: 'identityStore.busy || deviceStore.unlinking' },
-            onClick: { $invoke: 'deviceStore.rotateMaster' },
+            disabled: { $: 'weApp.keys.busy || weApp.devices.unlinking' },
+            onClick: { $invoke: 'weApp.devices.rotateMaster' },
           },
           children: ['Rotate master key'],
         },
@@ -468,17 +468,17 @@ const deviceRow: SchemaNode = listRow(
 export const deviceList: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(deviceStore.devices)' },
+    condition: { $: 'count(weApp.devices.devices)' },
     then: {
       type: 'Column',
       props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
       children: [
-        { type: '$each', props: { items: { $: 'deviceStore.devices' }, as: 'device' }, children: [deviceRow] },
+        { type: '$each', props: { items: { $: 'weApp.devices.devices' }, as: 'device' }, children: [deviceRow] },
       ],
     },
     else: {
       type: 'we-text',
-      props: { color: 'text-muted', loading: { $: '!deviceStore.devicesLoaded && !!identityStore.did' } },
+      props: { color: 'text-muted', loading: { $: '!weApp.devices.devicesLoaded && !!weApp.keys.did' } },
       children: ['No devices yet. Create your identity first.'],
     },
   },
@@ -491,15 +491,15 @@ export const deviceList: SchemaNode = {
  * (`deviceStore.unlinkLeavesNoMaster`).
  */
 export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
-  open: { $: 'deviceStore.confirmingUnlink' },
-  close: { $invoke: 'deviceStore.cancelUnlink' },
+  open: { $: 'weApp.devices.confirmingUnlink' },
+  close: { $invoke: 'weApp.devices.cancelUnlink' },
   title: 'Remove this computer?',
   body: 'This computer leaves your identity and is signed out. Any master key kept here is deleted. What it did before stays yours.',
   children: [
     {
       type: '$if',
       props: {
-        condition: { $: 'deviceStore.unlinkLeavesNoMaster' },
+        condition: { $: 'weApp.devices.unlinkLeavesNoMaster' },
         then: {
           type: 'we-alert',
           props: { tone: 'warning' },
@@ -512,8 +512,8 @@ export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
   ],
   confirmLabel: 'Remove this computer',
   cancelLabel: 'Cancel',
-  confirm: { $invoke: 'deviceStore.unlinkThisComputer' },
-  busy: { $: 'deviceStore.unlinking' },
+  confirm: { $invoke: 'weApp.devices.unlinkThisComputer' },
+  busy: { $: 'weApp.devices.unlinking' },
 });
 
 /** A button that opens a step in the identity window, idle while one runs. */
@@ -522,8 +522,8 @@ const stepButton = (label: string, invoke: string, variant = 'solid', args: unkn
   props: {
     variant,
     size: 'sm',
-    loading: { $: 'identityStore.busy' },
-    disabled: { $: 'identityStore.busy || deviceStore.unlinking' },
+    loading: { $: 'weApp.keys.busy' },
+    disabled: { $: 'weApp.keys.busy || weApp.devices.unlinking' },
     onClick: { $invoke: invoke, ...(args.length ? { args } : {}) },
   },
   children: [label],
@@ -536,14 +536,14 @@ const stepButton = (label: string, invoke: string, variant = 'solid', args: unkn
 export const addDeviceButton: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'deviceStore.canManage' },
+    condition: { $: 'weApp.devices.canManage' },
     then: {
       type: 'Row',
       props: { gap: '200', wrap: true },
       children: [
-        stepButton('Enter code', 'deviceStore.scanDevice'),
-        stepButton('Link a host', 'deviceStore.addDevice', 'soft'),
-        stepButton('Add a bot', 'deviceStore.addBot', 'soft'),
+        stepButton('Enter code', 'weApp.devices.scanDevice'),
+        stepButton('Link a host', 'weApp.devices.addDevice', 'soft'),
+        stepButton('Add a bot', 'weApp.devices.addBot', 'soft'),
       ],
     },
   },
@@ -553,8 +553,8 @@ export const addDeviceButton: SchemaNode = {
 export const rotateMasterButton: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'deviceStore.canRotateMaster' },
-    then: stepButton('Rotate master key', 'deviceStore.rotateMaster', 'soft'),
+    condition: { $: 'weApp.devices.canRotateMaster' },
+    then: stepButton('Rotate master key', 'weApp.devices.rotateMaster', 'soft'),
   },
 };
 
@@ -562,8 +562,8 @@ export const rotateMasterButton: SchemaNode = {
 export const restoreButton: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'deviceStore.canRestore' },
-    then: stepButton('Restore with recovery phrase', 'deviceStore.restore', 'soft'),
+    condition: { $: 'weApp.devices.canRestore' },
+    then: stepButton('Restore with recovery phrase', 'weApp.devices.restore', 'soft'),
   },
 };
 
@@ -571,7 +571,7 @@ export const restoreButton: SchemaNode = {
 type Words = string | { $: string };
 
 /** "this computer" on the desktop, "this phone" on a phone, inside a sentence's expression. */
-const THIS = "' + deviceStore.deviceNoun + '";
+const THIS = "' + weApp.devices.deviceNoun + '";
 
 /** A sentence naming this device: `this${THIS}` is "this computer" or "this phone". */
 const naming = (sentence: string): Words => ({ $: `'${sentence}'` });
@@ -607,33 +607,33 @@ const when = (condition: string, then: SchemaNode): SchemaNode => ({
  */
 export const masterKeyCards: SchemaNode[] = [
   when(
-    'deviceStore.canShowCode || deviceStore.canRestore',
+    'weApp.devices.canShowCode || weApp.devices.canRestore',
     stepCard(
       'qr-code',
       'Link to another device',
       naming(
         `Show this ${THIS}’s code, then enter it on a device you already use. Lost all your devices? Use your recovery phrase.`,
       ),
-      [when('deviceStore.canShowCode', stepButton('Show code', 'deviceStore.showCode')), restoreButton],
+      [when('weApp.devices.canShowCode', stepButton('Show code', 'weApp.devices.showCode')), restoreButton],
     ),
   ),
   when(
-    'deviceStore.masterWaiting',
+    'weApp.devices.masterWaiting',
     stepCard(
       'key',
       naming(`Master key sent to this ${THIS}`),
       naming(`Accept it so this ${THIS} can add and remove devices.`),
-      [stepButton('Accept master key', 'deviceStore.takeMaster')],
+      [stepButton('Accept master key', 'weApp.devices.takeMaster')],
     ),
   ),
   when(
-    'deviceStore.masterUnsent',
+    'weApp.devices.masterUnsent',
     stepCard('key', 'Master key not sent', 'It hasn’t reached your other device yet.', [
-      stepButton('Send master key', 'deviceStore.sendMaster'),
+      stepButton('Send master key', 'weApp.devices.sendMaster'),
     ]),
   ),
   when(
-    'deviceStore.masterLeft',
+    'weApp.devices.masterLeft',
     stepCard('key', 'Master key still on this computer', 'This computer is unlinked, so delete the key it still has.', [
       // Not a step in the identity window: it deletes at once, and asks no unlock.
       {
@@ -641,25 +641,25 @@ export const masterKeyCards: SchemaNode[] = [
         props: {
           variant: 'solid',
           size: 'sm',
-          loading: { $: 'deviceStore.deletingMaster' },
-          disabled: { $: 'deviceStore.deletingMaster || deviceStore.unlinking' },
-          onClick: { $invoke: 'deviceStore.deleteMasterKey' },
+          loading: { $: 'weApp.devices.deletingMaster' },
+          disabled: { $: 'weApp.devices.deletingMaster || weApp.devices.unlinking' },
+          onClick: { $invoke: 'weApp.devices.deleteMasterKey' },
         },
         children: ['Delete master key'],
       },
     ]),
   ),
   when(
-    'deviceStore.canAskMaster',
+    'weApp.devices.canAskMaster',
     stepCard(
       'key',
       naming(`No master key on this ${THIS}`),
       'Ask for it, then send it from a device that has it, in Settings > Devices.',
-      [stepButton('Ask for master key', 'deviceStore.askMaster', 'soft')],
+      [stepButton('Ask for master key', 'weApp.devices.askMaster', 'soft')],
     ),
   ),
   when(
-    'deviceStore.canRotateMaster',
+    'weApp.devices.canRotateMaster',
     stepCard(
       'key',
       'Lost a device with the master key?',
@@ -687,11 +687,11 @@ const requestRow: SchemaNode = listRow(
   },
   { type: 'we-text', children: [{ $: 'request.title' }] },
   { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [{ $: 'request.detail' }] },
-  [stepButton('Review', 'deviceStore.answerRequest', 'solid', [{ $: 'request.id' }])],
+  [stepButton('Review', 'weApp.devices.answerRequest', 'solid', [{ $: 'request.id' }])],
 );
 
 /** What your other devices asked, while this computer keeps the master key. */
-export const requestList: SchemaNode = when('count(deviceStore.requests)', {
+export const requestList: SchemaNode = when('count(weApp.devices.requests)', {
   type: 'Column',
   props: { gap: '200' },
   children: [
@@ -700,7 +700,7 @@ export const requestList: SchemaNode = when('count(deviceStore.requests)', {
       type: 'Column',
       props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
       children: [
-        { type: '$each', props: { items: { $: 'deviceStore.requests' }, as: 'request' }, children: [requestRow] },
+        { type: '$each', props: { items: { $: 'weApp.devices.requests' }, as: 'request' }, children: [requestRow] },
       ],
     },
   ],
@@ -753,8 +753,8 @@ const servingRow: SchemaNode = listRow(
                   props: {
                     variant: 'ghost',
                     size: 'sm',
-                    disabled: { $: 'deviceStore.serverBusy' },
-                    onClick: { $invoke: 'deviceStore.removeServer', args: [{ $: 'server.id' }] },
+                    disabled: { $: 'weApp.devices.serverBusy' },
+                    onClick: { $invoke: 'weApp.devices.removeServer', args: [{ $: 'server.id' }] },
                   },
                   children: ['Remove'],
                 },
@@ -765,8 +765,8 @@ const servingRow: SchemaNode = listRow(
               props: {
                 variant: 'soft',
                 size: 'sm',
-                disabled: { $: 'deviceStore.serverBusy' },
-                onClick: { $invoke: 'deviceStore.serveFrom', args: [{ $: 'server.id' }] },
+                disabled: { $: 'weApp.devices.serverBusy' },
+                onClick: { $invoke: 'weApp.devices.serveFrom', args: [{ $: 'server.id' }] },
               },
               children: ['Switch'],
             },
@@ -781,7 +781,7 @@ const servingRow: SchemaNode = listRow(
 export const servingList: SchemaNode = {
   type: 'Column',
   props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
-  children: [{ type: '$each', props: { items: { $: 'deviceStore.servers' }, as: 'server' }, children: [servingRow] }],
+  children: [{ type: '$each', props: { items: { $: 'weApp.devices.servers' }, as: 'server' }, children: [servingRow] }],
 };
 
 /** An address, then a login there with this computer's key; the server is listed once it lets it in. */
@@ -800,17 +800,17 @@ export const addServerForm: SchemaNode = {
             minWidth: '0',
             label: 'Host address',
             placeholder: 'https://host.example:12000',
-            value: { $: 'deviceStore.serverAddress' },
-            onInput: { $invoke: 'deviceStore.setServerAddress', args: [{ $: 'event.detail' }] },
+            value: { $: 'weApp.devices.serverAddress' },
+            onInput: { $invoke: 'weApp.devices.setServerAddress', args: [{ $: 'event.detail' }] },
           },
         },
         {
           type: 'we-button',
           props: {
             variant: 'solid',
-            loading: { $: 'deviceStore.serverBusy' },
-            disabled: { $: "deviceStore.serverBusy || deviceStore.serverAddress == ''" },
-            onClick: { $invoke: 'deviceStore.addServer' },
+            loading: { $: 'weApp.devices.serverBusy' },
+            disabled: { $: "weApp.devices.serverBusy || weApp.devices.serverAddress == ''" },
+            onClick: { $invoke: 'weApp.devices.addServer' },
           },
           children: ['Add host'],
         },
@@ -824,8 +824,8 @@ export const addServerForm: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: "deviceStore.serverError != ''" },
-        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'deviceStore.serverError' }] },
+        condition: { $: "weApp.devices.serverError != ''" },
+        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.devices.serverError' }] },
       },
     },
   ],
@@ -835,8 +835,8 @@ export const addServerForm: SchemaNode = {
 export const servingProblem: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "deviceStore.servingProblem != ''" },
-    then: { type: 'we-alert', props: { tone: 'warning' }, children: [{ $: 'deviceStore.servingProblem' }] },
+    condition: { $: "weApp.devices.servingProblem != ''" },
+    then: { type: 'we-alert', props: { tone: 'warning' }, children: [{ $: 'weApp.devices.servingProblem' }] },
   },
 };
 
@@ -844,7 +844,7 @@ export const servingProblem: SchemaNode = {
 export const sessionEndedNotice: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'deviceStore.sessionEnded' },
+    condition: { $: 'weApp.devices.sessionEnded' },
     then: {
       type: 'we-alert',
       props: { tone: 'danger' },
@@ -853,7 +853,7 @@ export const sessionEndedNotice: SchemaNode = {
           type: 'Column',
           props: { gap: '200' },
           children: [
-            { type: 'we-text', children: [{ $: 'deviceStore.sessionEnded.message' }] },
+            { type: 'we-text', children: [{ $: 'weApp.devices.sessionEnded.message' }] },
             {
               type: 'Row',
               children: [
@@ -862,8 +862,8 @@ export const sessionEndedNotice: SchemaNode = {
                   props: {
                     variant: 'solid',
                     size: 'sm',
-                    loading: { $: 'deviceStore.serverBusy' },
-                    onClick: { $invoke: 'deviceStore.serveFrom', args: ['this-computer'] },
+                    loading: { $: 'weApp.devices.serverBusy' },
+                    onClick: { $invoke: 'weApp.devices.serveFrom', args: ['this-computer'] },
                   },
                   children: ['Switch to this computer'],
                 },

@@ -840,8 +840,8 @@ describe('the workshop template’s call selection', () => {
 
     // Undo takes the canvas as an argument, which is the whole of the scoping: there is no separate
     // "point the stack here" call for this template to have forgotten.
-    expect(json).toContain('"$invoke":"recordStore.undoCanvas"');
-    expect(json).toContain('"$invoke":"recordStore.redoCanvas"');
+    expect(json).toContain('"$invoke":"weApp.content.undoCanvas"');
+    expect(json).toContain('"$invoke":"weApp.content.redoCanvas"');
   });
 
   it('puts undo where it can be reached without the canvas having focus', () => {
@@ -1568,7 +1568,7 @@ describe('the workshop’s canvas', () => {
     expect(canvas).toContain(
       `{"$setLocal":"recordForm","merge":{"entity":{"$":"kind.value"},"canvas":{"$":"${SPACE_CANVAS_EXPR}"},"at":{"$":"local.newAt"}}}`,
     );
-    expect(canvas).toContain('"$invoke":"recordStore.createCardOnCanvas"');
+    expect(canvas).toContain('"$invoke":"weApp.content.createCardOnCanvas"');
     expect(canvas).toContain('"at":{"$":"local.newAt"}');
   });
 
@@ -1582,7 +1582,7 @@ describe('the workshop’s canvas', () => {
   it('takes a drop from the Pocket, through the store’s own refusals', () => {
     // The graph hands the template a world point; the store refuses another space's record.
     expect(canvas).toContain(
-      `"onDrop":{"$invoke":"recordStore.dropOnCanvas","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event"}]}`,
+      `"onDrop":{"$invoke":"weApp.content.dropOnCanvas","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event"}]}`,
     );
   });
 
@@ -2270,7 +2270,7 @@ describe('the workshop’s tree', () => {
       guesses. `arrangeOnTree` carries the spine, and has to: what makes a parent a parent is this
       community's vocabulary and this reader's choice, neither of which a store can know.
     */
-    expect(canvas).toContain('"onNodeArrange":{"$invoke":"recordStore.arrangeOnTree"');
+    expect(canvas).toContain('"onNodeArrange":{"$invoke":"weApp.content.arrangeOnTree"');
     expect(canvas).toContain('{"$":"graphTreeSpine({ value: local.spine })"}');
     expect(canvas).toContain('"$invoke":"ops.core.placeCards"');
   });

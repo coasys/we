@@ -7,7 +7,7 @@
  */
 
 /** The examples whole: empty for a moment, until the library has read them. */
-export const DETAILS = 'bundleStore.exampleDetails';
+export const DETAILS = 'weApp.bundles.exampleDetails';
 
 /** An example's themes, its default first, whichever of `theme` and `themes` its bundle used. */
 export const themesOf = (e: string) => `concat(${e}.bundle.themes, ${e}.bundle.theme ? [${e}.bundle.theme] : [])`;
@@ -112,4 +112,4 @@ export const FILTERED = `${FACETS.map((f) => `count(local.${f}) > 0`).join(' || 
  */
 export const EXAMPLES_TOTAL =
   `count(${DETAILS}) > 0 ? count(${DETAILS}) + sum(${DETAILS}.map(e, count(${themesOf('e')}) + count(e.parts) + count(concat(e.bundle.recordTypes)))) : ` +
-  'count(bundleStore.examples) + sum(bundleStore.examples.map(e, count(e.contents.themes) + count(e.contents.parts) + count(e.contents.kinds)))';
+  'count(weApp.bundles.examples) + sum(weApp.bundles.examples.map(e, count(e.contents.themes) + count(e.contents.parts) + count(e.contents.kinds)))';

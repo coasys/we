@@ -126,10 +126,9 @@ a validator advises is its own, except in a case whose point is a warning the fo
 case carries `warnings`, as `errors`, and a validator SHOULD warn at each of its paths (the
 `validate.scope.*-advice` cases). The cases name only the core catalog's vocabulary and the function
 catalogs. A case about a module's functions carries `modules`, `{ id, functions }[]`: modules the
-catalog is judged with, each lending the functions named. A case about a deployment holding a
-portable template to a recorded baseline ([Declaring](catalogs.md#declaring-what-a-template-requires))
-carries `baseline`, `{ "<store.member>": count }`: the host-only uses the template is allowed, where
-a use above it, a member it does not hold and a count below it are each an error. A case with
+catalog is judged with, each lending the functions named. The `validate.weapp.*` cases name WE's own
+contracts ([A host's own contracts](../host-contracts/README.md#a-hosts-own-contracts)), so a validator
+for another host skips them. A case with
 `builtIn: true` judges `document` as one of the deployment's own space or view templates, which must
 write `meta.requires.contracts`.
 
@@ -187,17 +186,17 @@ host's: they pin `when`, which only a template's query has
 A case is `{ id, note, template, data?, actions?, gated?, params?, storage?, identities?, spaceGate?,
 start?, steps?, expect }`:
 
-| Key          | Value                                                                                                                                                                                                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `template`   | The root node. A template with `routes` is drawn under a router opened at `start` (default `/`); any other is drawn alone.                                                                                                                                            |
-| `data`       | Store members the template reads, `{ store: { member: value } }`, held reactively.                                                                                                                                                                                    |
-| `actions`    | Store actions the template calls, `{ "store.method": outcome }`: `{ "resolve": v }` a promise resolving `v`, `{ "reject": m }` one rejecting with an error whose message is `m`, `{ "returns": v }` a plain value.                                                    |
-| `gated`      | The actions the host refuses without a [gesture](safety.md#gestures).                                                                                                                                                                                                 |
-| `params`     | The URL query parameters at mount, for `syncParam`.                                                                                                                                                                                                                   |
-| `storage`    | Device storage at mount, for `persist`, by full key.                                                                                                                                                                                                                  |
-| `identities` | The profiles the host can answer for `$agent`, by identifier.                                                                                                                                                                                                         |
-| `spaceGate`  | What the host knows of the space at `start` — `{ heldKnown, held, onScreen?: { weSpace }, node }` — and its gate's node. The host draws the gate, nothing, or the template, by [A space not held](routing.md#a-space-not-held); its answer is `spaceStore.spaceGate`. |
-| `steps`      | The script, run in order.                                                                                                                                                                                                                                             |
+| Key          | Value                                                                                                                                                                                                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `template`   | The root node. A template with `routes` is drawn under a router opened at `start` (default `/`); any other is drawn alone.                                                                                                                                              |
+| `data`       | Store members the template reads, `{ store: { member: value } }`, held reactively.                                                                                                                                                                                      |
+| `actions`    | Store actions the template calls, `{ "store.method": outcome }`: `{ "resolve": v }` a promise resolving `v`, `{ "reject": m }` one rejecting with an error whose message is `m`, `{ "returns": v }` a plain value.                                                      |
+| `gated`      | The actions the host refuses without a [gesture](safety.md#gestures).                                                                                                                                                                                                   |
+| `params`     | The URL query parameters at mount, for `syncParam`.                                                                                                                                                                                                                     |
+| `storage`    | Device storage at mount, for `persist`, by full key.                                                                                                                                                                                                                    |
+| `identities` | The profiles the host can answer for `$agent`, by identifier.                                                                                                                                                                                                           |
+| `spaceGate`  | What the host knows of the space at `start` — `{ heldKnown, held, onScreen?: { weSpace }, node }` — and its gate's node. The host draws the gate, nothing, or the template, by [A space not held](routing.md#a-space-not-held); its answer is `weApp.spaces.spaceGate`. |
+| `steps`      | The script, run in order.                                                                                                                                                                                                                                               |
 
 Steps:
 

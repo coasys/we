@@ -19,9 +19,9 @@ import type { SchemaNode } from '@we/schema-shared';
  * so nothing reads as being added twice. A file the same as the one installed changes nothing, and
  * the prompt says that and offers nothing to press.
  */
-const pending = 'bundleStore.pendingInstall';
+const pending = 'weApp.bundles.pendingInstall';
 
-const close = { $invoke: 'bundleStore.cancelInstall' };
+const close = { $invoke: 'weApp.bundles.cancelInstall' };
 
 /** A heading and a list of lines, absent when the list is empty. */
 function listSection(heading: string, items: string, icon: string, iconColor: string): SchemaNode {
@@ -103,14 +103,14 @@ export function spaceChecklist(intro: SchemaNode['children']): SchemaNode {
       {
         type: '$if',
         props: {
-          condition: { $: 'count(bundleStore.spaceChoices)' },
+          condition: { $: 'count(weApp.bundles.spaceChoices)' },
           then: {
             type: 'Column',
             props: { gap: '200', bg: 'surface', r: '400', p: '400' },
             children: [
               {
                 type: '$each',
-                props: { items: { $: 'bundleStore.spaceChoices' }, as: 'choice' },
+                props: { items: { $: 'weApp.bundles.spaceChoices' }, as: 'choice' },
                 children: [
                   {
                     type: 'Row',
@@ -123,7 +123,7 @@ export function spaceChecklist(intro: SchemaNode['children']): SchemaNode {
                           label: { $: 'choice.name' },
                           checked: { $: 'choice.chosen || choice.done' },
                           disabled: { $: 'choice.done' },
-                          onChange: { $invoke: 'bundleStore.toggleSpace', args: [{ $: 'choice.id' }] },
+                          onChange: { $invoke: 'weApp.bundles.toggleSpace', args: [{ $: 'choice.id' }] },
                         },
                         // `label` names the control for a screen reader; what is seen is the slot.
                         children: [{ $: 'choice.name' }],
@@ -428,16 +428,16 @@ export const bundlePrompt: SchemaNode = {
                   children: [
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', disabled: { $: 'bundleStore.busy' }, onClick: close },
+                      props: { variant: 'ghost', disabled: { $: 'weApp.bundles.busy' }, onClick: close },
                       children: ['Cancel'],
                     },
                     {
                       type: 'we-button',
                       props: {
                         variant: 'solid',
-                        loading: { $: 'bundleStore.busy' },
-                        disabled: { $: 'bundleStore.busy' },
-                        onClick: { $invoke: 'bundleStore.confirmInstall' },
+                        loading: { $: 'weApp.bundles.busy' },
+                        disabled: { $: 'weApp.bundles.busy' },
+                        onClick: { $invoke: 'weApp.bundles.confirmInstall' },
                       },
                       children: [{ $: `${pending}.updates ? 'Update' : 'Install'` }],
                     },

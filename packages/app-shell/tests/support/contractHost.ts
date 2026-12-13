@@ -40,6 +40,7 @@ import { setTemplatePanels } from '../../src/shared/registries/templatePanels';
 import {
   buildTemplateBag,
   CHROME_TIER,
+  DATASET_NAMES,
   type OperationHost,
   SPACE_TIER,
 } from '../../src/shared/registries/templateSurface';
@@ -961,15 +962,14 @@ export function compose(
     /*
       Declared operations, run as the app's template host runs them (`TemplateProvider`'s operation
       host): as the person signed in, in the dataset the call names the way `record.create` names one
-      (`datasetStore.rootDataset`) or else the space on screen, through the composition's one runner,
+      (`weApp.spaces.rootDataset`) or else the space on screen, through the composition's one runner,
       so they are drawn before they land as every caller's are.
     */
     const ops: OperationHost = {
       run: (name, params, options) => {
         const invoker = registry.sessionStore.me()?.did;
-        const [store, member] = (options?.dataset ?? '').split('.');
-        const accessor =
-          store === 'datasetStore' ? (registry.datasetStore as unknown as Record<string, unknown>)[member] : undefined;
+        const member = DATASET_NAMES.get(options?.dataset ?? '');
+        const accessor = member ? (registry.datasetStore as unknown as Record<string, unknown>)[member] : undefined;
         const named =
           typeof accessor === 'function' ? (accessor as () => { handle?: unknown } | null)()?.handle : undefined;
         if (options?.dataset && !named)

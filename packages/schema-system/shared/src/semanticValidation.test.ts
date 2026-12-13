@@ -285,7 +285,7 @@ describe('BlockComposer save handshake', () => {
           type: 'BlockComposer',
           props: {
             onReady: { $setLocal: 'savePost', value: { $: 'event.save' } },
-            onSave: { $invoke: 'recordStore.createCardOnCanvas', args: [{ $: 'arg' }, { canvas: 'c1' }] },
+            onSave: { $invoke: 'weApp.content.createCardOnCanvas', args: [{ $: 'arg' }, { canvas: 'c1' }] },
           },
         },
       ],
@@ -631,7 +631,7 @@ describe('a dialog asking about what the host asks about anyway', () => {
     ({ type: '$if', props: { condition: { $: 'true' }, then: { type: 'we-modal', children } } }) as SchemaNode;
   const deleteButton = {
     type: 'we-button',
-    props: { onClick: { $invoke: 'spaceStore.removeSpace', args: ['s1'] } },
+    props: { onClick: { $invoke: 'weApp.spaces.removeSpace', args: ['s1'] } },
   };
 
   it('warns about a confirmation in front of a delete', () => {

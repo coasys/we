@@ -1845,7 +1845,7 @@ const bundleInstallPrompt = (): Scenario => ({
           '3 sections: “Species”, “Sightings”, “Map”',
         ],
         capabilities: ['Read and write the content of this space'],
-        blocked: ['runtimeStore.trustAgent'],
+        blocked: ['weApp.runtime.trustAgent'],
         modulesToTurnOn: ['Polls'],
         modulesNotInBuild: ['globe'],
         recordTypes: ['Species', 'Sighting'],
@@ -2876,7 +2876,7 @@ const coasysLockup = (): Scenario => {
     // A desktop's rail: on a phone the mark is the Menu button in a bar, which signing in does not
     // fade onto from the sign-in screen's corner.
     const props = n.props as { condition?: unknown; else?: unknown } | undefined;
-    if (n.type === '$if' && JSON.stringify(props?.condition) === JSON.stringify({ $: 'layoutStore.narrowWindow' }))
+    if (n.type === '$if' && JSON.stringify(props?.condition) === JSON.stringify({ $: 'weApp.layout.narrowWindow' }))
       return band(props?.else);
     if (Array.isArray(n.children) && n.children.some(isMark)) return structuredClone(n) as SchemaNode;
     for (const v of Object.values(n)) {
@@ -3255,7 +3255,7 @@ const holderOf = (value: unknown, match: (node: SchemaNode) => boolean): SchemaN
 const devicesEncMismatch = (): Scenario => {
   const page = holderOf(
     settingsTemplate,
-    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'weApp.devices.encMismatch',
   );
   if (!page) throw new Error('Settings has no Devices page with the enc-key warning');
   const row = (keyId: string, thisDevice: boolean, addedSeq: number) => ({
@@ -3306,7 +3306,7 @@ const devicesEncMismatch = (): Scenario => {
 const devicesEndedHolders = (): Scenario => {
   const page = holderOf(
     settingsTemplate,
-    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'weApp.devices.encMismatch',
   );
   if (!page) throw new Error('Settings has no Devices page');
   const row = (keyId: string, ended: 'active' | 'unlinked' | 'revoked', master: string) => ({

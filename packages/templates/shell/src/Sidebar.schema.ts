@@ -48,7 +48,7 @@ const PHONE_BAR = '56px';
  * than once on the rail, because a press on a group heading folds the group and should leave the
  * rail open to show the fold.
  */
-const closeOnPhone = closeWhenCompact({ $: 'layoutStore.narrowWindow' });
+const closeOnPhone = closeWhenCompact({ $: 'weApp.layout.narrowWindow' });
 const andClose = (onClick: SchemaProp): SchemaProp[] => [
   ...(Array.isArray(onClick) ? onClick : [onClick]),
   closeOnPhone,
@@ -155,17 +155,17 @@ const rail: SchemaNode = railShell({
     pointer arriving, so a hover rail opened under the first press and stayed open over the page it
     led to — over Settings, whose own nav then left its page a few letters wide.
   */
-  compact: { $: 'layoutStore.narrowWindow' },
+  compact: { $: 'weApp.layout.narrowWindow' },
   compactHeight: PHONE_BAR,
   /*
     Nor is the bar drawn while a page asks for the whole window — a phone's thread, marked
     `data-we-covers-window="window"`. The host's frame holds no bands while one holds, so the bar's
     band is the cover's too and a drawn bar would stand over it.
   */
-  barHidden: { $: 'layoutStore.chromeCovered' },
+  barHidden: { $: 'weApp.layout.chromeCovered' },
   header: {
     type: '$if',
-    props: { condition: { $: 'layoutStore.narrowWindow' }, then: menuSquare, else: brandSquare },
+    props: { condition: { $: 'weApp.layout.narrowWindow' }, then: menuSquare, else: brandSquare },
   },
   footer: {
     type: 'Column',
@@ -185,13 +185,13 @@ const rail: SchemaNode = railShell({
       {
         type: '$if',
         props: {
-          condition: { $: 'sessionStore.devTools' },
+          condition: { $: 'weApp.session.devTools' },
           then: railItem({
             icon: 'flask',
             label: 'Schema Tests',
             active: { $: "shell.activeView == 'schema-tests'" },
             onClick: andClose([
-              { $invoke: 'appStore.deactivateApp' },
+              { $invoke: 'weApp.apps.deactivateApp' },
               { $invoke: 'shell.openView', args: ['schema-tests'] },
             ]),
           }),
@@ -202,7 +202,10 @@ const rail: SchemaNode = railShell({
           icon: 'gear',
           label: 'Settings',
           active: { $: "shell.activeView == 'settings'" },
-          onClick: andClose([{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['settings'] }]),
+          onClick: andClose([
+            { $invoke: 'weApp.apps.deactivateApp' },
+            { $invoke: 'shell.openView', args: ['settings'] },
+          ]),
         }),
         // What the space's assistant points at it by (`point_at`'s `my_settings_button`).
         key: 'app-settings',
@@ -215,7 +218,7 @@ const rail: SchemaNode = railShell({
       ...railAccount({
         onChoose: closeOnPhone,
         // Above the person on a phone, where the rail is the window's width and there is no right of it.
-        placement: { $: "layoutStore.narrowWindow ? 'top-start' : 'right-end'" },
+        placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
       }),
     ],
   },
@@ -245,17 +248,17 @@ const rail: SchemaNode = railShell({
     {
       type: '$if',
       props: {
-        condition: { $: 'datasetStore.marketplaceConfigured || count(bundleStore.examples) > 0' },
+        condition: { $: 'weApp.spaces.marketplaceConfigured || count(weApp.bundles.examples) > 0' },
         then: {
           ...railItem({
             icon: 'book-open',
             label: 'Library',
             active: { $: "shell.activeView == 'marketplace'" },
             onClick: andClose([
-              { $invoke: 'appStore.deactivateApp' },
+              { $invoke: 'weApp.apps.deactivateApp' },
               {
                 $invoke: 'shell.openView',
-                args: ['marketplace', { $: "datasetStore.marketplaceConfigured ? '/templates' : '/examples'" }],
+                args: ['marketplace', { $: "weApp.spaces.marketplaceConfigured ? '/templates' : '/examples'" }],
               },
             ]),
           }),
@@ -365,26 +368,26 @@ const rail: SchemaNode = railShell({
     {
       type: '$if',
       props: {
-        condition: { $: 'count(appStore.apps)' },
+        condition: { $: 'count(weApp.apps.apps)' },
         then: railGroup({
           id: 'apps',
           label: 'Apps',
           children: [
             {
               type: '$each',
-              props: { items: { $: 'appStore.appsWithWe' }, as: 'app' },
+              props: { items: { $: 'weApp.apps.appsWithWe' }, as: 'app' },
               children: [
                 railItem({
                   avatar: { src: { $: 'app.image' }, name: { $: 'app.name' }, hash: { $: 'app.id' } },
                   label: { $: 'app.name' },
-                  active: { $: "app.id == 'we' ? !appStore.activeAppId : app.id == appStore.activeAppId" },
+                  active: { $: "app.id == 'we' ? !weApp.apps.activeAppId : app.id == weApp.apps.activeAppId" },
                   onClick: andClose({
                     $if: {
                       condition: { $: "app.id == 'we'" },
-                      then: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.closeView' }],
+                      then: [{ $invoke: 'weApp.apps.deactivateApp' }, { $invoke: 'shell.closeView' }],
                       else: [
                         { $invoke: 'shell.closeView' },
-                        { $invoke: 'appStore.activateApp', args: [{ $: 'app.id' }] },
+                        { $invoke: 'weApp.apps.activateApp', args: [{ $: 'app.id' }] },
                       ],
                     },
                   }),
@@ -401,7 +404,7 @@ const rail: SchemaNode = railShell({
 export const sidebar: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "sessionStore.bootState == 'ready'" },
+    condition: { $: "weApp.session.bootState == 'ready'" },
     /*
       Wrapped, so full screen can take the sidebar out of the layout without unmounting it.
 
@@ -418,7 +421,7 @@ export const sidebar: SchemaNode = {
       type: 'Column',
       props: {
         id: 'we-sidebar',
-        styles: { $: "layoutStore.panelMaximised ? { display: 'none' } : null" },
+        styles: { $: "weApp.layout.panelMaximised ? { display: 'none' } : null" },
       },
       children: [rail],
     },

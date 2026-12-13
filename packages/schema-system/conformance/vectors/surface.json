@@ -793,8 +793,7 @@
       "wiring": true
     },
     "datasetStore.currentDataset": {
-      "group": "content",
-      "kind": "state"
+      "wiring": true
     },
     "datasetStore.currentDatasetUri": {
       "wiring": true

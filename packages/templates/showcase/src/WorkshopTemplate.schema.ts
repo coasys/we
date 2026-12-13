@@ -3492,6 +3492,9 @@ export const workshopTemplate: TemplateSchema = {
         entities: '^0.4',
         workflows: '^0.2',
         history: '^0.1',
+        'we://app/content': '^0.1',
+        'we://app/models': '^0.1',
+        'we://app/spaces': '^0.1',
       },
       // The key's button for editing the states opens the host's space settings, where it has them.
       optionalContracts: { shell: '^0.6' },

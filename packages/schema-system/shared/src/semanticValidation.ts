@@ -25,10 +25,11 @@ import type { ContextData, OperationEntry, StateMemberMeta } from './contextType
 import {
   catalogsNamedBy,
   CONTRACT_NAMESPACES,
-  describeHostOnly,
   HOST_CONTRACTS,
-  hostOnlyUses,
   requiredNames,
+  WE_APP_CONTRACT_OF,
+  WE_APP_CONTRACTS,
+  WE_APP_ROOT,
 } from './contracts';
 import { expandDefinitions, REF_TYPE, type RefProps, unresolvedRef } from './definitions';
 import { HOST_PART_IDS, HOST_PARTS, type HostPartId, isHostPartId } from './hostPartIds';
@@ -166,21 +167,6 @@ export type ValidationContext = {
     string,
     Map<string, { key: string; categories: string[]; names: Map<string, string[]>; bare?: boolean }>
   >;
-  /**
-   * Report the store members a schema uses outside every host contract — see
-   * {@link withHostOnlyReport}. Off unless asked for.
-   */
-  reportHostOnly?: boolean;
-  /**
-   * The WE-host-only uses a portable template is held to while it converts, by member — see
-   * {@link withHostOnlyBaseline}. Absent, a portable template is allowed none.
-   */
-  hostOnlyBaseline?: Readonly<Record<string, number>>;
-  /**
-   * Whether a count below {@link hostOnlyBaseline} is reported. True for a recorded baseline, which is
-   * lowered in the change that lowers a count; false for a ceiling an edit is held under.
-   */
-  hostOnlyBaselineRecorded?: boolean;
   /**
    * Judge the schema as one of the deployment's own space or view templates, which must say what it
    * needs of a host — see {@link asBuiltIn}.
@@ -521,6 +507,9 @@ export function buildValidationContext(data: ContextData): ValidationContext {
   storeNames.add('modules');
   // Declared operations, invoked as `ops.<namespace>.<name>` — a namespace too, checked below.
   storeNames.add('ops');
+  // WE's own app contracts, one segment deeper: `weApp.<area>.<member>`, each area its own entry.
+  storeNames.add(WE_APP_ROOT);
+  storeMembers.set(WE_APP_ROOT, new Set(WE_APP_CONTRACTS.map((contract) => contract.area)));
 
   // Models
   const entityNames = new Set<string>();
@@ -2623,8 +2612,11 @@ function checkInvokeRef(ref: string, path: string, ctx: ValidationContext, error
   const dotIdx = ref.indexOf('.');
   if (dotIdx === -1) return; // malformed, structural validation handles this
 
-  const storeName = ref.slice(0, dotIdx);
-  const methodName = ref.slice(dotIdx + 1);
+  // WE's own app contracts are one segment deeper: `weApp.<area>.<member>`.
+  const deeper = ref.indexOf('.', dotIdx + 1);
+  const nested = deeper !== -1 && ctx.storeNames.has(ref.slice(0, deeper));
+  const storeName = nested ? ref.slice(0, deeper) : ref.slice(0, dotIdx);
+  const methodName = nested ? ref.slice(deeper + 1) : ref.slice(dotIdx + 1);
 
   if (!ctx.storeNames.has(storeName)) {
     const known = [...ctx.storeNames].join(', ');
@@ -2687,7 +2679,9 @@ function checkInvokeRef(ref: string, path: string, ctx: ValidationContext, error
     errors.push({
       path,
       message: `Unknown method "${methodName}" on store "${storeName}". Known members: ${known}`,
-      severity: 'warning',
+      // A namespace one segment deeper (`weApp.session`) is generated from what the host offers, so
+      // a member it does not list is not there; a plain store's list may lag behind it.
+      severity: nested ? 'error' : 'warning',
     });
   }
 }
@@ -3120,41 +3114,6 @@ export function withOwnModule(context: ValidationContext, moduleId: string): Val
 }
 
 /**
- * The same context, reporting every store member a schema uses that no host contract holds:
- * one `info` per schema, naming the neutral equivalent where there is one.
- *
- * Such a member works in WE and nowhere else, which is worth knowing about a template written for WE
- * alone and is no fault in one, so it is advice and off by default. The schema CLI asks for it; an
- * editing session that refuses a template for any new issue does not. A template that declares itself
- * portable is told about each such use as an error whether this is on or not: see `checkRequires`.
- */
-export function withHostOnlyReport(context: ValidationContext): ValidationContext {
-  return { ...context, reportHostOnly: true };
-}
-
-/**
- * The same context, holding a portable template to a recorded count of WE-host-only uses, by member,
- * rather than to none.
- *
- * A deployment's own templates declared themselves portable before they were: they lean on WE's
- * stores in hundreds of places, and converting them is work done a member at a time. The baseline is
- * what each may still use while it converts, and it moves one way. A use past it is an error, as any
- * would be; and so is a count below it, so the lowered number is recorded in the same change that
- * lowered it and can never be spent again.
- *
- * `recorded: false` makes it a ceiling only: an edit of such a template — a copy somebody is changing,
- * an evaluation's starting point — is held to the uses it started with, and converting one away is
- * nothing to report.
- */
-export function withHostOnlyBaseline(
-  context: ValidationContext,
-  baseline: Readonly<Record<string, number>>,
-  { recorded = true }: { recorded?: boolean } = {},
-): ValidationContext {
-  return { ...context, hostOnlyBaseline: baseline, hostOnlyBaselineRecorded: recorded };
-}
-
-/**
  * The same context, judging the schema as one of the deployment's own space or view templates.
  *
  * Such a template must write `meta.requires.contracts`: a template WE ships for every space is the
@@ -3351,15 +3310,6 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
     }
   }
 
-  /*
-    What this schema needs of a host beyond the contracts, said once for the whole schema: a host's
-    own chrome names hundreds of such members, and each is advice rather than a fault.
-  */
-  if (context.reportHostOnly) {
-    const uses = hostOnlyUses(schema, declared.storeMembers);
-    if (uses.length) errors.push({ path: '', message: describeHostOnly(uses), severity: 'info' });
-  }
-
   return {
     valid: errors.filter((e) => e.severity === 'error').length === 0,
     errors,
@@ -3449,7 +3399,7 @@ function checkVersionedEntries(schema: unknown, errors: ValidationError[]): void
         errors.push({ path, message: 'Only a contract is met at a depth.', severity: 'error' });
       const have =
         key === 'contracts' || key === 'optionalContracts'
-          ? HOST_CONTRACTS.find((c) => c.id === id)?.version
+          ? (HOST_CONTRACTS.find((c) => c.id === id) ?? WE_APP_CONTRACT_OF.get(id))?.version
           : key === 'functions'
             ? FUNCTION_CATALOG_OF.get(id)?.version
             : key === 'parts' || key === 'optionalParts'
@@ -3544,7 +3494,7 @@ function checkRequiredNames(schema: unknown, context: ValidationContext, errors:
 /**
  * A template's `meta.requires` against what it names.
  *
- * Absent, nothing is checked: the template is written for WE's host, and a host-only use is advice.
+ * Absent, nothing is checked: the template is written for WE alone.
  * Present, the declaration is a promise a host relies on before drawing anything, so:
  *
  * - every module the template names (`modules.<id>`, a part of its, a panel placing it, a call of a
@@ -3554,15 +3504,13 @@ function checkRequiredNames(schema: unknown, context: ValidationContext, errors:
  *   judged by;
  * - with `contracts` or `functions` written, every function catalog it calls must be listed in
  *   `functions`, and a listed id must be a catalog;
- * - with `contracts` written, the template declares itself portable: every contract whose namespace it
- *   names must be listed in `contracts` or `optionalContracts`, a listed id must be a contract, and
- *   every WE-host-only use is an error, since a template that leans on WE's stores runs nowhere else —
- *   past what the context's baseline still allows it ({@link withHostOnlyBaseline}). Below that
- *   baseline is an error too, so the lower count is recorded. `optionalContracts` is held to being
- *   contracts wherever it is written.
+ * - with `contracts` written, every contract whose namespace it names must be listed in `contracts`
+ *   or `optionalContracts`, and a listed id must be a contract: a neutral one, or one of WE's own
+ *   (`we://app/<area>`, named under `weApp.<area>`), which says the template needs WE.
+ *   `optionalContracts` is held to being contracts wherever it is written.
  *
  * `modules` alone keeps its earlier meaning — a WE template saying which modules it leans on — so a
- * template that lists modules and no contracts is not judged as portable.
+ * template that lists modules and no contracts is not held to listing its contracts.
  */
 function checkRequires(schema: unknown, context: ValidationContext, errors: ValidationError[]): void {
   const moduleFunctions = context.modules?.functions;
@@ -3629,7 +3577,11 @@ function checkRequires(schema: unknown, context: ValidationContext, errors: Vali
         });
   }
 
-  const known = new Set([...CONTRACT_NAMESPACES.values()].map((contract) => contract.id));
+  // The neutral contracts and WE's own app contracts (`we://app/<area>`), which tie a template to WE.
+  const known = new Set([
+    ...[...CONTRACT_NAMESPACES.values()].map((contract) => contract.id),
+    ...WE_APP_CONTRACT_OF.keys(),
+  ]);
   const optionalContracts = strings(listedOptionalContracts);
   const unknownContract = (list: 'contracts' | 'optionalContracts', ids: Set<string>) =>
     [...ids].forEach((id) => {
@@ -3649,44 +3601,9 @@ function checkRequires(schema: unknown, context: ValidationContext, errors: Vali
     if (!contracts.has(id) && !optionalContracts.has(id))
       errors.push({
         path: 'meta.requires.contracts',
-        message: `Names ${via}, a member of the "${id}" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add "${id}" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: '${[...CONTRACT_NAMESPACES.values()].find((c) => c.id === id)?.namespace ?? id}' }.`,
+        message: `Names ${via}, a member of the "${id}" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add "${id}" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: '${([...CONTRACT_NAMESPACES.values()].find((c) => c.id === id) ?? WE_APP_CONTRACT_OF.get(id))?.namespace ?? id}' }.`,
         severity: 'error',
       });
-
-  /*
-    Every WE-host-only use, one error per member: the template says it runs on any host with its
-    contracts, and each of these is a place it would not. A deployment converting its own templates
-    holds each to a recorded count instead — see `withHostOnlyBaseline` — and that count is the most
-    it may use, and the least: a count below it is the baseline to lower, in the same change.
-  */
-  const baseline = context.hostOnlyBaseline;
-  const uses = hostOnlyUses(schema, context.storeMembers);
-  const times = (n: number) => (n === 1 ? 'once' : `${n} times`);
-  for (const use of uses) {
-    const allowed = baseline?.[use.member] ?? 0;
-    if (use.count <= allowed) continue;
-    const instead = use.equivalent ? ` Write ${use.equivalent} instead.` : '';
-    const held = !baseline
-      ? ''
-      : allowed > 0
-        ? ` Its recorded baseline allows ${times(allowed)}.`
-        : ' Its recorded baseline does not hold it.';
-    errors.push({
-      path: 'meta.requires',
-      message: `Uses ${use.member} ${times(use.count)}, outside every host contract: it works only in WE, and this template declares itself portable (meta.requires.contracts).${held}${instead}`,
-      severity: 'error',
-    });
-  }
-  if (baseline && context.hostOnlyBaselineRecorded !== false)
-    for (const [member, allowed] of Object.entries(baseline)) {
-      const count = uses.find((use) => use.member === member)?.count ?? 0;
-      if (count < allowed)
-        errors.push({
-          path: 'meta.requires',
-          message: `Uses ${member} ${count ? times(count) : 'nowhere now'}, below the ${allowed} its recorded baseline holds: lowered; run \`pnpm validate:schemas --lower-baseline\` and commit it.`,
-          severity: 'error',
-        });
-    }
 }
 
 export function validateSchema(schema: unknown, context: ValidationContext): ValidationResult {

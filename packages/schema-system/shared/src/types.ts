@@ -398,10 +398,11 @@ export type TemplateMeta = {
    * the module off. Only `modules` does those, so a module belongs there only when the template cannot
    * work without it.
    *
-   * `contracts` names the host contracts it reaches, by id (`navigation`, `view-state`), and
-   * writing it is what declares the template portable: it runs on any host providing those contracts
-   * and modules. The validator errs on a contract namespace the template names but does not list, and
-   * warns on every WE-host-only member it uses. Absent, the template is written for WE's host.
+   * `contracts` names the host contracts it reaches, by id (`navigation`, `view-state`, and WE's own
+   * `we://app/<area>`), so a host knows before drawing whether it provides them: a template that lists
+   * only neutral contracts runs on any host providing them and its modules, and one that lists a WE app
+   * contract needs WE. The validator errs on a contract namespace the template names but does not
+   * list. Absent, the template is written for WE's host.
    *
    * `optionalContracts` names, by id, the contracts it uses where a host provides them and does
    * without elsewhere (a shared view's button that opens the host's space settings, from `shell`).

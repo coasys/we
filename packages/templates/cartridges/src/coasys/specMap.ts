@@ -956,7 +956,7 @@ export const specMapPage: TemplateSchema & { id: string } = {
     {
       type: '$if',
       props: {
-        condition: { $: 'sessionStore.devTools' },
+        condition: { $: 'weApp.session.devTools' },
         then: {
           type: 'Column',
           props: { width: '100%', height: '100%' },

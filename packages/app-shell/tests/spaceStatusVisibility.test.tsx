@@ -21,25 +21,27 @@ function renderSettings(options: { narrow: boolean; openedOn: string; surface?: 
   /** The watches held now, as `[space, surface]`: one entry for each not yet released. */
   const watched: [string, string][] = [];
   const stores = {
-    shellStore: { spaceSettingsTab: options.openedOn, spaceSettingsFocus: '' },
-    layoutStore: {
-      get narrowWindow() {
-        return narrow();
-      },
-    },
     shell: { spaces: [{ id: 'space-1', name: 'Allotment', kind: 'shared', canAdminister: true, isWeSpace: true }] },
-    datasetStore: { currentDataset: { id: 'space-1' } },
+    currentDataset: { id: 'space-1' },
     $currentDataset: () => ({ id: 'space-1' }),
     navigation: { params: { id: 'space-1' } },
-    spaceStore: {
-      watchSpaceStatus: (id: string, surface: string) => watched.push([id, surface]),
-      unwatchSpaceStatus: (id: string, surface: string) => {
-        const at = watched.findIndex(([space, on]) => space === id && on === surface);
-        if (at >= 0) watched.splice(at, 1);
+    weApp: {
+      chrome: { spaceSettingsTab: options.openedOn, spaceSettingsFocus: '' },
+      layout: {
+        get narrowWindow() {
+          return narrow();
+        },
       },
-      spaceStatus: { phase: 'unavailable', state: '', light: '', groups: [] },
-      spaceLog: { available: false, level: 'info', following: true, dropped: false, text: '' },
-      spaceFeatures: {},
+      spaces: {
+        watchSpaceStatus: (id: string, surface: string) => watched.push([id, surface]),
+        unwatchSpaceStatus: (id: string, surface: string) => {
+          const at = watched.findIndex(([space, on]) => space === id && on === surface);
+          if (at >= 0) watched.splice(at, 1);
+        },
+        spaceStatus: { phase: 'unavailable', state: '', light: '', groups: [] },
+        spaceLog: { available: false, level: 'info', following: true, dropped: false, text: '' },
+        spaceFeatures: {},
+      },
     },
   };
   const { container, unmount } = render(() => (

@@ -232,6 +232,7 @@ export const graphView: TemplateSchema = {
         'space-settings': '^0.4',
         entities: '^0.4',
         history: '^0.1',
+        'we://app/content': '^0.1',
       },
       functions: { reactions: '^0.1', permissions: '^0.1' },
     },

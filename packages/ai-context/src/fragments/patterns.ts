@@ -160,7 +160,7 @@ It returns the \`$if\` as well as the modal, and clears \`open\` from all three 
 Cancel, and the action's \`onSuccess\`.
 
 - \`open\` and \`close\` are **expressions**, so a dialog gated on a store flag
-  (\`{ $: 'shapeStore.confirmDiscard' }\`) or on a string id works the same way.
+  (\`{ $: 'weApp.models.confirmDiscard' }\`) or on a string id works the same way.
 - \`cancel\` for a cancel button that does more than close — "Keep editing" dismisses the question
   and leaves the wizard behind it open.
 - \`tone: 'accent'\` for a question with no casualty; the default \`danger\` picks a warning icon and
@@ -218,7 +218,7 @@ person can type into must ask before throwing that away.**
 \`\`\`ts
 const guard = discardGuard({
   dirty: { $: 'local.name || local.description' },
-  close: { $invoke: 'shellStore.setCreateSpaceOpen', args: [false] },
+  close: { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [false] },
   title: 'Discard this space?',
   body: 'The name, description and images you have entered will be lost.',
 });
@@ -719,10 +719,10 @@ there is no room for it, and a hidden-but-present label is still in the accessib
 found by find-in-page.
 
 On a phone there is no hover: a tap reports the pointer arriving and nothing reports it leaving.
-Below \`sm\` (\`layoutStore.narrowWindow\`) WE's rail is a bar across the top instead — the kit's
+Below \`sm\` (\`weApp.layout.narrowWindow\`) WE's rail is a bar across the top instead — the kit's
 \`railShell({ compact })\` draws it — whose mark is a \`we-button\` labelled "Menu"
 (\`{ "$toggleLocal": "expanded" }\`, \`expanded\` bound to \`local.expanded\`) that opens the rail over
-the whole window. \`onMouseEnter\` is gated on \`!layoutStore.narrowWindow\`, and every row that goes
+the whole window. \`onMouseEnter\` is gated on \`!weApp.layout.narrowWindow\`, and every row that goes
 somewhere also shuts the rail (\`closeWhenCompact\`), so the place chosen is what shows. The app's
 \`meta.frame.narrow\` gives the page the band under the bar rather than the column beside it.
 

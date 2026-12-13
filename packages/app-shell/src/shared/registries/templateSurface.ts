@@ -42,7 +42,8 @@
  * This file is WE's bag. Which of its members a template may expect of any host is a separate
  * question, answered by the host contracts (`contracts/` in `@we/schema-shared`): seven versioned
  * member lists, each member keeping the group it has here. `hostContracts.test.ts` holds the
- * two together. A member outside every contract is WE-host-only, and the validator says so.
+ * two together. Every other member a template reaches is under one of WE's own app contracts
+ * (`weApp.<area>`, `WE_APP_HOMES` below), which a template lists to say it needs WE.
  *
  * ## As data
  *
@@ -56,7 +57,6 @@ import type { PreviewLayer } from '@we/entities';
 import { memberAmbient, memberKind } from '@we/module-shared';
 import {
   claimGesture,
-  HOST_ONLY_EQUIVALENTS,
   isExpressionToken,
   markReactive,
   parseExpression,
@@ -540,7 +540,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Every dataset held, so every space: `spaces`, as `shell.spaces` is.
     datasets: state('spaces'),
     orderedDatasets: WIRING,
-    currentDataset: state('content'),
+    // What a template reads as the host value `currentDataset`, every template having it.
+    currentDataset: WIRING,
     currentDatasetUri: WIRING,
     currentDatasetEntities: state('content'),
     currentDatasetEntitiesLoaded: WIRING,
@@ -2116,10 +2117,586 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
   },
 };
 
+/**
+ * Where WE keeps the members of its own app contracts (`weApp.<area>`, listed in `WE_APP_CONTRACTS`
+ * in the schema system): by namespace, then store, then member — the same shape as
+ * {@link CONTRACT_HOMES}, read the same way by the generated context.
+ *
+ * Every member a template may reach is in exactly one contract: a neutral one above, or one of these.
+ * So no template names a store; the stores are WE's implementation. Each member keeps the capability
+ * group its classification above grants it under. The areas follow WE's concerns — signing in, keys,
+ * devices, the node, the library, the dock — merging two stores where they serve one (a session and
+ * its accounts, the datasets and the spaces made of them).
+ */
+export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, readonly string[]>>>> = {
+  'weApp.ai': {
+    modelAdminStore: [
+      'canManageAi',
+      'canConfigureAi',
+      'aiModels',
+      'aiTasks',
+      'aiForm',
+      'aiFormComplete',
+      'aiFormDirty',
+      'aiEndpointOptions',
+      'canDiscoverAiModels',
+      'aiDiscoveredModelOptions',
+      'aiDiscoveredModelHint',
+      'aiRecommendedModel',
+      'aiCanPull',
+      'aiPullText',
+      'canManageAiEndpoints',
+      'aiEndpoints',
+      'aiDetectedEndpoints',
+      'aiInstallLinks',
+      'aiEndpointForm',
+      'aiEndpointFormComplete',
+      'aiEndpointFormDirty',
+      'aiMaxContextError',
+      'aiApiKeyError',
+      'aiServiceOptions',
+      'canUseLocalAi',
+      'canConfigureLocalAi',
+      'localAi',
+      'aiSetupOptions',
+      'loadAiModels',
+      'loadAiTasks',
+      'newAiModel',
+      'editAiModel',
+      'setAiFormField',
+      'discoverAiModels',
+      'pullAiModel',
+      'closeAiForm',
+      'saveAiModel',
+      'removeAiModel',
+      'setDefaultAiModel',
+      'removeAiTask',
+      'detectAiEndpoints',
+      'addDetectedEndpoint',
+      'newAiEndpoint',
+      'editAiEndpoint',
+      'setAiEndpointField',
+      'setAiService',
+      'closeAiEndpointForm',
+      'saveAiEndpoint',
+      'removeAiEndpoint',
+      'loadLocalAi',
+      'installLocalAi',
+      'startLocalAi',
+      'stopLocalAi',
+      'removeLocalAi',
+      'skipAiSetup',
+      'finishAiSetup',
+      'pending',
+      'error',
+    ],
+  },
+  'weApp.apps': {
+    appStore: ['apps', 'appsWithWe', 'activeAppId', 'activateApp', 'deactivateApp'],
+  },
+  'weApp.bundles': {
+    bundleStore: [
+      'pendingInstall',
+      'installed',
+      'busy',
+      'spaceChoices',
+      'setUpPicker',
+      'installFromFile',
+      'confirmInstall',
+      'cancelInstall',
+      'toggleSpace',
+      'openSetUp',
+      'closeSetUp',
+      'confirmSetUp',
+      'removeBundle',
+      'exportSpace',
+      'publishSpace',
+      'installFromMarketplace',
+      'marketplaceLoading',
+      'examples',
+      'exampleDetails',
+      'installExample',
+    ],
+  },
+  'weApp.chrome': {
+    shellStore: [
+      'createSpaceOpen',
+      'setCreateSpaceOpen',
+      'joinSpaceOpen',
+      'joinSpaceLink',
+      'setJoinSpaceOpen',
+      'pendingScreenSources',
+      'chooseScreenSource',
+      'pendingJoin',
+      'confirmJoin',
+      'cancelJoin',
+      'pendingDestructive',
+      'confirmDestructive',
+      'cancelDestructive',
+      'pendingLeave',
+      'confirmLeave',
+      'cancelLeave',
+      'spaceSettingsTab',
+      'spaceSettingsFocus',
+    ],
+    clipboard: ['copy'],
+  },
+  'weApp.content': {
+    recordStore: [
+      'createCardOnCanvas',
+      'undoCanvas',
+      'redoCanvas',
+      'anchorOnCanvas',
+      'rerouteOnCanvas',
+      'retargetOnCanvas',
+      'arrangeOnTree',
+      'dropOnCanvas',
+      'bringIn',
+    ],
+    interpretationStore: ['runningCount', 'runningPasses', 'exportInterpretationLog'],
+  },
+  'weApp.devices': {
+    deviceStore: [
+      'devices',
+      'devicesLoaded',
+      'serving',
+      'deviceNoun',
+      'canManage',
+      'canShowCode',
+      'canAskMaster',
+      'canRotateMaster',
+      'canRestore',
+      'canRemoveMaster',
+      'masterWaiting',
+      'encMismatch',
+      'masterUnsent',
+      'masterLeft',
+      'deletingMaster',
+      'requests',
+      'error',
+      'addDevice',
+      'addBot',
+      'scanDevice',
+      'showCode',
+      'takeMaster',
+      'askMaster',
+      'sendMaster',
+      'deleteMasterKey',
+      'answerRequest',
+      'rename',
+      'unlink',
+      'confirmingUnlink',
+      'unlinkLeavesNoMaster',
+      'unlinking',
+      'cancelUnlink',
+      'unlinkThisComputer',
+      'revoke',
+      'rotateMaster',
+      'restore',
+      'removeMaster',
+      'canSwitch',
+      'servers',
+      'servingProblem',
+      'sessionEnded',
+      'serverAddress',
+      'serverError',
+      'serverBusy',
+      'setServerAddress',
+      'addServer',
+      'serveFrom',
+      'removeServer',
+    ],
+  },
+  'weApp.editor': {
+    editorStore: [
+      'pickerOpen',
+      'pickerAction',
+      'pickerDefaultName',
+      'pickerDefaultIcon',
+      'pickerShowDestination',
+      'confirmPicker',
+      'cancelPicker',
+      'editApp',
+      'forkApp',
+      'close',
+      'closeCodePanel',
+      'closeThemePanel',
+      'toggleVisualPanel',
+    ],
+  },
+  'weApp.keys': {
+    identityStore: [
+      'canChange',
+      'changeBlocked',
+      'status',
+      'statusLoaded',
+      'did',
+      'keyLog',
+      'keyLogLoaded',
+      'forked',
+      'custody',
+      'pending',
+      'needsFirstRun',
+      'busy',
+      'lastOutcome',
+      'error',
+      'makeIdentity',
+      'startWithoutIdentity',
+    ],
+  },
+  'weApp.layout': {
+    layoutStore: [
+      'narrowWindow',
+      'chromeCovered',
+      'dockGeometry',
+      'dockResizing',
+      'panelMaximised',
+      'beginDockResize',
+      'resizeDock',
+      'endDockResize',
+      'dockPlacement',
+      'movingDock',
+      'activeSnap',
+      'snapTargets',
+      'insertSlots',
+      'activeInsert',
+      'dragGhost',
+      'beginDockMove',
+      'raiseDock',
+      'panelFrames',
+      'moveDock',
+      'beginTabDrag',
+      'moveTab',
+      'endTabDrag',
+      'endDockMove',
+      'snapDock',
+      'toggleMaximiseDock',
+      'fitDock',
+      'toggleDockDisplace',
+      'toggleCollapseDock',
+      'toggleStowLane',
+      'closeModulePanel',
+      'panelsHidden',
+      'hasPanels',
+      'togglePanelsHidden',
+      'returnHome',
+      'layoutPinned',
+      'resetDockToLayout',
+      'panelSupplied',
+      'customisingLayout',
+      'saveLayout',
+    ],
+  },
+  'weApp.models': {
+    shapeStore: [
+      'spaceShapes',
+      'shapesLoaded',
+      'shapeDraft',
+      'editingShapeId',
+      'draftErrors',
+      'savingShape',
+      'aiAvailable',
+      'generating',
+      'hintEntities',
+      'interpretationNeedsIdentity',
+      'relationshipTargets',
+      'identityOptions',
+      'nameOptions',
+      'draftNameMember',
+      'hintEditor',
+      'hintBusy',
+      'cancelShapeWizard',
+      'setShapeField',
+      'setIdentityMember',
+      'setNameMember',
+      'setInterpretable',
+      'addProperty',
+      'addRelationship',
+      'removeMember',
+      'setMemberField',
+      'reorderMembers',
+      'expandedMembers',
+      'memberOptions',
+      'confirmDiscard',
+      'requestCloseWizard',
+      'cancelDiscard',
+      'toggleMemberExpanded',
+      'commitDraft',
+      'generateShapeFields',
+      'generateIntent',
+      'requestGenerateFields',
+      'confirmReplaceFields',
+      'cancelReplaceFields',
+      'saveShapeDraft',
+      'closeHintEditor',
+      'hintEditorDirty',
+      'setHintDraft',
+      'saveHintEditor',
+      'resetHintEditor',
+    ],
+  },
+  'weApp.policy': {
+    policyStore: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
+  },
+  'weApp.profile': {
+    profileStore: [
+      'pendingAvatar',
+      'setPendingAvatar',
+      'needsName',
+      'saveNameFromPrompt',
+      'dismissNamePrompt',
+      'completeAccountSetup',
+    ],
+  },
+  'weApp.runtime': {
+    runtimeStore: [
+      'canManageTrust',
+      'canManageNetwork',
+      'canRestartNetwork',
+      'canManageApps',
+      'canManageLanguages',
+      'canConfigureExecutor',
+      'executorOnServer',
+      'unsupportedCapabilities',
+      'languages',
+      'trustedAgents',
+      'authorizedApps',
+      'networkMetrics',
+      'peerInfos',
+      'peerInfosReadable',
+      'pending',
+      'error',
+      'canBackUp',
+      'logLevels',
+      'backupStatus',
+      'mcpEnabled',
+      'mcpPort',
+      'executorRestartPending',
+      'executorConfigFile',
+      'executorConfigRows',
+      'executorLogTail',
+      'canRestartExecutor',
+      'pendingConsent',
+      'consentSecret',
+      'loadLanguages',
+      'installLanguage',
+      'removeLanguage',
+      'loadTrustedAgents',
+      'trustAgent',
+      'untrustAgent',
+      'loadAuthorizedApps',
+      'revokeApp',
+      'removeApp',
+      'loadNetworkMetrics',
+      'copyNetworkMetrics',
+      'restartNetwork',
+      'loadPeerInfos',
+      'copyPeerInfos',
+      'addPeerInfos',
+      'setMcpEnabled',
+      'setLogLevel',
+      'removeLogLevel',
+      'exportDatabase',
+      'importDatabase',
+      'setMcpPort',
+      'restartExecutor',
+      'setExecutorConfigValue',
+      'loadExecutorLogTail',
+      'approveConsent',
+      'denyConsent',
+      'dismissConsentSecret',
+    ],
+  },
+  'weApp.session': {
+    sessionStore: [
+      'bootState',
+      'signInStep',
+      'bootError',
+      'passwordError',
+      'loginError',
+      'loginLoading',
+      'createAgentLoading',
+      'host',
+      'hostAccount',
+      'isGuest',
+      'identityCapabilities',
+      'devFeatures',
+      'devTools',
+      'setDevTools',
+      'testPeople',
+      'setTestPeople',
+      'credentialEntered',
+      'credentialConfirmed',
+      'unlock',
+      'touchCredential',
+      'clearPasswordError',
+      'logout',
+      'retryBoot',
+    ],
+    accountStore: [
+      'canManageAccounts',
+      'accounts',
+      'activeAccount',
+      'isFirstRun',
+      'busy',
+      'error',
+      'pendingRemoval',
+      'createAccount',
+      'switchAccount',
+      'requestRemoval',
+      'cancelRemoval',
+      'confirmRemoval',
+    ],
+  },
+  'weApp.spaces': {
+    datasetStore: [
+      'datasets',
+      'currentDatasetEntities',
+      'systemDatasetUuids',
+      'globalSpaceConfigured',
+      'globalSpaceId',
+      'marketplaceConfigured',
+      'marketplaceId',
+      'marketplaceJoined',
+      'rootDataset',
+      'personalDataset',
+      'globalDataset',
+      'marketplaceDataset',
+    ],
+    spaceStore: [
+      'firstScreenOpen',
+      'spaceInvites',
+      'spaceFeatures',
+      'spaceSync',
+      'spaceStatus',
+      'spaceLog',
+      'watchSpaceStatus',
+      'unwatchSpaceStatus',
+      'setSpaceLogLevel',
+      'followSpaceLog',
+      'copySpaceLog',
+      'spaceGate',
+      'joiningSpace',
+      'joinSlow',
+      'joinError',
+      'copyShareLink',
+      'copyGuestLink',
+      'activeModules',
+      'enabledViewIds',
+      'foreignSpacePrefill',
+      'sharingOptions',
+      'defaultSharing',
+      'starterChoices',
+      'spaceModuleSettings',
+      'agentModuleSettings',
+      'interpretationTargets',
+      'moduleInstallSettings',
+      'createSpace',
+      'shareSpace',
+      'initializeAsWeSpace',
+      'removeSpace',
+      'setAgentModuleSetting',
+      'setModuleInstalled',
+    ],
+  },
+  'weApp.start': {
+    baseStore: [
+      'stage',
+      'page',
+      'hostKind',
+      'brand',
+      'executorReason',
+      'executorStopped',
+      'identityKnown',
+      'did',
+      'unpublished',
+      'keepsLine',
+      'blocked',
+      'devices',
+      'doors',
+      'signInFirst',
+      'connections',
+      'busy',
+      'lastOutcome',
+      'error',
+      'offlineReason',
+      'makeIdentity',
+      'linkIdentity',
+      'useWords',
+      'signIn',
+      'startNow',
+      'choose',
+      'retry',
+      'showConnections',
+      'openPage',
+      'closePage',
+    ],
+  },
+  'weApp.templates': {
+    templateStore: [
+      'spaceTemplates',
+      'builtInTemplates',
+      'myTemplates',
+      'templateManagementList',
+      'refusedTemplates',
+      'currentTemplate',
+      'appTemplateId',
+      'appTemplateOptions',
+      'operationLoading',
+      'deleteTemplate',
+      'deleteRefusedTemplate',
+      'installFromMarketplace',
+      'installToSpace',
+      'pendingInstall',
+      'confirmInstall',
+      'cancelInstall',
+      'setDefaultTemplate',
+      'setAppTemplate',
+      'deleteMarketplaceTemplate',
+      'toggleInstalled',
+      'followTemplateUpdates',
+      'setFollowTemplateUpdates',
+      'safeMode',
+      'leaveSafeMode',
+      'leaveSafeModeInto',
+    ],
+  },
+  'weApp.themes': {
+    themeStore: [
+      'automaticThemes',
+      'systemThemes',
+      'systemThemeOptions',
+      'currentTheme',
+      'themeManagementList',
+      'operationLoading',
+      'themeScopeGlobal',
+      'themeScopePreviewing',
+      'useTemplateTheme',
+      'setCurrentTheme',
+      'setDefaultTheme',
+      'spaceThemeHiddenBy',
+      'setSystemTheme',
+      'displayPreferences',
+      'currentThemeSides',
+      'setDisplayPreference',
+      'setThemeInstalled',
+      'setThemeScopeGlobal',
+      'setUseTemplateTheme',
+      'themeFork',
+      'cancelThemeFork',
+      'createTheme',
+      'deleteTheme',
+      'installFromMarketplace',
+      'installToSpace',
+      'deleteMarketplaceTheme',
+    ],
+  },
+};
+
 /** By store, then member: the contract namespace a store member is reached under. */
 const NAMESPACE_OF: ReadonlyMap<string, ReadonlyMap<string, string>> = (() => {
   const out = new Map<string, Map<string, string>>();
-  for (const [namespace, stores] of Object.entries(CONTRACT_HOMES))
+  for (const [namespace, stores] of [...Object.entries(CONTRACT_HOMES), ...Object.entries(WE_APP_HOMES)])
     for (const [store, members] of Object.entries(stores)) {
       const byMember = out.get(store) ?? new Map<string, string>();
       for (const member of members) byMember.set(member, namespace);
@@ -2129,21 +2706,17 @@ const NAMESPACE_OF: ReadonlyMap<string, ReadonlyMap<string, string>> = (() => {
 })();
 
 /**
- * WE's host-only members, by store: everything a template may name under a store's name — every
- * classified member that is neither wiring nor a contract member, which is reached under its
- * namespace instead. What `hostOnlyUses` counts a template's uses against, for an install to say how
- * far a template leans on WE.
+ * The datasets a template may name for a write (`record.create`'s and an operation's `dataset`), by
+ * the name it writes, to the `DatasetStore` accessor behind each. A closed set: anything else names
+ * no dataset. Adding an accessor a template may write into means adding it here.
  */
-export const WE_HOST_ONLY_MEMBERS: ReadonlyMap<string, ReadonlySet<string>> = new Map(
-  Object.entries(TEMPLATE_SURFACE).map(([store, members]) => [
-    store,
-    new Set(
-      Object.entries(members)
-        .filter(([member, classification]) => classification !== WIRING && !NAMESPACE_OF.get(store)?.has(member))
-        .map(([member]) => member),
-    ),
-  ]),
-);
+export const DATASET_NAMES: ReadonlyMap<string, string> = new Map([
+  ['currentDataset', 'currentDataset'],
+  ['weApp.spaces.rootDataset', 'rootDataset'],
+  ['weApp.spaces.personalDataset', 'personalDataset'],
+  ['weApp.spaces.globalDataset', 'globalDataset'],
+  ['weApp.spaces.marketplaceDataset', 'marketplaceDataset'],
+]);
 
 /** The store holding a contract namespace's member in WE, or undefined when the namespace has none. */
 export function contractHome(namespace: string, member: string): string | undefined {
@@ -2157,8 +2730,9 @@ export function contractHome(namespace: string, member: string): string | undefi
  * when there is nothing that keeps the member's behaviour.
  *
  * A contract member named under its store (`spaceStore.currentSpace.name`) is the same member under
- * its namespace (`spaceSettings.currentSpace.name`); a member with a neutral equivalent is that
- * (`HOST_ONLY_EQUIVALENTS`). Anything below the member travels with it, as it does in the bag.
+ * its namespace (`spaceSettings.currentSpace.name`), and a member of WE's own is the same under its
+ * app contract (`sessionStore.logout` → `weApp.session.logout`); the current dataset is the host
+ * value `currentDataset`. Anything below the member travels with it, as it does in the bag.
  */
 export function templateApiEquivalent(path: string): string | undefined {
   const [store, member, ...rest] = path.split('.');
@@ -2166,8 +2740,7 @@ export function templateApiEquivalent(path: string): string | undefined {
   const tail = rest.length ? `.${rest.join('.')}` : '';
   const namespace = NAMESPACE_OF.get(store)?.get(member);
   if (namespace) return `${namespace}.${member}${tail}`;
-  const equivalent = HOST_ONLY_EQUIVALENTS[`${store}.${member}`];
-  return equivalent ? `${equivalent}${tail}` : undefined;
+  return store === 'datasetStore' && member === 'currentDataset' ? `currentDataset${tail}` : undefined;
 }
 
 /**
@@ -2674,10 +3247,21 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
       // confirmation, whose answer comes back after the press that asked has finished.
       into[name] = spec.ambient ? method : gated(path, method, options.gesture);
     }
-    bag[key] = filtered;
+    // Only a data door keeps a name of its own (`record`): every store member is in a contract.
+    if (Object.keys(filtered).length) bag[key] = filtered;
   }
   if (contracts.history) ownHistory(contracts.history, stores.historyStore as HistoryStore | undefined, options);
-  Object.assign(bag, contracts);
+  /*
+    WE's app contracts under one root: `weApp.session` is `contracts['weApp.session']`. Every area
+    is present, empty where the grant holds none of it, so a read of one is no value rather than a
+    failed walk.
+  */
+  const weApp: Record<string, Record<string, unknown>> = {};
+  for (const namespace of Object.keys(WE_APP_HOMES)) {
+    weApp[namespace.slice('weApp.'.length)] = contracts[namespace] ?? {};
+    delete contracts[namespace];
+  }
+  Object.assign(bag, contracts, { weApp });
 
   return bag as T;
 }
@@ -2765,9 +3349,20 @@ const EXPRESSION_ROOTS = new Set([
  * namespace's member is classified where its store holds it; a contract member named under its store
  * has none, since the bag does not put it there.
  */
-function classify(path: string): { store: string; member: string; spec: Classification | undefined } | null {
-  const [store, member] = path.split('.');
+/**
+ * Where a path a template writes lands on the surface: the name it is written under (a store, a
+ * neutral namespace or `weApp.<area>`), its member, and the member's classification where WE keeps it.
+ * `spec` is undefined for a member nothing classifies.
+ */
+export function classify(path: string): { store: string; member: string; spec: Classification | undefined } | null {
+  const parts = path.split('.');
+  // WE's app contracts are one segment deeper: `weApp.<area>.<member>`.
+  const [store, member] = parts[0] === 'weApp' ? [`weApp.${parts[1] ?? ''}`, parts[2]] : parts;
   if (!store || !member) return null;
+  if (store in WE_APP_HOMES) {
+    const home = Object.keys(WE_APP_HOMES[store]).find((s) => WE_APP_HOMES[store][s].includes(member));
+    return { store, member, spec: home ? TEMPLATE_SURFACE[home]?.[member] : undefined };
+  }
   if (store in CONTRACT_HOMES) {
     const home = contractHome(store, member);
     return { store, member, spec: home ? TEMPLATE_SURFACE[home]?.[member] : undefined };
@@ -2890,6 +3485,7 @@ export function inspectTemplateSurface(
       !parsed ||
       (TEMPLATE_SURFACE[parsed.store] === undefined &&
         !(root in CONTRACT_HOMES) &&
+        root !== 'weApp' &&
         (EXPRESSION_ROOTS.has(root) || !/Store$/.test(root)))
     )
       continue;

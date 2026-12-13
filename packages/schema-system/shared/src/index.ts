@@ -68,9 +68,6 @@ export {
   HOST_CONTRACTS,
   catalogsNamedBy,
   declaredModules,
-  describeHostOnly,
-  HOST_ONLY_EQUIVALENTS,
-  hostOnlyUses,
   NEUTRAL_NAMESPACES,
   CONTRACT_MEMBERS,
   CONTRACT_NAMESPACES,
@@ -79,6 +76,12 @@ export {
   modelNeeds,
   modelsNamedBy,
   requiredNames,
+  WE_APP_CONTRACT_OF,
+  WE_APP_CONTRACTS,
+  WE_APP_NAMESPACES,
+  WE_APP_ROOT,
+  weAppContractOf,
+  weAppUses,
 } from './contracts';
 export type {
   ModelNeed,
@@ -86,12 +89,13 @@ export type {
   NamedModels,
   RequiredNames,
   HostContract,
-  HostOnlyUse,
   NamedCatalogs,
   ContractArg,
   ContractEvent,
   ContractFreshness,
   ContractMember,
+  WeAppContract,
+  WeAppUse,
 } from './contracts';
 
 // The renderer's own `formatJson`, which store code that lays out the same text calls too.
@@ -109,8 +113,6 @@ export {
   validateSchema,
   validateSemantic,
   withEntities,
-  withHostOnlyBaseline,
-  withHostOnlyReport,
   withOperations,
   controlShapedBoxes,
 } from './semanticValidation';

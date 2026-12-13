@@ -508,7 +508,7 @@ export const TREE_BEHAVIOURS: SchemaProp = {
  * vocabulary and this reader's current choice, neither of which a store can know.
  */
 export function treeArrange(canvas: SchemaProp): SchemaProp {
-  return { $invoke: 'recordStore.arrangeOnTree', args: [canvas, { $: SPINE }, { $: 'event' }] };
+  return { $invoke: 'weApp.content.arrangeOnTree', args: [canvas, { $: SPINE }, { $: 'event' }] };
 }
 
 /**
@@ -720,7 +720,7 @@ export function treeStrip(opts: { below?: string; controls?: SchemaNode[] } = {}
                   placeholder: 'Any connection',
                   value: { $: 'local.spine' },
                   options: {
-                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })',
+                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.models.spaceShapes, foreign: weApp.spaces.currentDatasetEntities })',
                   },
                   onChange: { $setLocal: 'spine', value: { $: 'event.detail' } },
                 },

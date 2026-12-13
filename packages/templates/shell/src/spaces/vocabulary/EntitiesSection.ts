@@ -13,7 +13,7 @@ import { sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
  */
 
 /** Whether the template on screen has a page at `/dna` — where a space's Social DNA is drawn and edited. */
-const HAS_DNA_PAGE = { $: "count(filter(templateStore.currentTemplate.routes, { path: '/dna' }))" };
+const HAS_DNA_PAGE = { $: "count(filter(weApp.templates.currentTemplate.routes, { path: '/dna' }))" };
 
 /** One space-defined model in the list. */
 const shapeRow: SchemaNode = {
@@ -163,18 +163,18 @@ const modelList: SchemaNode[] = [
   {
     type: '$if',
     props: {
-      condition: { $: 'shapeStore.shapesLoaded' },
+      condition: { $: 'weApp.models.shapesLoaded' },
       then: {
         type: '$if',
         props: {
-          condition: { $: 'count(shapeStore.spaceShapes)' },
+          condition: { $: 'count(weApp.models.spaceShapes)' },
           then: {
             type: 'Column',
             props: { gap: '100' },
             children: [
               {
                 type: '$each',
-                props: { items: { $: 'shapeStore.spaceShapes' }, as: 'shape' },
+                props: { items: { $: 'weApp.models.spaceShapes' }, as: 'shape' },
                 children: [shapeRow],
               },
             ],
@@ -221,7 +221,7 @@ const builtInHints: SchemaNode[] = [
       {
         type: '$each',
         props: {
-          items: { $: "filter(shapeStore.hintEntities, { source: 'core' })" },
+          items: { $: "filter(weApp.models.hintEntities, { source: 'core' })" },
           as: 'entity',
         },
         children: [hintEntityRow],

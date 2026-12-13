@@ -234,13 +234,12 @@ export function canvasUndo(canvas: SchemaProp, treeOn?: string) {
   const press = (direction: 'undo' | 'redo'): SchemaProp => {
     const keyed = { $invoke: `history.${direction}`, args: [{ $: key }] };
     if (!treeOn) return keyed;
-    const store = { $invoke: `recordStore.${direction}Canvas`, args: [canvas] };
+    const store = { $invoke: `weApp.content.${direction}Canvas`, args: [canvas] };
     return { $if: { condition: { $: treeOn }, then: store, else: keyed } };
   };
+  // What the buttons show reads the keyed history alone: the tree's own stack is pressed, not read.
   const state = (field: 'canUndo' | 'canRedo' | 'undoLabel' | 'redoLabel', empty: string) =>
-    treeOn
-      ? `(${treeOn} ? recordStore.canvasHistory.${field} : (history.of[${key}].${field} ?? ${empty}))`
-      : `(history.of[${key}].${field} ?? ${empty})`;
+    `(history.of[${key}].${field} ?? ${empty})`;
   return {
     undo: press('undo'),
     redo: press('redo'),
@@ -367,11 +366,11 @@ export function canvasEditing({
             through. Both land on an `EdgeRoute` parented to this canvas — how a claim is drawn is a fact
             about a view. Dropping an end on another card re-attaches the line, which changes the claim.
           */
-          onEdgeAnchor: { $invoke: 'recordStore.anchorOnCanvas', args: [canvas, { $: 'event' }] },
-          onEdgeReroute: { $invoke: 'recordStore.rerouteOnCanvas', args: [canvas, { $: 'event' }] },
-          onEdgeRetarget: { $invoke: 'recordStore.retargetOnCanvas', args: [canvas, { $: 'event' }] },
+          onEdgeAnchor: { $invoke: 'weApp.content.anchorOnCanvas', args: [canvas, { $: 'event' }] },
+          onEdgeReroute: { $invoke: 'weApp.content.rerouteOnCanvas', args: [canvas, { $: 'event' }] },
+          onEdgeRetarget: { $invoke: 'weApp.content.retargetOnCanvas', args: [canvas, { $: 'event' }] },
           // Something dragged in from the Pocket, or from anywhere else, lands where it was dropped.
-          onDrop: { $invoke: 'recordStore.dropOnCanvas', args: [canvas, { $: 'event' }] },
+          onDrop: { $invoke: 'weApp.content.dropOnCanvas', args: [canvas, { $: 'event' }] },
           // Cards can be carried off the canvas — into the Pocket, and from there into any other space.
           carry: true,
         }),

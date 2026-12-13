@@ -56,20 +56,20 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "sessionStore.bootState == 'ready'" },
+            condition: { $: "weApp.session.bootState == 'ready'" },
             then: {
               type: 'Column',
               props: { display: 'contents' },
               children: [
                 {
                   type: 'Column',
-                  props: { display: { $: "layoutStore.panelMaximised ? 'none' : 'flex'" } },
+                  props: { display: { $: "weApp.layout.panelMaximised ? 'none' : 'flex'" } },
                   children: [
                     {
                       type: 'Column',
                       props: {
-                        width: { $: "layoutStore.narrowWindow ? '100%' : (local.expanded ? '256px' : '72px')" },
-                        height: { $: "(layoutStore.narrowWindow && !local.expanded) ? '56px' : '100%'" },
+                        width: { $: "weApp.layout.narrowWindow ? '100%' : (local.expanded ? '256px' : '72px')" },
+                        height: { $: "(weApp.layout.narrowWindow && !local.expanded) ? '56px' : '100%'" },
                         transition: 'width 300 ease-in-out',
                         overflow: 'hidden',
                         bg: 'chrome',
@@ -79,20 +79,20 @@ export const seedBundles: Bundle[] = [
                         top: '0',
                         left: '0',
                         display: {
-                          $: "((layoutStore.narrowWindow && !local.expanded) && layoutStore.chromeCovered) ? 'none' : 'flex'",
+                          $: "((weApp.layout.narrowWindow && !local.expanded) && weApp.layout.chromeCovered) ? 'none' : 'flex'",
                         },
                         'data-we-covers-window': {
-                          $: "(layoutStore.narrowWindow && local.expanded) ? 'true' : 'false'",
+                          $: "(weApp.layout.narrowWindow && local.expanded) ? 'true' : 'false'",
                         },
                         onKeyDown: {
                           $if: {
-                            condition: { $: "(layoutStore.narrowWindow && local.expanded) && event.key == 'Escape'" },
+                            condition: { $: "(weApp.layout.narrowWindow && local.expanded) && event.key == 'Escape'" },
                             then: { $setLocal: 'expanded', value: false },
                           },
                         },
                         onMouseEnter: {
                           $if: {
-                            condition: { $: '!layoutStore.narrowWindow' },
+                            condition: { $: '!weApp.layout.narrowWindow' },
                             then: { $setLocal: 'expanded', value: true },
                           },
                         },
@@ -112,7 +112,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: 'layoutStore.narrowWindow' },
+                                condition: { $: 'weApp.layout.narrowWindow' },
                                 then: {
                                   type: 'Row',
                                   props: {
@@ -215,7 +215,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: '!layoutStore.narrowWindow || local.expanded' },
+                                condition: { $: '!weApp.layout.narrowWindow || local.expanded' },
                                 then: {
                                   type: 'Column',
                                   props: { px: '200', width: '100%' },
@@ -236,7 +236,7 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
@@ -307,7 +307,7 @@ export const seedBundles: Bundle[] = [
                             ay: 'center',
                             overflowY: 'auto',
                             overflowX: 'hidden',
-                            display: { $: "(layoutStore.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
+                            display: { $: "(weApp.layout.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
                           },
                           children: [
                             {
@@ -385,7 +385,7 @@ export const seedBundles: Bundle[] = [
                                                     onClick: [
                                                       {
                                                         $if: {
-                                                          condition: { $: 'layoutStore.narrowWindow' },
+                                                          condition: { $: 'weApp.layout.narrowWindow' },
                                                           then: { $setLocal: 'expanded', value: false },
                                                         },
                                                       },
@@ -519,7 +519,7 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
@@ -590,7 +590,7 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
@@ -658,7 +658,7 @@ export const seedBundles: Bundle[] = [
                             gap: '200',
                             px: '200',
                             py: '300',
-                            display: { $: "(layoutStore.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
+                            display: { $: "(weApp.layout.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
                           },
                           children: [
                             {
@@ -668,7 +668,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: 'sessionStore.devTools' },
+                                    condition: { $: 'weApp.session.devTools' },
                                     then: {
                                       type: 'we-button',
                                       props: {
@@ -685,11 +685,11 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
-                                          { $invoke: 'appStore.deactivateApp' },
+                                          { $invoke: 'weApp.apps.deactivateApp' },
                                           { $invoke: 'shell.openView', args: ['specs'] },
                                         ],
                                         bg: { $: "(shell.activeView == 'specs') ? 'accent-soft' : ''" },
@@ -758,11 +758,11 @@ export const seedBundles: Bundle[] = [
                                     onClick: [
                                       {
                                         $if: {
-                                          condition: { $: 'layoutStore.narrowWindow' },
+                                          condition: { $: 'weApp.layout.narrowWindow' },
                                           then: { $setLocal: 'expanded', value: false },
                                         },
                                       },
-                                      { $invoke: 'appStore.deactivateApp' },
+                                      { $invoke: 'weApp.apps.deactivateApp' },
                                       { $invoke: 'shell.openView', args: ['settings'] },
                                     ],
                                     bg: { $: "(shell.activeView == 'settings') ? 'accent-soft' : ''" },
@@ -816,7 +816,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: 'DropdownMenu',
                                   props: {
-                                    placement: { $: "layoutStore.narrowWindow ? 'top-start' : 'right-end'" },
+                                    placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
                                     items: [
                                       { id: 'profile', label: 'Profile', icon: 'user' },
                                       { id: 'about', label: 'About Coasys', icon: 'info' },
@@ -829,11 +829,11 @@ export const seedBundles: Bundle[] = [
                                           then: [
                                             {
                                               $if: {
-                                                condition: { $: 'layoutStore.narrowWindow' },
+                                                condition: { $: 'weApp.layout.narrowWindow' },
                                                 then: { $setLocal: 'expanded', value: false },
                                               },
                                             },
-                                            { $invoke: 'appStore.deactivateApp' },
+                                            { $invoke: 'weApp.apps.deactivateApp' },
                                             { $invoke: 'shell.openView', args: ['profile'] },
                                           ],
                                         },
@@ -844,7 +844,7 @@ export const seedBundles: Bundle[] = [
                                           then: [
                                             {
                                               $if: {
-                                                condition: { $: 'layoutStore.narrowWindow' },
+                                                condition: { $: 'weApp.layout.narrowWindow' },
                                                 then: { $setLocal: 'expanded', value: false },
                                               },
                                             },
@@ -857,9 +857,9 @@ export const seedBundles: Bundle[] = [
                                           condition: { $: "arg.id == 'logout'" },
                                           then: {
                                             $if: {
-                                              condition: { $: 'sessionStore.isGuest' },
+                                              condition: { $: 'weApp.session.isGuest' },
                                               then: { $setLocal: 'confirmGuestLogout', value: true },
-                                              else: { $invoke: 'sessionStore.logout' },
+                                              else: { $invoke: 'weApp.session.logout' },
                                             },
                                           },
                                         },
@@ -986,7 +986,7 @@ export const seedBundles: Bundle[] = [
                                                 variant: 'solid',
                                                 tone: 'danger',
                                                 onClick: {
-                                                  $invoke: 'sessionStore.logout',
+                                                  $invoke: 'weApp.session.logout',
                                                   onSuccess: [{ $setLocal: 'confirmGuestLogout', value: false }],
                                                 },
                                               },
@@ -1009,7 +1009,7 @@ export const seedBundles: Bundle[] = [
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'identityStore.needsFirstRun' },
+                    condition: { $: 'weApp.keys.needsFirstRun' },
                     then: {
                       type: 'Column',
                       props: {
@@ -1060,8 +1060,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: "identityStore.busy || identityStore.changeBlocked != ''" },
-                                    onClick: { $invoke: 'identityStore.makeIdentity' },
+                                    disabled: { $: "weApp.keys.busy || weApp.keys.changeBlocked != ''" },
+                                    onClick: { $invoke: 'weApp.keys.makeIdentity' },
                                   },
                                   children: [
                                     {
@@ -1073,7 +1073,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: "identityStore.changeBlocked != '' ? 0.55 : 1" },
+                                        opacity: { $: "weApp.keys.changeBlocked != '' ? 0.55 : 1" },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -1102,7 +1102,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "identityStore.changeBlocked ? identityStore.changeBlocked : identityStore.custody.unlock == 'os' ? 'A recovery phrase, no email needed. This computer keeps your master key behind its own sign-in' : 'A recovery phrase, no email needed. This computer keeps your master key behind your passphrase'",
+                                                  $: "weApp.keys.changeBlocked ? weApp.keys.changeBlocked : weApp.keys.custody.unlock == 'os' ? 'A recovery phrase, no email needed. This computer keeps your master key behind its own sign-in' : 'A recovery phrase, no email needed. This computer keeps your master key behind your passphrase'",
                                                 },
                                               ],
                                             },
@@ -1118,8 +1118,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'identityStore.busy' },
-                                    onClick: { $invoke: 'identityStore.startWithoutIdentity' },
+                                    disabled: { $: 'weApp.keys.busy' },
+                                    onClick: { $invoke: 'weApp.keys.startWithoutIdentity' },
                                   },
                                   children: [
                                     {
@@ -1315,13 +1315,13 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: "identityStore.lastOutcome == 'failed'" },
+                                condition: { $: "weApp.keys.lastOutcome == 'failed'" },
                                 then: {
                                   type: 'we-alert',
                                   props: { tone: 'danger' },
                                   children: [
                                     {
-                                      $: "identityStore.error != '' ? `Your identity was not made: ${identityStore.error}` : 'Your identity was not made. Nothing was published; try again.'",
+                                      $: "weApp.keys.error != '' ? `Your identity was not made: ${weApp.keys.error}` : 'Your identity was not made. Nothing was published; try again.'",
                                     },
                                   ],
                                 },
@@ -1362,6 +1362,10 @@ export const seedBundles: Bundle[] = [
               workflows: '^0.2',
               history: '^0.1',
               shell: '^0.6',
+              'we://app/content': '^0.1',
+              'we://app/models': '^0.1',
+              'we://app/spaces': '^0.1',
+              'we://app/themes': '^0.1',
             },
             functions: {
               reactions: '^0.1',
@@ -1388,7 +1392,7 @@ export const seedBundles: Bundle[] = [
                     order: { createdAt: 'desc' },
                     select: ['title', 'createdAt'],
                     limit: 12,
-                    when: { $: 'spaceStore.firstScreenOpen' },
+                    when: { $: 'weApp.spaces.firstScreenOpen' },
                   },
                 },
                 children: [
@@ -3704,7 +3708,7 @@ export const seedBundles: Bundle[] = [
                                                       hoverProps: { color: 'text' },
                                                       onClick: [
                                                         {
-                                                          $invoke: 'themeStore.setCurrentTheme',
+                                                          $invoke: 'weApp.themes.setCurrentTheme',
                                                           args: [{ $: 'theme.id' }],
                                                         },
                                                         {
@@ -23670,7 +23674,7 @@ export const seedBundles: Bundle[] = [
                                     },
                                   },
                                   onEdgeAnchor: {
-                                    $invoke: 'recordStore.anchorOnCanvas',
+                                    $invoke: 'weApp.content.anchorOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23679,7 +23683,7 @@ export const seedBundles: Bundle[] = [
                                     ],
                                   },
                                   onEdgeReroute: {
-                                    $invoke: 'recordStore.rerouteOnCanvas',
+                                    $invoke: 'weApp.content.rerouteOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23688,7 +23692,7 @@ export const seedBundles: Bundle[] = [
                                     ],
                                   },
                                   onEdgeRetarget: {
-                                    $invoke: 'recordStore.retargetOnCanvas',
+                                    $invoke: 'weApp.content.retargetOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23697,7 +23701,7 @@ export const seedBundles: Bundle[] = [
                                     ],
                                   },
                                   onDrop: {
-                                    $invoke: 'recordStore.dropOnCanvas',
+                                    $invoke: 'weApp.content.dropOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23744,7 +23748,7 @@ export const seedBundles: Bundle[] = [
                                     $if: {
                                       condition: { $: 'local.treeMode' },
                                       then: {
-                                        $invoke: 'recordStore.undoCanvas',
+                                        $invoke: 'weApp.content.undoCanvas',
                                         args: [
                                           {
                                             $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23765,7 +23769,7 @@ export const seedBundles: Bundle[] = [
                                     $if: {
                                       condition: { $: 'local.treeMode' },
                                       then: {
-                                        $invoke: 'recordStore.redoCanvas',
+                                        $invoke: 'weApp.content.redoCanvas',
                                         args: [
                                           {
                                             $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -24007,7 +24011,7 @@ export const seedBundles: Bundle[] = [
                                     },
                                   ],
                                   onNodeArrange: {
-                                    $invoke: 'recordStore.arrangeOnTree',
+                                    $invoke: 'weApp.content.arrangeOnTree',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -24812,7 +24816,7 @@ export const seedBundles: Bundle[] = [
                                                   placeholder: 'Any connection',
                                                   value: { $: 'local.spine' },
                                                   options: {
-                                                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })',
+                                                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.models.spaceShapes, foreign: weApp.spaces.currentDatasetEntities })',
                                                   },
                                                   onChange: { $setLocal: 'spine', value: { $: 'event.detail' } },
                                                 },
@@ -27336,7 +27340,7 @@ export const seedBundles: Bundle[] = [
                                       onSave: [
                                         { $setLocal: 'submitting', value: true },
                                         {
-                                          $invoke: 'recordStore.createCardOnCanvas',
+                                          $invoke: 'weApp.content.createCardOnCanvas',
                                           args: [
                                             { $: 'arg' },
                                             {
@@ -27527,7 +27531,7 @@ export const seedBundles: Bundle[] = [
                 order: { createdAt: 'desc' },
                 select: ['title', 'createdAt'],
                 limit: 12,
-                when: { $: 'spaceStore.firstScreenOpen' },
+                when: { $: 'weApp.spaces.firstScreenOpen' },
               },
             },
             $localState: {
@@ -42402,7 +42406,7 @@ export const seedBundles: Bundle[] = [
           {
             type: '$if',
             props: {
-              condition: { $: 'sessionStore.devTools' },
+              condition: { $: 'weApp.session.devTools' },
               then: {
                 type: 'Column',
                 props: { width: '100%', height: '100%' },
@@ -43596,7 +43600,7 @@ export const seedBundles: Bundle[] = [
     bootScreen: {
       type: '$if',
       props: {
-        condition: { $: "sessionStore.signInStep != 'ready'" },
+        condition: { $: "weApp.session.signInStep != 'ready'" },
         exitTransition: { type: 'fade', duration: 400, easing: 'ease-out' },
         then: {
           type: 'Column',
@@ -43614,7 +43618,7 @@ export const seedBundles: Bundle[] = [
               type: '$if',
               props: {
                 condition: {
-                  $: "accountStore.activeAccount && !(accountStore.isFirstRun && sessionStore.signInStep == 'starting')",
+                  $: "weApp.session.activeAccount && !(weApp.session.isFirstRun && weApp.session.signInStep == 'starting')",
                 },
                 then: {
                   type: 'Column',
@@ -43678,7 +43682,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'starting'" },
+            condition: { $: "weApp.start.stage == 'starting'" },
             then: {
               id: 'base__starting',
               type: 'Column',
@@ -43696,7 +43700,7 @@ export const seedBundles: Bundle[] = [
               children: [
                 {
                   type: 'we-image',
-                  props: { src: { $: 'baseStore.brand.mark' }, alt: '', width: '48px', height: '48px' },
+                  props: { src: { $: 'weApp.start.brand.mark' }, alt: '', width: '48px', height: '48px' },
                 },
                 { type: 'we-animated-icon', props: { name: 'spinner', size: 'lg' } },
                 { type: 'we-text', props: { color: 'text-muted' }, children: ['Starting Coasys…'] },
@@ -43707,7 +43711,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'failed'" },
+            condition: { $: "weApp.start.stage == 'failed'" },
             then: {
               id: 'chrome__executor-failed',
               type: 'Column',
@@ -43734,7 +43738,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'baseStore.brand.mark' },
+                            src: { $: 'weApp.start.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -43744,14 +43748,14 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
+                          children: [{ $: 'weApp.start.brand.name' }],
                         },
                       ],
                     },
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                        condition: { $: "weApp.start.identityKnown && weApp.start.did != ''" },
                         then: {
                           type: 'Row',
                           props: { gap: '200', pr: '400' },
@@ -43761,7 +43765,7 @@ export const seedBundles: Bundle[] = [
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
                               },
                               children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
                             },
@@ -43770,7 +43774,7 @@ export const seedBundles: Bundle[] = [
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
                               },
                               children: [
                                 { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
@@ -43794,12 +43798,12 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'heading-xl', tag: 'h1' },
-                          children: [{ $: "baseStore.executorStopped ? 'Coasys stopped' : 'Coasys couldn’t start'" }],
+                          children: [{ $: "weApp.start.executorStopped ? 'Coasys stopped' : 'Coasys couldn’t start'" }],
                         },
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'baseStore.executorStopped' },
+                            condition: { $: 'weApp.start.executorStopped' },
                             then: {
                               type: 'we-text',
                               props: { color: 'text-muted' },
@@ -43813,7 +43817,9 @@ export const seedBundles: Bundle[] = [
                       type: 'we-alert',
                       props: { tone: 'danger' },
                       children: [
-                        { $: "baseStore.executorReason != '' ? baseStore.executorReason : 'Something went wrong.'" },
+                        {
+                          $: "weApp.start.executorReason != '' ? weApp.start.executorReason : 'Something went wrong.'",
+                        },
                       ],
                     },
                     {
@@ -43823,10 +43829,10 @@ export const seedBundles: Bundle[] = [
                           type: 'we-button',
                           props: {
                             variant: 'primary',
-                            loading: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.retry' },
+                            loading: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.retry' },
                           },
-                          children: [{ $: "baseStore.executorStopped ? 'Start Coasys' : 'Try again'" }],
+                          children: [{ $: "weApp.start.executorStopped ? 'Start Coasys' : 'Try again'" }],
                         },
                       ],
                     },
@@ -43839,7 +43845,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'loading' || baseStore.stage == 'handing-off'" },
+            condition: { $: "weApp.start.stage == 'loading' || weApp.start.stage == 'handing-off'" },
             then: {
               id: 'base__connecting',
               type: 'Column',
@@ -43857,13 +43863,13 @@ export const seedBundles: Bundle[] = [
               children: [
                 {
                   type: 'we-image',
-                  props: { src: { $: 'baseStore.brand.mark' }, alt: '', width: '48px', height: '48px' },
+                  props: { src: { $: 'weApp.start.brand.mark' }, alt: '', width: '48px', height: '48px' },
                 },
                 { type: 'we-animated-icon', props: { name: 'spinner', size: 'lg' } },
                 {
                   type: 'we-text',
                   props: { color: 'text-muted' },
-                  children: [{ $: "baseStore.stage == 'loading' ? 'Loading…' : 'Opening your spaces…'" }],
+                  children: [{ $: "weApp.start.stage == 'loading' ? 'Loading…' : 'Opening your spaces…'" }],
                 },
               ],
             },
@@ -43872,7 +43878,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'first-run'" },
+            condition: { $: "weApp.start.stage == 'first-run'" },
             then: {
               id: 'base__first-run',
               type: 'Column',
@@ -43899,7 +43905,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'baseStore.brand.mark' },
+                            src: { $: 'weApp.start.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -43909,14 +43915,14 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
+                          children: [{ $: 'weApp.start.brand.name' }],
                         },
                       ],
                     },
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                        condition: { $: "weApp.start.identityKnown && weApp.start.did != ''" },
                         then: {
                           type: 'Row',
                           props: { gap: '200', pr: '400' },
@@ -43926,7 +43932,7 @@ export const seedBundles: Bundle[] = [
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
                               },
                               children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
                             },
@@ -43935,7 +43941,7 @@ export const seedBundles: Bundle[] = [
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
                               },
                               children: [
                                 { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
@@ -43962,7 +43968,7 @@ export const seedBundles: Bundle[] = [
                           props: { color: 'text-muted' },
                           children: [
                             {
-                              $: "baseStore.signInFirst == 'create-account' ? 'Create an account first. Then set up your identity.' : baseStore.signInFirst == 'sign-in' ? 'Sign in first. Then set up your identity.' : baseStore.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
+                              $: "weApp.start.signInFirst == 'create-account' ? 'Create an account first. Then set up your identity.' : weApp.start.signInFirst == 'sign-in' ? 'Sign in first. Then set up your identity.' : weApp.start.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
                             },
                           ],
                         },
@@ -43975,14 +43981,14 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: "baseStore.signInFirst != ''" },
+                            condition: { $: "weApp.start.signInFirst != ''" },
                             then: {
                               type: 'we-button',
                               props: {
                                 variant: 'bare',
                                 width: '100%',
-                                disabled: { $: 'baseStore.busy' },
-                                onClick: { $invoke: 'baseStore.signIn' },
+                                disabled: { $: 'weApp.start.busy' },
+                                onClick: { $invoke: 'weApp.start.signIn' },
                               },
                               children: [
                                 {
@@ -44019,7 +44025,7 @@ export const seedBundles: Bundle[] = [
                                           type: 'we-text',
                                           children: [
                                             {
-                                              $: "baseStore.signInFirst == 'create-account' ? 'Create account' : 'Sign in'",
+                                              $: "weApp.start.signInFirst == 'create-account' ? 'Create account' : 'Sign in'",
                                             },
                                           ],
                                         },
@@ -44038,8 +44044,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'baseStore.busy || !baseStore.doors.make.open' },
-                                    onClick: { $invoke: 'baseStore.makeIdentity' },
+                                    disabled: { $: 'weApp.start.busy || !weApp.start.doors.make.open' },
+                                    onClick: { $invoke: 'weApp.start.makeIdentity' },
                                   },
                                   children: [
                                     {
@@ -44051,7 +44057,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: '!baseStore.doors.make.open ? 0.55 : 1' },
+                                        opacity: { $: '!weApp.start.doors.make.open ? 0.55 : 1' },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -44080,7 +44086,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "baseStore.doors.make.open ? (baseStore.hostKind == 'phone' ? 'Your master key stays on this phone.' : 'Your master key stays on this computer.') : baseStore.doors.make.note",
+                                                  $: "weApp.start.doors.make.open ? (weApp.start.hostKind == 'phone' ? 'Your master key stays on this phone.' : 'Your master key stays on this computer.') : weApp.start.doors.make.note",
                                                 },
                                               ],
                                             },
@@ -44096,8 +44102,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'baseStore.busy || !baseStore.doors.link.open' },
-                                    onClick: { $invoke: 'baseStore.linkIdentity' },
+                                    disabled: { $: 'weApp.start.busy || !weApp.start.doors.link.open' },
+                                    onClick: { $invoke: 'weApp.start.linkIdentity' },
                                   },
                                   children: [
                                     {
@@ -44109,7 +44115,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: '!baseStore.doors.link.open ? 0.55 : 1' },
+                                        opacity: { $: '!weApp.start.doors.link.open ? 0.55 : 1' },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -44138,7 +44144,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "baseStore.doors.link.open ? (baseStore.hostKind == 'phone' ? 'Enter the code from a computer that has your master key.' : 'Show a code to scan on a device that has your master key.') : baseStore.doors.link.note",
+                                                  $: "weApp.start.doors.link.open ? (weApp.start.hostKind == 'phone' ? 'Enter the code from a computer that has your master key.' : 'Show a code to scan on a device that has your master key.') : weApp.start.doors.link.note",
                                                 },
                                               ],
                                             },
@@ -44154,8 +44160,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'baseStore.busy || !baseStore.doors.words.open' },
-                                    onClick: { $invoke: 'baseStore.useWords' },
+                                    disabled: { $: 'weApp.start.busy || !weApp.start.doors.words.open' },
+                                    onClick: { $invoke: 'weApp.start.useWords' },
                                   },
                                   children: [
                                     {
@@ -44167,7 +44173,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: '!baseStore.doors.words.open ? 0.55 : 1' },
+                                        opacity: { $: '!weApp.start.doors.words.open ? 0.55 : 1' },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -44194,7 +44200,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "baseStore.doors.words.open ? 'Enter your 12 words.' : baseStore.doors.words.note",
+                                                  $: "weApp.start.doors.words.open ? 'Enter your 12 words.' : weApp.start.doors.words.note",
                                                 },
                                               ],
                                             },
@@ -44214,8 +44220,8 @@ export const seedBundles: Bundle[] = [
                           props: {
                             variant: 'bare',
                             width: '100%',
-                            disabled: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.startNow' },
+                            disabled: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.startNow' },
                           },
                           children: [
                             {
@@ -44266,13 +44272,13 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.unpublished != ''" },
+                        condition: { $: "weApp.start.unpublished != ''" },
                         then: {
                           type: 'we-alert',
                           props: { tone: 'warning' },
                           children: [
                             {
-                              $: "baseStore.signInFirst != '' ? 'Couldn’t publish your identity. It is kept on this computer.' : 'Couldn’t publish your identity. To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'",
+                              $: "weApp.start.signInFirst != '' ? 'Couldn’t publish your identity. It is kept on this computer.' : 'Couldn’t publish your identity. To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'",
                             },
                           ],
                         },
@@ -44281,12 +44287,12 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.lastOutcome == 'failed' && baseStore.unpublished == ''" },
+                        condition: { $: "weApp.start.lastOutcome == 'failed' && weApp.start.unpublished == ''" },
                         then: {
                           type: 'we-alert',
                           props: { tone: 'danger' },
                           children: [
-                            { $: "baseStore.error != '' ? baseStore.error : 'Something went wrong. Try again.'" },
+                            { $: "weApp.start.error != '' ? weApp.start.error : 'Something went wrong. Try again.'" },
                           ],
                         },
                       },
@@ -44295,16 +44301,16 @@ export const seedBundles: Bundle[] = [
                       type: '$if',
                       props: {
                         condition: {
-                          $: "baseStore.lastOutcome == 'failed' && baseStore.unpublished != '' && baseStore.error != ''",
+                          $: "weApp.start.lastOutcome == 'failed' && weApp.start.unpublished != '' && weApp.start.error != ''",
                         },
-                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'baseStore.error' }] },
+                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.start.error' }] },
                       },
                     },
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.lastOutcome != 'failed' && baseStore.error != ''" },
-                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'baseStore.error' }] },
+                        condition: { $: "weApp.start.lastOutcome != 'failed' && weApp.start.error != ''" },
+                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.start.error' }] },
                       },
                     },
                   ],
@@ -44316,7 +44322,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'connect'" },
+            condition: { $: "weApp.start.stage == 'connect'" },
             then: {
               id: 'base__connect',
               type: 'Column',
@@ -44343,7 +44349,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'baseStore.brand.mark' },
+                            src: { $: 'weApp.start.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -44353,14 +44359,14 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
+                          children: [{ $: 'weApp.start.brand.name' }],
                         },
                       ],
                     },
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                        condition: { $: "weApp.start.identityKnown && weApp.start.did != ''" },
                         then: {
                           type: 'Row',
                           props: { gap: '200', pr: '400' },
@@ -44370,7 +44376,7 @@ export const seedBundles: Bundle[] = [
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
                               },
                               children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
                             },
@@ -44379,7 +44385,7 @@ export const seedBundles: Bundle[] = [
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
                               },
                               children: [
                                 { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
@@ -44413,15 +44419,15 @@ export const seedBundles: Bundle[] = [
                       children: [
                         {
                           type: '$each',
-                          props: { items: { $: 'baseStore.connections' }, as: 'place' },
+                          props: { items: { $: 'weApp.start.connections' }, as: 'place' },
                           children: [
                             {
                               type: 'we-button',
                               props: {
                                 variant: 'bare',
                                 width: '100%',
-                                disabled: { $: 'baseStore.busy' },
-                                onClick: { $invoke: 'baseStore.choose', args: [{ $: 'place.id' }] },
+                                disabled: { $: 'weApp.start.busy' },
+                                onClick: { $invoke: 'weApp.start.choose', args: [{ $: 'place.id' }] },
                               },
                               children: [
                                 {
@@ -44508,14 +44514,14 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.error != ''" },
-                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'baseStore.error' }] },
+                        condition: { $: "weApp.start.error != ''" },
+                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.start.error' }] },
                       },
                     },
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.error != ''" },
+                        condition: { $: "weApp.start.error != ''" },
                         then: {
                           type: 'Row',
                           children: [
@@ -44523,8 +44529,8 @@ export const seedBundles: Bundle[] = [
                               type: 'we-button',
                               props: {
                                 variant: 'secondary',
-                                loading: { $: 'baseStore.busy' },
-                                onClick: { $invoke: 'baseStore.retry' },
+                                loading: { $: 'weApp.start.busy' },
+                                onClick: { $invoke: 'weApp.start.retry' },
                               },
                               children: ['Try again'],
                             },
@@ -44541,7 +44547,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'offline'" },
+            condition: { $: "weApp.start.stage == 'offline'" },
             then: {
               id: 'chrome__offline',
               type: 'Column',
@@ -44568,7 +44574,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'baseStore.brand.mark' },
+                            src: { $: 'weApp.start.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -44578,14 +44584,14 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
+                          children: [{ $: 'weApp.start.brand.name' }],
                         },
                       ],
                     },
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                        condition: { $: "weApp.start.identityKnown && weApp.start.did != ''" },
                         then: {
                           type: 'Row',
                           props: { gap: '200', pr: '400' },
@@ -44595,7 +44601,7 @@ export const seedBundles: Bundle[] = [
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
                               },
                               children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
                             },
@@ -44604,7 +44610,7 @@ export const seedBundles: Bundle[] = [
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
                               },
                               children: [
                                 { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
@@ -44629,7 +44635,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { color: 'text-muted' },
-                          children: [{ $: 'baseStore.offlineReason' }],
+                          children: [{ $: 'weApp.start.offlineReason' }],
                         },
                       ],
                     },
@@ -44641,8 +44647,8 @@ export const seedBundles: Bundle[] = [
                           type: 'we-button',
                           props: {
                             variant: 'primary',
-                            loading: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.retry' },
+                            loading: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.retry' },
                           },
                           children: ['Try again'],
                         },
@@ -44650,8 +44656,8 @@ export const seedBundles: Bundle[] = [
                           type: 'we-button',
                           props: {
                             variant: 'secondary',
-                            disabled: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.showConnections' },
+                            disabled: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.showConnections' },
                           },
                           children: ['Choose another'],
                         },
@@ -44666,7 +44672,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.page == 'devices'" },
+            condition: { $: "weApp.start.page == 'devices'" },
             then: {
               id: 'base__devices',
               type: 'Column',
@@ -44689,7 +44695,7 @@ export const seedBundles: Bundle[] = [
                   children: [
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', onClick: { $invoke: 'baseStore.closePage' } },
+                      props: { variant: 'ghost', onClick: { $invoke: 'weApp.start.closePage' } },
                       children: [{ type: 'we-icon', props: { name: 'arrow-left', slot: 'start' } }, 'Back'],
                     },
                   ],
@@ -44705,7 +44711,7 @@ export const seedBundles: Bundle[] = [
                       children: [
                         {
                           type: '$each',
-                          props: { items: { $: 'baseStore.devices' }, as: 'device' },
+                          props: { items: { $: 'weApp.start.devices' }, as: 'device' },
                           children: [
                             {
                               type: 'Row',
@@ -44748,7 +44754,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'baseStore.devices.length == 0' },
+                            condition: { $: 'weApp.start.devices.length == 0' },
                             then: {
                               type: 'we-text',
                               props: { color: 'text-muted', px: '400', py: '400' },
@@ -44772,7 +44778,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.page == 'security'" },
+            condition: { $: "weApp.start.page == 'security'" },
             then: {
               id: 'base__security',
               type: 'Column',
@@ -44795,7 +44801,7 @@ export const seedBundles: Bundle[] = [
                   children: [
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', onClick: { $invoke: 'baseStore.closePage' } },
+                      props: { variant: 'ghost', onClick: { $invoke: 'weApp.start.closePage' } },
                       children: [{ type: 'we-icon', props: { name: 'arrow-left', slot: 'start' } }, 'Back'],
                     },
                   ],
@@ -44821,7 +44827,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: 'we-text',
                               props: { flex: '1', minWidth: '0' },
-                              children: [{ $: "baseStore.did != '' ? 'Set up' : 'Not set up'" }],
+                              children: [{ $: "weApp.start.did != '' ? 'Set up' : 'Not set up'" }],
                             },
                           ],
                         },
@@ -44837,14 +44843,14 @@ export const seedBundles: Bundle[] = [
                             {
                               type: 'we-text',
                               props: { flex: '1', minWidth: '0' },
-                              children: [{ $: 'baseStore.keepsLine' }],
+                              children: [{ $: 'weApp.start.keepsLine' }],
                             },
                           ],
                         },
                         {
                           type: '$if',
                           props: {
-                            condition: { $: "baseStore.blocked != ''" },
+                            condition: { $: "weApp.start.blocked != ''" },
                             then: {
                               type: 'Row',
                               props: {
@@ -44863,7 +44869,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: 'we-text',
                                   props: { flex: '1', minWidth: '0' },
-                                  children: [{ $: 'baseStore.blocked' }],
+                                  children: [{ $: 'weApp.start.blocked' }],
                                 },
                               ],
                             },

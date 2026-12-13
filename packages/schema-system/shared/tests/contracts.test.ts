@@ -5,9 +5,8 @@ import {
   CONTRACT_NAMESPACES,
   contractMemberNamed,
   HOST_CONTRACTS,
-  HOST_ONLY_EQUIVALENTS,
-  hostOnlyUses,
   NEUTRAL_NAMESPACES,
+  weAppUses,
 } from '../src/contracts';
 
 describe('host contracts', () => {
@@ -120,31 +119,30 @@ describe('host contracts', () => {
       }
     }
   });
-
-  it('never offer a neutral equivalent for a member a contract holds', () => {
-    for (const member of Object.keys(HOST_ONLY_EQUIVALENTS)) expect(CONTRACT_MEMBERS.has(member), member).toBe(false);
-  });
 });
 
-describe('measuring WE-host-only uses', () => {
-  const members = new Map([['spaceStore', new Set(['firstScreenOpen', 'myMentions'])]]);
-  const section = { type: 'we-text', children: [{ $: 'spaceStore.firstScreenOpen.length' }] };
-  const page = { type: 'Column', children: [section, { type: 'we-text', children: [{ $: 'spaceStore.myMentions' }] }] };
+describe("measuring uses of WE's own app contracts", () => {
+  const section = { type: 'we-text', children: [{ $: 'weApp.spaces.firstScreenOpen.length' }] };
+  const page = {
+    type: 'Column',
+    children: [
+      section,
+      { type: 'we-button', props: { onClick: { $invoke: 'weApp.chrome.setCreateSpaceOpen' } } },
+      { type: 'we-text', children: [{ $: 'navigation.currentPath' }, { $: 'weApp.nowhere.thing' }] },
+    ],
+  };
 
-  it('counts every use in one schema', () => {
-    expect(hostOnlyUses(page, members)).toEqual([
-      { member: 'spaceStore.firstScreenOpen', count: 1 },
-      { member: 'spaceStore.myMentions', count: 1 },
+  it('counts every use in one schema, and nothing outside an app contract', () => {
+    expect(weAppUses(page)).toEqual([
+      { member: 'weApp.chrome.setCreateSpaceOpen', count: 1 },
+      { member: 'weApp.spaces.firstScreenOpen', count: 1 },
     ]);
   });
 
   it('counts a section two schemas hold once, where it is first met, given one seen set', () => {
     const seen = new WeakSet<object>();
-    expect(hostOnlyUses(page, members, { seen }).map((use) => use.member)).toEqual([
-      'spaceStore.firstScreenOpen',
-      'spaceStore.myMentions',
-    ]);
+    expect(weAppUses(page, { seen })).toHaveLength(2);
     // The section on its own, after the page that embeds it: nothing new.
-    expect(hostOnlyUses(section, members, { seen })).toEqual([]);
+    expect(weAppUses(section, { seen })).toEqual([]);
   });
 });

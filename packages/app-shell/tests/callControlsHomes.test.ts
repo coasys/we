@@ -139,9 +139,9 @@ describe('the route a call takes and its quality', () => {
 
 describe('fake participants', () => {
   const FAKE_PARTICIPANTS = /fakePeerCount|addFakePeer|removeFakePeer|Fake participants|fake participant/;
-  /** What draws with the Test people switch off: everything outside a `sessionStore.testPeople` gate. */
+  /** What draws with the Test people switch off: everything outside a `weApp.session.testPeople` gate. */
   const withSwitchOff = (tree: unknown): unknown =>
-    without(tree, (record) => conditionIs(record, 'sessionStore.testPeople'));
+    without(tree, (record) => conditionIs(record, 'weApp.session.testPeople'));
 
   it('draws nothing with the Test people switch off — not an empty or a disabled section', () => {
     for (const module of modules) {

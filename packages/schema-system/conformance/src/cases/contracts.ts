@@ -1199,7 +1199,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['identity.readMarkers'],
     backend: 'held',
     action: 'ops.core.markRead',
-    args: [{ node: 'urn:example:garden-plan', space: 'garden' }, { dataset: 'datasetStore.rootDataset' }],
+    args: [{ node: 'urn:example:garden-plan', space: 'garden' }, { dataset: 'weApp.spaces.rootDataset' }],
   }),
 
   // ── space-settings ────────────────────────────────────────────────────────

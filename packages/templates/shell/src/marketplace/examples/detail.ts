@@ -345,7 +345,7 @@ const stage: SchemaNode = {
    Side
    ------------------------------------------------------------------------------------------------ */
 
-const installing = "bundleStore.marketplaceLoading == 'example-install:' + example.id";
+const installing = "weApp.bundles.marketplaceLoading == 'example-install:' + example.id";
 
 const useIt = (props: Record<string, SchemaProp> = {}): SchemaNode => ({
   type: 'we-button',
@@ -353,7 +353,7 @@ const useIt = (props: Record<string, SchemaProp> = {}): SchemaNode => ({
     variant: 'solid',
     size: 'lg',
     loading: { $: installing },
-    onClick: { $invoke: 'bundleStore.installExample', args: [{ $: 'example.id' }] },
+    onClick: { $invoke: 'weApp.bundles.installExample', args: [{ $: 'example.id' }] },
     ...props,
   },
   children: [{ type: 'we-icon', props: { name: 'download-simple', slot: 'start' } }, 'Use in this space'],

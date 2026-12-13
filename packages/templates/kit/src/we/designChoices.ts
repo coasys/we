@@ -139,7 +139,7 @@ export function themeChoice(after: SchemaProp[] = []): Choice {
         // A built-in has no stored overrides to edit — forking is the way in.
         when: { $: "theme.origin != 'built-in'" },
         onClick: [
-          { $invoke: 'themeStore.setCurrentTheme', args: [{ $: 'theme.id' }] },
+          { $invoke: 'weApp.themes.setCurrentTheme', args: [{ $: 'theme.id' }] },
           { $invoke: 'shell.enterThemeEditing', args: [{ $: 'theme.id' }] },
           ...after,
         ],

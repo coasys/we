@@ -46,9 +46,9 @@ function door(options: {
       disabled: options.soon
         ? true
         : off
-          ? { $: `identityStore.busy || ${off}` }
+          ? { $: `weApp.keys.busy || ${off}` }
           : options.busy
-            ? { $: 'identityStore.busy' }
+            ? { $: 'weApp.keys.busy' }
             : false,
       ...(options.onClick ? { onClick: options.onClick } : {}),
     },
@@ -94,13 +94,13 @@ function door(options: {
  * on a build that cannot make an identity yet, why.
  */
 const keepsLine: ExpressionToken = {
-  $: "identityStore.changeBlocked ? identityStore.changeBlocked : identityStore.custody.unlock == 'os' ? 'A recovery phrase, no email needed. This computer keeps your master key behind its own sign-in' : 'A recovery phrase, no email needed. This computer keeps your master key behind your passphrase'",
+  $: "weApp.keys.changeBlocked ? weApp.keys.changeBlocked : weApp.keys.custody.unlock == 'os' ? 'A recovery phrase, no email needed. This computer keeps your master key behind its own sign-in' : 'A recovery phrase, no email needed. This computer keeps your master key behind your passphrase'",
 };
 
 export const coasysFirstRun: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'identityStore.needsFirstRun' },
+    condition: { $: 'weApp.keys.needsFirstRun' },
     then: {
       type: 'Column',
       props: {
@@ -142,15 +142,15 @@ export const coasysFirstRun: SchemaNode = {
                   title: 'Make my identity here',
                   detail: keepsLine,
                   busy: true,
-                  off: "identityStore.changeBlocked != ''",
-                  onClick: { $invoke: 'identityStore.makeIdentity' },
+                  off: "weApp.keys.changeBlocked != ''",
+                  onClick: { $invoke: 'weApp.keys.makeIdentity' },
                 }),
                 door({
                   icon: 'lightning',
                   title: 'Start now',
                   detail: 'Use Coasys on this computer alone. Make your identity later, to share spaces',
                   busy: true,
-                  onClick: { $invoke: 'identityStore.startWithoutIdentity' },
+                  onClick: { $invoke: 'weApp.keys.startWithoutIdentity' },
                 }),
                 door({
                   icon: 'envelope-simple',
@@ -170,13 +170,13 @@ export const coasysFirstRun: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "identityStore.lastOutcome == 'failed'" },
+                condition: { $: "weApp.keys.lastOutcome == 'failed'" },
                 then: {
                   type: 'we-alert',
                   props: { tone: 'danger' },
                   children: [
                     {
-                      $: "identityStore.error != '' ? `Your identity was not made: ${identityStore.error}` : 'Your identity was not made. Nothing was published; try again.'",
+                      $: "weApp.keys.error != '' ? `Your identity was not made: ${weApp.keys.error}` : 'Your identity was not made. Nothing was published; try again.'",
                     },
                   ],
                 },

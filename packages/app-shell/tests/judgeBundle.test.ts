@@ -39,7 +39,7 @@ const bundle = (): Bundle =>
       meta: meta('Guide', 'app'),
       children: [
         { type: '$part', props: { id: 'host.sidebar' } },
-        { type: 'we-text', children: [{ $: 'templateStore.appTemplateId' }] },
+        { type: 'we-text', children: [{ $: 'weApp.templates.appTemplateId' }] },
       ],
     },
     templates: [
@@ -59,7 +59,7 @@ const bundle = (): Bundle =>
         children: [
           // Named, not declared: a module this build lacks is reported, and its parts draw empty.
           { type: 'we-text', children: [{ $: 'modules.globe.drawsSpace' }] },
-          { type: 'we-button', props: { onClick: { $invoke: 'runtimeStore.trustAgent', args: ['did:x'] } } },
+          { type: 'we-button', props: { onClick: { $invoke: 'weApp.runtime.trustAgent', args: ['did:x'] } } },
           { type: 'we-text', children: [{ $: 'identity.memberDids' }] },
         ],
       },
@@ -178,7 +178,7 @@ describe('judging a bundle', () => {
           {
             type: '$if',
             props: {
-              condition: { $: "spaceStore.spaceGate == 'join'" },
+              condition: { $: "weApp.spaces.spaceGate == 'join'" },
               then: { type: '$part', props: { id: 'host.spaceGate.join' } },
               else: { type: '$part', props: { id: 'host.spaceGate.initialize' } },
             },
@@ -197,8 +197,8 @@ describe('judging a bundle', () => {
     // The app reads the agent's library, which only chrome may; that is granted, and said.
     expect(judged.capabilities.join(' ')).toMatch(/templates/i);
     // A section trusting an agent is past the space tier: admitted, and reported as inert.
-    expect(judged.blocked).toContain('runtimeStore.trustAgent');
-    expect(judged.blocked).not.toContain('templateStore.appTemplateId');
+    expect(judged.blocked).toContain('weApp.runtime.trustAgent');
+    expect(judged.blocked).not.toContain('weApp.templates.appTemplateId');
   });
 
   it('judges a page at the chrome tier, as the app is, and lists it', () => {
@@ -207,16 +207,16 @@ describe('judging a bundle', () => {
       id,
       type: 'Column',
       meta: meta('About', 'page'),
-      children: [{ type: 'we-text', children: [{ $: 'templateStore.appTemplateId' }] }],
+      children: [{ type: 'we-text', children: [{ $: 'weApp.templates.appTemplateId' }] }],
     });
     // The same read, reached by a page and by a space template: only the page is granted it.
     const result = judgeBundle({ ...rest, pages: [page('about')] } as unknown as Bundle, deps);
     expect(result.refusals).toEqual([]);
     expect(result.adds.pages).toEqual(['About']);
-    expect(result.blocked).not.toContain('templateStore.appTemplateId');
+    expect(result.blocked).not.toContain('weApp.templates.appTemplateId');
     const asShell = { ...page('shell'), meta: meta('Shell') };
     expect(judgeBundle({ ...rest, templates: [asShell] } as unknown as Bundle, deps).blocked).toContain(
-      'templateStore.appTemplateId',
+      'weApp.templates.appTemplateId',
     );
   });
 
@@ -228,25 +228,25 @@ describe('judging a bundle', () => {
   });
 
   it('judges the screens before a session at their own fixed tier, and says it brings them', () => {
-    const base = baseScreen(['baseStore.stage', 'baseStore.did', 'baseStore.devices']);
+    const base = baseScreen(['weApp.start.stage', 'weApp.start.did', 'weApp.start.devices']);
     const result = judgeBundle({ ...bundle(), base } as unknown as Bundle, deps);
     expect(result.refusals).toEqual([]);
     expect(result.adds.base).toBe(true);
     // Where it connects, the identity's custody and its devices: the three kinds of read it is for.
-    for (const read of ['baseStore.stage', 'baseStore.did', 'baseStore.devices']) {
+    for (const read of ['weApp.start.stage', 'weApp.start.did', 'weApp.start.devices']) {
       expect(result.blocked).not.toContain(read);
     }
     expect(result.groups).toEqual(expect.arrayContaining(['session', 'keys', 'devices']));
     // The same read from a space template is past its tier.
     const asShell = { ...base, id: 'shell2', meta: meta('Shell 2') };
     const shells = judgeBundle({ ...bundle(), templates: [asShell] } as unknown as Bundle, deps);
-    expect(shells.blocked).toContain('baseStore.stage');
+    expect(shells.blocked).toContain('weApp.start.stage');
     expect(shells.adds.base).toBeUndefined();
   });
 
   it('grants the screens before a session nothing an app has only because somebody signed in', () => {
     // A space's administration and the library: the app's tier holds them, a base's does not.
-    const reads = ['templateStore.appTemplateId', 'spaceStore.spaceGate'];
+    const reads = ['weApp.templates.appTemplateId', 'weApp.spaces.spaceGate'];
     const { app: _app, templates: _templates, display: _display, ...rest } = bundle();
     const result = judgeBundle({ ...rest, base: baseScreen(reads) } as unknown as Bundle, deps);
     expect(result.blocked).toEqual(expect.arrayContaining(reads));
@@ -263,15 +263,15 @@ describe('judging a bundle', () => {
     expect(judged.modulesNotInBuild).toEqual(['globe']);
   });
 
-  it('labels a bundle naming members no other host has as working only in WE, and installs it', () => {
+  it("labels a bundle naming WE's own app contracts as needing WE, and installs it", () => {
     expect(judged.refusals).toEqual([]);
-    // `templateStore.appTemplateId` in the app and `runtimeStore.trustAgent` in a section.
-    expect(judged.weOnly).toBe('Works only in WE: uses 2 members no other host has');
+    // `weApp.templates.appTemplateId` in the app and `weApp.runtime.trustAgent` in a section.
+    expect(judged.weOnly).toBe("Needs WE: uses 2 of WE's own app contracts (runtime, templates)");
     const { app: _app, templates, ...rest } = bundle();
     const neutral = templates!.map((t) => ({
       ...t,
       children: (t.children as { children?: { $?: string }[] }[]).filter(
-        (child) => !JSON.stringify(child).includes('Store.'),
+        (child) => !JSON.stringify(child).includes('weApp.'),
       ),
     }));
     expect(judgeBundle({ ...rest, templates: neutral } as unknown as Bundle, deps).weOnly).toBeUndefined();

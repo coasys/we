@@ -25,11 +25,6 @@ export interface ValidateCase {
    * lends — for a case about a module's functions, so it names none of a real deployment's modules.
    */
   modules?: { id: string; functions: string[] }[];
-  /**
-   * The WE-host-only uses, by member, the deployment holds a portable `document` to while it converts
-   * — for a case about that baseline. Absent, a portable template is allowed none.
-   */
-  baseline?: Record<string, number>;
   /** Judge `document` as one of the deployment's own space or view templates. */
   builtIn?: true;
   /**
@@ -75,7 +70,7 @@ const C = (
   id: string,
   note: string,
   document: unknown,
-  opts: Pick<ValidateCase, 'warnings' | 'modules' | 'baseline' | 'builtIn' | 'retired'> = {},
+  opts: Pick<ValidateCase, 'warnings' | 'modules' | 'builtIn' | 'retired'> = {},
 ): ValidateCase => ({
   id,
   note,
@@ -380,7 +375,6 @@ export const VALIDATE_CASES: ValidateCase[] = [
     {
       retired:
         'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-allows-store-member',
-      baseline: { 'spaceStore.myMentions': 1 },
     },
   ),
   C(
@@ -390,7 +384,6 @@ export const VALIDATE_CASES: ValidateCase[] = [
     {
       retired:
         'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-above-fails-store-member',
-      baseline: { 'spaceStore.myMentions': 1 },
     },
   ),
   C(
@@ -400,7 +393,6 @@ export const VALIDATE_CASES: ValidateCase[] = [
     {
       retired:
         'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-below-fails-store-member',
-      baseline: { 'spaceStore.myMentions': 2 },
     },
   ),
   C(
@@ -410,37 +402,94 @@ export const VALIDATE_CASES: ValidateCase[] = [
     {
       retired:
         'the member it named, spaceStore.myMentions, is no longer one WE has: validate.portable.ratchet-new-member-fails-store-member',
-      baseline: { 'spaceStore.myMentions': 1 },
     },
   ),
   C(
     'validate.portable.host-only-error-store-member',
     'a template that writes contracts declares itself portable, so a member only its first host has is an error',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' })]),
+    {
+      retired:
+        'there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)',
+    },
   ),
   C(
     'validate.portable.ratchet-allows-store-member',
     'a deployment holding its own portable template to a recorded baseline allows the uses the baseline holds',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' })]),
-    { baseline: { 'spaceStore.spaceGate': 1 } },
+    {
+      retired:
+        'there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)',
+    },
   ),
   C(
     'validate.portable.ratchet-above-fails-store-member',
     'a use past the baseline is an error',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' }), text({ $: 'spaceStore.spaceGate' })]),
-    { baseline: { 'spaceStore.spaceGate': 1 } },
+    {
+      retired:
+        'there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)',
+    },
   ),
   C(
     'validate.portable.ratchet-below-fails-store-member',
     'a count below the baseline is an error too, until the baseline is lowered: a use converted away cannot come back',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' })]),
-    { baseline: { 'spaceStore.spaceGate': 2 } },
+    {
+      retired:
+        'there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)',
+    },
   ),
   C(
     'validate.portable.ratchet-new-member-fails-store-member',
     'a member the baseline does not hold is an error, however few its uses',
     requiring({ contracts: [] }, [text({ $: 'spaceStore.spaceGate.length' }), text({ $: 'sessionStore.bootState' })]),
-    { baseline: { 'spaceStore.spaceGate': 1 } },
+    {
+      retired:
+        'there is no WE-host-only use any more: what only WE has is a member of one of its app contracts, which a template lists like any contract (validate.weapp.*)',
+    },
+  ),
+  /* ── WE's own app contracts ─────────────────────────────────────────────────────────────── */
+  C(
+    'validate.weapp.unlisted',
+    "a member of WE's own app contract is a contract member like any other: named and not listed is an error",
+    versioned({ contracts: {} }, [text({ $: 'weApp.spaces.spaceGate.length' })]),
+  ),
+  C(
+    'validate.weapp.listed',
+    'a WE app contract listed by its id and a range is valid, and says the template needs WE',
+    versioned({ contracts: { 'we://app/spaces': '^0.1' } }, [text({ $: 'weApp.spaces.spaceGate.length' })]),
+  ),
+  C(
+    'validate.weapp.out-of-range',
+    'a WE app contract listed at a range its host does not provide is an error',
+    versioned({ contracts: { 'we://app/spaces': '^0.2' } }, [text({ $: 'weApp.spaces.spaceGate.length' })]),
+  ),
+  C(
+    'validate.weapp.unknown-area',
+    'a weApp area WE does not have is an error',
+    versioned({ contracts: {} }, [text({ $: 'weApp.nowhere.thing' })]),
+  ),
+  C(
+    'validate.weapp.unknown-member',
+    "a member WE's app contract does not hold is an error",
+    versioned({ contracts: { 'we://app/spaces': '^0.1' } }, [text({ $: 'weApp.spaces.notAMember' })]),
+  ),
+  C(
+    'validate.weapp.store-name',
+    "a member written under the store that holds it in WE is an error, naming the app contract's name",
+    versioned({ contracts: { 'we://app/spaces': '^0.1' } }, [text({ $: 'spaceStore.spaceGate.length' })]),
+  ),
+  C(
+    'validate.weapp.invoke',
+    "an action of WE's app contract is called by its three-part name",
+    versioned({ contracts: { 'we://app/chrome': '^0.1' } }, [
+      {
+        type: 'we-button',
+        props: { onClick: { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [true] } },
+        children: ['x'],
+      },
+    ]),
   ),
   C(
     'validate.portable.module-member-undeclared',

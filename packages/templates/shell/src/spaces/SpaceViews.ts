@@ -252,7 +252,7 @@ const viewsCard: SchemaNode = {
       children: [
         {
           type: '$each',
-          props: { items: { $: 'filter(spaceStore.spaceFeatures[space.id].views, { enabled: true })' }, as: 'view' },
+          props: { items: { $: 'filter(weApp.spaces.spaceFeatures[space.id].views, { enabled: true })' }, as: 'view' },
           children: [draggableRow],
         },
       ],
@@ -260,7 +260,7 @@ const viewsCard: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'count(filter(spaceStore.spaceFeatures[space.id].views, { enabled: false }))' },
+        condition: { $: 'count(filter(weApp.spaces.spaceFeatures[space.id].views, { enabled: false }))' },
         then: {
           type: 'Column',
           props: { gap: '200', pt: '300', mt: '200', borderTop: '1px solid border' },
@@ -269,7 +269,7 @@ const viewsCard: SchemaNode = {
             {
               type: '$each',
               props: {
-                items: { $: 'filter(spaceStore.spaceFeatures[space.id].views, { enabled: false })' },
+                items: { $: 'filter(weApp.spaces.spaceFeatures[space.id].views, { enabled: false })' },
                 as: 'view',
               },
               children: [viewRow],
@@ -316,7 +316,7 @@ const slotsCard: SchemaNode = {
   type: '$if',
   props: {
     condition: {
-      $: 'space.id == datasetStore.currentDataset.id && count(spaceSettings.viewSlots.filter(s, count(s.options) > 0))',
+      $: 'space.id == currentDataset.id && count(spaceSettings.viewSlots.filter(s, count(s.options) > 0))',
     },
     then: {
       type: 'Column',
@@ -355,7 +355,7 @@ export const spaceViewsSection: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'spaceStore.spaceFeatures[space.id].usesViews' },
+        condition: { $: 'weApp.spaces.spaceFeatures[space.id].usesViews' },
         then: viewsCard,
         // A template with slots and no list of views has something to configure — the card below.
         else: {

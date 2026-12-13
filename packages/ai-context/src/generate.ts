@@ -294,13 +294,23 @@ async function main() {
   const destructive = extractDestructiveMembers(
     resolve(repoRoot, 'packages/app-shell/src/shared/registries/templateSurface.ts'),
   );
-  // The group each store member is granted under — what the validator sorts host-only uses by.
+  /*
+    The group each member is granted under, which the schema CLI sorts a template's uses of WE's app
+    contracts by. A WE app contract's member has its home store's group; a neutral contract's members
+    carry theirs in the contract itself.
+  */
   const groups = extractMemberGroups(resolve(repoRoot, 'packages/app-shell/src/shared/registries/templateSurface.ts'));
   for (const store of contextData.storeEntries) {
     const byMember = groups.get(store.name);
     if (byMember && !store.homes) {
       const own = [...Object.keys(store.state), ...store.actions].filter((member) => byMember.has(member));
       if (own.length) store.groups = Object.fromEntries(own.sort().map((member) => [member, byMember.get(member)!]));
+    } else if (store.homes && store.name.startsWith('weApp.')) {
+      const own = Object.entries(store.homes)
+        .map(([member, home]) => [member, groups.get(home)?.get(member)] as const)
+        .filter((pair): pair is readonly [string, string] => pair[1] !== undefined)
+        .sort(([a], [b]) => a.localeCompare(b));
+      if (own.length) store.groups = Object.fromEntries(own);
     }
     // A namespace's member is classified where its store holds it.
     const home = (action: string) => store.homes?.[action] ?? store.name;

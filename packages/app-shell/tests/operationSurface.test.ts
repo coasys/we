@@ -95,10 +95,10 @@ describe('a bag', () => {
     const { ops, calls } = host();
     const bag = buildTemplateBag({ ops }, { grants: SPACE_TIER }) as unknown as Bag;
     await expect(
-      bag.ops.demo.post({ title: 'Hi' }, { dataset: 'datasetStore.rootDataset', other: 1 }, 'extra'),
+      bag.ops.demo.post({ title: 'Hi' }, { dataset: 'weApp.spaces.rootDataset', other: 1 }, 'extra'),
     ).resolves.toBe('ran demo.post');
     expect(calls).toEqual([
-      ['demo.post', { title: 'Hi' }, { dataset: 'datasetStore.rootDataset', admitChosen: expect.any(Function) }],
+      ['demo.post', { title: 'Hi' }, { dataset: 'weApp.spaces.rootDataset', admitChosen: expect.any(Function) }],
     ]);
   });
 

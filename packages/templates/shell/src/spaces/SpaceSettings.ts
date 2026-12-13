@@ -458,7 +458,7 @@ const moduleStatus: SchemaNode = {
  * How the space is reached from outside, off the space's row: `spaceStore.spaceInvites`, which only
  * WE's own chrome is granted, so an app drawing a list of spaces is never handed every space's link.
  */
-const INVITE = 'spaceStore.spaceInvites[space.id]';
+const INVITE = 'weApp.spaces.spaceInvites[space.id]';
 
 const shareSection: SchemaNode = {
   type: '$if',
@@ -506,7 +506,7 @@ const shareSection: SchemaNode = {
               props: {
                 variant: 'soft',
                 size: 'sm',
-                onClick: { $invoke: 'spaceStore.copyShareLink', args: [{ $: 'space.id' }] },
+                onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'space.id' }] },
               },
               children: [
                 { type: 'we-icon', props: { name: 'copy' } },
@@ -556,7 +556,7 @@ const shareSection: SchemaNode = {
                       props: {
                         variant: 'soft',
                         size: 'sm',
-                        onClick: { $invoke: 'spaceStore.copyGuestLink', args: [{ $: 'space.id' }] },
+                        onClick: { $invoke: 'weApp.spaces.copyGuestLink', args: [{ $: 'space.id' }] },
                       },
                       children: [
                         { type: 'we-icon', props: { name: 'copy' } },
@@ -602,7 +602,7 @@ const shareSection: SchemaNode = {
                   props: {
                     variant: 'secondary',
                     size: 'sm',
-                    onClick: { $invoke: 'spaceStore.shareSpace', args: [{ $: 'space.id' }] },
+                    onClick: { $invoke: 'weApp.spaces.shareSpace', args: [{ $: 'space.id' }] },
                   },
                   children: ['Try again'],
                 },
@@ -649,7 +649,7 @@ const personalAppearanceSection: SchemaNode = {
         {
           type: 'we-select',
           props: {
-            value: { $: 'spaceStore.spaceFeatures[space.id].templateOverride' },
+            value: { $: 'weApp.spaces.spaceFeatures[space.id].templateOverride' },
             options: { $: 'appearance.templateOverrideOptions' },
             onChange: {
               $invoke: 'appearance.setSpaceTemplateOverride',
@@ -666,7 +666,7 @@ const personalAppearanceSection: SchemaNode = {
         {
           type: 'we-select',
           props: {
-            value: { $: 'spaceStore.spaceFeatures[space.id].themeOverride' },
+            value: { $: 'weApp.spaces.spaceFeatures[space.id].themeOverride' },
             options: { $: 'appearance.themeOverrideOptions' },
             onChange: {
               $invoke: 'appearance.setSpaceThemeOverride',
@@ -776,7 +776,7 @@ const modulesSection: SchemaNode = {
     },
     {
       type: '$each',
-      props: { items: { $: 'spaceStore.spaceFeatures[space.id].modules' }, as: 'mod' },
+      props: { items: { $: 'weApp.spaces.spaceFeatures[space.id].modules' }, as: 'mod' },
       children: [moduleRow],
     },
   ],
@@ -853,14 +853,14 @@ const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: 
 const moduleSettingsSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(spaceStore.spaceModuleSettings)' },
+    condition: { $: 'count(weApp.spaces.spaceModuleSettings)' },
     then: {
       type: 'Column',
       props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
       children: [
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.spaceModuleSettings' }, as: 'setting' },
+          props: { items: { $: 'weApp.spaces.spaceModuleSettings' }, as: 'setting' },
           children: [
             {
               type: 'Row',
@@ -1225,7 +1225,7 @@ const interpretationTargetsSection: SchemaNode = {
                       props: {
                         size: 'sm',
                         label: { $: 'candidate' },
-                        checked: { $: 'candidate in spaceStore.interpretationTargets' },
+                        checked: { $: 'candidate in weApp.spaces.interpretationTargets' },
                         disabled: { $: '!space.canAdminister' },
                         onChange: onSpace('setSpaceInterpretation', 'entity: candidate, on: event.detail'),
                       },
@@ -1244,7 +1244,7 @@ const interpretationTargetsSection: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "'Relationship' in spaceStore.interpretationTargets" },
+                condition: { $: "'Relationship' in weApp.spaces.interpretationTargets" },
                 then: {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-faint' },
@@ -1348,8 +1348,8 @@ const TABS = [
 const statusWatch = (surface: 'page' | 'panel'): SchemaNode => ({
   type: 'WhileDrawn',
   props: {
-    onDrawn: { $invoke: 'spaceStore.watchSpaceStatus', args: [{ $: 'space.id' }, surface] },
-    onGone: { $invoke: 'spaceStore.unwatchSpaceStatus', args: [{ $: 'space.id' }, surface] },
+    onDrawn: { $invoke: 'weApp.spaces.watchSpaceStatus', args: [{ $: 'space.id' }, surface] },
+    onGone: { $invoke: 'weApp.spaces.unwatchSpaceStatus', args: [{ $: 'space.id' }, surface] },
   },
 });
 
@@ -1364,7 +1364,7 @@ const statusWatch = (surface: 'page' | 'panel'): SchemaNode => ({
  * panel is as narrow as a phone, and there the tabs fit and stay. Only the panel (`fill`) does this;
  * the page in Settings → Spaces & data keeps its tabs.
  */
-const PANEL_PHONE = 'layoutStore.narrowWindow';
+const PANEL_PHONE = 'weApp.layout.narrowWindow';
 /** On a phone, with a section open — the list is put away. */
 const PANEL_PHONE_PAGE = `${PANEL_PHONE} && local.tabPage`;
 /** On a phone, with the list showing — every section is put away. */
@@ -1468,7 +1468,7 @@ const workflowsSection: SchemaNode = {
     ...FLOWS_LOCALS,
     flow: {
       type: 'string',
-      initial: { $: "shellStore.spaceSettingsTab == 'workflows' ? shellStore.spaceSettingsFocus : ''" },
+      initial: { $: "weApp.chrome.spaceSettingsTab == 'workflows' ? weApp.chrome.spaceSettingsFocus : ''" },
     },
   },
   children: [workflowsPage({})],
@@ -1538,7 +1538,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
       walk away from it. Bound, they would be dragged back the moment anything re-evaluated.
     */
     $localState: {
-      tab: { type: 'string', initial: { $: 'shellStore.spaceSettingsTab' } },
+      tab: { type: 'string', initial: { $: 'weApp.chrome.spaceSettingsTab' } },
       /*
         In the panel on a phone, whether a section is open rather than the list — see `PANEL_PHONE`.
         Open from the start where the panel was opened on a section other than the first: a control
@@ -1547,7 +1547,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
       */
       ...(fill
         ? {
-            tabPage: { type: 'boolean', initial: { $: "shellStore.spaceSettingsTab != 'about'" } },
+            tabPage: { type: 'boolean', initial: { $: "weApp.chrome.spaceSettingsTab != 'about'" } },
             tabFrom: { type: 'string', initial: '' },
           }
         : {}),

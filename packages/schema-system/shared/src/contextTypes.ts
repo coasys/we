@@ -99,8 +99,8 @@ export interface StoreEntry {
   homes?: Record<string, string>;
   /**
    * The capability group each member is granted under (`session`, `content`, `runtime-admin`), by
-   * member. Absent on a contract namespace. What the schema CLI sorts a template's WE-host-only uses
-   * by, so the report says which kinds of host state a template leans on.
+   * member. Absent on a neutral contract's namespace. What the schema CLI sorts a template's uses of
+   * WE's app contracts by, so the report says which kinds of host state a template leans on.
    */
   groups?: Record<string, string>;
 }

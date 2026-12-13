@@ -7,7 +7,7 @@
  * one grant while WE enforced another, so every member must match — classified where
  * `CONTRACT_HOMES` says WE keeps it.
  */
-import { CONTRACT_MEMBERS, HOST_CONTRACTS, HOST_ONLY_EQUIVALENTS } from '@we/schema-shared';
+import { CONTRACT_MEMBERS, HOST_CONTRACTS } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -15,6 +15,7 @@ import {
   CONTRACT_HOMES,
   contractHome,
   TEMPLATE_SURFACE,
+  WE_APP_HOMES,
 } from '../src/shared/registries/templateSurface';
 
 const classified = (path: string) => {
@@ -58,16 +59,23 @@ describe('host contracts against the template surface', () => {
     }
   });
 
-  it('offer neutral equivalents only for members the surface still has under their store', () => {
-    for (const path of Object.keys(HOST_ONLY_EQUIVALENTS)) {
+  it('home every member a template reaches in exactly one contract, neutral or WE app', () => {
+    const homes = new Map<string, string[]>();
+    for (const [namespace, stores] of [...Object.entries(CONTRACT_HOMES), ...Object.entries(WE_APP_HOMES)])
+      for (const [store, members] of Object.entries(stores))
+        for (const member of members)
+          homes.set(`${store}.${member}`, [...(homes.get(`${store}.${member}`) ?? []), namespace]);
+    for (const [path, namespaces] of homes) {
       const [store, member] = path.split('.');
-      const spec = TEMPLATE_SURFACE[store]?.[member];
-      expect(spec, `${path} is not classified`).toBeDefined();
-      expect(spec, `${path} is host wiring`).not.toBe('wiring');
-      expect(
-        Object.values(CONTRACT_HOMES).some((stores) => stores[store]?.includes(member)),
-        `${path} is a contract member`,
-      ).toBe(false);
+      expect(namespaces, `${path} is homed more than once`).toHaveLength(1);
+      expect(TEMPLATE_SURFACE[store]?.[member], `${path} is not classified`).toBeDefined();
+      expect(TEMPLATE_SURFACE[store]?.[member], `${path} is host wiring`).not.toBe('wiring');
+    }
+    // The record pseudo-store is the data door, reached as record.* by every host.
+    for (const [store, members] of Object.entries(TEMPLATE_SURFACE)) {
+      if (store === 'record') continue;
+      for (const [member, spec] of Object.entries(members))
+        if (spec !== 'wiring') expect(homes.has(`${store}.${member}`), `${store}.${member} has no contract`).toBe(true);
     }
   });
 });

@@ -7108,85 +7108,7 @@
       ]
     },
     {
-      "name": "accountStore",
-      "state": {
-        "canManageAccounts": {
-          "type": "boolean"
-        },
-        "accounts": {
-          "type": "array",
-          "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
-        },
-        "activeAccount": {
-          "type": "object",
-          "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
-        },
-        "isFirstRun": {
-          "type": "boolean"
-        },
-        "busy": {
-          "type": "boolean"
-        },
-        "error": {
-          "type": "string"
-        },
-        "pendingRemoval": {
-          "type": "object",
-          "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
-        }
-      },
-      "actions": ["createAccount", "switchAccount", "requestRemoval", "cancelRemoval", "confirmRemoval"],
-      "groups": {
-        "accounts": "session",
-        "activeAccount": "session",
-        "busy": "session",
-        "canManageAccounts": "session",
-        "cancelRemoval": "session",
-        "confirmRemoval": "session",
-        "createAccount": "session",
-        "error": "session",
-        "isFirstRun": "session",
-        "pendingRemoval": "session",
-        "requestRemoval": "session",
-        "switchAccount": "session"
-      },
-      "ambient": ["requestRemoval", "cancelRemoval"],
-      "destructive": ["confirmRemoval"],
-      "needsArgs": ["switchAccount", "requestRemoval"]
-    },
-    {
-      "name": "appStore",
-      "state": {
-        "apps": {
-          "type": "array",
-          "properties": ["id", "name", "image"]
-        },
-        "appsWithWe": {
-          "type": "array",
-          "properties": ["id", "name", "icon", "image"]
-        },
-        "activeAppId": {
-          "type": "string"
-        }
-      },
-      "actions": ["activateApp", "deactivateApp"],
-      "groups": {
-        "activateApp": "navigation",
-        "activeAppId": "navigation",
-        "apps": "navigation",
-        "appsWithWe": "navigation",
-        "deactivateApp": "navigation"
-      },
-      "ambient": ["activateApp", "deactivateApp"],
-      "needsArgs": ["activateApp"]
-    },
-    {
-      "name": "assistantStore",
-      "state": {},
-      "actions": []
-    },
-    {
-      "name": "baseStore",
+      "name": "weApp.start",
       "state": {
         "stage": {
           "type": "string"
@@ -7260,6 +7182,37 @@
         "openPage",
         "closePage"
       ],
+      "homes": {
+        "stage": "baseStore",
+        "page": "baseStore",
+        "hostKind": "baseStore",
+        "brand": "baseStore",
+        "executorReason": "baseStore",
+        "executorStopped": "baseStore",
+        "identityKnown": "baseStore",
+        "did": "baseStore",
+        "unpublished": "baseStore",
+        "keepsLine": "baseStore",
+        "blocked": "baseStore",
+        "devices": "baseStore",
+        "doors": "baseStore",
+        "signInFirst": "baseStore",
+        "connections": "baseStore",
+        "busy": "baseStore",
+        "lastOutcome": "baseStore",
+        "error": "baseStore",
+        "offlineReason": "baseStore",
+        "makeIdentity": "baseStore",
+        "linkIdentity": "baseStore",
+        "useWords": "baseStore",
+        "signIn": "baseStore",
+        "startNow": "baseStore",
+        "choose": "baseStore",
+        "retry": "baseStore",
+        "showConnections": "baseStore",
+        "openPage": "baseStore",
+        "closePage": "baseStore"
+      },
       "groups": {
         "blocked": "keys",
         "brand": "session",
@@ -7291,162 +7244,289 @@
         "unpublished": "keys",
         "useWords": "keys"
       },
-      "ambient": ["showConnections", "openPage", "closePage"],
-      "needsArgs": ["choose", "openPage"]
+      "ambient": ["showConnections", "openPage", "closePage"]
     },
     {
-      "name": "bundleStore",
+      "name": "weApp.session",
       "state": {
-        "pendingInstall": {
-          "type": "object"
+        "bootState": {
+          "type": "string"
         },
-        "installed": {
-          "type": "array"
+        "signInStep": {
+          "type": "string"
+        },
+        "bootError": {
+          "type": "string"
+        },
+        "passwordError": {
+          "type": "boolean"
+        },
+        "loginError": {
+          "type": "string"
+        },
+        "loginLoading": {
+          "type": "boolean"
+        },
+        "createAgentLoading": {
+          "type": "boolean"
+        },
+        "host": {
+          "type": "object",
+          "properties": [
+            "id",
+            "name",
+            "description",
+            "imageUrl",
+            "location",
+            "url",
+            "computeSpecs",
+            "aiModels",
+            "rates"
+          ]
+        },
+        "hostAccount": {
+          "type": "object",
+          "properties": ["email", "remainingCredits", "walletAddress", "freeAccess"]
+        },
+        "isGuest": {
+          "type": "boolean"
+        },
+        "identityCapabilities": {
+          "type": "object",
+          "properties": [
+            "password",
+            "passkey",
+            "masterKey",
+            "recoveryWords",
+            "keyLog",
+            "export",
+            "logOutEverywhere",
+            "deleteAccount",
+            "devices",
+            "linkDevice",
+            "switchDevice",
+            "plan",
+            "billing"
+          ]
+        },
+        "devFeatures": {
+          "type": "boolean"
+        },
+        "devTools": {
+          "type": "boolean"
+        },
+        "testPeople": {
+          "type": "boolean"
+        },
+        "credentialEntered": {
+          "type": "boolean"
+        },
+        "credentialConfirmed": {
+          "type": "boolean"
+        },
+        "canManageAccounts": {
+          "type": "boolean"
+        },
+        "accounts": {
+          "type": "array",
+          "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
+        },
+        "activeAccount": {
+          "type": "object",
+          "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
+        },
+        "isFirstRun": {
+          "type": "boolean"
         },
         "busy": {
           "type": "boolean"
         },
-        "spaceChoices": {
-          "type": "array"
-        },
-        "setUpPicker": {
-          "type": "object"
-        },
-        "marketplaceLoading": {
+        "error": {
           "type": "string"
         },
-        "examples": {
-          "type": "array"
-        },
-        "exampleDetails": {
-          "type": "array"
+        "pendingRemoval": {
+          "type": "object",
+          "properties": ["id", "name", "avatar", "active", "hasAgent", "sharedWithLauncher"]
         }
       },
       "actions": [
-        "installFromFile",
-        "confirmInstall",
-        "cancelInstall",
-        "toggleSpace",
-        "openSetUp",
-        "closeSetUp",
-        "confirmSetUp",
-        "removeBundle",
-        "exportSpace",
-        "publishSpace",
-        "installFromMarketplace",
-        "installExample"
+        "setDevTools",
+        "setTestPeople",
+        "unlock",
+        "touchCredential",
+        "clearPasswordError",
+        "logout",
+        "retryBoot",
+        "createAccount",
+        "switchAccount",
+        "requestRemoval",
+        "cancelRemoval",
+        "confirmRemoval"
       ],
-      "groups": {
-        "busy": "library",
-        "cancelInstall": "library",
-        "closeSetUp": "library",
-        "confirmInstall": "library",
-        "confirmSetUp": "library",
-        "exampleDetails": "library",
-        "examples": "library",
-        "exportSpace": "library",
-        "installExample": "library",
-        "installFromFile": "library",
-        "installFromMarketplace": "library",
-        "installed": "library",
-        "marketplaceLoading": "library",
-        "openSetUp": "library",
-        "pendingInstall": "library",
-        "publishSpace": "library",
-        "removeBundle": "library",
-        "setUpPicker": "library",
-        "spaceChoices": "library",
-        "toggleSpace": "library"
+      "homes": {
+        "bootState": "sessionStore",
+        "signInStep": "sessionStore",
+        "bootError": "sessionStore",
+        "passwordError": "sessionStore",
+        "loginError": "sessionStore",
+        "loginLoading": "sessionStore",
+        "createAgentLoading": "sessionStore",
+        "host": "sessionStore",
+        "hostAccount": "sessionStore",
+        "isGuest": "sessionStore",
+        "identityCapabilities": "sessionStore",
+        "devFeatures": "sessionStore",
+        "devTools": "sessionStore",
+        "setDevTools": "sessionStore",
+        "testPeople": "sessionStore",
+        "setTestPeople": "sessionStore",
+        "credentialEntered": "sessionStore",
+        "credentialConfirmed": "sessionStore",
+        "unlock": "sessionStore",
+        "touchCredential": "sessionStore",
+        "clearPasswordError": "sessionStore",
+        "logout": "sessionStore",
+        "retryBoot": "sessionStore",
+        "canManageAccounts": "accountStore",
+        "accounts": "accountStore",
+        "activeAccount": "accountStore",
+        "isFirstRun": "accountStore",
+        "busy": "accountStore",
+        "error": "accountStore",
+        "pendingRemoval": "accountStore",
+        "createAccount": "accountStore",
+        "switchAccount": "accountStore",
+        "requestRemoval": "accountStore",
+        "cancelRemoval": "accountStore",
+        "confirmRemoval": "accountStore"
       },
-      "ambient": ["cancelInstall", "toggleSpace", "openSetUp", "closeSetUp"],
-      "destructive": ["removeBundle"],
-      "needsArgs": [
-        "installFromFile",
-        "toggleSpace",
-        "openSetUp",
-        "removeBundle",
-        "installFromMarketplace",
-        "installExample"
-      ]
+      "groups": {
+        "accounts": "session",
+        "activeAccount": "session",
+        "bootError": "session",
+        "bootState": "session",
+        "busy": "session",
+        "cancelRemoval": "session",
+        "canManageAccounts": "session",
+        "clearPasswordError": "session",
+        "confirmRemoval": "session",
+        "createAccount": "session",
+        "createAgentLoading": "session",
+        "credentialConfirmed": "session",
+        "credentialEntered": "session",
+        "devFeatures": "session",
+        "devTools": "session",
+        "error": "session",
+        "host": "session",
+        "hostAccount": "session",
+        "identityCapabilities": "session",
+        "isFirstRun": "session",
+        "isGuest": "session",
+        "loginError": "session",
+        "loginLoading": "session",
+        "logout": "session",
+        "passwordError": "session",
+        "pendingRemoval": "session",
+        "requestRemoval": "session",
+        "retryBoot": "session",
+        "setDevTools": "session",
+        "setTestPeople": "session",
+        "signInStep": "session",
+        "switchAccount": "session",
+        "testPeople": "session",
+        "touchCredential": "session",
+        "unlock": "session"
+      },
+      "ambient": ["touchCredential", "clearPasswordError", "requestRemoval", "cancelRemoval"],
+      "destructive": ["confirmRemoval"]
     },
     {
-      "name": "chatStore",
-      "state": {},
-      "actions": []
-    },
-    {
-      "name": "clockStore",
-      "state": {},
-      "actions": []
-    },
-    {
-      "name": "datasetStore",
+      "name": "weApp.keys",
       "state": {
-        "datasets": {
-          "type": "array",
-          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
-        },
-        "currentDataset": {
-          "type": "object",
-          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
-        },
-        "currentDatasetEntities": {
-          "type": "array"
-        },
-        "systemDatasetUuids": {
-          "type": "array"
-        },
-        "rootDataset": {
-          "type": "object",
-          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
-        },
-        "personalDataset": {
-          "type": "object",
-          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
-        },
-        "globalDataset": {
-          "type": "object",
-          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
-        },
-        "marketplaceDataset": {
-          "type": "object",
-          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
-        },
-        "globalSpaceConfigured": {
+        "canChange": {
           "type": "boolean"
         },
-        "globalSpaceId": {
+        "changeBlocked": {
           "type": "string"
         },
-        "marketplaceConfigured": {
-          "type": "boolean"
-        },
-        "marketplaceId": {
+        "status": {
           "type": "object"
         },
-        "marketplaceJoined": {
+        "statusLoaded": {
           "type": "boolean"
+        },
+        "did": {
+          "type": "string"
+        },
+        "keyLog": {
+          "type": "array",
+          "properties": ["seq", "position", "icon", "title", "detail", "hash", "hashShort", "thisComputer"]
+        },
+        "keyLogLoaded": {
+          "type": "boolean"
+        },
+        "forked": {
+          "type": "boolean"
+        },
+        "custody": {
+          "type": "object"
+        },
+        "pending": {
+          "type": "boolean"
+        },
+        "needsFirstRun": {
+          "type": "boolean"
+        },
+        "busy": {
+          "type": "boolean"
+        },
+        "lastOutcome": {
+          "type": "string"
+        },
+        "error": {
+          "type": "string"
         }
       },
-      "actions": [],
+      "actions": ["makeIdentity", "startWithoutIdentity"],
+      "homes": {
+        "canChange": "identityStore",
+        "changeBlocked": "identityStore",
+        "status": "identityStore",
+        "statusLoaded": "identityStore",
+        "did": "identityStore",
+        "keyLog": "identityStore",
+        "keyLogLoaded": "identityStore",
+        "forked": "identityStore",
+        "custody": "identityStore",
+        "pending": "identityStore",
+        "needsFirstRun": "identityStore",
+        "busy": "identityStore",
+        "lastOutcome": "identityStore",
+        "error": "identityStore",
+        "makeIdentity": "identityStore",
+        "startWithoutIdentity": "identityStore"
+      },
       "groups": {
-        "currentDataset": "content",
-        "currentDatasetEntities": "content",
-        "datasets": "spaces",
-        "globalDataset": "navigation",
-        "globalSpaceConfigured": "navigation",
-        "globalSpaceId": "space-admin",
-        "marketplaceConfigured": "navigation",
-        "marketplaceDataset": "library",
-        "marketplaceId": "navigation",
-        "marketplaceJoined": "spaces",
-        "personalDataset": "agent",
-        "rootDataset": "agent",
-        "systemDatasetUuids": "spaces"
+        "busy": "keys",
+        "canChange": "keys",
+        "changeBlocked": "keys",
+        "custody": "keys",
+        "did": "keys",
+        "error": "keys",
+        "forked": "keys",
+        "keyLog": "keys",
+        "keyLogLoaded": "keys",
+        "lastOutcome": "keys",
+        "makeIdentity": "keys",
+        "needsFirstRun": "keys",
+        "pending": "keys",
+        "startWithoutIdentity": "keys",
+        "status": "keys",
+        "statusLoaded": "keys"
       }
     },
     {
-      "name": "deviceStore",
+      "name": "weApp.devices",
       "state": {
         "devices": {
           "type": "array",
@@ -7574,6 +7654,56 @@
         "serveFrom",
         "removeServer"
       ],
+      "homes": {
+        "devices": "deviceStore",
+        "devicesLoaded": "deviceStore",
+        "serving": "deviceStore",
+        "deviceNoun": "deviceStore",
+        "canManage": "deviceStore",
+        "canShowCode": "deviceStore",
+        "canAskMaster": "deviceStore",
+        "canRotateMaster": "deviceStore",
+        "canRestore": "deviceStore",
+        "canRemoveMaster": "deviceStore",
+        "masterWaiting": "deviceStore",
+        "encMismatch": "deviceStore",
+        "masterUnsent": "deviceStore",
+        "masterLeft": "deviceStore",
+        "deletingMaster": "deviceStore",
+        "requests": "deviceStore",
+        "error": "deviceStore",
+        "addDevice": "deviceStore",
+        "addBot": "deviceStore",
+        "scanDevice": "deviceStore",
+        "showCode": "deviceStore",
+        "takeMaster": "deviceStore",
+        "askMaster": "deviceStore",
+        "sendMaster": "deviceStore",
+        "deleteMasterKey": "deviceStore",
+        "answerRequest": "deviceStore",
+        "rename": "deviceStore",
+        "unlink": "deviceStore",
+        "confirmingUnlink": "deviceStore",
+        "unlinkLeavesNoMaster": "deviceStore",
+        "unlinking": "deviceStore",
+        "cancelUnlink": "deviceStore",
+        "unlinkThisComputer": "deviceStore",
+        "revoke": "deviceStore",
+        "rotateMaster": "deviceStore",
+        "restore": "deviceStore",
+        "removeMaster": "deviceStore",
+        "canSwitch": "deviceStore",
+        "servers": "deviceStore",
+        "servingProblem": "deviceStore",
+        "sessionEnded": "deviceStore",
+        "serverAddress": "deviceStore",
+        "serverError": "deviceStore",
+        "serverBusy": "deviceStore",
+        "setServerAddress": "deviceStore",
+        "addServer": "deviceStore",
+        "serveFrom": "deviceStore",
+        "removeServer": "deviceStore"
+      },
       "groups": {
         "addBot": "devices",
         "addDevice": "devices",
@@ -7581,13 +7711,13 @@
         "answerRequest": "devices",
         "askMaster": "devices",
         "canAskMaster": "devices",
+        "cancelUnlink": "devices",
         "canManage": "devices",
         "canRemoveMaster": "devices",
         "canRestore": "devices",
         "canRotateMaster": "devices",
         "canShowCode": "devices",
         "canSwitch": "devices",
-        "cancelUnlink": "devices",
         "confirmingUnlink": "devices",
         "deleteMasterKey": "devices",
         "deletingMaster": "devices",
@@ -7620,307 +7750,272 @@
         "showCode": "devices",
         "takeMaster": "devices",
         "unlink": "devices",
+        "unlinking": "devices",
         "unlinkLeavesNoMaster": "devices",
-        "unlinkThisComputer": "devices",
-        "unlinking": "devices"
+        "unlinkThisComputer": "devices"
       },
-      "ambient": ["cancelUnlink", "setServerAddress"],
-      "needsArgs": ["answerRequest", "rename", "unlink", "revoke", "setServerAddress", "serveFrom", "removeServer"]
+      "ambient": ["cancelUnlink", "setServerAddress"]
     },
     {
-      "name": "editorStore",
+      "name": "weApp.runtime",
       "state": {
-        "pickerOpen": {
+        "canManageTrust": {
           "type": "boolean"
         },
-        "pickerAction": {
-          "type": "string"
-        },
-        "pickerDefaultName": {
-          "type": "string"
-        },
-        "pickerDefaultIcon": {
-          "type": "string"
-        },
-        "pickerShowDestination": {
-          "type": "boolean"
-        }
-      },
-      "actions": [
-        "editApp",
-        "forkApp",
-        "confirmPicker",
-        "cancelPicker",
-        "close",
-        "closeCodePanel",
-        "closeThemePanel",
-        "toggleVisualPanel"
-      ],
-      "groups": {
-        "cancelPicker": "editor",
-        "close": "editor",
-        "closeCodePanel": "editor",
-        "closeThemePanel": "editor",
-        "confirmPicker": "editor",
-        "editApp": "editor",
-        "forkApp": "editor",
-        "pickerAction": "editor",
-        "pickerDefaultIcon": "editor",
-        "pickerDefaultName": "editor",
-        "pickerOpen": "editor",
-        "pickerShowDestination": "editor",
-        "toggleVisualPanel": "editor"
-      },
-      "ambient": ["cancelPicker", "close", "closeCodePanel", "closeThemePanel", "toggleVisualPanel"],
-      "needsArgs": ["confirmPicker"]
-    },
-    {
-      "name": "historyStore",
-      "state": {},
-      "actions": []
-    },
-    {
-      "name": "identityStore",
-      "state": {
-        "canChange": {
+        "canManageNetwork": {
           "type": "boolean"
         },
-        "changeBlocked": {
-          "type": "string"
-        },
-        "status": {
-          "type": "object"
-        },
-        "statusLoaded": {
+        "canRestartNetwork": {
           "type": "boolean"
         },
-        "did": {
-          "type": "string"
+        "canManageApps": {
+          "type": "boolean"
         },
-        "keyLog": {
+        "canManageLanguages": {
+          "type": "boolean"
+        },
+        "canConfigureExecutor": {
+          "type": "boolean"
+        },
+        "executorOnServer": {
+          "type": "boolean"
+        },
+        "unsupportedCapabilities": {
           "type": "array",
-          "properties": ["seq", "position", "icon", "title", "detail", "hash", "hashShort", "thisComputer"]
+          "properties": ["name", "firstSeen"]
         },
-        "keyLogLoaded": {
-          "type": "boolean"
+        "languages": {
+          "type": "array",
+          "properties": ["address", "name", "system"]
         },
-        "forked": {
-          "type": "boolean"
+        "trustedAgents": {
+          "type": "array"
         },
-        "custody": {
-          "type": "object"
+        "authorizedApps": {
+          "type": "array",
+          "properties": ["id", "name", "description", "url", "iconUrl", "capabilities", "revoked"]
+        },
+        "networkMetrics": {
+          "type": "string"
+        },
+        "peerInfos": {
+          "type": "array"
+        },
+        "peerInfosReadable": {
+          "type": "string"
         },
         "pending": {
-          "type": "boolean"
-        },
-        "needsFirstRun": {
-          "type": "boolean"
-        },
-        "busy": {
-          "type": "boolean"
-        },
-        "lastOutcome": {
-          "type": "string"
+          "type": "array"
         },
         "error": {
           "type": "string"
-        }
-      },
-      "actions": ["makeIdentity", "startWithoutIdentity"],
-      "groups": {
-        "busy": "keys",
-        "canChange": "keys",
-        "changeBlocked": "keys",
-        "custody": "keys",
-        "did": "keys",
-        "error": "keys",
-        "forked": "keys",
-        "keyLog": "keys",
-        "keyLogLoaded": "keys",
-        "lastOutcome": "keys",
-        "makeIdentity": "keys",
-        "needsFirstRun": "keys",
-        "pending": "keys",
-        "startWithoutIdentity": "keys",
-        "status": "keys",
-        "statusLoaded": "keys"
-      }
-    },
-    {
-      "name": "interpretationStore",
-      "state": {
-        "runningCount": {
+        },
+        "canBackUp": {
+          "type": "boolean"
+        },
+        "logLevels": {
+          "type": "array",
+          "properties": ["crate", "level"]
+        },
+        "backupStatus": {
+          "type": "string"
+        },
+        "mcpEnabled": {
+          "type": "boolean"
+        },
+        "mcpPort": {
           "type": "number"
         },
-        "runningPasses": {
-          "type": "array"
-        }
-      },
-      "actions": ["exportInterpretationLog"],
-      "groups": {
-        "exportInterpretationLog": "content",
-        "runningCount": "presence",
-        "runningPasses": "presence"
-      },
-      "needsArgs": ["exportInterpretationLog"]
-    },
-    {
-      "name": "layoutStore",
-      "state": {
-        "dockGeometry": {
-          "type": "object"
-        },
-        "dockResizing": {
+        "executorRestartPending": {
           "type": "boolean"
         },
-        "panelMaximised": {
-          "type": "boolean"
-        },
-        "narrowWindow": {
-          "type": "boolean"
-        },
-        "chromeCovered": {
-          "type": "boolean"
-        },
-        "dockPlacement": {
-          "type": "object"
-        },
-        "panelFrames": {
-          "type": "object"
-        },
-        "movingDock": {
+        "executorConfigFile": {
           "type": "string"
         },
-        "activeSnap": {
-          "type": "object"
+        "executorConfigRows": {
+          "type": "array",
+          "properties": ["id", "key", "value", "kind", "choice", "editable", "note"]
         },
-        "snapTargets": {
-          "type": "array"
-        },
-        "insertSlots": {
-          "type": "array"
-        },
-        "activeInsert": {
+        "executorLogTail": {
           "type": "string"
         },
-        "dragGhost": {
-          "type": "object"
-        },
-        "layoutPinned": {
-          "type": "object"
-        },
-        "panelSupplied": {
-          "type": "object"
-        },
-        "customisingLayout": {
+        "canRestartExecutor": {
           "type": "boolean"
         },
-        "panelsHidden": {
-          "type": "boolean"
+        "pendingConsent": {
+          "type": "object",
+          "properties": ["kind", "title", "message", "app", "peerId"]
         },
-        "hasPanels": {
-          "type": "boolean"
+        "consentSecret": {
+          "type": "string"
         }
       },
       "actions": [
-        "beginDockResize",
-        "resizeDock",
-        "endDockResize",
-        "fitDock",
-        "beginDockMove",
-        "raiseDock",
-        "moveDock",
-        "beginTabDrag",
-        "moveTab",
-        "endTabDrag",
-        "endDockMove",
-        "resetDockToLayout",
-        "saveLayout",
-        "snapDock",
-        "toggleMaximiseDock",
-        "toggleDockDisplace",
-        "toggleCollapseDock",
-        "toggleStowLane",
-        "closeModulePanel",
-        "togglePanelsHidden",
-        "returnHome"
+        "loadLanguages",
+        "installLanguage",
+        "removeLanguage",
+        "loadTrustedAgents",
+        "trustAgent",
+        "untrustAgent",
+        "loadAuthorizedApps",
+        "revokeApp",
+        "removeApp",
+        "loadNetworkMetrics",
+        "copyNetworkMetrics",
+        "restartNetwork",
+        "loadPeerInfos",
+        "copyPeerInfos",
+        "addPeerInfos",
+        "setMcpEnabled",
+        "setLogLevel",
+        "removeLogLevel",
+        "exportDatabase",
+        "importDatabase",
+        "setMcpPort",
+        "restartExecutor",
+        "setExecutorConfigValue",
+        "loadExecutorLogTail",
+        "approveConsent",
+        "denyConsent",
+        "dismissConsentSecret"
       ],
+      "homes": {
+        "canManageTrust": "runtimeStore",
+        "canManageNetwork": "runtimeStore",
+        "canRestartNetwork": "runtimeStore",
+        "canManageApps": "runtimeStore",
+        "canManageLanguages": "runtimeStore",
+        "canConfigureExecutor": "runtimeStore",
+        "executorOnServer": "runtimeStore",
+        "unsupportedCapabilities": "runtimeStore",
+        "languages": "runtimeStore",
+        "trustedAgents": "runtimeStore",
+        "authorizedApps": "runtimeStore",
+        "networkMetrics": "runtimeStore",
+        "peerInfos": "runtimeStore",
+        "peerInfosReadable": "runtimeStore",
+        "pending": "runtimeStore",
+        "error": "runtimeStore",
+        "canBackUp": "runtimeStore",
+        "logLevels": "runtimeStore",
+        "backupStatus": "runtimeStore",
+        "mcpEnabled": "runtimeStore",
+        "mcpPort": "runtimeStore",
+        "executorRestartPending": "runtimeStore",
+        "executorConfigFile": "runtimeStore",
+        "executorConfigRows": "runtimeStore",
+        "executorLogTail": "runtimeStore",
+        "canRestartExecutor": "runtimeStore",
+        "pendingConsent": "runtimeStore",
+        "consentSecret": "runtimeStore",
+        "loadLanguages": "runtimeStore",
+        "installLanguage": "runtimeStore",
+        "removeLanguage": "runtimeStore",
+        "loadTrustedAgents": "runtimeStore",
+        "trustAgent": "runtimeStore",
+        "untrustAgent": "runtimeStore",
+        "loadAuthorizedApps": "runtimeStore",
+        "revokeApp": "runtimeStore",
+        "removeApp": "runtimeStore",
+        "loadNetworkMetrics": "runtimeStore",
+        "copyNetworkMetrics": "runtimeStore",
+        "restartNetwork": "runtimeStore",
+        "loadPeerInfos": "runtimeStore",
+        "copyPeerInfos": "runtimeStore",
+        "addPeerInfos": "runtimeStore",
+        "setMcpEnabled": "runtimeStore",
+        "setLogLevel": "runtimeStore",
+        "removeLogLevel": "runtimeStore",
+        "exportDatabase": "runtimeStore",
+        "importDatabase": "runtimeStore",
+        "setMcpPort": "runtimeStore",
+        "restartExecutor": "runtimeStore",
+        "setExecutorConfigValue": "runtimeStore",
+        "loadExecutorLogTail": "runtimeStore",
+        "approveConsent": "runtimeStore",
+        "denyConsent": "runtimeStore",
+        "dismissConsentSecret": "runtimeStore"
+      },
       "groups": {
-        "activeInsert": "chrome-only",
-        "activeSnap": "chrome-only",
-        "beginDockMove": "chrome-only",
-        "beginDockResize": "chrome-only",
-        "beginTabDrag": "chrome-only",
-        "chromeCovered": "view-state",
-        "closeModulePanel": "chrome-only",
-        "customisingLayout": "chrome-only",
-        "dockGeometry": "chrome-only",
-        "dockPlacement": "chrome-only",
-        "dockResizing": "chrome-only",
-        "dragGhost": "chrome-only",
-        "endDockMove": "chrome-only",
-        "endDockResize": "chrome-only",
-        "endTabDrag": "chrome-only",
-        "fitDock": "chrome-only",
-        "hasPanels": "chrome-only",
-        "insertSlots": "chrome-only",
-        "layoutPinned": "chrome-only",
-        "moveDock": "chrome-only",
-        "moveTab": "chrome-only",
-        "movingDock": "chrome-only",
-        "narrowWindow": "view-state",
-        "panelFrames": "chrome-only",
-        "panelMaximised": "view-state",
-        "panelSupplied": "chrome-only",
-        "panelsHidden": "chrome-only",
-        "raiseDock": "chrome-only",
-        "resetDockToLayout": "chrome-only",
-        "resizeDock": "chrome-only",
-        "returnHome": "chrome-only",
-        "saveLayout": "chrome-only",
-        "snapDock": "chrome-only",
-        "snapTargets": "chrome-only",
-        "toggleCollapseDock": "chrome-only",
-        "toggleDockDisplace": "chrome-only",
-        "toggleMaximiseDock": "chrome-only",
-        "togglePanelsHidden": "chrome-only",
-        "toggleStowLane": "chrome-only"
+        "addPeerInfos": "runtime-admin",
+        "approveConsent": "runtime-admin",
+        "authorizedApps": "runtime-admin",
+        "backupStatus": "runtime-admin",
+        "canBackUp": "runtime-admin",
+        "canConfigureExecutor": "runtime-admin",
+        "canManageApps": "runtime-admin",
+        "canManageLanguages": "runtime-admin",
+        "canManageNetwork": "runtime-admin",
+        "canManageTrust": "runtime-admin",
+        "canRestartExecutor": "runtime-admin",
+        "canRestartNetwork": "runtime-admin",
+        "consentSecret": "runtime-admin",
+        "copyNetworkMetrics": "runtime-admin",
+        "copyPeerInfos": "runtime-admin",
+        "denyConsent": "runtime-admin",
+        "dismissConsentSecret": "runtime-admin",
+        "error": "runtime-admin",
+        "executorConfigFile": "runtime-admin",
+        "executorConfigRows": "runtime-admin",
+        "executorLogTail": "runtime-admin",
+        "executorOnServer": "runtime-admin",
+        "executorRestartPending": "runtime-admin",
+        "exportDatabase": "runtime-admin",
+        "importDatabase": "runtime-admin",
+        "installLanguage": "runtime-admin",
+        "languages": "runtime-admin",
+        "loadAuthorizedApps": "runtime-admin",
+        "loadExecutorLogTail": "runtime-admin",
+        "loadLanguages": "runtime-admin",
+        "loadNetworkMetrics": "runtime-admin",
+        "loadPeerInfos": "runtime-admin",
+        "loadTrustedAgents": "runtime-admin",
+        "logLevels": "runtime-admin",
+        "mcpEnabled": "runtime-admin",
+        "mcpPort": "runtime-admin",
+        "networkMetrics": "runtime-admin",
+        "peerInfos": "runtime-admin",
+        "peerInfosReadable": "runtime-admin",
+        "pending": "runtime-admin",
+        "pendingConsent": "runtime-admin",
+        "removeApp": "runtime-admin",
+        "removeLanguage": "runtime-admin",
+        "removeLogLevel": "runtime-admin",
+        "restartExecutor": "runtime-admin",
+        "restartNetwork": "runtime-admin",
+        "revokeApp": "runtime-admin",
+        "setExecutorConfigValue": "runtime-admin",
+        "setLogLevel": "runtime-admin",
+        "setMcpEnabled": "runtime-admin",
+        "setMcpPort": "runtime-admin",
+        "trustAgent": "runtime-admin",
+        "trustedAgents": "runtime-admin",
+        "unsupportedCapabilities": "runtime-admin",
+        "untrustAgent": "runtime-admin"
       },
       "ambient": [
-        "resizeDock",
-        "endDockResize",
-        "raiseDock",
-        "moveDock",
-        "moveTab",
-        "endTabDrag",
-        "endDockMove",
-        "closeModulePanel",
-        "togglePanelsHidden"
+        "loadLanguages",
+        "loadTrustedAgents",
+        "loadAuthorizedApps",
+        "loadNetworkMetrics",
+        "loadPeerInfos",
+        "loadExecutorLogTail",
+        "dismissConsentSecret"
       ],
-      "needsArgs": [
-        "beginDockResize",
-        "resizeDock",
-        "fitDock",
-        "beginDockMove",
-        "raiseDock",
-        "moveDock",
-        "beginTabDrag",
-        "moveTab",
-        "endTabDrag",
-        "endDockMove",
-        "resetDockToLayout",
-        "saveLayout",
-        "snapDock",
-        "toggleMaximiseDock",
-        "toggleDockDisplace",
-        "toggleCollapseDock",
-        "toggleStowLane",
-        "closeModulePanel",
-        "returnHome"
+      "destructive": [
+        "removeLanguage",
+        "trustAgent",
+        "untrustAgent",
+        "revokeApp",
+        "removeApp",
+        "restartNetwork",
+        "importDatabase",
+        "restartExecutor",
+        "approveConsent"
       ]
     },
     {
-      "name": "modelAdminStore",
+      "name": "weApp.ai",
       "state": {
         "canManageAi": {
           "type": "boolean"
@@ -8113,6 +8208,66 @@
         "skipAiSetup",
         "finishAiSetup"
       ],
+      "homes": {
+        "canManageAi": "modelAdminStore",
+        "canConfigureAi": "modelAdminStore",
+        "aiModels": "modelAdminStore",
+        "aiTasks": "modelAdminStore",
+        "aiForm": "modelAdminStore",
+        "aiFormComplete": "modelAdminStore",
+        "aiFormDirty": "modelAdminStore",
+        "aiEndpointOptions": "modelAdminStore",
+        "canDiscoverAiModels": "modelAdminStore",
+        "aiDiscoveredModelOptions": "modelAdminStore",
+        "aiDiscoveredModelHint": "modelAdminStore",
+        "aiRecommendedModel": "modelAdminStore",
+        "aiCanPull": "modelAdminStore",
+        "aiPullText": "modelAdminStore",
+        "canManageAiEndpoints": "modelAdminStore",
+        "aiEndpoints": "modelAdminStore",
+        "aiDetectedEndpoints": "modelAdminStore",
+        "aiInstallLinks": "modelAdminStore",
+        "aiEndpointForm": "modelAdminStore",
+        "aiEndpointFormComplete": "modelAdminStore",
+        "aiEndpointFormDirty": "modelAdminStore",
+        "aiMaxContextError": "modelAdminStore",
+        "aiApiKeyError": "modelAdminStore",
+        "aiServiceOptions": "modelAdminStore",
+        "canUseLocalAi": "modelAdminStore",
+        "canConfigureLocalAi": "modelAdminStore",
+        "localAi": "modelAdminStore",
+        "aiSetupOptions": "modelAdminStore",
+        "loadAiModels": "modelAdminStore",
+        "loadAiTasks": "modelAdminStore",
+        "newAiModel": "modelAdminStore",
+        "editAiModel": "modelAdminStore",
+        "setAiFormField": "modelAdminStore",
+        "discoverAiModels": "modelAdminStore",
+        "pullAiModel": "modelAdminStore",
+        "closeAiForm": "modelAdminStore",
+        "saveAiModel": "modelAdminStore",
+        "removeAiModel": "modelAdminStore",
+        "setDefaultAiModel": "modelAdminStore",
+        "removeAiTask": "modelAdminStore",
+        "detectAiEndpoints": "modelAdminStore",
+        "addDetectedEndpoint": "modelAdminStore",
+        "newAiEndpoint": "modelAdminStore",
+        "editAiEndpoint": "modelAdminStore",
+        "setAiEndpointField": "modelAdminStore",
+        "setAiService": "modelAdminStore",
+        "closeAiEndpointForm": "modelAdminStore",
+        "saveAiEndpoint": "modelAdminStore",
+        "removeAiEndpoint": "modelAdminStore",
+        "loadLocalAi": "modelAdminStore",
+        "installLocalAi": "modelAdminStore",
+        "startLocalAi": "modelAdminStore",
+        "stopLocalAi": "modelAdminStore",
+        "removeLocalAi": "modelAdminStore",
+        "skipAiSetup": "modelAdminStore",
+        "finishAiSetup": "modelAdminStore",
+        "pending": "modelAdminStore",
+        "error": "modelAdminStore"
+      },
       "groups": {
         "addDetectedEndpoint": "runtime-admin",
         "aiApiKeyError": "runtime-admin",
@@ -8187,436 +8342,10 @@
         "closeAiEndpointForm",
         "loadLocalAi"
       ],
-      "destructive": ["removeAiModel", "removeAiTask", "removeAiEndpoint", "removeLocalAi"],
-      "needsArgs": [
-        "editAiModel",
-        "setAiFormField",
-        "removeAiModel",
-        "setDefaultAiModel",
-        "removeAiTask",
-        "addDetectedEndpoint",
-        "editAiEndpoint",
-        "setAiEndpointField",
-        "setAiService",
-        "removeAiEndpoint",
-        "removeLocalAi"
-      ]
+      "destructive": ["removeAiModel", "removeAiTask", "removeAiEndpoint", "removeLocalAi"]
     },
     {
-      "name": "policyStore",
-      "state": {},
-      "actions": ["createRole", "grantRole", "revokeRole", "setPolicyPreset", "setPolicyRule", "removePolicyRule"],
-      "groups": {
-        "createRole": "space-settings",
-        "grantRole": "space-settings",
-        "removePolicyRule": "space-settings",
-        "revokeRole": "space-settings",
-        "setPolicyPreset": "space-settings",
-        "setPolicyRule": "space-settings"
-      },
-      "needsArgs": ["createRole", "grantRole", "revokeRole", "setPolicyPreset", "setPolicyRule", "removePolicyRule"]
-    },
-    {
-      "name": "presenceStore",
-      "state": {},
-      "actions": []
-    },
-    {
-      "name": "profileStore",
-      "state": {
-        "needsName": {
-          "type": "boolean"
-        },
-        "pendingAvatar": {
-          "type": "string"
-        }
-      },
-      "actions": ["setPendingAvatar", "saveNameFromPrompt", "dismissNamePrompt", "completeAccountSetup"],
-      "groups": {
-        "completeAccountSetup": "session",
-        "dismissNamePrompt": "agent",
-        "needsName": "agent",
-        "pendingAvatar": "agent",
-        "saveNameFromPrompt": "agent",
-        "setPendingAvatar": "agent"
-      },
-      "needsArgs": ["setPendingAvatar", "saveNameFromPrompt", "completeAccountSetup"]
-    },
-    {
-      "name": "recordStore",
-      "state": {},
-      "actions": [
-        "dropOnCanvas",
-        "bringIn",
-        "undoCanvas",
-        "redoCanvas",
-        "anchorOnCanvas",
-        "rerouteOnCanvas",
-        "retargetOnCanvas",
-        "arrangeOnTree",
-        "createCardOnCanvas"
-      ],
-      "groups": {
-        "anchorOnCanvas": "content",
-        "arrangeOnTree": "content",
-        "bringIn": "content",
-        "createCardOnCanvas": "content",
-        "dropOnCanvas": "content",
-        "redoCanvas": "content",
-        "rerouteOnCanvas": "content",
-        "retargetOnCanvas": "content",
-        "undoCanvas": "content"
-      },
-      "needsArgs": [
-        "dropOnCanvas",
-        "bringIn",
-        "undoCanvas",
-        "redoCanvas",
-        "anchorOnCanvas",
-        "rerouteOnCanvas",
-        "retargetOnCanvas",
-        "arrangeOnTree",
-        "createCardOnCanvas"
-      ]
-    },
-    {
-      "name": "routeStore",
-      "state": {},
-      "actions": []
-    },
-    {
-      "name": "runtimeStore",
-      "state": {
-        "canManageTrust": {
-          "type": "boolean"
-        },
-        "canManageNetwork": {
-          "type": "boolean"
-        },
-        "canRestartNetwork": {
-          "type": "boolean"
-        },
-        "canManageApps": {
-          "type": "boolean"
-        },
-        "canManageLanguages": {
-          "type": "boolean"
-        },
-        "canConfigureExecutor": {
-          "type": "boolean"
-        },
-        "executorOnServer": {
-          "type": "boolean"
-        },
-        "unsupportedCapabilities": {
-          "type": "array",
-          "properties": ["name", "firstSeen"]
-        },
-        "languages": {
-          "type": "array",
-          "properties": ["address", "name", "system"]
-        },
-        "trustedAgents": {
-          "type": "array"
-        },
-        "authorizedApps": {
-          "type": "array",
-          "properties": ["id", "name", "description", "url", "iconUrl", "capabilities", "revoked"]
-        },
-        "networkMetrics": {
-          "type": "string"
-        },
-        "peerInfos": {
-          "type": "array"
-        },
-        "peerInfosReadable": {
-          "type": "string"
-        },
-        "pending": {
-          "type": "array"
-        },
-        "error": {
-          "type": "string"
-        },
-        "canBackUp": {
-          "type": "boolean"
-        },
-        "logLevels": {
-          "type": "array",
-          "properties": ["crate", "level"]
-        },
-        "backupStatus": {
-          "type": "string"
-        },
-        "mcpEnabled": {
-          "type": "boolean"
-        },
-        "mcpPort": {
-          "type": "number"
-        },
-        "executorRestartPending": {
-          "type": "boolean"
-        },
-        "executorConfigFile": {
-          "type": "string"
-        },
-        "executorConfigRows": {
-          "type": "array",
-          "properties": ["id", "key", "value", "kind", "choice", "editable", "note"]
-        },
-        "executorLogTail": {
-          "type": "string"
-        },
-        "canRestartExecutor": {
-          "type": "boolean"
-        },
-        "pendingConsent": {
-          "type": "object",
-          "properties": ["kind", "title", "message", "app", "peerId"]
-        },
-        "consentSecret": {
-          "type": "string"
-        }
-      },
-      "actions": [
-        "loadLanguages",
-        "installLanguage",
-        "removeLanguage",
-        "loadTrustedAgents",
-        "trustAgent",
-        "untrustAgent",
-        "loadAuthorizedApps",
-        "revokeApp",
-        "removeApp",
-        "loadNetworkMetrics",
-        "copyNetworkMetrics",
-        "restartNetwork",
-        "loadPeerInfos",
-        "copyPeerInfos",
-        "addPeerInfos",
-        "setMcpEnabled",
-        "setLogLevel",
-        "removeLogLevel",
-        "exportDatabase",
-        "importDatabase",
-        "setMcpPort",
-        "restartExecutor",
-        "setExecutorConfigValue",
-        "loadExecutorLogTail",
-        "approveConsent",
-        "denyConsent",
-        "dismissConsentSecret"
-      ],
-      "groups": {
-        "addPeerInfos": "runtime-admin",
-        "approveConsent": "runtime-admin",
-        "authorizedApps": "runtime-admin",
-        "backupStatus": "runtime-admin",
-        "canBackUp": "runtime-admin",
-        "canConfigureExecutor": "runtime-admin",
-        "canManageApps": "runtime-admin",
-        "canManageLanguages": "runtime-admin",
-        "canManageNetwork": "runtime-admin",
-        "canManageTrust": "runtime-admin",
-        "canRestartExecutor": "runtime-admin",
-        "canRestartNetwork": "runtime-admin",
-        "consentSecret": "runtime-admin",
-        "copyNetworkMetrics": "runtime-admin",
-        "copyPeerInfos": "runtime-admin",
-        "denyConsent": "runtime-admin",
-        "dismissConsentSecret": "runtime-admin",
-        "error": "runtime-admin",
-        "executorConfigFile": "runtime-admin",
-        "executorConfigRows": "runtime-admin",
-        "executorLogTail": "runtime-admin",
-        "executorOnServer": "runtime-admin",
-        "executorRestartPending": "runtime-admin",
-        "exportDatabase": "runtime-admin",
-        "importDatabase": "runtime-admin",
-        "installLanguage": "runtime-admin",
-        "languages": "runtime-admin",
-        "loadAuthorizedApps": "runtime-admin",
-        "loadExecutorLogTail": "runtime-admin",
-        "loadLanguages": "runtime-admin",
-        "loadNetworkMetrics": "runtime-admin",
-        "loadPeerInfos": "runtime-admin",
-        "loadTrustedAgents": "runtime-admin",
-        "logLevels": "runtime-admin",
-        "mcpEnabled": "runtime-admin",
-        "mcpPort": "runtime-admin",
-        "networkMetrics": "runtime-admin",
-        "peerInfos": "runtime-admin",
-        "peerInfosReadable": "runtime-admin",
-        "pending": "runtime-admin",
-        "pendingConsent": "runtime-admin",
-        "removeApp": "runtime-admin",
-        "removeLanguage": "runtime-admin",
-        "removeLogLevel": "runtime-admin",
-        "restartExecutor": "runtime-admin",
-        "restartNetwork": "runtime-admin",
-        "revokeApp": "runtime-admin",
-        "setExecutorConfigValue": "runtime-admin",
-        "setLogLevel": "runtime-admin",
-        "setMcpEnabled": "runtime-admin",
-        "setMcpPort": "runtime-admin",
-        "trustAgent": "runtime-admin",
-        "trustedAgents": "runtime-admin",
-        "unsupportedCapabilities": "runtime-admin",
-        "untrustAgent": "runtime-admin"
-      },
-      "ambient": [
-        "loadLanguages",
-        "loadTrustedAgents",
-        "loadAuthorizedApps",
-        "loadNetworkMetrics",
-        "loadPeerInfos",
-        "loadExecutorLogTail",
-        "dismissConsentSecret"
-      ],
-      "destructive": [
-        "removeLanguage",
-        "trustAgent",
-        "untrustAgent",
-        "revokeApp",
-        "removeApp",
-        "restartNetwork",
-        "importDatabase",
-        "restartExecutor",
-        "approveConsent"
-      ],
-      "needsArgs": [
-        "installLanguage",
-        "removeLanguage",
-        "trustAgent",
-        "untrustAgent",
-        "revokeApp",
-        "removeApp",
-        "addPeerInfos",
-        "setMcpEnabled",
-        "setLogLevel",
-        "removeLogLevel",
-        "setMcpPort",
-        "setExecutorConfigValue"
-      ]
-    },
-    {
-      "name": "sessionStore",
-      "state": {
-        "bootState": {
-          "type": "string"
-        },
-        "signInStep": {
-          "type": "string"
-        },
-        "bootError": {
-          "type": "string"
-        },
-        "passwordError": {
-          "type": "boolean"
-        },
-        "loginError": {
-          "type": "string"
-        },
-        "loginLoading": {
-          "type": "boolean"
-        },
-        "createAgentLoading": {
-          "type": "boolean"
-        },
-        "host": {
-          "type": "object",
-          "properties": [
-            "id",
-            "name",
-            "description",
-            "imageUrl",
-            "location",
-            "url",
-            "computeSpecs",
-            "aiModels",
-            "rates"
-          ]
-        },
-        "hostAccount": {
-          "type": "object",
-          "properties": ["email", "remainingCredits", "walletAddress", "freeAccess"]
-        },
-        "isGuest": {
-          "type": "boolean"
-        },
-        "identityCapabilities": {
-          "type": "object",
-          "properties": [
-            "password",
-            "passkey",
-            "masterKey",
-            "recoveryWords",
-            "keyLog",
-            "export",
-            "logOutEverywhere",
-            "deleteAccount",
-            "devices",
-            "linkDevice",
-            "switchDevice",
-            "plan",
-            "billing"
-          ]
-        },
-        "devFeatures": {
-          "type": "boolean"
-        },
-        "devTools": {
-          "type": "boolean"
-        },
-        "testPeople": {
-          "type": "boolean"
-        },
-        "credentialEntered": {
-          "type": "boolean"
-        },
-        "credentialConfirmed": {
-          "type": "boolean"
-        }
-      },
-      "actions": [
-        "setDevTools",
-        "setTestPeople",
-        "unlock",
-        "touchCredential",
-        "clearPasswordError",
-        "logout",
-        "retryBoot"
-      ],
-      "groups": {
-        "bootError": "session",
-        "bootState": "session",
-        "clearPasswordError": "session",
-        "createAgentLoading": "session",
-        "credentialConfirmed": "session",
-        "credentialEntered": "session",
-        "devFeatures": "session",
-        "devTools": "session",
-        "host": "session",
-        "hostAccount": "session",
-        "identityCapabilities": "session",
-        "isGuest": "session",
-        "loginError": "session",
-        "loginLoading": "session",
-        "logout": "session",
-        "passwordError": "session",
-        "retryBoot": "session",
-        "setDevTools": "session",
-        "setTestPeople": "session",
-        "signInStep": "session",
-        "testPeople": "session",
-        "touchCredential": "session",
-        "unlock": "session"
-      },
-      "ambient": ["touchCredential", "clearPasswordError"],
-      "needsArgs": ["setDevTools", "setTestPeople"]
-    },
-    {
-      "name": "shapeStore",
+      "name": "weApp.models",
       "state": {
         "spaceShapes": {
           "type": "array",
@@ -8658,6 +8387,9 @@
           "type": "array",
           "properties": ["entity", "source"]
         },
+        "interpretationNeedsIdentity": {
+          "type": "boolean"
+        },
         "relationshipTargets": {
           "type": "array",
           "properties": ["label", "value"]
@@ -8680,23 +8412,20 @@
         "hintBusy": {
           "type": "boolean"
         },
-        "interpretationNeedsIdentity": {
-          "type": "boolean"
+        "expandedMembers": {
+          "type": "array"
         },
         "memberOptions": {
           "type": "array",
           "properties": ["rowId", "options"]
         },
-        "expandedMembers": {
-          "type": "array"
+        "confirmDiscard": {
+          "type": "boolean"
         },
         "generateIntent": {
           "type": "string"
         },
         "confirmReplaceFields": {
-          "type": "boolean"
-        },
-        "confirmDiscard": {
           "type": "boolean"
         },
         "hintEditorDirty": {
@@ -8714,19 +8443,65 @@
         "removeMember",
         "setMemberField",
         "reorderMembers",
+        "requestCloseWizard",
+        "cancelDiscard",
         "toggleMemberExpanded",
         "commitDraft",
         "generateShapeFields",
         "requestGenerateFields",
         "cancelReplaceFields",
-        "requestCloseWizard",
-        "cancelDiscard",
         "saveShapeDraft",
         "closeHintEditor",
         "setHintDraft",
         "saveHintEditor",
         "resetHintEditor"
       ],
+      "homes": {
+        "spaceShapes": "shapeStore",
+        "shapesLoaded": "shapeStore",
+        "shapeDraft": "shapeStore",
+        "editingShapeId": "shapeStore",
+        "draftErrors": "shapeStore",
+        "savingShape": "shapeStore",
+        "aiAvailable": "shapeStore",
+        "generating": "shapeStore",
+        "hintEntities": "shapeStore",
+        "interpretationNeedsIdentity": "shapeStore",
+        "relationshipTargets": "shapeStore",
+        "identityOptions": "shapeStore",
+        "nameOptions": "shapeStore",
+        "draftNameMember": "shapeStore",
+        "hintEditor": "shapeStore",
+        "hintBusy": "shapeStore",
+        "cancelShapeWizard": "shapeStore",
+        "setShapeField": "shapeStore",
+        "setIdentityMember": "shapeStore",
+        "setNameMember": "shapeStore",
+        "setInterpretable": "shapeStore",
+        "addProperty": "shapeStore",
+        "addRelationship": "shapeStore",
+        "removeMember": "shapeStore",
+        "setMemberField": "shapeStore",
+        "reorderMembers": "shapeStore",
+        "expandedMembers": "shapeStore",
+        "memberOptions": "shapeStore",
+        "confirmDiscard": "shapeStore",
+        "requestCloseWizard": "shapeStore",
+        "cancelDiscard": "shapeStore",
+        "toggleMemberExpanded": "shapeStore",
+        "commitDraft": "shapeStore",
+        "generateShapeFields": "shapeStore",
+        "generateIntent": "shapeStore",
+        "requestGenerateFields": "shapeStore",
+        "confirmReplaceFields": "shapeStore",
+        "cancelReplaceFields": "shapeStore",
+        "saveShapeDraft": "shapeStore",
+        "closeHintEditor": "shapeStore",
+        "hintEditorDirty": "shapeStore",
+        "setHintDraft": "shapeStore",
+        "saveHintEditor": "shapeStore",
+        "resetHintEditor": "shapeStore"
+      },
       "groups": {
         "addProperty": "space-settings",
         "addRelationship": "space-settings",
@@ -8784,28 +8559,664 @@
         "removeMember",
         "setMemberField",
         "reorderMembers",
+        "requestCloseWizard",
+        "cancelDiscard",
         "toggleMemberExpanded",
         "commitDraft",
         "cancelReplaceFields",
-        "requestCloseWizard",
-        "cancelDiscard",
         "closeHintEditor",
-        "setHintDraft"
-      ],
-      "needsArgs": [
-        "setShapeField",
-        "setIdentityMember",
-        "setNameMember",
-        "setInterpretable",
-        "removeMember",
-        "setMemberField",
-        "reorderMembers",
-        "toggleMemberExpanded",
         "setHintDraft"
       ]
     },
     {
-      "name": "shellStore",
+      "name": "weApp.templates",
+      "state": {
+        "spaceTemplates": {
+          "type": "array",
+          "properties": ["id", "meta", "type", "props", "children", "routes"]
+        },
+        "builtInTemplates": {
+          "type": "array",
+          "properties": ["id", "meta", "type", "props", "children", "routes"]
+        },
+        "myTemplates": {
+          "type": "array",
+          "properties": ["id", "meta", "type", "props", "children", "routes"]
+        },
+        "templateManagementList": {
+          "type": "array",
+          "properties": ["id", "name", "icon", "description", "isBuiltIn", "isInstalled", "isDefault", "fromApp"]
+        },
+        "refusedTemplates": {
+          "type": "array",
+          "properties": ["id", "name", "icon", "reason"]
+        },
+        "currentTemplate": {
+          "type": "object",
+          "properties": ["id", "meta", "type", "props", "children", "routes"]
+        },
+        "appTemplateId": {
+          "type": "string"
+        },
+        "appTemplateOptions": {
+          "type": "array"
+        },
+        "operationLoading": {
+          "type": "string"
+        },
+        "pendingInstall": {
+          "type": "object"
+        },
+        "followTemplateUpdates": {
+          "type": "boolean"
+        },
+        "safeMode": {
+          "type": "object",
+          "properties": ["on", "reason", "template"]
+        }
+      },
+      "actions": [
+        "deleteTemplate",
+        "deleteRefusedTemplate",
+        "installFromMarketplace",
+        "installToSpace",
+        "confirmInstall",
+        "cancelInstall",
+        "setDefaultTemplate",
+        "setAppTemplate",
+        "deleteMarketplaceTemplate",
+        "toggleInstalled",
+        "setFollowTemplateUpdates",
+        "leaveSafeMode",
+        "leaveSafeModeInto"
+      ],
+      "homes": {
+        "spaceTemplates": "templateStore",
+        "builtInTemplates": "templateStore",
+        "myTemplates": "templateStore",
+        "templateManagementList": "templateStore",
+        "refusedTemplates": "templateStore",
+        "currentTemplate": "templateStore",
+        "appTemplateId": "templateStore",
+        "appTemplateOptions": "templateStore",
+        "operationLoading": "templateStore",
+        "deleteTemplate": "templateStore",
+        "deleteRefusedTemplate": "templateStore",
+        "installFromMarketplace": "templateStore",
+        "installToSpace": "templateStore",
+        "pendingInstall": "templateStore",
+        "confirmInstall": "templateStore",
+        "cancelInstall": "templateStore",
+        "setDefaultTemplate": "templateStore",
+        "setAppTemplate": "templateStore",
+        "deleteMarketplaceTemplate": "templateStore",
+        "toggleInstalled": "templateStore",
+        "followTemplateUpdates": "templateStore",
+        "setFollowTemplateUpdates": "templateStore",
+        "safeMode": "templateStore",
+        "leaveSafeMode": "templateStore",
+        "leaveSafeModeInto": "templateStore"
+      },
+      "groups": {
+        "appTemplateId": "library",
+        "appTemplateOptions": "library",
+        "builtInTemplates": "appearance",
+        "cancelInstall": "library",
+        "confirmInstall": "library",
+        "currentTemplate": "view-state",
+        "deleteMarketplaceTemplate": "library",
+        "deleteRefusedTemplate": "library",
+        "deleteTemplate": "library",
+        "followTemplateUpdates": "view-state",
+        "installFromMarketplace": "library",
+        "installToSpace": "space-settings",
+        "leaveSafeMode": "session",
+        "leaveSafeModeInto": "library",
+        "myTemplates": "library",
+        "operationLoading": "appearance",
+        "pendingInstall": "library",
+        "refusedTemplates": "library",
+        "safeMode": "session",
+        "setAppTemplate": "library",
+        "setDefaultTemplate": "library",
+        "setFollowTemplateUpdates": "agent",
+        "spaceTemplates": "appearance",
+        "templateManagementList": "library",
+        "toggleInstalled": "library"
+      },
+      "ambient": ["cancelInstall"],
+      "destructive": ["deleteTemplate", "deleteRefusedTemplate", "deleteMarketplaceTemplate"]
+    },
+    {
+      "name": "weApp.themes",
+      "state": {
+        "automaticThemes": {
+          "type": "array",
+          "properties": ["id", "name", "icon", "origin"]
+        },
+        "systemThemes": {
+          "type": "object"
+        },
+        "systemThemeOptions": {
+          "type": "array"
+        },
+        "currentTheme": {
+          "type": "object",
+          "properties": ["id", "name", "icon", "origin"]
+        },
+        "themeManagementList": {
+          "type": "array",
+          "properties": ["id", "name", "icon", "isBuiltIn", "isInstalled", "isDefault"]
+        },
+        "operationLoading": {
+          "type": "string"
+        },
+        "themeScopeGlobal": {
+          "type": "boolean"
+        },
+        "themeScopePreviewing": {
+          "type": "boolean"
+        },
+        "useTemplateTheme": {
+          "type": "boolean"
+        },
+        "spaceThemeHiddenBy": {
+          "type": "string"
+        },
+        "displayPreferences": {
+          "type": "object"
+        },
+        "currentThemeSides": {
+          "type": "array"
+        },
+        "themeFork": {
+          "type": "object"
+        }
+      },
+      "actions": [
+        "setCurrentTheme",
+        "setDefaultTheme",
+        "setSystemTheme",
+        "setDisplayPreference",
+        "setThemeInstalled",
+        "setThemeScopeGlobal",
+        "setUseTemplateTheme",
+        "cancelThemeFork",
+        "createTheme",
+        "deleteTheme",
+        "installFromMarketplace",
+        "installToSpace",
+        "deleteMarketplaceTheme"
+      ],
+      "homes": {
+        "automaticThemes": "themeStore",
+        "systemThemes": "themeStore",
+        "systemThemeOptions": "themeStore",
+        "currentTheme": "themeStore",
+        "themeManagementList": "themeStore",
+        "operationLoading": "themeStore",
+        "themeScopeGlobal": "themeStore",
+        "themeScopePreviewing": "themeStore",
+        "useTemplateTheme": "themeStore",
+        "setCurrentTheme": "themeStore",
+        "setDefaultTheme": "themeStore",
+        "spaceThemeHiddenBy": "themeStore",
+        "setSystemTheme": "themeStore",
+        "displayPreferences": "themeStore",
+        "currentThemeSides": "themeStore",
+        "setDisplayPreference": "themeStore",
+        "setThemeInstalled": "themeStore",
+        "setThemeScopeGlobal": "themeStore",
+        "setUseTemplateTheme": "themeStore",
+        "themeFork": "themeStore",
+        "cancelThemeFork": "themeStore",
+        "createTheme": "themeStore",
+        "deleteTheme": "themeStore",
+        "installFromMarketplace": "themeStore",
+        "installToSpace": "themeStore",
+        "deleteMarketplaceTheme": "themeStore"
+      },
+      "groups": {
+        "automaticThemes": "appearance",
+        "cancelThemeFork": "appearance",
+        "createTheme": "editor",
+        "currentTheme": "view-state",
+        "currentThemeSides": "appearance",
+        "deleteMarketplaceTheme": "library",
+        "deleteTheme": "library",
+        "displayPreferences": "appearance",
+        "installFromMarketplace": "library",
+        "installToSpace": "space-settings",
+        "operationLoading": "appearance",
+        "setCurrentTheme": "appearance",
+        "setDefaultTheme": "library",
+        "setDisplayPreference": "agent",
+        "setSystemTheme": "agent",
+        "setThemeInstalled": "library",
+        "setThemeScopeGlobal": "agent",
+        "setUseTemplateTheme": "agent",
+        "spaceThemeHiddenBy": "space-settings",
+        "systemThemeOptions": "agent",
+        "systemThemes": "agent",
+        "themeFork": "appearance",
+        "themeManagementList": "library",
+        "themeScopeGlobal": "view-state",
+        "themeScopePreviewing": "editor",
+        "useTemplateTheme": "view-state"
+      },
+      "ambient": ["cancelThemeFork"],
+      "destructive": ["deleteTheme", "deleteMarketplaceTheme"]
+    },
+    {
+      "name": "weApp.bundles",
+      "state": {
+        "pendingInstall": {
+          "type": "object"
+        },
+        "installed": {
+          "type": "array"
+        },
+        "busy": {
+          "type": "boolean"
+        },
+        "spaceChoices": {
+          "type": "array"
+        },
+        "setUpPicker": {
+          "type": "object"
+        },
+        "marketplaceLoading": {
+          "type": "string"
+        },
+        "examples": {
+          "type": "array"
+        },
+        "exampleDetails": {
+          "type": "array"
+        }
+      },
+      "actions": [
+        "installFromFile",
+        "confirmInstall",
+        "cancelInstall",
+        "toggleSpace",
+        "openSetUp",
+        "closeSetUp",
+        "confirmSetUp",
+        "removeBundle",
+        "exportSpace",
+        "publishSpace",
+        "installFromMarketplace",
+        "installExample"
+      ],
+      "homes": {
+        "pendingInstall": "bundleStore",
+        "installed": "bundleStore",
+        "busy": "bundleStore",
+        "spaceChoices": "bundleStore",
+        "setUpPicker": "bundleStore",
+        "installFromFile": "bundleStore",
+        "confirmInstall": "bundleStore",
+        "cancelInstall": "bundleStore",
+        "toggleSpace": "bundleStore",
+        "openSetUp": "bundleStore",
+        "closeSetUp": "bundleStore",
+        "confirmSetUp": "bundleStore",
+        "removeBundle": "bundleStore",
+        "exportSpace": "bundleStore",
+        "publishSpace": "bundleStore",
+        "installFromMarketplace": "bundleStore",
+        "marketplaceLoading": "bundleStore",
+        "examples": "bundleStore",
+        "exampleDetails": "bundleStore",
+        "installExample": "bundleStore"
+      },
+      "groups": {
+        "busy": "library",
+        "cancelInstall": "library",
+        "closeSetUp": "library",
+        "confirmInstall": "library",
+        "confirmSetUp": "library",
+        "exampleDetails": "library",
+        "examples": "library",
+        "exportSpace": "library",
+        "installed": "library",
+        "installExample": "library",
+        "installFromFile": "library",
+        "installFromMarketplace": "library",
+        "marketplaceLoading": "library",
+        "openSetUp": "library",
+        "pendingInstall": "library",
+        "publishSpace": "library",
+        "removeBundle": "library",
+        "setUpPicker": "library",
+        "spaceChoices": "library",
+        "toggleSpace": "library"
+      },
+      "ambient": ["cancelInstall", "toggleSpace", "openSetUp", "closeSetUp"],
+      "destructive": ["removeBundle"]
+    },
+    {
+      "name": "weApp.editor",
+      "state": {
+        "pickerOpen": {
+          "type": "boolean"
+        },
+        "pickerAction": {
+          "type": "string"
+        },
+        "pickerDefaultName": {
+          "type": "string"
+        },
+        "pickerDefaultIcon": {
+          "type": "string"
+        },
+        "pickerShowDestination": {
+          "type": "boolean"
+        }
+      },
+      "actions": [
+        "confirmPicker",
+        "cancelPicker",
+        "editApp",
+        "forkApp",
+        "close",
+        "closeCodePanel",
+        "closeThemePanel",
+        "toggleVisualPanel"
+      ],
+      "homes": {
+        "pickerOpen": "editorStore",
+        "pickerAction": "editorStore",
+        "pickerDefaultName": "editorStore",
+        "pickerDefaultIcon": "editorStore",
+        "pickerShowDestination": "editorStore",
+        "confirmPicker": "editorStore",
+        "cancelPicker": "editorStore",
+        "editApp": "editorStore",
+        "forkApp": "editorStore",
+        "close": "editorStore",
+        "closeCodePanel": "editorStore",
+        "closeThemePanel": "editorStore",
+        "toggleVisualPanel": "editorStore"
+      },
+      "groups": {
+        "cancelPicker": "editor",
+        "close": "editor",
+        "closeCodePanel": "editor",
+        "closeThemePanel": "editor",
+        "confirmPicker": "editor",
+        "editApp": "editor",
+        "forkApp": "editor",
+        "pickerAction": "editor",
+        "pickerDefaultIcon": "editor",
+        "pickerDefaultName": "editor",
+        "pickerOpen": "editor",
+        "pickerShowDestination": "editor",
+        "toggleVisualPanel": "editor"
+      },
+      "ambient": ["cancelPicker", "close", "closeCodePanel", "closeThemePanel", "toggleVisualPanel"]
+    },
+    {
+      "name": "weApp.apps",
+      "state": {
+        "apps": {
+          "type": "array",
+          "properties": ["id", "name", "image"]
+        },
+        "appsWithWe": {
+          "type": "array",
+          "properties": ["id", "name", "icon", "image"]
+        },
+        "activeAppId": {
+          "type": "string"
+        }
+      },
+      "actions": ["activateApp", "deactivateApp"],
+      "homes": {
+        "apps": "appStore",
+        "appsWithWe": "appStore",
+        "activeAppId": "appStore",
+        "activateApp": "appStore",
+        "deactivateApp": "appStore"
+      },
+      "groups": {
+        "activateApp": "navigation",
+        "activeAppId": "navigation",
+        "apps": "navigation",
+        "appsWithWe": "navigation",
+        "deactivateApp": "navigation"
+      },
+      "ambient": ["activateApp", "deactivateApp"]
+    },
+    {
+      "name": "weApp.content",
+      "state": {
+        "runningCount": {
+          "type": "number"
+        },
+        "runningPasses": {
+          "type": "array"
+        }
+      },
+      "actions": [
+        "createCardOnCanvas",
+        "undoCanvas",
+        "redoCanvas",
+        "anchorOnCanvas",
+        "rerouteOnCanvas",
+        "retargetOnCanvas",
+        "arrangeOnTree",
+        "dropOnCanvas",
+        "bringIn",
+        "exportInterpretationLog"
+      ],
+      "homes": {
+        "createCardOnCanvas": "recordStore",
+        "undoCanvas": "recordStore",
+        "redoCanvas": "recordStore",
+        "anchorOnCanvas": "recordStore",
+        "rerouteOnCanvas": "recordStore",
+        "retargetOnCanvas": "recordStore",
+        "arrangeOnTree": "recordStore",
+        "dropOnCanvas": "recordStore",
+        "bringIn": "recordStore",
+        "runningCount": "interpretationStore",
+        "runningPasses": "interpretationStore",
+        "exportInterpretationLog": "interpretationStore"
+      },
+      "groups": {
+        "anchorOnCanvas": "content",
+        "arrangeOnTree": "content",
+        "bringIn": "content",
+        "createCardOnCanvas": "content",
+        "dropOnCanvas": "content",
+        "exportInterpretationLog": "content",
+        "redoCanvas": "content",
+        "rerouteOnCanvas": "content",
+        "retargetOnCanvas": "content",
+        "runningCount": "presence",
+        "runningPasses": "presence",
+        "undoCanvas": "content"
+      }
+    },
+    {
+      "name": "weApp.layout",
+      "state": {
+        "narrowWindow": {
+          "type": "boolean"
+        },
+        "chromeCovered": {
+          "type": "boolean"
+        },
+        "dockGeometry": {
+          "type": "object"
+        },
+        "dockResizing": {
+          "type": "boolean"
+        },
+        "panelMaximised": {
+          "type": "boolean"
+        },
+        "dockPlacement": {
+          "type": "object"
+        },
+        "movingDock": {
+          "type": "string"
+        },
+        "activeSnap": {
+          "type": "object"
+        },
+        "snapTargets": {
+          "type": "array"
+        },
+        "insertSlots": {
+          "type": "array"
+        },
+        "activeInsert": {
+          "type": "string"
+        },
+        "dragGhost": {
+          "type": "object"
+        },
+        "panelFrames": {
+          "type": "object"
+        },
+        "panelsHidden": {
+          "type": "boolean"
+        },
+        "hasPanels": {
+          "type": "boolean"
+        },
+        "layoutPinned": {
+          "type": "object"
+        },
+        "panelSupplied": {
+          "type": "object"
+        },
+        "customisingLayout": {
+          "type": "boolean"
+        }
+      },
+      "actions": [
+        "beginDockResize",
+        "resizeDock",
+        "endDockResize",
+        "beginDockMove",
+        "raiseDock",
+        "moveDock",
+        "beginTabDrag",
+        "moveTab",
+        "endTabDrag",
+        "endDockMove",
+        "snapDock",
+        "toggleMaximiseDock",
+        "fitDock",
+        "toggleDockDisplace",
+        "toggleCollapseDock",
+        "toggleStowLane",
+        "closeModulePanel",
+        "togglePanelsHidden",
+        "returnHome",
+        "resetDockToLayout",
+        "saveLayout"
+      ],
+      "homes": {
+        "narrowWindow": "layoutStore",
+        "chromeCovered": "layoutStore",
+        "dockGeometry": "layoutStore",
+        "dockResizing": "layoutStore",
+        "panelMaximised": "layoutStore",
+        "beginDockResize": "layoutStore",
+        "resizeDock": "layoutStore",
+        "endDockResize": "layoutStore",
+        "dockPlacement": "layoutStore",
+        "movingDock": "layoutStore",
+        "activeSnap": "layoutStore",
+        "snapTargets": "layoutStore",
+        "insertSlots": "layoutStore",
+        "activeInsert": "layoutStore",
+        "dragGhost": "layoutStore",
+        "beginDockMove": "layoutStore",
+        "raiseDock": "layoutStore",
+        "panelFrames": "layoutStore",
+        "moveDock": "layoutStore",
+        "beginTabDrag": "layoutStore",
+        "moveTab": "layoutStore",
+        "endTabDrag": "layoutStore",
+        "endDockMove": "layoutStore",
+        "snapDock": "layoutStore",
+        "toggleMaximiseDock": "layoutStore",
+        "fitDock": "layoutStore",
+        "toggleDockDisplace": "layoutStore",
+        "toggleCollapseDock": "layoutStore",
+        "toggleStowLane": "layoutStore",
+        "closeModulePanel": "layoutStore",
+        "panelsHidden": "layoutStore",
+        "hasPanels": "layoutStore",
+        "togglePanelsHidden": "layoutStore",
+        "returnHome": "layoutStore",
+        "layoutPinned": "layoutStore",
+        "resetDockToLayout": "layoutStore",
+        "panelSupplied": "layoutStore",
+        "customisingLayout": "layoutStore",
+        "saveLayout": "layoutStore"
+      },
+      "groups": {
+        "activeInsert": "chrome-only",
+        "activeSnap": "chrome-only",
+        "beginDockMove": "chrome-only",
+        "beginDockResize": "chrome-only",
+        "beginTabDrag": "chrome-only",
+        "chromeCovered": "view-state",
+        "closeModulePanel": "chrome-only",
+        "customisingLayout": "chrome-only",
+        "dockGeometry": "chrome-only",
+        "dockPlacement": "chrome-only",
+        "dockResizing": "chrome-only",
+        "dragGhost": "chrome-only",
+        "endDockMove": "chrome-only",
+        "endDockResize": "chrome-only",
+        "endTabDrag": "chrome-only",
+        "fitDock": "chrome-only",
+        "hasPanels": "chrome-only",
+        "insertSlots": "chrome-only",
+        "layoutPinned": "chrome-only",
+        "moveDock": "chrome-only",
+        "moveTab": "chrome-only",
+        "movingDock": "chrome-only",
+        "narrowWindow": "view-state",
+        "panelFrames": "chrome-only",
+        "panelMaximised": "view-state",
+        "panelsHidden": "chrome-only",
+        "panelSupplied": "chrome-only",
+        "raiseDock": "chrome-only",
+        "resetDockToLayout": "chrome-only",
+        "resizeDock": "chrome-only",
+        "returnHome": "chrome-only",
+        "saveLayout": "chrome-only",
+        "snapDock": "chrome-only",
+        "snapTargets": "chrome-only",
+        "toggleCollapseDock": "chrome-only",
+        "toggleDockDisplace": "chrome-only",
+        "toggleMaximiseDock": "chrome-only",
+        "togglePanelsHidden": "chrome-only",
+        "toggleStowLane": "chrome-only"
+      },
+      "ambient": [
+        "resizeDock",
+        "endDockResize",
+        "raiseDock",
+        "moveDock",
+        "moveTab",
+        "endTabDrag",
+        "endDockMove",
+        "closeModulePanel",
+        "togglePanelsHidden"
+      ]
+    },
+    {
+      "name": "weApp.chrome",
       "state": {
         "createSpaceOpen": {
           "type": "boolean"
@@ -8844,8 +9255,30 @@
         "confirmDestructive",
         "cancelDestructive",
         "confirmLeave",
-        "cancelLeave"
+        "cancelLeave",
+        "copy"
       ],
+      "homes": {
+        "createSpaceOpen": "shellStore",
+        "setCreateSpaceOpen": "shellStore",
+        "joinSpaceOpen": "shellStore",
+        "joinSpaceLink": "shellStore",
+        "setJoinSpaceOpen": "shellStore",
+        "pendingScreenSources": "shellStore",
+        "chooseScreenSource": "shellStore",
+        "pendingJoin": "shellStore",
+        "confirmJoin": "shellStore",
+        "cancelJoin": "shellStore",
+        "pendingDestructive": "shellStore",
+        "confirmDestructive": "shellStore",
+        "cancelDestructive": "shellStore",
+        "pendingLeave": "shellStore",
+        "confirmLeave": "shellStore",
+        "cancelLeave": "shellStore",
+        "spaceSettingsTab": "shellStore",
+        "spaceSettingsFocus": "shellStore",
+        "copy": "clipboard"
+      },
       "groups": {
         "cancelDestructive": "chrome-only",
         "cancelJoin": "chrome-only",
@@ -8854,6 +9287,7 @@
         "confirmDestructive": "chrome-only",
         "confirmJoin": "chrome-only",
         "confirmLeave": "chrome-only",
+        "copy": "clipboard",
         "createSpaceOpen": "space-admin",
         "joinSpaceLink": "space-admin",
         "joinSpaceOpen": "space-admin",
@@ -8866,13 +9300,59 @@
         "spaceSettingsFocus": "navigation",
         "spaceSettingsTab": "navigation"
       },
-      "ambient": ["setCreateSpaceOpen", "setJoinSpaceOpen", "cancelJoin"],
-      "needsArgs": ["setCreateSpaceOpen", "setJoinSpaceOpen", "chooseScreenSource"]
+      "ambient": ["setCreateSpaceOpen", "setJoinSpaceOpen", "cancelJoin"]
     },
     {
-      "name": "spaceStore",
+      "name": "weApp.spaces",
       "state": {
+        "datasets": {
+          "type": "array",
+          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
+        },
+        "currentDatasetEntities": {
+          "type": "array"
+        },
+        "systemDatasetUuids": {
+          "type": "array"
+        },
+        "globalSpaceConfigured": {
+          "type": "boolean"
+        },
+        "globalSpaceId": {
+          "type": "string"
+        },
+        "marketplaceConfigured": {
+          "type": "boolean"
+        },
+        "marketplaceId": {
+          "type": "object"
+        },
+        "marketplaceJoined": {
+          "type": "boolean"
+        },
+        "rootDataset": {
+          "type": "object",
+          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
+        },
+        "personalDataset": {
+          "type": "object",
+          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
+        },
+        "globalDataset": {
+          "type": "object",
+          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
+        },
+        "marketplaceDataset": {
+          "type": "object",
+          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
+        },
+        "firstScreenOpen": {
+          "type": "boolean"
+        },
         "spaceInvites": {
+          "type": "object"
+        },
+        "spaceFeatures": {
           "type": "object"
         },
         "spaceSync": {
@@ -8885,9 +9365,6 @@
         "spaceLog": {
           "type": "object",
           "properties": ["available", "level", "following", "dropped", "text"]
-        },
-        "spaceFeatures": {
-          "type": "object"
         },
         "spaceGate": {
           "type": "string"
@@ -8902,19 +9379,15 @@
           "type": "object",
           "properties": ["spaceId", "message"]
         },
-        "foreignSpacePrefill": {
-          "type": "object",
-          "properties": ["name", "description", "avatar"]
-        },
         "activeModules": {
           "type": "array"
         },
-        "moduleInstallSettings": {
-          "type": "array",
-          "properties": ["id", "name", "description", "icon", "installed", "surface", "switchable", "capabilities"]
-        },
         "enabledViewIds": {
           "type": "array"
+        },
+        "foreignSpacePrefill": {
+          "type": "object",
+          "properties": ["name", "description", "avatar"]
         },
         "sharingOptions": {
           "type": "array"
@@ -8931,11 +9404,12 @@
         "agentModuleSettings": {
           "type": "array"
         },
-        "firstScreenOpen": {
-          "type": "boolean"
-        },
         "interpretationTargets": {
           "type": "array"
+        },
+        "moduleInstallSettings": {
+          "type": "array",
+          "properties": ["id", "name", "description", "icon", "installed", "surface", "switchable", "capabilities"]
         }
       },
       "actions": [
@@ -8944,15 +9418,62 @@
         "setSpaceLogLevel",
         "followSpaceLog",
         "copySpaceLog",
+        "copyShareLink",
+        "copyGuestLink",
         "createSpace",
         "shareSpace",
         "initializeAsWeSpace",
         "removeSpace",
         "setAgentModuleSetting",
-        "setModuleInstalled",
-        "copyShareLink",
-        "copyGuestLink"
+        "setModuleInstalled"
       ],
+      "homes": {
+        "datasets": "datasetStore",
+        "currentDatasetEntities": "datasetStore",
+        "systemDatasetUuids": "datasetStore",
+        "globalSpaceConfigured": "datasetStore",
+        "globalSpaceId": "datasetStore",
+        "marketplaceConfigured": "datasetStore",
+        "marketplaceId": "datasetStore",
+        "marketplaceJoined": "datasetStore",
+        "rootDataset": "datasetStore",
+        "personalDataset": "datasetStore",
+        "globalDataset": "datasetStore",
+        "marketplaceDataset": "datasetStore",
+        "firstScreenOpen": "spaceStore",
+        "spaceInvites": "spaceStore",
+        "spaceFeatures": "spaceStore",
+        "spaceSync": "spaceStore",
+        "spaceStatus": "spaceStore",
+        "spaceLog": "spaceStore",
+        "watchSpaceStatus": "spaceStore",
+        "unwatchSpaceStatus": "spaceStore",
+        "setSpaceLogLevel": "spaceStore",
+        "followSpaceLog": "spaceStore",
+        "copySpaceLog": "spaceStore",
+        "spaceGate": "spaceStore",
+        "joiningSpace": "spaceStore",
+        "joinSlow": "spaceStore",
+        "joinError": "spaceStore",
+        "copyShareLink": "spaceStore",
+        "copyGuestLink": "spaceStore",
+        "activeModules": "spaceStore",
+        "enabledViewIds": "spaceStore",
+        "foreignSpacePrefill": "spaceStore",
+        "sharingOptions": "spaceStore",
+        "defaultSharing": "spaceStore",
+        "starterChoices": "spaceStore",
+        "spaceModuleSettings": "spaceStore",
+        "agentModuleSettings": "spaceStore",
+        "interpretationTargets": "spaceStore",
+        "moduleInstallSettings": "spaceStore",
+        "createSpace": "spaceStore",
+        "shareSpace": "spaceStore",
+        "initializeAsWeSpace": "spaceStore",
+        "removeSpace": "spaceStore",
+        "setAgentModuleSetting": "spaceStore",
+        "setModuleInstalled": "spaceStore"
+      },
       "groups": {
         "activeModules": "navigation",
         "agentModuleSettings": "space-settings",
@@ -8960,18 +9481,29 @@
         "copyShareLink": "chrome-only",
         "copySpaceLog": "chrome-only",
         "createSpace": "space-admin",
+        "currentDatasetEntities": "content",
+        "datasets": "spaces",
         "defaultSharing": "space-admin",
         "enabledViewIds": "navigation",
         "firstScreenOpen": "content",
         "followSpaceLog": "chrome-only",
         "foreignSpacePrefill": "space-admin",
+        "globalDataset": "navigation",
+        "globalSpaceConfigured": "navigation",
+        "globalSpaceId": "space-admin",
         "initializeAsWeSpace": "space-admin",
         "interpretationTargets": "space-settings",
         "joinError": "space-admin",
-        "joinSlow": "space-admin",
         "joiningSpace": "space-admin",
+        "joinSlow": "space-admin",
+        "marketplaceConfigured": "navigation",
+        "marketplaceDataset": "library",
+        "marketplaceId": "navigation",
+        "marketplaceJoined": "spaces",
         "moduleInstallSettings": "space-admin",
+        "personalDataset": "agent",
         "removeSpace": "space-admin",
+        "rootDataset": "agent",
         "setAgentModuleSetting": "space-settings",
         "setModuleInstalled": "agent",
         "setSpaceLogLevel": "chrome-only",
@@ -8985,235 +9517,196 @@
         "spaceStatus": "chrome-only",
         "spaceSync": "chrome-only",
         "starterChoices": "space-admin",
+        "systemDatasetUuids": "spaces",
         "unwatchSpaceStatus": "chrome-only",
         "watchSpaceStatus": "chrome-only"
       },
       "ambient": ["watchSpaceStatus", "unwatchSpaceStatus"],
-      "destructive": ["removeSpace"],
-      "needsArgs": [
-        "watchSpaceStatus",
-        "unwatchSpaceStatus",
-        "setSpaceLogLevel",
-        "followSpaceLog",
-        "createSpace",
-        "shareSpace",
-        "initializeAsWeSpace",
-        "removeSpace",
-        "setAgentModuleSetting",
-        "setModuleInstalled",
-        "copyShareLink",
-        "copyGuestLink"
-      ]
+      "destructive": ["removeSpace"]
+    },
+    {
+      "name": "weApp.policy",
+      "state": {},
+      "actions": ["createRole", "grantRole", "revokeRole", "setPolicyPreset", "setPolicyRule", "removePolicyRule"],
+      "homes": {
+        "createRole": "policyStore",
+        "grantRole": "policyStore",
+        "revokeRole": "policyStore",
+        "setPolicyPreset": "policyStore",
+        "setPolicyRule": "policyStore",
+        "removePolicyRule": "policyStore"
+      },
+      "groups": {
+        "createRole": "space-settings",
+        "grantRole": "space-settings",
+        "removePolicyRule": "space-settings",
+        "revokeRole": "space-settings",
+        "setPolicyPreset": "space-settings",
+        "setPolicyRule": "space-settings"
+      }
+    },
+    {
+      "name": "weApp.profile",
+      "state": {
+        "pendingAvatar": {
+          "type": "string"
+        },
+        "needsName": {
+          "type": "boolean"
+        }
+      },
+      "actions": ["setPendingAvatar", "saveNameFromPrompt", "dismissNamePrompt", "completeAccountSetup"],
+      "homes": {
+        "pendingAvatar": "profileStore",
+        "setPendingAvatar": "profileStore",
+        "needsName": "profileStore",
+        "saveNameFromPrompt": "profileStore",
+        "dismissNamePrompt": "profileStore",
+        "completeAccountSetup": "profileStore"
+      },
+      "groups": {
+        "completeAccountSetup": "session",
+        "dismissNamePrompt": "agent",
+        "needsName": "agent",
+        "pendingAvatar": "agent",
+        "saveNameFromPrompt": "agent",
+        "setPendingAvatar": "agent"
+      }
+    },
+    {
+      "name": "accountStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "appStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "assistantStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "baseStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "bundleStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "chatStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "clockStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "datasetStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "deviceStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "editorStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "historyStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "identityStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "interpretationStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "layoutStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "modelAdminStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "policyStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "presenceStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "profileStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "recordStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "routeStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "runtimeStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "sessionStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "shapeStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "shellStore",
+      "state": {},
+      "actions": []
+    },
+    {
+      "name": "spaceStore",
+      "state": {},
+      "actions": []
     },
     {
       "name": "templateStore",
-      "state": {
-        "spaceTemplates": {
-          "type": "array",
-          "properties": ["id", "meta", "type", "props", "children", "routes"]
-        },
-        "builtInTemplates": {
-          "type": "array",
-          "properties": ["id", "meta", "type", "props", "children", "routes"]
-        },
-        "myTemplates": {
-          "type": "array",
-          "properties": ["id", "meta", "type", "props", "children", "routes"]
-        },
-        "templateManagementList": {
-          "type": "array",
-          "properties": ["id", "name", "icon", "description", "isBuiltIn", "isInstalled", "isDefault", "fromApp"]
-        },
-        "refusedTemplates": {
-          "type": "array",
-          "properties": ["id", "name", "icon", "reason"]
-        },
-        "currentTemplate": {
-          "type": "object",
-          "properties": ["id", "meta", "type", "props", "children", "routes"]
-        },
-        "pendingInstall": {
-          "type": "object"
-        },
-        "appTemplateId": {
-          "type": "string"
-        },
-        "appTemplateOptions": {
-          "type": "array"
-        },
-        "followTemplateUpdates": {
-          "type": "boolean"
-        },
-        "safeMode": {
-          "type": "object",
-          "properties": ["on", "reason", "template"]
-        },
-        "operationLoading": {
-          "type": "string"
-        }
-      },
-      "actions": [
-        "deleteTemplate",
-        "deleteRefusedTemplate",
-        "installFromMarketplace",
-        "installToSpace",
-        "confirmInstall",
-        "cancelInstall",
-        "toggleInstalled",
-        "setDefaultTemplate",
-        "setAppTemplate",
-        "deleteMarketplaceTemplate",
-        "setFollowTemplateUpdates",
-        "leaveSafeMode",
-        "leaveSafeModeInto"
-      ],
-      "groups": {
-        "appTemplateId": "library",
-        "appTemplateOptions": "library",
-        "builtInTemplates": "appearance",
-        "cancelInstall": "library",
-        "confirmInstall": "library",
-        "currentTemplate": "view-state",
-        "deleteMarketplaceTemplate": "library",
-        "deleteRefusedTemplate": "library",
-        "deleteTemplate": "library",
-        "followTemplateUpdates": "view-state",
-        "installFromMarketplace": "library",
-        "installToSpace": "space-settings",
-        "leaveSafeMode": "session",
-        "leaveSafeModeInto": "library",
-        "myTemplates": "library",
-        "operationLoading": "appearance",
-        "pendingInstall": "library",
-        "refusedTemplates": "library",
-        "safeMode": "session",
-        "setAppTemplate": "library",
-        "setDefaultTemplate": "library",
-        "setFollowTemplateUpdates": "agent",
-        "spaceTemplates": "appearance",
-        "templateManagementList": "library",
-        "toggleInstalled": "library"
-      },
-      "ambient": ["cancelInstall"],
-      "destructive": ["deleteTemplate", "deleteRefusedTemplate", "deleteMarketplaceTemplate"],
-      "needsArgs": [
-        "deleteTemplate",
-        "deleteRefusedTemplate",
-        "installFromMarketplace",
-        "installToSpace",
-        "toggleInstalled",
-        "setDefaultTemplate",
-        "setAppTemplate",
-        "deleteMarketplaceTemplate",
-        "setFollowTemplateUpdates",
-        "leaveSafeModeInto"
-      ]
+      "state": {},
+      "actions": []
     },
     {
       "name": "themeStore",
-      "state": {
-        "automaticThemes": {
-          "type": "array",
-          "properties": ["id", "name", "icon", "origin"]
-        },
-        "currentTheme": {
-          "type": "object",
-          "properties": ["id", "name", "icon", "origin"]
-        },
-        "themeManagementList": {
-          "type": "array",
-          "properties": ["id", "name", "icon", "isBuiltIn", "isInstalled", "isDefault"]
-        },
-        "operationLoading": {
-          "type": "string"
-        },
-        "spaceThemeHiddenBy": {
-          "type": "string"
-        },
-        "systemThemes": {
-          "type": "object"
-        },
-        "currentThemeSides": {
-          "type": "array"
-        },
-        "displayPreferences": {
-          "type": "object"
-        },
-        "systemThemeOptions": {
-          "type": "array"
-        },
-        "themeScopeGlobal": {
-          "type": "boolean"
-        },
-        "themeScopePreviewing": {
-          "type": "boolean"
-        },
-        "useTemplateTheme": {
-          "type": "boolean"
-        },
-        "themeFork": {
-          "type": "object"
-        }
-      },
-      "actions": [
-        "setCurrentTheme",
-        "setDefaultTheme",
-        "setSystemTheme",
-        "setDisplayPreference",
-        "setThemeInstalled",
-        "setThemeScopeGlobal",
-        "setUseTemplateTheme",
-        "createTheme",
-        "cancelThemeFork",
-        "deleteTheme",
-        "installFromMarketplace",
-        "installToSpace",
-        "deleteMarketplaceTheme"
-      ],
-      "groups": {
-        "automaticThemes": "appearance",
-        "cancelThemeFork": "appearance",
-        "createTheme": "editor",
-        "currentTheme": "view-state",
-        "currentThemeSides": "appearance",
-        "deleteMarketplaceTheme": "library",
-        "deleteTheme": "library",
-        "displayPreferences": "appearance",
-        "installFromMarketplace": "library",
-        "installToSpace": "space-settings",
-        "operationLoading": "appearance",
-        "setCurrentTheme": "appearance",
-        "setDefaultTheme": "library",
-        "setDisplayPreference": "agent",
-        "setSystemTheme": "agent",
-        "setThemeInstalled": "library",
-        "setThemeScopeGlobal": "agent",
-        "setUseTemplateTheme": "agent",
-        "spaceThemeHiddenBy": "space-settings",
-        "systemThemeOptions": "agent",
-        "systemThemes": "agent",
-        "themeFork": "appearance",
-        "themeManagementList": "library",
-        "themeScopeGlobal": "view-state",
-        "themeScopePreviewing": "editor",
-        "useTemplateTheme": "view-state"
-      },
-      "ambient": ["cancelThemeFork"],
-      "destructive": ["deleteTheme", "deleteMarketplaceTheme"],
-      "needsArgs": [
-        "setCurrentTheme",
-        "setDefaultTheme",
-        "setSystemTheme",
-        "setDisplayPreference",
-        "setThemeInstalled",
-        "setThemeScopeGlobal",
-        "setUseTemplateTheme",
-        "createTheme",
-        "deleteTheme",
-        "installFromMarketplace",
-        "installToSpace",
-        "deleteMarketplaceTheme"
-      ]
+      "state": {},
+      "actions": []
     },
     {
       "name": "workflowStore",
@@ -9235,11 +9728,7 @@
     {
       "name": "clipboard",
       "state": {},
-      "actions": ["copy"],
-      "groups": {
-        "copy": "clipboard"
-      },
-      "needsArgs": ["copy"]
+      "actions": []
     }
   ],
   "shellComponents": [
@@ -11151,7 +11640,7 @@
           ],
           "answers": "{ label, value, icon, group }[]",
           "doc": "The choices a tree-mode spine picker offers: the space’s named connection kinds, then every typed relation the models declare, grouped under \"Model relations\" and spelled rel:Class.prop, plus rel:* for all of them.",
-          "example": "graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })"
+          "example": "graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.models.spaceShapes, foreign: weApp.spaces.currentDatasetEntities })"
         },
         {
           "name": "graphTreeSpine",

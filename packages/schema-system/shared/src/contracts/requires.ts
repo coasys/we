@@ -3,6 +3,7 @@ import { type Expr, isExpressionToken, parseExpression, referencedPaths, walkExp
 import { CATALOG_OF_FUNCTION } from '../catalogs/functions';
 import { normalizeRequires } from '../requiresShape';
 import { CONTRACT_NAMESPACES } from './lookup';
+import { WE_APP_NAMESPACES, WE_APP_ROOT } from './weApp';
 
 /**
  * The contracts, function catalogs and modules a template names, each with the first name that
@@ -13,7 +14,7 @@ import { CONTRACT_NAMESPACES } from './lookup';
  * a core function or a renderer's own names nothing. A module is named by its store
  * (`modules.call.inCall`), a part of its (`{ type: '$part', props: { id: 'call.controls' } }`), a
  * panel placing it (`meta.panels` with `module`) or a call of a function it lends. The walk reads the
- * same places the host-only report does: expressions, `$invoke` and a query's dataset.
+ * same places `weAppUses` does: expressions, `$invoke` and a query's dataset.
  */
 export interface NamedCatalogs {
   /** By contract id, the first member named under its namespace. */
@@ -46,6 +47,12 @@ export function catalogsNamedBy(schema: unknown, moduleFunctions?: ReadonlyMap<s
     if (!root || !first) return;
     if (root === 'modules') {
       if (!modules.has(first)) modules.set(first, path);
+      return;
+    }
+    // WE's own app contracts, one segment deeper: `weApp.<area>.<member>` names `we://app/<area>`.
+    const weApp = root === WE_APP_ROOT ? WE_APP_NAMESPACES.get(`${root}.${first}`) : undefined;
+    if (weApp) {
+      if (!contracts.has(weApp.id)) contracts.set(weApp.id, path.split('.').slice(0, 3).join('.'));
       return;
     }
     const contract = CONTRACT_NAMESPACES.get(root);

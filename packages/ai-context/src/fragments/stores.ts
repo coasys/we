@@ -5,7 +5,13 @@
  * `storeEntries` is the structured source of truth; the `stores` text is derived from it.
  */
 
-import { CONTRACT_NAMESPACES, HOST_CONTRACTS, HOST_ONLY_EQUIVALENTS, NEUTRAL_NAMESPACES } from '@we/schema-shared';
+import {
+  CONTRACT_NAMESPACES,
+  HOST_CONTRACTS,
+  NEUTRAL_NAMESPACES,
+  WE_APP_CONTRACTS,
+  WE_APP_NAMESPACES,
+} from '@we/schema-shared';
 
 import type { StoreEntry } from '../types.js';
 
@@ -280,7 +286,6 @@ export const storeEntries: StoreEntry[] = [
       // none of which exist — so a schema reading them got undefined, and the validator confirmed
       // the wrong name while rejecting the right one.
       datasets: { type: 'array', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
-      currentDataset: { type: 'object', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
       currentDatasetEntities: { type: 'array' },
       systemDatasetUuids: { type: 'array' },
       rootDataset: { type: 'object', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
@@ -1058,7 +1063,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       displays:
         "Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, icon, title, summary, media, mediaRelation, fields[] }, where title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'entities.displays[row.type]' } — and render the fields with $each; see \"A record of any type\" in Common Patterns",
       interpretable:
-        "string[] — entity names an interpretation pass COULD write here: core vocabulary that declares itself interpretable, then every adopted shape that does, then the classes the space already had (those saying how to be read first). Candidacy, not a decision — which of these a collection actually looks for is two layers down (spaceStore.interpretationTargets, the default a new collection copies, then the collection's own list). Read it to offer a choice, and to display findings: a card should show a record somebody interpreted an hour ago even if the target has since been switched off",
+        "string[] — entity names an interpretation pass COULD write here: core vocabulary that declares itself interpretable, then every adopted shape that does, then the classes the space already had (those saying how to be read first). Candidacy, not a decision — which of these a collection actually looks for is two layers down (weApp.spaces.interpretationTargets, the default a new collection copies, then the collection's own list). Read it to offer a choice, and to display findings: a card should show a record somebody interpreted an hour ago even if the target has since been switched off",
       spaceModels:
         '{ id, name, icon, description, version, problems }[] — the models THIS space defines, including any that could not be adopted (`problems` says why; empty for a healthy one, and `declared` lists only the healthy). `id` is what shell.openModelEditor and shell.deleteModel take',
       hintable:
@@ -1204,7 +1209,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       passwordError:
         'boolean — true after an unlock the backend refused. Not set when it merely timed out; see loginError',
       loginError:
-        'string — why the last sign-in failed when the password was not the problem (the backend took too long to finish), ready to display. Empty otherwise, and never set together with passwordError. Show it where passwordError’s message goes: { $: "sessionStore.passwordError ? \'Incorrect password\' : sessionStore.loginError" }',
+        'string — why the last sign-in failed when the password was not the problem (the backend took too long to finish), ready to display. Empty otherwise, and never set together with passwordError. Show it where passwordError’s message goes: { $: "weApp.session.passwordError ? \'Incorrect password\' : weApp.session.loginError" }',
       loginLoading: 'boolean',
       createAgentLoading: 'boolean',
       host: 'BackendHostInfo | undefined — the node this session runs against when it is somebody\'s hosting rather than this machine (id, name, description, imageUrl, location, url, computeSpecs, aiModels, rates). Undefined on desktop and on a local executor, so its presence is also the answer to "am I a guest here?" — gate any "connected to" UI on it. `aiModels` comes from the host directory and needs no capability, so it answers "can this node transcribe?" even where the executor refuses to list its models',
@@ -1223,7 +1228,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       credentialEntered:
         "boolean — something has been typed into the host's password field. The password itself is never readable from a template — see CredentialField — so gate a Sign in button on this",
       credentialConfirmed:
-        "boolean — a CredentialField with purpose 'new' holds a password typed twice and the same both times. Gate the call to profileStore.completeAccountSetup on it",
+        "boolean — a CredentialField with purpose 'new' holds a password typed twice and the same both times. Gate the call to weApp.profile.completeAccountSetup on it",
       setDevTools:
         'shows or hides developer affordances for this device. Takes the value a switch emits, so pass `event.detail` bare — wrapping it in another token would resolve at render time and send a constant. Cannot turn them ON in a production build; the build is the ceiling. Gate the control that calls this on devFeatures, NOT on devTools — gating the way to the switch on the switch makes turning it off a one-way door',
     },
@@ -1308,7 +1313,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       peerInfosReadable:
         'string — the same records decoded for reading, as indented JSON (agent, space, dates, url, signature). Show it in a read-only CodeEditor with language json. Empty until loadPeerInfos() runs',
       pending:
-        "string[] — names of the actions with a runtime call in flight. A control's spinner reads its own: { $: \"'loadPeerInfos' in runtimeStore.pending\" }",
+        "string[] — names of the actions with a runtime call in flight. A control's spinner reads its own: { $: \"'loadPeerInfos' in weApp.runtime.pending\" }",
       error: 'string — the last runtime error, for display',
       pendingConsent:
         "ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)",
@@ -1353,9 +1358,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   modelAdminStore: {
     state: {
       pending:
-        'string[] — the model-admin actions with a call in flight, by name: { $: "\'saveAiModel\' in modelAdminStore.pending" } spins a control for its own call',
+        'string[] — the model-admin actions with a call in flight, by name: { $: "\'saveAiModel\' in weApp.ai.pending" } spins a control for its own call',
       error:
-        "string — the last model-admin error, for display: the AI sections' own line, apart from the runtime's (runtimeStore.error)",
+        "string — the last model-admin error, for display: the AI sections' own line, apart from the runtime's (weApp.runtime.error)",
       canManageAi: 'boolean — gate the AI section on this',
       canConfigureAi:
         "boolean — the models can be changed, not just listed. False for a guest on somebody else's node, which grants reading the models but refuses changing them. Gate add/edit/remove/set-default controls on this and the section itself on canManageAi",
@@ -1363,7 +1368,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "AiModelView[] — the node's models, each a reference to a model a server (endpoint) serves: id, name, kind ('llm' | 'embedding' | 'transcription' | 'speech'), endpointId, remoteModel (the id the server knows it by), status ({ state: 'ready' | 'missing' | 'pulling' | 'endpoint-down' | 'unknown', progress, detail — the server's reason where it gave one }), isDefault, and its display strings kindLabel, endpointName, statusText, ready. Empty until loadAiModels() runs; statuses follow the backend's events while settings are open",
       aiTasks: 'AiTask[] — named prompts apps registered against a model (id, name, modelId, systemPrompt)',
       aiForm:
-        "AiModelForm | null — the model form while it is open, null when closed: { id, name, kind, endpointId, remoteModel }. Read with modelAdminStore.aiForm.<field>, write with setAiFormField. An empty name saves as the model's id",
+        "AiModelForm | null — the model form while it is open, null when closed: { id, name, kind, endpointId, remoteModel }. Read with weApp.ai.aiForm.<field>, write with setAiFormField. An empty name saves as the model's id",
       aiFormComplete: 'boolean — the open model form names a server and a model on it',
       aiFormDirty:
         "boolean — the open model form has been edited since it opened. What a discard guard reads; compared against a snapshot taken on open, so looking at a model's settings and closing again asks nothing",
@@ -1392,7 +1397,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       localAi:
         'LocalAiView — the "This device" section, already in words: device (processor and memory), gpus (string[]), compute (what the models would run on), budget, notes, items ({ id, label, name, sizeText, detail, done }[] — the models and server programs an install brings; detail is the licence and memory of a model, empty for a server program), unavailable and reasons (string[]), planNotes (string[] — how the plan was chosen where not by measurement: the kinds nothing was measured for on this class of device, which take the smallest model, and the backend the settings of the node hold it to), fits, summary ("Downloads 3.1 GB · fits this device"), installLabel ("Install (2.5 GB)", or "Install the rest (2.5 GB)" while incomplete), installed (something is installed, not necessarily the whole plan), incomplete (installed, and the plan still has something not downloaded: offer Install again, which fetches the rest), installing, running (every server runs), anyRunning (a server runs in any state — running, starting, restarting or failed — so there is something to stop), canStart (a server is never started, stopped or failed, so a start has something to start — a failed one is offered both), runtimes ({ id, label, stateText, ok, tone }[] — phase, on the GPU or not, restarts; tone is success, idle (never started or stopped on purpose) or warning), progress ({ percent, text, failed } while an install runs, and after one fails) and canInstall (never true where canConfigureLocalAi is false). loaded is false until the machine and the plan have been read',
       aiSetupOptions:
-        "('local' | 'server' | 'skip')[] — the ways to get AI this connection can choose between, in order: 'local' where it may install local AI on the node's machine, 'server' where it may add model servers and models, and always 'skip'. Gate each card of a Set up AI choice on it, as 'local' in modelAdminStore.aiSetupOptions. Only 'skip' means there is nothing this connection can set up",
+        "('local' | 'server' | 'skip')[] — the ways to get AI this connection can choose between, in order: 'local' where it may install local AI on the node's machine, 'server' where it may add model servers and models, and always 'skip'. Gate each card of a Set up AI choice on it, as 'local' in weApp.ai.aiSetupOptions. Only 'skip' means there is nothing this connection can set up",
       aiDetectedEndpoints:
         "{ kind, baseUrl, capabilities, models, label, detail }[] — model servers running on the node's machine that are not added yet, found when settings open or by detectAiEndpoints(). One press from use: addDetectedEndpoint(baseUrl)",
       aiInstallLinks:
@@ -1447,7 +1452,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       removeLocalAi:
         '(deleteFiles: boolean): unregisters and stops local AI; deleteFiles true deletes the downloaded models and programs as well',
       skipAiSetup:
-        "(): leaves a first run's AI step (sessionStore.signInStep 'setUpAi') with nothing set up, and keeps that answer so the step is not asked again for this account",
+        "(): leaves a first run's AI step (weApp.session.signInStep 'setUpAi') with nothing set up, and keeps that answer so the step is not asked again for this account",
       finishAiSetup:
         "(): leaves a first run's AI step with what was set up on it, and keeps that answer. Offer it once something is set up: a model, or local AI installing or installed",
     },
@@ -1455,7 +1460,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   datasetStore: {
     state: {
       datasets: 'array of dataset handles (all joined datasets)',
-      currentDataset: 'dataset handle | null (the dataset currently being viewed)',
       currentDatasetEntities:
         'EntityManifestEntry[] (non-WE SHACL models from the current dataset, by name; injected as externalEntities into AI messages)',
       systemDatasetUuids: 'string[] — uuids of the system datasets (we-root, we-personal, we-test)',
@@ -1477,7 +1481,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     },
     actions: {
       removeDataset:
-        '(uuid: string): removes a dataset from the backend and from local state. The low-level half of spaceStore.removeSpace, which also clears the global-discovery listing — call that from a template, and this only for a dataset that is not a space',
+        '(uuid: string): removes a dataset from the backend and from local state. The low-level half of weApp.spaces.removeSpace, which also clears the global-discovery listing — call that from a template, and this only for a dataset that is not a space',
     },
   },
   profileStore: {
@@ -1569,7 +1573,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       installFromMarketplace:
         '(marketplaceThemeId: string): installs a marketplace theme into your own library (installedThemes). A personal act — use installToSpace to give the community a theme',
       installToSpace:
-        '(marketplaceThemeId: string): copies a marketplace theme into the current space, so every member of that community gets it. The counterpart to templateStore.installToSpace. Pair with themeStore.operationLoading to show progress on the row being installed',
+        '(marketplaceThemeId: string): copies a marketplace theme into the current space, so every member of that community gets it. The counterpart to weApp.templates.installToSpace. Pair with weApp.themes.operationLoading to show progress on the row being installed',
       deleteTheme: '(themeId: string): permanently deletes a custom theme',
     },
   },
@@ -1592,7 +1596,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       appTemplateId:
         "string — id of the app this agent is in: the template WE's own chrome is drawn from (the sidebar, the module rail, and whatever an app of their own arranges around every space). Not a space's template, and chosen by the agent alone",
       appTemplateOptions:
-        '{ label, value, icon, editable }[] — the apps this agent can be in, ready for a we-select: WE’s own, then their own copies. `editable` is false for one that ships with WE, which is forked rather than edited — editorStore.editApp and forkApp take the value',
+        '{ label, value, icon, editable }[] — the apps this agent can be in, ready for a we-select: WE’s own, then their own copies. `editable` is false for one that ships with WE, which is forked rather than edited — weApp.editor.editApp and forkApp take the value',
       brand:
         "{ active, bundleId, name, mark, wordmark, about } — what the app calls itself. `name` is always set: WE's own, or the name of the bundle whose app is in use when it brings a brand (and, before anybody has signed in, of the app this device last ran). Read it wherever a template names the app — a header, a sign-in screen, a sentence — rather than writing \"WE\". `mark` and `wordmark` are image URLs for a we-image, empty while WE's own are showing (draw WE's mark then); `about` is the app's About page as Markdown, empty for WE's. `active` says a bundle's brand is showing",
       safeMode:
@@ -1635,7 +1639,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       publishToMarketplace:
         '(options: { name, description, icon?, themeId?, slug?, screenshots: File[] }): publishes the current template to the marketplace under those details. Resolves true on success',
       installToSpace:
-        '(marketplaceTemplateId: string): copies a marketplace template into the current space, so every member of that community gets it — as opposed to installing it for yourself. Asks first, exactly as installFromMarketplace does. Pair with templateStore.operationLoading to show progress on the row being installed',
+        '(marketplaceTemplateId: string): copies a marketplace template into the current space, so every member of that community gets it — as opposed to installing it for yourself. Asks first, exactly as installFromMarketplace does. Pair with weApp.templates.operationLoading to show progress on the row being installed',
     },
   },
   spaceStore: {
@@ -1651,9 +1655,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       mutedAgents:
         'MutedAgent[] — the full mute records (did, description), for a settings list that wants the note as well as the DID',
       firstScreenOpen:
-        "boolean — the first screen after boot is up: the Feed's first page drawn, or the screen drawn with no Feed on it. True from then on. Put it as the `when` of a $queries read the opening screen does not draw (a sidebar's list) so the read starts after that screen rather than beside it — { when: { $: 'spaceStore.firstScreenOpen' } }",
+        "boolean — the first screen after boot is up: the Feed's first page drawn, or the screen drawn with no Feed on it. True from then on. Put it as the `when` of a $queries read the opening screen does not draw (a sidebar's list) so the read starts after that screen rather than beside it — { when: { $: 'weApp.spaces.firstScreenOpen' } }",
       starterChoices:
-        "{ id, name, description, icon, includes, app? }[] — what a space made now can start with, the default first: the app's kit when the app in use came built in and brings one (app is its name), otherwise the deployment's own starter, then id '$none' (an empty space: no task states, reactions, canvas or board, drawn with the agent's own default template and theme). includes is what it writes, counted from its records (\"3 task states · a canvas · a board\"), empty for an empty space. Pass an id to createSpace; show the default as chosen while nothing is — { $: \"local.starter ? find(spaceStore.starterChoices, { id: local.starter }) : first(spaceStore.starterChoices)\" }. Installed apps' starters are never listed",
+        "{ id, name, description, icon, includes, app? }[] — what a space made now can start with, the default first: the app's kit when the app in use came built in and brings one (app is its name), otherwise the deployment's own starter, then id '$none' (an empty space: no task states, reactions, canvas or board, drawn with the agent's own default template and theme). includes is what it writes, counted from its records (\"3 task states · a canvas · a board\"), empty for an empty space. Pass an id to createSpace; show the default as chosen while nothing is — { $: \"local.starter ? find(weApp.spaces.starterChoices, { id: local.starter }) : first(weApp.spaces.starterChoices)\" }. Installed apps' starters are never listed",
       spaceModuleSettings:
         "SettingRow[] — what each capability that declares settings is set to FOR THIS COMMUNITY, as rows a screen renders directly: { group, groupLabel, key, label, description, type, options, value, source, set, locked, lockedBy }. `value` is already resolved across every level that had an opinion; `source` names the level that decided it ('default' when nobody did); `set` says whether THIS level holds an opinion, so a reset has something to undo; `locked` says a level that BINDS this one has forced it and the control must be disabled rather than springing back — a member's private refusal does not bind the community, so it never locks this list. Built from what modules declare, so a module that adds a setting gets a control with nothing to register",
       agentModuleSettings:
@@ -1663,11 +1667,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaces:
         "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `canAdminister` is null while that space's rules have not been read this session — the host reads them when its settings open — so show the controls as waiting rather than refused. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. No row carries a link into its space: that is spaceInvites",
       spaceFeatures:
-        "Record<datasetId, { modules, views, usesViews, templateOverride, themeOverride }> — what WE's own settings pages show of each joined space beside its row: its module settings (SettingRow[]), its views with the community's and this agent's answers, whether the interface this agent sees there has sections at all, and this agent's template and theme overrides. Keyed by the row's id, so a page drawn for one row of a list reads `spaceStore.spaceFeatures[space.id].views`. WE's own chrome only",
+        "Record<datasetId, { modules, views, usesViews, templateOverride, themeOverride }> — what WE's own settings pages show of each joined space beside its row: its module settings (SettingRow[]), its views with the community's and this agent's answers, whether the interface this agent sees there has sections at all, and this agent's template and theme overrides. Keyed by the row's id, so a page drawn for one row of a list reads `weApp.spaces.spaceFeatures[space.id].views`. WE's own chrome only",
       spaceInvites:
-        "Record<datasetId, { shareLink, guestLink, sharing, shareError }> — how each joined space is reached from outside, and how sharing it is going. WE's own chrome only: an installed app never sees it. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`. Read one with spaceStore.spaceInvites[space.id]",
+        "Record<datasetId, { shareLink, guestLink, sharing, shareError }> — how each joined space is reached from outside, and how sharing it is going. WE's own chrome only: an installed app never sees it. `sharing` is 'sharing' while a new shared space is still being shared (it is usable meanwhile), 'failed' when that did not work — `shareError` says why, and shareSpace tries again — and '' otherwise; a shared space has a `shareLink`. Read one with weApp.spaces.spaceInvites[space.id]",
       spaceSync:
-        "Record<datasetId, { light: 'synced' | 'waiting' | 'failed', label }> — the sync light of each shared space, and what it is doing in words that agree with it ('Synced', 'Joining', \"Can't sync\"); none for a space that does not sync. 'failed' when sync could not start or the last sync failed; 'waiting' while changes wait to be sent, the sync language holds entries back, or the space has not caught up; 'synced' otherwise. From the state each dataset carries, and the queue of the one space whose status is read, only while it is read. WE's own chrome only. Read one with spaceStore.spaceSync[space.id].light",
+        "Record<datasetId, { light: 'synced' | 'waiting' | 'failed', label }> — the sync light of each shared space, and what it is doing in words that agree with it ('Synced', 'Joining', \"Can't sync\"); none for a space that does not sync. 'failed' when sync could not start or the last sync failed; 'waiting' while changes wait to be sent, the sync language holds entries back, or the space has not caught up; 'synced' otherwise. From the state each dataset carries, and the queue of the one space whose status is read, only while it is read. WE's own chrome only. Read one with weApp.spaces.spaceSync[space.id].light",
       spaceStatus:
         "{ phase: 'off' | 'unavailable' | 'loading' | 'failed' | 'ready', state, light, groups: { title, rows: { label, value }[] }[] } — the Status section of the space watchSpaceStatus names, formatted for people: `state` and `light` as spaceSync's `label` and `light`, and the groups Sync, Sending, Stored and Sync language. 'unavailable' on a backend whose spaces never sync; 'failed' when the last read failed, with the groups of an earlier one. WE's own chrome only",
       spaceLog:
@@ -1685,7 +1689,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       sharingOptions:
         '{ label, value, icon, description, servers }[] — how a shared space can sync, for a we-select, default first; value is what createSpace takes. Labelled by how it syncs ("Peer-to-peer", "Server") rather than by the backend’s own name for it, and `description` is one sentence on what choosing it means — bind a we-form-field’s description to the selected entry’s. `servers` is, for a server option, a second we-select’s { label, value }[]: the servers it can sync through, default first and named by host, then "Custom…" (value \'custom\') for typing an http(s) address in; empty for a peer-to-peer option. Only options this deployment can fill in are listed. Empty until the backend answers, and on a backend with no choice to offer',
       defaultSharing:
-        'string — the option publishing uses when none is chosen: the backend’s default, empty until it answers. Show it as the picker’s value while nothing is chosen — { $: "local.sharing ? local.sharing : spaceStore.defaultSharing" } — and pass the bare choice to createSpace, rather than copying it into local state, which freezes whatever it was at that moment',
+        'string — the option publishing uses when none is chosen: the backend’s default, empty until it answers. Show it as the picker’s value while nothing is chosen — { $: "local.sharing ? local.sharing : weApp.spaces.defaultSharing" } — and pass the bare choice to createSpace, rather than copying it into local state, which freezes whatever it was at that moment',
       activeModules:
         'string[] — what actually renders here for this agent: registered \u2229 installed \u2229 enabled, less the modules muted in this space. Module chrome and the launcher rail gate on this; enabledModules alone is not sufficient',
       moduleInstallSettings:
@@ -1777,7 +1781,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       dropOnCanvas:
         "(canvas: string, payload): puts something dragged in from elsewhere onto a canvas where it landed. Takes the graph's onDrop payload as it arrives. A record from this space is placed as it is; something from another dataset is brought in first (the bringIn rule) and placed — a whole post or note as a post, a single block as itself (a copy of the block, or a lone EmbedBlock quoting somebody else's), owned by the canvas. Refuses, with a toast, anything that is not a record — an agent, a space",
       bringIn:
-        "(payload): takes a `we-drop-zone`'s dropped detail ({ items }) into the space on screen as posts — `onDropped: { $invoke: 'recordStore.bringIn', args: [{ $: 'event.detail' }] }`. Your own note or post becomes a copy (a post from another shared space records sourceRef/sourceName, shown as 'Also posted in …'); anybody else's post or block becomes a new post quoting it through an EmbedBlock carrying sourceAuthor and sourceName. Things already in this space are ignored. Each new post shows a toast with Undo",
+        "(payload): takes a `we-drop-zone`'s dropped detail ({ items }) into the space on screen as posts — `onDropped: { $invoke: 'weApp.content.bringIn', args: [{ $: 'event.detail' }] }`. Your own note or post becomes a copy (a post from another shared space records sourceRef/sourceName, shown as 'Also posted in …'); anybody else's post or block becomes a new post quoting it through an EmbedBlock carrying sourceAuthor and sourceName. Things already in this space are ignored. Each new post shows a toast with Undo",
       setSpaceTypePresentation:
         "(spaceId: string, nodeType: string, presentation: { display?: { title?, summary?, media?, fields? }, controls?: Record<field, control>, authoring?: string[] } | null): how every record of one type is laid out in this space, over the model's own — which field titles, summarises and pictures its cards and which it lists, the control a field uses, the fields its form asks for. Only what it sets is overridden, slot by slot; null puts the type back to the model's. Read back through entities.displays, which every card and form draws from. Keeps the type's colour in the space's key. Takes spaceSettings.currentSpace.id",
       createCardOnCanvas:
@@ -1811,19 +1815,19 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       nameOptions:
         '{ label, value }[] — "Work it out" (naming the field it worked out, "Work it out (title)") plus every named property of the open draft, for the naming-field picker. A different first entry from identityOptions on purpose: no identity means no dedup key, where no naming field means the name is DERIVED (a property called name or title, else whichever string is required or first) — there is no such thing as a record with no name',
       draftNameMember:
-        "string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out while the picker says Work it out. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == shapeStore.draftNameMember' }",
+        "string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out while the picker says Work it out. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == weApp.models.draftNameMember' }",
       hintEditor:
         'the hint editor state ({ entity, classHint, defaultClassHint, rows: { name, hint, defaultHint }[], customized }) or null while closed — non-nullness mounts the hint editor modal',
       hintBusy: 'boolean — the hint editor is loading or saving',
       memberOptions:
-        "{ rowId, options }[] — each member's default-value picker entries. Read with find(shapeStore.memberOptions, { rowId: member.rowId }) rather than off member: rows are mutated in place while typing, so values hanging off the row cannot be reactive",
+        "{ rowId, options }[] — each member's default-value picker entries. Read with find(weApp.models.memberOptions, { rowId: member.rowId }) rather than off member: rows are mutated in place while typing, so values hanging off the row cannot be reactive",
       confirmDiscard: 'boolean — the "discard this model?" confirmation is showing',
       confirmReplaceFields:
         'boolean — the "replace the fields below?" confirmation is showing. Only ever raised for a generation over hand-written rows; a generated proposal nobody touched re-runs on the click',
       generateIntent:
         "'none' | 'generate' | 'regenerate' | 'replace' — what the generate button would do right now, given what the draft holds. Label it \"Regenerate\" on 'regenerate' and 'replace' and \"Generate\" otherwise — 'none' is an empty draft, which has nothing to re-run, so testing for 'generate' alone labels a fresh form wrongly. Disable only on 'none', and route the click through requestGenerateFields, which decides whether to ask first",
       expandedMembers:
-        "string[] — rowIds whose detail panel is open. Read with { $: 'member.rowId in shapeStore.expandedMembers' }; a new row and any row an error names open themselves. Generation leaves rows closed — a collapsed row shows its hint, so what was generated is readable without opening anything",
+        "string[] — rowIds whose detail panel is open. Read with { $: 'member.rowId in weApp.models.expandedMembers' }; a new row and any row an error names open themselves. Generation leaves rows closed — a collapsed row shows its hint, so what was generated is readable without opening anything",
     },
     actions: {
       cancelShapeWizard: '(): closes the wizard, discarding the draft',
@@ -1963,7 +1967,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       layoutPinned:
         'Record<string, boolean> keyed by panel id — whether that panel has been dragged away from where meta.panels declared it. False for a panel no layout mentions, since there is nothing to go back to. Gate a "reset to layout" affordance on it rather than on a placement merely existing',
       dockGeometry:
-        "Record<dockId, DockGeometry> — every registered panel's resolved box (top, left, width, height, edge, mode) and its state — hidden behind another tab, collapsed to its bar, stowed in a lane collapsed to its edge, and which of those its titlebar may offer (canCollapse, canStow). Read a field as { $: \"layoutStore.dockGeometry['<id>'].<field>\" } — by index, since a dock id holds a colon; the frame a panel is wrapped in binds its geometry this way so a move rewrites props rather than remounting",
+        "Record<dockId, DockGeometry> — every registered panel's resolved box (top, left, width, height, edge, mode) and its state — hidden behind another tab, collapsed to its bar, stowed in a lane collapsed to its edge, and which of those its titlebar may offer (canCollapse, canStow). Read a field as { $: \"weApp.layout.dockGeometry['<id>'].<field>\" } — by index, since a dock id holds a colon; the frame a panel is wrapped in binds its geometry this way so a move rewrites props rather than remounting",
       contentInset:
         '{ top, right, bottom, left } in pixels — what the content viewport gives up to panels that displace it. Read it to keep your own fixed chrome clear of docked panels',
       coveredInset:
@@ -2081,7 +2085,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     state: {},
     actions: {
       create:
-        "(entity: string, fields: object, options?: { dataset?: string }): creates a record in the current space, or in the dataset a store path names ('datasetStore.rootDataset' for we-root entities, 'datasetStore.personalDataset' for the agent's own content). See \"Record mutations via $invoke\" in Prop-level Dynamic Logic & Expressions",
+        "(entity: string, fields: object, options?: { dataset?: string }): creates a record in the current space, or in the dataset a store path names ('weApp.spaces.rootDataset' for we-root entities, 'weApp.spaces.personalDataset' for the agent's own content). See \"Record mutations via $invoke\" in Prop-level Dynamic Logic & Expressions",
       update:
         '(entity: string, id: string, fields: object, options?: { dataset?: string }): updates the named fields of one record, leaving the rest',
       delete: '(entity: string, id: string, options?: { dataset?: string }): deletes one record. Irreversible',
@@ -2176,7 +2180,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       serving:
         "{ label, subtitle, icon } — the device serving this session, for the top of Devices: 'This computer' on the desktop; on a phone, the host it signs in to, by its name in the private record or 'Your host'",
       deviceNoun:
-        "'phone' | 'computer' — what this device is, for the sentences about it: 'This ' + deviceStore.deviceNoun + ' does not keep your master key'",
+        "'phone' | 'computer' — what this device is, for the sentences about it: 'This ' + weApp.devices.deviceNoun + ' does not keep your master key'",
       canManage:
         'boolean — Link a device (scanDevice, addDevice, addBot), Rename, Unlink, Revoke and answering requests can be offered: this computer keeps the master key of the identity',
       canShowCode: 'boolean — "Show code" can be offered: this computer can join an identity and speaks for none yet',
@@ -2201,11 +2205,11 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ id, kind, title, detail }[] — what the person's other devices asked and is waiting for an answer, while this computer keeps the master key; empty otherwise. `kind` is 'send-master' or 'confirm-revoke'; `title` names the device that asked ('Laptop asks for the master key')",
       error: 'string — why the last read or the last unlink of this computer failed, in a plain sentence, or empty',
       confirmingUnlink:
-        'boolean — the confirm for unlinking this computer is up: draw it as a confirm modal whose confirm is `deviceStore.unlinkThisComputer` and whose close is `deviceStore.cancelUnlink`',
+        'boolean — the confirm for unlinking this computer is up: draw it as a confirm modal whose confirm is `weApp.devices.unlinkThisComputer` and whose close is `weApp.devices.cancelUnlink`',
       unlinkLeavesNoMaster:
         'boolean — this computer keeps the master key and no other active device provably keeps it (one only sent it, or one the record alone says keeps it, does not count): the confirm adds that this is the only copy and unlinking deletes it',
       unlinking:
-        'boolean — unlinking this computer is running: keep the confirm up with its button busy (`busy: { $: "deviceStore.unlinking" }`) and disable the other device buttons',
+        'boolean — unlinking this computer is running: keep the confirm up with its button busy (`busy: { $: "weApp.devices.unlinking" }`) and disable the other device buttons',
       canSwitch:
         "boolean — a server can be added and chosen to serve this session: the backend logs in to one with this computer's device key",
       servers:
@@ -2293,13 +2297,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       examples:
         "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], kinds[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and kinds of record) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
       exampleDetails:
-        "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(bundleStore.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
+        "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(weApp.bundles.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
     },
     actions: {
       installFromFile:
         '(file): reads an app from a file — pass a we-file-upload’s change event detail, the token it reports for the picked file — and raises the install prompt, or a toast saying why it cannot be installed. Writes nothing',
       confirmInstall:
-        '(): installs what the prompt is showing — its app, templates and theme into this agent’s library, the modules it needs turned on, its record types and sections into every space ticked in spaceChoices — and makes its app the one in use. The prompt stays up until it is done, so give its button `loading: bundleStore.busy`. Host chrome only',
+        '(): installs what the prompt is showing — its app, templates and theme into this agent’s library, the modules it needs turned on, its record types and sections into every space ticked in spaceChoices — and makes its app the one in use. The prompt stays up until it is done, so give its button `loading: weApp.bundles.busy`. Host chrome only',
       cancelInstall: '(): closes the install prompt without installing. Does nothing while an install is running',
       toggleSpace: '(spaceId: string): ticks or unticks one space in spaceChoices',
       openSetUp:
@@ -2367,7 +2371,7 @@ export function generateStoresText(entries: StoreEntry[], undescribed: string[] 
     '## Stores',
     '',
     'Stores provide state (readable values) and actions (methods) for dynamic logic in schemas.',
-    'Read state in an expression ({ "$": "storeName.member" }) and call actions with $invoke.',
+    'Read state in an expression ({ "$": "namespace.member" }) and call actions with $invoke.',
     'For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Prop-level Dynamic Logic & Expressions).',
     ...contractsIntro(),
   ];
@@ -2381,8 +2385,15 @@ export function generateStoresText(entries: StoreEntry[], undescribed: string[] 
       — by silence — that it does not exist. `presenceStore` was in exactly that position. Thin
       documentation is a smaller problem than absent documentation that reads as absent capability.
     */
-    const desc = descriptions[entry.name] ?? { state: {}, actions: {} };
+    const own = descriptions[entry.name] ?? { state: {}, actions: {} };
+    // A member moved to a namespace is described where its store is, unless the namespace says more.
+    const home = (key: string) => descriptions[entry.homes?.[key] ?? ''] ?? { state: {}, actions: {} };
+    const desc = {
+      state: new Proxy(own.state, { get: (t, key: string) => t[key] ?? home(key).state[key] }),
+      actions: new Proxy(own.actions, { get: (t, key: string) => t[key] ?? home(key).actions[key] }),
+    };
     const contract = CONTRACT_NAMESPACES.get(entry.name);
+    const weApp = WE_APP_NAMESPACES.get(entry.name);
     // A store every member of which belongs to a contract has nothing left a template names under it.
     if (!contract && !Object.keys(entry.state).length && !entry.actions.length) continue;
 
@@ -2390,23 +2401,25 @@ export function generateStoresText(entries: StoreEntry[], undescribed: string[] 
     lines.push(
       contract
         ? `${entry.name} (the ${contract.id} contract, ${contract.version}):`
-        : NEUTRAL_NAMESPACES.has(entry.name)
-          ? `${entry.name} (every host):`
-          : `${entry.name} (WE-host-only):`,
+        : weApp
+          ? `${entry.name} (WE's own ${weApp.id} contract, ${weApp.version}; needs WE):`
+          : NEUTRAL_NAMESPACES.has(entry.name)
+            ? `${entry.name} (every host):`
+            : `${entry.name}:`,
     );
 
     lines.push('- State:');
     for (const key of Object.keys(entry.state)) {
       const typeDesc = desc.state[key];
       if (typeDesc === undefined) undescribed.push(`${entry.name}.${key}`);
-      lines.push(`  - ${key}: ${typeDesc ?? 'unknown'}${hostOnlyNote(entry.name, key)}`);
+      lines.push(`  - ${key}: ${typeDesc ?? 'unknown'}`);
     }
 
     lines.push('- Actions:');
     for (const key of entry.actions) {
       const sig = desc.actions[key];
       if (sig === undefined) undescribed.push(`${entry.name}.${key}()`);
-      lines.push(`  - ${key}${sig ?? '(): unknown'}${hostOnlyNote(entry.name, key)}`);
+      lines.push(`  - ${key}${sig ?? '(): unknown'}`);
     }
   }
 
@@ -2423,18 +2436,13 @@ export function generateStoresText(entries: StoreEntry[], undescribed: string[] 
 function contractsIntro(): string[] {
   return [
     '',
-    `Host contracts come first. A contract's members are written under its namespace — ${HOST_CONTRACTS.map((contract) => contract.namespace).join(', ')} — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. A name under a store (spaceStore.myMentions) works only in WE: it is WE-host-only, the validator reports it (an error in a template that writes meta.requires.contracts), and where it has a neutral equivalent its entry names it. A contract member is never reachable under the store that holds it in WE; the validator names the namespace to write instead.`,
+    `Host contracts come first. A contract's members are written under its namespace — ${HOST_CONTRACTS.map((contract) => contract.namespace).join(', ')} — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — ${WE_APP_CONTRACTS.map((contract) => contract.namespace).join(', ')} — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.`,
     ...HOST_CONTRACTS.map(
       (contract) =>
         `- ${contract.namespace} (${contract.id} ${contract.version}): ${contract.members.map((member) => member.path.slice(contract.namespace.length + 1)).join(', ')}`,
     ),
   ];
 }
-
-const hostOnlyNote = (store: string, key: string): string => {
-  const instead = HOST_ONLY_EQUIVALENTS[`${store}.${key}`];
-  return instead ? ` (WE-host-only; use ${instead} instead)` : '';
-};
 
 /**
  * The prose block for the reference, built from the hand-authored entries — stores as they are

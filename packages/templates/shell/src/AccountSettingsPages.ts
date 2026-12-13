@@ -34,7 +34,7 @@ import { profileEditor } from './Profile.schema.ts';
 import { mcpServer } from './RuntimeSettings.schema.ts';
 
 /** A capability of the identity backend, as `comingSoon` reads it. */
-const can = (name: string) => ({ $: `sessionStore.identityCapabilities.${name}` });
+const can = (name: string) => ({ $: `weApp.session.identityCapabilities.${name}` });
 
 const heading = (title: string, blurb: string): SchemaNode => ({
   type: 'Column',
@@ -87,7 +87,7 @@ const identifier: SchemaNode = {
                 square: true,
                 label: 'Copy identifier',
                 onClick: {
-                  $invoke: 'clipboard.copy',
+                  $invoke: 'weApp.chrome.copy',
                   args: [{ $: 'last(identity.ownDids)' }, 'Identifier'],
                 },
               },
@@ -103,7 +103,7 @@ const identifier: SchemaNode = {
       // Spaces show a person by their identity, whichever device signed what they wrote.
       children: [
         {
-          $: "identityStore.did ? 'Shared by all your devices. Spaces show you by it, whichever device you write from.' : 'This device’s key. Spaces show you by it.'",
+          $: "weApp.keys.did ? 'Shared by all your devices. Spaces show you by it, whichever device you write from.' : 'This device’s key. Spaces show you by it.'",
         },
       ],
     },
@@ -307,13 +307,13 @@ export const logOutAction: SchemaNode = {
         color: 'danger-text',
         onClick: {
           $if: {
-            condition: { $: 'sessionStore.isGuest' },
+            condition: { $: 'weApp.session.isGuest' },
             then: { $setLocal: 'confirmGuestLogout', value: true },
             else: {
               $if: {
-                condition: { $: 'deviceStore.canRemoveMaster' },
+                condition: { $: 'weApp.devices.canRemoveMaster' },
                 then: { $setLocal: 'confirmMasterLogout', value: true },
-                else: { $invoke: 'sessionStore.logout' },
+                else: { $invoke: 'weApp.session.logout' },
               },
             },
           },
@@ -332,7 +332,7 @@ export const logOutAction: SchemaNode = {
       detail: 'To keep it, stay signed in on this browser.',
       confirmLabel: 'Sign out anyway',
       cancelLabel: 'Stay signed in',
-      confirm: { $invoke: 'sessionStore.logout' },
+      confirm: { $invoke: 'weApp.session.logout' },
     }),
     confirmModal({
       open: { $: 'local.confirmMasterLogout' },
@@ -343,18 +343,18 @@ export const logOutAction: SchemaNode = {
       tone: 'accent',
       confirmLabel: 'Remove and sign out',
       confirm: {
-        $invoke: 'deviceStore.removeMaster',
+        $invoke: 'weApp.devices.removeMaster',
         onSuccess: [
           {
             $if: {
               condition: { $: "result != 'cancelled'" },
-              then: { $invoke: 'sessionStore.logout' },
+              then: { $invoke: 'weApp.session.logout' },
             },
           },
         ],
       },
       cancelLabel: 'Keep and sign out',
-      cancel: [{ $setLocal: 'confirmMasterLogout', value: false }, { $invoke: 'sessionStore.logout' }],
+      cancel: [{ $setLocal: 'confirmMasterLogout', value: false }, { $invoke: 'weApp.session.logout' }],
     }),
   ],
 };
@@ -382,7 +382,7 @@ const thisDeviceRow: SchemaNode = {
               type: 'Row',
               props: { gap: '300', ay: 'center' },
               children: [
-                { type: 'we-icon', props: { name: { $: 'deviceStore.serving.icon' }, size: 'md' } },
+                { type: 'we-icon', props: { name: { $: 'weApp.devices.serving.icon' }, size: 'md' } },
                 {
                   type: 'Column',
                   props: { gap: '0' },
@@ -390,12 +390,12 @@ const thisDeviceRow: SchemaNode = {
                     {
                       type: 'we-text',
                       props: { fontWeight: 'semibold' },
-                      children: [{ $: 'sessionStore.host ? sessionStore.host.name : deviceStore.serving.label' }],
+                      children: [{ $: 'weApp.session.host ? weApp.session.host.name : weApp.devices.serving.label' }],
                     },
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', color: 'text-muted' },
-                      children: [{ $: 'deviceStore.serving.subtitle' }],
+                      children: [{ $: 'weApp.devices.serving.subtitle' }],
                     },
                   ],
                 },
@@ -432,7 +432,7 @@ export const devicesPage: SchemaNode = {
     comingSoon({
       // Linking needs the master key here: `canManage` is the backend's `linkDevice` and this
       // computer holding the key.
-      available: { $: 'deviceStore.canManage' },
+      available: { $: 'weApp.devices.canManage' },
       icon: 'qr-code',
       title: 'Link a device',
       description:
@@ -442,7 +442,7 @@ export const devicesPage: SchemaNode = {
     }),
     comingSoon({
       // The backend's `switchDevice` and a host that keeps the account's servers.
-      available: { $: 'deviceStore.canSwitch' },
+      available: { $: 'weApp.devices.canSwitch' },
       icon: 'arrows-left-right',
       title: 'Which device serves you',
       description: 'Open your spaces from this computer or from a host you run.',

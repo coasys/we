@@ -506,7 +506,7 @@ leaves half its records behind.
 
 Invoke one as ops.<namespace>.<name>, with ONE argument, its params as an object:
 { "$invoke": "ops.core.example", "args": [{ "title": { "$": "local.title" } }] }
-A second argument { "dataset": "datasetStore.rootDataset" } targets another dataset, exactly as
+A second argument { "dataset": "weApp.spaces.rootDataset" } targets another dataset, exactly as
 record.create takes one; without it the operation runs in the space on screen, as the signed-in
 person. onSuccess reads what it returns as result. A failure reaches onError with result.message
 (said for the person) and result.code (notFound, refused, a check the operation names, …), and

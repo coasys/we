@@ -12,11 +12,12 @@ export const fluxView: TemplateSchema = {
     role: 'view',
     segment: 'flux',
     /*
-      Portable: it reads a Flux community's records through `$query` and names no contract member,
-      module or store of WE's, so it runs on any host. Declaring it is what lets the validator hold
-      it there — a contract or a WE-only member added later is reported.
+      Portable: it reads a Flux community's records through `$query`, and who wrote a message from
+      the identity contract, and names no module or member of WE's own, so it runs on any host with
+      that contract. Declaring it is what lets the validator hold it there — a contract added later is
+      reported until it is listed.
     */
-    requires: { contracts: {} },
+    requires: { contracts: { identity: '^0.4' } },
   },
   type: 'Column',
   props: { p: '600', gap: '600', bg: 'page' },

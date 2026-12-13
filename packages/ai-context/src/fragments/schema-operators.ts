@@ -109,14 +109,15 @@ The ROOT node carries two more, and both are required:
   turned off while the template is on screen. optionalModules is for a module it uses where present
   and does without elsewhere (gate that part on a bare { "$": "modules.<id>" }): it never refuses an
   install or keeps the module on.
-  contracts lists, by id, the host contracts whose members it names (navigation, view-state,
-  layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history,
-  shell).
-  Writing contracts declares the template portable — it runs on any host with those contracts and
-  modules — so a contract it names and lists in neither contracts nor optionalContracts is an error,
-  and so is every use of a store member only WE has (spaceStore.…, recordStore.…): write the
-  contract member, a $query, record.* or an op instead. A module listed in modules must be one the
-  deployment ships, and a modules.<id>.<member> must be one the module makes public.
+  contracts lists, by id, the host contracts whose members it names: the neutral ones (navigation,
+  view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities,
+  workflows, history, shell) and WE's own, written weApp.<area>.<member> and listed as
+  we://app/<area> ("we://app/session": "^0.1"). Once contracts is written, a contract it names and
+  lists in neither contracts nor optionalContracts is an error. Listing only neutral contracts means
+  it runs on any host with them and its modules; listing a we://app/… contract means it needs WE, so
+  reach for a neutral member, a $query, record.* or an op first. No template names a store
+  (spaceStore.…, recordStore.…). A module listed in modules must be one the deployment ships, and a
+  modules.<id>.<member> must be one the module makes public.
   optionalContracts is for a contract it uses where a host provides it and does without elsewhere —
   shell, which only a host drawing app chrome provides, is the usual one. A contract's namespace read
   whole is true where the host provides it and no value where it does not, so gate those parts on it:
@@ -241,9 +242,9 @@ Supports async lifecycle callbacks — fired after the store method's Promise re
   onFinally: [...actions]  — fired regardless of outcome
 Non-promise (synchronous) methods are unaffected — lifecycle keys are ignored.
 Example — close modal after async submission:
-{ "$invoke": "spaceStore.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] }
+{ "$invoke": "weApp.spaces.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] }
 Example — navigate to newly created item (createSpace resolves with the new space's id):
-{ "$invoke": "spaceStore.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }, { "$invoke": "navigation.navigateToSpace", "args": [{ "$": "result" }] }] }
+{ "$invoke": "weApp.spaces.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }, { "$invoke": "navigation.navigateToSpace", "args": [{ "$": "result" }] }] }
 
 An action runs only when somebody asked for it. A press, a key, typing, a drop or a paste that reaches
 the element whose handler calls it counts as asking — and so does whatever the element does in answer,
@@ -261,18 +262,18 @@ A RECORD is one stored thing; an ENTITY is its type. Every one of these takes th
 and acts on a record of it.
 
 record.create — creates a record in the current dataset (default) or a specified one:
-{ "$invoke": "record.create", "args": ["EntityName", { "field": "value" }, { "dataset": "datasetStore.rootDataset" }] }
+{ "$invoke": "record.create", "args": ["EntityName", { "field": "value" }, { "dataset": "weApp.spaces.rootDataset" }] }
 The third argument is an options object. Omit it to write into the space on screen.
 
 record.update — updates one record:
 { "$invoke": "record.update", "args": ["EntityName", { "$": "item.id" }, { "field": "newValue" }] }
-To target another dataset: { "$invoke": "record.update", "args": ["EntityName", { "$": "item.id" }, { "field": "value" }, { "dataset": "datasetStore.rootDataset" }] }
+To target another dataset: { "$invoke": "record.update", "args": ["EntityName", { "$": "item.id" }, { "field": "value" }, { "dataset": "weApp.spaces.rootDataset" }] }
 
 record.delete — deletes one record:
 { "$invoke": "record.delete", "args": ["EntityName", { "$": "item.id" }] }
 
-Use dataset: 'datasetStore.rootDataset' for we-root entities (AgentSettings, Template, etc.), and
-'datasetStore.personalDataset' for the agent's own content (a note, a Pocket folder). Both are chrome-tier.
+Use dataset: 'weApp.spaces.rootDataset' for we-root entities (AgentSettings, Template, etc.), and
+'weApp.spaces.personalDataset' for the agent's own content (a note, a Pocket folder). Both are chrome-tier.
 Use the default (no dataset) for space-scoped entities (Space, Signal, etc.). The same key $query
 takes, and it names the same accessors.
 
@@ -519,9 +520,9 @@ To read the distinct kinds out of it, or merge them with kinds from another list
 
 Backend-neutral identity & dataset refs — prefer these over backend-store paths inside $query and conditions:
 - currentDataset — the currently active dataset. Use as a dataset value.
-  A host store's dataset accessor (e.g. \`dataset: 'datasetStore.marketplaceDataset'\`) works as a dataset value too.
+  A host store's dataset accessor (e.g. \`dataset: 'weApp.spaces.marketplaceDataset'\`) works as a dataset value too.
   When passing a dataset to a *component prop* rather than a query, append \`.handle\` — component props take the
-  backend's own dataset handle: { "dataset": { "$": "datasetStore.currentDataset.handle" } }.
+  backend's own dataset handle: { "dataset": { "$": "currentDataset.handle" } }.
 - me — the current agent's identity object, as this device: me.did is the DID this device writes under, what a record it makes carries as author; me.handle / me.avatar for profile fields once loaded. A person may write from several devices, so ownership checks never compare with me.did: "is this mine" is { "$": "post.author in identity.ownDids" }, and an author filter for "my posts" is { "author": { "$": "identity.ownDids" } }.
 
 Eager-loading relations with include (most common relational pattern):
@@ -1060,7 +1061,7 @@ query options (entity, params, include, dataset, subscribe) work identically to 
 
 item may instead be an expression, for one value the page already has — the record its address
 names, out of a store's list — so the children read it by name rather than repeating the lookup:
-{ "type": "$single", "props": { "item": { "$": "find(bundleStore.exampleDetails, { id: navigation.params.id })" }, "as": "example" },
+{ "type": "$single", "props": { "item": { "$": "find(weApp.bundles.exampleDetails, { id: navigation.params.id })" }, "as": "example" },
   "children": [{ "type": "we-text", "children": [{ "$": "example.name" }] }] }
 Nothing is drawn while it answers no object; the children keep their state as it changes.
 

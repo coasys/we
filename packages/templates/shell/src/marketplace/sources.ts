@@ -44,10 +44,10 @@ const templateCard: Record<string, SchemaProp> = {
   mode: 'marketplace',
   // Slug *and* author: a marketplace is a shared space, so two agents can publish under the same
   // slug and only one of them is the one installed.
-  installed: { $: 'find(templateStore.myTemplates, { id: template.slug, author: template.author }).templateVersion' },
-  onInstall: { $invoke: 'templateStore.installFromMarketplace', args: [{ $: 'template.id' }] },
-  onDelete: { $invoke: 'templateStore.deleteMarketplaceTemplate', args: [{ $: 'template.id' }] },
-  isLoading: { $: 'templateStore.operationLoading == `marketplace-install:${template.id}`' },
+  installed: { $: 'find(weApp.templates.myTemplates, { id: template.slug, author: template.author }).templateVersion' },
+  onInstall: { $invoke: 'weApp.templates.installFromMarketplace', args: [{ $: 'template.id' }] },
+  onDelete: { $invoke: 'weApp.templates.deleteMarketplaceTemplate', args: [{ $: 'template.id' }] },
+  isLoading: { $: 'weApp.templates.operationLoading == `marketplace-install:${template.id}`' },
 };
 
 const recordPreview: SchemaNode = { type: 'TemplateRecordPreview', props: { schema: { $: 'template.schema' } } };
@@ -73,9 +73,9 @@ function listing(
     card: installable
       ? {
           mode: 'marketplace',
-          installed: { $: 'find(bundleStore.installed, { id: app.bundleId }) ? 1 : 0' },
-          onInstall: { $invoke: 'bundleStore.installFromMarketplace', args: [{ $: 'app.id' }] },
-          isLoading: { $: 'bundleStore.marketplaceLoading == `marketplace-install:${app.id}`' },
+          installed: { $: 'find(weApp.bundles.installed, { id: app.bundleId }) ? 1 : 0' },
+          onInstall: { $invoke: 'weApp.bundles.installFromMarketplace', args: [{ $: 'app.id' }] },
+          isLoading: { $: 'weApp.bundles.marketplaceLoading == `marketplace-install:${app.id}`' },
         }
       : { mode: 'preview' },
     marketEmpty: `Nobody has shared ${label.toLowerCase()} in the marketplace yet.`,
@@ -127,9 +127,9 @@ export const SOURCE_SHELVES: ShelfSpec[] = [
     card: {
       mode: 'marketplace',
       installed: { $: 'find(appearance.installedThemes, { name: theme.name }).version' },
-      onInstall: { $invoke: 'themeStore.installFromMarketplace', args: [{ $: 'theme.id' }] },
-      onDelete: { $invoke: 'themeStore.deleteMarketplaceTheme', args: [{ $: 'theme.id' }] },
-      isLoading: { $: 'themeStore.operationLoading == `marketplace-install:${theme.id}`' },
+      onInstall: { $invoke: 'weApp.themes.installFromMarketplace', args: [{ $: 'theme.id' }] },
+      onDelete: { $invoke: 'weApp.themes.deleteMarketplaceTheme', args: [{ $: 'theme.id' }] },
+      isLoading: { $: 'weApp.themes.operationLoading == `marketplace-install:${theme.id}`' },
     },
     marketEmpty: 'Be the first to publish a theme to the marketplace.',
     mineEmpty: 'Looks you keep from a space, or make in settings, are kept here.',
@@ -162,10 +162,10 @@ export const SOURCE_SHELVES: ShelfSpec[] = [
       // A number, as the card counts versions: this listing's when the installed bundle came from this
       // publish of it, else 1: installed, with an update.
       installed: {
-        $: 'find(bundleStore.installed, { id: app.bundleId, version: `${app.version}` }) ? app.version : find(bundleStore.installed, { id: app.bundleId }) ? 1 : 0',
+        $: 'find(weApp.bundles.installed, { id: app.bundleId, version: `${app.version}` }) ? app.version : find(weApp.bundles.installed, { id: app.bundleId }) ? 1 : 0',
       },
-      onInstall: { $invoke: 'bundleStore.installFromMarketplace', args: [{ $: 'app.id' }] },
-      isLoading: { $: 'bundleStore.marketplaceLoading == `marketplace-install:${app.id}`' },
+      onInstall: { $invoke: 'weApp.bundles.installFromMarketplace', args: [{ $: 'app.id' }] },
+      isLoading: { $: 'weApp.bundles.marketplaceLoading == `marketplace-install:${app.id}`' },
     },
     marketEmpty: 'Share a space as an app from its settings, and it appears here.',
     mineEmpty: 'Apps you save are kept here.',
@@ -382,7 +382,7 @@ function page(source: Source): SchemaNode {
         `${spec.key}Items`,
         {
           entity: spec.entity,
-          dataset: source === 'mine' ? 'datasetStore.rootDataset' : 'datasetStore.marketplaceDataset',
+          dataset: source === 'mine' ? 'weApp.spaces.rootDataset' : 'weApp.spaces.marketplaceDataset',
           subscribe: true,
           order: { createdAt: { $: 'local.sort' } },
           ...(spec.where && { where: spec.where }),
@@ -421,7 +421,7 @@ export const sourceBrowseRoute: SchemaNode = {
     else: {
       type: '$if',
       props: {
-        condition: { $: 'datasetStore.marketplaceJoined' },
+        condition: { $: 'weApp.spaces.marketplaceJoined' },
         then: page('marketplace'),
         else: {
           type: 'Column',

@@ -1498,7 +1498,7 @@ describe('the interpretation panel', () => {
     */
     const historyGate = json.indexOf('"condition":{"$":"count(local.passes) ||');
     expect(historyGate).toBeGreaterThan(-1);
-    expect(json.slice(historyGate, historyGate + 200)).toContain('interpretationStore.runningCount');
+    expect(json.slice(historyGate, historyGate + 200)).toContain('weApp.content.runningCount');
     expect(json.indexOf('"Logs"')).toBeGreaterThan(historyGate);
 
     /*
@@ -1591,7 +1591,7 @@ describe('the interpretation panel', () => {
     // The dock's `edge` returns null while closed and the host gates on the space, so the
     // `$if datasetStore.currentDataset && interpretationOpen` this carried was a second copy of both.
     expect(json).not.toContain('modules.transcribe.interpretationOpen');
-    expect(json).not.toContain('datasetStore.currentDataset');
+    expect(json).not.toContain('currentDataset');
   });
 });
 
@@ -1991,7 +1991,7 @@ describe('the history of what was read', () => {
       same rows again a few hundred pixels higher with no heading to tell them apart.
     */
     expect(JSON.stringify(interpretationActivity)).toContain(
-      'interpretationStore.runningCount && (!navigation.params.call || navigation.params.call == modules.transcribe.callId)',
+      'weApp.content.runningCount && (!navigation.params.call || navigation.params.call == modules.transcribe.callId)',
     );
   });
 
@@ -2347,8 +2347,8 @@ describe('the way to AI settings', () => {
     // with nothing on it they could do.
     const offers = statusJson.split(opensAiSettings).length - 1;
     expect(offers).toBeGreaterThan(0);
-    expect(statusJson).not.toContain('modelAdminStore.canManageAi');
-    expect(statusJson.split('{"$":"modelAdminStore.canConfigureAi"}').length - 1).toBe(offers);
+    expect(statusJson).not.toContain('weApp.ai.canManageAi');
+    expect(statusJson.split('{"$":"weApp.ai.canConfigureAi"}').length - 1).toBe(offers);
   });
 
   it('is offered beside a model that cannot run, which waiting may never fix', () => {

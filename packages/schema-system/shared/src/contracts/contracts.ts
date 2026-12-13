@@ -33,7 +33,7 @@ const STEP =
  *
  * - **Data reads and writes with a neutral equivalent.** A post is written by `ops.core.createPost`,
  *   and a space's records are read by `$query`. A contract that carried them would make every host
- *   restate the data layer. See `HOST_ONLY_EQUIVALENTS`. A read over records is added only where the
+ *   restate the data layer. A read over records is added only where the
  *   host adds meaning every reader would otherwise repeat: the space's task states in the community's
  *   order, normalised, with the ones still offered (`vocabulary`), and the kinds of record a space has
  *   with how each is drawn and made (`entities`). A workflow's runs come from the backend's workflow
@@ -45,8 +45,8 @@ const STEP =
  *   chrome needs a small vocabulary of its own — open a view, the space's settings, the dialogs for a
  *   new space, the module launchers — which is `shell`, provided only by a host that draws app chrome.
  *
- * Everything outside every contract is WE-host-only: it still works in WE, and the validator says so
- * wherever a template uses one.
+ * Everything else a template reaches in WE is under one of WE's own app contracts (`weApp.<area>`,
+ * `weApp.ts`): named by id like these, and listing one says the template needs WE.
  *
  * ## Groups stay the grant
  *

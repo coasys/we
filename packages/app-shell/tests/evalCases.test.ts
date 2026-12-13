@@ -99,7 +99,7 @@ describe('each eval case', () => {
       const start = startingTemplate(evalCase.template);
       const solved = evalCase.solve(start);
       expect(evalCase.check(solved)).toBe(true);
-      expect(validationErrors(solved, context, start)).toEqual([]);
+      expect(validationErrors(solved, context)).toEqual([]);
     });
 
     /*
@@ -127,7 +127,7 @@ describe('each eval case', () => {
       const solved = evalCase.solve(start);
       const roundTripped = expandDefinitions(compactDefinitions(structuredClone(solved)).schema);
       expect(evalCase.check(roundTripped as typeof solved)).toBe(true);
-      expect(validationErrors(roundTripped, context, start)).toEqual([]);
+      expect(validationErrors(roundTripped, context)).toEqual([]);
     });
   });
 });

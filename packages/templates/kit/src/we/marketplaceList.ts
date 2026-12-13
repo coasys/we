@@ -89,7 +89,7 @@ export function marketplaceList(opts: MarketplaceListOptions): SchemaNode {
     $queries: {
       [key]: {
         entity: opts.entity,
-        dataset: opts.from === 'mine' ? 'datasetStore.rootDataset' : 'datasetStore.marketplaceDataset',
+        dataset: opts.from === 'mine' ? 'weApp.spaces.rootDataset' : 'weApp.spaces.marketplaceDataset',
         subscribe: true,
         ...(opts.where && { where: opts.where }),
         ...(opts.sortable && { order: { createdAt: { $: 'local.sort' } } }),

@@ -21,9 +21,7 @@ import {
   readBundle,
   type SchemaNode,
   validateSemantic,
-  type ValidationContext,
   withEntities,
-  withHostOnlyBaseline,
 } from '@we/schema-shared';
 import {
   chooseTemplate,
@@ -61,24 +59,6 @@ import { bundleFileName, type Cartridge, cartridgeBundles, coasys, fieldGuide, t
 
 const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
 
-/**
- * The WE-host-only uses each of WE's own templates is held to while it converts, as the schema
- * validator holds the bundles. A cartridge's template is keyed as its bundle keys it: by the id an
- * install gives it (`species`, the shell as `shell`, Coasys's as `space`) and the bundle's file.
- */
-const portabilityBaseline = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, '../../../schema-system/shared/portability-baseline.json'), 'utf-8'),
-) as { templates: Record<string, Record<string, number>> };
-
-function heldTo(cartridge: Cartridge, id: string, context: ValidationContext): ValidationContext {
-  const piece =
-    id === cartridge.id ? 'shell' : id.startsWith(`${cartridge.id}-`) ? id.slice(cartridge.id.length + 1) : id;
-  return withHostOnlyBaseline(
-    context,
-    portabilityBaseline.templates[`${piece}@bundles/${bundleFileName(cartridge.id)}`] ?? {},
-  );
-}
-
 function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
   const base = buildValidationContext(contextData);
   const context = withShapes
@@ -88,7 +68,7 @@ function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
       )
     : base;
   return [cartridge.spaceTemplate, ...cartridge.views].flatMap((template) =>
-    validateSemantic(template, heldTo(cartridge, template.id, context))
+    validateSemantic(template, context)
       .errors.filter((e) => e.severity === 'error')
       .map((e) => `${template.id}: ${e.path}: ${e.message}`),
   );
@@ -166,7 +146,7 @@ describe('the Coasys cartridge', () => {
   it('is valid as it stands', () => {
     const context = buildValidationContext(contextData);
     const errors = [coasys.app!, coasys.spaceTemplate, ...(coasys.pages ?? [])].flatMap((template) =>
-      validateSemantic(template, heldTo(coasys, template.id, context))
+      validateSemantic(template, context)
         .errors.filter((e) => e.severity === 'error')
         .map((e) => `${template.id}: ${e.path}: ${e.message}`),
     );
@@ -420,7 +400,7 @@ describe('the Coasys cartridge', () => {
       if (!node || typeof node !== 'object') return;
       if (Array.isArray(node)) return node.forEach(walk);
       const n = node as SchemaNode;
-      if (n.type === 'we-button' && JSON.stringify(n.children ?? []).includes('identityStore.custody.unlock')) {
+      if (n.type === 'we-button' && JSON.stringify(n.children ?? []).includes('weApp.keys.custody.unlock')) {
         doors.push(n);
       }
       Object.values(n).forEach(walk);
@@ -428,9 +408,9 @@ describe('the Coasys cartridge', () => {
     walk(coasysFirstRun);
     expect(doors).toHaveLength(1);
     const [makeHere] = doors;
-    expect((makeHere.props?.disabled as { $: string }).$).toContain("identityStore.changeBlocked != ''");
+    expect((makeHere.props?.disabled as { $: string }).$).toContain("weApp.keys.changeBlocked != ''");
     // The detail line reads the reason first.
-    expect(JSON.stringify(makeHere.children)).toContain('identityStore.changeBlocked ? identityStore.changeBlocked');
+    expect(JSON.stringify(makeHere.children)).toContain('weApp.keys.changeBlocked ? weApp.keys.changeBlocked');
   });
 
   /*
@@ -1683,7 +1663,7 @@ describe('the Coasys cartridge', () => {
         // `select` ahead of both: it does not claim the press, and needs to see it.
         expect(graphJson).toContain("'select', { type: 'arrange-nodes'");
         // A drag in the tree writes the structure the layout reads, not a position it then erases.
-        expect(graphJson).toContain('"onNodeArrange":{"$invoke":"recordStore.arrangeOnTree"');
+        expect(graphJson).toContain('"onNodeArrange":{"$invoke":"weApp.content.arrangeOnTree"');
         expect(graphJson).toContain('{"$":"graphTreeSpine({ value: local.spine })"}');
         expect(graphJson).toContain('"$invoke":"ops.core.placeCards"');
       });
@@ -1726,7 +1706,7 @@ describe('the Coasys cartridge', () => {
       it('offers the spine and the order in the strip', () => {
         expect(pane).toContain('"placeholder":"Any connection"');
         // The kinds plus the space's model relations, the same list the Workshop's strip offers.
-        expect(pane).toContain('graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes');
+        expect(pane).toContain('graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.models.spaceShapes');
         expect(pane).toContain('"value":"manual"');
         expect(pane).toContain('"value":"date"');
         expect(pane).toContain('"value":"newest"');
@@ -2041,7 +2021,7 @@ describe('the Coasys space’s lists of calls', () => {
       The Feed reads its own calls for its window; the sidebar's list and the empty-space prompt are
       not on its first page, and the executor answers one read at a time.
     */
-    expect(treeSection.$queries?.calls).toMatchObject({ when: { $: 'spaceStore.firstScreenOpen' } });
+    expect(treeSection.$queries?.calls).toMatchObject({ when: { $: 'weApp.spaces.firstScreenOpen' } });
   });
 });
 
@@ -2213,7 +2193,7 @@ describe('the Coasys app on a phone', () => {
     const display = (rail.props as Record<string, { $: string }>).display?.$;
     expect(display, 'the app rail carries no barHidden answer').toBeDefined();
     const at = (narrowWindow: boolean, chromeCovered: boolean, expanded: boolean) =>
-      evaluate(display, { layoutStore: { narrowWindow, chromeCovered }, local: { expanded } });
+      evaluate(display, { weApp: { layout: { narrowWindow, chromeCovered } }, local: { expanded } });
 
     // A phone, the rail shut, and the thread's cover in front: no bar.
     expect(at(true, true, false)).toBe('none');

@@ -150,7 +150,7 @@ one, so an outside module is a first-class citizen of the tooling before it is o
 The infrastructure half was right and stays:
 
 - **A dedicated marketplace neighbourhood**, pointed to from the global neighbourhood and named in
-  `we-seed.json`, with its own governance. Built — `datasetStore.marketplaceDataset`.
+  `we-seed.json`, with its own governance. Built — `weApp.spaces.marketplaceDataset`.
 - **Entries as expressions** carrying id, type, name, description, icon, screenshots, author DID,
   version, compatibility range, content URL, tags, licence, dependencies. Ratings and reviews as
   triples on the entry, aggregated client-side. Templates and themes use this today.

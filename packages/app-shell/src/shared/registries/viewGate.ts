@@ -11,7 +11,7 @@
 import type { SchemaNode } from '@we/schema-shared';
 
 /** The ids of the sections this space has, as the gate on each section's route reads them. */
-export const ENABLED_VIEWS = 'spaceStore.enabledViewIds';
+export const ENABLED_VIEWS = 'weApp.spaces.enabledViewIds';
 
 /**
  * What a section's route renders when the space does not have that section.
@@ -61,7 +61,7 @@ export const noViewsNode: SchemaNode = {
             // neighbourhood CID, and the settings page keys off the dataset id.
             onClick: {
               $invoke: 'shell.openView',
-              args: ['settings', { $: "'/spaces/space?id=' + datasetStore.currentDataset.id" }],
+              args: ['settings', { $: "'/spaces/space?id=' + currentDataset.id" }],
             },
           },
           children: [

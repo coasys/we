@@ -10987,7 +10987,7 @@
           "space": "garden"
         },
         {
-          "dataset": "datasetStore.rootDataset"
+          "dataset": "weApp.spaces.rootDataset"
         }
       ],
       "before": {

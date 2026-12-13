@@ -56,13 +56,13 @@ const problem = (id: string, title: string | { $: string }, reason: string): Sch
               type: 'we-button',
               props: {
                 variant: 'solid',
-                loading: { $: 'baseStore.busy' },
-                onClick: { $invoke: 'baseStore.retry' },
+                loading: { $: 'weApp.start.busy' },
+                onClick: { $invoke: 'weApp.start.retry' },
               },
               // A backend that ran and stopped is started again, under the deployment's name.
               children: [
                 {
-                  $: "baseStore.stage == 'failed' && baseStore.executorStopped ? `Start ${baseStore.brand.name}` : 'Try again'",
+                  $: "weApp.start.stage == 'failed' && weApp.start.executorStopped ? `Start ${weApp.start.brand.name}` : 'Try again'",
                 },
               ],
             },
@@ -86,7 +86,7 @@ const connectChoice: SchemaNode = {
     {
       type: 'we-text',
       props: { variant: 'heading-lg', tag: 'h1' },
-      children: [{ $: "baseStore.error != '' ? 'Can’t connect' : `Open ${baseStore.brand.name}`" }],
+      children: [{ $: "weApp.start.error != '' ? 'Can’t connect' : `Open ${weApp.start.brand.name}`" }],
     },
     {
       type: 'Column',
@@ -95,8 +95,8 @@ const connectChoice: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.error != ''" },
-            then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'baseStore.error' }] },
+            condition: { $: "weApp.start.error != ''" },
+            then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.start.error' }] },
           },
         },
         {
@@ -105,14 +105,14 @@ const connectChoice: SchemaNode = {
           children: [
             {
               type: '$each',
-              props: { items: { $: 'baseStore.connections' }, as: 'place' },
+              props: { items: { $: 'weApp.start.connections' }, as: 'place' },
               children: [
                 {
                   type: 'we-button',
                   props: {
                     variant: 'solid',
-                    loading: { $: 'baseStore.busy' },
-                    onClick: { $invoke: 'baseStore.choose', args: [{ $: 'place.id' }] },
+                    loading: { $: 'weApp.start.busy' },
+                    onClick: { $invoke: 'weApp.start.choose', args: [{ $: 'place.id' }] },
                   },
                   children: [{ $: '`Connect to ${place.label}`' }],
                 },
@@ -121,13 +121,13 @@ const connectChoice: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'count(baseStore.connections) == 0' },
+                condition: { $: 'count(weApp.start.connections) == 0' },
                 then: {
                   type: 'we-button',
                   props: {
                     variant: 'solid',
-                    loading: { $: 'baseStore.busy' },
-                    onClick: { $invoke: 'baseStore.retry' },
+                    loading: { $: 'weApp.start.busy' },
+                    onClick: { $invoke: 'weApp.start.retry' },
                   },
                   children: ['Try again'],
                 },
@@ -156,35 +156,35 @@ export const baseFallback: TemplateSchema & { id: string } = {
     {
       type: '$if',
       props: {
-        condition: { $: "baseStore.stage == 'failed'" },
+        condition: { $: "weApp.start.stage == 'failed'" },
         then: problem(
           'chrome__executor-failed',
           {
-            $: 'baseStore.executorStopped ? `${baseStore.brand.name} stopped` : `${baseStore.brand.name} couldn’t start`',
+            $: 'weApp.start.executorStopped ? `${weApp.start.brand.name} stopped` : `${weApp.start.brand.name} couldn’t start`',
           },
-          "baseStore.executorReason != '' ? baseStore.executorReason : 'Something went wrong.'",
+          "weApp.start.executorReason != '' ? weApp.start.executorReason : 'Something went wrong.'",
         ),
       },
     },
     {
       type: '$if',
       props: {
-        condition: { $: "baseStore.stage == 'offline'" },
-        then: problem('chrome__offline', 'Can’t connect', 'baseStore.offlineReason'),
+        condition: { $: "weApp.start.stage == 'offline'" },
+        then: problem('chrome__offline', 'Can’t connect', 'weApp.start.offlineReason'),
       },
     },
     {
       type: '$if',
       props: {
-        condition: { $: "baseStore.stage == 'starting'" },
-        then: waiting({ $: '`Starting ${baseStore.brand.name}…`' }),
+        condition: { $: "weApp.start.stage == 'starting'" },
+        then: waiting({ $: '`Starting ${weApp.start.brand.name}…`' }),
       },
     },
     {
       type: '$if',
       props: {
         condition: {
-          $: "baseStore.stage == 'loading' || baseStore.stage == 'handing-off'",
+          $: "weApp.start.stage == 'loading' || weApp.start.stage == 'handing-off'",
         },
         then: waiting('Connecting…'),
       },
@@ -192,7 +192,7 @@ export const baseFallback: TemplateSchema & { id: string } = {
     {
       type: '$if',
       props: {
-        condition: { $: "baseStore.stage == 'connect'" },
+        condition: { $: "weApp.start.stage == 'connect'" },
         then: connectChoice,
       },
     },

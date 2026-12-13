@@ -175,7 +175,7 @@ const portable: Record<string, SchemaNode> = {
         badge: '3',
         reorderable: true,
         onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
-        action: { icon: 'plus', label: 'Create a space', onClick: { $invoke: 'shellStore.setCreateSpaceOpen' } },
+        action: { icon: 'plus', label: 'Create a space', onClick: { $invoke: 'weApp.chrome.setCreateSpaceOpen' } },
         children: [
           railItem({
             id: { $: 'space.uuid' },
@@ -239,7 +239,7 @@ const weDomain: Record<string, SchemaNode> = {
   adminSection: adminSection({
     title: 'Models',
     icon: 'sparkle',
-    refresh: 'modelAdminStore.loadAiModels',
+    refresh: 'weApp.ai.loadAiModels',
     children: [],
   }),
   marketplaceList: marketplaceList({

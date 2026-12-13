@@ -70,7 +70,7 @@ const IN_SPACE = { $: 'currentDataset' };
  * both; an external app or a shell overlay covers it, so there the pickers would be offering to
  * change something invisible.
  */
-const TEMPLATE_ON_SCREEN = { $: '!appStore.activeAppId && !shell.activeView' };
+const TEMPLATE_ON_SCREEN = { $: '!weApp.apps.activeAppId && !shell.activeView' };
 
 /**
  * The width every docked module panel should clear. Exported so panels stay in step with the rail.
@@ -116,21 +116,21 @@ export const CHROME_RAIL_WIDTH = '56px';
 const panelsToggle: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: `${IN_SPACE.$} && (layoutStore.hasPanels || layoutStore.panelsHidden)` },
+    condition: { $: `${IN_SPACE.$} && (weApp.layout.hasPanels || weApp.layout.panelsHidden)` },
     then: {
       type: '$if',
       props: {
-        condition: { $: 'layoutStore.panelsHidden' },
+        condition: { $: 'weApp.layout.panelsHidden' },
         then: railButton({
           icon: 'eye',
           tooltip: 'Show panels (Ctrl+\\)',
           active: true,
-          onClick: { $invoke: 'layoutStore.togglePanelsHidden' },
+          onClick: { $invoke: 'weApp.layout.togglePanelsHidden' },
         }),
         else: railButton({
           icon: 'eye-slash',
           tooltip: 'Hide panels (Ctrl+\\)',
-          onClick: { $invoke: 'layoutStore.togglePanelsHidden' },
+          onClick: { $invoke: 'weApp.layout.togglePanelsHidden' },
         }),
       },
     },
@@ -257,7 +257,7 @@ const dividerBeforeSettings: SchemaNode = {
   // Only when the pickers are above it and the gear below.
   type: '$if',
   props: {
-    condition: { $: 'currentDataset && !appStore.activeAppId && !shell.activeView' },
+    condition: { $: 'currentDataset && !weApp.apps.activeAppId && !shell.activeView' },
     then: { type: 'we-divider', props: { width: '100%', my: '100' } },
   },
 };
@@ -304,7 +304,7 @@ export const chromeRail: SchemaNode = {
       it rendered — which is the same reason the dividers name what is on both sides of them.
     */
     condition: {
-      $: "sessionStore.bootState == 'ready' && (currentDataset || (!appStore.activeAppId && !shell.activeView))",
+      $: "weApp.session.bootState == 'ready' && (currentDataset || (!weApp.apps.activeAppId && !shell.activeView))",
     },
     then: {
       type: 'Column',
@@ -396,7 +396,7 @@ export const chromeRail: SchemaNode = {
           The same while a cover has the whole window (`data-we-covers-window="window"`, a phone's
           thread): the frame's bands are the cover's then, and this rail's 56px is one of them.
         */
-        display: { $: "layoutStore.panelMaximised || layoutStore.chromeCovered ? 'none' : 'flex'" },
+        display: { $: "weApp.layout.panelMaximised || weApp.layout.chromeCovered ? 'none' : 'flex'" },
         transition: 'right var(--we-chrome-transition, 300ms) ease, top var(--we-chrome-transition, 300ms) ease',
       },
       /*

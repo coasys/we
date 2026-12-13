@@ -87,7 +87,7 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
             condition: { $: "arg.id == 'profile'" },
             then: [
               ...(opts.onChoose ? [opts.onChoose] : []),
-              { $invoke: 'appStore.deactivateApp' },
+              { $invoke: 'weApp.apps.deactivateApp' },
               { $invoke: 'shell.openView', args: ['profile'] },
             ],
           },
@@ -111,9 +111,9 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
             condition: { $: "arg.id == 'logout'" },
             then: {
               $if: {
-                condition: { $: 'sessionStore.isGuest' },
+                condition: { $: 'weApp.session.isGuest' },
                 then: { $setLocal: GUEST_LOGOUT_FLAG, value: true },
-                else: { $invoke: 'sessionStore.logout' },
+                else: { $invoke: 'weApp.session.logout' },
               },
             },
           },
@@ -141,7 +141,7 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
     detail: 'To keep it, stay signed in on this browser.',
     confirmLabel: 'Sign out anyway',
     cancelLabel: 'Stay signed in',
-    confirm: { $invoke: 'sessionStore.logout' },
+    confirm: { $invoke: 'weApp.session.logout' },
   });
   return [menu, guestQuestion];
 }

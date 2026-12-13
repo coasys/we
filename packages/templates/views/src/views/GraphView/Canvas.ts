@@ -333,7 +333,7 @@ const canvasCards: SchemaNode = {
       claim shown on another canvas is tidied there on its own terms, and the claim itself never
       learns it was ever bent around anything.
     */
-    onEdgeAnchor: { $invoke: 'recordStore.anchorOnCanvas', args: [CANVAS, { $: 'event' }] },
+    onEdgeAnchor: { $invoke: 'weApp.content.anchorOnCanvas', args: [CANVAS, { $: 'event' }] },
     /*
       The shape of a line, written back — and binding this is what puts the grips on a selected one.
 
@@ -342,7 +342,7 @@ const canvasCards: SchemaNode = {
       a bend survive somebody tidying the canvas: move either card and the shape follows them, where
       absolute points would leave the line doglegging through empty space.
     */
-    onEdgeReroute: { $invoke: 'recordStore.rerouteOnCanvas', args: [CANVAS, { $: 'event' }] },
+    onEdgeReroute: { $invoke: 'weApp.content.rerouteOnCanvas', args: [CANVAS, { $: 'event' }] },
     /*
       And the same handle dropped on a *different* card, which re-attaches the connection.
 
@@ -351,7 +351,7 @@ const canvasCards: SchemaNode = {
       relationship is shown. That end's anchor is cleared with it, a side pinned against the card
       that used to be there deciding nothing about the one that arrived.
     */
-    onEdgeRetarget: { $invoke: 'recordStore.retargetOnCanvas', args: [CANVAS, { $: 'event' }] },
+    onEdgeRetarget: { $invoke: 'weApp.content.retargetOnCanvas', args: [CANVAS, { $: 'event' }] },
   },
 };
 
@@ -587,7 +587,7 @@ const newCardModal: SchemaNode = composerModal({
     "nobody said where" and the place it is recoverable from.
   */
   saveAction: {
-    $invoke: 'recordStore.createCardOnCanvas',
+    $invoke: 'weApp.content.createCardOnCanvas',
     // `'$arg'` first: the serialized tree, then where it goes.
     args: [{ $: 'arg' }, { canvas: CANVAS, at: { $: 'local.newCardAt' } }],
   },

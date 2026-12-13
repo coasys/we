@@ -98,5 +98,5 @@ keeps the master key — Link a device and Remove, which open the shell's identi
 
 Two screens come before a space. WE's sign-in form, which `boot.ts` places, gets a session. Then,
 once the session is ready, the first run (`firstRun.ts`) sits over the rail while
-`identityStore.needsFirstRun`. Its other doors (log in with a Coasys account, link to an identity,
+`weApp.keys.needsFirstRun`. Its other doors (log in with a Coasys account, link to an identity,
 the 12 words) are drawn "Coming soon" until the flows behind them are added.

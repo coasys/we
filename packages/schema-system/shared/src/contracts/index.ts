@@ -1,5 +1,4 @@
-export { HOST_ONLY_EQUIVALENTS } from './equivalents';
-export { describeHostOnly, type HostOnlyUse, hostOnlyUses } from './hostOnly';
+export { type WeAppUse, weAppUses } from './weAppUses';
 export { NEUTRAL_NAMESPACES, CONTRACT_MEMBERS, CONTRACT_NAMESPACES, contractMemberNamed, contractOf } from './lookup';
 export { HOST_CONTRACTS } from './contracts';
 export { catalogsNamedBy, declaredModules, type NamedCatalogs } from './requires';
@@ -13,3 +12,11 @@ export {
   requiredNames,
   type RequiredNames,
 } from './models';
+export {
+  WE_APP_CONTRACT_OF,
+  WE_APP_CONTRACTS,
+  WE_APP_NAMESPACES,
+  WE_APP_ROOT,
+  type WeAppContract,
+  weAppContractOf,
+} from './weApp';

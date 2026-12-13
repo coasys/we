@@ -63,6 +63,8 @@ export const cardsView: TemplateSchema = {
         'space-settings': '^0.4',
         appearance: '^0.4',
         entities: '^0.4',
+        'we://app/content': '^0.1',
+        'we://app/templates': '^0.1',
       },
       optionalContracts: { shell: '^0.6' },
       functions: { reactions: '^0.1', permissions: '^0.1' },

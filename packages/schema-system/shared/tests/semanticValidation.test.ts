@@ -9,8 +9,6 @@ import {
   requiresIssues,
   validateSchema,
   validateSemantic,
-  withHostOnlyBaseline,
-  withHostOnlyReport,
 } from '../src/semanticValidation';
 
 // ── Test helpers ───────────────────────────────────────────────────
@@ -85,9 +83,17 @@ function makeContext(overrides?: Partial<ContextData>): ContextData {
     storeEntries: [
       {
         name: 'sessionStore',
-        state: { loading: { type: 'boolean' }, bootState: { type: 'string' }, me: { type: 'object' } },
+        state: { loading: { type: 'boolean' }, me: { type: 'object' } },
         actions: ['login'],
       },
+      // WE's own app contracts, each area an entry of its own, as the generated context has them.
+      {
+        name: 'weApp.session',
+        state: { bootState: { type: 'string' } },
+        actions: [],
+        homes: { bootState: 'sessionStore' },
+      },
+      { name: 'weApp.chrome', state: {}, actions: ['setCreateSpaceOpen'], homes: { setCreateSpaceOpen: 'shellStore' } },
       {
         name: 'navigation',
         state: { currentPath: { type: 'string' } },
@@ -1138,55 +1144,22 @@ describe('$if in a handler position', () => {
   });
 });
 
-describe('WE-host-only store members', () => {
+describe("WE's own app contracts", () => {
   const template = (children: unknown[], meta: Record<string, unknown> = {}) => ({
     type: 'Column',
     schemaVersion: 1,
     meta: { name: 'T', description: '', icon: 'x', ...meta },
     children,
   });
-  const notes = (schema: unknown, context = withHostOnlyReport(ctx())) =>
-    validateSemantic(schema, context).errors.filter((e) => e.severity === 'info');
-
-  it('says nothing unless asked', () => {
-    const schema = template([{ type: 'we-text', children: [{ $: 'sessionStore.bootState' }] }]);
-    expect(validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'info')).toEqual([]);
-  });
-
-  it('says nothing about a member written under its contract namespace', () => {
-    const schema = template([
-      { type: 'we-text', children: [{ $: 'navigation.currentPath' }] },
-      { type: 'we-button', props: { onClick: { $invoke: 'navigation.navigate', args: ['~/'] } } },
-    ]);
-    expect(notes(schema)).toEqual([]);
-  });
-
-  it('reports the rest once for the schema, counted, naming a neutral equivalent where there is one', () => {
-    const schema = template([
-      { type: 'we-text', children: [{ $: 'sessionStore.bootState' }] },
-      {
-        type: 'we-button',
-        props: {
-          disabled: { $: "sessionStore.bootState != 'ready'" },
-          onClick: { $invoke: 'spaceStore.copyShareLink', args: [{ $: 'datasetStore.currentDataset.id' }] },
-        },
-      },
-    ]);
-    const found = notes(schema);
-    expect(found).toHaveLength(1);
-    expect(found[0].path).toBe('');
-    expect(found[0].message).toContain('4 uses of 3 store members');
-    expect(found[0].message).toContain('datasetStore.currentDataset → currentDataset');
-    expect(found[0].message).toContain('sessionStore.bootState ×2');
-  });
+  const errors = (schema: unknown, context: ValidationContext = ctx()) =>
+    validateSemantic(schema, context).errors.filter((e) => e.severity === 'error');
 
   it('refuses a contract member named under the store that holds it, naming the namespace', () => {
     const schema = template([
       { type: 'we-text', children: [{ $: 'routeStore.currentPath' }] },
       { type: 'we-button', props: { onClick: { $invoke: 'routeStore.navigate', args: ['~/'] } } },
     ]);
-    const errors = validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error');
-    expect(errors.map((e) => e.message)).toEqual([
+    expect(errors(schema).map((e) => e.message)).toEqual([
       expect.stringContaining(
         'routeStore.currentPath is not reachable under its store: it is a contract member, written navigation.currentPath',
       ),
@@ -1196,84 +1169,53 @@ describe('WE-host-only store members', () => {
     ]);
   });
 
+  it("refuses a member of WE's own named under its store, naming its app contract's name", () => {
+    const schema = template([{ type: 'we-text', children: [{ $: 'sessionStore.bootState' }] }]);
+    expect(errors(schema).map((e) => e.message)).toEqual([
+      expect.stringContaining(
+        'sessionStore.bootState is not reachable under its store: it is a contract member, written weApp.session.bootState',
+      ),
+    ]);
+  });
+
+  it('reads and calls a member under weApp.<area>, in a template written for WE', () => {
+    const schema = template([
+      { type: 'we-text', children: [{ $: "weApp.session.bootState == 'ready'" }] },
+      { type: 'we-button', props: { onClick: { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [true] } } },
+    ]);
+    expect(errors(schema)).toEqual([]);
+  });
+
+  it('refuses an area WE does not have, and a member its area does not hold', () => {
+    const schema = template([
+      { type: 'we-text', children: [{ $: 'weApp.nowhere.thing' }] },
+      { type: 'we-text', children: [{ $: 'weApp.session.notAMember' }] },
+      { type: 'we-button', props: { onClick: { $invoke: 'weApp.session.notAnAction' } } },
+    ]);
+    expect(errors(schema)).toHaveLength(3);
+  });
+
   it('leaves a store a schema declares for itself alone, whatever the host keeps under the name', () => {
     const schema = template([{ type: 'we-text', children: [{ $: 'routeStore.currentPath' }] }], {
       stores: { routeStore: { state: ['currentPath'] } },
     });
-    expect(validateSemantic(schema, ctx()).errors.filter((e) => e.severity === 'error')).toEqual([]);
+    expect(errors(schema)).toEqual([]);
   });
 
-  it('is advice: the schema stays valid', () => {
-    const schema = template([{ type: 'we-text', children: [{ $: 'sessionStore.bootState' }] }]);
-    expect(validateSemantic(schema, withHostOnlyReport(ctx())).valid).toBe(true);
-  });
+  describe('in a template that says what it requires', () => {
+    const uses = [
+      { type: 'we-text', children: [{ $: 'weApp.session.bootState' }] },
+      { type: 'we-text', children: [{ $: 'currentDataset.id' }] },
+    ];
 
-  it('leaves out stores a schema declares for itself, names that are not stores, and records', () => {
-    const schema = template(
-      [
-        { type: 'we-text', children: [{ $: 'testStore.value' }] },
-        { type: 'we-text', children: [{ $: 'local.name' }] },
-        { type: 'we-button', props: { onClick: { $invoke: 'record.create', args: ['TaskBlock', {}] } } },
-      ],
-      { stores: { testStore: { state: ['value'] } } },
-    );
-    expect(notes(schema)).toEqual([]);
-  });
-
-  describe('in a template that declares itself portable', () => {
-    const portable = (children: unknown[]) => template(children, { requires: { contracts: [] } });
-    const errors = (schema: unknown, context: ValidationContext = ctx()) =>
-      validateSemantic(schema, context).errors.filter((e) => e.severity === 'error');
-    const twice = portable([
-      { type: 'we-text', children: [{ $: 'sessionStore.bootState' }] },
-      { type: 'we-text', children: [{ $: "sessionStore.bootState == 'ready'" }] },
-      { type: 'we-text', children: [{ $: 'datasetStore.currentDataset.id' }] },
-    ]);
-
-    it('is an error for each member, naming the neutral equivalent where there is one', () => {
-      const found = errors(twice);
-      expect(found.map((e) => e.path)).toEqual(['meta.requires', 'meta.requires']);
-      expect(found[0].message).toContain('Uses sessionStore.bootState 2 times, outside every host contract');
-      expect(found[1].message).toContain('Write currentDataset instead.');
+    it('must list each app contract it names, as it lists any contract', () => {
+      const found = errors(template(uses, { requires: { contracts: [] } }));
+      expect(found.map((e) => e.path)).toEqual(['meta.requires.contracts']);
+      expect(found[0].message).toContain('a member of the "we://app/session" contract');
     });
 
-    it('is allowed up to a recorded baseline', () => {
-      const baseline = { 'sessionStore.bootState': 2, 'datasetStore.currentDataset': 1 };
-      expect(errors(twice, withHostOnlyBaseline(ctx(), baseline))).toEqual([]);
-    });
-
-    it('fails above the baseline, and on a member the baseline does not hold', () => {
-      const found = errors(twice, withHostOnlyBaseline(ctx(), { 'sessionStore.bootState': 1 })).map((e) => e.message);
-      expect(found).toEqual([
-        expect.stringContaining('Its recorded baseline allows once.'),
-        expect.stringContaining('Its recorded baseline does not hold it.'),
-      ]);
-    });
-
-    it('fails below the baseline, until it is lowered', () => {
-      const baseline = { 'sessionStore.bootState': 3, 'datasetStore.currentDataset': 1, 'spaceStore.myMentions': 1 };
-      const found = errors(twice, withHostOnlyBaseline(ctx(), baseline)).map((e) => e.message);
-      expect(found).toEqual([
-        expect.stringContaining('Uses sessionStore.bootState 2 times, below the 3 its recorded baseline holds'),
-        expect.stringContaining('Uses spaceStore.myMentions nowhere now, below the 1'),
-      ]);
-      expect(found[0]).toContain('run `pnpm validate:schemas --lower-baseline` and commit it');
-    });
-
-    it('takes a ceiling that is not a recorded baseline: converting a use away is nothing to report', () => {
-      const ceiling = withHostOnlyBaseline(
-        ctx(),
-        { 'sessionStore.bootState': 3, 'datasetStore.currentDataset': 1 },
-        {
-          recorded: false,
-        },
-      );
-      expect(errors(twice, ceiling)).toEqual([]);
-    });
-
-    it('is not judged against a baseline when it does not declare itself portable', () => {
-      const own = template([{ type: 'we-text', children: [{ $: 'sessionStore.bootState' }] }]);
-      expect(errors(own, withHostOnlyBaseline(ctx(), { 'spaceStore.myMentions': 1 }))).toEqual([]);
+    it('is valid listing it, which says the template needs WE', () => {
+      expect(errors(template(uses, { requires: { contracts: ['we://app/session'] } }))).toEqual([]);
     });
   });
 

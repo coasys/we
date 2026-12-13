@@ -22,6 +22,7 @@ import {
   buildTemplateBag,
   type CapabilityGroup,
   CHROME_TIER,
+  DATASET_NAMES,
   dropPreviews,
   type OperationHost,
   PRE_SIGN_IN_TIER,
@@ -710,29 +711,23 @@ export default function TemplateProvider() {
    * arbitrary path". So this is the whole vocabulary, and anything else resolves to null — which
    * falls through to the current dataset, exactly as an omitted option does.
    *
-   * Adding a dataset accessor to `DatasetStore` means adding it here. That is the point: a new one
+   * Adding a dataset accessor to `DatasetStore` means adding it to `DATASET_NAMES`. That is the point: a new one
    * is a deliberate widening of what a template may write into, not something that arrives by
    * being reachable.
    */
-  const DATASET_PATHS = new Set([
-    'datasetStore.currentDataset',
-    'datasetStore.rootDataset',
-    'datasetStore.personalDataset',
-    'datasetStore.globalDataset',
-    'datasetStore.marketplaceDataset',
-  ]);
+  const DATASET_PATHS = DATASET_NAMES;
 
-  // Resolves one of the named dataset accessors above. Only called at action-dispatch time, so
-  // `stores` is always fully initialized.
+  // Resolves one of the named dataset accessors above, by the name a template writes, to the
+  // `DatasetStore` accessor behind it. Only called at action-dispatch time, so `stores` is always
+  // fully initialized.
 
   function resolveDataset(path?: string): DatasetProxy | null {
-    if (!path || !DATASET_PATHS.has(path)) {
+    const member = path ? DATASET_PATHS.get(path) : undefined;
+    if (!member) {
       if (path) console.warn(`dataset: "${path}" is not a dataset accessor; using the current one`);
       return null;
     }
-    const [storeName, member] = path.split('.');
-    const store = (stores as Record<string, Record<string, unknown>>)[storeName];
-    const accessor = store?.[member];
+    const accessor = (datasetStore as unknown as Record<string, unknown>)[member];
     // Every entry above is a dataset accessor, so it is a function; guarded anyway rather than
     // assumed, since the assertion this list makes is about *names*, not about shapes.
     let val: unknown = typeof accessor === 'function' ? (accessor as () => unknown)() : accessor;

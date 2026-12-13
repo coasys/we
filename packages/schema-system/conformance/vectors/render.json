@@ -8304,7 +8304,7 @@
               "type": "we-text",
               "children": [
                 {
-                  "$": "spaceStore.spaceGate == 'join' ? 'Join this space' : 'Set up this space'"
+                  "$": "weApp.spaces.spaceGate == 'join' ? 'Join this space' : 'Set up this space'"
                 }
               ]
             }
@@ -8319,7 +8319,7 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["Join this space"]
+                  "children": ["Set up this space"]
                 }
               ]
             }
@@ -8387,7 +8387,7 @@
               "type": "we-text",
               "children": [
                 {
-                  "$": "spaceStore.spaceGate == 'join' ? 'Join this space' : 'Set up this space'"
+                  "$": "weApp.spaces.spaceGate == 'join' ? 'Join this space' : 'Set up this space'"
                 }
               ]
             }
@@ -8467,7 +8467,7 @@
               "type": "we-text",
               "children": [
                 {
-                  "$": "spaceStore.spaceGate == 'join' ? 'Join this space' : 'Set up this space'"
+                  "$": "weApp.spaces.spaceGate == 'join' ? 'Join this space' : 'Set up this space'"
                 }
               ]
             }
@@ -8537,7 +8537,7 @@
               "type": "we-text",
               "children": [
                 {
-                  "$": "spaceStore.spaceGate == 'join' ? 'Join this space' : 'Set up this space'"
+                  "$": "weApp.spaces.spaceGate == 'join' ? 'Join this space' : 'Set up this space'"
                 }
               ]
             }
@@ -8552,7 +8552,7 @@
               "children": [
                 {
                   "type": "we-text",
-                  "children": ["Join this space"]
+                  "children": ["Set up this space"]
                 }
               ]
             }
@@ -8620,7 +8620,7 @@
               "type": "we-text",
               "children": [
                 {
-                  "$": "spaceStore.spaceGate == 'join' ? 'Join this space' : 'Set up this space'"
+                  "$": "weApp.spaces.spaceGate == 'join' ? 'Join this space' : 'Set up this space'"
                 }
               ]
             }

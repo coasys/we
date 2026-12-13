@@ -181,7 +181,7 @@ function shownOn(step: string): SchemaNode {
   const visit = (node: unknown): SchemaNode | null => {
     if (!node || typeof node !== 'object') return null;
     const candidate = node as SchemaNode & { props?: { condition?: { $?: string }; then?: SchemaNode } };
-    if (candidate.props?.condition?.$ === `sessionStore.signInStep == '${step}'` && candidate.props.then) {
+    if (candidate.props?.condition?.$ === `weApp.session.signInStep == '${step}'` && candidate.props.then) {
       return candidate.props.then;
     }
     for (const child of Object.values(node)) {

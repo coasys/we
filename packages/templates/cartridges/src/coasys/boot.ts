@@ -18,7 +18,7 @@ import { lockup } from './lockup.ts';
 export const coasysBootScreen: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "sessionStore.signInStep != 'ready'" },
+    condition: { $: "weApp.session.signInStep != 'ready'" },
     exitTransition: { type: 'fade', duration: 400, easing: 'ease-out' },
     then: {
       type: 'Column',
@@ -40,7 +40,7 @@ export const coasysBootScreen: SchemaNode = {
           type: '$if',
           props: {
             condition: {
-              $: "accountStore.activeAccount && !(accountStore.isFirstRun && sessionStore.signInStep == 'starting')",
+              $: "weApp.session.activeAccount && !(weApp.session.isFirstRun && weApp.session.signInStep == 'starting')",
             },
             then: {
               type: 'Column',

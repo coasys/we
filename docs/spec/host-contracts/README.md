@@ -1,6 +1,6 @@
 # Host contracts
 
-**Spec version 1.1.** Each contract carries its own semantic version, and every contract is still a
+**Spec version 1.2.** Each contract carries its own semantic version, and every contract is still a
 draft at `0.x` ([Versioning](#versioning)).
 
 A template reads and changes records through neutral surfaces every host provides: `$query`,
@@ -26,11 +26,11 @@ template can rely on, never how a host is built.
 
 ## Contents
 
-| File                               | What it holds                                                                                             |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [This file](#the-contracts)        | What a contract is, its members and events, grants, providing one, WE-host-only, versioning, conformance. |
-| [Members](members.md)              | Every member of every contract: shape, arguments, group, events. Generated from the definitions.          |
-| [`contracts.json`](contracts.json) | The same, as data, for tooling and for a host checking itself. Generated.                                 |
+| File                               | What it holds                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [This file](#the-contracts)        | What a contract is, its members and events, grants, providing one, a host's own contracts, versioning, conformance. |
+| [Members](members.md)              | Every member of every contract: shape, arguments, group, events. Generated from the definitions.                    |
+| [`contracts.json`](contracts.json) | The same, as data, for tooling and for a host checking itself. Generated.                                           |
 
 ## The contracts
 
@@ -67,8 +67,8 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
 - A host MUST provide a contract member under its namespace and MUST NOT provide it under any other
   name. A template that names one some other way — under a store its first host happened to keep it
   in — names nothing, and a validator SHOULD say which name to write. So the first segment of a name
-  tells a reader whether it travels: a contract namespace does; any other host name is
-  [host-only](#we-host-only).
+  tells a reader whether it travels: a neutral contract's namespace does, and a host's own root
+  ([A host's own contracts](#a-hosts-own-contracts)) says the template needs that host.
 - **State** is read in expressions. Its **shape** is written as a type expression (`string`,
   `string[]`, `Record<string, string>`, `{ id: string, … }[]`); a capitalised name such as `Space` is
   the record of that entity, with the fields its model declares. A host MUST answer a read with a
@@ -168,22 +168,38 @@ answers.
 
 A template names the contracts it needs, by id, in `meta.requires.contracts`
 ([Declaring what a template requires](../template/catalogs.md#declaring-what-a-template-requires)),
-so a host can say what it lacks before drawing. Writing the list declares the template portable, and a
-validator then errs on a contract it names but does not list and on every host-only member it uses.
+so a host can say what it lacks before drawing. With the list written, a validator errs on a contract
+the template names but does not list.
 
-## WE-host-only
+## A host's own contracts
 
-A member a host offers templates outside every contract is **host-only**: it works on that host and
-nowhere else. WE writes each under the store that holds it (`spaceStore.myMentions`), so a store name
-in a template always means a host-only member. WE's own host has many: its account and runtime settings, its library and editor, and
-view models and writes that predate the neutral surfaces.
+Everything a host offers templates is in a contract. The contracts above are **neutral**: any host
+may provide them, and a template that needs only these, records, queries and operations runs on any
+host that does. A host MAY also offer contracts of **its own**, for what only it has: its account and
+runtime settings, its library and editor, the chrome only it draws.
 
-In a template that declares itself portable (`meta.requires.contracts`), a validator MUST report each
-host-only member it uses as an error; a deployment MAY hold its own templates to a recorded baseline while they
-convert. In any other template it SHOULD report them as advice, without refusing the template. Either
-way it SHOULD name the neutral equivalent where one exists (a `$query`, a field of a record a contract
-provides, `record.*` or a declared operation). Nothing a template writes may make a host-only member
-part of a contract; only a new contract version can.
+- A host's own contract is a contract like the neutral ones: members with kinds, shapes, groups and
+  events, and a semantic version. Its **id** is globally unique, an IRI under a name the host controls
+  (WE's are `we://app/<area>`: `we://app/session`, `we://app/themes`), so two hosts' contracts never
+  collide and a template names exactly one.
+- Its members are written under the host's **root** and the contract's **area**, one segment deeper
+  than a neutral namespace: WE's root is `weApp`, so `{ "$": "weApp.session.bootState" }` and
+  `{ "$invoke": "weApp.chrome.setCreateSpaceOpen" }`. A neutral namespace MUST NOT be the same as any
+  host's root.
+- A template lists one in `meta.requires.contracts` (or `optionalContracts`) by its id, as it lists a
+  neutral contract, and a validator holds it to the list in the same way. Listing one says the
+  template **needs that host**: a host that does not provide the contract refuses an install that
+  requires it, and a catalog of templates SHOULD label such a template as needing that host.
+- A host MUST NOT offer a template anything outside a contract. A name a template writes is a neutral
+  namespace, a host's root, a renderer binding, `record`, `ops` or `modules`: never the name of a
+  store or other object the host happens to keep behind it. A validator MUST report such a name as an
+  error and SHOULD say which name to write instead.
+- A member moves from a host's own contract to a neutral one only in a new version of each, never by
+  a template writing it under another name.
+
+WE's own contracts are listed in [`weApp.ts`](../../../packages/schema-system/shared/src/contracts/weApp.ts),
+and where WE keeps each member in `WE_APP_HOMES` in
+[`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts).
 
 ## Versioning
 
@@ -218,7 +234,9 @@ versions.
 
 This spec's own version is the format of the listing and the vectors. **1.1** added a state
 member's [freshness](#freshness), and to a vector a held backend (`backend`, `during`), somebody
-else's write (`peer`) and a declared operation as a case's action.
+else's write (`peer`) and a declared operation as a case's action. **1.2** put everything a host offers
+templates in a contract, adding [a host's own contracts](#a-hosts-own-contracts) and ending host-only
+members.
 
 ## Conformance
 
@@ -326,7 +344,7 @@ A declared operation in `action` or `setup` is called as the host's own surfaces
 person signed in and in the space on screen: what the case shows is what the operation does, and
 whether a template may call it is the operation's own grant ([Operations](../operations/README.md)).
 A case's operation never names another space. Its second argument may name the dataset it runs in
-the way `record.create` names one (`{ "dataset": "datasetStore.rootDataset" }`, the person's own
+the way `record.create` names one (`{ "dataset": "weApp.spaces.rootDataset" }`, the person's own
 records), as a template's call may.
 
 **Time does not pass in a case.** A clock that starts playing is read before it has moved, so a
@@ -438,9 +456,10 @@ run again from the file on WE's stores, under Solid),
 
 Implemented by: [`contracts.ts`](../../../packages/schema-system/shared/src/contracts/contracts.ts)
 (the definitions), [`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts)
-(WE's bag, whose groups each member keeps), [`hostOnly.ts`](../../../packages/schema-system/shared/src/contracts/hostOnly.ts)
-and [`equivalents.ts`](../../../packages/schema-system/shared/src/contracts/equivalents.ts) (the
-WE-host-only report). Pinned by: [`contracts.test.ts`](../../../packages/schema-system/shared/tests/contracts.test.ts),
+(WE's bag, whose groups each member keeps), [`weApp.ts`](../../../packages/schema-system/shared/src/contracts/weApp.ts)
+and [`weAppUses.ts`](../../../packages/schema-system/shared/src/contracts/weAppUses.ts) (WE's own
+contracts, and the count of a template's uses of them). Pinned by: [`contracts.test.ts`](../../../packages/schema-system/shared/tests/contracts.test.ts),
 [`contractSpec.test.ts`](../../../packages/schema-system/shared/tests/contractSpec.test.ts) (the listing is
 current), [`hostContracts.test.ts`](../../../packages/app-shell/tests/hostContracts.test.ts)
-(every member is classified as the bag classifies it).
+(every member is classified as the bag classifies it, and every member a template reaches is in
+exactly one contract).

@@ -46,7 +46,6 @@ import {
   resolveQueryProp,
   scopeIsAnchored,
   validateSchema,
-  withHostOnlyBaseline,
 } from '../../shared/src/index.ts';
 import { EXPRESSION_CASES, EXPRESSION_ENVS } from './cases/expressions';
 import { FUNCTION_CATALOG_CASES } from './cases/functionCatalogs';
@@ -352,7 +351,6 @@ export function recordValidate() {
     cases: VALIDATE_CASES.map((c) => {
       if (c.retired) return { id: c.id, note: c.note, retired: c.retired };
       let judged = c.modules ? buildValidationContext(withModules(catalog, c.modules)) : context;
-      if (c.baseline) judged = withHostOnlyBaseline(judged, c.baseline);
       if (c.builtIn) judged = asBuiltIn(judged);
       const result = validateSchema(structuredClone(c.document), judged);
       const errors = result.errors
@@ -366,7 +364,6 @@ export function recordValidate() {
         note: c.note,
         document: c.document,
         ...(c.modules ? { modules: c.modules } : {}),
-        ...(c.baseline ? { baseline: c.baseline } : {}),
         ...(c.builtIn ? { builtIn: c.builtIn } : {}),
         valid: errors.length === 0,
         errors,

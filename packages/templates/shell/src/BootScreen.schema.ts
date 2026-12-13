@@ -140,11 +140,11 @@ function accountBadge(account: string): SchemaNode {
 const accountError: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'accountStore.error' },
+    condition: { $: 'weApp.session.error' },
     then: {
       type: 'we-alert',
       props: { tone: 'danger', maxWidth: '320px' },
-      children: [{ $: 'accountStore.error' }],
+      children: [{ $: 'weApp.session.error' }],
     },
   },
 };
@@ -167,7 +167,7 @@ const logoCorner: SchemaNode = {
     // many. `activeAccount` is also absent on a genuine first run, before anything is cached, which
     // is exactly when the splash wants the centre to itself.
     condition: {
-      $: "accountStore.activeAccount && !(accountStore.isFirstRun && sessionStore.signInStep == 'starting')",
+      $: "weApp.session.activeAccount && !(weApp.session.isFirstRun && weApp.session.signInStep == 'starting')",
     },
     then: {
       type: 'Column',
@@ -248,7 +248,7 @@ function accountSwitcher(): SchemaNode {
           // Everyone but the account signed in to — that one is the badge in the centre — and
           // only accounts somebody has set up. One with no identity is not a destination:
           // switching to it lands straight back on the setup form.
-          items: { $: 'filter(accountStore.accounts, { active: false, hasAgent: true })' },
+          items: { $: 'filter(weApp.session.accounts, { active: false, hasAgent: true })' },
           as: 'account',
         },
         children: [
@@ -263,7 +263,7 @@ function accountSwitcher(): SchemaNode {
                 bg: 'accent-soft',
               },
             },
-            { $invoke: 'accountStore.switchAccount', args: [{ $: 'account.id' }] },
+            { $invoke: 'weApp.session.switchAccount', args: [{ $: 'account.id' }] },
           ),
         ],
       },
@@ -273,7 +273,7 @@ function accountSwitcher(): SchemaNode {
           // Not while the active account is still being set up: it would offer the action
           // already under way. Reading the account rather than the boot state means it appears
           // the moment a switch is chosen, before the restart.
-          condition: { $: 'accountStore.activeAccount.hasAgent' },
+          condition: { $: 'weApp.session.activeAccount.hasAgent' },
           // Straight through, no confirmation. The step it replaced restated the button it was
           // reached from and asked again, and the action is undone in one click from this same
           // corner.
@@ -283,7 +283,7 @@ function accountSwitcher(): SchemaNode {
             // action and should be quieter. Not `surface-sunken`, which is what the boot screen's
             // own ground is painted — the disc was the same colour as the thing behind it.
             { type: 'we-avatar', props: { icon: 'plus', size: 'lg', bg: 'surface' } },
-            { $invoke: 'accountStore.createAccount' },
+            { $invoke: 'weApp.session.createAccount' },
           ),
         },
       },
@@ -358,12 +358,12 @@ function startingState(account: string): SchemaNode {
     props: {
       // Rule 2 at the top of this file: the cache answers this on the first frame, and it carries
       // the switch target already marked active.
-      condition: { $: 'accountStore.activeAccount.hasAgent' },
+      condition: { $: 'weApp.session.activeAccount.hasAgent' },
       then: knownAccountState(account),
       else: {
         type: '$if',
         props: {
-          condition: { $: 'accountStore.isFirstRun' },
+          condition: { $: 'weApp.session.isFirstRun' },
           // Fades in around the wordless spinner rather than replacing it. This only animates
           // because the condition is false at mount: `ConditionalRenderer` captures `startVisible`
           // at creation and skips the transition entirely when it is already true.
@@ -373,7 +373,7 @@ function startingState(account: string): SchemaNode {
             type: '$if',
             props: {
               // An account we know about that holds no identity: being created, mid-restart.
-              condition: { $: 'accountStore.activeAccount' },
+              condition: { $: 'weApp.session.activeAccount' },
               then: creatingAccountState,
               // Nothing known at all — a first-ever launch, or storage cleared. Wordless, because
               // every label here would be a guess, which is what once flashed a deleted account's
@@ -406,7 +406,7 @@ function knownAccountState(account: string): SchemaNode {
       {
         type: '$if',
         props: {
-          condition: { $: 'accountStore.canManageAccounts' },
+          condition: { $: 'weApp.session.canManageAccounts' },
           then: accountBadge(account),
         },
       },
@@ -432,8 +432,8 @@ const unlockForm: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'accountStore.activeAccount' },
-        then: accountBadge('accountStore.activeAccount'),
+        condition: { $: 'weApp.session.activeAccount' },
+        then: accountBadge('weApp.session.activeAccount'),
         else: {
           type: 'Row',
           props: { gap: '300', ay: 'center' },
@@ -454,7 +454,7 @@ const unlockForm: SchemaNode = {
         // `passwordLabel` and `unlockLabel` are the part's inputs (`host.signIn.form`): WE's words
         // unless the screen placing it gives its own. An empty label draws none.
         label: { $: 'passwordLabel' },
-        error: { $: "sessionStore.passwordError ? 'Incorrect password' : sessionStore.loginError" },
+        error: { $: "weApp.session.passwordError ? 'Incorrect password' : weApp.session.loginError" },
       },
       children: [
         // Field and submit on one row — the shape an OS sign-in uses when there is exactly one
@@ -478,10 +478,10 @@ const unlockForm: SchemaNode = {
                 // Editing the password retracts the verdict on it. "Incorrect password" is about
                 // the string that was submitted, so it has nothing to say about the one being
                 // typed to replace it — left up, it reads as a running judgement of the new one.
-                onEdit: { $invoke: 'sessionStore.clearPasswordError' },
+                onEdit: { $invoke: 'weApp.session.clearPasswordError' },
                 // Enter only fires with something typed, so an empty field cannot reach the
                 // executor and come back as "Incorrect password" for a password never entered.
-                onSubmit: { $invoke: 'sessionStore.unlock' },
+                onSubmit: { $invoke: 'weApp.session.unlock' },
               },
             },
             {
@@ -491,9 +491,9 @@ const unlockForm: SchemaNode = {
                 // Gated on the value, not on a validation rule. There is nothing to submit until
                 // something is typed, which is a precondition rather than a judgement — and the
                 // OS sign-in screens this follows all hold the button until there is.
-                disabled: { $: '!sessionStore.credentialEntered' },
-                loading: { $: 'sessionStore.loginLoading' },
-                onClick: { $invoke: 'sessionStore.unlock' },
+                disabled: { $: '!weApp.session.credentialEntered' },
+                loading: { $: 'weApp.session.loginLoading' },
+                onClick: { $invoke: 'weApp.session.unlock' },
               },
               children: [{ $: 'unlockLabel' }],
             },
@@ -517,7 +517,7 @@ const unlockForm: SchemaNode = {
 const settingUpState: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "sessionStore.signInStep == 'settingUp'" },
+    condition: { $: "weApp.session.signInStep == 'settingUp'" },
     then: {
       type: 'Row',
       props: { gap: '300', ay: 'center' },
@@ -544,7 +544,7 @@ const settingUpState: SchemaNode = {
 const aiSetupStep: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "sessionStore.signInStep == 'setUpAi'" },
+    condition: { $: "weApp.session.signInStep == 'setUpAi'" },
     enterTransition: { type: 'fade', duration: 300 },
     exitTransition: { type: 'fade', duration: 0 },
     then: {
@@ -552,7 +552,7 @@ const aiSetupStep: SchemaNode = {
       props: { width: '100%', maxWidth: '680px', gap: '500', px: '400' },
       $localState: {
         // The first card offered is chosen to begin with: this device where it can be used.
-        aiSetup: { type: 'string', initial: { $: 'first(modelAdminStore.aiSetupOptions)' } },
+        aiSetup: { type: 'string', initial: { $: 'first(weApp.ai.aiSetupOptions)' } },
       },
       children: [
         aiSetupHeading('step'),
@@ -583,7 +583,7 @@ const aiSetupStep: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'modelAdminStore.localAi.installing' },
+                condition: { $: 'weApp.ai.localAi.installing' },
                 then: {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-muted', flex: '1 1 200px' },
@@ -597,7 +597,7 @@ const aiSetupStep: SchemaNode = {
                 condition: { $: "local.aiSetup == 'skip'" },
                 then: {
                   type: 'we-button',
-                  props: { variant: 'solid', onClick: { $invoke: 'modelAdminStore.skipAiSetup' } },
+                  props: { variant: 'solid', onClick: { $invoke: 'weApp.ai.skipAiSetup' } },
                   children: ['Continue without AI'],
                 },
                 else: {
@@ -606,7 +606,7 @@ const aiSetupStep: SchemaNode = {
                   children: [
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', onClick: { $invoke: 'modelAdminStore.skipAiSetup' } },
+                      props: { variant: 'ghost', onClick: { $invoke: 'weApp.ai.skipAiSetup' } },
                       children: ['Skip for now'],
                     },
                     {
@@ -615,9 +615,9 @@ const aiSetupStep: SchemaNode = {
                         variant: 'solid',
                         // Something to continue with: a model, or local AI on its way.
                         disabled: {
-                          $: '!(count(modelAdminStore.aiModels) || modelAdminStore.localAi.installing || modelAdminStore.localAi.installed)',
+                          $: '!(count(weApp.ai.aiModels) || weApp.ai.localAi.installing || weApp.ai.localAi.installed)',
                         },
-                        onClick: { $invoke: 'modelAdminStore.finishAiSetup' },
+                        onClick: { $invoke: 'weApp.ai.finishAiSetup' },
                       },
                       children: ['Continue'],
                     },
@@ -647,8 +647,8 @@ const aiSetupStep: SchemaNode = {
 const switchingState: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "sessionStore.signInStep == 'switching'" },
-    then: startingState('accountStore.activeAccount'),
+    condition: { $: "weApp.session.signInStep == 'switching'" },
+    then: startingState('weApp.session.activeAccount'),
   },
 };
 
@@ -664,7 +664,7 @@ const switchingState: SchemaNode = {
 const bootFailure: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "sessionStore.signInStep == 'failed'" },
+    condition: { $: "weApp.session.signInStep == 'failed'" },
     then: {
       type: 'Column',
       props: { gap: '400', ax: 'center', maxWidth: '420px' },
@@ -689,17 +689,17 @@ const bootFailure: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'sessionStore.bootError' },
+            condition: { $: 'weApp.session.bootError' },
             then: {
               type: 'we-code',
               props: { block: true },
-              children: [{ $: 'sessionStore.bootError' }],
+              children: [{ $: 'weApp.session.bootError' }],
             },
           },
         },
         {
           type: 'we-button',
-          props: { text: 'Try again', variant: 'solid', onClick: { $invoke: 'sessionStore.retryBoot' } },
+          props: { text: 'Try again', variant: 'solid', onClick: { $invoke: 'weApp.session.retryBoot' } },
         },
       ],
     },
@@ -731,7 +731,7 @@ export const signInForm: SchemaNode = {
       type: '$if',
       props: {
         condition: {
-          $: "accountStore.isFirstRun && sessionStore.signInStep == 'create'",
+          $: "weApp.session.isFirstRun && weApp.session.signInStep == 'create'",
         },
         // Matched to the form's own fade below, so the heading and the fields it belongs to
         // arrive as one thing rather than in sequence.
@@ -747,8 +747,8 @@ export const signInForm: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: "sessionStore.signInStep == 'starting'" },
-        then: startingState('accountStore.activeAccount'),
+        condition: { $: "weApp.session.signInStep == 'starting'" },
+        then: startingState('weApp.session.activeAccount'),
       },
     },
     // Sign-in: unlock, switch, or create. Modes of one screen rather than separate boot
@@ -756,7 +756,7 @@ export const signInForm: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: "sessionStore.signInStep in ['unlock', 'preparing']" },
+        condition: { $: "weApp.session.signInStep in ['unlock', 'preparing']" },
         then: {
           type: 'Column',
           props: { gap: '400', ax: 'center' },
@@ -766,7 +766,7 @@ export const signInForm: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "sessionStore.signInStep == 'preparing'" },
+                condition: { $: "weApp.session.signInStep == 'preparing'" },
                 then: creatingAccountState,
                 else: unlockForm,
               },
@@ -782,7 +782,7 @@ export const signInForm: SchemaNode = {
       type: '$if',
       props: {
         condition: {
-          $: "sessionStore.signInStep == 'create'",
+          $: "weApp.session.signInStep == 'create'",
         },
         enterTransition: { type: 'fade', duration: 300 },
         /*
@@ -829,7 +829,7 @@ export const signInForm: SchemaNode = {
                 {
                   type: '$if',
                   props: {
-                    condition: { $: '!accountStore.isFirstRun' },
+                    condition: { $: '!weApp.session.isFirstRun' },
                     then: {
                       type: 'Row',
                       props: { gap: '300', ay: 'center' },
@@ -853,7 +853,7 @@ export const signInForm: SchemaNode = {
                     {
                       type: 'EditableImage',
                       props: {
-                        src: { $: 'profileStore.pendingAvatar' },
+                        src: { $: 'weApp.profile.pendingAvatar' },
                         alt: 'Profile picture',
                         aspect: 1,
                         placeholderIcon: 'user',
@@ -865,7 +865,7 @@ export const signInForm: SchemaNode = {
                         r: 'avatar',
                         alignSelf: 'center',
                         // mb: '100',
-                        onImageChange: { $invoke: 'profileStore.setPendingAvatar', args: [{ $: 'arg' }] },
+                        onImageChange: { $invoke: 'weApp.profile.setPendingAvatar', args: [{ $: 'arg' }] },
                       },
                     },
                     // The profile's name, not a separate local label. One DID, one
@@ -885,19 +885,19 @@ export const signInForm: SchemaNode = {
                     // Clickable whatever the fields say: the click is what asks the
                     // question, so it touches every field and the errors arrive together.
                     // Disabled only while the request is in flight.
-                    loading: { $: 'sessionStore.createAgentLoading' },
+                    loading: { $: 'weApp.session.createAgentLoading' },
                     // One action rather than a chain: the ordering is load-bearing
                     // (the profile cannot be published until the agent exists) and the
                     // failure handling differs per step. See completeAccountSetup.
                     onClick: [
                       { $touch: '$all' },
                       // The password field's errors, which `$touch` cannot reach.
-                      { $invoke: 'sessionStore.touchCredential' },
+                      { $invoke: 'weApp.session.touchCredential' },
                       {
                         $if: {
-                          condition: { $: 'formValid() && sessionStore.credentialConfirmed' },
+                          condition: { $: 'formValid() && weApp.session.credentialConfirmed' },
                           then: {
-                            $invoke: 'profileStore.completeAccountSetup',
+                            $invoke: 'weApp.profile.completeAccountSetup',
                             args: [{ $: 'local.name' }],
                           },
                         },
@@ -949,7 +949,7 @@ export const signInAccounts: SchemaNode = {
     // is being created and the profile published is offering to abandon a half-made
     // identity.
     condition: {
-      $: "sessionStore.signInStep in ['switching', 'starting', 'preparing', 'unlock', 'create', 'failed'] && accountStore.canManageAccounts && accountStore.activeAccount && !accountStore.isFirstRun",
+      $: "weApp.session.signInStep in ['switching', 'starting', 'preparing', 'unlock', 'create', 'failed'] && weApp.session.canManageAccounts && weApp.session.activeAccount && !weApp.session.isFirstRun",
     },
     // Faded out rather than cut, because this leaves at the same moment the form it
     // sits beside does, and the form is replaced by a spinner rather than removed —
@@ -964,7 +964,7 @@ export const signInAccounts: SchemaNode = {
 export const bootScreen: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "sessionStore.signInStep != 'ready'" },
+    condition: { $: "weApp.session.signInStep != 'ready'" },
     exitTransition: { type: 'fade', duration: 500, easing: 'ease-out' },
     then: {
       type: 'Column',

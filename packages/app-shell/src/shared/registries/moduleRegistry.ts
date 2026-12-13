@@ -187,7 +187,7 @@ const readSettings: SettingsReader = (group) => settingsReaders[settingsReaders.
  * enabled it. See `ModuleContributions.holds`.
  */
 function gateOnSpace(moduleId: string, node: SchemaNode, holds?: string): SchemaNode {
-  const enabledHere = `'${moduleId}' in spaceStore.activeModules`;
+  const enabledHere = `'${moduleId}' in weApp.spaces.activeModules`;
   return {
     type: '$if',
     props: {
@@ -299,7 +299,7 @@ function suppliedOrOwn(moduleId: string, dockId: string, dock: string, own: Sche
   return {
     type: '$if',
     props: {
-      condition: { $: `layoutStore.panelSupplied['${dockId}']` },
+      condition: { $: `weApp.layout.panelSupplied['${dockId}']` },
       then: { type: 'TemplatePanelBody', props: { moduleId, dock } },
       /*
         The module's own composition, marked as the module's.
@@ -660,7 +660,7 @@ export const moduleRegistry = {
         // The module's own close where it owns the flag; the host's where it does not. A panel that
         // owns its flag and names no close gets no button, as before.
         ...(controls.hostOwned
-          ? { closeAction: { $invoke: 'layoutStore.closeModulePanel', args: [dockId] } }
+          ? { closeAction: { $invoke: 'weApp.layout.closeModulePanel', args: [dockId] } }
           : panel.close
             ? { close: panel.close }
             : {}),

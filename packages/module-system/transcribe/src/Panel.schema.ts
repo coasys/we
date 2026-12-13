@@ -116,7 +116,7 @@ export const timelineOrderButton: SchemaNode = {
         variant: 'ghost',
         label: 'Newest at the top or the bottom',
         onClick: {
-          $invoke: 'spaceStore.setAgentModuleSetting',
+          $invoke: 'weApp.spaces.setAgentModuleSetting',
           args: [
             'transcribe',
             'timelineOrder',
@@ -2012,7 +2012,7 @@ const interpretationHistory: SchemaNode = {
       The same test the readout itself carries, so the two cannot disagree about whether there is
       anything to show: this decides the heading exists, and its own `$if` decides it draws.
     */
-    condition: { $: `count(local.passes) || (interpretationStore.runningCount && (${VIEWING_LIVE_EXPR}))` },
+    condition: { $: `count(local.passes) || (weApp.content.runningCount && (${VIEWING_LIVE_EXPR}))` },
     then: {
       type: 'Column',
       props: { gap: '200', width: '100%' },
@@ -2075,14 +2075,14 @@ const interpretationHistory: SchemaNode = {
                 */
                 type: '$if',
                 props: {
-                  condition: { $: `interpretationStore.runningCount && (${VIEWING_LIVE_EXPR})` },
+                  condition: { $: `weApp.content.runningCount && (${VIEWING_LIVE_EXPR})` },
                   then: {
                     type: 'we-tooltip',
                     props: {
                       content: {
                         $:
-                          'interpretationStore.runningCount > 1 ' +
-                          '? `${interpretationStore.runningCount} readings running` ' +
+                          'weApp.content.runningCount > 1 ' +
+                          '? `${weApp.content.runningCount} readings running` ' +
                           ': `Reading this call`',
                       },
                     },
@@ -2111,7 +2111,7 @@ const interpretationHistory: SchemaNode = {
                       square: true,
                       label: 'Export the interpretation log',
                       onClick: {
-                        $invoke: 'interpretationStore.exportInterpretationLog',
+                        $invoke: 'weApp.content.exportInterpretationLog',
                         args: [INTERPRETATION_SUBJECT],
                       },
                     },
@@ -3415,7 +3415,7 @@ export const captureStatus: SchemaNode = {
                 else: {
                   type: '$if',
                   props: {
-                    condition: { $: 'modelAdminStore.canConfigureAi' },
+                    condition: { $: 'weApp.ai.canConfigureAi' },
                     then: {
                       type: 'Row',
                       props: { gap: '200', ay: 'center', wrap: true },
@@ -3490,7 +3490,7 @@ export const captureStatus: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'modelAdminStore.canConfigureAi' },
+                condition: { $: 'weApp.ai.canConfigureAi' },
                 then: {
                   type: 'we-button',
                   props: {

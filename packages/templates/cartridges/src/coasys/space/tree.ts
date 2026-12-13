@@ -1061,7 +1061,7 @@ export const CALLS = {
  * read at a time. The prompt waits for the answer (`anyCallLoaded`), so it is never shown wrongly
  * meanwhile.
  */
-export const LATEST_CALLS = { ...CALLS, limit: 12, when: { $: 'spaceStore.firstScreenOpen' } };
+export const LATEST_CALLS = { ...CALLS, limit: 12, when: { $: 'weApp.spaces.firstScreenOpen' } };
 
 /** The tree section, as the space template's left lane holds it — the lane paints the chrome behind it. */
 export const treeSection: SchemaNode = {
