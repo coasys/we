@@ -2,9 +2,9 @@
   "catalogs": [
     {
       "id": "calendar",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "title": "Calendar",
-      "description": "A month as rows a template draws, and its labels.",
+      "description": "A month as rows a template draws, and its labels; and a community’s own calendars — where a moment falls in one, its boundaries over a range, and the words for each.",
       "functions": [
         {
           "name": "calendarMonth",
@@ -176,6 +176,138 @@
           "answers": "string",
           "doc": "An event as an iCalendar file, a `data:` URL for a link with `download` set, so a person can add it to their own calendar. '' when the start is not a date.",
           "example": "calendarFile({ title: event.title, start: when.startDate, end: when.endDate, uid: event.id })"
+        },
+        {
+          "name": "calendarPlace",
+          "options": [
+            {
+              "name": "calendar",
+              "type": "Calendar | string",
+              "doc": "A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: \"YYYY-MM-DD\", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years | days | ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { \"13\": \"Festival Spin\" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms."
+            },
+            {
+              "name": "at",
+              "type": "number | string",
+              "doc": "The moment to place. Milliseconds since 1970, or an ISO date."
+            }
+          ],
+          "answers": "{ before, units: Record<id, Position>, groups: Record<id, Position>, rest: Position | null, spans: Position[], label } | null",
+          "doc": "Where a moment falls in a calendar. Each Position is `{ id, index, name, start, end, startIso, endIso }`, `index` counted from 1 and `name` the calendar’s own (\"Festival Spin\") or \"Spin 4\". A unit the moment is not in — the months, during days out of time — is absent from `units`, and `rest` says which rest it is in; `before` is true before the epoch, with nothing else set but `spans`. Null for a moment that is not one, or a calendar that does not read.",
+          "example": "calendarPlace({ calendar: spaceSettings.currentSpace.calendars.festival, at: row.createdAt }).units.spin.name"
+        },
+        {
+          "name": "calendarBoundaries",
+          "options": [
+            {
+              "name": "calendar",
+              "type": "Calendar | string",
+              "doc": "A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: \"YYYY-MM-DD\", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years | days | ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { \"13\": \"Festival Spin\" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms."
+            },
+            {
+              "name": "unit",
+              "type": "string",
+              "doc": "The unit or group id: \"spin\", \"wheel\"."
+            },
+            {
+              "name": "from",
+              "type": "number | string",
+              "doc": "The start of the range. Milliseconds since 1970, or an ISO date."
+            },
+            {
+              "name": "to",
+              "type": "number | string",
+              "doc": "The end of the range. Milliseconds since 1970, or an ISO date."
+            }
+          ],
+          "answers": "{ id, index, name, start, end, startIso, endIso, rest, startFraction, endFraction }[]",
+          "doc": "The positions of a unit or group across a range, one after another, with the rests that interrupt them (days out of time) between, marked `rest: true` — what a timeline draws as bands. `startFraction`/`endFraction` place each in the range asked for, clipped to 0–1. Positions before the epoch are left out, and a group’s gaps (a month in no season) are skipped. At most 5000.",
+          "example": "calendarBoundaries({ calendar: 'mementer', unit: 'spin', from: viewState.clocks.tale.viewFromIso, to: viewState.clocks.tale.viewToIso })"
+        },
+        {
+          "name": "calendarSpan",
+          "options": [
+            {
+              "name": "calendar",
+              "type": "Calendar | string",
+              "doc": "A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: \"YYYY-MM-DD\", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years | days | ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { \"13\": \"Festival Spin\" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms."
+            },
+            {
+              "name": "position",
+              "type": "Record<string, number>",
+              "doc": "Indices from the first unit down: `{ game: 7, spin: 10 }`. A rest by its id: `{ game: 2, \"out-of-time\": 1 }`."
+            }
+          ],
+          "answers": "{ start, end, startIso, endIso } | null",
+          "doc": "The instants a position spans — to set a clock’s view to one month of a calendar, or link to it. Null for a position the calendar does not have.",
+          "example": "calendarSpan({ calendar: 'mementer', position: { game: 7, spin: 10 } })"
+        },
+        {
+          "name": "calendarLabel",
+          "options": [
+            {
+              "name": "calendar",
+              "type": "Calendar | string",
+              "doc": "A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: \"YYYY-MM-DD\", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years | days | ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { \"13\": \"Festival Spin\" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms."
+            },
+            {
+              "name": "at",
+              "type": "number | string",
+              "doc": "The moment to name. Milliseconds since 1970, or an ISO date."
+            },
+            {
+              "name": "units",
+              "type": "string[]",
+              "optional": true,
+              "doc": "Which unit and group ids to name, in order. Default the calendar’s own `label`."
+            }
+          ],
+          "answers": "string",
+          "doc": "A moment in a calendar’s words: \"Game 2, Wheel 1, Spin 1, Play 1\"; in a rest, its name in place of the units it replaces (\"Game 2, day out of time 1\"); before the epoch, the calendar’s `before`. '' for what does not read.",
+          "example": "calendarLabel({ calendar: 'mementer', at: viewState.clocks.tale.at })"
+        },
+        {
+          "name": "calendarGloss",
+          "options": [
+            {
+              "name": "calendar",
+              "type": "Calendar | string",
+              "doc": "A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: \"YYYY-MM-DD\", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years | days | ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { \"13\": \"Festival Spin\" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms."
+            },
+            {
+              "name": "unit",
+              "type": "string",
+              "doc": "A unit, group or rest id."
+            },
+            {
+              "name": "index",
+              "type": "number",
+              "optional": true,
+              "doc": "The position, from 1. Absent: what one of the unit is."
+            }
+          ],
+          "answers": "string",
+          "doc": "What a calendar’s name means in ordinary words, for the first time a reader meets it: \"Play 11 is the eleventh day of this Spin.\"; with no index, \"A spin is a month of 28 days.\"",
+          "example": "calendarGloss({ calendar: 'mementer', unit: 'play', index: 11 })"
+        },
+        {
+          "name": "calendarProblems",
+          "options": [
+            {
+              "name": "calendar",
+              "type": "Calendar | string",
+              "doc": "A calendar document — the space’s own, `spaceSettings.currentSpace.calendars.<id>`, kept with ops.core.setSpaceCalendar — or the id of one the host ships (see `calendarExamples`). A document is `{ format: 1, id, name, epoch: \"YYYY-MM-DD\", zone?: minutes east of UTC, units, groups?, spans?, label? }`: `units` largest first, each `{ id, one, many, plain?, noun?, count?, length?: { years | days | ms }, rest?: { id, one, many, in }, numberedWithin?, names?: { \"13\": \"Festival Spin\" } }` — `count` of the next unit, `length.years` only on the first, `rest` naming what is left after `count` children and the unit below it is counted in; `groups` `{ id, one, many, of, size, count? }` gather runs of a unit; `spans` `{ name, from, to, kind? }` are dated stretches no rule gives, such as terms."
+            }
+          ],
+          "answers": "string[]",
+          "doc": "Everything wrong with a calendar document, in sentences, for an editor; empty when it reads. A calendar with any problem places nothing anywhere, rather than putting moments in the wrong place.",
+          "example": "calendarProblems({ calendar: local.draft })"
+        },
+        {
+          "name": "calendarExamples",
+          "options": [],
+          "answers": "{ id, name, description, calendar }[]",
+          "doc": "The calendars the host ships, each with its whole document, for a picker or for a community to start its own from. Their ids can be passed as `calendar` anywhere.",
+          "example": "calendarExamples({})"
         }
       ]
     },

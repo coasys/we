@@ -60,6 +60,14 @@ export const Space: CoreEntityDef = {
        */
       slotViews: { type: 'json', predicate: 'we://slot_views' },
       /**
+       * The space's own calendars, id to calendar document: the units of time it keeps besides the
+       * Gregorian one (a festival year, a sprint cycle, a school's terms). Read by templates through
+       * the `calendar` host functions, which take a document or the id of a shipped example. A value
+       * rather than records because a calendar is read whole, every time, by everyone, and changed
+       * rarely, as one thing. A document that does not read is kept but places nothing.
+       */
+      calendars: { type: 'json', predicate: 'we://calendars' },
+      /**
        * Whether calls in this space are interpreted as they happen, rather than only when somebody
        * presses Interpret.
        *

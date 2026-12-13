@@ -199,6 +199,14 @@ describe('reading', () => {
       ]),
     );
   });
+  it('refuses a length it does not know, rather than misreading it', () => {
+    const lunar = {
+      ...THIRTEEN_MOON,
+      units: [{ ...THIRTEEN_MOON.units[0], length: { lunations: 1 } }, ...THIRTEEN_MOON.units.slice(1)],
+    };
+    expect(calendarProblems(lunar)).toContain('Unit 1 (year): this host does not read a length in `lunations`.');
+    expect(placeOf(lunar, Date.parse('2026-01-01T00:00:00Z')).before).toBe(true);
+  });
   it('refuses a newer format by name', () => {
     expect(calendarProblems({ ...SPRINTS, format: 2 })[0]).toMatch(/newer format \(2\)/);
   });

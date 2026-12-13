@@ -658,6 +658,9 @@ importers:
       '@we/block-solid':
         specifier: workspace:*
         version: link:../block-system/frameworks/solid
+      '@we/calendar':
+        specifier: workspace:*
+        version: link:../calendar
       '@we/clock':
         specifier: workspace:*
         version: link:../clock

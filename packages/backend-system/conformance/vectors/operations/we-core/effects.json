@@ -2807,6 +2807,45 @@
       "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
     },
     {
+      "id": "effects.core-setSpaceCalendar",
+      "note": "WE’s core.setSpaceCalendar",
+      "operation": {
+        "description": "Keep a calendar in this space under its id, replacing the one kept there; no calendar removes it. Templates read the space’s calendars as spaceSettings.currentSpace.calendars.",
+        "params": {
+          "space": { "type": "string", "required": true, "description": "The space record’s id." },
+          "id": {
+            "type": "string",
+            "required": true,
+            "description": "The calendar’s id: what a template names it by."
+          },
+          "calendar": {
+            "type": "object",
+            "description": "The calendar document (format, id, name, epoch, units, …). Absent: remove the calendar kept under id."
+          }
+        },
+        "serial": { "$": "'calendar ' + space + ' ' + id" },
+        "steps": [
+          { "find": { "as": "record", "entity": "Space", "where": { "id": { "$": "space" } }, "one": true } },
+          {
+            "update": {
+              "entity": "Space",
+              "id": { "$": "space" },
+              "fields": {
+                "calendars": {
+                  "$": "calendar ? put(record.calendars ?? {}, id, calendar) : pick(record.calendars ?? {}, without(keys(record.calendars ?? {}), id))"
+                }
+              }
+            }
+          }
+        ],
+        "returns": {
+          "$": "calendar ? put(record.calendars ?? {}, id, calendar) : pick(record.calendars ?? {}, without(keys(record.calendars ?? {}), id))"
+        }
+      },
+      "summary": { "entities": { "Space": ["edit"] }, "categories": {}, "bulk": false, "destructive": false },
+      "permission": { "group": "space-settings", "chosen": [], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-setSpaceDefaultTemplate",
       "note": "WE’s core.setSpaceDefaultTemplate",
       "operation": {

@@ -696,6 +696,25 @@ export const SPACE_OPERATIONS: Record<string, OperationDefinition> = {
       'view ? put(record.slotViews ?? {}, slot, view) : pick(record.slotViews ?? {}, without(keys(record.slotViews ?? {}), slot))',
     ),
   },
+  setSpaceCalendar: {
+    description:
+      'Keep a calendar in this space under its id, replacing the one kept there; no calendar removes it. Templates read the space’s calendars as spaceSettings.currentSpace.calendars.',
+    params: {
+      space: spaceParam,
+      id: { type: 'string', required: true, description: 'The calendar’s id: what a template names it by.' },
+      calendar: {
+        type: 'object',
+        description:
+          'The calendar document (format, id, name, epoch, units, …). Absent: remove the calendar kept under id.',
+      },
+    },
+    // Two edits before the first has landed: the second is what the space keeps.
+    serial: { $: "'calendar ' + space + ' ' + id" },
+    ...spaceList(
+      'calendars',
+      'calendar ? put(record.calendars ?? {}, id, calendar) : pick(record.calendars ?? {}, without(keys(record.calendars ?? {}), id))',
+    ),
+  },
   setWorkflowArchived: {
     description: 'Put a workflow away, or bring it back: the records in it still show and can still finish.',
     params: {

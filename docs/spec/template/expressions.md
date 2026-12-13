@@ -172,6 +172,11 @@ A module may lend functions too ([Catalogs](catalogs.md#extension-catalogs)).
   does.
 - Where two modules lend one name, which answers is not known, and a validator MUST report a call
   of it as an error.
+- **What a function works on is an option, not a name it looks up.** A community's calendar is
+  passed in as a document, `calendarPlace({ calendar: spaceSettings.currentSpace.calendars.tale, at:
+row.createdAt })`, rather than named for the function to fetch. The template reads the value, as
+  it reads any state, so the function stays pure and the same call can be given a draft that nobody
+  has saved yet.
 
 A template that calls a host function depends on a host that provides it; on a host that does not,
 the call is no value and the template degrades with it.

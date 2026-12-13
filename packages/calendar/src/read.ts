@@ -11,6 +11,7 @@ import { type Calendar, CALENDAR_FORMAT, type CalendarUnit } from './types';
 export const DAY_MS = 86_400_000;
 const ID = /^[a-z][a-z0-9-]*$/i;
 const DATE = /^(\d{4})-(\d{2})-(\d{2})$/;
+const LENGTH_KINDS = new Set(['years', 'days', 'ms']);
 
 /** A YYYY-MM-DD date as [year, month 0-11, day], or null when it is not a real day. */
 export function dateParts(value: unknown): [number, number, number] | null {
@@ -79,6 +80,10 @@ export function calendarProblems(document: unknown): string[] {
       problems.push(`${at} says what one and many are called (\`one\`, \`many\`).`);
     const length = unit.length ?? {};
     const kinds = (['years', 'days', 'ms'] as const).filter((key) => length[key] !== undefined);
+    // A kind of length this reader does not know (one counted by the sky, say) would be misread as none.
+    for (const key of Object.keys(length)) {
+      if (!LENGTH_KINDS.has(key)) problems.push(`${at}: this host does not read a length in \`${key}\`.`);
+    }
     if (kinds.length > 1) problems.push(`${at} gives its length one way: years, days or ms.`);
     if (kinds.includes('years')) {
       if (index !== 0) problems.push(`${at}: only the first unit is counted in years.`);

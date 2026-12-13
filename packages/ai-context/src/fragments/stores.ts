@@ -907,7 +907,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       setSpeed: '(name: string, speed: number): plays faster or slower — 2 is twice as fast. Default 1',
       setLoop: '(name: string, loop: boolean): starts again at the end rather than stopping',
       setView:
-        '(name: string, from: number | string | null, to: number | string | null): shows that range on everything following the clock — milliseconds or ISO dates, either order; null for either clears it. Not kept inside the playing range, and the moment does not move.',
+        '(name: string, from: number | string | null, to: number | string | null): shows that range on everything following the clock — milliseconds or ISO dates, either order; null for either clears it. Not kept inside the playing range, and the moment does not move. To show one month of a community’s own calendar, pass the start and end calendarSpan answers',
       zoomView:
         "(name: string, factor: number, around?: number | string | null): zooms the range in view — 2 shows twice as long, 0.5 half — keeping `around` in place (default the moment, else the middle); with no view yet, zooms the playing range. What a timeline's + and − buttons call",
       panView:

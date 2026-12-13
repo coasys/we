@@ -19,6 +19,15 @@ import { type CallSite, type FunctionHost, NO_FUNCTION_HOST } from '@we/module-s
 import { arrangedBoard } from './arrangedBoard';
 import { calendarFile } from './calendarFile';
 import { calendarMonth, calendarMonths, monthLabel, yearLabel } from './calendarMonth';
+import {
+  calendarBoundaries,
+  calendarExamples,
+  calendarGloss,
+  calendarLabel,
+  calendarPlace,
+  calendarProblems,
+  calendarSpan,
+} from './calendarSystem';
 import { can, why } from './can';
 import { entryFor } from './entryFor';
 import { involvement } from './involvement';
@@ -52,6 +61,13 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   monthLabel,
   yearLabel,
   calendarFile,
+  calendarPlace,
+  calendarBoundaries,
+  calendarSpan,
+  calendarLabel,
+  calendarGloss,
+  calendarProblems,
+  calendarExamples,
   // reactions
   signalTally,
   reactors,

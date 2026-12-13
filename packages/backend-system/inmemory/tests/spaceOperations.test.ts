@@ -260,6 +260,19 @@ describe('the space’s settings', () => {
     expect((await stored()).slotViews).toEqual({ 'record:CollectionBlock:call': 'call-room' });
   });
 
+  it('keeps a calendar under its id, replaces it, keeps the others, and removes it', async () => {
+    const sprints = { format: 1, id: 'sprints', name: 'Sprints', epoch: '2026-01-05', units: [] };
+    await run('setSpaceCalendar', { space: space.id, id: 'sprints', calendar: sprints });
+    await run('setSpaceCalendar', { space: space.id, id: 'terms', calendar: { ...sprints, id: 'terms' } });
+    await run('setSpaceCalendar', { space: space.id, id: 'sprints', calendar: { ...sprints, name: 'Two weeks' } });
+    expect((await stored()).calendars).toEqual({
+      sprints: { ...sprints, name: 'Two weeks' },
+      terms: { ...sprints, id: 'terms' },
+    });
+    await run('setSpaceCalendar', { space: space.id, id: 'sprints' });
+    expect(Object.keys((await stored()).calendars as object)).toEqual(['terms']);
+  });
+
   it('archives a workflow once, and brings it back', async () => {
     await run('setWorkflowArchived', { space: space.id, workflow: 'review', archived: true });
     await run('setWorkflowArchived', { space: space.id, workflow: 'review', archived: true });

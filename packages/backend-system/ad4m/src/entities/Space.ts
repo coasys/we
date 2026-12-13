@@ -95,6 +95,16 @@ export class Space extends WeNode {
   slotViews?: unknown;
 
   /**
+   * The space's own calendars, id to calendar document: the units of time it keeps besides the
+   * Gregorian one (a festival year, a sprint cycle, a school's terms). Read by templates through
+   * the `calendar` host functions, which take a document or the id of a shipped example. A value
+   * rather than records because a calendar is read whole, every time, by everyone, and changed
+   * rarely, as one thing. A document that does not read is kept but places nothing.
+   */
+  @Property({ through: 'we://calendars' })
+  calendars?: unknown;
+
+  /**
    * Which candidate models a new collection here starts out interpreting — a call, a channel, the
    * space's own collection — as a list of entity names.
    *

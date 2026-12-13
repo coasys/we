@@ -158,6 +158,8 @@ const SOLID_TESTS = [
   'tests/heldRecordForm.test.tsx',
   // A workflow being written, held in the Workflows page's locals and drawn through the real renderer.
   'tests/workflowEditor.test.tsx',
+  // A space's calendar drawn through the real renderer, bounded by a clock's range in view.
+  'tests/calendarSystem.test.tsx',
   'tests/homeLaneState.test.tsx',
   // A lane holding any panel: renders the shell store's real reactivity, so the node build would not do.
   'tests/laneSections.test.tsx',
