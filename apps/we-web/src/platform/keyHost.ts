@@ -153,7 +153,11 @@ export function removeHostAddress(address: string, storage: HostStorage | undefi
   if (!storage) return;
   const target = normaliseHost(address) ?? address;
   const rest = readHosts(storage).filter((host) => host !== target);
-  storage.setItem(HOSTS_KEY, JSON.stringify(rest));
-  const joined = readKeyHost(storage);
-  if (joined !== null && normaliseHost(joined) === target) storage.removeItem(KEY_HOST_KEY);
+  try {
+    storage.setItem(HOSTS_KEY, JSON.stringify(rest));
+    const joined = readKeyHost(storage);
+    if (joined !== null && normaliseHost(joined) === target) storage.removeItem(KEY_HOST_KEY);
+  } catch {
+    throw new Error('This device couldn’t remove the host. Check its storage and try again.');
+  }
 }

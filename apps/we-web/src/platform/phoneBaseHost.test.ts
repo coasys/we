@@ -193,6 +193,16 @@ describe('the hosts a phone keeps', () => {
     removeHostAddress('https://a.example', storage);
     expect(readHosts(storage)).toEqual([]);
   });
+
+  it('says in words when the host cannot be removed', () => {
+    const storage = memory({ [HOSTS_KEY]: JSON.stringify(['https://a.example']) });
+    storage.setItem = () => {
+      throw new DOMException('full', 'QuotaExceededError');
+    };
+    expect(() => removeHostAddress('https://a.example', storage)).toThrow(
+      'This device couldn’t remove the host. Check its storage and try again.',
+    );
+  });
 });
 
 describe('the phone host', () => {
