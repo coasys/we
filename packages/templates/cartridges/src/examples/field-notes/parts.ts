@@ -19,7 +19,7 @@ const part = (
   node: SchemaNode,
 ): TemplateSchema & { id: string } =>
   ({
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: `field-notes-${id}`,
     meta: { name, description, icon: 'puzzle-piece', role: 'part', kinds, sample },
     ...node,

@@ -376,7 +376,7 @@ const postDetail: RouteSchema = {
 };
 
 export const twitterTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Twitter',
     description: 'A reverse-chronological feed of the space’s posts, with replies and community signals.',
@@ -384,7 +384,7 @@ export const twitterTemplate: TemplateSchema = {
     // Shared with Photos and Videos deliberately: those three exist to show one space rendered three
     // ways, so the theme must not be a second variable moving at the same time.
     themeId: 'twitter',
-    requires: { contracts: ['navigation', 'identity', 'space-settings'] },
+    requires: { contracts: { navigation: '^0.5', identity: '^0.4', 'space-settings': '^0.3' } },
     /*
       The two sections beside the feed start in the right-hand lane. Named `snap`s say where each
       goes when broken out by a click rather than a drag — the corner every picture-in-picture uses.

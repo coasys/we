@@ -10,7 +10,7 @@ import { attributeRow, pageShell, sectionCard } from '@we/template-kit';
  * writes; nothing on this page does.
  */
 export const aboutView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'About',
     description: "A space's public face — its description, its people, and where it is",
@@ -18,7 +18,7 @@ export const aboutView: TemplateSchema = {
     role: 'view',
     segment: 'about',
     // The pencil opens the host's space settings, where the host has them.
-    requires: { contracts: ['space-settings'], optionalContracts: ['shell'] },
+    requires: { contracts: { 'space-settings': '^0.3' }, optionalContracts: { shell: '^0.6' } },
   },
   ...pageShell({
     children: [

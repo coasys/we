@@ -205,14 +205,14 @@ const photoDetail: RouteSchema = {
 };
 
 export const instagramTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Instagram',
     description: 'The same posts as a photo grid — one space, a different lens.',
     icon: 'image',
     // The triptych's shared theme — see the Timeline template. Dark also lets photographs carry the page.
     themeId: 'dark',
-    requires: { contracts: ['navigation', 'identity', 'space-settings'] },
+    requires: { contracts: { navigation: '^0.5', identity: '^0.4', 'space-settings': '^0.3' } },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%' },

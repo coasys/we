@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import type { ContextData } from '../src/contextTypes';
 import type { ValidationContext } from '../src/semanticValidation';
+import { TEMPLATE_SCHEMA_VERSION } from '../src/templateFormat';
 import {
   asBuiltIn,
   buildValidationContext,
@@ -919,7 +920,7 @@ describe('composed validation', () => {
       $defs[`d${i}`] = { type: 'Column', children: [use, use] };
     }
     const template = {
-      schemaVersion: 2,
+      schemaVersion: TEMPLATE_SCHEMA_VERSION + 1,
       meta: { name: 'Test', description: 'test', icon: 'test' },
       type: 'Column',
       $defs,
@@ -928,7 +929,11 @@ describe('composed validation', () => {
     const result = validateSchema(template, ctx());
     expect(result.valid).toBe(false);
     expect(result.errors).toEqual([
-      { path: 'schemaVersion', message: expect.stringContaining('template format 2'), severity: 'error' },
+      {
+        path: 'schemaVersion',
+        message: expect.stringContaining(`template format ${TEMPLATE_SCHEMA_VERSION + 1}`),
+        severity: 'error',
+      },
     ]);
   });
 

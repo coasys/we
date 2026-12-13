@@ -250,7 +250,7 @@ const boardDetail: SchemaNode = {
 };
 
 export const boardsView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Boards',
     description: "This space's work, arranged — everything in one board, or a board per piece of work",
@@ -259,9 +259,15 @@ export const boardsView: TemplateSchema = {
     // The task board's suggestion controls name `modules.transcribe.*` — see `taskBoard`. Declared so
     // a deployment without extraction sees the dependency rather than a board with dead buttons.
     requires: {
-      contracts: ['navigation', 'identity', 'space-settings', 'vocabulary', 'workflows'],
-      functions: ['boards'],
-      modules: ['transcribe'],
+      contracts: {
+        navigation: '^0.5',
+        identity: '^0.4',
+        'space-settings': '^0.3',
+        vocabulary: '^0.1',
+        workflows: '^0.2',
+      },
+      functions: { boards: '^0.1' },
+      modules: { transcribe: '*' },
     },
     segment: 'boards',
   },

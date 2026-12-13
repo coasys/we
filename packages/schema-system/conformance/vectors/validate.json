@@ -74,7 +74,7 @@
       "id": "validate.version.newer",
       "note": "a format newer than the validator reads is refused before anything else",
       "document": {
-        "schemaVersion": 2,
+        "schemaVersion": 99,
         "meta": {
           "name": "Case",
           "description": "A validator case",
@@ -91,7 +91,7 @@
       "errors": [
         {
           "at": ["schemaVersion"],
-          "message": "Written for template format 2; this build reads format 1. Update WE to use it."
+          "message": "Written for template format 99; this build reads formats 1, 2. Update WE to use it."
         }
       ]
     },
@@ -1753,7 +1753,7 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "modules", 0],
+          "at": ["meta", "requires", "modules", "nowhere"],
           "message": "Requires module \"nowhere\", which this deployment does not ship. This deployment ships: call, transcribe, feed, live, pocket, notes, globe, graph, flux, polls"
         }
       ]
@@ -1818,7 +1818,7 @@
       "errors": [
         {
           "at": ["meta", "requires"],
-          "message": "A space or view template this deployment ships says what it needs of a host: write meta.requires.contracts, listing the host contracts it names (contracts: [] for none), and its function catalogs and modules beside them."
+          "message": "A space or view template this deployment ships says what it needs of a host: write meta.requires.contracts, listing the host contracts it names (contracts: {} for none), and its function catalogs and modules beside them."
         }
       ]
     },
@@ -1929,7 +1929,7 @@
     },
     {
       "id": "validate.requires.unknown-key",
-      "note": "meta.requires holds contracts, optionalContracts, functions, modules and optionalModules only; another key is an error, not something a host may skip",
+      "note": "meta.requires holds only the keys the format defines; another key is an error, not something a host may skip",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -2121,6 +2121,272 @@
         {
           "at": ["meta", "requires", "modules"],
           "message": "Names the \"votes\" module (votesTally()), which neither meta.requires.modules nor meta.requires.optionalModules lists. A host reads them before drawing; add \"votes\" to modules if the template cannot work without it, or to optionalModules if it does without."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.versioned.in-range",
+      "note": "format 2 names each contract with the range it was written against; one this host satisfies is valid",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "navigation": "^0.5"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.requires.versioned.out-of-range",
+      "note": "a range the host’s version does not satisfy is an error: the host would refuse the template",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "navigation": "^9.0"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "contracts", "navigation"],
+          "message": "Asks for \"navigation\" at ^9.0; this host provides 0.5.0, so it would refuse the template."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.versioned.not-a-range",
+      "note": "a version that is not \"*\", a version, or one prefixed with ^, ~ or >= is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "navigation": "latest"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "contracts", "navigation"],
+          "message": "\"latest\" is not a version range. Write \"*\", a version, or one prefixed with ^, ~ or >= (\"^0.5\")."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.versioned.depth-on-contract",
+      "note": "a contract may say the depths it is met at",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {
+              "navigation": {
+                "version": "^0.5",
+                "depth": ["whole", "steps"]
+              }
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "navigation.params.tab"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.requires.versioned.depth-elsewhere",
+      "note": "only a contract is met at a depth: a depth on a function catalog is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {},
+            "functions": {
+              "calendar": {
+                "version": "^0.2",
+                "depth": ["whole"]
+              }
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "monthLabel()"
+              }
+            ]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "functions", "calendar"],
+          "message": "Only a contract is met at a depth."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.parts.unlisted",
+      "note": "with requires written, a host part an app template places and does not list is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "role": "app",
+          "requires": {
+            "contracts": {}
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$part",
+            "props": {
+              "id": "host.sidebar"
+            }
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "parts"],
+          "message": "Places the host part \"host.sidebar\", which neither meta.requires.parts nor meta.requires.optionalParts lists. Add it as \"host.sidebar\": \"^1\"."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.parts.listed",
+      "note": "a host part listed in parts, at a range the host satisfies, is valid",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "role": "app",
+          "requires": {
+            "contracts": {},
+            "parts": {
+              "host.sidebar": "^1.0"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "$part",
+            "props": {
+              "id": "host.sidebar"
+            }
+          }
+        ]
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.requires.parts.unknown",
+      "note": "a listed part that is not a host part is an error",
+      "document": {
+        "schemaVersion": 2,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": {},
+            "optionalParts": {
+              "host.nowhere": "*"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "optionalParts", "host", "nowhere"],
+          "message": "\"host.nowhere\" is not a host part. The parts are: host.sidebar, host.rail, host.signIn.form, host.signIn.accounts, host.spaceGate.join, host.spaceGate.initialize."
         }
       ]
     },

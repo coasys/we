@@ -9,13 +9,13 @@
   "author": { "name": "WE" },
   "templates": [
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "shell",
       "meta": {
         "name": "Tool Library",
         "description": "A neighbourhood lending library",
         "icon": "wrench",
-        "requires": { "contracts": ["navigation", "space-settings"], "modules": [] },
+        "requires": { "contracts": { "navigation": "^0.5", "space-settings": "^0.3" } },
         "themeId": "workshop"
       },
       "type": "Column",
@@ -109,7 +109,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "catalogue",
       "meta": {
         "name": "Catalogue",
@@ -117,7 +117,7 @@
         "icon": "squares-four",
         "role": "view",
         "segment": "catalogue",
-        "requires": { "contracts": ["entities"] }
+        "requires": { "contracts": { "entities": "^0.4" } }
       },
       "type": "Column",
       "props": { "width": "100%" },
@@ -351,7 +351,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "desk",
       "meta": {
         "name": "Lending desk",
@@ -359,7 +359,7 @@
         "icon": "clipboard-text",
         "role": "view",
         "segment": "desk",
-        "requires": { "contracts": [] }
+        "requires": { "contracts": {} }
       },
       "type": "Column",
       "props": { "width": "100%" },
@@ -529,7 +529,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "mine",
       "meta": {
         "name": "My loans",
@@ -537,7 +537,7 @@
         "icon": "user",
         "role": "view",
         "segment": "mine",
-        "requires": { "contracts": ["identity"] }
+        "requires": { "contracts": { "identity": "^0.4" } }
       },
       "type": "Column",
       "props": { "width": "100%" },

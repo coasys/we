@@ -62,6 +62,13 @@ const requiring = (requires: Record<string, string[] | Record<string, string>>, 
   meta: { ...meta, requires },
 });
 
+/** A format-2 template: `meta.requires` as versioned maps. */
+const versioned = (requires: Record<string, unknown>, children: unknown[], role?: 'app'): unknown => ({
+  ...(template(children) as object),
+  schemaVersion: 2,
+  meta: { ...meta, ...(role ? { role } : {}), requires },
+});
+
 const text = (...children: unknown[]): SchemaNode => ({ type: 'we-text', children }) as SchemaNode;
 
 const C = (
@@ -91,7 +98,7 @@ export const VALIDATE_CASES: ValidateCase[] = [
   /* ── format versions ────────────────────────────────────────────────────────────────────── */
   C('validate.version.newer', 'a format newer than the validator reads is refused before anything else', {
     ...(template([{ type: 'NoSuchThing' }]) as object),
-    schemaVersion: 2,
+    schemaVersion: 99,
   }),
   C('validate.version.not-a-number', 'a version that is not a whole number is refused', {
     ...(template([text('x')]) as object),
@@ -487,7 +494,7 @@ export const VALIDATE_CASES: ValidateCase[] = [
   ),
   C(
     'validate.requires.unknown-key',
-    'meta.requires holds contracts, optionalContracts, functions, modules and optionalModules only; another key is an error, not something a host may skip',
+    'meta.requires holds only the keys the format defines; another key is an error, not something a host may skip',
     requiring({ contracts: [], engines: ['forest'] }, [text('x')]),
   ),
   /* ── meta.requires.functions ────────────────────────────────────────────────────────────── */
@@ -516,6 +523,55 @@ export const VALIDATE_CASES: ValidateCase[] = [
     "a module's function names its module, which requires.modules must list; it names no catalog",
     requiring({ functions: [], modules: [] }, [text({ $: "count(votesTally({ options: 'a, b' }))" })]),
     { modules: [{ id: 'votes', functions: ['votesTally'] }] },
+  ),
+  /* ── meta.requires: versioned entries (format 2) ───────────────────────────────────────── */
+  C(
+    'validate.requires.versioned.in-range',
+    'format 2 names each contract with the range it was written against; one this host satisfies is valid',
+    versioned({ contracts: { navigation: '^0.5' } }, [text({ $: 'navigation.params.tab' })]),
+  ),
+  C(
+    'validate.requires.versioned.out-of-range',
+    'a range the host’s version does not satisfy is an error: the host would refuse the template',
+    versioned({ contracts: { navigation: '^9.0' } }, [text({ $: 'navigation.params.tab' })]),
+  ),
+  C(
+    'validate.requires.versioned.not-a-range',
+    'a version that is not "*", a version, or one prefixed with ^, ~ or >= is an error',
+    versioned({ contracts: { navigation: 'latest' } }, [text({ $: 'navigation.params.tab' })]),
+  ),
+  C(
+    'validate.requires.versioned.depth-on-contract',
+    'a contract may say the depths it is met at',
+    versioned({ contracts: { navigation: { version: '^0.5', depth: ['whole', 'steps'] } } }, [
+      text({ $: 'navigation.params.tab' }),
+    ]),
+  ),
+  C(
+    'validate.requires.versioned.depth-elsewhere',
+    'only a contract is met at a depth: a depth on a function catalog is an error',
+    versioned({ contracts: {}, functions: { calendar: { version: '^0.2', depth: ['whole'] } } }, [
+      text({ $: 'monthLabel()' }),
+    ]),
+  ),
+  C(
+    'validate.requires.parts.unlisted',
+    'with requires written, a host part an app template places and does not list is an error',
+    versioned({ contracts: {} }, [{ type: '$part', props: { id: 'host.sidebar' } }], 'app'),
+  ),
+  C(
+    'validate.requires.parts.listed',
+    'a host part listed in parts, at a range the host satisfies, is valid',
+    versioned(
+      { contracts: {}, parts: { 'host.sidebar': '^1.0' } },
+      [{ type: '$part', props: { id: 'host.sidebar' } }],
+      'app',
+    ),
+  ),
+  C(
+    'validate.requires.parts.unknown',
+    'a listed part that is not a host part is an error',
+    versioned({ contracts: {}, optionalParts: { 'host.nowhere': '*' } }, [text('x')]),
   ),
   /* ── meta.requires: names by IRI ───────────────────────────────────────────────────────── */
   C(

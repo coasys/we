@@ -929,7 +929,7 @@ const header: SchemaNode = {
 };
 
 export const specMapPage: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'specs',
   meta: {
     name: 'Spec family',

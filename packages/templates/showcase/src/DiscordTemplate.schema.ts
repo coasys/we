@@ -243,7 +243,7 @@ const channelRoute: RouteSchema = {
 };
 
 export const discordTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Discord',
     description: 'Categories, channels and messages — a Discord-shaped community space.',
@@ -251,7 +251,7 @@ export const discordTemplate: TemplateSchema = {
     // A theme built from measurements of a real chat client rather than the stock dark preset —
     // near-neutral surfaces, and rails that sit *below* the page rather than above it.
     themeId: 'discord',
-    requires: { contracts: ['navigation', 'presence', 'identity', 'space-settings'] },
+    requires: { contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.4', 'space-settings': '^0.3' } },
   },
   type: 'Row',
   props: { bg: 'page', width: '100%', minHeight: '100%', ay: 'stretch' },

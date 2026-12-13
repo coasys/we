@@ -123,7 +123,7 @@
       "title": "Templates",
       "layer": "interface",
       "file": "template/README.md",
-      "status": "1.1",
+      "status": "1.2",
       "summary": "The template format's stable core: nodes and their child positions, block types, values, the template expression language, queries, handlers and local state, routing, panels, degradation and versioning, the safety rules, catalogs, and the renderer vectors.",
       "buildsOn": ["query", "operations"],
       "takes": {

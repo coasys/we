@@ -3468,7 +3468,7 @@ const calendarRoute: RouteSchema = {
 };
 
 export const workshopTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Workshop',
     description: 'A call, its transcript, and what came out of it — as a canvas, a task list and a record.',
@@ -3482,21 +3482,29 @@ export const workshopTemplate: TemplateSchema = {
       a dead call button and two empty panels.
     */
     requires: {
-      contracts: [
-        'navigation',
-        'view-state',
-        'presence',
-        'identity',
-        'space-settings',
-        'vocabulary',
-        'entities',
-        'workflows',
-        'history',
-      ],
+      contracts: {
+        navigation: '^0.5',
+        'view-state': '^0.2',
+        presence: '^0.1',
+        identity: '^0.4',
+        'space-settings': '^0.3',
+        vocabulary: '^0.1',
+        entities: '^0.4',
+        workflows: '^0.2',
+        history: '^0.1',
+      },
       // The key's button for editing the states opens the host's space settings, where it has them.
-      optionalContracts: ['shell'],
-      functions: ['calendar', 'reactions', 'involvements', 'boards', 'requirements', 'permissions', 'records'],
-      modules: ['call', 'transcribe', 'graph'],
+      optionalContracts: { shell: '^0.6' },
+      functions: {
+        calendar: '^0.2',
+        reactions: '^0.1',
+        involvements: '^0.1',
+        boards: '^0.1',
+        requirements: '^0.3',
+        permissions: '^0.1',
+        records: '^0.1',
+      },
+      modules: { call: '*', transcribe: '*', graph: '*' },
     },
     /*
       The band the two floating pills occupy, so panels clear them.

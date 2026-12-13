@@ -58,7 +58,7 @@ const setStatus = (label: string, status: string, variant = 'soft') => ({
 });
 
 export const catalogueView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'tool-library-catalogue',
   meta: {
     name: 'Catalogue',
@@ -66,7 +66,7 @@ export const catalogueView: TemplateSchema & { id: string } = {
     icon: 'squares-four',
     role: 'view',
     segment: 'catalogue',
-    requires: { contracts: ['entities'] },
+    requires: { contracts: { entities: '^0.4' } },
   },
   type: 'Column',
   props: { width: '100%' },
@@ -234,7 +234,7 @@ export const catalogueView: TemplateSchema & { id: string } = {
 };
 
 export const deskView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'tool-library-desk',
   meta: {
     name: 'Lending desk',
@@ -242,7 +242,7 @@ export const deskView: TemplateSchema & { id: string } = {
     icon: 'clipboard-text',
     role: 'view',
     segment: 'desk',
-    requires: { contracts: [] },
+    requires: { contracts: {} },
   },
   type: 'Column',
   props: { width: '100%' },
@@ -319,7 +319,7 @@ export const deskView: TemplateSchema & { id: string } = {
 };
 
 export const mineView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'tool-library-mine',
   meta: {
     name: 'My loans',
@@ -327,7 +327,7 @@ export const mineView: TemplateSchema & { id: string } = {
     icon: 'user',
     role: 'view',
     segment: 'mine',
-    requires: { contracts: ['identity'] },
+    requires: { contracts: { identity: '^0.4' } },
   },
   type: 'Column',
   props: { width: '100%' },

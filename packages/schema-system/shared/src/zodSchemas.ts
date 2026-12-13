@@ -403,6 +403,22 @@ const zChildren = z.array(z.custom<SchemaNode | string | ExpressionToken>()).sup
 });
 
 /** Known node-level operator types */
+
+/**
+ * One versioned key of `meta.requires`: format 1's list of ids, or format 2's map of id to a version
+ * range or `{ version, depth }` (`requiresShape.ts`).
+ */
+const versionedIds = z.union([
+  z.array(z.string()),
+  z.record(
+    z.string(),
+    z.union([
+      z.string(),
+      z.object({ version: z.string(), depth: z.array(z.enum(['whole', 'steps', 'redraw'])).optional() }).strict(),
+    ]),
+  ),
+]);
+
 export const NODE_OPERATORS = new Set(['$each', '$if', '$routes']);
 
 function schemaNodeShape() {
@@ -542,11 +558,14 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     /** The contracts and modules (required and optional), and the function catalogs this interface names. See `TemplateMeta.requires`. */
     requires: z
       .object({
-        contracts: z.array(z.string()).optional(),
-        optionalContracts: z.array(z.string()).optional(),
-        functions: z.array(z.string()).optional(),
-        modules: z.array(z.string()).optional(),
-        optionalModules: z.array(z.string()).optional(),
+        contracts: versionedIds.optional(),
+        optionalContracts: versionedIds.optional(),
+        functions: versionedIds.optional(),
+        modules: versionedIds.optional(),
+        optionalModules: versionedIds.optional(),
+        parts: versionedIds.optional(),
+        optionalParts: versionedIds.optional(),
+        catalogs: versionedIds.optional(),
         models: z.record(z.string(), z.string()).optional(),
         workflows: z.record(z.string(), z.string()).optional(),
         operations: z.record(z.string(), z.string()).optional(),

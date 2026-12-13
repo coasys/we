@@ -423,11 +423,17 @@ export type TemplateMeta = {
    * needs no entry.
    */
   requires?: {
-    contracts?: string[];
-    optionalContracts?: string[];
-    functions?: string[];
-    modules?: string[];
-    optionalModules?: string[];
+    contracts?: VersionedIds;
+    optionalContracts?: VersionedIds;
+    functions?: VersionedIds;
+    modules?: VersionedIds;
+    optionalModules?: VersionedIds;
+    /** Host parts it places (`host.sidebar`), at a range of their requirement's version (`HOST_PARTS`). */
+    parts?: VersionedIds;
+    /** Host parts it places where the host has them and does without elsewhere. */
+    optionalParts?: VersionedIds;
+    /** Element catalogs it draws from (`core`, an extension's id), at a range of their versions. */
+    catalogs?: VersionedIds;
     /** Record type name in the body → its class IRI (`{ "Sighting": "https://birds.example/#Sighting" }`). */
     models?: Record<string, string>;
     /** Workflow name in the body → its IRI. */
@@ -438,6 +444,14 @@ export type TemplateMeta = {
   stores?: string[] | StoreDeclaration;
   components?: string[];
 };
+/**
+ * One versioned key of `meta.requires`. Format 2 writes a map of id to a version range (`"^0.5"`), or
+ * to `{ version, depth }` for a contract met at certain depths; format 1 wrote a list of ids, read as
+ * any version. Read either through `normalizeRequires`.
+ */
+export type VersionedIds =
+  string[] | Record<string, string | { version: string; depth?: ('whole' | 'steps' | 'redraw')[] }>;
+
 export type TemplateSchema = SchemaNode & {
   id?: string;
   author?: string;

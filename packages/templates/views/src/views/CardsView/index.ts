@@ -34,7 +34,7 @@ const NON_BLOCK_CONTENT_TYPES = [
 ];
 
 export const cardsView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Cards',
     description: 'Everything in the space as a filterable, sortable feed — posts, people, calls and the rest',
@@ -55,11 +55,19 @@ export const cardsView: TemplateSchema = {
       them off.
     */
     requires: {
-      contracts: ['navigation', 'view-state', 'presence', 'identity', 'space-settings', 'appearance', 'entities'],
-      optionalContracts: ['shell'],
-      functions: ['reactions', 'permissions'],
-      modules: ['call'],
-      optionalModules: ['transcribe', 'flux'],
+      contracts: {
+        navigation: '^0.5',
+        'view-state': '^0.2',
+        presence: '^0.1',
+        identity: '^0.4',
+        'space-settings': '^0.3',
+        appearance: '^0.4',
+        entities: '^0.4',
+      },
+      optionalContracts: { shell: '^0.6' },
+      functions: { reactions: '^0.1', permissions: '^0.1' },
+      modules: { call: '*' },
+      optionalModules: { transcribe: '*', flux: '*' },
     },
   },
   $localState: {

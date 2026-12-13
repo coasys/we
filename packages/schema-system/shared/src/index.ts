@@ -220,7 +220,28 @@ export {
 export type { FindNodeResult, PatchError } from './indexer';
 export { deriveNodeIds, derivedNodeId, isNodeId, newNodeId, NODE_ID_LENGTH } from './nodeIdentity';
 export { type PartFork, partForkChanged, partForkPrint } from './forkPrint';
-export { HOST_PART_IDS, type HostPartId, isHostPartId } from './hostPartIds';
+export { HOST_PART_IDS, HOST_PARTS, type HostPartId, isHostPartId } from './hostPartIds';
+export {
+  caretRange,
+  CONTRACT_DEPTHS,
+  type ContractDepth,
+  type HostProvides,
+  isVersionRange,
+  normalizeRequires,
+  type NormalizedRequires,
+  parseVersion,
+  REQUIRE_KEYS,
+  type RequireEntry,
+  type Requirement,
+  requiresProblems,
+  satisfies,
+  upgradeRequires,
+  VERSIONED_REQUIRE_KEYS,
+  type VersionedRequireKey,
+  withRequirement,
+  writesContracts,
+  writesRequires,
+} from './requiresShape';
 export { templateThemeId, templateThemeIds } from './templateTheme';
 export { parseRecordViewKey, type RecordViewCandidate, recordRouteBody, recordViewCandidates } from './recordViews';
 export {

@@ -11,7 +11,7 @@ import { agentModal } from './AgentModal.ts';
 import { spaceModal } from './SpaceModal.ts';
 
 export const globeView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Globe',
     description: 'Members and spaces placed on the earth',
@@ -24,9 +24,9 @@ export const globeView: TemplateSchema = {
     // Its button for a new space opens the host's dialog, where the host has one; and which listed
     // spaces the person has joined is the host's list of them, which only a host drawing app chrome has.
     requires: {
-      contracts: ['navigation', 'view-state', 'identity', 'space-settings'],
-      optionalContracts: ['shell'],
-      optionalModules: ['globe'],
+      contracts: { navigation: '^0.5', 'view-state': '^0.2', identity: '^0.4', 'space-settings': '^0.3' },
+      optionalContracts: { shell: '^0.6' },
+      optionalModules: { globe: '*' },
     },
   },
   type: 'Column',

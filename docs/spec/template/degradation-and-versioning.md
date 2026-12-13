@@ -16,11 +16,14 @@ theme's own `schemaVersion`, which numbers the theme's parameters.
 | ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | 1.0          | The format.                                                                                                                                                                                            |
 | 1.1          | `preview`, `end` and `replacesPreview` in an operation call's options ([Handlers](handlers.md#invoke)). A host of 1.0 runs a call carrying them as a real call, so a template that previews needs 1.1. |
+| 1.2          | Template format 2: `meta.requires` as versioned maps, with host parts and contract depths ([Versions](catalogs.md#versions)). A reader of 1.2 reads format 1 by converting it.                         |
 
 ## The format version
 
 Every template root carries `schemaVersion`, the template format it is written in. This spec defines
-format `1`.
+formats `1` and `2`. Format 2 changes only `meta.requires`, whose lists of ids become maps of id to
+version range ([Versions](catalogs.md#versions)). A reader of format 2 MUST read format 1 by
+converting it, each list becoming a map whose ranges are all `*`, and a writer MUST write format 2.
 
 - A reader MUST check `schemaVersion` before anything else, and MUST refuse a template whose
   `schemaVersion` is not a format it reads, reporting only that (the version found and the versions
@@ -34,6 +37,10 @@ format `1`.
 > **Why first, and alone.** A host meeting a template written for a newer format can only guess
 > which parts it understands, and a guess renders a template that looks right and is quietly missing
 > what the newer format added. Refused with the reason, the person knows to update the host.
+
+> **Why convert rather than read both.** A reader that keeps a code path per format has every later
+> check written twice. Converting an older format once, as it is read, keeps one shape behind the
+> reader, and an older template keeps its meaning exactly.
 
 ---
 
@@ -56,7 +63,7 @@ means: a new block type, a new key with a default that keeps today's meaning, a 
 reader of an older minor version meets the addition as something it does not know, and
 [degrades](#degradation). **No syntax is added to the expression language in a minor version.**
 
-**A new format version** (`schemaVersion` 2) is needed for any change a format 1 reader would read
+**A new format version** is needed for any change a format 1 reader would read
 wrongly rather than degrade on: a key whose meaning changes, a default that changes, a value that was
 text becoming something else. A writer MUST stamp the lowest format that holds what the template
 uses, so a template that uses nothing new stays readable by every host that reads its format.

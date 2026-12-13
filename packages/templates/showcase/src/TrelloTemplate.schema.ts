@@ -231,7 +231,7 @@ const boardRoute: RouteSchema = {
 };
 
 export const trelloTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Trello',
     description: 'Kanban boards where a card’s column is its status — coordination on the same substrate.',
@@ -239,9 +239,15 @@ export const trelloTemplate: TemplateSchema = {
     // The board's suggestion controls name `modules.transcribe.*` — see `taskBoard`. Declared so a
     // deployment without extraction sees the dependency in `missingModules` rather than dead buttons.
     requires: {
-      contracts: ['navigation', 'identity', 'space-settings', 'vocabulary', 'workflows'],
-      functions: ['boards'],
-      modules: ['transcribe'],
+      contracts: {
+        navigation: '^0.5',
+        identity: '^0.4',
+        'space-settings': '^0.3',
+        vocabulary: '^0.1',
+        workflows: '^0.2',
+      },
+      functions: { boards: '^0.1' },
+      modules: { transcribe: '*' },
     },
     // Light: a board is read at a glance, and it sets coordination apart from the social three.
     themeId: 'light',

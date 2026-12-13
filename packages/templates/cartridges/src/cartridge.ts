@@ -25,7 +25,9 @@ import {
   type BundleWorkflow,
   type SchemaNode,
   type SpaceStarter,
+  type TemplateMeta,
   type TemplateSchema,
+  withRequirement,
 } from '@we/schema-shared';
 import type {
   Fixture,
@@ -165,10 +167,10 @@ export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
     id: shellId,
     meta: {
       ...cartridge.spaceTemplate.meta,
-      requires: {
-        ...cartridge.spaceTemplate.meta.requires,
-        modules: [...new Set([...(cartridge.spaceTemplate.meta.requires?.modules ?? []), ...cartridge.modules])],
-      },
+      requires: cartridge.modules.reduce<NonNullable<TemplateMeta['requires']>>(
+        (requires, id) => withRequirement(requires, 'modules', id),
+        cartridge.spaceTemplate.meta.requires ?? {},
+      ),
     },
   };
   const theme = { ...cartridge.theme, id: piece(cartridge.theme.id) };

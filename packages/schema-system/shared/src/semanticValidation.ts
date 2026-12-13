@@ -22,12 +22,27 @@ import { radius, role, semanticValues, space, TONES } from '@we/tokens';
 
 import { FUNCTION_CATALOG_OF, FUNCTION_CATALOGS } from './catalogs';
 import type { ContextData, OperationEntry, StateMemberMeta } from './contextTypes';
-import { catalogsNamedBy, CONTRACT_NAMESPACES, describeHostOnly, hostOnlyUses, requiredNames } from './contracts';
+import {
+  catalogsNamedBy,
+  CONTRACT_NAMESPACES,
+  describeHostOnly,
+  HOST_CONTRACTS,
+  hostOnlyUses,
+  requiredNames,
+} from './contracts';
 import { expandDefinitions, REF_TYPE, type RefProps, unresolvedRef } from './definitions';
-import { HOST_PART_IDS, isHostPartId } from './hostPartIds';
+import { HOST_PART_IDS, HOST_PARTS, type HostPartId, isHostPartId } from './hostPartIds';
 import { isRelativePath } from './navigationPaths';
 import { parseRecordViewKey } from './recordViews';
 import { defineRendererFunctions } from './rendererFunctions';
+import {
+  caretRange,
+  isVersionRange,
+  normalizeRequires,
+  satisfies,
+  VERSIONED_REQUIRE_KEYS,
+  writesRequires,
+} from './requiresShape';
 import { isTemplateElement } from './templateElements';
 import { TEMPLATE_SCHEMA_VERSION, templateVersionProblem } from './templateFormat';
 import { type ChildPosition, type ChildPositionKind, childrenOf, forEachChild, nodePropsOf } from './treeUtils';
@@ -3385,7 +3400,7 @@ export function requiresIssues(schema: unknown, context: ValidationContext): Val
     errors.push({
       path: 'meta.requires',
       message:
-        'A space or view template this deployment ships says what it needs of a host: write meta.requires.contracts, listing the host contracts it names (contracts: [] for none), and its function catalogs and modules beside them.',
+        'A space or view template this deployment ships says what it needs of a host: write meta.requires.contracts, listing the host contracts it names (contracts: {} for none), and its function catalogs and modules beside them.',
       severity: 'error',
     });
 
@@ -3395,12 +3410,12 @@ export function requiresIssues(schema: unknown, context: ValidationContext): Val
     exists to make visible: an install would refuse it. A module it does without, in
     `optionalModules`, is never reported missing.
   */
-  const required = meta?.requires?.modules;
-  if (context.modules && Array.isArray(required))
-    required.forEach((id, index) => {
-      if (typeof id === 'string' && !context.modules!.members.has(id))
+  const required = [...normalizeRequires(schema).modules.keys()];
+  if (context.modules && writesRequires(schema))
+    required.forEach((id) => {
+      if (!context.modules!.members.has(id))
         errors.push({
-          path: `meta.requires.modules[${index}]`,
+          path: `meta.requires.modules.${id}`,
           message: `Requires module "${id}", which this deployment does not ship. This deployment ships: ${[...context.modules!.members.keys()].join(', ')}`,
           severity: 'error',
         });
@@ -3409,6 +3424,76 @@ export function requiresIssues(schema: unknown, context: ValidationContext): Val
   checkRequires(schema, context, errors);
   checkRequiredNames(schema, context, errors);
   return errors;
+}
+
+/**
+ * Every versioned entry of `meta.requires` (format 2): a range this format understands, depths only
+ * from the fixed set and only on contracts, a contract or function catalog at a range this host's
+ * version satisfies, and every host part the template places listed in `parts` or `optionalParts`
+ * wherever `requires` is written.
+ */
+function checkVersionedEntries(schema: unknown, errors: ValidationError[]): void {
+  const normalized = normalizeRequires(schema);
+  for (const key of VERSIONED_REQUIRE_KEYS)
+    for (const [id, req] of normalized[key]) {
+      const path = `meta.requires.${key}.${id}`;
+      if (!isVersionRange(req.range)) {
+        errors.push({
+          path,
+          message: `"${req.range}" is not a version range. Write "*", a version, or one prefixed with ^, ~ or >= ("^0.5").`,
+          severity: 'error',
+        });
+        continue;
+      }
+      if (req.depth && key !== 'contracts' && key !== 'optionalContracts')
+        errors.push({ path, message: 'Only a contract is met at a depth.', severity: 'error' });
+      const have =
+        key === 'contracts' || key === 'optionalContracts'
+          ? HOST_CONTRACTS.find((c) => c.id === id)?.version
+          : key === 'functions'
+            ? FUNCTION_CATALOG_OF.get(id)?.version
+            : key === 'parts' || key === 'optionalParts'
+              ? (HOST_PARTS as Record<string, { version: string } | undefined>)[id]?.version
+              : undefined;
+      if ((key === 'parts' || key === 'optionalParts') && have === undefined)
+        errors.push({
+          path,
+          message: `"${id}" is not a host part. The parts are: ${HOST_PART_IDS.join(', ')}.`,
+          severity: 'error',
+        });
+      if (have !== undefined && !satisfies(have, req.range))
+        errors.push({
+          path,
+          message: `Asks for "${id}" at ${req.range}; this host provides ${have}, so it would refuse the template.`,
+          severity: 'error',
+        });
+    }
+  if (!writesRequires(schema)) return;
+  const listed = new Set([...normalized.parts.keys(), ...normalized.optionalParts.keys()]);
+  for (const id of hostPartsPlacedBy(schema))
+    if (!listed.has(id))
+      errors.push({
+        path: 'meta.requires.parts',
+        message: `Places the host part "${id}", which neither meta.requires.parts nor meta.requires.optionalParts lists. Add it as "${id}": "${caretRange(HOST_PARTS[id as HostPartId]?.version ?? '1.0.0')}".`,
+        severity: 'error',
+      });
+}
+
+/** The host parts (`host.*`) a template places with `$part`. */
+function hostPartsPlacedBy(schema: unknown): Set<string> {
+  const found = new Set<string>();
+  const walk = (value: unknown): void => {
+    if (Array.isArray(value)) return value.forEach(walk);
+    if (!value || typeof value !== 'object') return;
+    const node = value as Record<string, unknown>;
+    if (node.type === '$part') {
+      const id = (node.props as { id?: unknown } | undefined)?.id;
+      if (typeof id === 'string' && isHostPartId(id)) found.add(id);
+    }
+    for (const entry of Object.values(node)) walk(entry);
+  };
+  walk(schema);
+  return found;
 }
 
 /** The last segment of an IRI: what follows its namespace, after the last "/", "#" or "://". */
@@ -3496,9 +3581,17 @@ function checkRequires(schema: unknown, context: ValidationContext, errors: Vali
     modules?: unknown;
     optionalModules?: unknown;
   };
+  // A format-1 list of ids or a format-2 map keyed by id (`requiresShape.ts`): the ids either way.
   const strings = (value: unknown) =>
-    new Set(Array.isArray(value) ? value.filter((v): v is string => typeof v === 'string') : []);
+    new Set(
+      Array.isArray(value)
+        ? value.filter((v): v is string => typeof v === 'string')
+        : value && typeof value === 'object'
+          ? Object.keys(value)
+          : [],
+    );
   const modules = new Set([...strings(listedModules), ...strings(listedOptional)]);
+  checkVersionedEntries(schema, errors);
   const lenders = moduleFunctions
     ? new Map([...moduleFunctions].flatMap(([name, ids]) => (ids[0] ? [[name, ids[0]] as const] : [])))
     : undefined;

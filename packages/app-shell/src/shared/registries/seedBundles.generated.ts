@@ -17,7 +17,7 @@ export const seedBundles: Bundle[] = [
     icon: 'tree-structure',
     author: { name: 'WE' },
     app: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       id: 'app',
       type: 'Column',
       meta: {
@@ -1342,7 +1342,7 @@ export const seedBundles: Bundle[] = [
     },
     templates: [
       {
-        schemaVersion: 1,
+        schemaVersion: 2,
         id: 'space',
         meta: {
           name: 'Coasys',
@@ -1350,21 +1350,27 @@ export const seedBundles: Bundle[] = [
             'A space as one tree and one view: its channels, calls, workflows and people beside what you chose.',
           icon: 'tree-structure',
           requires: {
-            contracts: [
-              'navigation',
-              'view-state',
-              'layout',
-              'identity',
-              'space-settings',
-              'appearance',
-              'vocabulary',
-              'entities',
-              'workflows',
-              'history',
-              'shell',
-            ],
-            functions: ['reactions', 'involvements', 'requirements', 'permissions', 'records'],
-            modules: ['call', 'feed', 'transcribe', 'graph'],
+            contracts: {
+              navigation: '^0.5',
+              'view-state': '^0.2',
+              layout: '^0.2',
+              identity: '^0.4',
+              'space-settings': '^0.3',
+              appearance: '^0.4',
+              vocabulary: '^0.1',
+              entities: '^0.4',
+              workflows: '^0.2',
+              history: '^0.1',
+              shell: '^0.6',
+            },
+            functions: {
+              reactions: '^0.1',
+              involvements: '^0.1',
+              requirements: '^0.3',
+              permissions: '^0.1',
+              records: '^0.1',
+            },
+            modules: { call: '*', feed: '*', transcribe: '*', graph: '*' },
           },
           panels: [
             {
@@ -36232,7 +36238,7 @@ export const seedBundles: Bundle[] = [
     ],
     pages: [
       {
-        schemaVersion: 1,
+        schemaVersion: 2,
         id: 'about',
         meta: {
           name: 'About Coasys',
@@ -38051,7 +38057,7 @@ export const seedBundles: Bundle[] = [
         ],
       },
       {
-        schemaVersion: 1,
+        schemaVersion: 2,
         id: 'specs',
         meta: {
           name: 'Spec family',
@@ -43625,7 +43631,7 @@ export const seedBundles: Bundle[] = [
       },
     },
     base: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       id: 'base',
       type: 'Column',
       meta: {

@@ -539,14 +539,14 @@ const composer: SchemaNode = formModal({
 });
 
 export const calendarView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Calendar',
     description: "The space's events on a month grid",
     icon: 'calendar',
     role: 'view',
     segment: 'calendar',
-    requires: { contracts: ['identity'], functions: ['calendar'] },
+    requires: { contracts: { identity: '^0.4' }, functions: { calendar: '^0.2' } },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center', p: '500' },

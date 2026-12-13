@@ -16,6 +16,7 @@ import {
   evaluateExpression,
   expandViewSlots,
   listFunctions,
+  normalizeRequires,
   parseExpression,
   readBundle,
   type SchemaNode,
@@ -1899,7 +1900,7 @@ describe('the cartridges as bundles', () => {
   it('carries a cartridge’s modules where an install screen finds them, and no sample content', () => {
     const fieldGuideBundle = cartridgeBundles().find((bundle) => bundle.id === 'field-guide')!;
     const shell = fieldGuideBundle.templates!.find((template) => template.id === 'shell')!;
-    expect(shell.meta.requires?.modules).toContain('globe');
+    expect([...normalizeRequires(shell).modules.keys()]).toContain('globe');
     expect(JSON.stringify(fieldGuideBundle)).not.toContain('Levels Naturalists');
   });
 });

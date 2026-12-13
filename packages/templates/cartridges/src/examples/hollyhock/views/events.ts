@@ -761,7 +761,7 @@ const newEvent: SchemaNode = when('local.creating', {
 });
 
 export const eventsView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'hollyhock-events',
   meta: {
     name: 'Events',

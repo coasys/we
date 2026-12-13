@@ -5,12 +5,15 @@ import { homeRoute } from '../routes/HomeRoute/index.ts';
 import { NAV_BAR_HEIGHT, spaceHeader, spaceNavBar } from './SpaceHeader.ts';
 
 export const headerLayout: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Default',
     description: 'Welcome screen with datasets and spaces overview',
     icon: 'layout',
-    requires: { contracts: ['navigation', 'presence', 'identity', 'space-settings'], optionalContracts: ['shell'] },
+    requires: {
+      contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.4', 'space-settings': '^0.3' },
+      optionalContracts: { shell: '^0.6' },
+    },
   },
   type: 'Column',
   // `minHeight` rather than `height`: fills the viewport when a route is short, and grows with a

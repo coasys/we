@@ -8,7 +8,7 @@
   "icon": "binoculars",
   "author": { "name": "WE" },
   "app": {
-    "schemaVersion": 1,
+    "schemaVersion": 2,
     "id": "app",
     "type": "Column",
     "meta": {
@@ -24,13 +24,13 @@
   },
   "templates": [
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "shell",
       "meta": {
         "name": "Field Guide",
         "description": "A naturalist group’s species and sightings",
         "icon": "binoculars",
-        "requires": { "contracts": ["navigation", "space-settings"], "modules": ["globe"] },
+        "requires": { "contracts": { "navigation": "^0.5", "space-settings": "^0.3" }, "modules": { "globe": "*" } },
         "themeId": "moss"
       },
       "type": "Column",
@@ -126,7 +126,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "species",
       "meta": {
         "name": "Species",
@@ -134,7 +134,7 @@
         "icon": "leaf",
         "role": "view",
         "segment": "species",
-        "requires": { "contracts": ["entities"] }
+        "requires": { "contracts": { "entities": "^0.4" } }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -340,7 +340,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "sightings",
       "meta": {
         "name": "Sightings",
@@ -348,7 +348,7 @@
         "icon": "binoculars",
         "role": "view",
         "segment": "sightings",
-        "requires": { "contracts": ["entities"] }
+        "requires": { "contracts": { "entities": "^0.4" } }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -525,7 +525,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "map",
       "meta": {
         "name": "Map",
@@ -533,7 +533,7 @@
         "icon": "map-trifold",
         "role": "view",
         "segment": "map",
-        "requires": { "contracts": ["entities"] },
+        "requires": { "contracts": { "entities": "^0.4" } },
         "keepAlive": true
       },
       "type": "Column",

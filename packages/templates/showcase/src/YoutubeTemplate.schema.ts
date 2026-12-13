@@ -282,14 +282,14 @@ const playlistsRoute: RouteSchema = {
 };
 
 export const youtubeTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'YouTube',
     description: 'The same posts as a video library, with playlists and comments. Embeds only.',
     icon: 'video-camera',
     // The triptych's shared theme — see the Timeline template.
     themeId: 'dark',
-    requires: { contracts: ['navigation', 'identity', 'space-settings'] },
+    requires: { contracts: { navigation: '^0.5', identity: '^0.4', 'space-settings': '^0.3' } },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%' },

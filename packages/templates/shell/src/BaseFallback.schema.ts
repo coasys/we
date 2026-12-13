@@ -142,7 +142,7 @@ const connectChoice: SchemaNode = {
 };
 
 export const baseFallback: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'we-base',
   type: 'Column',
   meta: {

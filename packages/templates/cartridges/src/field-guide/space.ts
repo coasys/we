@@ -6,13 +6,13 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { VIEWS_MARKER } from '@we/schema-shared';
 
 export const fieldGuideSpace: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'field-guide',
   meta: {
     name: 'Field Guide',
     description: 'A naturalist group’s species and sightings',
     icon: 'binoculars',
-    requires: { contracts: ['navigation', 'space-settings'] },
+    requires: { contracts: { navigation: '^0.5', 'space-settings': '^0.3' } },
   },
   type: 'Column',
   props: { bg: 'page', minHeight: '100%' },

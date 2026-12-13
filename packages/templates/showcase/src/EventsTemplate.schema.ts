@@ -112,14 +112,17 @@ const eventCard: SchemaNode = {
 };
 
 export const eventsTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Events',
     description: 'Events with RSVPs, built from involvements, event blocks and the calendar.',
     icon: 'calendar',
     // Retro's warmer primary hue suits an invitation better than the neutral default.
     themeId: 'retro',
-    requires: { contracts: ['identity', 'space-settings', 'vocabulary'], functions: ['involvements'] },
+    requires: {
+      contracts: { identity: '^0.4', 'space-settings': '^0.3', vocabulary: '^0.1' },
+      functions: { involvements: '^0.1' },
+    },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%', ax: 'center' },

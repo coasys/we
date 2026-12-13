@@ -218,7 +218,7 @@ const picker = (field: string, options: readonly { value: string; label: string 
 });
 
 export const graphView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Graph',
     description: 'The same space read as a map — what it holds, and how it connects',
@@ -226,8 +226,14 @@ export const graphView: TemplateSchema = {
     role: 'view',
     segment: 'graph',
     requires: {
-      contracts: ['view-state', 'identity', 'space-settings', 'entities', 'history'],
-      functions: ['reactions', 'permissions'],
+      contracts: {
+        'view-state': '^0.2',
+        identity: '^0.4',
+        'space-settings': '^0.3',
+        entities: '^0.4',
+        history: '^0.1',
+      },
+      functions: { reactions: '^0.1', permissions: '^0.1' },
     },
   },
   type: 'Column',

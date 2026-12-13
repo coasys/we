@@ -1,6 +1,7 @@
 import { type Expr, isExpressionToken, parseExpression, referencedPaths, walkExpr } from '@we/expressions';
 
 import { CATALOG_OF_FUNCTION } from '../catalogs/functions';
+import { normalizeRequires } from '../requiresShape';
 import { CONTRACT_NAMESPACES } from './lookup';
 
 /**
@@ -106,12 +107,9 @@ export function catalogsNamedBy(schema: unknown, moduleFunctions?: ReadonlyMap<s
  * judges an install or a switch reads `required` and nothing else.
  */
 export function declaredModules(schema: unknown): { required: string[]; optional: string[] } {
-  const requires = (schema as { meta?: { requires?: { modules?: unknown; optionalModules?: unknown } } } | null)?.meta
-    ?.requires;
-  const ids = (value: unknown) => [
-    ...new Set(Array.isArray(value) ? value.filter((id): id is string => typeof id === 'string') : []),
-  ];
-  const required = ids(requires?.modules);
-  const optional = ids(requires?.optionalModules).filter((id) => !required.includes(id));
+  // Either format: a list of ids (1) or a map keyed by id (2). See `requiresShape.ts`.
+  const { modules, optionalModules } = normalizeRequires(schema);
+  const required = [...modules.keys()];
+  const optional = [...optionalModules.keys()].filter((id) => !required.includes(id));
   return { required, optional };
 }

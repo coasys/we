@@ -88,8 +88,8 @@ A schema is a tree of nodes. Each node can have:
 
 The ROOT node carries two more, and both are required:
 
-- schemaVersion: 1 — the template format it is written in. A host refuses a format newer than it
-  reads, before anything else, rather than rendering part of it. Write 1.
+- schemaVersion: 2 — the template format it is written in. A host refuses a format newer than it
+  reads, before anything else, rather than rendering part of it. Write 2.
 
 - meta: { name, description, icon } — what the template is called and how it is listed. Optional
   keys: role: 'view' for a view rather than a space template (absent means a space template; 'page' is an app's own
@@ -97,8 +97,12 @@ The ROOT node carries two more, and both are required:
   template was designed with, panels for the surfaces the interface has (see Panels), and
   chromeReserve for a band the space template pins over the content. A root node without meta is refused.
 
-- meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules? } — what the template needs of
-  a host. Every module it names (modules.<id>.…, a module's $part, a panel placing one, a call of a
+- meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules?, parts?, optionalParts?,
+  catalogs?, models?, workflows?, operations? } — what the template needs of a host. Each of the first eight
+  is a map of id to the version range it works with: { "contracts": { "navigation": "^0.5" }, "modules":
+  { "call": "*" } }, "^0.5" meaning 0.5.x (a 0.x minor may break), "^1" any 1.x, "*" any. A host compares
+  each with what it provides before drawing and refuses the template, saying which, where one is missing
+  or outside its range. parts lists the host parts it places ({ "host.sidebar": "^1" }). Every module it names (modules.<id>.…, a module's $part, a panel placing one, a call of a
   function it lends, such as pollsTally(…)) goes in one of the two
   module lists; once requires is written, a module in neither is an error. modules is for what it
   cannot work without: installing it where one is absent is refused, and that module cannot be
@@ -117,7 +121,7 @@ The ROOT node carries two more, and both are required:
   shell, which only a host drawing app chrome provides, is the usual one. A contract's namespace read
   whole is true where the host provides it and no value where it does not, so gate those parts on it:
   { "type": "$if", "props": { "condition": { "$": "shell" }, "then": <the button opening shell.openSpaceSettings> } }.
-  contracts: [] is a template that needs only records, $query and ops. functions lists, by id, the
+  contracts: {} is a template that needs only records, $query and ops. functions lists, by id, the
   function catalogs it calls (calendar, reactions, …; see "Host functions" below); wherever contracts
   or functions is written, a catalog it calls and does not list is an error. Leave requires out for a
   template written for WE alone.

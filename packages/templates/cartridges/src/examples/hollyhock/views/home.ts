@@ -387,7 +387,7 @@ const thread: SchemaNode = col(
 );
 
 export const homeView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'hollyhock-home',
   meta: { name: 'Home', description: 'The feed', icon: 'house', role: 'view', segment: 'home' },
   type: 'Column',

@@ -330,12 +330,12 @@ const header: SchemaNode = {
 };
 
 export const scrapbookTemplate = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Scrapbook',
     description: 'The space as a spread somebody laid out by hand — placed, not arranged.',
     icon: 'scissors',
-    requires: { contracts: ['navigation', 'identity', 'space-settings'] },
+    requires: { contracts: { navigation: '^0.5', identity: '^0.4', 'space-settings': '^0.3' } },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%' },

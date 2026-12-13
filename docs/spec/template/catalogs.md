@@ -78,7 +78,15 @@ A template MAY declare in `meta.requires` what it needs of a host beyond the cor
 and operations:
 
 ```json
-"requires": { "contracts": ["navigation", "view-state"], "optionalContracts": ["shell"], "functions": ["calendar"], "modules": ["call"], "optionalModules": ["flux"], "models": { "Sighting": "https://birds.example/#Sighting" } }
+"requires": {
+  "contracts": { "navigation": "^0.5", "view-state": { "version": "^0.2", "depth": ["whole"] } },
+  "optionalContracts": { "shell": "^0.6" },
+  "functions": { "calendar": "^0.2" },
+  "modules": { "call": "*" },
+  "optionalModules": { "flux": "*" },
+  "parts": { "host.sidebar": "^1" },
+  "models": { "Sighting": "https://birds.example/#Sighting" }
+}
 ```
 
 | Key                 | Value                                                                                                                                                            |
@@ -88,12 +96,39 @@ and operations:
 | `functions`         | The [function catalogs](../host-functions/catalogs.md) whose functions it calls, by id (`calendar`, `reactions`). A catalog id is written here and nowhere else. |
 | `modules`           | The modules whose store (`modules.<id>.<member>`), parts (`$part`), panels (`meta.panels` naming `module`) or functions it names and cannot work without.        |
 | `optionalModules`   | The modules it names in the same ways and does without where they are absent: what reads them draws no value, and the rest of the template works.                |
+| `parts`             | The host parts (`$part` with a `host.*` id) an app template places and cannot work without.                                                                      |
+| `optionalParts`     | The host parts it places and does without where a host does not draw them.                                                                                       |
+| `catalogs`          | The component catalogs beyond the core that it draws from. Reserved: read and range-checked, matched once component catalogs carry versions.                     |
 | `models`            | The record types it names that the space or another bundle provides: the name the body uses, to the type's IRI ([Names by IRI](#names-by-iri)).                  |
 | `workflows`         | The workflows it names that something else provides: name to IRI.                                                                                                |
 | `operations`        | The declared operations it calls that something else provides: path (`<namespace>.<name>`) to IRI.                                                               |
 
-`requires` holds these eight keys only; any other is an error, since a host cannot tell an extension
+`requires` holds these eleven keys only; any other is an error, since a host cannot tell an extension
 it may skip from one the template cannot work without. A module in both lists is required.
+
+### Versions
+
+In format 2 each of `contracts`, `optionalContracts`, `functions`, `modules`, `optionalModules`,
+`parts`, `optionalParts` and `catalogs` maps an id to the version range the template was written
+against. `models`, `workflows` and `operations` map names to IRIs and carry no range: a type is
+versioned by adding to it ([Records](../records/record-types.md)).
+
+- A range is `*`, a version (`1.2.0`, meaning exactly that), or a version prefixed with `^` (the
+  same major, or for `0.x` the same minor: `^0.5` is `0.5.x`), `~` (the same minor) or `>=`. A
+  shortened version fills with zeros: `^1` is `^1.0.0`.
+- An entry is the range alone, or `{ "version": <range>, "depth": [...] }`. Only a contract takes
+  `depth`: the [depths](../host-contracts/README.md) the template needs it met at, from `whole`,
+  `steps` and `redraw`. Absent, `redraw` is assumed, the least a host can offer.
+- A validator MUST report a range it cannot read, a `depth` on anything but a contract, and a range
+  the deployment's own version of a contract, catalog or host part does not satisfy.
+- A host MUST refuse at install a template whose required entry it lacks, or has at a version
+  outside the range, or offers at none of the depths asked, and say which and why. An optional entry
+  it lacks is not a reason to refuse; one it has at a version outside the range is.
+- A key a host does not know refuses the install only because it sits under `requires`: a template
+  says there what it cannot work without.
+
+Format 1 wrote these keys as lists of ids. A reader of format 2 reads a format 1 template by
+converting each list to a map whose ranges are all `*`, so every format 1 template keeps its meaning.
 
 ### Names by IRI
 
@@ -126,14 +161,16 @@ own), may name whatever that host offers, and is checked as before.
   written `f(x)` or `x.f()`; a core function or a renderer's own names none;
 - when `contracts` is written, a contract whose namespace the template names that neither `contracts`
   nor `optionalContracts` lists, and an id in `contracts` that is not a contract;
-- wherever `optionalContracts` is written, an id in it that is not a contract.
+- wherever `optionalContracts` is written, an id in it that is not a contract;
+- a host part the template places that neither `parts` nor `optionalParts` lists, and an id in
+  either that is not a host part.
 
 **Writing `contracts` declares the template portable**: it runs on any host that provides those
 contracts and modules. A validator MUST report each [host-only](../host-contracts/README.md#we-host-only)
 member such a template uses as an error, since it would not run elsewhere; a deployment MAY hold its
 own templates to a recorded baseline while they convert, a count per member that a template may not
 rise above and is lowered as uses are converted away, and MAY require every space and view template it
-ships to write `contracts`. `contracts: []` is a template that
+ships to write `contracts`. `contracts: {}` is a template that
 needs no contract at all, only records and operations. `modules` written alone keeps the older
 meaning — a template for its own host saying which modules it leans on — and does not declare the
 template portable; nor does `functions` written alone.
@@ -167,13 +204,14 @@ that provides it reads `true` ([Reach](expressions.md#reach)), so a template dra
 > is drawn, instead of degrading part by part, and lets a validator hold a shared template to what it
 > claims.
 
-> **Planned.** Versions in `contracts` and `functions` (each at the version the template was written
-> against, once they leave draft), and `requires` for the other extension catalogs: engines and
-> foreign elements.
+> **Planned.** Matching `catalogs` once component catalogs carry versions, and `requires` for the
+> other extension catalogs: engines and foreign elements.
 
 ---
 
 Implemented by: [`types.ts`](../../../packages/schema-system/shared/src/types.ts) (`TemplateMeta.requires`),
+[`requiresShape.ts`](../../../packages/schema-system/shared/src/requiresShape.ts) (`normalizeRequires`,
+`satisfies`, `requiresProblems`), [`hostProvides.ts`](../../../packages/app-shell/src/shared/hostProvides.ts),
 [`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts) (`checkRequires`,
 required modules, `withHostOnlyBaseline`), [`requires.ts`](../../../packages/schema-system/shared/src/contracts/requires.ts)
 (`catalogsNamedBy`), [`catalogs/functions.ts`](../../../packages/schema-system/shared/src/catalogs/functions.ts)
@@ -184,6 +222,7 @@ and [`portability-baseline.json`](../../../packages/schema-system/shared/portabi
 (`isUndefinedWeElement`).
 Pinned by: validate vectors `validate.requires.*`, `validate.portable.*` and `validate.builtin.*`;
 [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts);
+[`requiresShape.test.ts`](../../../packages/schema-system/shared/src/requiresShape.test.ts);
 [`templateAcceptance.test.ts`](../../../packages/app-shell/tests/templateAcceptance.test.ts).
 
 ## Contracts

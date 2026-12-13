@@ -13,7 +13,7 @@
   "note": "An airy social space built from WE’s own kinds: posts, replies and reactions are CollectionBlocks and Signals, RSVPs are Involvements, a poll is the polls module’s, and only the garden’s own facts (a plot, the almanac, a notice) are shapes of its own. The look is three themes that pin every role the design names, so no component carries a colour: Garden (sage and leaf), Paper (cream and terracotta, serif headings) and Dusk (blue slate and mint). What makes it read as calm is restraint: one card style, pill controls, a single warm signal for what is new, and the media carrying the colour. GAPS.md lists what the design asks for that WE cannot yet say.",
   "parts": [
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "hollyhock-post-card",
       "meta": {
         "name": "Post card",
@@ -1339,7 +1339,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "hollyhock-poll",
       "meta": {
         "name": "Poll choices",
@@ -1366,7 +1366,7 @@
             { "id": "v2", "pollId": "sample-poll", "option": "Painted Lady", "author": "did:hollyhock:rosa" }
           ]
         },
-        "requires": { "modules": ["polls"] }
+        "requires": { "modules": { "polls": "*" } }
       },
       "type": "Column",
       "props": { "width": "100%", "gap": "400" },
@@ -1520,7 +1520,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "hollyhock-composer",
       "meta": {
         "name": "Composer",
@@ -1888,7 +1888,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "hollyhock-almanac",
       "meta": {
         "name": "Garden almanac",
@@ -2027,7 +2027,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "hollyhock-event-row",
       "meta": {
         "name": "Event row",
@@ -2414,7 +2414,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "hollyhock-message-group",
       "meta": {
         "name": "Message group",
@@ -3495,7 +3495,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "hollyhock-member-card",
       "meta": {
         "name": "Member card",
@@ -3720,7 +3720,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "hollyhock-notification-row",
       "meta": {
         "name": "Notification row",
@@ -3945,13 +3945,16 @@
     "author": { "name": "WE" },
     "templates": [
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "shell",
         "meta": {
           "name": "Hollyhock Commons",
           "description": "A community garden’s social space: a feed, chat, events and the people in it.",
           "icon": "flower",
-          "requires": { "contracts": ["navigation", "identity", "presence", "space-settings"], "modules": ["polls"] },
+          "requires": {
+            "contracts": { "navigation": "^0.5", "identity": "^0.4", "presence": "^0.1", "space-settings": "^0.3" },
+            "modules": { "polls": "*" }
+          },
           "themeId": "garden",
           "themeIds": ["garden", "paper", "dusk"]
         },
@@ -4761,7 +4764,7 @@
         }
       },
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "home",
         "meta": { "name": "Home", "description": "The feed", "icon": "house", "role": "view", "segment": "home" },
         "type": "Column",
@@ -10192,7 +10195,7 @@
         ]
       },
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "chat",
         "meta": {
           "name": "Chat",
@@ -17448,7 +17451,7 @@
         ]
       },
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "events",
         "meta": {
           "name": "Events",
@@ -19854,7 +19857,7 @@
         ]
       },
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "members",
         "meta": {
           "name": "Members",
@@ -20298,7 +20301,7 @@
         ]
       },
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "notifications",
         "meta": {
           "name": "Notifications",
@@ -20940,7 +20943,7 @@
         ]
       },
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "profile",
         "meta": { "name": "Profile", "description": "A member", "icon": "user", "role": "view", "segment": "profile" },
         "type": "Column",

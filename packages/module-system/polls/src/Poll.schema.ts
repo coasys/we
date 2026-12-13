@@ -187,7 +187,7 @@ export const pollComposer: SchemaNode = {
  * space.
  */
 export const pollsView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'polls',
   meta: {
     name: 'Polls',
@@ -195,7 +195,7 @@ export const pollsView: TemplateSchema = {
     icon: 'chart-bar',
     role: 'view',
     segment: 'polls',
-    requires: { contracts: [], modules: ['polls'] },
+    requires: { contracts: {}, modules: { polls: '*' } },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center' },

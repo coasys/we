@@ -4,7 +4,7 @@ import { channelList } from './ChannelList.ts';
 import { conversationList } from './ConversationList.ts';
 
 export const fluxView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Flux',
     description: "A Flux community's own channels and conversations, read natively",
@@ -16,7 +16,7 @@ export const fluxView: TemplateSchema = {
       module or store of WE's, so it runs on any host. Declaring it is what lets the validator hold
       it there — a contract or a WE-only member added later is reported.
     */
-    requires: { contracts: [] },
+    requires: { contracts: {} },
   },
   type: 'Column',
   props: { p: '600', gap: '600', bg: 'page' },

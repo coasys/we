@@ -17,7 +17,7 @@ const page = { width: '100%', maxWidth: 'var(--we-layout-lg)', px: '600', py: '5
 const filteredSpecies = "local.species.filter(s, local.group == '' || s.group == local.group)";
 
 export const speciesView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'field-guide-species',
   meta: {
     name: 'Species',
@@ -25,7 +25,7 @@ export const speciesView: TemplateSchema & { id: string } = {
     icon: 'leaf',
     role: 'view',
     segment: 'species',
-    requires: { contracts: ['entities'] },
+    requires: { contracts: { entities: '^0.4' } },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center' },
@@ -169,7 +169,7 @@ export const speciesView: TemplateSchema & { id: string } = {
 };
 
 export const sightingsView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'field-guide-sightings',
   meta: {
     name: 'Sightings',
@@ -177,7 +177,7 @@ export const sightingsView: TemplateSchema & { id: string } = {
     icon: 'binoculars',
     role: 'view',
     segment: 'sightings',
-    requires: { contracts: ['entities'] },
+    requires: { contracts: { entities: '^0.4' } },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center' },
@@ -290,7 +290,7 @@ export const sightingsView: TemplateSchema & { id: string } = {
 };
 
 export const mapView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'field-guide-map',
   meta: {
     name: 'Map',
@@ -298,7 +298,7 @@ export const mapView: TemplateSchema & { id: string } = {
     icon: 'map-trifold',
     role: 'view',
     segment: 'map',
-    requires: { contracts: ['entities'] },
+    requires: { contracts: { entities: '^0.4' } },
     keepAlive: true,
   },
   type: 'Column',

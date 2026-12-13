@@ -250,7 +250,7 @@ const results: SchemaNode = {
 };
 
 export const archiveView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'field-notes-archive',
   meta: {
     name: 'Archives',
@@ -258,7 +258,7 @@ export const archiveView: TemplateSchema & { id: string } = {
     icon: 'archive',
     role: 'view',
     segment: 'archive',
-    requires: { contracts: ['navigation', 'view-state'] },
+    requires: { contracts: { navigation: '^0.5', 'view-state': '^0.2' } },
   },
   type: 'Column',
   props: { width: '100%' },

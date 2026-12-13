@@ -7,13 +7,13 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { VIEWS_MARKER } from '@we/schema-shared';
 
 export const toolLibrarySpace: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'tool-library',
   meta: {
     name: 'Tool Library',
     description: 'A neighbourhood lending library',
     icon: 'wrench',
-    requires: { contracts: ['navigation', 'space-settings'] },
+    requires: { contracts: { navigation: '^0.5', 'space-settings': '^0.3' } },
   },
   type: 'Column',
   props: { bg: 'page', minHeight: '100%' },
