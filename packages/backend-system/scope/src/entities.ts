@@ -31,7 +31,7 @@ import {
 import { checkEntityWrite, getFileStore } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { LivePage as Page, LiveQuery } from '@we/query';
-import { compileQuery, createLiveQuery, executeQueryIR, type InMemoryDataset, type Row } from '@we/query';
+import { compileQuery, createLiveQuery, executeQueryIR, type InMemoryDataset } from '@we/query';
 
 import {
   type AnyRow,
@@ -736,7 +736,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           );
         }
         const data: InMemoryDataset = {
-          tables: (await tablesNow(dataset, registry)) as Record<string, Row[]>,
+          tables: await tablesNow(dataset, registry),
           relations: relationsFor(),
         };
         return executeQueryIR(ir, data);
@@ -1175,6 +1175,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
       if (relation.reverseOf) {
         // A read view offers `get` only — `partOf`, `respondsTo`, `inThread`, `extractedFrom` are
         // populated by hydration from the forward side, so writes to them refuse.
+
         proto[`get${suffix}`] = async function (this: AnyRow): Promise<unknown> {
           const dataset = homes.get(this);
           if (!dataset || !relation.target) return null;
@@ -1183,9 +1184,11 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           return row ? target.hydrate(dataset, row) : null;
         };
         for (const verb of ['add', 'remove', 'set']) {
-          proto[`${verb}${suffix}`] = async (): Promise<never> => {
-            throw new Error(
-              `${name}.${relation.name} reads ${relation.reverseOf} backwards and is never written — write ${relation.reverseOf} instead`,
+          proto[`${verb}${suffix}`] = (): Promise<never> => {
+            return Promise.reject(
+              new Error(
+                `${name}.${relation.name} reads ${relation.reverseOf} backwards and is never written — write ${relation.reverseOf} instead`,
+              ),
             );
           };
         }
@@ -1208,7 +1211,6 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
         });
       };
 
-      // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so a failure hydrating a related row reaches the caller as a rejection, as the ORM's would.
       proto[`get${suffix}`] = async function (this: AnyRow): Promise<unknown> {
         const dataset = homes.get(this);
         if (!dataset || !relation.target) return relation.cardinality === 'one' ? null : [];

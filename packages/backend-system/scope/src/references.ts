@@ -7,7 +7,7 @@
  */
 import type { DatasetHandle, EntityManifest, ReferencePort, Referrer } from '@we/backend-shared';
 
-import { resolvedEntity, tablesNow, type ScopeDataset, type SpecRegistry } from './scopeData';
+import { resolvedEntity, type ScopeDataset, type SpecRegistry, tablesNow } from './scopeData';
 
 type Row = Record<string, unknown>;
 

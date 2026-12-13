@@ -2,70 +2,29 @@
  * Ephemeral delivery between two agents: what `ephemeral.no-echo` in the conformance suite cannot
  * show (it passes when nothing is sent at all — which is what an `EMIT(SIGNAL …)` did).
  *
- * Two agents share one neighbourhood: alice creates it with `CREATE(SCOPE)`, bob `JOIN`s it. Each
+ * Two agents share one neighbourhood: alice creates a local scope and `PUBLISH`es it, bob `JOIN`s it. Each
  * runs its own `createScopeBackendPorts`. Run on both scope implementations: `memory-scope`
  * (shared registry) and `adapter-ad4m` over its fake (one shared signal bus).
  */
-import { createAd4mHome, createAd4mScope } from '@ad4m-spec/adapter-ad4m';
-import { createFakeHome, createSharedFake, FakePerspective } from '@ad4m-spec/adapter-ad4m/test-utils';
-import type { Scope, Tree } from '@ad4m-spec/core';
-import { createMemoryHome, createNeighbourhoodRegistry } from '@ad4m-spec/memory-scope';
+import { createSharedFake } from '@ad4m-spec/adapter-ad4m/test-utils';
+import type { Tree } from '@ad4m-spec/core';
+import { createNeighbourhoodRegistry } from '@ad4m-spec/memory-scope';
 import type { DatasetHandle, PublishResult } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
-import { createScopeBackendPorts } from '../src/index';
+import { adapterPorts, memoryPorts, type Ports } from './lanes';
 
 const ALICE = 'did:test:alice';
 const BOB = 'did:test:bob';
 
-type Ports = ReturnType<typeof createScopeBackendPorts>;
-
-/** Records every signal tree a scope is sent — the port call log. */
-function logged(scope: Scope, log: Tree[]): Scope {
-  return {
-    send: (signal) => {
-      log.push(signal);
-      return scope.send(signal);
-    },
-    on: (handle, l) => scope.on(handle, l),
-    as: (agent) => logged(scope.as(agent), log),
-  };
-}
-
 function memoryPair(log: Tree[]): { alice: Ports; bob: Ports } {
   const registry = createNeighbourhoodRegistry();
-  const make = (agent: string) => {
-    const home = createMemoryHome({ agent, neighbourhoods: registry });
-    return createScopeBackendPorts(
-      { selfId: () => agent },
-      {
-        home: home.scope,
-        scopeFor: (address) => {
-          const s = home.neighbourhood(address);
-          return s && logged(s, log);
-        },
-      },
-    );
-  };
-  return { alice: make(ALICE), bob: make(BOB) };
+  return { alice: memoryPorts(ALICE, registry, { log }), bob: memoryPorts(BOB, registry, { log }) };
 }
 
 function adapterPair(log: Tree[]): { alice: Ports; bob: Ports } {
   const shared = createSharedFake();
-  const make = (agent: string) => {
-    const home = createAd4mHome(createFakeHome(agent, shared));
-    return createScopeBackendPorts(
-      { selfId: () => agent },
-      {
-        home,
-        scopeFor: (address) => {
-          const fake = new FakePerspective({ agent, shared });
-          return logged(createAd4mScope({ perspective: fake, agent, neighbourhood: fake, address }), log);
-        },
-      },
-    );
-  };
-  return { alice: make(ALICE), bob: make(BOB) };
+  return { alice: adapterPorts(ALICE, shared, { log }), bob: adapterPorts(BOB, shared, { log }) };
 }
 
 const settle = () => new Promise((r) => setTimeout(r, 20));
@@ -78,8 +37,10 @@ for (const [lane, pair] of [
     async function joined() {
       const log: Tree[] = [];
       const { alice, bob } = pair(log);
-      const a = await alice.lifecycle.create('room');
-      const b = await bob.lifecycle.join(a.sharedUri!);
+      const local = await alice.lifecycle.create('room');
+      const { uri } = await alice.lifecycle.publish!(local.id);
+      const a = (await alice.lifecycle.get(local.id))!;
+      const b = await bob.lifecycle.join!(uri);
       const ea = alice.ephemeral(a.handle as DatasetHandle)!;
       const eb = bob.ephemeral(b.handle as DatasetHandle)!;
       return { log, ea, eb };

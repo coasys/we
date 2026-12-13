@@ -39,7 +39,7 @@ export const scopeEphemeralCapabilities: EphemeralCapabilities = {
 const encodePayload = (payload: unknown) => t('JSON', JSON.stringify(payload ?? null));
 const decodePayload = (tree: { value?: unknown }): unknown => {
   try {
-    return JSON.parse(String(tree.value ?? 'null'));
+    return JSON.parse(typeof tree.value === 'string' ? tree.value : 'null');
   } catch {
     return undefined;
   }

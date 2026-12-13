@@ -22,12 +22,9 @@
  * prefixed `json:` — recorded in MAPPING.md.
  */
 import {
-  type Scope,
-  type Tree,
   child,
   emit as emitSignal,
   emitBatch,
-  get,
   handleOf,
   isRefusal,
   matchAddress,
@@ -36,10 +33,13 @@ import {
   refusalKind,
   refusalMessage,
   refusalWhat,
+  type Scope,
   symbolName,
   t,
+  type Tree,
 } from '@ad4m-spec/core';
 import type { EntityManifest, EntitySchema, ScalarType } from '@we/backend-shared';
+import { getFileStore } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { InMemoryDataset, InMemoryRelation, Row } from '@we/query';
 
@@ -66,6 +66,8 @@ export interface PropSpec {
   name: string;
   sym: string;
   type: ScalarType;
+  /** `format: 'file'`: the field holds a file address the file store resolves on read. */
+  file?: boolean;
 }
 
 export interface RelSpec {
@@ -125,6 +127,7 @@ export function registerSpecs(manifest: EntityManifest, registry: SpecRegistry):
         name: propName,
         sym: symbolName(propName),
         type: p.type,
+        ...(p.format === 'file' ? { file: true } : {}),
       })),
       relations: Object.entries(entity.relations).map(([relName, r]) => ({
         name: relName,
@@ -194,9 +197,7 @@ export function decodeField(type: ScalarType, value: unknown): unknown {
  * hydrate a whole table (several `*<cap>` stars would starve each other).
  */
 export function patternFor(spec: EntitySpec): string {
-  const captures = spec.relations
-    .filter((r) => !r.reverseOf)
-    .map((r) => `<${r.name}:${r.sym}>`);
+  const captures = spec.relations.filter((r) => !r.reverseOf).map((r) => `<${r.name}:${r.sym}>`);
   captures.unshift(...spec.props.map((p) => `<${p.name}:${p.sym}>`));
   if (!captures.length) return `/${spec.sym}`;
   return `/${spec.sym}(${[...captures, '.'].join('|')})*`;
@@ -250,9 +251,7 @@ export function decodeMatch(spec: EntitySpec, match: Tree): AnyRow | undefined {
         }
       }
     } else if (field.many) {
-      const ids = statements
-        .map((s) => s.value)
-        .filter((v): v is string => typeof v === 'string' && v.length > 0);
+      const ids = statements.map((s) => s.value).filter((v): v is string => typeof v === 'string' && v.length > 0);
       row[field.name] = ids;
     } else {
       const latest = statements.reduce<Tree | undefined>(
@@ -318,6 +317,26 @@ export async function hydrateTables(dataset: ScopeDataset, registry: SpecRegistr
       .filter((r): r is AnyRow => r !== undefined);
   });
 
+  // File fields hold an address (`RESOLVE PUT`'s receipt); a read hands back the content as a data
+  // URI, as the AD4M backend's file properties read. Inline data URIs are already content.
+  const files = getFileStore();
+  if (files) {
+    await Promise.all(
+      specs.flatMap((spec) =>
+        spec.props
+          .filter((p) => p.file)
+          .flatMap((p) =>
+            (tables[spec.name] ?? []).map(async (row) => {
+              const v = row[p.name];
+              if (typeof v !== 'string' || !v || v.startsWith('data:')) return;
+              const file = await files.fetch(dataset, v).catch(() => null);
+              if (file) row[p.name] = `data:${file.file_type};base64,${file.data_base64}`;
+            }),
+          ),
+      ),
+    );
+  }
+
   // A to-many statement's member carries the holder under the relation's foreign key — the second
   // half of the membership the engine reads — and each declared reverse view (`partOf`, `respondsTo`,
   // `inThread`, `extractedFrom`) is projected from the forward relation it names, whichever table
@@ -338,8 +357,8 @@ export async function hydrateTables(dataset: ScopeDataset, registry: SpecRegistr
       for (const rows of Object.values(tables)) {
         for (const row of rows) {
           const forward = row[rel.reverseOf];
-          const ids = Array.isArray(forward)
-            ? forward
+          const ids: string[] = Array.isArray(forward)
+            ? (forward as string[])
             : typeof forward === 'string' && forward
               ? [forward]
               : [];
@@ -370,7 +389,7 @@ export function copyTables(tables: Tables): Tables {
     copy[entity] = rows.map(
       (row) =>
         Object.fromEntries(
-          Object.entries(row).map(([key, value]) => [key, Array.isArray(value) ? [...value] : value]),
+          Object.entries(row).map(([key, value]) => [key, Array.isArray(value) ? [...(value as unknown[])] : value]),
         ) as AnyRow,
     );
   }
@@ -401,10 +420,7 @@ export function createOp(shapeName_: string, id: string, statements: Tree[]): Tr
  * `REMOVE(REL)` clearing the emitter's statements followed by the new members' `ADD`s — emitted in
  * the other order the REMOVE would take back out what the ADD just wrote.
  */
-export function updateOp(
-  id: string,
-  clauses: { set?: Tree[]; add?: Tree[]; remove?: Tree[] },
-): Tree {
+export function updateOp(id: string, clauses: { set?: Tree[]; add?: Tree[]; remove?: Tree[] }): Tree {
   const kids: Tree[] = [t('INSTANCE', id)];
   if (clauses.set?.length) kids.push(t('SET', undefined, ...clauses.set));
   if (clauses.remove?.length) kids.push(t('REMOVE', undefined, ...clauses.remove));
@@ -448,11 +464,7 @@ export async function watchDataset(
 ): Promise<() => void> {
   const specs = [...registry.values()].filter((s) => !s.abstract);
   const answers = await Promise.all(
-    specs.map((spec) =>
-      dataset.scope.send(
-        t('ASK', undefined, t('PATTERN', patternFor(spec)), t('LIVE')),
-      ),
-    ),
+    specs.map((spec) => dataset.scope.send(t('ASK', undefined, t('PATTERN', patternFor(spec)), t('LIVE')))),
   );
   const unsubs: (() => void)[] = [];
   const handles: string[] = [];
@@ -547,7 +559,7 @@ export function commit(staged: StagedWrite[]): Promise<void> {
  * This backend's transaction runner, registered by its ports — the same contract the in-memory
  * runner keeps: staged writes commit together or not at all; reads inside see committed state only.
  */
-export function makeScopeTransactionRunner(registry: SpecRegistry) {
+export function makeScopeTransactionRunner(_registry: SpecRegistry) {
   return async function runScopeTransaction<R>(
     _dataset: unknown,
     run: (tx: { batchId?: string }) => Promise<R>,

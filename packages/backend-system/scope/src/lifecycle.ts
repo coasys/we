@@ -1,238 +1,266 @@
 /**
  * The lifecycle half of the backend over an ad4m-spec home scope — and the ports bundle.
  *
- * A dataset is a scope the agent holds. The home's vocabulary covers *shared* scopes only:
- * `ASK /SCOPE` lists joined neighbourhoods, `EMIT CREATE(SCOPE)` mints and joins one, `JOIN` /
- * `LEAVE` manage membership. A **local** dataset — the unshared one a personal space is — has no
- * signal: `CREATE(SCOPE)` always publishes, and `PUBLISH` on an existing scope is refused
- * not-supported by both implementations today. So `create` runs one of two honest paths:
+ * A dataset is a scope the agent holds. The home says everything the lifecycle needs:
  *
- * - `options.createLocal` — the host's own mechanism for a private scope (a `MemoryScope` on the
- *   memory lane; a perspective added without publish on the adapter lane). Not a workaround the
- *   backend hides: the port's options declare it, and MAPPING.md lists the `LOCAL` marker on
- *   `CREATE(SCOPE)` as the principled addition the spec needs.
- * - Otherwise `EMIT CREATE(SCOPE(NAME n))` — a dataset that is shared-addressable from its first
- *   moment, which is the *only* thing the home can be asked for.
+ * - `ASK /SCOPE` lists every scope as `SCOPE(ADDRESS, LOCAL, ?SHARED, ?NAME, ?STATE)`. A dataset's
+ *   id is its `LOCAL` address, which never changes — publishing does not rename a space.
+ * - `create` = `EMIT CREATE(SCOPE(NAME, LOCAL))` — a scope on this node only, as the AD4M backend's
+ *   `perspective.add`.
+ * - `publish` = `EMIT PUBLISH(ADDRESS, ?LANGUAGE)` → the shared address.
+ * - `join` = `EMIT JOIN(ADDRESS)`, `remove` = `EMIT LEAVE(ADDRESS)`.
+ * - `members` = the `MEMBER` children of the scope's `/SCOPE` instance.
+ * - `subscribe` = a `LIVE` ask on `/SCOPE`, its answers diffed.
  *
- * `publish(id)` answers the URI a shared entry already carries, and refuses for a local one: the
- * signals have nothing that shares an existing scope. `members` answers `[]` — membership is not a
- * signal-visible fact today (a `/SCOPE` instance carries ADDRESS and NAME only).
+ * Nothing is kept here but the handles (each dataset's scope + read cache) — the list is the home's.
  */
+import { handleOf, isRefusal, matchList, receiptIds, type Scope, t, type Tree } from '@ad4m-spec/core';
+import { createInMemoryWorkflowPort } from '@we/backend-inmemory';
 import type {
-  AgentProfileSummary,
   BackendPorts,
   BackendPortsContext,
   DataBindingDeps,
   DatasetChangeHandlers,
   DatasetLifecyclePort,
   DatasetRef,
-  EphemeralPort,
   EntityManifest,
+  EphemeralPort,
   RendererDataBindings,
 } from '@we/backend-shared';
 import { createLivePool, frozenInDev, type LiveSource } from '@we/backend-shared';
-import {
-  createInMemoryAgentSession,
-  createInMemoryProfileDirectory,
-  createInMemoryWorkflowPort,
-} from '@we/backend-inmemory';
 import { getEntity, getEntityForDataset, registerFileStore, registerTransactionRunner } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { type QueryOptions } from '@we/query';
-import { get, handleOf, isRefusal, matchList, receiptIds, t, type Scope, type Tree } from '@ad4m-spec/core';
 
 import { type EntityRuntime } from './entities';
 import { createScopeEphemeralPort } from './ephemeral';
+import { createScopeAgentSession, createScopeProfileDirectory, fetchFile, storeFile } from './home';
 import { scopeQueryAdapter } from './queryAdapter';
 import { createScopeReferencePort } from './references';
 import { createScopeSchemaPort } from './schemaPort';
 import { makeScopeTransactionRunner, type ScopeDataset, type SpecRegistry } from './scopeData';
 
 export interface ScopeBackendOptions {
-  /** The agent's home scope — the shared-scope directory. */
+  /** The agent's home scope: /ME, /SCOPE, /PROFILE, CREATE(SCOPE), PUBLISH, JOIN, LEAVE, RESOLVE. */
   home: Scope;
-  /** Resolve a joined shared scope's address to its view (`home.neighbourhood`, or an adapter-side perspective lookup). */
+  /** The dataset scope behind a home address (a `LOCAL` or a shared `ADDRESS`). */
   scopeFor: (address: string) => Scope | undefined | Promise<Scope | undefined>;
-  /**
-   * Mint a fresh *local* dataset scope — the home's vocabulary has none (see the file note).
-   * Absent, `create` emits `CREATE(SCOPE)` and the dataset is a shared one.
-   */
-  createLocal?: (name: string) => Scope | Promise<Scope>;
-  /** Refuse the local-vs-shared question differently: report a dataset's `sharedUri` only for
-   *  scopes minted through `CREATE(SCOPE)`/`JOIN`. Default true — honesty over cosmetics. */
-  agent?: Parameters<typeof createInMemoryAgentSession>[0];
-  profiles?: readonly AgentProfileSummary[];
+  /** The language files are stored in (`RESOLVE PUT` KIND). Default `mem`. */
+  fileLanguage?: string;
   /** Extra entities to declare beside the core manifest at connect. */
   entities?: EntityManifest | null;
 }
 
-interface LocalEntry {
-  id: string;
-  name: string;
-  scope: Scope;
-  sharedUri?: string;
-  /** `sharedUri` the create minted — for `publish` to hand back rather than mint twice. */
-  minted?: boolean;
+/** One `/SCOPE` instance, read. */
+interface HomeScopeEntry {
+  local: string;
+  address: string;
+  shared: boolean;
+  name?: string;
+  state?: string;
+  members: string[];
 }
 
-let datasetCounter = 0;
+const SCOPE_PATTERN = '/SCOPE(<a:ADDRESS>|<l:LOCAL>|<s:SHARED>|<n:NAME>|<st:STATE>|.)*';
+
+function readScopeMatch(match: Tree): HomeScopeEntry | undefined {
+  const caps = new Map<string, Tree[]>();
+  for (const c of match.children ?? []) caps.set(c.symbol, [...(caps.get(c.symbol) ?? []), ...(c.children ?? [])]);
+  const first = (cap: string) => caps.get(cap)?.[0];
+  const local = first('l')?.value;
+  const address = first('a')?.value;
+  if (typeof local !== 'string' || typeof address !== 'string') return undefined;
+  const name = first('n')?.value;
+  const state = first('st')?.value;
+  const members = (caps.get('m') ?? []).map((m) => m.value).filter((v): v is string => typeof v === 'string');
+  return {
+    local,
+    address,
+    shared: caps.has('s') && (caps.get('s')?.length ?? 0) > 0,
+    ...(typeof name === 'string' ? { name } : {}),
+    ...(typeof state === 'string' ? { state } : {}),
+    members,
+  };
+}
+
+/** AD4M sync states as the shell's — the same table as the AD4M backend's `syncStateOf`. */
+function syncStateOf(state: string | undefined, shared: boolean): DatasetRef['syncState'] | undefined {
+  switch (state) {
+    case 'Private':
+      return 'local';
+    case 'Synced':
+      return 'synced';
+    case 'NeighbourhoodCreationInitiated':
+    case 'NeighbourhoodJoinInitiated':
+    case 'LinkLanguageInstalledButNotSynced':
+    case 'LinkLanguageFailedToInstall':
+      return 'syncing';
+    default:
+      return state === undefined ? (shared ? 'synced' : 'local') : undefined;
+  }
+}
 
 /**
- * Datasets: locally-minted entries, plus whatever `ASK /SCOPE` answers for the shared side.
- * Every dataset's handle is a {@link ScopeDataset}: the scope is the store, and the hydration
- * cache + listener set ride on it.
+ * The executor's own bookkeeping perspectives ("Agent perspective …") are not user datasets — the
+ * AD4M backend hides them by the same rule.
  */
+const isBookkeeping = (name: string | undefined) => !!name?.toLowerCase().startsWith('agent perspective');
+
+const refusalText = (answer: Tree) => JSON.stringify(answer.children);
+
+/** Datasets as the home lists them; each handle a {@link ScopeDataset} keyed by its LOCAL address. */
 export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecyclePort {
-  const locals = new Map<string, LocalEntry>();
   const handles = new Map<string, ScopeDataset>();
-  const subscribers = new Set<DatasetChangeHandlers>();
+  const { home } = opts;
 
-  const handleFor = (id: string, name: string | undefined, scope: Scope, sharedUri?: string): ScopeDataset => {
-    const existing = handles.get(id);
-    if (existing) return existing;
-    const handle: ScopeDataset = {
-      id,
-      uuid: id,
-      ...(name !== undefined ? { name } : {}),
-      ...(sharedUri !== undefined ? { sharedUri } : {}),
-      scope,
-      cache: { epoch: 0 },
-      listeners: new Set(),
-    };
-    handles.set(id, handle);
-    return handle;
+  const askScopes = async (pattern = SCOPE_PATTERN): Promise<HomeScopeEntry[]> => {
+    const answer = await home.send(t('ASK', undefined, t('PATTERN', pattern)));
+    if (isRefusal(answer)) throw new Error(`/SCOPE: ${refusalText(answer)}`);
+    return matchList(answer)
+      .map(readScopeMatch)
+      .filter((e): e is HomeScopeEntry => e !== undefined && !isBookkeeping(e.name));
   };
 
-  const emit = (fn: (h: DatasetChangeHandlers) => void) => subscribers.forEach(fn);
-
-  /** `ASK /SCOPE` → the shared entries, each resolved through `scopeFor`. */
-  const sharedRefs = async (): Promise<{ address: string; name?: string; scope?: Scope }[]> => {
-    const answer = await opts.home.send(t('ASK', undefined, t('PATTERN', '/SCOPE')));
-    if (isRefusal(answer)) return [];
-    const out: { address: string; name?: string; scope?: Scope }[] = [];
-    for (const match of matchList(answer)) {
-      const inst = match.children?.find((c) => c.symbol === 'INSTANCE');
-      const scopeNode = inst ?? match;
-      const address = get(scopeNode, 'ADDRESS') as string | undefined;
-      if (!address) continue;
-      const name = get(scopeNode, 'NAME') as string | undefined;
-      out.push({ address, ...(name !== undefined ? { name } : {}), scope: await opts.scopeFor(address) });
+  const toRef = async (entry: HomeScopeEntry): Promise<DatasetRef | undefined> => {
+    let handle = handles.get(entry.local);
+    if (!handle) {
+      const scope = await opts.scopeFor(entry.local);
+      if (!scope) return undefined;
+      handle = { id: entry.local, uuid: entry.local, scope, cache: { epoch: 0 }, listeners: new Set() };
+      handles.set(entry.local, handle);
     }
-    return out;
-  };
-
-  const toRef = (entry: { id: string; name?: string; sharedUri?: string }, scope: Scope): DatasetRef => {
-    const handle = handleFor(entry.id, entry.name, scope, entry.sharedUri);
+    // The handle is the dataset's identity for the entity layer; its name and shared address follow the home.
+    if (entry.name !== undefined) handle.name = entry.name;
+    if (entry.shared) handle.sharedUri = entry.address;
+    const syncState = syncStateOf(entry.state, entry.shared);
     return {
-      id: entry.id,
-      name: entry.name ?? entry.id,
-      ...(entry.sharedUri !== undefined
-        ? { sharedUri: entry.sharedUri, sharedId: entry.sharedUri.replace(/^[a-z]+:\/\//, '') }
-        : {}),
+      id: entry.local,
+      name: entry.name ?? entry.local,
+      ...(entry.shared ? { sharedUri: entry.address, sharedId: entry.address.replace(/^[a-z0-9+.-]+:\/\//, '') } : {}),
+      ...(syncState ? { syncState } : {}),
       handle,
     };
   };
 
+  const refsOf = async (entries: HomeScopeEntry[]) =>
+    (await Promise.all(entries.map(toRef))).filter((r): r is DatasetRef => r !== undefined);
+
+  const byAddress = async (address: string) =>
+    (await askScopes()).find((e) => e.local === address || e.address === address);
+
   return {
-    sharedIdOf: (uri) => uri.replace(/^[a-z]+:\/\//, ''),
+    sharedIdOf: (uri) => uri.replace(/^[a-z0-9+.-]+:\/\//, ''),
 
     async list() {
-      const refs: DatasetRef[] = [];
-      for (const entry of locals.values()) refs.push(toRef(entry, entry.scope));
-      for (const { address, name, scope } of await sharedRefs()) {
-        if (scope === undefined || locals.has(address)) continue;
-        refs.push(toRef({ id: address, ...(name !== undefined ? { name } : {}), sharedUri: address }, scope));
-      }
-      return refs;
+      return refsOf(await askScopes());
     },
 
     async get(id) {
-      const entry = locals.get(id);
-      if (entry) return toRef(entry, entry.scope);
-      for (const { address, name, scope } of await sharedRefs()) {
-        if (address !== id || scope === undefined) continue;
-        return toRef({ id: address, ...(name !== undefined ? { name } : {}), sharedUri: address }, scope);
-      }
-      return null;
+      const entry = await byAddress(id);
+      return entry ? ((await toRef(entry)) ?? null) : null;
     },
 
     async create(name) {
-      if (opts.createLocal) {
-        const scope = await opts.createLocal(name);
-        const entry: LocalEntry = { id: `ds-${++datasetCounter}`, name, scope };
-        locals.set(entry.id, entry);
-        const ref = toRef(entry, scope);
-        emit((h) => h.onAdded?.(ref));
-        return ref;
-      }
-      // Only shared scopes exist in the vocabulary — CREATE(SCOPE) mints and joins one.
-      const answer = await opts.home.send(
-        t('EMIT', undefined, t('CREATE', undefined, t('SCOPE', undefined, t('NAME', name)))),
+      const answer = await home.send(
+        t('EMIT', undefined, t('CREATE', undefined, t('SCOPE', undefined, t('NAME', name), t('LOCAL')))),
       );
-      if (isRefusal(answer)) throw new Error(`create: the home refused — ${JSON.stringify(answer.children)}`);
-      const address = receiptIds(answer)[0];
-      const scope = await opts.scopeFor(address);
-      if (!scope) throw new Error(`create: minted ${address} but scopeFor cannot reach it`);
-      const entry: LocalEntry = { id: address, name, scope, sharedUri: address, minted: true };
-      locals.set(address, entry);
-      const ref = toRef(entry, scope);
-      emit((h) => h.onAdded?.(ref));
+      if (isRefusal(answer)) throw new Error(`create: the home refused — ${refusalText(answer)}`);
+      const local = receiptIds(answer)[0];
+      const entry = (await byAddress(local)) ?? { local, address: local, shared: false, name, members: [] };
+      const ref = await toRef(entry);
+      if (!ref) throw new Error(`create: made ${local} but scopeFor cannot reach it`);
       return ref;
     },
 
     async remove(id) {
-      const entry = locals.get(id);
-      if (entry) {
-        if (!entry.minted) {
-          locals.delete(id);
-          emit((h) => h.onRemoved?.(id));
-          return;
-        }
-        // A minted scope is a joined neighbourhood — leaving it is the remove.
-        const answer = await opts.home.send(t('EMIT', undefined, t('LEAVE', undefined, t('ADDRESS', id))));
-        if (isRefusal(answer)) throw new Error(`remove: the home refused — ${JSON.stringify(answer.children)}`);
-        locals.delete(id);
-        emit((h) => h.onRemoved?.(id));
-        return;
-      }
-      const answer = await opts.home.send(t('EMIT', undefined, t('LEAVE', undefined, t('ADDRESS', id))));
-      if (isRefusal(answer)) throw new Error(`remove: the home refused — ${JSON.stringify(answer.children)}`);
-      emit((h) => h.onRemoved?.(id));
+      const answer = await home.send(t('EMIT', undefined, t('LEAVE', undefined, t('ADDRESS', id))));
+      if (isRefusal(answer)) throw new Error(`remove: the home refused — ${refusalText(answer)}`);
+      handles.delete(id);
     },
 
-    /**
-     * Nothing in the signal vocabulary shares an existing scope — the home's CREATE already
-     * publishes, and `PUBLISH` is refused not-supported on both implementations. A minted or
-     * joined entry answers its own URI; a local one is honestly refused rather than minting an
-     * empty neighbourhood and calling it this dataset (the data would not be in it).
-     */
-    async publish(id) {
-      const entry = locals.get(id);
-      if (entry?.sharedUri) return { uri: entry.sharedUri, sharedId: entry.sharedUri.replace(/^[a-z]+:\/\//, '') };
-      throw new Error(
-        `publish: cannot say "share ${id}" in the signals today — a scope is shared at creation or not at all`,
+    /** `sharing` is a link-language template (`LANGUAGE`); without it the home picks one. */
+    async publish(id: string, publishOptions?: { sharing?: string; server?: string }) {
+      const answer = await home.send(
+        t(
+          'EMIT',
+          undefined,
+          t(
+            'PUBLISH',
+            undefined,
+            t('ADDRESS', id),
+            ...(publishOptions?.sharing ? [t('LANGUAGE', publishOptions.sharing)] : []),
+          ),
+        ),
       );
+      if (isRefusal(answer)) throw new Error(`publish: the home refused — ${refusalText(answer)}`);
+      const uri = receiptIds(answer)[0];
+      const handle = handles.get(id);
+      if (handle) handle.sharedUri = uri;
+      return { uri, sharedId: uri.replace(/^[a-z0-9+.-]+:\/\//, '') };
     },
 
     async join(idOrUri) {
-      const uri = idOrUri.includes('://') ? idOrUri : `nh://${idOrUri}`;
-      const answer = await opts.home.send(t('EMIT', undefined, t('JOIN', undefined, t('ADDRESS', uri))));
-      if (isRefusal(answer)) throw new Error(`join: the home refused — ${JSON.stringify(answer.children)}`);
-      const scope = await opts.scopeFor(uri);
-      if (!scope) throw new Error(`join: joined ${uri} but scopeFor cannot reach it`);
-      const ref = toRef({ id: uri, sharedUri: uri }, scope);
-      emit((h) => h.onAdded?.(ref));
+      const uri = idOrUri.includes('://') ? idOrUri : `neighbourhood://${idOrUri}`;
+      const answer = await home.send(t('EMIT', undefined, t('JOIN', undefined, t('ADDRESS', uri))));
+      if (isRefusal(answer)) throw new Error(`join: the home refused — ${refusalText(answer)}`);
+      const entry = await byAddress(uri);
+      const ref = entry && (await toRef(entry));
+      if (!ref) throw new Error(`join: joined ${uri} but the home does not list it`);
       return ref;
     },
 
-    // Membership is not a signal-visible fact: a /SCOPE instance carries ADDRESS and NAME only.
-    members() {
-      return Promise.resolve([]);
+    async members(id) {
+      // A pattern's children are a sequence, so the scope is picked by its LOCAL after the match.
+      const answer = await home.send(t('ASK', undefined, t('PATTERN', '/SCOPE(<a:ADDRESS>|<l:LOCAL>|<m:MEMBER>|.)*')));
+      if (isRefusal(answer)) throw new Error(`members: ${refusalText(answer)}`);
+      return matchList(answer)
+        .map(readScopeMatch)
+        .filter((e) => e?.local === id || e?.address === id)
+        .flatMap((e) => e?.members ?? []);
     },
 
-    subscribe(handlers) {
-      subscribers.add(handlers);
-      return () => subscribers.delete(handlers);
+    subscribe(handlers: DatasetChangeHandlers) {
+      let previous: Map<string, DatasetRef> | undefined;
+      let released = false;
+      let unsub: (() => void) | undefined;
+      let handle: string | undefined;
+      const compare = async (entries: HomeScopeEntry[]) => {
+        const now = new Map((await refsOf(entries)).map((r) => [r.id, r]));
+        const before = previous;
+        previous = now;
+        if (!before || released) return;
+        for (const id of before.keys()) if (!now.has(id)) handlers.onRemoved?.(id);
+        for (const [id, ref] of now) {
+          const was = before.get(id);
+          if (!was) handlers.onAdded?.(ref);
+          else if (was.name !== ref.name || was.sharedUri !== ref.sharedUri || was.syncState !== ref.syncState) {
+            handlers.onUpdated?.(ref);
+          }
+        }
+      };
+      void (async () => {
+        const answer = await home.send(t('ASK', undefined, t('PATTERN', SCOPE_PATTERN), t('LIVE')));
+        if (isRefusal(answer) || released) return;
+        handle = handleOf(answer);
+        await compare(
+          matchList(answer)
+            .map(readScopeMatch)
+            .filter((e): e is HomeScopeEntry => !!e && !isBookkeeping(e.name)),
+        );
+        if (handle === undefined) return;
+        unsub = home.on(handle, (pushed) => {
+          void compare(
+            matchList(pushed)
+              .map(readScopeMatch)
+              .filter((e): e is HomeScopeEntry => !!e && !isBookkeeping(e.name)),
+          );
+        });
+      })();
+      return () => {
+        released = true;
+        unsub?.();
+        if (handle !== undefined) void home.send(t('CANCEL', undefined, t('HANDLE', handle)));
+      };
     },
   };
 }
@@ -241,10 +269,8 @@ export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecycl
  * The complete scope backend — the ports bundle a host (or the conformance harness) is handed.
  *
  * `dataBindings`, `livePool`, and the renderer-facing entity surface mirror the in-memory bundle;
- * `schemas`, `ephemeral`, `references` are this backend's own; `agentSession`, `profiles` and
- * `workflows` reuse the in-memory stand-ins — the agent session and profile directory are not
- * signal-sayable today, and the workflow port is a client-side state machine over the entities
- * (the PROPOSE/ACCEPT/RUN flow vocabulary is the signal-native path, listed in MAPPING.md).
+ * `schemas`, `ephemeral`, `references`, `agentSession` (home `/ME`) and `profiles` (home
+ * `/PROFILE`, `RESOLVE`) are this backend's own.
  */
 export function createScopeBackendPorts(
   ctx: BackendPortsContext,
@@ -272,14 +298,12 @@ export function createScopeBackendPorts(
 
   registerTransactionRunner(makeScopeTransactionRunner(registry));
 
-  // File-format fields keep their content inline, as the in-memory backend's do — the signals
-  // have no file language (RESOLVE languages are scope-local, and `mem:` is a hash store).
+  // Files go where the AD4M backend puts them: an expression in the file language, through the
+  // home's RESOLVE (`PUT` to store, `GET` to read back).
+  const fileLanguage = opts.fileLanguage ?? 'mem';
   registerFileStore({
-    store: (_dataset, file) => Promise.resolve(`data:${file.file_type};base64,${file.data_base64}`),
-    fetch: (_dataset, address) => {
-      const match = /^data:([^;]+);base64,(.*)$/.exec(address);
-      return Promise.resolve(match ? { file_type: match[1], data_base64: match[2] } : null);
-    },
+    store: (_dataset, file) => storeFile(opts.home, fileLanguage, file),
+    fetch: (_dataset, address) => fetchFile(opts.home, address),
   });
 
   const ephemeral: EphemeralPort = createScopeEphemeralPort();
@@ -306,22 +330,22 @@ export function createScopeBackendPorts(
     if (heldFor) return heldFor as C;
     const query = (dataset: unknown, options: QueryOptions) =>
       frozenInDev(livePool.query(cls as unknown as LiveSource<unknown>, [name], dataset, options));
-    const handle = new Proxy(cls as object, {
+    const handle = new Proxy(cls, {
       get: (target, property, receiver) =>
         property === 'query' ? query : (Reflect.get(target, property, receiver) as unknown),
     });
-    rendererEntities.set(cls as object, handle);
-    return handle as unknown as C;
+    rendererEntities.set(cls, handle);
+    return handle;
   };
 
   return {
     livePool,
     holdReads,
     registry,
-    agentSession: createInMemoryAgentSession(opts.agent),
+    agentSession: createScopeAgentSession(opts.home),
     lifecycle,
     schemas,
-    profiles: createInMemoryProfileDirectory(ctx, opts.profiles),
+    profiles: createScopeProfileDirectory(opts.home, { fileLanguage }),
     workflows: createInMemoryWorkflowPort(ctx.selfId),
     references: createScopeReferencePort(CORE_MANIFEST, registry),
     ephemeral,
@@ -363,4 +387,3 @@ export function createScopeBackendPorts(
     }),
   };
 }
-
