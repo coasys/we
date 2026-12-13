@@ -134,6 +134,12 @@ describe('keyHostConnection', () => {
   it('keeps the whole address as the name when it is not a URL', () => {
     expect(hostEntry('not a url').name).toBe('not a url');
   });
+
+  it('names two hosts behind one server apart, by their paths', () => {
+    expect(hostEntry('https://host.example/team-a').name).toBe('host.example/team-a');
+    expect(hostEntry('https://host.example/team-b').name).toBe('host.example/team-b');
+    expect(hostEntry('https://host.example').name).toBe('host.example');
+  });
 });
 
 describe('the hosts a phone keeps', () => {

@@ -76,11 +76,15 @@ export function phoneIdentitySource(
   };
 }
 
-/** What the list calls a host: its host, which is what a person typed. */
+/**
+ * What the list calls a host: its host and path, which is what a person typed. The path stays: two
+ * hosts behind one server (`host.example/team-a`, `host.example/team-b`) must read apart.
+ */
 export function hostEntry(address: string): BaseHostEntry {
   let name = address;
   try {
-    name = new URL(address).host;
+    const url = new URL(address);
+    name = url.host + url.pathname.replace(/\/+$/, '');
   } catch {
     // Only http(s) URLs are listed; the whole of one is still a fair name.
   }
