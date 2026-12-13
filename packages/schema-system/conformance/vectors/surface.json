@@ -2953,6 +2953,39 @@
       "group": "session",
       "kind": "state"
     },
+    "baseStore.canAddHosts": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hosts": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hostAddress": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hostError": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hostBusy": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.setHostAddress": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.addHost": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.removeHost": {
+      "group": "session",
+      "kind": "action"
+    },
     "baseStore.busy": {
       "group": "session",
       "kind": "state"
