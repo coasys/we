@@ -108,11 +108,13 @@ export async function administration(ports, perspective, did) {
       .findAll(perspective, where ? { where } : undefined)
       .catch((e) => `unreadable: ${e.message}`);
   const grants = await read('RoleGrant', { role: 'admin' });
+  const revocations = await read('RoleRevocation');
+  const revoked = new Set(Array.isArray(revocations) ? revocations.map((r) => r.grant) : []);
   const spaces = await read('Space');
   return {
     me: did,
     mePerson: (await ports.persons?.personOf(did).catch(() => null)) ?? null,
-    adminHolders: Array.isArray(grants) ? grants.filter((g) => !g.revokedAt).map((g) => g.agent) : grants,
+    adminHolders: Array.isArray(grants) ? grants.filter((g) => !revoked.has(g.id)).map((g) => g.agent) : grants,
     perspective: { uuid: perspective.uuid, sharedUrl: perspective.sharedUrl },
     spaces: Array.isArray(spaces) ? spaces.map((s) => ({ uuid: s.uuid, url: s.url, author: s.author })) : spaces,
   };

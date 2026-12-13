@@ -38,6 +38,7 @@ import { Relationship } from './Relationship';
 import { RelationshipType } from './RelationshipType';
 import { Role } from './Role';
 import { RoleGrant } from './RoleGrant';
+import { RoleRevocation } from './RoleRevocation';
 import { Shape } from './Shape';
 import { WE_NODE_ENTITY, WE_NODE_RELATIONS } from './shared';
 import { Signal } from './Signal';
@@ -82,6 +83,7 @@ export const CORE_DEFS: Record<string, CoreEntityDef> = {
   RelationshipType,
   Role,
   RoleGrant,
+  RoleRevocation,
   Policy,
   Shape,
   Signal,

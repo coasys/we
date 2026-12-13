@@ -3685,8 +3685,9 @@ const spacePeople = (): Scenario => ({
     RoleGrant: [
       { id: 'g1', role: 'admin', agent: 'did:test:ann' },
       { id: 'g2', role: 'moderator', agent: 'did:test:ann' },
-      { id: 'g3', role: 'moderator', agent: 'did:test:ben', revokedAt: '2026-11-01T00:00:00.000Z' },
+      { id: 'g3', role: 'moderator', agent: 'did:test:ben' },
     ],
+    RoleRevocation: [{ id: 'v1', grant: 'g3' }],
   },
   stores: {
     datasetStore: { currentDataset: { id: 'space-1' } },

@@ -22,8 +22,8 @@
  *
  * ## The policy governs itself
  *
- * Changing the policy is the action `Policy.edit`, and handing out roles is `RoleGrant.create`:
- * ordinary permissions, with nothing special about how a policy is amended. They are the
+ * Changing the policy is the action `Policy.edit`, handing out roles is `RoleGrant.create` and taking
+ * one back is `RoleRevocation.create`: ordinary permissions, with nothing special about how a policy is amended. They are the
  * **governance actions**, and no wildcard ever matches them — a line opening "everything" to
  * members must not quietly hand members the rules. A policy that names nobody who may edit it is
  * refused ({@link validatePolicy}) unless it says it is `frozen`.
@@ -78,7 +78,7 @@ export interface Policy {
 
 /** The governance actions — the ones no wildcard reaches. */
 export const POLICY_EDIT = 'Policy.edit';
-const GOVERNANCE_ENTITIES = new Set(['Policy', 'Role', 'RoleGrant']);
+const GOVERNANCE_ENTITIES = new Set(['Policy', 'Role', 'RoleGrant', 'RoleRevocation']);
 
 /** What kind of write an action is. */
 export type WriteKind = 'create' | 'edit' | 'delete' | 'add' | 'remove';

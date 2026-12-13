@@ -73,8 +73,8 @@ permission still only allows.
 
 ### Governance actions
 
-The governance record types are `Policy`, `Role` and `RoleGrant`. **No wildcard reaches an action on
-them**: who may change the policy, define roles or grant them is said only by permissions naming those
+The governance record types are `Policy`, `Role`, `RoleGrant` and `RoleRevocation`. **No wildcard reaches an action on
+them**: who may change the policy, define roles, or grant or revoke them is said only by permissions naming those
 actions exactly, so a rule opening everything to members cannot hand them the rules as well.
 
 A policy with `"frozen": true` refuses `Policy.edit` to everybody: it can never be changed again. A

@@ -64,7 +64,7 @@ fixes it: a write is allowed exactly when [the judgement](judgement.md) says so.
 - **Scope** is the profile's own rule: a permission whose target names a type governs that type's
   action alone, and permissions with no type (the wildcards) govern only actions no permission names
   ([Wildcards](format.md#wildcards)). ODRL has no counterpart.
-- **Governance actions** (`Policy`, `Role`, `RoleGrant`) are never in a wildcard's scope.
+- **Governance actions** (`Policy`, `Role`, `RoleGrant`, `RoleRevocation`) are never in a wildcard's scope.
 
 ---
 

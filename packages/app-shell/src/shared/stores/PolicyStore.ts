@@ -50,7 +50,7 @@ export interface PolicyStore {
   may: (datasetId: string, action: string, record?: Record<string, unknown> | null) => Promise<boolean>;
   /**
    * The host's own view, behind `myRoles`, the policy and who administers the space. A template
-   * queries the `Role` and `RoleGrant` records.
+   * queries the `Role`, `RoleGrant` and `RoleRevocation` records.
    */
   roles: Accessor<RoleView[]>;
   /** The slugs of the roles the viewer holds here. */

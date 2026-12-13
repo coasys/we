@@ -98,10 +98,10 @@ given to it.
 
 ## Pending renames
 
-| Key today                     | Means                       | Proposed                      |
-| ----------------------------- | --------------------------- | ----------------------------- |
-| `Entity` in an action         | the record type's name      | kept: the action names a type |
-| `RoleGrant`, `Policy`, `Role` | the governance record types | kept                          |
+| Key today                                       | Means                       | Proposed                      |
+| ----------------------------------------------- | --------------------------- | ----------------------------- |
+| `Entity` in an action                           | the record type's name      | kept: the action names a type |
+| `RoleGrant`, `RoleRevocation`, `Policy`, `Role` | the governance record types | kept                          |
 
 ---
 

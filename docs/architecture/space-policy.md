@@ -57,8 +57,11 @@ version. The one in force is worked out by `policyInForce`:
   author `Policy.edit`. A version is never judged by itself, so none can approve itself.
 - Each is judged by **the roles held when it was written**. A version an admin wrote stays in force
   after they step down, and granting somebody a role does not bring back a version they wrote before
-  they held it. That is why revoking a role marks the grant (`RoleGrant.revokedAt`) rather than
-  deleting it: the history is what the judgement reads.
+  they held it. That is why a role is taken back by a `RoleRevocation` naming the grant, never by
+  changing or deleting the grant: the history is what the judgement reads. Grants and revocations
+  are append-only (`EntitySchema.appendOnly`): every write passes `checkEntityWrite`, which refuses
+  an edit, a delete or a relation change on either under every preset, with the reason
+  `append-only`. A grant was held from when it was made until the earliest revocation naming it.
 - A version that does not parse is skipped. Within one, a permission that does not parse is dropped,
   which can only ever allow less.
 
@@ -163,7 +166,7 @@ out from what it writes, is for.
   `Refusal` itself as `refusal`, and none of the operation's writes land, the ones before the refused
   write included. Rules that cannot be read refuse an operation's writes as they refuse any other
   (`unreadable`).
-- **Operations may not write `Policy`, `Role` or `RoleGrant`.** Refused when the manifest is validated
+- **Operations may not write `Policy`, `Role`, `RoleGrant` or `RoleRevocation`.** Refused when the manifest is validated
   (`validateOperations`) and again when the operation runs, whatever the policy says. Changing the rules
   or handing out roles stays an act somebody makes on its own, where it can be seen for what it is,
   and never a step inside something else. Reading them is allowed, so a `check` may ask what the
@@ -226,13 +229,16 @@ closed names its actions.
 ## What it does not do yet
 
 - **Reads are not governed.** Everything in a space is visible to everybody in it.
-- **A grant or revoke can be erased.** A revoke is the grant's `revokedAt`, and on AD4M two writes
-  can remove it. `RoleGrant.revokedAt` is a plain property, and its setter removes every
-  existing `we://revoked_at` link before it adds the new one, so another member's write erases an
-  admin's revoke, and the grant counts as held again. The executor also applies a peer's removal of a
-  shared link without an authority check, so a raw `removeLinks` can erase a revoke or the grant
-  itself. Append-only governance records are the fix
-  ([coasys/we#691](https://github.com/coasys/we/issues/691)).
+- **Append-only is held by the writer's own app.** Grants and revocations are never edited or
+  deleted through WE, on any backend. A raw removal that skips WE is not refused by WE: on AD4M the
+  executor applies a peer's removal of a shared link without an authority check, so a raw
+  `removeLinks` can still erase a revocation or a grant there. The executor marking these predicates
+  as links only their author's tombstone ends (`monotonic`, coasys/ad4m#1183) closes that.
+- **Readers trust what was written.** A grant or a revocation counts whoever wrote it. The write
+  check refuses one the writer was not allowed to make, but a reader does not yet ignore one written
+  past it (by software other than WE): that is the executor checking writes
+  ([ad4m#2163](https://github.com/coasys/ad4m/issues/2163)), or each reader judging every grant and
+  revocation by the policy in force when it was written.
 - **Approvals and evidence** belong to workflows (see [workflows.md](./workflows.md)), not to
   permissions. A permission that needs several people to agree, or a record to exist first, is later.
   So is a workflow transition as an action the policy names. In a workflow, the backend does not count

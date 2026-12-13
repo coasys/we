@@ -731,17 +731,25 @@
           "required": true,
           "default": ""
         },
-        "revokedAt": {
-          "type": "string",
-          "default": ""
-        },
         "role": {
           "type": "string",
           "required": true,
           "default": ""
         }
       },
-      "relations": {}
+      "relations": {},
+      "appendOnly": true
+    },
+    "RoleRevocation": {
+      "properties": {
+        "grant": {
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      },
+      "relations": {},
+      "appendOnly": true
     },
     "Signal": {
       "properties": {
@@ -1447,7 +1455,7 @@
       "abstract": true
     }
   },
-  "protectedEntities": ["Policy", "Role", "RoleGrant"],
+  "protectedEntities": ["Policy", "Role", "RoleGrant", "RoleRevocation"],
   "policy": {
     "rules": {
       "format": 1,
@@ -7407,6 +7415,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -7417,7 +7434,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -7619,6 +7636,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -7629,7 +7655,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -7714,8 +7740,14 @@
           "id": "urn:example:grant",
           "fields": {
             "role": "admin",
-            "agent": "did:example:invoker",
-            "revokedAt": "2026-01-01T00:00:00.000Z"
+            "agent": "did:example:invoker"
+          }
+        },
+        {
+          "entity": "RoleRevocation",
+          "id": "urn:example:revocation",
+          "fields": {
+            "grant": "urn:example:grant"
           }
         }
       ],
@@ -7831,6 +7863,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -7841,7 +7882,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -8034,6 +8075,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -8044,7 +8094,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -8217,6 +8267,12 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 }
@@ -8224,7 +8280,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 }
@@ -11321,6 +11377,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "autoInterpret == true || autoInterpret == false"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -11331,7 +11396,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -11492,6 +11557,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "autoInterpret == true || autoInterpret == false"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -11502,7 +11576,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -11675,6 +11749,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -11685,7 +11768,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -12008,6 +12091,12 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 }
@@ -12015,7 +12104,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 }
@@ -13450,6 +13539,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -13460,7 +13558,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -13660,6 +13758,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -13670,7 +13777,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -13873,6 +13980,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -13883,7 +13999,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -14086,6 +14202,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "(approvals ?? approverKind ?? evidence ?? null) != null"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -14096,7 +14221,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -14692,6 +14817,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "autoInterpret == true || autoInterpret == false"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -14702,7 +14836,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -14859,6 +14993,15 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                },
+                "when": {
+                  "$": "owners.exists(o, o.root == collection)"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 },
@@ -14869,7 +15012,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 },
@@ -14999,6 +15142,12 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 }
@@ -15006,7 +15155,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 }
@@ -15112,6 +15261,12 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 }
@@ -15119,7 +15274,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 }
@@ -15222,6 +15377,12 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 }
@@ -15229,7 +15390,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 }
@@ -15333,6 +15494,12 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 }
@@ -15340,7 +15507,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 }
@@ -15453,6 +15620,12 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 }
@@ -15460,7 +15633,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 }
@@ -15504,8 +15677,14 @@
           "id": "urn:example:revoked",
           "fields": {
             "role": "admin",
-            "agent": "did:example:invoker",
-            "revokedAt": "2026-01-01T00:00:00.000Z"
+            "agent": "did:example:invoker"
+          }
+        },
+        {
+          "entity": "RoleRevocation",
+          "id": "urn:example:revocation",
+          "fields": {
+            "grant": "urn:example:revoked"
           }
         },
         {
@@ -15582,6 +15761,12 @@
               },
               {
                 "find": {
+                  "as": "revocations",
+                  "entity": "RoleRevocation"
+                }
+              },
+              {
+                "find": {
                   "as": "administered",
                   "entity": "Space"
                 }
@@ -15589,7 +15774,7 @@
               {
                 "check": {
                   "condition": {
-                    "$": "adminGrants.exists(g, !g.revokedAt && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !g.revokedAt) && count(administered) > 0 && first(administered).author in invokerDids)"
+                    "$": "adminGrants.exists(g, !revocations.exists(r, r.grant == g.id) && g.agent == last(invokerDids)) || (!adminGrants.exists(g, !revocations.exists(r, r.grant == g.id)) && count(administered) > 0 && first(administered).author in invokerDids)"
                   },
                   "error": "notAdmin"
                 }
@@ -15633,8 +15818,14 @@
           "id": "urn:example:revoked",
           "fields": {
             "role": "admin",
-            "agent": "did:example:ana",
-            "revokedAt": "2026-01-01T00:00:00.000Z"
+            "agent": "did:example:ana"
+          }
+        },
+        {
+          "entity": "RoleRevocation",
+          "id": "urn:example:revocation",
+          "fields": {
+            "grant": "urn:example:revoked"
           }
         }
       ],

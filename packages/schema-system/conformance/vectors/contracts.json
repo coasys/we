@@ -4817,8 +4817,14 @@
               "id": "urn:example:grant-mine",
               "fields": {
                 "role": "admin",
-                "agent": "did:example:me",
-                "revokedAt": "2026-01-01T00:00:00.000Z"
+                "agent": "did:example:me"
+              }
+            },
+            {
+              "entity": "RoleRevocation",
+              "id": "urn:example:revocation-mine",
+              "fields": {
+                "grant": "urn:example:grant-mine"
               }
             },
             {
@@ -5367,6 +5373,30 @@
                           "role": "admin"
                         }
                       ]
+                    },
+                    {
+                      "action": "RoleRevocation.create",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.edit",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.delete",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
                     }
                   ]
                 }
@@ -5673,6 +5703,30 @@
                     },
                     {
                       "action": "RoleGrant.delete",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.create",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.edit",
+                      "by": [
+                        {
+                          "role": "admin"
+                        }
+                      ]
+                    },
+                    {
+                      "action": "RoleRevocation.delete",
                       "by": [
                         {
                           "role": "admin"
@@ -6755,11 +6809,15 @@
           "type": "string",
           "default": ""
         },
-        "revokedAt": {
+        "role": {
           "type": "string",
           "default": ""
-        },
-        "role": {
+        }
+      }
+    },
+    "RoleRevocation": {
+      "properties": {
+        "grant": {
           "type": "string",
           "default": ""
         }
@@ -13834,6 +13892,11 @@
             "source": "core"
           },
           {
+            "name": "RoleRevocation",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
             "name": "Shape",
             "plumbing": true,
             "source": "core"
@@ -14310,6 +14373,11 @@
           },
           {
             "name": "RoleGrant",
+            "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "RoleRevocation",
             "plumbing": true,
             "source": "core"
           },
@@ -18617,6 +18685,30 @@
             },
             {
               "action": "RoleGrant.delete",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "RoleRevocation.create",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "RoleRevocation.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "RoleRevocation.delete",
               "by": [
                 {
                   "role": "admin"

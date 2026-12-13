@@ -80,17 +80,25 @@
           "required": true,
           "default": ""
         },
-        "revokedAt": {
-          "type": "string",
-          "default": ""
-        },
         "role": {
           "type": "string",
           "required": true,
           "default": ""
         }
       },
-      "relations": {}
+      "relations": {},
+      "appendOnly": true
+    },
+    "RoleRevocation": {
+      "properties": {
+        "grant": {
+          "type": "string",
+          "required": true,
+          "default": ""
+        }
+      },
+      "relations": {},
+      "appendOnly": true
     },
     "Status": {
       "properties": {
@@ -105,7 +113,7 @@
       "relations": {}
     }
   },
-  "protectedEntities": ["Policy", "Role", "RoleGrant"],
+  "protectedEntities": ["Policy", "Role", "RoleGrant", "RoleRevocation"],
   "policy": {
     "rules": {
       "format": 1,

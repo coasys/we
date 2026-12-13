@@ -117,10 +117,15 @@ export const FORMAT_ENTITIES: Record<string, VectorEntity> = {
   RoleGrant: {
     properties: {
       agent: { type: 'string', required: true, default: '' },
-      revokedAt: { type: 'string', default: '' },
       role: { type: 'string', required: true, default: '' },
     },
     relations: {},
+    appendOnly: true,
+  },
+  RoleRevocation: {
+    properties: { grant: { type: 'string', required: true, default: '' } },
+    relations: {},
+    appendOnly: true,
   },
   Status: { properties: { name: { type: 'string', required: true }, slug: { type: 'string' } }, relations: {} },
 };
@@ -213,6 +218,7 @@ export interface VectorEntity {
   relations: Record<string, VectorRelation>;
   abstract?: boolean;
   blockable?: boolean;
+  appendOnly?: boolean;
 }
 
 /**
@@ -2683,11 +2689,8 @@ const CORE_CASES: OperationCase[] = [
     operations: CORE_OPERATIONS,
     dataset: [
       { entity: 'TaskState', id: 'urn:example:review', fields: { name: 'Review', slug: 'review', semantic: 'active' } },
-      {
-        entity: 'RoleGrant',
-        id: 'urn:example:grant',
-        fields: { role: 'admin', agent: VECTOR_INVOKER, revokedAt: '2026-01-01T00:00:00.000Z' },
-      },
+      { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: VECTOR_INVOKER } },
+      { entity: 'RoleRevocation', id: 'urn:example:revocation', fields: { grant: 'urn:example:grant' } },
     ],
     operation: 'updateTaskState',
     args: { slug: 'review', approverKind: '' },
@@ -3542,11 +3545,8 @@ const CORE_CASES: OperationCase[] = [
     operations: CORE_OPERATIONS,
     dataset: [
       SPACE({}),
-      {
-        entity: 'RoleGrant',
-        id: 'urn:example:revoked',
-        fields: { role: 'admin', agent: VECTOR_INVOKER, revokedAt: '2026-01-01T00:00:00.000Z' },
-      },
+      { entity: 'RoleGrant', id: 'urn:example:revoked', fields: { role: 'admin', agent: VECTOR_INVOKER } },
+      { entity: 'RoleRevocation', id: 'urn:example:revocation', fields: { grant: 'urn:example:revoked' } },
       { entity: 'RoleGrant', id: 'urn:example:grant', fields: { role: 'admin', agent: 'did:example:ana' } },
     ],
     operation: 'setTaskWorkflowRule',
@@ -3561,11 +3561,8 @@ const CORE_CASES: OperationCase[] = [
     operations: CORE_OPERATIONS,
     dataset: [
       SPACE({}),
-      {
-        entity: 'RoleGrant',
-        id: 'urn:example:revoked',
-        fields: { role: 'admin', agent: 'did:example:ana', revokedAt: '2026-01-01T00:00:00.000Z' },
-      },
+      { entity: 'RoleGrant', id: 'urn:example:revoked', fields: { role: 'admin', agent: 'did:example:ana' } },
+      { entity: 'RoleRevocation', id: 'urn:example:revocation', fields: { grant: 'urn:example:revoked' } },
     ],
     operation: 'setTaskWorkflowRule',
     args: { space: 'urn:example:space', rule: 'next' },
@@ -3799,6 +3796,7 @@ function neutralEntity(schema: EntitySchema): VectorEntity {
     relations: sortedKeys(relations),
     ...(schema.abstract ? { abstract: true } : {}),
     ...(schema.blockable ? { blockable: true } : {}),
+    ...(schema.appendOnly ? { appendOnly: true } : {}),
   };
 }
 

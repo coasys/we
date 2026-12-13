@@ -63,15 +63,17 @@ A refusal is data. A reader writes its own words for it; it carries no sentence.
 ## Roles
 
 _Level: roles._ A **role** is a `Role` record in the dataset, named by its `slug`. A person **holds**
-a role from the moment a `RoleGrant` record granting it to them is written, until the grant is
-revoked. A grant is revoked by writing its `revokedAt`, never by deleting it: who held what, and when,
-is what the judgement of earlier policy versions reads.
+a role from the moment a `RoleGrant` record granting it to them is written, until the earliest
+`RoleRevocation` record naming that grant (its `grant`) is written. Both record types are
+[append-only](../records/record-types.md#append-only-types): a grant is never edited or deleted, and
+neither is a revocation, because who held what, and when, is what the judgement of earlier policy
+versions reads, and a write that could erase a revocation would give the role back.
 
 The person who created the dataset holds the `admin` role while nobody else does, so a new dataset
 always has someone who can change its rules.
 
-Writing a `Role` or a `RoleGrant` is an action like any other (`RoleGrant.create`), and, as a
-governance action, is reached by no wildcard.
+Writing a `Role`, a `RoleGrant` or a `RoleRevocation` is an action like any other
+(`RoleGrant.create`, `RoleRevocation.create`), and, as a governance action, is reached by no wildcard.
 
 > **Open for the shared version.** The last holder of `admin` cannot have it revoked, in WE's
 > implementation, so a dataset is never left with nobody to change its rules. Whether that is part of

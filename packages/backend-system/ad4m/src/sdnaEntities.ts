@@ -30,6 +30,7 @@ import {
   RelationshipType,
   Role,
   RoleGrant,
+  RoleRevocation,
   Shape,
   Signal,
   SignalType,
@@ -296,6 +297,7 @@ export const SPACE_MODELS = [
   */
   Role,
   RoleGrant,
+  RoleRevocation,
   /*
     The space's rules, a version per record. Shared, for the same reason: rules one member kept to
     themselves would govern nobody.

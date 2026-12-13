@@ -31,7 +31,7 @@ export function stepParts(step: OperationStep): { verb: OperationVerb; body: Rec
 }
 
 /** The protected entities: what decides who may write is never written by an operation. */
-export const PROTECTED_ENTITIES: ReadonlySet<string> = new Set(['Policy', 'Role', 'RoleGrant']);
+export const PROTECTED_ENTITIES: ReadonlySet<string> = new Set(['Policy', 'Role', 'RoleGrant', 'RoleRevocation']);
 
 /** The names every operation reads besides its params and what its steps bound. */
 export const INVOCATION_NAMES: readonly string[] = ['invoker', 'invokerDids', 'invokedAt'];

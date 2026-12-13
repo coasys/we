@@ -360,7 +360,7 @@ invoker`: a post written on the person's other computer would be somebody else's
 - **Ids.** A created record's id is derived from the invocation and the step (`deriveRecordId`), a
   `forEach` contributing each item's key (the loop's `key` expression when it has one, else
   `item.id`, else `item.key`), never its position. Give every list item a stable key.
-- **What it may not do:** write `Policy`, `Role` or `RoleGrant`, call itself through any chain of
+- **What it may not do:** write `Policy`, `Role`, `RoleGrant` or `RoleRevocation`, call itself through any chain of
   calls, or reach a host function. What stays code is listed in the operations format: uploads,
   derived fields, diffs and merges, service calls, optimistic holds and undo.
 - **Checking.** `validateOperations(manifest, { namespace, external, operations })` is the static

@@ -906,7 +906,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     governance: WIRING,
     // Asked for a space by its id, which a template could aim anywhere; templates have `can()`.
     may: WIRING,
-    // The host's own view of the roles; a template queries the `Role` and `RoleGrant` records.
+    // The host's own view of the roles; a template queries the `Role`, `RoleGrant` and `RoleRevocation` records.
     roles: WIRING,
     myRoles: WIRING,
     rolesLoaded: WIRING,

@@ -23,10 +23,15 @@ import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
  *
  * ## Taking a role away
  *
- * Marking the grant revoked (`revokedAt`), not deleting it. The space's policy is judged by who held
+ * By a {@link RoleRevocation} naming the grant, never by changing or deleting the grant. Both are
+ * append-only: once written, neither is edited or removed. The space's policy is judged by who held
  * which role when each version of it was written — a version an admin wrote stays in force after
- * they step down — and that needs the grants a deletion would have taken with it. A grant with no
- * `revokedAt` is held; one deleted outright is read as never having been made.
+ * they step down — and that history is the grants and revocations as they were written. A grant was
+ * held from when it was made until the earliest revocation naming it.
+ *
+ * A field on the grant marking it revoked was what this replaced, and it could be erased: setting the
+ * field takes away the value it held, so a second write of it (anybody's) took the admin's revoke
+ * with it, and the grant counted as held again.
  *
  * ## Why the plain base rather than `WeNode`
  *
@@ -36,6 +41,9 @@ import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
  */
 @Model({ name: 'RoleGrant' })
 export class RoleGrant extends Ad4mModel {
+  /** Append-only: once written, a record of this type is never edited or deleted. */
+  static readonly appendOnly = true;
+
   @Flag({ through: 'we://flag', value: 'we://role_grant' })
   flag: string = '';
 
@@ -46,8 +54,4 @@ export class RoleGrant extends Ad4mModel {
   /** The person it is granted to, as their identifier. Profiles resolve separately, as every DID in WE does. */
   @Property({ through: 'we://granted_to', required: true })
   agent: string = '';
-
-  /** When it was taken back, as an ISO moment — empty while it is held. */
-  @Property({ through: 'we://revoked_at' })
-  revokedAt: string = '';
 }
