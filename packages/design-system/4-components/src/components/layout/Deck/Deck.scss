@@ -1,0 +1,46 @@
+// A deck: a spread lays items in a grid; a stack shows the one in view, centred.
+.we-deck {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.we-deck__views {
+  display: flex;
+  gap: var(--we-space-200, 0.5rem);
+}
+
+.we-deck__items {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, var(--we-deck-min-item)), 1fr));
+  min-width: 0;
+}
+
+.we-deck[data-view='stack'] .we-deck__items {
+  grid-template-columns: minmax(0, var(--we-deck-stack-width));
+  justify-content: center;
+  touch-action: pan-y;
+  outline: none;
+
+  &:focus-visible {
+    outline: 3px solid var(--we-role-focus, var(--we-role-accent));
+    outline-offset: 4px;
+  }
+}
+
+// Set aside rather than removed, so an item keeps its state (a half-played recording, a scroll) when it returns.
+.we-deck__items > [data-deck-away] {
+  display: none !important;
+}
+
+.we-deck__pager {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--we-space-300, 0.75rem);
+  font-variant-numeric: tabular-nums;
+}
+
+.we-deck[data-view='stack'] .we-deck__end {
+  text-align: center;
+}

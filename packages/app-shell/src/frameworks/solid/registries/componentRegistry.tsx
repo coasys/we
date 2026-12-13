@@ -32,6 +32,7 @@ import {
   Column,
   Combobox,
   CountMark,
+  Deck,
   DropdownMenu,
   EditableImage,
   FlipCard,
@@ -168,6 +169,11 @@ export const componentRegistry: ComponentRegistry = {
   CollapsedContent,
   Column,
   Combobox,
+  /*
+    A finite collection laid out to scan or stepped through one at a time — cards, photos, steps. It
+    owns which item is in view, the swipe and keys, and the end; the items are the template's nodes.
+  */
+  Deck,
   DropdownMenu,
   EditableImage,
   FlipCard,

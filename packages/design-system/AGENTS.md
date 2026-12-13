@@ -303,6 +303,35 @@ div — not focusable, so there is no way to resize a panel from the keyboard. P
 - we-select (DesignSystemElement) — Pick a single value from a list of options. Custom-rendered dropdown.
 Use for form fields, settings, filters. Set searchable=true for type-to-filter.
   Props: options: SelectOption[] = [], value: string = '', placeholder: string = '', disabled: boolean = false, searchable: boolean = false, fit: boolean = false, name: string = '', label: string = '', size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+- we-shape (DesignSystemElement) — A drawing made of paths, circles and rectangles: a mark, a wordmark, a badge, a divider's
+ornament — drawn rather than imported as a picture, so it takes the theme's colours and scales
+with its box.
+
+#### Coordinates
+
+`viewBox` sets the drawing's own coordinates (default `0 0 100 100`), and the drawing scales to
+whatever box the element is given — `width`, `height` or `aspectRatio` as on any element. `fit`
+says what happens when the box is a different shape: `contain` (default) keeps the drawing whole
+and centred, `cover` fills the box and crops, `stretch` distorts it to fit.
+
+#### Colour
+
+Each mark's `fill` and `stroke` take a role, a scale position or CSS. A mark with neither is
+filled with the element's `color` (default `text`), so `color` and `tone` recolour a one-colour
+mark the way they recolour text.
+
+#### Marks from data
+
+`marks` is a list a template may build with an expression — a seal chosen by a hash, a gauge's
+arc picked from a table — but nothing in it computes geometry: the paths are written out, and
+this draws them. A mark that is not a path, circle or rectangle is left out, and path data
+carrying anything but commands and numbers is refused.
+
+#### Meaning
+
+With a `label` the drawing is an image with that name; without one it is decoration and hidden
+from assistive technology.
+  Props: viewBox: string = '0 0 100 100', marks: ShapeMark[] = [], fit: 'contain' | 'cover' | 'stretch' = 'contain', label: string = ''
 - we-skeleton (DesignSystemElement)
   Props: width: string = '100%', height: string = '20px', animation: 'pulse' | 'wave' = 'pulse'
 - we-slider (DesignSystemElement)
@@ -504,6 +533,8 @@ The first phrase is drawn in full before anything types, so the line reads right
   Props: options: string[] | ComboboxOption[], value?: string, placeholder?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", onChange?: ((value: string) => void)
 - CountMark
   Props: icon: string, count?: number, mine?: boolean, size?: "xs" | "sm" | "md", countTone?: "text" | "glyph", countFirst?: boolean, emphasis?: "quiet" | "present", onPress?: (() => void), label?: string, disabled?: boolean, class?: string, styles?: Record<string, string | number>
+- Deck
+  Props: children?: JSX.Element, view?: DeckView, onViewChange?: ((view: DeckView) => void), showViewToggle?: boolean, spreadLabel?: string, stackLabel?: string, index?: number, onMove?: ((move: DeckMove) => void), onEnd?: ((move: DeckMove) => void), endText?: string, label?: string, minItemWidth?: string, stackWidth?: string, gap?: string, class?: string, styles?: Record<string, string | number>
 - DropdownMenu — Flexible dropdown menu for actions, toggles, and grouped items. Use for context menus, settings panels, layer controls, and command palettes.
   Props: styles?: Record<string, string | number>, class?: string, onSelect?: ((item: DropdownMenuAction | DropdownMenuToggle) => void), searchable?: boolean, searchPlaceholder?: string, placement?: Placement, triggerLabel?: string, triggerIcon?: string, triggerVariant?: "solid" | "soft" | "outline" | "ghost" | "bare", triggerTone?: ToneName, triggerTitle?: string, size?: "xs" | "sm" | "md" | "lg" | "xl", itemSize?: "xs" | "sm" | "md" | "lg" | "xl", items: SolidDropdownMenuEntry[], children?: JSX.Element
 - EditableImage (DesignSystemElement)
