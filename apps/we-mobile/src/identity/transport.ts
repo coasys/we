@@ -209,6 +209,17 @@ export interface PhoneTransport extends IdentityTransport {
   gone(): Promise<void>;
 }
 
+/**
+ * The store is not answering a claim: the phone could not reach it (`unreachable`), or it answered
+ * with a failure the claim goes on through (`http <status>`: a 5xx, or a non-2xx with no readable
+ * body). A store that answers normally (`open`, `claimed`) is not. `unreadable` (a 2xx the phone
+ * could not read) is left out: the store did answer, so "check your connection" would mislead.
+ */
+function storeNotAnswering(progress: { state: string; detail?: string }): boolean {
+  const { state, detail } = progress;
+  return state === 'waiting' && (detail === 'unreachable' || !!detail?.startsWith('http '));
+}
+
 export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): PhoneTransport {
   const { plugin } = deps;
   /** The holder link `scan-device` runs, while it runs. */
@@ -379,7 +390,7 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
       // The window waits again on the screen it is given. The plugin keeps asking while the store
       // answers, so a screen comes back when the notice has to appear or go.
       if (progress.state === 'waiting' && match) {
-        const unreachable = progress.detail === 'unreachable';
+        const unreachable = storeNotAnswering(progress);
         if (unreachable || match.unreachable) return matching(match.code, match.did, unreachable);
       }
       if (progress.state === 'joined') {
@@ -491,11 +502,7 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
       case 'offer': {
         try {
           const joined = await plugin.join({ link: input.link, ...(deps.hint ? { hint: deps.hint } : {}) });
-          return matching(
-            joined.matchCode,
-            joined.did,
-            joined.progress.state === 'waiting' && joined.progress.detail === 'unreachable',
-          );
+          return matching(joined.matchCode, joined.did, storeNotAnswering(joined.progress));
         } catch (error) {
           return offerScreen(reason(error), input.link);
         }

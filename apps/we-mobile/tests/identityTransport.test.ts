@@ -388,6 +388,38 @@ describe('joining an identity on the phone', () => {
     expect(await transport.step({ kind: 'wait-join' })).toEqual({ screen: 'failed', message: 'expired' });
   });
 
+  it('shows the notice when the store answers with a server error, and takes it back when it answers normally', async () => {
+    const transport = phoneTransport(
+      { kind: 'join' },
+      {
+        plugin: plugin({
+          status: { ...emptyStatus, keys: { sign: 'a', enc: 'b', didKey: 'c' } },
+          join: {
+            did: 'did:scid:coasys:1:abc',
+            matchCode: 'R7K Q2M',
+            progress: { state: 'waiting', detail: 'http 502' },
+          },
+          waitJoined: [
+            { progress: { state: 'waiting', detail: 'http 503' } },
+            { progress: { state: 'waiting', detail: 'claimed' } },
+            { progress: { state: 'ended', reason: 'expired' } },
+          ],
+        }),
+        leave: () => {},
+      },
+    );
+    await transport.start();
+    expect(await transport.step({ kind: 'offer', link: 'coasys:offer:1:x' })).toMatchObject({
+      screen: 'device-match',
+      notice: STORE_UNREACHABLE,
+    });
+    expect(await transport.step({ kind: 'wait-join' })).toMatchObject({ code: 'R7K Q2M', notice: STORE_UNREACHABLE });
+    const back = await transport.step({ kind: 'wait-join' });
+    expect(back).toMatchObject({ screen: 'device-match', code: 'R7K Q2M' });
+    expect(back).not.toHaveProperty('notice');
+    expect(await transport.step({ kind: 'wait-join' })).toEqual({ screen: 'failed', message: 'expired' });
+  });
+
   it('says why a claim ended, and leaves as cancelled on Not now', async () => {
     const { outcomes, leave } = left();
     const transport = phoneTransport(

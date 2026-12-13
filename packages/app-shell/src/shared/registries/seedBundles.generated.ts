@@ -44406,9 +44406,43 @@ export const seedBundles: Bundle[] = [
                       props: { gap: '200' },
                       children: [
                         {
-                          type: 'we-text',
-                          props: { variant: 'heading-xl', tag: 'h1' },
-                          children: ['Where to keep your spaces'],
+                          id: 'base__connect-title',
+                          type: '$if',
+                          props: {
+                            condition: { $: 'baseStore.canAddHosts' },
+                            then: {
+                              type: 'Column',
+                              props: { gap: '200' },
+                              children: [
+                                {
+                                  type: '$if',
+                                  props: {
+                                    condition: { $: 'baseStore.connections.length == 0' },
+                                    then: {
+                                      type: 'we-text',
+                                      props: { variant: 'heading-xl', tag: 'h1' },
+                                      children: ['Connect to a host'],
+                                    },
+                                    else: {
+                                      type: 'we-text',
+                                      props: { variant: 'heading-xl', tag: 'h1' },
+                                      children: ['Choose a host'],
+                                    },
+                                  },
+                                },
+                                {
+                                  type: 'we-text',
+                                  props: { color: 'text-muted' },
+                                  children: ['This phone opens your spaces from a host, a computer that stays online.'],
+                                },
+                              ],
+                            },
+                            else: {
+                              type: 'we-text',
+                              props: { variant: 'heading-xl', tag: 'h1' },
+                              children: ['Where to keep your spaces'],
+                            },
+                          },
                         },
                       ],
                     },
@@ -44506,16 +44540,9 @@ export const seedBundles: Bundle[] = [
                       props: {
                         condition: { $: 'baseStore.canAddHosts && baseStore.connections.length == 0' },
                         then: {
-                          type: 'Column',
-                          props: { gap: '300', ax: 'start' },
+                          type: 'Row',
+                          props: { ax: 'start' },
                           children: [
-                            {
-                              type: 'we-text',
-                              props: { color: 'text-muted' },
-                              children: [
-                                'You haven’t added a host yet. A host keeps your spaces and is always available.',
-                              ],
-                            },
                             {
                               type: 'we-button',
                               props: {

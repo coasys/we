@@ -84,8 +84,11 @@ built for Android with uniffi bindings:
   computer signs an `add` listing the phone's keys, and `waitJoined()` sees it land. The claim stays
   pending in the key file until the store ends it, so the match screen's Cancel calls `cancelJoin()`,
   which drops it (no pending claim is no error; a joined identity is never touched), and the next
-  join asks for an offer again. When the store cannot be reached (`join` or `waitJoined` answer
-  `waiting` with the detail `unreachable`) the match screen says so, with the same notice field the
+  join asks for an offer again. The plugin hands the crate each store answer with the offer id it
+  is for (`claimAnswer(offerId, status, body)`); an answer for a claim since cancelled or
+  replaced gets `NoClaim` and changes nothing, so a late `waitJoined` GET cannot record another
+  claim's identity. When the store is not answering (`join` or `waitJoined` answer `waiting` with
+  the detail `unreachable`, or `http <status>` for a 5xx or an unreadable failure) the match screen says so, with the same notice field the
   no-hardware warning uses.
 - **Key login.** Once the phone has joined and has an executor to log in to, the connection choice
   offers it, and WE logs in there with the device key (`user.sessionChallenge` → a signed statement →
