@@ -317,15 +317,11 @@
       "id": "effects.core-colorCanvasType",
       "note": "WE’s core.colorCanvasType",
       "operation": {
-        "description": "Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none.",
+        "description": "Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none. An empty colour takes the colour away, and makes no style where there is none.",
         "params": {
           "canvas": { "type": "string", "required": true, "description": "The canvas." },
           "nodeType": { "type": "string", "required": true, "description": "The kind of record." },
-          "color": {
-            "type": "string",
-            "required": true,
-            "description": "The colour, or the host’s value for none of its own."
-          },
+          "color": { "type": "string", "required": true, "description": "The colour; empty for none." },
           "create": {
             "type": "boolean",
             "description": "Whether to make a style where there is none. False when clearing."
@@ -344,17 +340,17 @@
             "update": {
               "entity": "TypeStyle",
               "id": { "$": "first(styles)" },
-              "fields": { "color": { "$": "color" } }
+              "fields": { "color": { "$": "color != '' ? color : 'we:unset'" } }
             },
             "when": { "$": "count(styles) > 0" }
           },
           {
             "create": {
               "entity": "TypeStyle",
-              "fields": { "nodeType": { "$": "nodeType" }, "color": { "$": "color" } },
+              "fields": { "nodeType": { "$": "nodeType" }, "color": { "$": "color != '' ? color : 'we:unset'" } },
               "parent": { "id": { "$": "canvas" }, "relation": "children", "entity": "CollectionBlock" }
             },
-            "when": { "$": "count(styles) == 0 && create != false" }
+            "when": { "$": "count(styles) == 0 && create != false && color != '' && color != 'we:unset'" }
           }
         ]
       },

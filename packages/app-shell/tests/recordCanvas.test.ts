@@ -86,12 +86,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   it('clears a type’s colour without making a style where there was none', async () => {
-    const canvas = build();
+    build();
     const styles = () => model('TypeStyle').findAll(handle, { parent: canvasChildren(CANVAS) });
-    await canvas.setTypeColor(CANVAS, 'TaskBlock', '');
+    const color = (value: string) =>
+      testOperations.invoke(
+        'core.colorCanvasType',
+        { canvas: CANVAS, nodeType: 'TaskBlock', color: value },
+        { dataset: handle },
+      );
+    await color('');
     expect(await styles()).toEqual([]);
-    await canvas.setTypeColor(CANVAS, 'TaskBlock', { detail: '#f00' });
+    await color('#f00');
     expect((await styles()).map((row) => row.color)).toEqual(['#f00']);
-    expect(errors).toEqual([]);
+    // Taken away again, the style keeps saying so: an empty colour cannot be stored.
+    await color('');
+    expect((await styles()).map((row) => row.color)).toEqual(['we:unset']);
   });
 });

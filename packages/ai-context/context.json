@@ -6709,6 +6709,9 @@
         "myModuleSettings": {
           "type": "array"
         },
+        "viewSlots": {
+          "type": "array"
+        },
         "policy": {
           "type": "object",
           "properties": ["loaded", "preset", "permissions", "frozen", "me", "roles", "sentences", "rules"]
@@ -6721,6 +6724,7 @@
         "spaceDefaultTemplateId": "spaceStore",
         "spaceDefaultThemeId": "spaceStore",
         "myModuleSettings": "spaceStore",
+        "viewSlots": "spaceStore",
         "prepareSpaceImage": "spaceStore",
         "setViewVisible": "spaceStore",
         "setModuleVisible": "spaceStore",
@@ -8244,16 +8248,12 @@
       "actions": [
         "dropOnCanvas",
         "bringIn",
-        "updateRecordField",
-        "rekeyConnection",
-        "deleteRecords",
         "undoCanvas",
         "redoCanvas",
         "anchorOnCanvas",
         "rerouteOnCanvas",
         "retargetOnCanvas",
         "arrangeOnTree",
-        "setTypeColor",
         "createCardOnCanvas"
       ],
       "groups": {
@@ -8261,30 +8261,21 @@
         "arrangeOnTree": "content",
         "bringIn": "content",
         "createCardOnCanvas": "content",
-        "deleteRecords": "content",
         "dropOnCanvas": "content",
         "redoCanvas": "content",
-        "rekeyConnection": "content",
         "rerouteOnCanvas": "content",
         "retargetOnCanvas": "content",
-        "setTypeColor": "content",
-        "undoCanvas": "content",
-        "updateRecordField": "content"
+        "undoCanvas": "content"
       },
-      "destructive": ["deleteRecords"],
       "needsArgs": [
         "dropOnCanvas",
         "bringIn",
-        "updateRecordField",
-        "rekeyConnection",
-        "deleteRecords",
         "undoCanvas",
         "redoCanvas",
         "anchorOnCanvas",
         "rerouteOnCanvas",
         "retargetOnCanvas",
         "arrangeOnTree",
-        "setTypeColor",
         "createCardOnCanvas"
       ]
     },
@@ -8925,9 +8916,6 @@
         "enabledViewIds": {
           "type": "array"
         },
-        "viewSlots": {
-          "type": "array"
-        },
         "sharingOptions": {
           "type": "array"
         },
@@ -8998,7 +8986,6 @@
         "spaceSync": "chrome-only",
         "starterChoices": "space-admin",
         "unwatchSpaceStatus": "chrome-only",
-        "viewSlots": "navigation",
         "watchSpaceStatus": "chrome-only"
       },
       "ambient": ["watchSpaceStatus", "unwatchSpaceStatus"],
@@ -11553,7 +11540,7 @@
     },
     {
       "name": "core.colorCanvasType",
-      "description": "Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none.",
+      "description": "Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none. An empty colour takes the colour away, and makes no style where there is none.",
       "params": {
         "canvas": {
           "type": "string",
@@ -11568,7 +11555,7 @@
         "color": {
           "type": "string",
           "required": true,
-          "description": "The colour, or the host’s value for none of its own."
+          "description": "The colour; empty for none."
         },
         "create": {
           "type": "boolean",

@@ -11,7 +11,7 @@ export const headerLayout: TemplateSchema = {
     description: 'Welcome screen with datasets and spaces overview',
     icon: 'layout',
     requires: {
-      contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.4', 'space-settings': '^0.3' },
+      contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.4', 'space-settings': '^0.4' },
       optionalContracts: { shell: '^0.6' },
     },
   },

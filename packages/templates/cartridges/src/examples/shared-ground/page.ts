@@ -309,7 +309,7 @@ export const declarationView: TemplateSchema & { id: string } = {
         entities: '^0.4',
         identity: '^0.4',
         navigation: '^0.5',
-        'space-settings': '^0.3',
+        'space-settings': '^0.4',
         'view-state': '^0.2',
       },
     },

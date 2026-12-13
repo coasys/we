@@ -13,7 +13,7 @@ tooling, is [`contracts.json`](contracts.json).
 | [Layout](#layout) | `layout` | 0.2.0 | 6 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
 | [Identity](#identity) | `identity` | 0.4.0 | 11 |
-| [Space settings](#space-settings) | `spaceSettings` | 0.3.0 | 10 |
+| [Space settings](#space-settings) | `spaceSettings` | 0.4.0 | 11 |
 | [Appearance](#appearance) | `appearance` | 0.4.0 | 17 |
 | [Vocabulary](#vocabulary) | `vocabulary` | 0.1.0 | 6 |
 | [Entities](#entities) | `entities` | 0.4.0 | 8 |
@@ -183,7 +183,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## space-settings
 
-**Space settings, version 0.3.0, written under `spaceSettings`.** The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.
+**Space settings, version 0.4.0, written under `spaceSettings`.** The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.
 
 ### State
 
@@ -194,6 +194,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `spaceSettings.spaceDefaultTemplateId` | `string` | `space-settings` | `space` | — | — | The template members see when they enter the space on screen; empty outside a space. |
 | `spaceSettings.spaceDefaultThemeId` | `string` | `space-settings` | `space` | — | — | The theme members see when they enter the space on screen; empty outside a space. |
 | `spaceSettings.myModuleSettings` | `{ group: string, groupLabel: string, key: string, label: string, description: string, type: string, options: object[], value: unknown, source: string, set: boolean, locked: boolean, lockedBy: string }[]` | `space-settings` | `settings` | `held` | `on-visit` | The settings this person has for the capabilities of the space on screen, as rows a screen draws: `value` resolved across every level, `source` the level that decided it, `set` whether this person holds one, `locked` whether a level above forces it. |
+| `spaceSettings.viewSlots` | `{ id: string, label: string, accepts: { subject: string, entity?: string, kind?: string }, options: { id: string, name: string, icon: string, entity?: string, kind?: string, editable: boolean, fromSpace: boolean }[], chosen: string }[]` | `navigation` | `space` | — | — | The view slots (`$viewSlot`) of the space template on screen, each with the views that fit what it shows and the view the community chose for it: what a switcher beside a slot lists and the space’s settings offer. `chosen` is the community’s choice, empty for the template’s own; a reader’s own choice is the address’s (`navigation.params['view-<slot>']`), and the community’s changes through the space’s operation (`ops.core.setSlotView`). An option is `editable` where it can be changed where it is drawn, and `fromSpace` where it is the space’s own. |
 | `spaceSettings.policy` | `{ loaded: boolean, preset: string \| null, format: number, permissions: object[], frozen: boolean, me: string \| null, roles: string[], sentences: string[] }` | `content` | `policy` | `landed` | `live` | The space on screen’s policy, as the host reads it for the viewing person: what `can({ policy, action, record })` decides from. `preset` names the preset it is exactly, or is null for one the community wrote; `permissions` are its rules as the space holds them; `roles` the roles the viewing person holds here; `sentences` each rule in the host’s words. It decides what to offer only; every write is judged again when it is made. |
 
 ### Actions
@@ -209,7 +210,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 | Event | Changes | When |
 | --- | --- | --- |
-| `space` | `spaceSettings.currentSpace`, `spaceSettings.canAdministerCurrentSpace`, `spaceSettings.spaceDefaultTemplateId`, `spaceSettings.spaceDefaultThemeId` | The space on screen changed, or a different one is on screen. |
+| `space` | `spaceSettings.currentSpace`, `spaceSettings.canAdministerCurrentSpace`, `spaceSettings.spaceDefaultTemplateId`, `spaceSettings.spaceDefaultThemeId`, `spaceSettings.viewSlots` | The space on screen changed, or a different one is on screen, or what its template’s view slots offer changed. |
 | `settings` | `spaceSettings.myModuleSettings` | A setting changed at any level this person’s value resolves through. |
 | `policy` | `spaceSettings.policy` | The space’s policy changed, or a different space is on screen. |
 

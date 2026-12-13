@@ -316,7 +316,7 @@ const slotsCard: SchemaNode = {
   type: '$if',
   props: {
     condition: {
-      $: 'space.id == datasetStore.currentDataset.id && count(spaceStore.viewSlots.filter(s, count(s.options) > 0))',
+      $: 'space.id == datasetStore.currentDataset.id && count(spaceSettings.viewSlots.filter(s, count(s.options) > 0))',
     },
     then: {
       type: 'Column',
@@ -340,7 +340,7 @@ const slotsCard: SchemaNode = {
         },
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.viewSlots.filter(s, count(s.options) > 0)' }, as: 'slot' },
+          props: { items: { $: 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)' }, as: 'slot' },
           children: [slotRow],
         },
       ],
@@ -360,7 +360,7 @@ export const spaceViewsSection: SchemaNode = {
         // A template with slots and no list of views has something to configure — the card below.
         else: {
           type: '$if',
-          props: { condition: { $: '!count(spaceStore.viewSlots)' }, then: noViewsNotice },
+          props: { condition: { $: '!count(spaceSettings.viewSlots)' }, then: noViewsNotice },
         },
       },
     },

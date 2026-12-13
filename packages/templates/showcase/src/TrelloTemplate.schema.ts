@@ -242,7 +242,7 @@ export const trelloTemplate: TemplateSchema = {
       contracts: {
         navigation: '^0.5',
         identity: '^0.4',
-        'space-settings': '^0.3',
+        'space-settings': '^0.4',
         vocabulary: '^0.1',
         workflows: '^0.2',
       },

@@ -727,7 +727,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'space-settings',
     namespace: 'spaceSettings',
-    version: '0.3.0',
+    version: '0.4.0',
     title: 'Space settings',
     description:
       'The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.',
@@ -777,6 +777,16 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           'The settings this person has for the capabilities of the space on screen, as rows a screen draws: `value` resolved across every level, `source` the level that decided it, `set` whether this person holds one, `locked` whether a level above forces it.',
         events: ['settings'],
         freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
+        path: 'spaceSettings.viewSlots',
+        kind: 'state',
+        group: 'navigation',
+        shape:
+          '{ id: string, label: string, accepts: { subject: string, entity?: string, kind?: string }, options: { id: string, name: string, icon: string, entity?: string, kind?: string, editable: boolean, fromSpace: boolean }[], chosen: string }[]',
+        description:
+          "The view slots (`$viewSlot`) of the space template on screen, each with the views that fit what it shows and the view the community chose for it: what a switcher beside a slot lists and the space’s settings offer. `chosen` is the community’s choice, empty for the template’s own; a reader’s own choice is the address’s (`navigation.params['view-<slot>']`), and the community’s changes through the space’s operation (`ops.core.setSlotView`). An option is `editable` where it can be changed where it is drawn, and `fromSpace` where it is the space’s own.",
+        events: ['space'],
       },
       {
         path: 'spaceSettings.prepareSpaceImage',
@@ -846,8 +856,10 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           'spaceSettings.canAdministerCurrentSpace',
           'spaceSettings.spaceDefaultTemplateId',
           'spaceSettings.spaceDefaultThemeId',
+          'spaceSettings.viewSlots',
         ],
-        description: 'The space on screen changed, or a different one is on screen.',
+        description:
+          'The space on screen changed, or a different one is on screen, or what its template’s view slots offer changed.',
       },
       {
         name: 'settings',

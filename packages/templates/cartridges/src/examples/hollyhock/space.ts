@@ -317,7 +317,7 @@ export const hollyhockSpace: TemplateSchema & { id: string } = {
     name: 'Hollyhock Commons',
     description: 'A community garden’s social space: a feed, chat, events and the people in it.',
     icon: 'flower',
-    requires: { contracts: { navigation: '^0.5', identity: '^0.4', presence: '^0.1', 'space-settings': '^0.3' } },
+    requires: { contracts: { navigation: '^0.5', identity: '^0.4', presence: '^0.1', 'space-settings': '^0.4' } },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', height: '100dvh' },

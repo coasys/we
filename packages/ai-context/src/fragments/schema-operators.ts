@@ -154,7 +154,7 @@ It reads what it was handed as subject — { "$": "subject.id" } — and queries
 wants; the subject is a starting point, not a limit. A view that reads the address for what to draw
 works only under one space template's addresses, so read subject instead. To make one with the agent
 tools, give template_create role: 'view' and draws copied from the slot's accepts
-(spaceStore.viewSlots lists the slots on screen).
+(spaceSettings.viewSlots lists the slots on screen).
 
 ## Shapes the template says once: $defs and $ref
 

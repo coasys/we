@@ -183,4 +183,5 @@ export function wireHost({ reactivity, toasts, appearance, stores, lends, operat
     a template, chrome, a store, a module or an agent. See `invokeOperation.ts`.
   */
   for (const [name, steps] of Object.entries(space.hostSteps)) bound(operations.hostSteps(name, steps));
+  for (const [name, steps] of Object.entries(recordStore.hostSteps)) bound(operations.hostSteps(name, steps));
 }

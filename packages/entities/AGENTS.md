@@ -569,8 +569,8 @@ An app installed at runtime brings its own, which this list does not show.
   Returns: nothing
   Writes: deletes a Placement, which an undo can put back (may write many records in one call)
 
-- ops.core.colorCanvasType — Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none.
-  Params: canvas: string (required) — The canvas.; nodeType: string (required) — The kind of record.; color: string (required) — The colour, or the host’s value for none of its own.; create: boolean — Whether to make a style where there is none. False when clearing.
+- ops.core.colorCanvasType — Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none. An empty colour takes the colour away, and makes no style where there is none.
+  Params: canvas: string (required) — The canvas.; nodeType: string (required) — The kind of record.; color: string (required) — The colour; empty for none.; create: boolean — Whether to make a style where there is none. False when clearing.
   Returns: nothing
   Writes: adds to CollectionBlock.children; creates a TypeStyle; edits a TypeStyle
 

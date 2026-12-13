@@ -1627,11 +1627,6 @@
       "group": "content",
       "kind": "action"
     },
-    "recordStore.deleteRecords": {
-      "group": "content",
-      "kind": "action",
-      "destructive": true
-    },
     "recordStore.undoCanvas": {
       "group": "content",
       "kind": "action"
@@ -1659,10 +1654,6 @@
       "group": "content",
       "kind": "action"
     },
-    "recordStore.setTypeColor": {
-      "group": "content",
-      "kind": "action"
-    },
     "recordStore.setSpaceTypePresentation": {
       "wiring": true
     },
@@ -1674,13 +1665,8 @@
       "group": "content",
       "kind": "action"
     },
-    "recordStore.updateRecordField": {
-      "group": "content",
-      "kind": "action"
-    },
-    "recordStore.rekeyConnection": {
-      "group": "content",
-      "kind": "action"
+    "recordStore.hostSteps": {
+      "wiring": true
     },
     "themeStore.automaticThemes": {
       "group": "appearance",
@@ -3660,7 +3646,8 @@
         "prepareSpaceImage",
         "setViewVisible",
         "setModuleVisible",
-        "setMyModuleSetting"
+        "setMyModuleSetting",
+        "viewSlots"
       ],
       "policyStore": ["canAdministerCurrentSpace", "policy"]
     },

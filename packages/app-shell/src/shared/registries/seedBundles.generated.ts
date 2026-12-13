@@ -1355,7 +1355,7 @@ export const seedBundles: Bundle[] = [
               'view-state': '^0.2',
               layout: '^0.2',
               identity: '^0.4',
-              'space-settings': '^0.3',
+              'space-settings': '^0.4',
               appearance: '^0.4',
               vocabulary: '^0.1',
               entities: '^0.4',
@@ -3005,7 +3005,7 @@ export const seedBundles: Bundle[] = [
                                   open: { $: "'group|views' in local.openRows" },
                                   onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|views' },
                                   expandable: {
-                                    $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options))) > 0',
+                                    $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options))) > 0',
                                   },
                                 },
                                 children: [
@@ -3030,14 +3030,14 @@ export const seedBundles: Bundle[] = [
                                             type: '$if',
                                             props: {
                                               condition: {
-                                                $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
+                                                $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
                                               },
                                               then: {
                                                 type: 'we-badge',
                                                 props: { variant: 'soft', size: 'xs' },
                                                 children: [
                                                   {
-                                                    $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
+                                                    $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
                                                   },
                                                 ],
                                               },
@@ -3046,7 +3046,7 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: '$if',
                                             props: {
-                                              condition: { $: 'shell && count(spaceStore.viewSlots) > 0' },
+                                              condition: { $: 'shell && count(spaceSettings.viewSlots) > 0' },
                                               then: {
                                                 type: 'DropdownMenu',
                                                 props: {
@@ -3057,11 +3057,11 @@ export const seedBundles: Bundle[] = [
                                                   itemSize: 'sm',
                                                   placement: 'bottom-end',
                                                   items: {
-                                                    $: "spaceStore.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })",
+                                                    $: "spaceSettings.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })",
                                                   },
                                                   onSelect: {
                                                     $invoke: 'shell.startView',
-                                                    args: [{ $: 'find(spaceStore.viewSlots, { id: arg.id })' }],
+                                                    args: [{ $: 'find(spaceSettings.viewSlots, { id: arg.id })' }],
                                                   },
                                                 },
                                               },
@@ -3074,7 +3074,7 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: '$each',
                                     props: {
-                                      items: { $: 'spaceStore.viewSlots.filter(s, count(s.options) > 0)' },
+                                      items: { $: 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)' },
                                       as: 'slot',
                                     },
                                     children: [
@@ -4434,12 +4434,15 @@ export const seedBundles: Bundle[] = [
                                                                     },
                                                                   },
                                                                   else: {
-                                                                    $invoke: 'recordStore.updateRecordField',
+                                                                    $invoke: 'ops.core.editRecord',
                                                                     args: [
-                                                                      { $: 'navigation.params.cardType' },
-                                                                      { $: 'navigation.params.card' },
-                                                                      { $: 'field.name' },
-                                                                      { $: 'event.detail' },
+                                                                      {
+                                                                        entity: { $: 'navigation.params.cardType' },
+                                                                        id: { $: 'navigation.params.card' },
+                                                                        fields: {
+                                                                          $: 'put({}, field.name, event.detail)',
+                                                                        },
+                                                                      },
                                                                     ],
                                                                   },
                                                                 },
@@ -4466,12 +4469,15 @@ export const seedBundles: Bundle[] = [
                                                                   size: 'sm',
                                                                   checked: { $: 'row[field.name]' },
                                                                   onChange: {
-                                                                    $invoke: 'recordStore.updateRecordField',
+                                                                    $invoke: 'ops.core.editRecord',
                                                                     args: [
-                                                                      { $: 'navigation.params.cardType' },
-                                                                      { $: 'navigation.params.card' },
-                                                                      { $: 'field.name' },
-                                                                      { $: 'event.detail' },
+                                                                      {
+                                                                        entity: { $: 'navigation.params.cardType' },
+                                                                        id: { $: 'navigation.params.card' },
+                                                                        fields: {
+                                                                          $: 'put({}, field.name, event.detail)',
+                                                                        },
+                                                                      },
                                                                     ],
                                                                   },
                                                                 },
@@ -4497,12 +4503,15 @@ export const seedBundles: Bundle[] = [
                                                                       width: '100%',
                                                                       value: { $: 'row[field.name]' },
                                                                       onChange: {
-                                                                        $invoke: 'recordStore.updateRecordField',
+                                                                        $invoke: 'ops.core.editRecord',
                                                                         args: [
-                                                                          { $: 'navigation.params.cardType' },
-                                                                          { $: 'navigation.params.card' },
-                                                                          { $: 'field.name' },
-                                                                          { $: 'event.detail' },
+                                                                          {
+                                                                            entity: { $: 'navigation.params.cardType' },
+                                                                            id: { $: 'navigation.params.card' },
+                                                                            fields: {
+                                                                              $: 'put({}, field.name, event.detail)',
+                                                                            },
+                                                                          },
                                                                         ],
                                                                       },
                                                                     },
@@ -4531,12 +4540,17 @@ export const seedBundles: Bundle[] = [
                                                                           value: { $: 'row[field.name]' },
                                                                           showTime: { $: "field.kind == 'datetime'" },
                                                                           onChange: {
-                                                                            $invoke: 'recordStore.updateRecordField',
+                                                                            $invoke: 'ops.core.editRecord',
                                                                             args: [
-                                                                              { $: 'navigation.params.cardType' },
-                                                                              { $: 'navigation.params.card' },
-                                                                              { $: 'field.name' },
-                                                                              { $: 'event.detail' },
+                                                                              {
+                                                                                entity: {
+                                                                                  $: 'navigation.params.cardType',
+                                                                                },
+                                                                                id: { $: 'navigation.params.card' },
+                                                                                fields: {
+                                                                                  $: 'put({}, field.name, event.detail)',
+                                                                                },
+                                                                              },
                                                                             ],
                                                                           },
                                                                         },
@@ -4563,13 +4577,17 @@ export const seedBundles: Bundle[] = [
                                                                               autoGrow: true,
                                                                               value: { $: 'row[field.name]' },
                                                                               onChange: {
-                                                                                $invoke:
-                                                                                  'recordStore.updateRecordField',
+                                                                                $invoke: 'ops.core.editRecord',
                                                                                 args: [
-                                                                                  { $: 'navigation.params.cardType' },
-                                                                                  { $: 'navigation.params.card' },
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'event.detail' },
+                                                                                  {
+                                                                                    entity: {
+                                                                                      $: 'navigation.params.cardType',
+                                                                                    },
+                                                                                    id: { $: 'navigation.params.card' },
+                                                                                    fields: {
+                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                    },
+                                                                                  },
                                                                                 ],
                                                                               },
                                                                             },
@@ -4594,15 +4612,19 @@ export const seedBundles: Bundle[] = [
                                                                                   tokens: true,
                                                                                   value: { $: 'row[field.name]' },
                                                                                   onChange: {
-                                                                                    $invoke:
-                                                                                      'recordStore.updateRecordField',
+                                                                                    $invoke: 'ops.core.editRecord',
                                                                                     args: [
                                                                                       {
-                                                                                        $: 'navigation.params.cardType',
+                                                                                        entity: {
+                                                                                          $: 'navigation.params.cardType',
+                                                                                        },
+                                                                                        id: {
+                                                                                          $: 'navigation.params.card',
+                                                                                        },
+                                                                                        fields: {
+                                                                                          $: 'put({}, field.name, event.detail)',
+                                                                                        },
                                                                                       },
-                                                                                      { $: 'navigation.params.card' },
-                                                                                      { $: 'field.name' },
-                                                                                      { $: 'event.detail' },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -4627,15 +4649,19 @@ export const seedBundles: Bundle[] = [
                                                                                   },
                                                                                   value: { $: 'row[field.name]' },
                                                                                   onChange: {
-                                                                                    $invoke:
-                                                                                      'recordStore.updateRecordField',
+                                                                                    $invoke: 'ops.core.editRecord',
                                                                                     args: [
                                                                                       {
-                                                                                        $: 'navigation.params.cardType',
+                                                                                        entity: {
+                                                                                          $: 'navigation.params.cardType',
+                                                                                        },
+                                                                                        id: {
+                                                                                          $: 'navigation.params.card',
+                                                                                        },
+                                                                                        fields: {
+                                                                                          $: 'put({}, field.name, event.detail)',
+                                                                                        },
                                                                                       },
-                                                                                      { $: 'navigation.params.card' },
-                                                                                      { $: 'field.name' },
-                                                                                      { $: 'event.detail' },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -5202,12 +5228,15 @@ export const seedBundles: Bundle[] = [
                                                               },
                                                               value: { $: 'row.relationshipTypeId' },
                                                               onChange: {
-                                                                $invoke: 'recordStore.updateRecordField',
+                                                                $invoke: 'ops.core.editRecord',
                                                                 args: [
-                                                                  'Relationship',
-                                                                  { $: 'navigation.params.card' },
-                                                                  'relationshipTypeId',
-                                                                  { $: 'event.detail' },
+                                                                  {
+                                                                    entity: 'Relationship',
+                                                                    id: { $: 'navigation.params.card' },
+                                                                    fields: {
+                                                                      relationshipTypeId: { $: 'event.detail' },
+                                                                    },
+                                                                  },
                                                                 ],
                                                               },
                                                             },
@@ -5229,12 +5258,13 @@ export const seedBundles: Bundle[] = [
                                                                       label: 'Leave the kind unnamed',
                                                                       flexShrink: '0',
                                                                       onClick: {
-                                                                        $invoke: 'recordStore.updateRecordField',
+                                                                        $invoke: 'ops.core.editRecord',
                                                                         args: [
-                                                                          'Relationship',
-                                                                          { $: 'navigation.params.card' },
-                                                                          'relationshipTypeId',
-                                                                          '',
+                                                                          {
+                                                                            entity: 'Relationship',
+                                                                            id: { $: 'navigation.params.card' },
+                                                                            fields: { relationshipTypeId: '' },
+                                                                          },
                                                                         ],
                                                                       },
                                                                     },
@@ -5455,13 +5485,17 @@ export const seedBundles: Bundle[] = [
                                                                                 },
                                                                               },
                                                                               else: {
-                                                                                $invoke:
-                                                                                  'recordStore.updateRecordField',
+                                                                                $invoke: 'ops.core.editRecord',
                                                                                 args: [
-                                                                                  { $: 'navigation.params.cardType' },
-                                                                                  { $: 'navigation.params.card' },
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'event.detail' },
+                                                                                  {
+                                                                                    entity: {
+                                                                                      $: 'navigation.params.cardType',
+                                                                                    },
+                                                                                    id: { $: 'navigation.params.card' },
+                                                                                    fields: {
+                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                    },
+                                                                                  },
                                                                                 ],
                                                                               },
                                                                             },
@@ -5488,13 +5522,17 @@ export const seedBundles: Bundle[] = [
                                                                               size: 'sm',
                                                                               checked: { $: 'row[field.name]' },
                                                                               onChange: {
-                                                                                $invoke:
-                                                                                  'recordStore.updateRecordField',
+                                                                                $invoke: 'ops.core.editRecord',
                                                                                 args: [
-                                                                                  { $: 'navigation.params.cardType' },
-                                                                                  { $: 'navigation.params.card' },
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'event.detail' },
+                                                                                  {
+                                                                                    entity: {
+                                                                                      $: 'navigation.params.cardType',
+                                                                                    },
+                                                                                    id: { $: 'navigation.params.card' },
+                                                                                    fields: {
+                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                    },
+                                                                                  },
                                                                                 ],
                                                                               },
                                                                             },
@@ -5520,15 +5558,19 @@ export const seedBundles: Bundle[] = [
                                                                                   width: '100%',
                                                                                   value: { $: 'row[field.name]' },
                                                                                   onChange: {
-                                                                                    $invoke:
-                                                                                      'recordStore.updateRecordField',
+                                                                                    $invoke: 'ops.core.editRecord',
                                                                                     args: [
                                                                                       {
-                                                                                        $: 'navigation.params.cardType',
+                                                                                        entity: {
+                                                                                          $: 'navigation.params.cardType',
+                                                                                        },
+                                                                                        id: {
+                                                                                          $: 'navigation.params.card',
+                                                                                        },
+                                                                                        fields: {
+                                                                                          $: 'put({}, field.name, event.detail)',
+                                                                                        },
                                                                                       },
-                                                                                      { $: 'navigation.params.card' },
-                                                                                      { $: 'field.name' },
-                                                                                      { $: 'event.detail' },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -5559,17 +5601,19 @@ export const seedBundles: Bundle[] = [
                                                                                         $: "field.kind == 'datetime'",
                                                                                       },
                                                                                       onChange: {
-                                                                                        $invoke:
-                                                                                          'recordStore.updateRecordField',
+                                                                                        $invoke: 'ops.core.editRecord',
                                                                                         args: [
                                                                                           {
-                                                                                            $: 'navigation.params.cardType',
+                                                                                            entity: {
+                                                                                              $: 'navigation.params.cardType',
+                                                                                            },
+                                                                                            id: {
+                                                                                              $: 'navigation.params.card',
+                                                                                            },
+                                                                                            fields: {
+                                                                                              $: 'put({}, field.name, event.detail)',
+                                                                                            },
                                                                                           },
-                                                                                          {
-                                                                                            $: 'navigation.params.card',
-                                                                                          },
-                                                                                          { $: 'field.name' },
-                                                                                          { $: 'event.detail' },
                                                                                         ],
                                                                                       },
                                                                                     },
@@ -5601,16 +5645,19 @@ export const seedBundles: Bundle[] = [
                                                                                           },
                                                                                           onChange: {
                                                                                             $invoke:
-                                                                                              'recordStore.updateRecordField',
+                                                                                              'ops.core.editRecord',
                                                                                             args: [
                                                                                               {
-                                                                                                $: 'navigation.params.cardType',
+                                                                                                entity: {
+                                                                                                  $: 'navigation.params.cardType',
+                                                                                                },
+                                                                                                id: {
+                                                                                                  $: 'navigation.params.card',
+                                                                                                },
+                                                                                                fields: {
+                                                                                                  $: 'put({}, field.name, event.detail)',
+                                                                                                },
                                                                                               },
-                                                                                              {
-                                                                                                $: 'navigation.params.card',
-                                                                                              },
-                                                                                              { $: 'field.name' },
-                                                                                              { $: 'event.detail' },
                                                                                             ],
                                                                                           },
                                                                                         },
@@ -5640,16 +5687,19 @@ export const seedBundles: Bundle[] = [
                                                                                               },
                                                                                               onChange: {
                                                                                                 $invoke:
-                                                                                                  'recordStore.updateRecordField',
+                                                                                                  'ops.core.editRecord',
                                                                                                 args: [
                                                                                                   {
-                                                                                                    $: 'navigation.params.cardType',
+                                                                                                    entity: {
+                                                                                                      $: 'navigation.params.cardType',
+                                                                                                    },
+                                                                                                    id: {
+                                                                                                      $: 'navigation.params.card',
+                                                                                                    },
+                                                                                                    fields: {
+                                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                                    },
                                                                                                   },
-                                                                                                  {
-                                                                                                    $: 'navigation.params.card',
-                                                                                                  },
-                                                                                                  { $: 'field.name' },
-                                                                                                  { $: 'event.detail' },
                                                                                                 ],
                                                                                               },
                                                                                             },
@@ -5677,16 +5727,19 @@ export const seedBundles: Bundle[] = [
                                                                                               },
                                                                                               onChange: {
                                                                                                 $invoke:
-                                                                                                  'recordStore.updateRecordField',
+                                                                                                  'ops.core.editRecord',
                                                                                                 args: [
                                                                                                   {
-                                                                                                    $: 'navigation.params.cardType',
+                                                                                                    entity: {
+                                                                                                      $: 'navigation.params.cardType',
+                                                                                                    },
+                                                                                                    id: {
+                                                                                                      $: 'navigation.params.card',
+                                                                                                    },
+                                                                                                    fields: {
+                                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                                    },
                                                                                                   },
-                                                                                                  {
-                                                                                                    $: 'navigation.params.card',
-                                                                                                  },
-                                                                                                  { $: 'field.name' },
-                                                                                                  { $: 'event.detail' },
                                                                                                 ],
                                                                                               },
                                                                                             },
@@ -23343,27 +23396,27 @@ export const seedBundles: Bundle[] = [
                           {
                             type: '$if',
                             props: {
-                              condition: { $: "find(spaceStore.viewSlots, { id: 'canvas' })" },
+                              condition: { $: "find(spaceSettings.viewSlots, { id: 'canvas' })" },
                               then: {
                                 type: 'DropdownMenu',
                                 props: {
                                   triggerIcon: 'squares-four',
                                   triggerVariant: 'ghost',
                                   triggerTitle: {
-                                    $: "'Show ' + find(spaceStore.viewSlots, { id: 'canvas' }).label + ' as…'",
+                                    $: "'Show ' + find(spaceSettings.viewSlots, { id: 'canvas' }).label + ' as…'",
                                   },
                                   size: 'sm',
                                   itemSize: 'sm',
                                   placement: 'bottom-end',
                                   items: {
-                                    $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'canvas' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'canvas' }).label + '…', icon: 'plus' }] : [])",
+                                    $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceSettings.viewSlots, { id: 'canvas' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'canvas' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceSettings.viewSlots, { id: 'canvas' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'canvas' }).label + '…', icon: 'plus' }] : [])",
                                   },
                                   onSelect: {
                                     $if: {
                                       condition: { $: "arg.id == '$new'" },
                                       then: {
                                         $invoke: 'shell.startView',
-                                        args: [{ $: "find(spaceStore.viewSlots, { id: 'canvas' })" }],
+                                        args: [{ $: "find(spaceSettings.viewSlots, { id: 'canvas' })" }],
                                       },
                                       else: {
                                         $invoke: 'navigation.setParam',
@@ -23658,24 +23711,15 @@ export const seedBundles: Bundle[] = [
                                       $if: {
                                         condition: { $: 'count(event.records)' },
                                         then: {
-                                          $if: {
-                                            condition: { $: 'local.treeMode' },
-                                            then: {
-                                              $invoke: 'recordStore.deleteRecords',
-                                              args: [{ $: 'event.records' }],
+                                          $invoke: 'ops.core.deleteRecords',
+                                          args: [
+                                            {
+                                              $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                             },
-                                            else: {
-                                              $invoke: 'ops.core.deleteRecords',
-                                              args: [
-                                                {
-                                                  $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
-                                                },
-                                                {
-                                                  $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
-                                                },
-                                              ],
+                                            {
+                                              $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
                                             },
-                                          },
+                                          ],
                                         },
                                       },
                                     },
@@ -23683,26 +23727,15 @@ export const seedBundles: Bundle[] = [
                                       $if: {
                                         condition: { $: "event.kind == 'edge' && event.recordId" },
                                         then: {
-                                          $if: {
-                                            condition: { $: 'local.treeMode' },
-                                            then: {
-                                              $invoke: 'recordStore.deleteRecords',
-                                              args: [
-                                                { $: '[{ recordId: event.recordId, recordType: event.recordType }]' },
-                                              ],
+                                          $invoke: 'ops.core.deleteRecords',
+                                          args: [
+                                            {
+                                              $: '{ records: [{ recordId: event.recordId, recordType: event.recordType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                             },
-                                            else: {
-                                              $invoke: 'ops.core.deleteRecords',
-                                              args: [
-                                                {
-                                                  $: '{ records: [{ recordId: event.recordId, recordType: event.recordType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
-                                                },
-                                                {
-                                                  $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
-                                                },
-                                              ],
+                                            {
+                                              $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
                                             },
-                                          },
+                                          ],
                                         },
                                       },
                                     },
@@ -23763,24 +23796,15 @@ export const seedBundles: Bundle[] = [
                                       $if: {
                                         condition: { $: "event.action == 'delete'" },
                                         then: {
-                                          $if: {
-                                            condition: { $: 'local.treeMode' },
-                                            then: {
-                                              $invoke: 'recordStore.deleteRecords',
-                                              args: [{ $: 'event.records' }],
+                                          $invoke: 'ops.core.deleteRecords',
+                                          args: [
+                                            {
+                                              $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                             },
-                                            else: {
-                                              $invoke: 'ops.core.deleteRecords',
-                                              args: [
-                                                {
-                                                  $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
-                                                },
-                                                {
-                                                  $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
-                                                },
-                                              ],
+                                            {
+                                              $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
                                             },
-                                          },
+                                          ],
                                         },
                                       },
                                     },
@@ -27637,25 +27661,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'channel' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'channel' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'channel' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'channel' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channel' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'channel' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channel' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'channel' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channel' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'channel' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'channel' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'channel' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -28108,25 +28134,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'flows' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'flows' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'flows' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'flows' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'flows' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'flows' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceSettings.viewSlots, { id: 'flows' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'flows' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceSettings.viewSlots, { id: 'flows' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'flows' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'flows' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'flows' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -31178,27 +31206,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'channels' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'channels' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
                           triggerTitle: {
-                            $: "'Show ' + find(spaceStore.viewSlots, { id: 'channels' }).label + ' as…'",
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'channels' }).label + ' as…'",
                           },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channels' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'channels' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channels' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'channels' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channels' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'channels' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'channels' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'channels' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -31437,25 +31465,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'calls' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'calls' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'calls' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'calls' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'calls' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'calls' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceSettings.viewSlots, { id: 'calls' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'calls' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceSettings.viewSlots, { id: 'calls' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'calls' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'calls' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'calls' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -31718,25 +31748,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'people' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'people' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'people' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'people' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'people' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'people' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceSettings.viewSlots, { id: 'people' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'people' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceSettings.viewSlots, { id: 'people' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'people' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'people' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'people' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -32175,25 +32207,25 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'dna' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'dna' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'dna' }).label + ' as…'" },
+                          triggerTitle: { $: "'Show ' + find(spaceSettings.viewSlots, { id: 'dna' }).label + ' as…'" },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'dna' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'dna' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceSettings.viewSlots, { id: 'dna' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'dna' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceSettings.viewSlots, { id: 'dna' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'dna' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'dna' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'dna' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -36016,27 +36048,27 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: "find(spaceStore.viewSlots, { id: 'person' })" },
+                          condition: { $: "find(spaceSettings.viewSlots, { id: 'person' })" },
                           then: {
                             type: 'DropdownMenu',
                             props: {
                               triggerIcon: 'squares-four',
                               triggerVariant: 'ghost',
                               triggerTitle: {
-                                $: "'Show ' + find(spaceStore.viewSlots, { id: 'person' }).label + ' as…'",
+                                $: "'Show ' + find(spaceSettings.viewSlots, { id: 'person' }).label + ' as…'",
                               },
                               size: 'sm',
                               itemSize: 'sm',
                               placement: 'bottom-end',
                               items: {
-                                $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'person' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'person' }).label + '…', icon: 'plus' }] : [])",
+                                $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceSettings.viewSlots, { id: 'person' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'person' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceSettings.viewSlots, { id: 'person' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'person' }).label + '…', icon: 'plus' }] : [])",
                               },
                               onSelect: {
                                 $if: {
                                   condition: { $: "arg.id == '$new'" },
                                   then: {
                                     $invoke: 'shell.startView',
-                                    args: [{ $: "find(spaceStore.viewSlots, { id: 'person' })" }],
+                                    args: [{ $: "find(spaceSettings.viewSlots, { id: 'person' })" }],
                                   },
                                   else: {
                                     $invoke: 'navigation.setParam',

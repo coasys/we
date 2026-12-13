@@ -256,6 +256,7 @@ const SETTINGS = [
   'spaceSettings.canAdministerCurrentSpace',
   'spaceSettings.spaceDefaultTemplateId',
   'spaceSettings.spaceDefaultThemeId',
+  'spaceSettings.viewSlots',
 ];
 const CLOCKS = ['viewState.clocks'];
 const TEMPLATES = ['appearance.switcherGroups', 'appearance.currentSwitcherId', 'appearance.templateOverrideOptions'];

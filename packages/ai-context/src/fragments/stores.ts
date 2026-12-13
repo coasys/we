@@ -976,6 +976,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       spaceDefaultTemplateId: "string — the current space's default template ID (empty string when no space is active)",
       spaceDefaultThemeId:
         "string — the current space's default theme ID (empty string when no space is active). The counterpart to spaceDefaultTemplateId; compare against it to mark which theme a space is currently on",
+      viewSlots:
+        "{ id, label, accepts, options: { id, name, icon, entity?, kind?, editable, fromSpace }[], chosen }[] — the view slots ($viewSlot) of the space template on screen: what each hands its view (accepts), the views that fit it, and the community's choice ('' for the template's own). What a switcher beside a slot lists; choosing one for yourself is navigation.setParam('view-' + slot.id, viewId), and for everyone ops.core.setSlotView",
       myModuleSettings:
         'SettingRow[] — the same rows, for what THIS AGENT has decided in THIS space. Private, held in the root dataset. The most specific of the four levels',
       policy:
@@ -1152,7 +1154,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       editView:
         "(id): opens the host's editor on a stored view where the space draws it — the way back to one made for a slot (show it in its slot first). Answers false for a view that is not a stored copy. Needs a press",
       startView:
-        "(slot): opens the host's dialog for naming a new view for a view slot — pass a row of spaceStore.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Needs a press",
+        "(slot): opens the host's dialog for naming a new view for a view slot — pass a row of spaceSettings.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Needs a press",
       enterTemplateEditing:
         "(action?: 'edit' | 'fork' | 'fresh'): opens the host's editor on the template on screen, or the dialog for a copy or a new one. Resolves whether a session opened: a built-in offers its copy instead",
       enterThemeEditing:
@@ -1642,8 +1644,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "ResolvedView[] — this space's views resolved: which view renders at which segment, in the space's order, each carrying its schema. The host builds the route tree from it; a nav strip reads viewNav, which is this without the payload",
       routableViews:
         'ResolvedView[] — every view that could render here, at its permanent segment — what routes are built from. Separate from spaceViews because it changes when a view is installed, not when a switch is flicked',
-      viewSlots:
-        "{ id, label, accepts, options: { id, name, icon, entity?, kind?, editable, fromSpace }[], chosen }[] — the view slots ($viewSlot) of the space template on screen: what each hands its view (accepts), the views that fit it, and the community's choice ('' for the template's own). What a switcher beside a slot lists; choosing one for yourself is navigation.setParam('view-' + slot.id, viewId), and for everyone ops.core.setSlotView",
       slotViewPool:
         'SlotView[] — every view a view slot could show here: the available views that say what they draw (meta.draws), less those whose module the community has off. What the host expands $viewSlot with',
       enabledViewIds:
@@ -1778,10 +1778,6 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(canvas: string, payload): puts something dragged in from elsewhere onto a canvas where it landed. Takes the graph's onDrop payload as it arrives. A record from this space is placed as it is; something from another dataset is brought in first (the bringIn rule) and placed — a whole post or note as a post, a single block as itself (a copy of the block, or a lone EmbedBlock quoting somebody else's), owned by the canvas. Refuses, with a toast, anything that is not a record — an agent, a space",
       bringIn:
         "(payload): takes a `we-drop-zone`'s dropped detail ({ items }) into the space on screen as posts — `onDropped: { $invoke: 'recordStore.bringIn', args: [{ $: 'event.detail' }] }`. Your own note or post becomes a copy (a post from another shared space records sourceRef/sourceName, shown as 'Also posted in …'); anybody else's post or block becomes a new post quoting it through an EmbedBlock carrying sourceAuthor and sourceName. Things already in this space are ignored. Each new post shows a toast with Undo",
-      updateRecordField:
-        "(entity: string, id: string, field: string, value): changes one property of one record — the inspector's edit mode. Takes the field name so one action serves every control; the value is coerced by the field's declared kind and a control's { detail } is unwrapped. An empty string is not written, so a text field cannot be cleared this way",
-      rekeyConnection:
-        "(id: string): rewrites a Relationship's dedup key (`connection`) from its label and both ends' titles, which is how an interpretation pass reads the structure people drew. updateRecordField does it already; call this after saving a Relationship's label through record.update",
       setSpaceTypePresentation:
         "(spaceId: string, nodeType: string, presentation: { display?: { title?, summary?, media?, fields? }, controls?: Record<field, control>, authoring?: string[] } | null): how every record of one type is laid out in this space, over the model's own — which field titles, summarises and pictures its cards and which it lists, the control a field uses, the fields its form asks for. Only what it sets is overridden, slot by slot; null puts the type back to the model's. Read back through entities.displays, which every card and form draws from. Keeps the type's colour in the space's key. Takes spaceSettings.currentSpace.id",
       createCardOnCanvas:
@@ -1897,7 +1893,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       forkApp:
         "(id?: string): opens the picker to name a copy of the app, without opening a session on the original. The copy becomes the agent's app, in every space, and is the one edited",
       startView:
-        '(slot): opens the picker to name a new view for a view slot — a row of spaceStore.viewSlots. Confirming makes the view drawing what the slot hands over, shows it in the slot and opens a session on it there',
+        '(slot): opens the picker to name a new view for a view slot — a row of spaceSettings.viewSlots. Confirming makes the view drawing what the slot hands over, shows it in the slot and opens a session on it there',
       editView:
         '(id): opens a session on a stored view in place, where the space draws it. Answers false for a view that is not a stored copy (a built-in, or a subscribed one)',
       close: '(): closes the AI panel — its dock’s close button',

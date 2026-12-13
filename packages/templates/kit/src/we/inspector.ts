@@ -47,7 +47,7 @@ export function kindIcon(kind: string): string {
  * Every field the model declares, as a control — the inspector's edit mode.
  *
  * The same walk the read mode makes over `local.display.fields`, drawing a control by `kind` where
- * that drew a value, and writing each change through `recordStore.updateRecordField` the moment
+ * that drew a value, and writing each change through `ops.core.editRecord` the moment
  * the control commits it. No Save button: a record here is a shared thing, and a form that
  * buffered its edits would be a form whose state nobody else could see. `onChange` rather than
  * `onInput` on the typed controls, so a keystroke is not a write.
@@ -69,11 +69,11 @@ export function kindIcon(kind: string): string {
  * member that does not exist — which is a template refused at install time, over a name.
  */
 export function fieldEditor(entity: SchemaProp, id: SchemaProp, fields = 'local.display.fields'): SchemaNode {
-  const write = (value: SchemaProp): SchemaProp => ({
-    $invoke: 'recordStore.updateRecordField',
-    args: [entity, id, { $: 'field.name' }, value],
-  });
-  const onChange = write({ $: 'event.detail' });
+  // The host makes the value the kind the field declares, and refreshes any key that quotes it.
+  const onChange: SchemaProp = {
+    $invoke: 'ops.core.editRecord',
+    args: [{ entity, id, fields: { $: 'put({}, field.name, event.detail)' } }],
+  };
   /*
     A task's state is not a field to write: where the space's states ask for agreement, a task enters
     one only by a move through the workflow, and a raw write of the field is refused. So the state's
@@ -371,17 +371,14 @@ const relationshipKind: SchemaNode = {
                           $: 'local.relationshipKinds.map(item, { label: item.name, value: item.id, icon: item.icon })',
                         },
                         value: { $: 'row.relationshipTypeId' },
-                        // The same writer every other control in edit mode uses — one action, named
-                        // field, value coerced by the field's declared kind. `relationshipTypeId` is
-                        // a plain string property, so nothing special happens to it on the way.
+                        // The same operation every other control in edit mode writes through.
                         onChange: {
-                          $invoke: 'recordStore.updateRecordField',
+                          $invoke: 'ops.core.editRecord',
                           args: [
-                            'Relationship',
-                            { $: 'navigation.params.card' },
-                            'relationshipTypeId',
                             {
-                              $: 'event.detail',
+                              entity: 'Relationship',
+                              id: { $: 'navigation.params.card' },
+                              fields: { relationshipTypeId: { $: 'event.detail' } },
                             },
                           ],
                         },
@@ -406,8 +403,14 @@ const relationshipKind: SchemaNode = {
                                 // An empty string, which the SDK reads as "clear this
                                 // property".
                                 onClick: {
-                                  $invoke: 'recordStore.updateRecordField',
-                                  args: ['Relationship', { $: 'navigation.params.card' }, 'relationshipTypeId', ''],
+                                  $invoke: 'ops.core.editRecord',
+                                  args: [
+                                    {
+                                      entity: 'Relationship',
+                                      id: { $: 'navigation.params.card' },
+                                      fields: { relationshipTypeId: '' },
+                                    },
+                                  ],
                                 },
                               },
                               children: [{ type: 'we-icon', props: { name: 'x' } }],

@@ -11,7 +11,7 @@ import { describe, expect, it } from 'vitest';
 import { describeDestructive } from '../src/shared/destructiveWording';
 
 describe('deleting a set of records', () => {
-  const ask = (records: unknown) => describeDestructive('recordStore.deleteRecords', [records]);
+  const ask = (records: unknown) => describeDestructive('ops.core.deleteRecords', [{ records }]);
 
   it('counts what is in the list', () => {
     /*
@@ -20,9 +20,9 @@ describe('deleting a set of records', () => {
       the difference between three and thirty is the difference between yes and no.
     */
     const many = ask([
-      { recordId: 'a', recordType: 'TaskBlock' },
-      { recordId: 'b', recordType: 'TaskBlock' },
-      { recordId: 'c', recordType: 'TaskBlock' },
+      { id: 'a', entity: 'TaskBlock' },
+      { id: 'b', entity: 'TaskBlock' },
+      { id: 'c', entity: 'TaskBlock' },
     ]);
 
     expect(many.title).toBe('Delete 3 TaskBlocks?');
@@ -32,13 +32,13 @@ describe('deleting a set of records', () => {
   it('names the kind where the set agrees on one', () => {
     // A sweep usually catches one kind of thing, and naming it says what is about to be lost where
     // a bare count says only how much.
-    expect(ask([{ recordId: 'a', recordType: 'EventBlock' }]).title).toBe('Delete this EventBlock?');
+    expect(ask([{ id: 'a', entity: 'EventBlock' }]).title).toBe('Delete this EventBlock?');
   });
 
   it('falls back to "records" for a mixed selection', () => {
     const mixed = ask([
-      { recordId: 'a', recordType: 'TaskBlock' },
-      { recordId: 'b', recordType: 'EventBlock' },
+      { id: 'a', entity: 'TaskBlock' },
+      { id: 'b', entity: 'EventBlock' },
     ]);
 
     expect(mixed.title).toBe('Delete 2 records?');
@@ -48,7 +48,7 @@ describe('deleting a set of records', () => {
     // The direction to fail in: a destructive action whose arguments surprise this still gets a
     // dialog, rather than a confident sentence about a count of zero.
     expect(ask(undefined).title).toBe('Delete 0 records?');
-    expect(ask([{ recordId: 'a' }]).title).toBe('Delete this record?');
+    expect(ask([{ id: 'a' }]).title).toBe('Delete this record?');
   });
 });
 

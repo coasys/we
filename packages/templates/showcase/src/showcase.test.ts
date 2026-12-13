@@ -797,7 +797,8 @@ describe('the workshop template’s call selection', () => {
     */
     const json = JSON.stringify(workshop);
 
-    expect(json).toContain('"$invoke":"recordStore.deleteRecords"');
+    expect(json).toContain('"$invoke":"ops.core.deleteRecords"');
+    expect(json).not.toContain('recordStore.deleteRecords');
     expect(json).toContain('"condition":{"$":"count(event.records)"}');
     expect(json).toContain('"id":"delete"');
   });
@@ -1595,13 +1596,13 @@ describe('the workshop’s canvas', () => {
     /*
       The inspector already shows every value a record has, so it is the surface that edits them.
       Each control writes as it commits — no Save button, since a record is shared and a buffered
-      form would be state nobody else could see — through the one action that takes the field name.
+      form would be state nobody else could see — through the one operation, the field named in it.
     */
     const inspector = panel('inspector');
 
     expect(inspector).toContain('"$toggleLocal":"editing"');
     expect(inspector).toContain(
-      '"$invoke":"recordStore.updateRecordField","args":[{"$":"navigation.params.cardType"},{"$":"navigation.params.card"},{"$":"field.name"},{"$":"event.detail"}]',
+      '"$invoke":"ops.core.editRecord","args":[{"entity":{"$":"navigation.params.cardType"},"id":{"$":"navigation.params.card"},"fields":{"$":"put({}, field.name, event.detail)"}}]',
     );
     expect(inspector).not.toContain('ops.core.createRecord');
     /*
@@ -1619,7 +1620,7 @@ describe('the workshop’s canvas', () => {
       if (Array.isArray(value)) return value.forEach(seek);
       if (!value || typeof value !== 'object') return;
       for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
-        if (key === 'onInput' && JSON.stringify(inner).includes('updateRecordField')) {
+        if (key === 'onInput' && JSON.stringify(inner).includes('ops.core.editRecord')) {
           writesOnInput.push(JSON.stringify(inner));
         }
         seek(inner);

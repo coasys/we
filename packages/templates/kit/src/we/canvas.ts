@@ -261,24 +261,20 @@ export function canvasUndo(canvas: SchemaProp, treeOn?: string) {
  * gone. Deleted any other way (`record.delete`), the canvas's undo kept its entries, and "undo move
  * card" moved the placement of a card nobody could see. So every delete a canvas offers goes through
  * here, the inspector's beside it included (`InspectorPanelOptions.deleteRecords`). While the canvas
- * is read as a tree, undo is the record store's own stack, which its `deleteRecords` forgets instead.
+ * is read as a tree its drops are undone by the host's own stack, which the host forgets after any
+ * delete.
  */
-export function canvasDelete(canvas: SchemaProp, treeOn?: string): (records: string) => SchemaProp {
+export function canvasDelete(canvas: SchemaProp): (records: string) => SchemaProp {
   const key = canvasUndoKey(canvas);
-  return (records) => {
-    const keyed = {
-      $invoke: 'ops.core.deleteRecords',
-      args: [
-        {
-          $: `{ records: ${records}.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }`,
-        },
-        { $: `{ history: ${key}, label: 'delete' }` },
-      ],
-    };
-    if (!treeOn) return keyed;
-    const store = { $invoke: 'recordStore.deleteRecords', args: [{ $: records }] };
-    return { $if: { condition: { $: treeOn }, then: store, else: keyed } };
-  };
+  return (records) => ({
+    $invoke: 'ops.core.deleteRecords',
+    args: [
+      {
+        $: `{ records: ${records}.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }`,
+      },
+      { $: `{ history: ${key}, label: 'delete' }` },
+    ],
+  });
 }
 
 /** A connection drawn on a canvas, as `ops.core.connectRecords` takes it: its ends, and their titles for its key. */
@@ -300,7 +296,7 @@ export function canvasEditing({
   const C = expressionOf(canvas);
   const KEY = canvasUndoKey(canvas);
   const undo = canvasUndo(canvas, treeOn);
-  const deleteNow = canvasDelete(canvas, treeOn);
+  const deleteNow = canvasDelete(canvas);
   /** A card's look, previewed while a control moves and written once it settles, under one key per card and field. */
   const STYLE_FIELDS_OF = (nodes: string, field: string, value: string) =>
     `{ canvas: ${C}, nodes: ${nodes}, fields: put({}, ${field}, ${value} ? ${value} : null) }`;

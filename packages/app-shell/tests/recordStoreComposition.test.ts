@@ -80,7 +80,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const store = build();
     for (const member of [
       'creatable', // the catalog
-      'rekeyConnection', // connections
       'anchorOnCanvas', // the canvas
       'arrangeOnTree', // the tree
       'dropOnCanvas', // drops

@@ -991,15 +991,6 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     canvasPreviews: WIRING,
     createCardOnCanvas: action('content'),
     /*
-      Destructive, where taking a card off a canvas (`core.clearPlacements`) is not, and the pair is
-      the whole point.
-
-      Taking a card off a canvas ends a placement; this ends the records, for everybody, with no way
-      back. So the host asks — once for the whole list, which is why this exists rather than a
-      template looping `record.delete` and stacking a dialog per card.
-    */
-    deleteRecords: destructive('content'),
-    /*
       Undo over a canvas read as a tree, whose drops are still this store's. Not destructive: every
       entry it replays is itself an ordinary `content` write that was already granted when it was
       made. Everything else on a canvas is undone through the `history` contract.
@@ -1011,16 +1002,14 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     rerouteOnCanvas: action('content'),
     retargetOnCanvas: action('content'),
     arrangeOnTree: action('content'),
-    setTypeColor: action('content'),
     // The rest of a type's presentation in the space's key, written as the colour beside it is.
     setSpaceTypePresentation: WIRING,
     dropOnCanvas: action('content'),
     // Writes posts into the space on screen and nowhere else; what it reads from elsewhere is only
     // what this agent already holds. A space's template offering a drop target is the product.
     bringIn: action('content'),
-    updateRecordField: action('content'),
-    // Follows a content write — a connection's label — made through `record.update`.
-    rekeyConnection: action('content'),
+    // The host's work around `core.editRecord`, registered by `wireHost`; never a template's to read.
+    hostSteps: WIRING,
   },
 
   themeStore: {
@@ -2029,6 +2018,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'setViewVisible',
       'setModuleVisible',
       'setMyModuleSetting',
+      'viewSlots',
     ],
     policyStore: ['canAdministerCurrentSpace', 'policy'],
   },

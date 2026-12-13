@@ -1,5 +1,14 @@
 import type { SchemaNode } from '@we/schema-shared';
-import { canvasEditing, canvasUndo, composerModal, emptyState, field, formModal, landmark } from '@we/template-kit';
+import {
+  canvasDelete,
+  canvasEditing,
+  canvasUndo,
+  composerModal,
+  emptyState,
+  field,
+  formModal,
+  landmark,
+} from '@we/template-kit';
 
 import { canvasLegend } from './Legend';
 import { clearOnEmptySelection, selectNode } from './NodeDetail';
@@ -240,7 +249,7 @@ const canvasCards: SchemaNode = {
       {
         $if: {
           condition: { $: "event.action == 'delete'" },
-          then: { $invoke: 'recordStore.deleteRecords', args: [{ $: 'event.records' }] },
+          then: canvasDelete(CANVAS)('event.records'),
         },
       },
       /*
@@ -266,7 +275,7 @@ const canvasCards: SchemaNode = {
     onDeleteSelection: {
       $if: {
         condition: { $: 'count(event.records)' },
-        then: { $invoke: 'recordStore.deleteRecords', args: [{ $: 'event.records' }] },
+        then: canvasDelete(CANVAS)('event.records'),
       },
     },
     onNodeClick: selectNode,

@@ -60,7 +60,7 @@ export const cardsView: TemplateSchema = {
         'view-state': '^0.2',
         presence: '^0.1',
         identity: '^0.4',
-        'space-settings': '^0.3',
+        'space-settings': '^0.4',
         appearance: '^0.4',
         entities: '^0.4',
       },

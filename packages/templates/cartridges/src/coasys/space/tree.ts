@@ -548,7 +548,7 @@ const showViewIn = (slot: string, view: string, toggle = false): SchemaProp[] =>
   },
 ];
 
-const SLOTS_WITH_VIEWS = 'spaceStore.viewSlots.filter(s, count(s.options) > 0)';
+const SLOTS_WITH_VIEWS = 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)';
 const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
 const VIEW_OF = "split(event.detail.value, '|')[2]";
 
@@ -608,7 +608,7 @@ const viewsGroup = group(
     action: {
       type: '$if',
       props: {
-        condition: { $: 'shell && count(spaceStore.viewSlots) > 0' },
+        condition: { $: 'shell && count(spaceSettings.viewSlots) > 0' },
         then: {
           type: 'DropdownMenu',
           props: {
@@ -618,8 +618,8 @@ const viewsGroup = group(
             size: 'xs',
             itemSize: 'sm',
             placement: 'bottom-end',
-            items: { $: "spaceStore.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })" },
-            onSelect: { $invoke: 'shell.startView', args: [{ $: 'find(spaceStore.viewSlots, { id: arg.id })' }] },
+            items: { $: "spaceSettings.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })" },
+            onSelect: { $invoke: 'shell.startView', args: [{ $: 'find(spaceSettings.viewSlots, { id: arg.id })' }] },
           },
         },
       },

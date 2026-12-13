@@ -113,27 +113,25 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   describe('deleting records', () => {
+    /** A delete as every caller makes one, with the record store's work around it registered. */
+    const deleteAll = (store: ReturnType<typeof mount>, records: { entity: string; id: string }[]) => {
+      for (const [name, steps] of Object.entries(store.hostSteps))
+        disposers.push(testOperations.hostSteps(name, steps));
+      return testOperations.invoke('core.deleteRecords', { records }, { dataset: handle });
+    };
+
     it('deletes every record in the list', async () => {
       const store = mount();
       await model('TaskBlock').create(handle, { title: 'One' }, { id: 'r1' });
       await model('EventBlock').create(handle, { title: 'Two', startDate: '2026-11-24' }, { id: 'r2' });
 
-      await store.deleteRecords([
-        { recordId: 'r1', recordType: 'TaskBlock' },
-        { recordId: 'r2', recordType: 'EventBlock' },
+      await deleteAll(store, [
+        { id: 'r1', entity: 'TaskBlock' },
+        { id: 'r2', entity: 'EventBlock' },
       ]);
 
       expect(await model('TaskBlock').findOne(handle, { where: { id: 'r1' } })).toBeNull();
       expect(await model('EventBlock').findOne(handle, { where: { id: 'r2' } })).toBeNull();
-    });
-
-    it('ignores rows that name no record', async () => {
-      const store = mount();
-      await model('TaskBlock').create(handle, { title: 'One' }, { id: 'r1' });
-
-      await store.deleteRecords([{ recordId: '', recordType: 'TaskBlock' }, { recordType: 'TaskBlock' }, undefined!]);
-
-      expect(await model('TaskBlock').findAll(handle)).toHaveLength(1);
     });
   });
 });
@@ -169,11 +167,11 @@ describe('deleting from a canvas, and its undo', () => {
     expect(JSON.stringify(inspectorPanel())).toContain('"$invoke":"record.delete"');
   });
 
-  it('still deletes through the record store while the canvas is a tree, whose undo that store holds', () => {
+  it('deletes through the one operation while the canvas is a tree too, whose undo the host forgets after it', () => {
     const tree = JSON.stringify(
       canvasEditing({ canvas: CANVAS, onReview: [], treeOn: 'local.tree' }).onDeleteSelection,
     );
-    expect(tree).toContain('recordStore.deleteRecords');
+    expect(tree).not.toContain('recordStore.deleteRecords');
     expect(tree).toContain('ops.core.deleteRecords');
   });
 
