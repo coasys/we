@@ -595,7 +595,7 @@ VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer,
 
 - `bar` — Bars: from zero to the value along the quantitative axis, across a band of the other. With x and x2 on a time axis and y on lanes, a span (a roadmap task, a project). Stacks when a color field splits a band.
   - cornerRadius: number — Rounded corners, px.
-  - thickness: number — Across the axis when there is no band to fill (a time axis), px.
+  - thickness: number — Across the axis, px: on a time axis, or narrower than a lane band (centred in it).
   - color: string — A theme role (accent, text-muted, green, blue), a palette position (green-500) or CSS.
   - Example: `{ "mark": "bar", "encoding": { "x": { "field": "day", "type": "nominal" }, "y": { "field": "posts", "type": "quantitative", "aggregate": "sum" } } }`
 - `rect` — A box from x to x2 and y to y2; a channel left out fills the plot that way (a background band).

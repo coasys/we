@@ -29,6 +29,7 @@ How WE is designed and why.
 - [Package Conventions](architecture/package-conventions.md) — How packages are structured and named in the monorepo
 - [Routing & View State](architecture/routing-and-view-state.md) — Where UI state lives: path, query params (`syncParam`), device (`persist`), or nowhere — and how links carry template/theme suggestions
 - [Time and Calendars](architecture/time-and-calendars.md) — Clocks (the moment, the range played, the range in view) and calendar systems as data: a community's own units of time, read by templates through the `calendar` functions
+- [Visualisation](architecture/visualisation.md) — Charts as data: a Vega-Lite-like grammar drawn by WE's own renderer, with slots for template nodes and time axes bound to clocks; and what it does not do
 - [Template Fragments](architecture/template-fragments.md) — The template kit: what fragments are, the extraction threshold, and where the fragment layer is going. Read before adding to `@we/template-kit`
 - [Why a Meta-App Instead of Many Separate Apps?](architecture/meta-app-vs-separate-apps.md) — Why shared continuity and cumulative evolution matter
 - [Practical Examples](architecture/examples.md) — Simple examples of how WE ideas work in practice

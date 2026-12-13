@@ -150,6 +150,13 @@ its reads go through `createGraphDataHost` (`app-shell/src/shared/graphDataHost.
 backend like any `$query`.
 See `packages/graph-system/README.md` for the decisions worth knowing before changing anything.
 
+## Visualisation system
+
+`packages/vis-system/` is the chart engine behind `VisChart`: `@we/vis-core` (the spec grammar, scales
+and the layout to a neutral scene) and `@we/vis-solid` (the SVG/canvas renderer). The Charts module,
+`@we/module-vis`, contributes the component, its catalogue and parts. See
+[`visualisation.md`](visualisation.md).
+
 ## The two fragment kits
 
 Reusable template fragments — authoring-time helpers that expand to plain schema nodes — live in
