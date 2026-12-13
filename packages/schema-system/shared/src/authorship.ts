@@ -14,6 +14,8 @@
  * `undefined` left out), so the same content always hashes the same however it was saved. The
  * signature is over the UTF-8 bytes of `we-authorship:v1:<hash>`: a prefix of its own, so a
  * signature made for this can never be replayed as a signature over anything else the key signs.
+ * A key that signs only digests (as some backends' agent keys do) marks it `digest: 'sha-256'`: the
+ * signature is then over the SHA-256 of those same bytes.
  *
  * Three levels, which is what a host decides trust by:
  *
@@ -40,9 +42,17 @@ export interface Authorship {
   hash: string;
   /** The signing key, as a `did:key` (Ed25519). */
   key: string;
-  /** Ed25519 over `we-authorship:v1:<hash>`, base64url without padding. */
+  /** Ed25519 over `we-authorship:v1:<hash>` (or its SHA-256, with `digest`), base64url without padding. */
   signature: string;
+  /**
+   * Absent: the signature is over the bytes themselves. `'sha-256'`: over their SHA-256, for a key
+   * that signs only digests. Any other value is a scheme this build does not read.
+   */
+  digest?: AuthorshipDigest;
 }
+
+/** How the signed bytes reach the key: `'sha-256'` is the only digest a signature may be over. */
+export type AuthorshipDigest = 'sha-256';
 
 /** What checking a piece of work's authorship found. */
 export interface AuthorshipCheck {
@@ -55,9 +65,12 @@ export interface AuthorshipCheck {
   problem?: string;
 }
 
-/** A backend's signing key, lent to sign a piece of work: Ed25519, named as a `did:key`. */
+/**
+ * A backend's signing key, lent to sign a piece of work: Ed25519, named as a `did:key`. A key that
+ * signs the SHA-256 of what it is given, not the bytes, says so with `digest`.
+ */
 export interface Signer {
-  sign(bytes: Uint8Array): Promise<{ key: string; signature: Uint8Array }>;
+  sign(bytes: Uint8Array): Promise<{ key: string; signature: Uint8Array; digest?: AuthorshipDigest }>;
 }
 
 export const AUTHORSHIP_FIELD = 'authorship';
@@ -122,8 +135,9 @@ export function signedBytes(hash: string): Uint8Array<ArrayBuffer> {
 export async function signWork<T extends object>(work: T, signer: Signer): Promise<T & { authorship: Authorship }> {
   const content = contentOf(work);
   const hash = await contentHash(content);
-  const { key, signature } = await signer.sign(signedBytes(hash));
-  return { ...(content as T), authorship: { v: 1, hash, key, signature: toBase64url(signature) } };
+  const { key, signature, digest } = await signer.sign(signedBytes(hash));
+  const authorship: Authorship = { v: 1, hash, key, signature: toBase64url(signature), ...(digest ? { digest } : {}) };
+  return { ...(content as T), authorship };
 }
 
 /**
@@ -137,8 +151,10 @@ export async function checkAuthorship(work: unknown, opts: { attested?: boolean 
   if (claimed === undefined) return { level: opts.attested ? 'backend-attested' : 'unverified', hash };
   const fail = (problem: string): AuthorshipCheck => ({ level: 'unverified', hash, problem });
   if (!claimed || typeof claimed !== 'object') return fail('Its authorship is not an object.');
-  const { v, hash: signedHash, key, signature } = claimed as Partial<Authorship>;
+  const { v, hash: signedHash, key, signature, digest } = claimed as Partial<Authorship>;
   if (v !== 1) return fail(`Its authorship is in a format this build does not read (${String(v)}).`);
+  if (digest !== undefined && digest !== 'sha-256')
+    return fail(`It was signed in a way this build does not read (${String(digest)}).`);
   if (signedHash !== hash) return fail('It was changed after it was signed.');
   const publicKey = publicKeyFromDidKey(key ?? '');
   if (!publicKey) return fail('It names a signing key this build cannot read.');
@@ -147,7 +163,9 @@ export async function checkAuthorship(work: unknown, opts: { attested?: boolean 
   try {
     const subtle = globalThis.crypto.subtle;
     const imported = await subtle.importKey('raw', new Uint8Array(publicKey), { name: 'Ed25519' }, false, ['verify']);
-    const ok = await subtle.verify({ name: 'Ed25519' }, imported, new Uint8Array(sig), signedBytes(hash));
+    const message =
+      digest === 'sha-256' ? new Uint8Array(await subtle.digest('SHA-256', signedBytes(hash))) : signedBytes(hash);
+    const ok = await subtle.verify({ name: 'Ed25519' }, imported, new Uint8Array(sig), message);
     return ok ? { level: 'signed', hash, key } : fail('Its signature does not match its key.');
   } catch {
     return fail('This host cannot check an Ed25519 signature.');

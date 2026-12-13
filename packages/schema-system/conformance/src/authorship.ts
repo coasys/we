@@ -9,7 +9,7 @@
  *
  * `problem` is recorded as present or not, never its wording: the sentence is the host's own.
  */
-import { checkAuthorship, signerFromSeed, signWork } from '@we/schema-shared';
+import { checkAuthorship, type Signer, signerFromSeed, signWork } from '@we/schema-shared';
 
 type Work = Record<string, unknown>;
 type Signed = Work & { authorship: Record<string, unknown> };
@@ -18,7 +18,8 @@ interface AuthorshipCase {
   id: string;
   note: string;
   attested?: boolean;
-  make: (sign: (work: Work, seed?: number) => Promise<Signed>) => Promise<Work>;
+  /** `seed` picks the key; `digest` signs as a key that signs only the SHA-256 of what it is given. */
+  make: (sign: (work: Work, seed?: number, digest?: boolean) => Promise<Signed>) => Promise<Work>;
 }
 
 const BUNDLE: Work = {
@@ -51,6 +52,27 @@ export const AUTHORSHIP_CASES: AuthorshipCase[] = [
     id: 'authorship.signed.other-author',
     note: 'Another key signing the same content: signed, by that other key.',
     make: (sign) => sign(BUNDLE, 2),
+  },
+  {
+    id: 'authorship.signed.digest',
+    note: "Signed by a key that signs only digests, marked digest 'sha-256': signed, by that key.",
+    make: (sign) => sign(BUNDLE, 1, true),
+  },
+  {
+    id: 'authorship.digest.unmarked',
+    note: 'A signature over the digest, presented without the mark: it does not check over the bytes, so unverified.',
+    make: async (sign) => {
+      const { digest: _digest, ...authorship } = (await sign(BUNDLE, 1, true)).authorship;
+      return { ...BUNDLE, authorship };
+    },
+  },
+  {
+    id: 'authorship.unknown-digest',
+    note: 'Signed over a digest this format does not name: unverified, never guessed at.',
+    make: async (sign) => {
+      const signed = await sign(BUNDLE, 1, true);
+      return { ...signed, authorship: { ...signed.authorship, digest: 'sha-512' } };
+    },
   },
   {
     id: 'authorship.changed',
@@ -117,9 +139,16 @@ export const AUTHORSHIP_CASES: AuthorshipCase[] = [
 
 export async function recordAuthorship() {
   const signers = new Map<number, Awaited<ReturnType<typeof signerFromSeed>>>();
-  const sign = async (work: Work, n = 1) => {
+  const sign = async (work: Work, n = 1, digest = false) => {
     if (!signers.has(n)) signers.set(n, await signerFromSeed(seed(n)));
-    return (await signWork(work, signers.get(n)!)) as unknown as Signed;
+    const signer = signers.get(n)!;
+    const digestSigner: Signer = {
+      async sign(bytes) {
+        const hashed = new Uint8Array(await globalThis.crypto.subtle.digest('SHA-256', new Uint8Array(bytes)));
+        return { ...(await signer.sign(hashed)), digest: 'sha-256' };
+      },
+    };
+    return (await signWork(work, digest ? digestSigner : signer)) as unknown as Signed;
   };
   const cases = [];
   for (const c of AUTHORSHIP_CASES) {

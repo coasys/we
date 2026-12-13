@@ -195,6 +195,7 @@ export {
   type Authorship,
   type AuthorshipCheck,
   AUTHORSHIP_FIELD,
+  type AuthorshipDigest,
   type AuthorshipLevel,
   canonicalJson,
   checkAuthorship,

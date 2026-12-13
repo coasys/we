@@ -104,6 +104,108 @@
       }
     },
     {
+      "id": "authorship.signed.digest",
+      "note": "Signed by a key that signs only digests, marked digest 'sha-256': signed, by that key.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+          "signature": "L51PmfEIInnl4RtsyzM6ZLaZ16GwI9w_Wr6izjYhzU_6EANOUn78WIrjbXs_WYF5W-ID617oxJ-LPwxWFOhjCw",
+          "digest": "sha-256"
+        }
+      },
+      "expect": {
+        "level": "signed",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+        "problem": false
+      }
+    },
+    {
+      "id": "authorship.digest.unmarked",
+      "note": "A signature over the digest, presented without the mark: it does not check over the bytes, so unverified.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+          "signature": "L51PmfEIInnl4RtsyzM6ZLaZ16GwI9w_Wr6izjYhzU_6EANOUn78WIrjbXs_WYF5W-ID617oxJ-LPwxWFOhjCw"
+        }
+      },
+      "expect": {
+        "level": "unverified",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "problem": true
+      }
+    },
+    {
+      "id": "authorship.unknown-digest",
+      "note": "Signed over a digest this format does not name: unverified, never guessed at.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+          "signature": "L51PmfEIInnl4RtsyzM6ZLaZ16GwI9w_Wr6izjYhzU_6EANOUn78WIrjbXs_WYF5W-ID617oxJ-LPwxWFOhjCw",
+          "digest": "sha-512"
+        }
+      },
+      "expect": {
+        "level": "unverified",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "problem": true
+      }
+    },
+    {
       "id": "authorship.changed",
       "note": "Changed after it was signed: the hash no longer matches, so unverified.",
       "work": {

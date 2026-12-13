@@ -350,7 +350,11 @@ export interface BackendPorts {
  * their `author`; who a signing key speaks for is the person port's question.
  */
 export interface SignerPort {
-  sign(bytes: Uint8Array): Promise<{ key: string; signature: Uint8Array }>;
+  /**
+   * `digest: 'sha-256'` when the key signs the SHA-256 of `bytes` rather than `bytes` themselves,
+   * as an agent key that hashes every message before signing does. A checker hashes the same way.
+   */
+  sign(bytes: Uint8Array): Promise<{ key: string; signature: Uint8Array; digest?: 'sha-256' }>;
 }
 
 /**

@@ -31,6 +31,11 @@ A bundle MAY carry `authorship`:
 | `key`       | REQUIRED. The signing key, as a [`did:key`](https://w3c-ccg.github.io/did-method-key/) for an Ed25519 public key (multicodec `0xed01`, multibase base58btc).           |
 | `signature` | REQUIRED. An [Ed25519](https://www.rfc-editor.org/rfc/rfc8032) signature over the UTF-8 bytes of `we-authorship:v1:` followed by `hash`, in base64url without padding. |
 
+`authorship` MAY also carry `digest`. Absent, the signature is over the bytes above. `"sha-256"`
+means the signature is over the SHA-256 of those same bytes, for a key that signs only digests (a
+backend whose agent key hashes every message before signing it). A host reads any other value as
+unverified: a scheme it does not know is never guessed at.
+
 The field is additive to every bundle format: a host that does not read it installs the bundle as
 unverified, and a signed bundle stays readable by any host that reads its `formatVersion`.
 
@@ -93,6 +98,7 @@ host reports a reason; its wording is the host's own. The works are signed as th
 with fixed seeds, which an implementation never needs.
 
 Pinned by: `authorship.signed`, `authorship.signed.key-order`, `authorship.signed.other-author`,
+`authorship.signed.digest`, `authorship.digest.unmarked`, `authorship.unknown-digest`,
 `authorship.changed`, `authorship.wrong-key`, `authorship.bad-signature`,
 `authorship.unknown-key-kind`, `authorship.unknown-version`, `authorship.unsigned`,
 `authorship.attested`, `authorship.attested.signed`, `authorship.attested.broken`.

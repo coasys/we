@@ -7,6 +7,7 @@ import {
   didKeyFromPublicKey,
   newSigner,
   publicKeyFromDidKey,
+  type Signer,
   signerFromSeed,
   signWork,
 } from './authorship';
@@ -50,6 +51,28 @@ describe('authorship', () => {
     expect(signed.authorship.key).toBe(signer.key);
     const check = await checkAuthorship(signed);
     expect(check).toEqual({ level: 'signed', hash: signed.authorship.hash, key: signer.key });
+  });
+
+  it('checks a signature over the digest, marked sha-256, as signed; unmarked or unknown, as unverified', async () => {
+    const seeded = await signerFromSeed(SEED);
+    // A key that signs only the SHA-256 of what it is given, as some backends' agent keys do.
+    const digestSigner: Signer = {
+      async sign(bytes) {
+        const hashed = new Uint8Array(await crypto.subtle.digest('SHA-256', new Uint8Array(bytes)));
+        return { ...(await seeded.sign(hashed)), digest: 'sha-256' };
+      },
+    };
+    const signed = await signWork(WORK, digestSigner);
+    expect(signed.authorship.digest).toBe('sha-256');
+    expect(await checkAuthorship(signed)).toEqual({ level: 'signed', hash: signed.authorship.hash, key: seeded.key });
+
+    const { digest: _digest, ...unmarked } = signed.authorship;
+    expect(await checkAuthorship({ ...WORK, authorship: unmarked })).toMatchObject({ level: 'unverified' });
+    expect(await checkAuthorship({ ...signed, authorship: { ...signed.authorship, digest: 'sha-512' } })).toMatchObject(
+      { level: 'unverified', problem: expect.stringContaining('sha-512') },
+    );
+    // A plain signer's work carries no digest at all.
+    expect('digest' in (await signWork(WORK, seeded)).authorship).toBe(false);
   });
 
   it('signs deterministically from a seed', async () => {
