@@ -540,17 +540,11 @@ function body(screen: Screen): Child[] {
       ];
     }
     case 'enter-offer': {
-      const link = textField('Link', '', 'coasys:offer:1:…');
-      const host = screen.host === undefined ? null : textField('Host address', screen.host, 'https://…');
-      if (host) host.input.type = 'url';
-      const go = () =>
-        step({ kind: 'offer', link: link.input.value.trim(), ...(host ? { host: host.input.value.trim() } : {}) }, [
-          link.input,
-        ]);
+      const link = textField('Link', screen.link ?? '', 'coasys:offer:1:…');
+      const go = () => step({ kind: 'offer', link: link.input.value.trim() }, [link.input]);
       const scan = scanInto('coasys:offer:1:', link.input, go);
       return [
         link.label,
-        ...(host ? [host.label] : []),
         ...errorLine(screen.error),
         ...scan.problem,
         el(

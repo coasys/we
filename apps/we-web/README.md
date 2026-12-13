@@ -47,7 +47,8 @@ pnpm --filter @we/app-web acceptance # the built page in Chrome, with no executo
 
 The acceptance test (`acceptance/base.acceptance.mjs`) serves `dist/` and acts as a person does: the
 phone's first run and its three doors, "Link to another device" leaving for the phone's identity page,
-"Skip for now" → where to connect → the hand-off, offline → "Try again" → back online, then the
+no "Skip for now" on the phone (a stored skip is ignored), Settings and Devices from the first run, with
+an identity where to connect → offline → "Try again" → back online, then the
 browser's connection choice → the hand-off, and a browser's stored session resumed. The phone's native
 `DeviceKey` plugin is the one stand-in. `WE_CHROME` names the Chrome to run (`/usr/bin/google-chrome`
 by default), and `WE_COASYS_SHOTS=<dir>` keeps a screenshot after each step.
@@ -61,12 +62,12 @@ checked-in ones. `dist/` holds whichever seed was built last.
 `src/platform/` holds the `BaseHost` for each device this page runs on; the desktop shells render the
 same `BaseBoot` from their own entries with the shell's `desktopBaseHost`:
 
-| File                                                        | Host                    | Identity                | Places                                                |
-| ----------------------------------------------------------- | ----------------------- | ----------------------- | ----------------------------------------------------- |
-| `webBaseHost.ts`                                            | A browser               | none                    | AD4M Connect                                          |
-| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the executor the phone's key logs in to, AD4M Connect |
-| `chooseBaseHost.ts`                                         | Picks one of the two    | by the plugin answering |                                                       |
-| `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service     | this computer, and the account's servers (Electron)   |
+| File                                                        | Host                    | Identity                | Places                                              |
+| ----------------------------------------------------------- | ----------------------- | ----------------------- | --------------------------------------------------- |
+| `webBaseHost.ts`                                            | A browser               | none                    | AD4M Connect                                        |
+| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the hosts the person added in Settings (key login)  |
+| `chooseBaseHost.ts`                                         | Picks one of the two    | by the plugin answering |                                                     |
+| `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service     | this computer, and the account's servers (Electron) |
 
 **The desktop's remote servers** are listed where the shell keeps them (Electron; Tauri keeps none).
 Picking a row records it with the shell (a server's address, or none for this computer), and resuming
