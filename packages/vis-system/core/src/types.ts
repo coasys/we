@@ -26,7 +26,7 @@ export type Length = number | `${number}%`;
 
 /**
  * A mark: its type, and properties that hold for every datum unless a channel says otherwise.
- * Colours are theme roles (`accent`, `muted`), palette tokens (`green-500`) or CSS.
+ * Colours are theme roles (`accent`, `text-muted`, `green`), palette tokens (`green-500`) or CSS.
  */
 export interface MarkDef {
   type: MarkType;

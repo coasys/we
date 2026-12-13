@@ -4,7 +4,7 @@
  * into a scene of positioned marks. No DOM and no framework: renderers draw the scene.
  */
 export type * from './types';
-export { layout, flatten, channelValue, markDef, type LayoutOptions, type Leaf } from './layout';
+export { layout, flatten, channelValue, markDef, timeExtent, type LayoutOptions, type Leaf } from './layout';
 export { describe, type VisDescription, type VisTable } from './describe';
 export {
   validateSpec,

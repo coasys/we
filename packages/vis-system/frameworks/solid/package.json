@@ -1,0 +1,45 @@
+{
+  "name": "@we/vis-solid",
+  "version": "0.1.0",
+  "description": "SolidJS renderer for the visualisation engine — SVG, or canvas past a mark count, with selection, pan and zoom on a clock, node slots and a text alternative",
+  "license": "MIT",
+  "type": "module",
+  "scripts": {
+    "build:steps": "tsup",
+    "build": "we-build",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit"
+  },
+  "types": "dist/index.d.ts",
+  "exports": {
+    ".": {
+      "solid": "./src/index.ts",
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    }
+  },
+  "files": [
+    "dist"
+  ],
+  "dependencies": {
+    "@we/vis-core": "workspace:*"
+  },
+  "peerDependencies": {
+    "@we/design-utils": "workspace:*",
+    "solid-js": "^1.9.18"
+  },
+  "devDependencies": {
+    "@we/cli": "workspace:*",
+    "@we/clock": "workspace:*",
+    "@we/design-utils": "workspace:*",
+    "esbuild-plugin-solid": "^0.6.0",
+    "happy-dom": "^21.0.4",
+    "solid-js": "^1.9.18",
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "vite": "^8.3.5",
+    "vite-plugin-solid": "^2.11.15",
+    "vitest": "^5.0.5"
+  },
+  "sideEffects": false
+}

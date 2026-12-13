@@ -512,7 +512,7 @@ export function layout(spec: VisSpec, options: LayoutOptions = {}): Scene {
   const marks: SceneMark[] = [];
   const scene: Scene = { width, height, plot, marks, slots: [], scales: [] };
   const colour = buildColour(leaves, resolve);
-  const muted = resolve('muted');
+  const muted = resolve('text-muted');
   const border = resolve('border');
 
   if (spec.title) {
@@ -576,7 +576,7 @@ function paintFor(
       stroke: m.stroke ? resolve(m.stroke) : undefined,
     };
   return {
-    stroke: m.stroke ? resolve(m.stroke) : (main ?? resolve(m.type === 'rule' ? 'muted' : 'accent')),
+    stroke: m.stroke ? resolve(m.stroke) : (main ?? resolve(m.type === 'rule' ? 'text-muted' : 'accent')),
     fill: undefined,
   };
 }
@@ -1210,3 +1210,29 @@ function slotPoint(
 }
 
 export type { PlacedSlot };
+
+/**
+ * The span the spec's time data covers, in ms: what a chart contributes to its clock's range so the
+ * clock (and a scrubber on it) reaches every datum. Decorative layers — a lived band that runs from a
+ * birth date, say — are left out, so they do not stretch the range.
+ */
+export function timeExtent(spec: VisSpec, data?: readonly Datum[]): [number, number] | null {
+  if (!spec.time) return null;
+  let lo = Infinity;
+  let hi = -Infinity;
+  for (const leaf of flatten(spec, data)) {
+    if (leaf.mark.decorative) continue;
+    for (const channel of ['x', 'x2'] as const) {
+      const def = leaf.encoding[channel];
+      if (!def?.field) continue;
+      leaf.rows.forEach((row, i) => {
+        const t = toTime(channelValue(def, row, i));
+        if (Number.isFinite(t)) {
+          lo = Math.min(lo, t);
+          hi = Math.max(hi, t);
+        }
+      });
+    }
+  }
+  return Number.isFinite(lo) ? [lo, hi] : null;
+}

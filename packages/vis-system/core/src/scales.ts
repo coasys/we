@@ -268,24 +268,25 @@ export function formatNumber(value: number, format?: string): string {
 // ─── Colour ───────────────────────────────────────────────────────────────────
 
 /**
- * The colours a nominal colour channel takes by default, in order: the theme's accent, then palette
- * tokens a theme recolours. A renderer resolves each name to the theme's value.
+ * The colours a nominal colour channel takes by default, in order: the theme's accent, then the
+ * theme's colour roles, which a theme redefines for its own polarity (a scale position would flip
+ * from a pale tint to a deep one between light and dark). A renderer resolves each name.
  */
 export const CATEGORY_COLOURS = [
   'accent',
-  'blue-500',
-  'green-500',
-  'orange-500',
-  'purple-500',
-  'red-500',
-  'teal-500',
-  'yellow-500',
-  'pink-500',
-  'gray-500',
+  'blue',
+  'green',
+  'orange',
+  'purple',
+  'red',
+  'teal',
+  'yellow',
+  'pink',
+  'neutral',
 ];
 
 /** A sequential colour scale's two ends, by default: faint to full accent. */
-export const SEQUENTIAL_COLOURS = ['accent-100', 'accent-700'];
+export const SEQUENTIAL_COLOURS = ['accent-soft', 'accent'];
 
 export function ordinalScale(domain: string[], range: readonly unknown[]): (value: unknown) => unknown {
   const index = new Map(domain.map((value, i) => [value, i]));

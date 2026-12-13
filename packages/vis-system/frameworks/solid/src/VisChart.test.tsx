@@ -1,0 +1,151 @@
+/**
+ * The chart mounts, draws its scene, and turns presses, keys and the wheel into handlers and the
+ * clock's view. Geometry is the engine's and is tested there; these check the wiring.
+ */
+import { ClockRegistry } from '@we/clock';
+import type { Datum, VisSpec } from '@we/vis-core';
+import { render } from 'solid-js/web';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { VisChart } from './VisChart.solid';
+import type { VisChartProps } from './VisChart.types';
+
+let dispose: (() => void) | undefined;
+
+afterEach(() => {
+  dispose?.();
+  dispose = undefined;
+  document.body.innerHTML = '';
+});
+
+function mount(props: VisChartProps) {
+  const host = document.createElement('div');
+  document.body.append(host);
+  dispose = render(() => <VisChart {...props} />, host);
+  return host;
+}
+
+const bars: VisSpec = {
+  width: 300,
+  height: 200,
+  mark: 'bar',
+  encoding: { x: { field: 'day', type: 'nominal' }, y: { field: 'n', type: 'quantitative' } },
+};
+const rows: Datum[] = [
+  { day: 'Mon', n: 3 },
+  { day: 'Tue', n: 5 },
+];
+
+const press = (el: Element, init: PointerEventInit = {}) => {
+  el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0, ...init }));
+  el.dispatchEvent(new PointerEvent('pointerup', { bubbles: true, button: 0, ...init }));
+};
+
+describe('VisChart', () => {
+  it('draws the scene in SVG, with colours resolved to theme roles', () => {
+    const host = mount({ spec: bars, data: rows });
+    const rects = host.querySelectorAll('rect[data-mark]');
+    expect(rects).toHaveLength(2);
+    expect(rects[0].getAttribute('fill')).toBe('var(--we-role-accent)');
+    expect(rects[0].querySelector('title')?.textContent).toBe('day: Mon, n: 3');
+  });
+
+  it('carries a text alternative: a summary and a table', () => {
+    const host = mount({ spec: { ...bars, description: 'Posts per day' }, data: rows });
+    const figure = host.querySelector('[role="figure"]');
+    expect(figure?.getAttribute('aria-label')).toBe('Posts per day (2 in layer-0).');
+    const cells = [...host.querySelectorAll('td')].map((td) => td.textContent);
+    expect(cells).toEqual(['Mon', '3', 'Tue', '5']);
+  });
+
+  it('calls onSelect with the pressed datum, and with null when cleared', () => {
+    const onSelect = vi.fn();
+    const host = mount({ spec: bars, data: rows, onSelect });
+    press(host.querySelectorAll('rect[data-mark]')[1]);
+    expect(onSelect).toHaveBeenLastCalledWith({ day: 'Tue', n: 5 });
+    // The other bar of the layer fades; the selected one is ringed.
+    expect(host.querySelectorAll('rect[data-mark]')[0].getAttribute('opacity')).toBe('0.45');
+    press(host.querySelector('svg') as Element);
+    expect(onSelect).toHaveBeenLastCalledWith(null);
+  });
+
+  it('selects with the keyboard', () => {
+    const onSelect = vi.fn();
+    const host = mount({ spec: bars, data: rows, onSelect });
+    const figure = host.querySelector('[role="figure"]') as HTMLElement;
+    figure.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    figure.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', bubbles: true }));
+    figure.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', bubbles: true }));
+    expect(onSelect).toHaveBeenLastCalledWith({ day: 'Tue', n: 5 });
+  });
+
+  it('places its children at the slots', () => {
+    const host = mount({
+      spec: {
+        width: 200,
+        height: 200,
+        slots: [{ at: 'center' }],
+        mark: { type: 'arc', innerRadius: '50%' },
+        encoding: { theta: { field: 'n', type: 'quantitative' } },
+      },
+      data: rows,
+      children: <span class="centre">hub</span>,
+    });
+    const slot = host.querySelector('.we-vis-slot') as HTMLElement;
+    expect(slot.querySelector('.centre')?.textContent).toBe('hub');
+    expect(slot.style.left).toBe('100px');
+    expect(slot.style.transform).toBe('translate(-50%, -50%)');
+  });
+
+  it('follows a clock’s range in view, and pans it', () => {
+    const frames: (() => void)[] = [];
+    const clocks = new ClockRegistry({ now: () => 0, frame: (cb) => (frames.push(cb), () => undefined) });
+    const clock = clocks.get('main');
+    const from = Date.UTC(2026, 0, 1);
+    const to = Date.UTC(2027, 0, 1);
+    clock.setView(from, to);
+    const host = mount({
+      spec: {
+        width: 400,
+        height: 100,
+        padding: 0,
+        time: { clock: 'main' },
+        mark: 'point',
+        encoding: { x: { field: 'at', type: 'temporal' } },
+      },
+      data: [{ at: '2026-07-01' }],
+      clocks,
+    });
+    const point = host.querySelector('circle[data-mark]') as SVGCircleElement;
+    expect(Number(point.getAttribute('cx'))).toBeCloseTo(198, -1);
+    clock.setView(Date.UTC(2026, 6, 1), Date.UTC(2027, 6, 1));
+    expect(Number((host.querySelector('circle[data-mark]') as SVGCircleElement).getAttribute('cx'))).toBeCloseTo(0, 0);
+    // Shift+arrow pans the clock's view by a fifth.
+    const figure = host.querySelector('[role="figure"]') as HTMLElement;
+    figure.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', shiftKey: true, bubbles: true }));
+    const state = clock.get();
+    expect(state.viewFrom).toBeGreaterThan(Date.UTC(2026, 6, 1));
+    expect((state.viewTo as number) - (state.viewFrom as number)).toBeCloseTo(
+      Date.UTC(2027, 6, 1) - Date.UTC(2026, 6, 1),
+      -3,
+    );
+    // The chart's data reaches into the clock's range.
+    expect(clock.get().from).toBe(Date.parse('2026-07-01'));
+  });
+
+  it('switches to a canvas past the mark threshold', () => {
+    const many = Array.from({ length: 50 }, (_, i) => ({ x: i, y: i }));
+    const host = mount({
+      spec: {
+        width: 200,
+        height: 200,
+        mark: 'point',
+        encoding: { x: { field: 'x', type: 'quantitative' }, y: { field: 'y', type: 'quantitative' } },
+      },
+      data: many,
+      canvasAbove: 20,
+    });
+    expect(host.querySelector('canvas')).not.toBeNull();
+    expect(host.querySelector('svg')).toBeNull();
+  });
+});
