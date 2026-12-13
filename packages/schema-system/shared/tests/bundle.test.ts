@@ -94,8 +94,42 @@ describe('reading a bundle', () => {
   });
 
   it('refuses a bundle with nothing to install', () => {
-    const { app: _app, templates: _templates, theme: _theme, display: _display, ...empty } = minimal();
+    const {
+      app: _app,
+      templates: _templates,
+      theme: _theme,
+      display: _display,
+      recordTypes: _types,
+      ...empty
+    } = minimal();
     expect(paths(empty)).toContain('');
+  });
+});
+
+describe('one thing kept from a space', () => {
+  const { app: _app, templates: _templates, theme: _theme, display: _display, recordTypes, ...bare } = minimal();
+
+  it('may be only a kind of record, or only a flow', () => {
+    expect(paths({ ...bare, recordTypes })).toEqual([]);
+    const flow = {
+      name: 'Review',
+      entities: ['Species'],
+      states: [{ name: 'new' }, { name: 'done' }],
+      transitions: [{ from: 'new', to: 'done', name: 'Finish' }],
+    };
+    expect(paths({ ...bare, workflows: [flow] })).toEqual([]);
+  });
+
+  it('may be only a space’s rules, which must be rules', () => {
+    const policy = {
+      format: 1,
+      permissions: [
+        { action: '*', by: ['member'] },
+        { action: 'Policy.edit', by: [{ role: 'admin' }] },
+      ],
+    };
+    expect(readBundle({ ...bare, policy }).problems).toEqual([]);
+    expect(paths({ ...bare, policy: 'everyone may do anything' })).toContain('policy');
   });
 });
 
@@ -224,5 +258,25 @@ describe('the id a piece installs under', () => {
   it('is the bundle’s id and the piece’s, which no id of either can contain', () => {
     expect(bundlePieceId('field-guide', 'species')).toBe('field-guide--species');
     expect(paths({ ...minimal(), id: 'field--guide' })).toContain('id');
+  });
+});
+
+describe('the app before a session', () => {
+  const base = { id: 'base', type: 'Column', meta: meta('base') };
+
+  it('reads a base of role "base"', () => {
+    expect(paths({ ...minimal(), base })).toEqual([]);
+    expect(readBundle({ ...minimal(), base }).bundle?.base).toEqual(base);
+  });
+
+  it('keeps the base in "base" and nowhere else', () => {
+    expect(paths({ ...minimal(), base: { ...base, meta: meta() } })).toContain('base.meta.role');
+    expect(paths({ ...minimal(), base: { ...base, meta: meta('app') } })).toContain('base.meta.role');
+    expect(paths({ ...minimal(), templates: [...minimal().templates, base] })).toContain('templates.2.meta.role');
+    expect(paths({ ...minimal(), pages: [base] })).toContain('pages.0.meta.role');
+  });
+
+  it('refuses a base whose id another piece has', () => {
+    expect(paths({ ...minimal(), base: { ...base, id: 'app' } })).toContain('base.id');
   });
 });

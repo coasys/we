@@ -162,6 +162,25 @@ export const PERSONAS: Persona[] = [
         checks: [called('undo_last_change')],
       },
       {
+        say: 'Show me a few ways the list of books could look, and I will pick one.',
+        checks: [called('offer_choices')],
+      },
+      {
+        say: 'Keep the list of ideas in my library, I want it in my other book group too.',
+        checks: [called('keep_part')],
+      },
+      {
+        say: 'where do I start a call with everyone?',
+        spoken: true,
+        checks: [
+          // Asked where, not asked to: the button is shown, and the call is left to them.
+          {
+            says: 'pointed at the call, and started none',
+            holds: (s) => s.tools.includes('point_at') && !s.tools.includes('ui_invoke'),
+          },
+        ],
+      },
+      {
         say: 'Show how the books connect: same author, same themes, who recommended what.',
         stretch: true,
         checks: [layoutDraws(/graph/i, 'a graph')],
@@ -179,7 +198,7 @@ export const PERSONAS: Persona[] = [
       {
         say: 'Who can change things here? Only the three of us organising should edit the plan.',
         needs: ['policy-tools'],
-        checks: [called('ui_invoke')],
+        checks: [called('policy_update')],
       },
       {
         say: 'Put a schedule up: the brass band at 12, the choir at 2, the raffle at 4.',
@@ -207,6 +226,10 @@ export const PERSONAS: Persona[] = [
         say: 'Surprise me — make it into something unusual.',
         stretch: true,
         checks: [layoutChanged, { says: 'kept building', holds: (s) => s.tools.length > 0 }],
+      },
+      {
+        say: 'I like it. Can I share this with my friends so they can start one like it?',
+        checks: [called('share_space')],
       },
     ],
   },

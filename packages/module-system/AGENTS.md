@@ -217,6 +217,7 @@ Needs: kernels records, interpretation.
   - feedRoot — The space collection the Feed reads, and writes typed messages into.
   - feedRows — The Feed's window: every message in the space and a row per group of things interpretation found or somebody made, merged by time — newest first while following the live end, oldest first from the start. A message sent from here is in it at once, with `sending` true until a read has it. A row is { kind: 'line', id, at, author, text, marks, source, call, callTitle, replyTo, sending } or { kind: 'activity', id, at, author, origin, originTitle, summary, items, suggested }.
   - replyingTo — The line a reply is being written to — { id, text, author, surface } — or null. `surface` is the list it was started from, 'feed' or 'callFeed', so only that list's composer answers it.
+  - replyStarts — How many replies have been started: it rises on every press of Reply. A composer passes it as `focusToken` to take focus when a reply starts.
   - showCallTranscripts — Whether this reader asked the Feed to draw the lines calls spoke — off until they do, in this space only.
   - timelineOrientation — Which way round this reader draws the Feed — 'newestBottom' or 'newestTop'. Their own setting.
 - Actions (`{ "$invoke": "modules.feed.<name>" }`):
@@ -251,6 +252,7 @@ Needs: kernels presence, ephemeral, view.
   - canShareCursors — Whether live cursors are possible here — false in a space with no transport, or where they are switched off.
   - canTakeWheel — Whether the wheel is free to take, or already this agent’s.
   - cursorsOn — Whether this agent’s pointer is shared, and other people’s shown.
+  - cursorsOnRail — Whether the cursor switch belongs on the rail — cursors start on arrival here — rather than in the call’s More menu.
   - driverName — The name of whoever is driving, or empty when nobody is.
   - driving — Whether this agent has the wheel.
   - faces — One entry per cursor on screen — { did, name, image }.
@@ -268,7 +270,7 @@ Needs: kernels presence, ephemeral, view.
   - toggleWheel — Take the wheel, or give it up — whichever this press means.
   - unfollow — Stop following.
 - Parts: `live.cursorToggle`, `live.wheelButton`, `live.driverStrip`
-- Settings: `cursors` (boolean; deployment, space, agent-in-space) — Live cursors; `driving` (boolean; deployment, space) — Driving
+- Settings: `cursors` (boolean; deployment, agent, space, agent-in-space) — Live cursors; `driving` (boolean; deployment, space) — Driving; `cursorsOnArrival` (boolean; deployment) — Cursors on arrival; `trails` (boolean; deployment) — Cursor trails
 - Presence activities: `live` { cursors: boolean }; `driving` { since: number }; `following` { id: string }
 
 ### Pocket (`pocket`) — the agent’s, not a space’s

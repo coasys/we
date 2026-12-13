@@ -70,6 +70,8 @@ export type Shape = M.ShapeRecord;
 export const Shape = defineEntity('Shape') as unknown as EntityStatic<M.ShapeRecord>;
 export type Template = M.TemplateRecord;
 export const Template = defineEntity('Template') as unknown as EntityStatic<M.TemplateRecord>;
+export type BundleListing = M.BundleListingRecord;
+export const BundleListing = defineEntity('BundleListing') as unknown as EntityStatic<M.BundleListingRecord>;
 export type Theme = M.ThemeRecord;
 export const Theme = defineEntity('Theme') as unknown as EntityStatic<M.ThemeRecord>;
 export type SpaceLandmark = M.SpaceLandmarkRecord;
@@ -124,7 +126,7 @@ export type { FileData, ImageCodec } from './utils/imageHelpers';
 export { normalizeSignal, denormalizeSignal } from './utils/signalNormalize';
 export { type Generated, generatedRun } from './utils/provenance';
 export { aggregateSignals } from './utils/signalAggregate';
-export { decodeFileAsString, decodeFileAsJson, encodeJsonFileData } from './utils/fileTransforms';
+export { decodeFileAsString, decodeFileAsJson, decodeJsonFile, encodeJsonFileData } from './utils/fileTransforms';
 export { createJsonShapeStore } from './shapeStore';
 export { decodeTemplateFile, encodeTemplateFile, type StoredSchema, TEMPLATE_FILE_NAME } from './utils/templateFile';
 export {

@@ -202,27 +202,35 @@ export const emptyShapeDraft = (): ShapeDraft => ({
 });
 
 /**
- * A draft from a plain definition — a name, a description and scalar fields — which is what an
- * agent's `define_model` gives. A draft rather than a manifest so it goes through the wizard's own
- * save: the same names refused, the same predicates minted, the same checks.
+ * A draft from a plain definition — a name, a description, its fields and its links to other kinds —
+ * which is what an agent's `define_model` gives. A draft rather than a manifest so it goes through
+ * the wizard's own save: the same names refused, the same predicates minted, the same checks.
  */
 export function draftFromDefinition(definition: ModelDefinition): ShapeDraft {
-  const typeOf: Record<ModelDefinition['properties'][number]['type'], ShapeDraftPropertyType> = {
-    string: 'text',
-    number: 'number',
-    boolean: 'boolean',
-  };
+  const typeOf = (type: ModelDefinition['properties'][number]['type']): ShapeDraftPropertyType =>
+    type === 'string' ? 'text' : type;
   return {
     ...emptyShapeDraft(),
     name: toIdentifier(definition.name, 'Pascal') || definition.name,
     description: definition.description ?? '',
-    members: definition.properties.map((p) =>
-      draftMember({
-        name: toIdentifier(p.name, 'camel') || p.name,
-        type: typeOf[p.type] ?? 'text',
-        required: !!p.required,
-      }),
-    ),
+    members: [
+      ...definition.properties.map((p) =>
+        draftMember({
+          name: toIdentifier(p.name, 'camel') || p.name,
+          type: typeOf(p.type),
+          required: !!p.required,
+          options: p.type === 'select' ? (p.options ?? []).join(', ') : '',
+        }),
+      ),
+      ...(definition.links ?? []).map((link) =>
+        draftMember({
+          kind: 'relationship',
+          name: toIdentifier(link.name, 'camel') || link.name,
+          target: link.to,
+          many: !!link.many,
+        }),
+      ),
+    ],
   };
 }
 

@@ -22,13 +22,45 @@ import { join } from 'node:path';
 
 import { type AgentConversationResult, type RecordChange, runAssistant } from '@we/agent-tools';
 import { createAd4mLanguageModelPort } from '@we/backend-ad4m';
-import type { ConversationTurn } from '@we/backend-shared';
+import type { ConversationTurn, Policy, WorkflowDefinition } from '@we/backend-shared';
 import { runOperation } from '@we/entities';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
+import { assistantPointTargets, assistantScreenActions } from '../../src/shared/assistant/screenActions';
 import { describeUndo, undoChanges } from '../../src/shared/assistant/undo';
+import { createLibrary } from '../../src/shared/library/library';
+import { describePolicy, POLICY_PRESETS } from '../../src/shared/spacePolicy';
+import type { LauncherRow } from '../../src/shared/stores/space/types';
 import { PERSONAS } from './personas';
 import { blankSlateSpace, ME } from './space';
+
+/** The rail buttons every eval space has: notes, and a call that begins with the mic on. */
+const LAUNCHERS: LauncherRow[] = [
+  { id: 'notes:panel', icon: 'note', label: 'Notes', active: false, busy: false, concealed: false },
+  {
+    id: 'call',
+    icon: 'phone-call',
+    label: 'Start call',
+    active: false,
+    busy: false,
+    concealed: false,
+    starts: 'a call in this space, with your microphone on',
+  },
+];
+
+/** The screen as the app offers it, with nothing on it: every press answered, none drawn. */
+const screen = assistantScreenActions({
+  shellStore: { openSpaceSettings() {}, openView() {}, openCreateSpace() {}, openJoinSpace() {} },
+  editorStore: { enterThemeEditing() {} },
+  spaceStore: {
+    moduleLaunchers: () => LAUNCHERS,
+    launchModule() {},
+    spaces: () => [],
+    currentSpace: () => null,
+    navigateToSpace: () => Promise.resolve(),
+  },
+  layout: { available: () => true, visual: () => false, set: () => true, stop() {} },
+} as never);
 
 const env = process.env;
 const list = (value: string | undefined) =>
@@ -48,7 +80,7 @@ const timeoutMs = Math.max(1, Number(env.WE_EVAL_TIMEOUT) || 180) * 1000;
  * What the assistant may build without each tool still to come. A turn naming one of these in
  * `needs` is skipped until the tool exists — and then this list is where it is added.
  */
-const AVAILABLE = new Set<string>([]);
+const AVAILABLE = new Set<string>(['globe-fit', 'policy-tools']);
 
 const port = createAd4mLanguageModelPort({}, () => ({ url, token, converseTimeoutMs: timeoutMs }));
 
@@ -125,6 +157,9 @@ for (const model of models) {
         const history: ConversationTurn[] = [];
         // What each turn changed, newest last, for "undo that" — as the app keeps it per reply.
         const changed: RecordChange[][] = [];
+        // The space's rules and flows, kept here: in memory there is no policy store or flow port.
+        let rules: Policy = POLICY_PRESETS.open.policy;
+        const flows = new Map<string, WorkflowDefinition>();
 
         for (const [index, turn] of persona.turns.entries()) {
           const base = { model, persona: persona.id, turn: index, say: turn.say, stretch: !!turn.stretch };
@@ -153,7 +188,7 @@ for (const model of models) {
               name: persona.who,
               templateRecordId: space.templateRecordId,
               isNew: before.templateVersion === 1,
-              may: { template: true, theme: true, models: true },
+              may: { template: true, theme: true, models: true, flows: true, policy: true },
             },
             turns: [...history, { role: 'user', text: request }],
             data: {
@@ -168,17 +203,51 @@ for (const model of models) {
             themes: {
               createTheme: async ({ name }) => await space.records.create('Theme', 'space', { name, version: 1 }),
             },
-            ui: {
-              actions: [{ name: 'open_space_settings', description: 'Opens the space’s settings.' }],
-              invoke: () => Promise.resolve('The settings are open.'),
+            flows: {
+              list: () =>
+                Promise.resolve(
+                  [...flows.values()].map((f) => ({
+                    name: f.name,
+                    editable: true,
+                    records: 0,
+                    states: f.states.map((s) => s.name),
+                  })),
+                ),
+              read: (name) => Promise.resolve(flows.get(name) ?? null),
+              save: (definition) => Promise.resolve(void flows.set(definition.name, definition)),
             },
+            policy: {
+              read: () =>
+                Promise.resolve({
+                  policy: rules,
+                  sentences: describePolicy(rules),
+                  roles: [{ slug: 'admin', name: 'Admins' }],
+                }),
+              update: (next) => Promise.resolve(void (rules = next)),
+            },
+            // Shared as it would be from the settings: answered, not written anywhere.
+            share: {
+              save: () => Promise.resolve('Saved the space as an app file; the person has it now to pass on.'),
+              publish: () => Promise.resolve('Shared the space in the marketplace as an app.'),
+            },
+            ui: screen,
             // No screen: whatever is pointed at counts as found, and the first card is picked.
             point: {
-              targets: [{ name: 'space_settings_button', description: 'The button that opens the space’s settings.' }],
+              targets: assistantPointTargets(),
               template: { recordId: space.templateRecordId, records: space.records },
               point: () => Promise.resolve('It is lit up on their screen.'),
             },
             choices: { choose: () => Promise.resolve(0) },
+            // The person's library as the app has it; no marketplace is joined here.
+            library: createLibrary({
+              library: () => space.library,
+              marketplace: () => null,
+              here: () => space.dataset,
+              space: () => ({ name: persona.who, recordTypes: [], workflows: [...flows.values()], policy: rules }),
+              addRecordTypes: () => Promise.resolve([]),
+              keepTheme: () => Promise.resolve(''),
+              now: () => Date.now(),
+            }),
             undo: {
               undoLast: async () => {
                 const last = changed.pop();
@@ -192,7 +261,7 @@ for (const model of models) {
                 return describeUndo(undone);
               },
             },
-            may: { template: true, theme: true, models: true },
+            may: { template: true, theme: true, models: true, flows: true, policy: true },
             confirm: () => Promise.resolve(true),
           });
           history.push({ role: 'user', text: request }, { role: 'assistant', text: result.text });

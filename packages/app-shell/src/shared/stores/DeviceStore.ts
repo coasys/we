@@ -1,6 +1,6 @@
 /**
  * DeviceStore — the devices that speak for the person: linking one, naming one, unlinking one,
- * revoking one, and who keeps the master key; and the 12 words typed back in, to replace the master
+ * revoking one, and who keeps the master key; and the 12 words typed back in, to rotate the master
  * key or restore the identity on a computer of none.
  *
  * Reads `IdentityPort.devices` (the device keys the key log lists) and names them from the private
@@ -30,7 +30,17 @@ import {
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
-import { type DeviceRow, deviceRows, lastRotation, type RequestRow, requestRows } from '../identityRows';
+import {
+  custodyDevice,
+  deviceNoun,
+  type DeviceRow,
+  deviceRows,
+  lastRotation,
+  type RequestRow,
+  requestRows,
+  type ServingDevice,
+  servingDevice,
+} from '../identityRows';
 import type { Toasts } from '../toasts';
 import type { IdentitySession, IdentityStore } from './IdentityStore';
 
@@ -78,6 +88,13 @@ export interface DeviceStore {
   devices: Accessor<DeviceRow[]>;
   devicesLoaded: Accessor<boolean>;
   /**
+   * The device serving this session, for the top of Devices: "This computer" on the desktop; on a
+   * phone, the host it signs in to, by its name in the record or "Your host".
+   */
+  serving: Accessor<ServingDevice>;
+  /** What this device is, for the sentences about it: "phone" on a phone, "computer" on the desktop. */
+  deviceNoun: Accessor<'phone' | 'computer'>;
+  /**
    * Linking, naming, unlinking, revoking and answering requests can be offered: this computer keeps the master
    * key of the identity.
    */
@@ -90,12 +107,12 @@ export interface DeviceStore {
    */
   canAskMaster: Accessor<boolean>;
   /**
-   * "Replace master key" can be offered: a device of the identity, where the custody service takes
-   * the 12 words. It need not keep the master key: replacing it is how a lost holder is shut out.
+   * "Rotate master key" can be offered: a device of the identity, where the custody service takes
+   * the 12 words. It need not keep the master key: rotating it is how a lost holder is shut out.
    * Offered under `encMismatch` too: the words sign the rotation and the new key is kept here, so
    * nothing sent to this computer is needed.
    */
-  canReplaceMaster: Accessor<boolean>;
+  canRotateMaster: Accessor<boolean>;
   /**
    * "Restore with recovery phrase" can be offered: this computer can take the words, and speaks for
    * no identity.
@@ -131,6 +148,8 @@ export interface DeviceStore {
   refresh: () => Promise<void>;
   /** Adds a server to the identity, by an offer link it is given. */
   addDevice: () => Promise<IdentityChangeOutcome>;
+  /** Adds a bot to the identity, by an offer link it is given: `addDevice` with the bot mark. */
+  addBot: () => Promise<IdentityChangeOutcome>;
   /** Adds a device by the code it shows ("Enter code"). */
   scanDevice: () => Promise<IdentityChangeOutcome>;
   /** Shows this computer's code, for a device of the identity to add it. */
@@ -182,11 +201,11 @@ export interface DeviceStore {
   unlinkThisComputer: () => Promise<UnlinkOutcome>;
   /**
    * Revokes the device key `keyId`, lost or stolen; the person says since when, where they unlock.
-   * The window offers to replace the master key too.
+   * The window offers to rotate the master key too.
    */
   revoke: (keyId: string) => Promise<IdentityChangeOutcome>;
-  /** Replaces the master key from the 12 words; this computer keeps the new one. */
-  replaceMaster: () => Promise<IdentityChangeOutcome>;
+  /** Rotates the master key from the 12 words; this computer keeps the new one. */
+  rotateMaster: () => Promise<IdentityChangeOutcome>;
   /** Restores the identity of the 12 words on this computer, locking out the devices picked. */
   restore: () => Promise<IdentityChangeOutcome>;
   /** Stops keeping the master key on this computer; refused when it is the only copy. */
@@ -303,8 +322,10 @@ export function createDeviceStore({
   const encMismatch = () => !!identity.custody()?.encMismatch;
   // The record's names cannot have been read here then: whatever came is not this computer's to show.
   const names = () => (encMismatch() ? [] : (identity.custody()?.devices ?? []));
+  // A phone's custody service answers for the phone, not for the computer it reaches.
+  const here = memo(() => custodyDevice(identity.custody()));
   const rows = memo(() =>
-    deviceRows(raw(), names(), identity.custody()?.endedHolders ?? [], lastRotation(identity.keyLog())),
+    deviceRows(raw(), names(), identity.custody()?.endedHolders ?? [], lastRotation(identity.keyLog()), here()),
   );
   // The words go to the custody service, which the `recoveryWords` capability says is here.
   const words = () => session.identityCapabilities().recoveryWords && identity.canChange();
@@ -331,6 +352,12 @@ export function createDeviceStore({
       return 'failed';
     }
     if (unlinking()) return 'cancelled';
+    // `unlinkSelf` retires the key of the backend reached, which on a phone is another device's.
+    if (here()) {
+      setConfirmingUnlink(false);
+      setError("This phone can't unlink itself from here.");
+      return 'failed';
+    }
     setUnlinking(true);
     setError('');
     let outcome: UnlinkOutcome = 'done';
@@ -492,6 +519,8 @@ export function createDeviceStore({
   const store: DeviceStore = {
     devices: rows,
     devicesLoaded,
+    serving: memo(() => servingDevice(raw(), names(), here())),
+    deviceNoun: () => deviceNoun(here()),
     canManage,
     canShowCode: () => linking() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
     canAskMaster: () =>
@@ -503,17 +532,25 @@ export function createDeviceStore({
       !identity.custody()?.holdsMaster &&
       !masterWaiting() &&
       !encMismatch(),
-    canReplaceMaster: () => words() && !!identity.did() && !!identity.keyId() && !identity.thisDeviceRevoked(),
+    canRotateMaster: () => words() && !!identity.did() && !!identity.keyId() && !identity.thisDeviceRevoked(),
     canRestore: () => words() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
     canRemoveMaster: () => linking() && !!identity.did() && !!identity.custody()?.holdsMaster && anotherKeepsMaster(),
     masterWaiting,
     encMismatch,
     requests: memo(() =>
-      canManage() ? requestRows(identity.custody()?.requests ?? [], names(), identity.keyId() || null) : [],
+      canManage()
+        ? requestRows(
+            identity.custody()?.requests ?? [],
+            names(),
+            here() ? here()!.keyId : identity.keyId() || null,
+            here()?.label,
+          )
+        : [],
     ),
     error,
     refresh,
     addDevice: () => step(() => identity.open({ kind: 'add-device' })),
+    addBot: () => step(() => identity.open({ kind: 'add-bot' })),
     scanDevice: () => step(() => identity.open({ kind: 'scan-device' })),
     showCode: () => step(() => identity.open({ kind: 'show-code' })),
     takeMaster: () => step(() => identity.open({ kind: 'take-master' })),
@@ -526,7 +563,7 @@ export function createDeviceStore({
     answerRequest: (id: string) => step(() => identity.open({ kind: 'answer-request', id })),
     rename: (keyId: string) => step(() => identity.open({ kind: 'rename', keyId })),
     unlink: async (keyId: string) => {
-      if (rows().some((d) => d.keyId === keyId && d.thisDevice)) {
+      if (!here() && rows().some((d) => d.keyId === keyId && d.thisDevice)) {
         // Not again while it runs: the confirm is already up, and one unlink is all there is.
         if (!unlinking()) setConfirmingUnlink(true);
         return 'cancelled';
@@ -541,7 +578,7 @@ export function createDeviceStore({
     },
     unlinkThisComputer,
     revoke: (keyId: string) => step(() => identity.open({ kind: 'revoke', keyId })),
-    replaceMaster: () => step(() => identity.open({ kind: 'replace-master' })),
+    rotateMaster: () => step(() => identity.open({ kind: 'rotate-master' })),
     restore: () => step(() => identity.open({ kind: 'restore' })),
     removeMaster: () => step(() => identity.open({ kind: 'remove-master' })),
     canSwitch,

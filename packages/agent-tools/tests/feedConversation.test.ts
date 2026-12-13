@@ -385,8 +385,58 @@ describe('a new kind of record', () => {
       (await withModels.call('define_model', { name: 'TaskBlock', properties: [{ name: 'x', type: 'string' }] })).text,
     ).toMatch(/^Error: There is already/);
     expect(
-      (await withModels.call('define_model', { name: 'Thing', properties: [{ name: 'x', type: 'date' }] })).text,
+      (await withModels.call('define_model', { name: 'Thing', properties: [{ name: 'x', type: 'colour' }] })).text,
     ).toMatch(/^Error: `properties`/);
+    expect(
+      (await withModels.call('define_model', { name: 'Thing', properties: [{ name: 'size', type: 'select' }] })).text,
+    ).toMatch(/size is a select/);
+    expect(
+      (
+        await withModels.call('define_model', {
+          name: 'Thing',
+          properties: [{ name: 'x', type: 'text' }],
+          links: [{ name: 'owner', to: 'Nobody' }],
+        })
+      ).text,
+    ).toMatch(/no kind of record called "Nobody"/);
+  });
+
+  it('takes dates, choices and links to places, pictures and itself', async () => {
+    const defined: unknown[] = [];
+    const withModels = createDataToolset({
+      dataset,
+      invoker: 'did:test:me',
+      invoke: runOperation,
+      defineModel: async (d) => (defined.push(d), d.name),
+    });
+    const answer = await withModels.call('define_model', {
+      name: 'Item',
+      properties: [
+        { name: 'lentUntil', type: 'date' },
+        { name: 'condition', type: 'select', options: ['Good', 'Worn'] },
+      ],
+      links: [
+        { name: 'location', to: 'LocationBlock' },
+        { name: 'photos', to: 'ImageBlock', many: true },
+        { name: 'partOf', to: 'Item' },
+      ],
+    });
+    expect(answer.text).toMatch(/^Defined Item/);
+    expect(defined).toEqual([
+      {
+        name: 'Item',
+        description: undefined,
+        properties: [
+          { name: 'lentUntil', type: 'date', required: false },
+          { name: 'condition', type: 'select', required: false, options: ['Good', 'Worn'] },
+        ],
+        links: [
+          { name: 'location', to: 'LocationBlock', many: false },
+          { name: 'photos', to: 'ImageBlock', many: true },
+          { name: 'partOf', to: 'Item', many: false },
+        ],
+      },
+    ]);
   });
 });
 

@@ -28,6 +28,11 @@
       "import": "./dist/top-layer.js",
       "types": "./src/shared/top-layer.ts"
     },
+    "./seeded-color": {
+      "development": "./src/shared/seededColor.ts",
+      "import": "./dist/seeded-color.js",
+      "types": "./src/shared/seededColor.ts"
+    },
     "./*": {
       "development": "./src/primitives/*.ts",
       "import": "./dist/primitives/*.js",

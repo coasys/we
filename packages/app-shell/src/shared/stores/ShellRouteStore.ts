@@ -75,6 +75,12 @@ export function createShellRouteStore({ reactivity }: { reactivity: ReactivityPo
    */
   function navigate(to: string, options?: NavigateOptions) {
     const { path, routerOptions } = navigationTarget(to, options, currentPath(), 0);
+    /*
+      The query first, before the router draws the page: a page's `syncParam` state reads the address
+      once, as it is set up, and the binding only reports the new location after the page is drawn.
+      Without this a link to `/examples?mood=calm` set up its page from the query of the page it left.
+    */
+    if (typeof path === 'string') setSearch(path.includes('?') ? path.slice(path.indexOf('?')) : '');
     go(path, routerOptions);
   }
 

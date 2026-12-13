@@ -353,6 +353,21 @@ defineFunction({
   impl: (lists) => lists.flatMap((list) => asList(list)),
 });
 
+/*
+  One level of lists inside a list, laid end to end. A comprehension answers a list per entry —
+  each example's themes, each post's tags — and nothing else in the language turns those into the
+  one list a grid, a count or `distinct` wants: `concat` takes its lists as arguments, so it cannot
+  take a number of them only known when the expression runs.
+*/
+defineFunction({
+  name: 'flat',
+  category: 'list',
+  params: ['items'],
+  doc: 'The entries of each list in a list, one after another, in order: `flat([[1, 2], [3]])` is [1, 2, 3] — `concat` with its lists given as one list. One level only; an entry that is not a list contributes nothing, as in `concat`. Anything that is not a list gives [].',
+  example: 'distinct(flat(local.posts.map(p, p.tags)))',
+  impl: ([items]) => asList(items).flatMap((entry) => asList(entry)),
+});
+
 defineFunction({
   name: 'without',
   category: 'list',
@@ -544,6 +559,39 @@ defineFunction({
   impl: ([value, digits]) => {
     const factor = 10 ** Math.max(0, Math.floor(asNumber(digits)));
     return plainZero(Math.round(asNumber(value) * factor) / factor);
+  },
+});
+
+/*
+  A stable number from any value, for a choice that should differ from record to record and never
+  between renders: which pictures are printed in grey, which card leans which way. Random would
+  change on every redraw and differ from one person's screen to the next; this is the same for the
+  same value everywhere. FNV-1a over the value's text (a record's `id`), so it is quick and spreads
+  short ids well.
+*/
+defineFunction({
+  name: 'hash',
+  category: 'number',
+  params: ['value', 'n?'],
+  doc: 'A whole number worked out from `value` (a record is taken by its `id`) — the same for the same value, everywhere and on every render. With `n`, between 0 and n − 1: a stable choice per record.',
+  example: "hash(row.id, 3) == 0 ? 'grayscale(1)' : 'none'",
+  impl: ([value, n]) => {
+    // A record by its id; anything else by its JSON text, so two different objects differ.
+    const text =
+      value == null
+        ? ''
+        : typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean'
+          ? String(value)
+          : typeof value === 'object' && 'id' in value
+            ? String(value.id)
+            : (JSON.stringify(value) ?? '');
+    let h = 0x811c9dc5;
+    for (let i = 0; i < text.length; i++) {
+      h ^= text.charCodeAt(i);
+      h = Math.imul(h, 0x01000193) >>> 0;
+    }
+    const range = Math.floor(asNumber(n));
+    return range > 0 ? h % range : h;
   },
 });
 

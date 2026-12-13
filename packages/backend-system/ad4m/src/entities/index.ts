@@ -9,6 +9,7 @@
 export * from './AgentSettings';
 export * from './Amendment';
 export * from './AudioBlock';
+export * from './BundleListing';
 export * from './CalloutBlock';
 export * from './CodeBlock';
 export * from './CollectionBlock';
