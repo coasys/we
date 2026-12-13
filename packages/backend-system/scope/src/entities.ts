@@ -10,6 +10,7 @@
  * filtering, ordering, paging, relation hydration and count projections are the engine's semantics
  * rather than a second implementation of them.
  */
+import type { Tree } from '@ad4m-spec/core';
 import type {
   EntityStatic,
   IncludeExtras,
@@ -29,7 +30,6 @@ import {
 } from '@we/backend-shared';
 import { checkEntityWrite, getFileStore } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
-import type { Tree } from '@ad4m-spec/core';
 import type { LivePage as Page, LiveQuery } from '@we/query';
 import { compileQuery, createLiveQuery, executeQueryIR, type InMemoryDataset, type Row } from '@we/query';
 
@@ -38,12 +38,12 @@ import {
   copyTables,
   createOp,
   deleteOp,
+  emitOps,
   encodeField,
   engineRelations,
   fieldStmt,
   findRow,
   manyForeignKey,
-  emitOps,
   resolvedEntity,
   reversesOf,
   type ScopeDataset,
@@ -393,7 +393,8 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
               row[rel.name] = (value as string[]).filter((v) => v !== id);
             }
           } else if (value === id) {
-            ops.push(updateOp(row.id as string, { remove: [fieldStmt(rel.sym, id)] }));
+            // Single-value field, already checked to hold `id`: a plain clear, not a conditional one.
+            ops.push(updateOp(row.id as string, { remove: [fieldStmt(rel.sym)] }));
             delete row[rel.name];
           }
         }
@@ -428,9 +429,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
     const relationNames = new Set(relations.map((r) => r.name));
     const toOne = new Set(relations.filter((r) => r.cardinality === 'one').map((r) => r.name));
     const toMany = new Set(relations.filter((r) => r.cardinality === 'many').map((r) => r.name));
-    const forwardRelation = new Map(
-      spec.relations.filter((r) => !r.reverseOf).map((r) => [r.name, r]),
-    );
+    const forwardRelation = new Map(spec.relations.filter((r) => !r.reverseOf).map((r) => [r.name, r]));
     const propSpec = new Map(spec.props.map((p) => [p.name, p]));
 
     /** Declared starting values — the manifest's `default`, and nothing invented on top. */
@@ -565,9 +564,10 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
             if (relSpec?.reverseOf) {
               // A read view — `partOf`, `respondsTo` — holds no statements; a caller that changed
               // it is told, rather than letting the edit write under a name nothing reads.
-              const same = relSpec.cardinality === 'many'
-                ? loaded.get(this)?.[key] === value
-                : toOneIdQuiet(value) === row[key] || loaded.get(this)?.[key] === value;
+              const same =
+                relSpec.cardinality === 'many'
+                  ? loaded.get(this)?.[key] === value
+                  : toOneIdQuiet(value) === row[key] || loaded.get(this)?.[key] === value;
               if (!same) {
                 throw new Error(
                   `${name}.${key} reads ${relSpec.reverseOf} backwards and is never written — write ${relSpec.reverseOf} instead`,
@@ -823,7 +823,14 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           // through the registered store so the field carries its address string, not an object.
           const statements: Tree[] = [];
           for (const [key, raw] of Object.entries(row)) {
-            if (key === 'id' || key.startsWith('__') || key === 'author' || key === 'timestamp' || key === 'createdAt' || key === 'updatedAt') {
+            if (
+              key === 'id' ||
+              key.startsWith('__') ||
+              key === 'author' ||
+              key === 'timestamp' ||
+              key === 'createdAt' ||
+              key === 'updatedAt'
+            ) {
               continue;
             }
             const prop = propSpec.get(key);
@@ -871,7 +878,9 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           if (relation.cardinality === 'one') {
             const id = toOneId(name, key, value);
             if (id)
-              out.push(await applyAdd(datasetOfHandle(instance), shadow, instance as unknown as AnyRow, relation, id, true));
+              out.push(
+                await applyAdd(datasetOfHandle(instance), shadow, instance as unknown as AnyRow, relation, id, true),
+              );
             continue;
           }
           for (const one of Array.isArray(value) ? value : [value]) {
@@ -984,8 +993,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           // by there being no such record.
           if (!row) return [];
           if (verb === 'set') return applySetList(dataset, shadow, row, info, argument as string[]);
-          const relatedId =
-            typeof argument === 'string' ? argument : (argument as { id?: string } | null)?.id;
+          const relatedId = typeof argument === 'string' ? argument : (argument as { id?: string } | null)?.id;
           if (!relatedId) return [];
           return verb === 'add'
             ? applyAdd(dataset, shadow, row, info, relatedId, false)
@@ -1124,12 +1132,11 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
     ): Promise<Tree[]> => {
       const holderRow = shadow[name]?.find((r) => r.id === holder.id);
       if (!holderRow) return [];
-      const current = Array.isArray(holderRow[relation.name])
-        ? (holderRow[relation.name] as string[])
-        : [];
+      const current = Array.isArray(holderRow[relation.name]) ? (holderRow[relation.name] as string[]) : [];
       // Setting the list adds what is new and removes what is gone, so it is checked as each.
       if (next.some((id) => !current.includes(id))) await checkRelation(dataset, shadow, holder, relation.name, 'add');
-      if (current.some((id) => !next.includes(id))) await checkRelation(dataset, shadow, holder, relation.name, 'remove');
+      if (current.some((id) => !next.includes(id)))
+        await checkRelation(dataset, shadow, holder, relation.name, 'remove');
       const rowsOf = (id: string): AnyRow | undefined => findRow(shadow, relation.target || undefined, id);
       for (const id of current) {
         if (next.includes(id)) continue;
@@ -1172,9 +1179,7 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
           const dataset = homes.get(this);
           if (!dataset || !relation.target) return null;
           const target = classes[relation.target] as unknown as { hydrate(d: ScopeDataset, r: AnyRow): unknown };
-          const row = (await tablesNow(dataset, registry))[relation.target]?.find(
-            (r) => r.id === this[relation.name],
-          );
+          const row = (await tablesNow(dataset, registry))[relation.target]?.find((r) => r.id === this[relation.name]);
           return row ? target.hydrate(dataset, row) : null;
         };
         for (const verb of ['add', 'remove', 'set']) {
