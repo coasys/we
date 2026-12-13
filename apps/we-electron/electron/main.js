@@ -2,6 +2,7 @@ import { spawn, spawnSync } from 'child_process';
 import {
   app,
   BrowserWindow,
+  clipboard,
   desktopCapturer,
   dialog,
   ipcMain,
@@ -1161,6 +1162,14 @@ handle('save-file', async (_event, { name, bytes } = {}) => {
   writeFileSync(result.filePath, bytes);
   return true;
 });
+
+/*
+  The system clipboard's text. The renderer's own read is refused — `decideMedia` grants media
+  permissions and nothing else, so `clipboard-read` is denied — and reading it here asks nobody,
+  which is what a dialog that opens holding a copied invite link needs. Like every handler, it
+  answers only the main window's own top frame (`handle`), never an embedded app.
+*/
+handle('clipboard-read-text', () => clipboard.readText());
 
 handle('executor-choose-file', async (_event, { save, defaultName } = {}) => {
   const parent = mainWindow && !mainWindow.isDestroyed() ? mainWindow : undefined;

@@ -3003,6 +3003,20 @@ describe('creating a shared space in stages', () => {
     expect(after.url).toBe(shared.sharedId);
   }, 10000);
 
+  it('links a shared space at the seed’s web app, whatever the page origin', async () => {
+    provideSeed({ name: 'test', modules: [], webUrl: 'https://coasys.app/' } as never);
+    try {
+      const stores = mountShell();
+      await ready(stores);
+      await stores.spaces.createSpace('Garden', 'x', 'shared', 'hidden');
+      await vi.waitFor(() => expect(row(stores, 'Garden')).toMatchObject({ kind: 'shared' }));
+      const shared = (await lifecycle.list()).find((d) => d.name === 'Garden')!;
+      expect(row(stores, 'Garden').shareLink).toBe(`https://coasys.app/space/${shared.sharedId}`);
+    } finally {
+      provideSeed({ name: 'test', modules: [] } as never);
+    }
+  }, 10000);
+
   it('keeps the space when sharing fails, and shares it on a retry', async () => {
     const publish = holdPublish();
     const stores = mountShell();

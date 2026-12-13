@@ -327,6 +327,13 @@ export interface WeSeedFile {
   globalSpaceUrl?: string;
 
   /**
+   * The address of this product's web app, e.g. `https://coasys.app`. When set, a space's share link is
+   * `<webUrl>/space/<sharedId>` in every build, so a link sent from the desktop or phone app opens in a
+   * browser. Absent, a web build links to its own origin and any other build shares the backend's URI.
+   */
+  webUrl?: string;
+
+  /**
    * What a new space can start with, beyond the structure the host always makes — settings defaults,
    * the records it begins with, the landmarks templates find them by, and the opinionated switches. See
    * `spaceStarter.ts` in `@we/schema-shared`. A new space gets the first, unless the app in use came in

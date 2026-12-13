@@ -31,5 +31,6 @@
     "appDistPath": "dist",
     "basePort": 8080
   },
+  "webUrl": "https://coasys.app",
   "apps": []
 }

@@ -339,6 +339,17 @@ and everything that reaches it goes with it — the discovery entry in the space
 list, the "listed" switch when creating a space, the marketplace icon and the
 "Browse the marketplace" buttons in space settings.
 
+### `webUrl`
+
+The address of the product's web app, e.g. `https://coasys.app`. When set, a
+space's share link is `<webUrl>/space/<sharedId>` in every build — desktop,
+phone and web alike — so a link sent from the desktop app opens in a browser.
+Left out, a web build links to its own origin and any other build shares the
+backend's own address (`neighbourhood://…`). Joining accepts either form. The
+join dialog also fills itself from a space link on the clipboard, on the
+desktop hosts that can read it silently (not on the web, where the browser
+would ask permission).
+
 ### `desktop`
 
 What a desktop build is called and installed as. Fixed at build time, so it

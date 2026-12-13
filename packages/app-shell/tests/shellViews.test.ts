@@ -107,4 +107,45 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     members.openJoinSpace();
     expect(members.joinSpaceLink()).toBe('');
   });
+
+  describe('opening the join dialog with nothing passed', () => {
+    const opened = async (members: ReturnType<typeof build>['members']) => {
+      members.openJoinSpace();
+      await vi.waitFor(() => expect(members.joinSpaceOpen()).toBe(true));
+    };
+
+    it('fills it from a space link on the clipboard', async () => {
+      platform.setClipboard('  https://coasys.app/space/Qm123\n');
+      const { members } = build();
+      await opened(members);
+      expect(members.joinSpaceLink()).toBe('https://coasys.app/space/Qm123');
+    });
+
+    it('leaves it empty for plain text, a bare id, or a failed read', async () => {
+      for (const clip of ['hello there', 'Qm123', new Error('denied')]) {
+        platform.setClipboard(clip);
+        const { members } = build();
+        await opened(members);
+        expect(members.joinSpaceLink()).toBe('');
+      }
+    });
+
+    it('opens at once, empty, where the platform cannot read the clipboard', () => {
+      const { members } = build();
+      members.openJoinSpace();
+      expect(members.joinSpaceOpen()).toBe(true);
+      expect(members.joinSpaceLink()).toBe('');
+    });
+
+    it('does not read the clipboard when a link was passed', async () => {
+      platform.setClipboard('neighbourhood://fromclipboard');
+      const read = vi.fn(() => Promise.resolve('neighbourhood://fromclipboard'));
+      platform = { ...platform, readClipboardText: read } as TestPlatform;
+      const { members } = build();
+      members.openJoinSpace('neighbourhood://given');
+      expect(members.joinSpaceLink()).toBe('neighbourhood://given');
+      await Promise.resolve();
+      expect(read).not.toHaveBeenCalled();
+    });
+  });
 });

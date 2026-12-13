@@ -20,6 +20,8 @@ export interface DesktopPlatformOptions {
   executor: ExecutorHost;
   /** The host's native save dialog, where its transport offers one. See `PlatformAdapter.saveFile`. */
   saveFile?: HostFileSaver;
+  /** The host's own clipboard read, which asks nobody. See `PlatformPort.readClipboardText`. */
+  readClipboardText?: () => Promise<string>;
   /** Choosing a screen to share where the OS will not ask. See `PlatformAdapter.screenSources`. */
   screenSources?: ScreenSourceHost;
 }
@@ -53,6 +55,7 @@ export function createDesktopPlatform(options: DesktopPlatformOptions): Platform
     accounts: options.accounts,
     executor: options.executor,
     saveFile: options.saveFile,
+    readClipboardText: options.readClipboardText,
     screenSources: options.screenSources,
   };
 }

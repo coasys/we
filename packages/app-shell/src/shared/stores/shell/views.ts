@@ -8,6 +8,7 @@ import { type ReactivityPort } from '@we/reactivity';
 import { distinctSignal } from '../../distinctSignal';
 import type { PlatformPort } from '../../platform/port';
 import { type ShellStore } from '../ShellStore';
+import { isSpaceLink } from '../space/joining';
 
 /**
  * The overlay to open at boot: the landing page, unless the URL already points somewhere.
@@ -57,7 +58,7 @@ export function spaceSettingsPageFor(view: string, path: string | null): string 
 export function createShellViews(deps: {
   reactivity: ReactivityPort;
   /** The address the app opened at, the document a row is scrolled to in, and the timer that looks again. */
-  platform: Pick<PlatformPort, 'location' | 'document' | 'timers'>;
+  platform: Pick<PlatformPort, 'location' | 'document' | 'timers' | 'readClipboardText'>;
 }) {
   const { reactivity, platform } = deps;
   // The view up, `''` for none.
@@ -89,6 +90,8 @@ export function createShellViews(deps: {
   const [joinSpaceOpen, setJoinSpaceOpen] = distinctSignal(reactivity, false);
   // The address the join dialog opens holding, from whoever opened it.
   const [joinSpaceLink, setJoinSpaceLink] = distinctSignal(reactivity, '');
+  // Which `openJoinSpace` is the latest, so a clipboard read that finishes late does not reopen over a newer one.
+  let joinOpening = 0;
   const [spaceSettingsOpen, setSpaceSettingsOpen] = distinctSignal(reactivity, false);
   // Where the panel starts, for a caller that knows which setting it is sending somebody to. Not a
   // controlled value — see `spaceSettingsTab`.
@@ -152,9 +155,32 @@ export function createShellViews(deps: {
     joinSpaceLink,
     setJoinSpaceOpen,
     openJoinSpace: (link?: string) => {
+      const ask = ++joinOpening;
       // Only text is an address. A button wired without `args` hands an action the click.
-      setJoinSpaceLink(typeof link === 'string' ? link : '');
-      setJoinSpaceOpen(true);
+      if (typeof link === 'string') {
+        setJoinSpaceLink(link);
+        setJoinSpaceOpen(true);
+        return;
+      }
+      setJoinSpaceLink('');
+      const read = platform.readClipboardText;
+      if (!read) {
+        setJoinSpaceOpen(true);
+        return;
+      }
+      /*
+        Nobody passed an address, so the clipboard is the next best place to look: somebody who has just
+        copied an invite and opens this dialog wants it in the box. Only a space link is taken (see
+        `isSpaceLink`), a failed read opens the dialog empty, and a later open supersedes this one.
+      */
+      void read
+        .call(platform)
+        .catch(() => '')
+        .then((text) => {
+          if (ask !== joinOpening) return;
+          if (typeof text === 'string' && isSpaceLink(text)) setJoinSpaceLink(text.trim());
+          setJoinSpaceOpen(true);
+        });
     },
     spaceSettingsOpen,
     spaceSettingsTab,

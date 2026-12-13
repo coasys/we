@@ -33,6 +33,29 @@ export function sharedIdOf(input: string): string {
 }
 
 /**
+ * Whether `text` is, on its face, a link to a space — what a clipboard has to hold before the join
+ * dialog fills itself in from it.
+ *
+ * Only two shapes qualify: a web URL with a `/space/<id>` segment, and a `<scheme>://<id>` URI (the
+ * backend's own, e.g. `neighbourhood://Qm…`). A bare id does not: it is indistinguishable from any
+ * word, and a dialog that pasted whatever was last copied would be wrong far more often than right.
+ */
+export function isSpaceLink(text: string): boolean {
+  const raw = text.trim();
+  if (!raw || /\s/.test(raw)) return false;
+  if (/^https?:\/\//i.test(raw)) {
+    try {
+      const segments = new URL(raw).pathname.split('/').filter(Boolean);
+      const marker = segments.indexOf('space');
+      return marker !== -1 && !!segments[marker + 1];
+    } catch {
+      return false;
+    }
+  }
+  return /^[a-z][a-z0-9+.-]*:\/\/[^/?#]+/i.test(raw);
+}
+
+/**
  * What to hand the backend, given what the caller had.
  *
  * Everything but a web URL passes through untouched — the adapter already accepts its own URI or a

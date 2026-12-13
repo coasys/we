@@ -9,7 +9,8 @@ const close = { $invoke: 'shellStore.setJoinSpaceOpen', args: [false] };
  * ## Why this exists at all
  *
  * On the web a share link *is* the invitation: it is a URL, the browser opens it, and the space
- * gate takes over. Nothing about that generalises. A desktop build has no address bar, and the
+ * gate takes over. Nothing about that generalises. A share link is a web address
+ * (`<webUrl>/space/<id>`, whichever build made it), but a desktop build has no address bar, and the
  * electron app registers no protocol handler — no `setAsDefaultProtocolClient`, no `open-url` — so
  * a link cannot reach it under any circumstances. Joining a space there meant knowing to look in
  * Settings → Spaces & data, which is not somewhere anybody looks when a colleague has just pasted
@@ -42,7 +43,8 @@ const joinSpaceModal: SchemaNode = formModal({
   close,
   title: 'Join a space',
   size: 'sm',
-  // Holding whatever address its opener passed (`shell.openJoinSpace(link)`), or nothing.
+  // Holding whatever address its opener passed (`shell.openJoinSpace(link)`), or — where the host can
+  // read the clipboard silently, and it holds a space link — that, or nothing.
   localState: { link: { type: 'string', initial: { $: 'shellStore.joinSpaceLink' } } },
   /*
     No discard guard. The convention's own rule is that a guard covering one short field costs more

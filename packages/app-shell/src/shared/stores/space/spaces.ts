@@ -435,6 +435,8 @@ export function createSpaceList(deps: SpaceListDeps) {
    */
   const shareLinkFor = (ds: AppDataset): string => {
     if (!ds.sharedId) return '';
+    const webUrl = getSeed()?.webUrl?.trim().replace(/\/+$/, '');
+    if (webUrl) return `${webUrl}/space/${ds.sharedId}`;
     const { protocol, origin } = platform.location();
     return protocol.startsWith('http') ? `${origin}/space/${ds.sharedId}` : (ds.sharedUri ?? ds.sharedId);
   };

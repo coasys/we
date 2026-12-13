@@ -110,10 +110,12 @@ export interface SpaceInvite {
   /**
    * A link that gets someone else into this space, or `''` when there is nothing to share.
    *
-   * Empty for a personal space: it has no global id, so no link could reach it. On the web this is
-   * an ordinary URL someone can click; anywhere else it is the backend's own URI for it, because a
-   * desktop build has no origin worth putting in front of a path and no address bar to paste one
-   * into. Both are accepted by `joinSpace`, so whichever a recipient has, it works.
+   * Empty for a personal space: it has no global id, so no link could reach it. Where the seed names
+   * the product's web app (`webUrl`), it is `<webUrl>/space/<sharedId>` in every build, so a link sent
+   * from a desktop or phone app opens in a browser. Without one, a web build links to its own origin
+   * and any other build gives the backend's own URI, because a desktop build has no origin worth
+   * putting in front of a path. Every form is accepted by `joinSpace`, so whichever a recipient has,
+   * it works.
    */
   shareLink: string;
   /**
