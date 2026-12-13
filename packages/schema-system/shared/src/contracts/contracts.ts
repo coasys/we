@@ -727,10 +727,10 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'space-settings',
     namespace: 'spaceSettings',
-    version: '0.4.0',
+    version: '0.5.0',
     title: 'Space settings',
     description:
-      'The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.',
+      'The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. What every member sees is data: the space’s own record (its name, pictures and defaults, read as `currentSpace`) and its rules (`policy`), changed by the space’s operations. What only this person sees is the host’s: the sections and modules they hide and their own module settings.',
     members: [
       {
         path: 'spaceSettings.currentSpace',
@@ -741,6 +741,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           'The Space record of the space on screen (name, description, avatar, coverImage, defaultTemplateId, defaultThemeId, location, root, and its other fields). On arrival in a space the host holds, this reads the record the host already has at once, then the space’s own read when it answers. Null only outside a space, or for a space the host has never read.',
         events: ['space'],
         freshness: { own: 'held', peers: 'live' },
+        definedBy: 'records/README.md#records-and-their-metadata',
       },
       {
         path: 'spaceSettings.canAdministerCurrentSpace',
@@ -749,22 +750,6 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         shape: 'boolean',
         description:
           'Whether this person administers the space on screen: they hold its `admin` role, or made it while nobody does; a personal space is its owner’s. The same answer the operations only an administrator may run check, under every set of rules — including rules nobody may change, or that give changing them to another role, since whether somebody may change the rules is a separate question (`can` with `Policy.edit`). Gate a settings control on it, not on who wrote a record.',
-        events: ['space'],
-      },
-      {
-        path: 'spaceSettings.spaceDefaultTemplateId',
-        kind: 'state',
-        group: 'space-settings',
-        shape: 'string',
-        description: 'The template members see when they enter the space on screen; empty outside a space.',
-        events: ['space'],
-      },
-      {
-        path: 'spaceSettings.spaceDefaultThemeId',
-        kind: 'state',
-        group: 'space-settings',
-        shape: 'string',
-        description: 'The theme members see when they enter the space on screen; empty outside a space.',
         events: ['space'],
       },
       {
@@ -846,18 +831,13 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           'The space on screen’s policy, as the host reads it for the viewing person: what `can({ policy, action, record })` decides from. `preset` names the preset it is exactly, or is null for one the community wrote; `permissions` are its rules as the space holds them; `roles` the roles the viewing person holds here; `sentences` each rule in the host’s words. It decides what to offer only; every write is judged again when it is made.',
         events: ['policy'],
         freshness: { own: 'landed', peers: 'live' },
+        definedBy: 'policy/README.md',
       },
     ],
     events: [
       {
         name: 'space',
-        changes: [
-          'spaceSettings.currentSpace',
-          'spaceSettings.canAdministerCurrentSpace',
-          'spaceSettings.spaceDefaultTemplateId',
-          'spaceSettings.spaceDefaultThemeId',
-          'spaceSettings.viewSlots',
-        ],
+        changes: ['spaceSettings.currentSpace', 'spaceSettings.canAdministerCurrentSpace', 'spaceSettings.viewSlots'],
         description:
           'The space on screen changed, or a different one is on screen, or what its template’s view slots offer changed.',
       },
@@ -1075,9 +1055,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
     title: 'Vocabulary',
     description:
       'The words the space on screen has for its work: the states a task moves through and the kinds of part people have in a record, each in the community’s order and read the same way on every host, with the ones still offered. The `TaskState` and `InvolvementType` records stay the truth: they are changed through operations (`ops.core.*`), and a template may still `$query` them. A host providing this contract MUST order and normalise the rows by the rules its vectors record (`vectors/vocabularyOrder.json` in the reference host): task states by the community’s order (`Space.taskStates`), then by what each counts as (open, active, blocked, done, cancelled), then by slug, then by id; kinds by what each means (responsible, reviewing, committed, interested, declined), then by slug, then by id, leaving out a kind with no slug — slugs and ids compared by code point.',
+    definedBy: 'workflows/definition.md',
     members: [
       {
         path: 'vocabulary.taskStates',
+        definedBy: 'workflows/definition.md#states',
         kind: 'state',
         group: 'content',
         shape: TASK_STATE_ROWS,
@@ -1088,6 +1070,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'vocabulary.offeredTaskStates',
+        definedBy: 'workflows/definition.md#states',
         kind: 'state',
         group: 'content',
         shape: TASK_STATE_ROWS,
@@ -1098,6 +1081,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'vocabulary.involvementKinds',
+        definedBy: 'host-functions/catalogs.md#involvements',
         kind: 'state',
         group: 'content',
         shape: INVOLVEMENT_KIND_ROWS,
@@ -1108,6 +1092,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'vocabulary.offeredInvolvementKinds',
+        definedBy: 'host-functions/catalogs.md#involvements',
         kind: 'state',
         group: 'content',
         shape: INVOLVEMENT_KIND_ROWS,
@@ -1117,6 +1102,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'vocabulary.taskFlow',
+        definedBy: 'workflows/definition.md',
         kind: 'state',
         group: 'content',
         shape: 'string | undefined',
@@ -1127,6 +1113,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'vocabulary.vocabularyLoaded',
+        definedBy: 'host-contracts/README.md#answered-yet',
         kind: 'state',
         group: 'content',
         shape: 'boolean',
@@ -1162,9 +1149,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
     title: 'Entities',
     description:
       'The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.',
+    definedBy: 'records/record-types.md',
     members: [
       {
         path: 'entities.displays',
+        definedBy: 'template/record-display.md#a-display',
         kind: 'state',
         group: 'content',
         shape:
@@ -1176,6 +1165,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'entities.kinds',
+        definedBy: 'template/record-display.md#a-display',
         kind: 'state',
         group: 'content',
         shape: '{ label: string, value: string, icon: string, hue: string, group: string }[]',
@@ -1186,6 +1176,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'entities.creatable',
+        definedBy: 'records/record-types.md#a-record-type',
         kind: 'state',
         group: 'content',
         shape:
@@ -1197,6 +1188,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'entities.declared',
+        definedBy: 'records/record-types.md#a-record-type',
         kind: 'state',
         group: 'content',
         shape:
@@ -1208,6 +1200,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'entities.spaceModels',
+        definedBy: 'records/record-types.md#the-document',
         kind: 'state',
         group: 'content',
         shape: '{ id: string, name: string, icon: string, description: string, version: number, problems: string[] }[]',
@@ -1218,6 +1211,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'entities.hintable',
+        definedBy: 'records/record-types.md#annotations',
         kind: 'state',
         group: 'content',
         shape: 'string[]',
@@ -1228,6 +1222,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'entities.interpretable',
+        definedBy: 'records/record-types.md#annotations',
         kind: 'state',
         group: 'content',
         shape: 'string[]',
@@ -1238,6 +1233,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'entities.entitiesLoaded',
+        definedBy: 'host-contracts/README.md#answered-yet',
         kind: 'state',
         group: 'content',
         shape: 'boolean',
@@ -1271,9 +1267,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
     title: 'Workflows',
     description:
       'The space’s workflows — rules over a record’s state, each a set of steps, the moves allowed between them and what entering a step takes (people agreeing, or something being there) — and the records going through them. Every workflow the space runs is read here, the one the host keeps from the space’s task states (`vocabulary.taskFlow`) included; which one a template shows is the template’s own state, read as `workflows.details[name]`, and laid out as lanes by the `workflowLanes` function. Whoever administers the space writes and removes a workflow (`save`, `remove`); putting one away is the operation `ops.core.setWorkflowArchived`. Asking for a move and agreeing with one are the same call (`move`): there is no separate approval.',
+    definedBy: 'workflows/README.md',
     members: [
       {
         path: 'workflows.workflowsAvailable',
+        definedBy: 'workflows/README.md#levels',
         kind: 'state',
         group: 'content',
         shape: 'boolean',
@@ -1283,6 +1281,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.capabilities',
+        definedBy: 'workflows/README.md#what-an-engine-declares',
         kind: 'state',
         group: 'content',
         shape:
@@ -1293,6 +1292,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.list',
+        definedBy: 'workflows/definition.md',
         kind: 'state',
         group: 'content',
         shape:
@@ -1304,6 +1304,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.listLoaded',
+        definedBy: 'host-contracts/README.md#answered-yet',
         kind: 'state',
         group: 'content',
         shape: 'boolean',
@@ -1313,6 +1314,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.runs',
+        definedBy: 'workflows/moves.md#watching-and-history',
         kind: 'state',
         group: 'content',
         shape: `Record<string, ${RUN}[]>`,
@@ -1323,6 +1325,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.byRecord',
+        definedBy: 'workflows/moves.md#watching-and-history',
         kind: 'state',
         group: 'content',
         shape: `Record<string, { workflow: string, label: string, state: string | null, stateLabel: string, waiting: number, stalled: boolean, next: { name: string, label: string }[], asks: ${ASK}[] }[]>`,
@@ -1333,6 +1336,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.details',
+        definedBy: 'workflows/definition.md',
         kind: 'state',
         group: 'content',
         shape: `Record<string, { name: string, label: string, hint: string, entities: string[], editable: boolean, archived: boolean, rule: 'next' | 'next-and-back' | 'any', definition: { name: string, entities: string[], hint?: string, states: { name: string, requires?: Record<string, unknown>[], hint?: string }[], transitions: { from: string, to: string, name?: string }[] }, steps: ${STEP}[], transitions: { from: string, to: string, fromLabel: string, toLabel: string }[], records: { id: string, record: string, title: string, kind: string, startedAt: string, state: string | null, stateLabel: string, stalled: boolean, waiting: ${ASK}[], walk: { name: string, label: string, at: 'done' | 'current' | 'ahead' }[], next: { name: string, label: string }[] }[], recordsLoaded: boolean }>`,
@@ -1343,6 +1347,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.active',
+        definedBy: 'workflows/moves.md#watching-and-history',
         kind: 'state',
         group: 'content',
         shape:
@@ -1354,6 +1359,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.moves',
+        definedBy: 'workflows/moves.md#watching-and-history',
         kind: 'state',
         group: 'content',
         shape:
@@ -1365,6 +1371,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.start',
+        definedBy: 'workflows/moves.md#entering-a-workflow',
         kind: 'action',
         group: 'content',
         args: [
@@ -1377,6 +1384,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.move',
+        definedBy: 'workflows/moves.md#asking-for-a-move',
         kind: 'action',
         group: 'content',
         args: [
@@ -1391,6 +1399,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.withdraw',
+        definedBy: 'workflows/moves.md#withdrawing',
         kind: 'action',
         group: 'content',
         args: [
@@ -1403,6 +1412,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.loadMoves',
+        definedBy: 'workflows/moves.md#watching-and-history',
         kind: 'action',
         group: 'content',
         ambient: true,
@@ -1416,6 +1426,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.save',
+        definedBy: 'workflows/definition.md#a-valid-definition',
         kind: 'action',
         group: 'space-settings',
         args: [
@@ -1428,6 +1439,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         path: 'workflows.remove',
+        definedBy: 'workflows/moves.md#removing-a-workflow',
         kind: 'action',
         group: 'space-settings',
         args: [{ name: 'name', type: 'string' }],

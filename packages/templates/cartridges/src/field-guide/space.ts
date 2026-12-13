@@ -12,7 +12,7 @@ export const fieldGuideSpace: TemplateSchema & { id: string } = {
     name: 'Field Guide',
     description: 'A naturalist group’s species and sightings',
     icon: 'binoculars',
-    requires: { contracts: { navigation: '^0.5', 'space-settings': '^0.4' } },
+    requires: { contracts: { navigation: '^0.5', 'space-settings': '^0.5' } },
   },
   type: 'Column',
   props: { bg: 'page', minHeight: '100%' },

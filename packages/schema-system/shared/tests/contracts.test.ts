@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -144,5 +147,39 @@ describe("measuring uses of WE's own app contracts", () => {
     expect(weAppUses(page, { seen })).toHaveLength(2);
     // The section on its own, after the page that embeds it: nothing new.
     expect(weAppUses(section, { seen })).toEqual([]);
+  });
+});
+
+describe('a contract over data another spec defines', () => {
+  const specRoot = resolve(import.meta.dirname, '../../../../docs/spec');
+  /** The anchors a Markdown file's headings give, as GitHub spells them. */
+  const anchors = (file: string) =>
+    new Set(
+      [...readFileSync(file, 'utf8').matchAll(/^#+ (.+)$/gm)].map(([, heading]) =>
+        heading
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N} _-]/gu, '')
+          .replace(/ /g, '-'),
+      ),
+    );
+  const resolves = (link: string) => {
+    const [path, anchor] = link.split('#');
+    const file = resolve(specRoot, path);
+    return existsSync(file) && (!anchor || anchors(file).has(anchor));
+  };
+
+  it('names its spec, and every member names the section that defines it', () => {
+    const defined = HOST_CONTRACTS.filter((contract) => contract.definedBy);
+    expect(defined.map((contract) => contract.id).sort()).toEqual(['entities', 'vocabulary', 'workflows']);
+    for (const contract of defined)
+      for (const member of contract.members) expect(member.definedBy, member.path).toBeTruthy();
+  });
+
+  it('links only to sections that exist', () => {
+    for (const contract of HOST_CONTRACTS) {
+      if (contract.definedBy) expect(resolves(contract.definedBy), contract.definedBy).toBe(true);
+      for (const member of contract.members)
+        if (member.definedBy) expect(resolves(member.definedBy), `${member.path} → ${member.definedBy}`).toBe(true);
+    }
   });
 });

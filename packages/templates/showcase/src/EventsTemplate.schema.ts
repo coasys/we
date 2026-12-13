@@ -120,7 +120,7 @@ export const eventsTemplate: TemplateSchema = {
     // Retro's warmer primary hue suits an invitation better than the neutral default.
     themeId: 'retro',
     requires: {
-      contracts: { identity: '^0.4', 'space-settings': '^0.4', vocabulary: '^0.1' },
+      contracts: { identity: '^0.4', 'space-settings': '^0.5', vocabulary: '^0.1' },
       functions: { involvements: '^0.1' },
     },
   },

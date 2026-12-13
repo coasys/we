@@ -93,7 +93,7 @@ const templateRow = defaultPickerRow({
   as: 'template',
   icon: { $: 'template.meta.icon' },
   name: { $: 'template.meta.name' },
-  // The row's own space, not `spaceSettings.spaceDefaultTemplateId` — that reads the space on screen,
+  // The row's own space, not `spaceSettings.currentSpace.defaultTemplateId` — that reads the space on screen,
   // which would mark the wrong row as default on every other space's page.
   currentDefault: 'space.defaultTemplateId',
   operation: 'ops.core.setSpaceDefaultTemplate',

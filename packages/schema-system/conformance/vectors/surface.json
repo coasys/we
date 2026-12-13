@@ -1176,12 +1176,10 @@
       "wiring": true
     },
     "spaceStore.spaceDefaultTemplateId": {
-      "group": "space-settings",
-      "kind": "state"
+      "wiring": true
     },
     "spaceStore.spaceDefaultThemeId": {
-      "group": "space-settings",
-      "kind": "state"
+      "wiring": true
     },
     "spaceStore.creatingSpace": {
       "wiring": true
@@ -3639,8 +3637,6 @@
     "spaceSettings": {
       "spaceStore": [
         "currentSpace",
-        "spaceDefaultTemplateId",
-        "spaceDefaultThemeId",
         "myModuleSettings",
         "prepareSpaceImage",
         "setViewVisible",

@@ -40,7 +40,7 @@ export function templateChoice(after: SchemaProp[] = []): Choice {
     icon: { $: 'template.icon' },
     label: { $: 'template.name' },
     selected: { $: 'template.id == appearance.currentSwitcherId' },
-    isDefault: { $: 'template.id == spaceSettings.spaceDefaultTemplateId' },
+    isDefault: { $: 'template.id == spaceSettings.currentSpace.defaultTemplateId' },
     select: [chooseTemplate('template.id'), ...after],
     actions: [
       /*
@@ -91,7 +91,7 @@ export function templateChoice(after: SchemaProp[] = []): Choice {
  * without every built-in the deployment carries. The rail's picker lists all of them.
  */
 export const SPACE_TEMPLATE_CHOICES = [
-  "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId),",
+  "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId),",
   "find(appearance.switcherGroups, { label: 'Space templates' }).items,",
   "find(appearance.switcherGroups, { label: 'My templates' }).items)",
 ].join(' ');
@@ -110,7 +110,7 @@ export function themeChoice(after: SchemaProp[] = []): Choice {
     icon: iconOr('theme.icon', 'paint-bucket'),
     label: { $: 'theme.name' },
     selected: { $: 'theme.id == appearance.currentThemeId' },
-    isDefault: { $: 'theme.id == spaceSettings.spaceDefaultThemeId' },
+    isDefault: { $: 'theme.id == spaceSettings.currentSpace.defaultThemeId' },
     /*
       `applyTheme` rather than `themeStore.setCurrentTheme`: the choice is persisted where it was
       made — pinned to this space, or set as the agent's default when there is no space.
@@ -155,6 +155,6 @@ export function themeChoice(after: SchemaProp[] = []): Choice {
 
 /** The themes a space's own list offers — its own, the agent's, and the built-in it wears or defaults to. */
 export const SPACE_THEME_CHOICES = [
-  'distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId),',
+  'distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId),',
   'appearance.spaceThemes, appearance.installedThemes)',
 ].join(' ');

@@ -78,7 +78,7 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
   add fields of its own to it. A template written against one host would read such a field as if the
   contract promised it, and break on the next host; a validator counts the members a template names,
   not the fields it reads off a row, so it cannot say so. What a host keeps beside a contract's rows
-  is a member of its own, outside every contract, keyed by the row's id. A `Space` record (a shape
+  is a member of one of its own contracts, keyed by the row's id. A `Space` record (a shape
   naming an entity) carries the fields its model declares, which the model, not the host, decides.
 - **An action** is called through `$invoke` with its **arguments**, in order. A host MUST accept every
   argument listed and MUST ignore arguments beyond them: a template-tier call passes no more, and a
@@ -86,6 +86,18 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
   an action answers is not part of the contract unless its description says so.
 - **Ambient** actions change only what this person is looking at and MAY run with nobody asking; every
   other action runs only during a gesture ([Gestures](../template/safety.md#gestures)).
+- **Defined by.** A contract over data another spec defines (record types, workflows, a space's
+  vocabulary) names that spec, and each of its members names the section that defines what it holds
+  or does (`definedBy` in the listing). A host provides such a member by implementing that section; the
+  contract adds only how a template reads it: its name, shape, group, events and freshness. A contract
+  over what only the host knows (the address, what is on screen, who is around) is its own definition.
+
+### Answered yet
+
+A member whose name ends in `Loaded` (`entities.entitiesLoaded`, `workflows.listLoaded`) is `true` once
+the members its description names have answered for the space on screen, and `false` before, so a
+template can tell an empty list from one not yet arrived. It MAY turn `false` again while the space on
+screen changes.
 
 ## Change events
 
@@ -236,7 +248,7 @@ This spec's own version is the format of the listing and the vectors. **1.1** ad
 member's [freshness](#freshness), and to a vector a held backend (`backend`, `during`), somebody
 else's write (`peer`) and a declared operation as a case's action. **1.2** put everything a host offers
 templates in a contract, adding [a host's own contracts](#a-hosts-own-contracts) and ending host-only
-members.
+members, and let a contract or member name the spec that defines its data (`definedBy`).
 
 ## Conformance
 

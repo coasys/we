@@ -485,7 +485,7 @@ describe('the Coasys cartridge', () => {
             { label: 'Built-in', items: [row('coasys-space'), row('workshop'), row('default')] },
           ],
         },
-        spaceSettings: { spaceDefaultTemplateId: 'coasys-space' },
+        spaceSettings: { currentSpace: { defaultTemplateId: 'coasys-space' } },
       };
       const ids = (evaluate(SPACE_TEMPLATE_CHOICES, roots) as { id: string }[]).map((t) => t.id);
       expect(ids).toEqual(['coasys-space', 'space::ours', 'mine']);
@@ -1215,7 +1215,7 @@ describe('the Coasys cartridge', () => {
           { label: 'My templates', items: [] },
         ],
       },
-      spaceSettings: { spaceDefaultTemplateId: 'mine', canAdministerCurrentSpace: canEdit },
+      spaceSettings: { currentSpace: { defaultTemplateId: 'mine' }, canAdministerCurrentSpace: canEdit },
     });
 
     it('draws Social DNA on its page as one graph, in bands of flows, models and templates', () => {

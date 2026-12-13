@@ -229,7 +229,7 @@ export const graphView: TemplateSchema = {
       contracts: {
         'view-state': '^0.2',
         identity: '^0.4',
-        'space-settings': '^0.4',
+        'space-settings': '^0.5',
         entities: '^0.4',
         history: '^0.1',
         'we://app/content': '^0.1',

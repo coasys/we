@@ -46,6 +46,13 @@ export interface ContractMember {
    * actions have none. See `docs/spec/host-contracts/README.md`, "Freshness".
    */
   freshness?: ContractFreshness;
+  /**
+   * The section of the family's specs that defines what this member holds or does, as a path under
+   * `docs/spec` with its anchor (`workflows/moves.md#asking-for-a-move`). Set on every member of a
+   * contract over data another spec defines; a host provides the member by implementing that section.
+   * See `docs/spec/host-contracts/README.md`, "Members".
+   */
+  definedBy?: string;
 }
 
 /** How soon a change reaches a state member: the person's own change, and somebody else's. */
@@ -90,6 +97,12 @@ export interface HostContract {
   version: string;
   title: string;
   description: string;
+  /**
+   * The spec this contract reads data of, as a path under `docs/spec` (`workflows/README.md`): set on a
+   * contract over data another spec defines, whose members each name their section. Absent, the
+   * contract is its own definition.
+   */
+  definedBy?: string;
   members: ContractMember[];
   events: ContractEvent[];
 }

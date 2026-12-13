@@ -791,8 +791,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     requiredModules: WIRING,
 
     // ── space-admin ──
-    spaceDefaultTemplateId: state('space-settings'),
-    spaceDefaultThemeId: state('space-settings'),
+    // The space record's own defaults, which a template reads as `spaceSettings.currentSpace`.
+    spaceDefaultTemplateId: WIRING,
+    spaceDefaultThemeId: WIRING,
     creatingSpace: WIRING,
     // What setting up another app's dataset as a WE space starts from — the space gate's part.
     foreignSpacePrefill: state('space-admin'),
@@ -2012,8 +2013,6 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
   spaceSettings: {
     spaceStore: [
       'currentSpace',
-      'spaceDefaultTemplateId',
-      'spaceDefaultThemeId',
       'myModuleSettings',
       'prepareSpaceImage',
       'setViewVisible',

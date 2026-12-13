@@ -2489,8 +2489,6 @@ export const contextData: ContextData = {
       state: {
         currentSpace: { type: 'object', model: 'Space' },
         canAdministerCurrentSpace: { type: 'boolean' },
-        spaceDefaultTemplateId: { type: 'string' },
-        spaceDefaultThemeId: { type: 'string' },
         myModuleSettings: { type: 'array' },
         viewSlots: { type: 'array' },
         policy: {
@@ -2502,8 +2500,6 @@ export const contextData: ContextData = {
       homes: {
         currentSpace: 'spaceStore',
         canAdministerCurrentSpace: 'policyStore',
-        spaceDefaultTemplateId: 'spaceStore',
-        spaceDefaultThemeId: 'spaceStore',
         myModuleSettings: 'spaceStore',
         viewSlots: 'spaceStore',
         prepareSpaceImage: 'spaceStore',

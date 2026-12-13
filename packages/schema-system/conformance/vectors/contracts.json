@@ -6,7 +6,7 @@
     "layout": "0.2.0",
     "presence": "0.1.0",
     "identity": "0.4.0",
-    "space-settings": "0.4.0",
+    "space-settings": "0.5.0",
     "appearance": "0.4.0",
     "vocabulary": "0.1.0",
     "entities": "0.4.0",
@@ -11039,8 +11039,6 @@
       "observe": [
         "spaceSettings.currentSpace",
         "spaceSettings.canAdministerCurrentSpace",
-        "spaceSettings.spaceDefaultTemplateId",
-        "spaceSettings.spaceDefaultThemeId",
         "spaceSettings.viewSlots",
         "spaceSettings.myModuleSettings"
       ],
@@ -11059,8 +11057,6 @@
           "name": "Garden"
         },
         "spaceSettings.canAdministerCurrentSpace": true,
-        "spaceSettings.spaceDefaultTemplateId": "",
-        "spaceSettings.spaceDefaultThemeId": "urn:example:theme-moss",
         "spaceSettings.viewSlots": [
           {
             "accepts": {
@@ -11245,18 +11241,10 @@
       "note": "Outside a space there is no space, and nothing to administer.",
       "world": "community",
       "address": "/settings",
-      "observe": [
-        "spaceSettings.currentSpace",
-        "spaceSettings.canAdministerCurrentSpace",
-        "spaceSettings.spaceDefaultTemplateId",
-        "spaceSettings.spaceDefaultThemeId",
-        "spaceSettings.viewSlots"
-      ],
+      "observe": ["spaceSettings.currentSpace", "spaceSettings.canAdministerCurrentSpace", "spaceSettings.viewSlots"],
       "state": {
         "spaceSettings.currentSpace": null,
         "spaceSettings.canAdministerCurrentSpace": false,
-        "spaceSettings.spaceDefaultTemplateId": "",
-        "spaceSettings.spaceDefaultThemeId": "",
         "spaceSettings.viewSlots": []
       }
     },

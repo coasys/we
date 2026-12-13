@@ -3000,9 +3000,8 @@ const coasysTreeDna = (): Scenario => {
         ],
       },
       spaceStore: {
-        currentSpace: { id: 'space-1', root: 'root' },
+        currentSpace: { id: 'space-1', root: 'root', defaultTemplateId: 'coasys-space' },
         members: [],
-        spaceDefaultTemplateId: 'coasys-space',
         taskStates: [
           {
             id: 'st-todo',

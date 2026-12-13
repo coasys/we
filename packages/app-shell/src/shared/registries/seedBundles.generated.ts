@@ -1355,7 +1355,7 @@ export const seedBundles: Bundle[] = [
               'view-state': '^0.2',
               layout: '^0.2',
               identity: '^0.4',
-              'space-settings': '^0.4',
+              'space-settings': '^0.5',
               appearance: '^0.4',
               vocabulary: '^0.1',
               entities: '^0.4',
@@ -2777,7 +2777,7 @@ export const seedBundles: Bundle[] = [
                                   open: { $: "'group|templates' in local.openRows" },
                                   onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|templates' },
                                   expandable: {
-                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)) > 0",
+                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)) > 0",
                                   },
                                 },
                                 children: [
@@ -2799,14 +2799,14 @@ export const seedBundles: Bundle[] = [
                                             type: '$if',
                                             props: {
                                               condition: {
-                                                $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
+                                                $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
                                               },
                                               then: {
                                                 type: 'we-badge',
                                                 props: { variant: 'soft', size: 'xs' },
                                                 children: [
                                                   {
-                                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
+                                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
                                                   },
                                                 ],
                                               },
@@ -2837,7 +2837,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$each',
                                     props: {
                                       items: {
-                                        $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
+                                        $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
                                       },
                                       as: 'template',
                                     },
@@ -2878,7 +2878,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$if',
                                                 props: {
                                                   condition: {
-                                                    $: 'template.id == spaceSettings.spaceDefaultTemplateId',
+                                                    $: 'template.id == spaceSettings.currentSpace.defaultTemplateId',
                                                   },
                                                   then: {
                                                     type: 'we-tooltip',
@@ -3549,7 +3549,7 @@ export const seedBundles: Bundle[] = [
                               open: { $: "'group|themes' in local.openRows" },
                               onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|themes' },
                               expandable: {
-                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)) > 0',
+                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)) > 0',
                               },
                             },
                             children: [
@@ -3571,14 +3571,14 @@ export const seedBundles: Bundle[] = [
                                         type: '$if',
                                         props: {
                                           condition: {
-                                            $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
+                                            $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
                                           },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
                                             children: [
                                               {
-                                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
+                                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
                                               },
                                             ],
                                           },
@@ -3609,7 +3609,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: 'distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)',
+                                    $: 'distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)',
                                   },
                                   as: 'theme',
                                 },
@@ -3646,7 +3646,7 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: '$if',
                                             props: {
-                                              condition: { $: 'theme.id == spaceSettings.spaceDefaultThemeId' },
+                                              condition: { $: 'theme.id == spaceSettings.currentSpace.defaultThemeId' },
                                               then: {
                                                 type: 'we-tooltip',
                                                 props: { content: "This space's default", placement: 'top' },
@@ -32325,7 +32325,7 @@ export const seedBundles: Bundle[] = [
                                             $: "distinct(entities.spaceModels.map(s, { id: s.name, name: s.name, label: s.name, icon: s.icon, version: s.version }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, name: n }))",
                                           },
                                           templates: {
-                                            $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
+                                            $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
                                           },
                                           known: {
                                             $: 'entities.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })',
@@ -35012,7 +35012,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)).filter(t, t.id == (split(local.picked, '|')[1]))",
+                                                    $: "(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)).filter(t, t.id == (split(local.picked, '|')[1]))",
                                                   },
                                                   as: 'template',
                                                 },
@@ -35054,7 +35054,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$if',
                                                         props: {
                                                           condition: {
-                                                            $: 'template.id == spaceSettings.spaceDefaultTemplateId',
+                                                            $: 'template.id == spaceSettings.currentSpace.defaultTemplateId',
                                                           },
                                                           then: {
                                                             type: 'we-text',

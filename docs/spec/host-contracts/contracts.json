@@ -925,9 +925,9 @@
     {
       "id": "space-settings",
       "namespace": "spaceSettings",
-      "version": "0.4.0",
+      "version": "0.5.0",
       "title": "Space settings",
-      "description": "The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. Changing the space’s own record — its name, pictures and defaults — is the space’s operations’, not this contract’s.",
+      "description": "The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. What every member sees is data: the space’s own record (its name, pictures and defaults, read as `currentSpace`) and its rules (`policy`), changed by the space’s operations. What only this person sees is the host’s: the sections and modules they hide and their own module settings.",
       "members": [
         {
           "path": "spaceSettings.currentSpace",
@@ -941,7 +941,8 @@
           "freshness": {
             "own": "held",
             "peers": "live"
-          }
+          },
+          "definedBy": "records/README.md#records-and-their-metadata"
         },
         {
           "path": "spaceSettings.canAdministerCurrentSpace",
@@ -949,26 +950,6 @@
           "group": "navigation",
           "shape": "boolean",
           "description": "Whether this person administers the space on screen: they hold its `admin` role, or made it while nobody does; a personal space is its owner’s. The same answer the operations only an administrator may run check, under every set of rules — including rules nobody may change, or that give changing them to another role, since whether somebody may change the rules is a separate question (`can` with `Policy.edit`). Gate a settings control on it, not on who wrote a record.",
-          "events": [
-            "space"
-          ]
-        },
-        {
-          "path": "spaceSettings.spaceDefaultTemplateId",
-          "kind": "state",
-          "group": "space-settings",
-          "shape": "string",
-          "description": "The template members see when they enter the space on screen; empty outside a space.",
-          "events": [
-            "space"
-          ]
-        },
-        {
-          "path": "spaceSettings.spaceDefaultThemeId",
-          "kind": "state",
-          "group": "space-settings",
-          "shape": "string",
-          "description": "The theme members see when they enter the space on screen; empty outside a space.",
           "events": [
             "space"
           ]
@@ -1086,7 +1067,8 @@
           "freshness": {
             "own": "landed",
             "peers": "live"
-          }
+          },
+          "definedBy": "policy/README.md"
         }
       ],
       "events": [
@@ -1095,8 +1077,6 @@
           "changes": [
             "spaceSettings.currentSpace",
             "spaceSettings.canAdministerCurrentSpace",
-            "spaceSettings.spaceDefaultTemplateId",
-            "spaceSettings.spaceDefaultThemeId",
             "spaceSettings.viewSlots"
           ],
           "description": "The space on screen changed, or a different one is on screen, or what its template’s view slots offer changed."
@@ -1386,9 +1366,11 @@
       "version": "0.1.0",
       "title": "Vocabulary",
       "description": "The words the space on screen has for its work: the states a task moves through and the kinds of part people have in a record, each in the community’s order and read the same way on every host, with the ones still offered. The `TaskState` and `InvolvementType` records stay the truth: they are changed through operations (`ops.core.*`), and a template may still `$query` them. A host providing this contract MUST order and normalise the rows by the rules its vectors record (`vectors/vocabularyOrder.json` in the reference host): task states by the community’s order (`Space.taskStates`), then by what each counts as (open, active, blocked, done, cancelled), then by slug, then by id; kinds by what each means (responsible, reviewing, committed, interested, declined), then by slug, then by id, leaving out a kind with no slug — slugs and ids compared by code point.",
+      "definedBy": "workflows/definition.md",
       "members": [
         {
           "path": "vocabulary.taskStates",
+          "definedBy": "workflows/definition.md#states",
           "kind": "state",
           "group": "content",
           "shape": "{ id: string, slug: string, name: string, semantic: 'open' | 'active' | 'blocked' | 'done' | 'cancelled', icon: string, color: string, retired: boolean, approvals: number, approverKind: string, evidence: { entity: string, where?: Record<string, string | number | boolean>, via: string, min: number }[] }[]",
@@ -1403,6 +1385,7 @@
         },
         {
           "path": "vocabulary.offeredTaskStates",
+          "definedBy": "workflows/definition.md#states",
           "kind": "state",
           "group": "content",
           "shape": "{ id: string, slug: string, name: string, semantic: 'open' | 'active' | 'blocked' | 'done' | 'cancelled', icon: string, color: string, retired: boolean, approvals: number, approverKind: string, evidence: { entity: string, where?: Record<string, string | number | boolean>, via: string, min: number }[] }[]",
@@ -1417,6 +1400,7 @@
         },
         {
           "path": "vocabulary.involvementKinds",
+          "definedBy": "host-functions/catalogs.md#involvements",
           "kind": "state",
           "group": "content",
           "shape": "{ id: string, slug: string, name: string, semantic: 'responsible' | 'reviewing' | 'committed' | 'interested' | 'declined', reflexive: boolean, appliesTo: string[], icon: string, color: string, retired: boolean }[]",
@@ -1431,6 +1415,7 @@
         },
         {
           "path": "vocabulary.offeredInvolvementKinds",
+          "definedBy": "host-functions/catalogs.md#involvements",
           "kind": "state",
           "group": "content",
           "shape": "{ id: string, slug: string, name: string, semantic: 'responsible' | 'reviewing' | 'committed' | 'interested' | 'declined', reflexive: boolean, appliesTo: string[], icon: string, color: string, retired: boolean }[]",
@@ -1445,6 +1430,7 @@
         },
         {
           "path": "vocabulary.taskFlow",
+          "definedBy": "workflows/definition.md",
           "kind": "state",
           "group": "content",
           "shape": "string | undefined",
@@ -1459,6 +1445,7 @@
         },
         {
           "path": "vocabulary.vocabularyLoaded",
+          "definedBy": "host-contracts/README.md#answered-yet",
           "kind": "state",
           "group": "content",
           "shape": "boolean",
@@ -1497,9 +1484,11 @@
       "version": "0.4.0",
       "title": "Entities",
       "description": "The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.",
+      "definedBy": "records/record-types.md",
       "members": [
         {
           "path": "entities.displays",
+          "definedBy": "template/record-display.md#a-display",
           "kind": "state",
           "group": "content",
           "shape": "Record<string, { entity: string, label: string, icon: string, title: string, summary: string, media: string, mediaRelation: string, fields: { name: string, label: string, kind: string, role: 'title' | 'summary' | 'media' | 'detail', options: string[], vocabulary: string, target: string, many: boolean }[] }>",
@@ -1514,6 +1503,7 @@
         },
         {
           "path": "entities.kinds",
+          "definedBy": "template/record-display.md#a-display",
           "kind": "state",
           "group": "content",
           "shape": "{ label: string, value: string, icon: string, hue: string, group: string }[]",
@@ -1528,6 +1518,7 @@
         },
         {
           "path": "entities.creatable",
+          "definedBy": "records/record-types.md#a-record-type",
           "kind": "state",
           "group": "content",
           "shape": "{ label: string, value: string, icon: string, hue: string, group: string, description: string, via: 'form' | 'composer' }[]",
@@ -1542,6 +1533,7 @@
         },
         {
           "path": "entities.declared",
+          "definedBy": "records/record-types.md#a-record-type",
           "kind": "state",
           "group": "content",
           "shape": "{ name: string, source: 'core' | 'module' | 'space' | 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string, label: string, icon: string, authorable: boolean, blockable: boolean, composed: boolean, authoring: string[] | null, fields: Record<string, { type: string, required?: boolean, default?: string | number | boolean | null, options?: (string | number)[], format?: 'file', control?: string }>, relations: Record<string, { target: string, many: boolean }>, shapeId?: string, targetClass?: string }[]",
@@ -1556,6 +1548,7 @@
         },
         {
           "path": "entities.spaceModels",
+          "definedBy": "records/record-types.md#the-document",
           "kind": "state",
           "group": "content",
           "shape": "{ id: string, name: string, icon: string, description: string, version: number, problems: string[] }[]",
@@ -1570,6 +1563,7 @@
         },
         {
           "path": "entities.hintable",
+          "definedBy": "records/record-types.md#annotations",
           "kind": "state",
           "group": "content",
           "shape": "string[]",
@@ -1584,6 +1578,7 @@
         },
         {
           "path": "entities.interpretable",
+          "definedBy": "records/record-types.md#annotations",
           "kind": "state",
           "group": "content",
           "shape": "string[]",
@@ -1598,6 +1593,7 @@
         },
         {
           "path": "entities.entitiesLoaded",
+          "definedBy": "host-contracts/README.md#answered-yet",
           "kind": "state",
           "group": "content",
           "shape": "boolean",
@@ -1630,9 +1626,11 @@
       "version": "0.2.0",
       "title": "Workflows",
       "description": "The space’s workflows — rules over a record’s state, each a set of steps, the moves allowed between them and what entering a step takes (people agreeing, or something being there) — and the records going through them. Every workflow the space runs is read here, the one the host keeps from the space’s task states (`vocabulary.taskFlow`) included; which one a template shows is the template’s own state, read as `workflows.details[name]`, and laid out as lanes by the `workflowLanes` function. Whoever administers the space writes and removes a workflow (`save`, `remove`); putting one away is the operation `ops.core.setWorkflowArchived`. Asking for a move and agreeing with one are the same call (`move`): there is no separate approval.",
+      "definedBy": "workflows/README.md",
       "members": [
         {
           "path": "workflows.workflowsAvailable",
+          "definedBy": "workflows/README.md#levels",
           "kind": "state",
           "group": "content",
           "shape": "boolean",
@@ -1643,6 +1641,7 @@
         },
         {
           "path": "workflows.capabilities",
+          "definedBy": "workflows/README.md#what-an-engine-declares",
           "kind": "state",
           "group": "content",
           "shape": "{ requirements: ('approvals' | 'evidence')[], enforcement: 'server' | 'peers', sealedEvidence: boolean, contention: 'stall' | 'first' } | null",
@@ -1653,6 +1652,7 @@
         },
         {
           "path": "workflows.list",
+          "definedBy": "workflows/definition.md",
           "kind": "state",
           "group": "content",
           "shape": "{ name: string, label: string, editable: boolean, records: number, running: number, archived: boolean, entities: string[], steps: { name: string, label: string, final: boolean }[], moves: { from: string, to: string }[] }[]",
@@ -1668,6 +1668,7 @@
         },
         {
           "path": "workflows.listLoaded",
+          "definedBy": "host-contracts/README.md#answered-yet",
           "kind": "state",
           "group": "content",
           "shape": "boolean",
@@ -1678,6 +1679,7 @@
         },
         {
           "path": "workflows.runs",
+          "definedBy": "workflows/moves.md#watching-and-history",
           "kind": "state",
           "group": "content",
           "shape": "Record<string, { record: string, state: string | null, since?: number, lastActivity?: number, waiting: { to: string, approvers: string[], askedAt?: number, note?: string }[], stalled: boolean }[]>",
@@ -1692,6 +1694,7 @@
         },
         {
           "path": "workflows.byRecord",
+          "definedBy": "workflows/moves.md#watching-and-history",
           "kind": "state",
           "group": "content",
           "shape": "Record<string, { workflow: string, label: string, state: string | null, stateLabel: string, waiting: number, stalled: boolean, next: { name: string, label: string }[], asks: { to: string, toLabel: string, approvers: string[], needs: number, note: string, mine: boolean }[] }[]>",
@@ -1706,6 +1709,7 @@
         },
         {
           "path": "workflows.details",
+          "definedBy": "workflows/definition.md",
           "kind": "state",
           "group": "content",
           "shape": "Record<string, { name: string, label: string, hint: string, entities: string[], editable: boolean, archived: boolean, rule: 'next' | 'next-and-back' | 'any', definition: { name: string, entities: string[], hint?: string, states: { name: string, requires?: Record<string, unknown>[], hint?: string }[], transitions: { from: string, to: string, name?: string }[] }, steps: { name: string, label: string, final: boolean, approvals: number, approverKind: string, approverLabel: string, evidence: { entity: string, via: string, min: number, max: number | null, label: string }[], requires: string[], hint: string, alsoFrom: string[] }[], transitions: { from: string, to: string, fromLabel: string, toLabel: string }[], records: { id: string, record: string, title: string, kind: string, startedAt: string, state: string | null, stateLabel: string, stalled: boolean, waiting: { to: string, toLabel: string, approvers: string[], needs: number, note: string, mine: boolean }[], walk: { name: string, label: string, at: 'done' | 'current' | 'ahead' }[], next: { name: string, label: string }[] }[], recordsLoaded: boolean }>",
@@ -1721,6 +1725,7 @@
         },
         {
           "path": "workflows.active",
+          "definedBy": "workflows/moves.md#watching-and-history",
           "kind": "state",
           "group": "content",
           "shape": "{ id: string, workflow: string, label: string, record: string, title: string, kind: string, state: string | null, stateLabel: string, lastActivity: string, waiting: number, stalled: boolean }[]",
@@ -1735,6 +1740,7 @@
         },
         {
           "path": "workflows.moves",
+          "definedBy": "workflows/moves.md#watching-and-history",
           "kind": "state",
           "group": "content",
           "shape": "Record<string, Record<string, { from: string, to: string, fromLabel: string, toLabel: string, approvers: string[], at: number | null, when: string, evidence: string[], note: string }[]>>",
@@ -1749,6 +1755,7 @@
         },
         {
           "path": "workflows.start",
+          "definedBy": "workflows/moves.md#entering-a-workflow",
           "kind": "action",
           "group": "content",
           "args": [
@@ -1769,6 +1776,7 @@
         },
         {
           "path": "workflows.move",
+          "definedBy": "workflows/moves.md#asking-for-a-move",
           "kind": "action",
           "group": "content",
           "args": [
@@ -1798,6 +1806,7 @@
         },
         {
           "path": "workflows.withdraw",
+          "definedBy": "workflows/moves.md#withdrawing",
           "kind": "action",
           "group": "content",
           "args": [
@@ -1818,6 +1827,7 @@
         },
         {
           "path": "workflows.loadMoves",
+          "definedBy": "workflows/moves.md#watching-and-history",
           "kind": "action",
           "group": "content",
           "ambient": true,
@@ -1838,6 +1848,7 @@
         },
         {
           "path": "workflows.save",
+          "definedBy": "workflows/definition.md#a-valid-definition",
           "kind": "action",
           "group": "space-settings",
           "args": [
@@ -1858,6 +1869,7 @@
         },
         {
           "path": "workflows.remove",
+          "definedBy": "workflows/moves.md#removing-a-workflow",
           "kind": "action",
           "group": "space-settings",
           "args": [

@@ -318,7 +318,7 @@ const templatePanel: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'template.id == spaceSettings.spaceDefaultTemplateId' },
+            condition: { $: 'template.id == spaceSettings.currentSpace.defaultTemplateId' },
             then: text('The space’s default template.', { color: 'text-muted' }),
           },
         },
