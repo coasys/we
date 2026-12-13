@@ -6,6 +6,7 @@
  * the assertions live beside the cases, so one scenario can be measured several ways.
  */
 import { resolveParts } from '@shared/registries/moduleParts';
+import { provenanceOf } from '@shared/stores/BundleStore';
 import { feedView } from '@we/module-feed';
 import { transcriptLines } from '@we/module-transcribe';
 import {
@@ -1840,6 +1841,14 @@ const bundleInstallPrompt = (): Scenario => ({
         author: 'Levels Naturalists',
         fileName: 'field-guide.bundle.json',
         updates: '',
+        // The host's own sentence, as the store writes it for an unsigned file.
+        provenance: provenanceOf({
+          fileName: 'field-guide.bundle.json',
+          author: 'Levels Naturalists',
+          updates: '',
+          check: { level: 'unverified' } as never,
+          newAuthor: false,
+        }),
         adds: [
           'Its own app, “Field Guide” — the chrome around every space',
           '3 sections: “Species”, “Sightings”, “Map”',

@@ -79,6 +79,14 @@ from walking the templates, never from what a file says about itself, and groups
 than their wording, so rewording one never makes it look new. An install recorded before grants were
 kept has nothing to compare against, and its update shows the full list as before.
 
+**Who made it.** A bundle may carry `authorship`: a hash of its content and its author's signature
+over it, by a `did:key` ([the spec](../spec/template/authorship.md)). The host checks it as the file
+is read (`checkAuthorship`), the prompt's first sentence says what it found, and the install record
+keeps the level and the key beside the digest, as the install lock. What was agreed counts for a
+newer version only when it is signed by the same key; an update by another key, or unsigned, is
+shown with everything it asks for as new. A space saved or shared as an app is signed with the key
+the backend lends (`BackendPorts.signer`) where it lends one.
+
 **The same file again** changes nothing, so its prompt says the app is already installed and offers
 only Close. Decided by content, not version — the install record keeps a digest of the file
 (`bundleDigest`) — so a file whose author changed it without raising the version is still an update.
@@ -349,9 +357,11 @@ as WE's own chrome. Three tiers, all in `templateSurface.ts`, and the choice bet
   exception is a few built-ins that ship holding it (`shared/registries/builtInGrants.ts`: the Cards
   and Globe views, and the Default template's home route, which lists your spaces); a fork of one is
   a stranger's work and does not.
-- **What was agreed.** An installed app is drawn with `APP_TIER` cut to the groups the person agreed
-  to at install (`BundleGrant.groups`), so an app that reaches further after a change nobody agreed to
-  finds the rest absent. A built-in bundle is drawn at `APP_TIER` whole: the deployment chose it and
+- **What was agreed.** A signed installed app is drawn with `APP_TIER` cut to the groups the person
+  agreed to at install (`BundleGrant.groups`), so an app that reaches further after a change nobody
+  agreed to finds the rest absent. An unsigned one, or one whose signature failed, is unverified and
+  drawn at the space tier whatever was agreed: with no key to hold to, nothing agreed for one file can
+  follow it to the next. A built-in bundle is drawn at `APP_TIER` whole: the deployment chose it and
   nobody was asked. An installed bundle with no grant on record — an install from before grants were
   kept, or a fork whose bundle has been removed — is drawn at the space tier; installing it again
   records what it reaches.

@@ -399,15 +399,14 @@ export const bundlePrompt: SchemaNode = {
           type: 'Column',
           props: { gap: '500' },
           children: [
-            // Provenance first: a file is the weakest there is, and the author is only a claim.
+            /*
+              Provenance first: where it came from, whether a signature shows who made it, and what that
+              earns it — the host's sentence, since only the host checked the signature.
+            */
             {
               type: 'we-text',
               props: { color: 'text-muted' },
-              children: [
-                {
-                  $: `\`From the file \${${pending}.fileName}. Nothing attests to who made a file\${${pending}.author ? \` — it says it is by \${${pending}.author}\` : ''}.\${${pending}.updates ? \` You have version \${${pending}.updates}.\` : ''}\``,
-                },
-              ],
+              children: [{ $: `${pending}.provenance` }],
             },
             { type: '$if', props: { condition: { $: `${pending}.unchanged` }, then: unchanged, else: changes } },
           ],

@@ -26,16 +26,17 @@ import { chromeComponentRegistry } from '@solid/registries/componentRegistry';
 import { cleanup, fireEvent, render } from '@solidjs/testing-library';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { markState } from '@we/module-shared';
-import { markReactive, readBundle, runWithGesture, type SchemaNode } from '@we/schema-shared';
+import { type AuthorshipLevel, markReactive, readBundle, runWithGesture, type SchemaNode } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
 import type { JSX } from 'solid-js';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 afterEach(cleanup);
 
-const installed = (groups: string[] | undefined) => ({
+const installed = (groups: string[] | undefined, level: AuthorshipLevel = 'signed') => ({
   builtIn: (id: string) => id === 'shipped',
   granted: (id: string) => (id === 'theirs' && groups ? { groups, modules: [], recordTypes: [] } : undefined),
+  authorship: (id: string) => (id === 'theirs' ? level : undefined),
 });
 const from = (bundle?: string) => (bundle ? { source: { bundle, version: '1', piece: 'app' } } : {});
 
@@ -61,7 +62,7 @@ describe('which groups the app in use is drawn with', () => {
     expect(appGrants(from('shipped'), installed(undefined))).toBe(APP_TIER);
   });
 
-  it('is the app tier cut to what was agreed for an installed one', () => {
+  it('is the app tier cut to what was agreed for a signed installed one', () => {
     expect(appGrants(from('theirs'), installed(['content', 'session', 'runtime-admin']))).toEqual([
       'content',
       'session',
@@ -72,6 +73,17 @@ describe('which groups the app in use is drawn with', () => {
     expect(appGrants({ ...from('shipped'), _fromStranger: true }, installed(undefined))).toBe(SPACE_TIER);
     expect(appGrants({ ...from('theirs'), _fromStranger: true }, installed([...APP_TIER]))).toBe(SPACE_TIER);
     expect(appGrants({ _fromStranger: true }, installed(undefined))).toBe(SPACE_TIER);
+  });
+
+  it('is the space tier for an unsigned install, or one whose signature failed, whatever was agreed', () => {
+    expect(appGrants(from('theirs'), installed(['content', 'session'], 'unverified'))).toBe(SPACE_TIER);
+    // An install from before authorship was checked records no level, and reads as unverified.
+    expect(
+      appGrants(from('theirs'), {
+        ...installed(['content', 'session']),
+        authorship: () => undefined,
+      }),
+    ).toBe(SPACE_TIER);
   });
 
   it('is the space tier for an install with no grant on record', () => {

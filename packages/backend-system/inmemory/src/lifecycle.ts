@@ -24,11 +24,13 @@ import type {
   ProfileDirectoryPort,
   RendererDataBindings,
   SchemaPort,
+  SignerPort,
 } from '@we/backend-shared';
 import {
   AgentExistsError,
   createInMemoryEphemeralPort,
   createLivePool,
+  didKeyFromPublicKey,
   frozenInDev,
   InMemoryBus,
   type LiveSource,
@@ -636,6 +638,12 @@ export function createInMemoryBackendPorts(
     schemas,
     profiles: createInMemoryProfileDirectory(ctx, opts.profiles),
     workflows: createInMemoryWorkflowPort(ctx.selfId),
+    /*
+      A key made for the session and kept in memory with everything else here: what this backend
+      exports is signed, so an install elsewhere reads it as signed by this key. A real backend keeps
+      its key where its identity is kept.
+    */
+    signer: createInMemorySigner(),
     references: createInMemoryReferencePort(CORE_MANIFEST),
     ephemeral,
     dataBindings: (deps) => ({
@@ -679,5 +687,28 @@ export function createInMemoryBackendPorts(
         },
       },
     }),
+  };
+}
+
+/**
+ * A signer over an Ed25519 key made the first time it is asked to sign and held for the bundle's
+ * life. Web Crypto alone, as any host checking the signature uses.
+ */
+export function createInMemorySigner(): SignerPort {
+  let pair: Promise<{ key: string; privateKey: CryptoKey }> | undefined;
+  const keyPair = () =>
+    (pair ??= (async () => {
+      const made = await globalThis.crypto.subtle.generateKey({ name: 'Ed25519' }, true, ['sign', 'verify']);
+      const raw = new Uint8Array(await globalThis.crypto.subtle.exportKey('raw', made.publicKey));
+      return { key: didKeyFromPublicKey(raw), privateKey: made.privateKey };
+    })());
+  return {
+    async sign(bytes) {
+      const { key, privateKey } = await keyPair();
+      const signature = new Uint8Array(
+        await globalThis.crypto.subtle.sign({ name: 'Ed25519' }, privateKey, new Uint8Array(bytes)),
+      );
+      return { key, signature };
+    },
   };
 }
