@@ -793,6 +793,28 @@ describe('transport and device lifetime', () => {
       expect((published.at(-1) as MediaStream | null)?.getAudioTracks()).toHaveLength(1);
     });
 
+    it('says when an unmute used the default for a missing microphone, and clears it once one is chosen', async () => {
+      const microphone = { kind: 'audio', enabled: true, readyState: 'live', stop() {}, addEventListener() {} };
+      const { store } = callable({
+        getUserMedia: async (constraints) => {
+          const id = (constraints.audio as MediaTrackConstraints | undefined)?.deviceId as
+            { exact?: string } | undefined;
+          if (id?.exact === 'mic-gone') throw Object.assign(new Error('gone'), { name: 'OverconstrainedError' });
+          return new MediaStream([microphone as unknown as MediaStreamTrack]);
+        },
+      });
+      await store.setDevice('audio', 'mic-gone');
+      await store.startCall();
+      await Promise.resolve();
+
+      await store.toggleAudio();
+      expect(store.media().audioEnabled).toBe(true);
+      expect(store.problem()).toMatch(/not connected/);
+
+      await store.setDevice('audio', 'mic-1');
+      expect(store.problem()).toBeNull();
+    });
+
     it('does not report an unmute of a call already left against the next call', async () => {
       // The unmute in the first call waits on its permission prompt; the person leaves, joins a
       // second call with a working microphone and mutes it. The first prompt then refuses.
@@ -1130,6 +1152,28 @@ describe('transport and device lifetime', () => {
 
       expect(store.microphones().map((device: { deviceId: string }) => device.deviceId)).toEqual(['mic-1']);
       expect(store.cameras().map((device: { deviceId: string }) => device.deviceId)).toEqual(['cam-1']);
+    });
+
+    it('lists a chosen device that is not connected, so a picker never shows an empty selection', async () => {
+      const { store } = callable({
+        devices: [{ deviceId: 'mic-1', kind: 'audioinput', label: 'Headset', groupId: 'g1' }],
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      await store.setDevice('audio', 'mic-gone');
+      await store.setDevice('video', 'cam-gone');
+
+      const mics = store.microphoneOptions() as { label: string; value: string }[];
+      expect(mics.map((option) => option.value)).toEqual(['', 'mic-1', 'mic-gone']);
+      expect(mics.at(-1)?.label).toBe('Microphone (not connected)');
+      const cameras = store.cameraOptions() as { label: string; value: string }[];
+      expect(cameras.at(-1)).toEqual({ label: 'Camera (not connected)', value: 'cam-gone' });
+
+      // Choosing a listed one drops the extra entry; the stored choice is cleared for other tests.
+      await store.setDevice('audio', 'mic-1');
+      expect((store.microphoneOptions() as { value: string }[]).map((option) => option.value)).toEqual(['', 'mic-1']);
+      await store.setDevice('audio', '');
+      await store.setDevice('video', '');
     });
 
     it('has not probed until something asks, so an empty list is not read as an empty machine', async () => {

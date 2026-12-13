@@ -490,9 +490,17 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   const MIC_LOST =
     'Your microphone is no longer available — it may have been unplugged, or another app may have ' +
-    'taken it. You are muted until you choose another one.';
+    'taken it. You are muted. Unmute to use the system default.';
   const CAMERA_LOST =
     'Your camera is no longer available — it may have been unplugged, or another app may have taken it.';
+  /**
+   * The chosen device is not connected, and turning it on used the system default instead.
+   *
+   * The choice is kept, so the device is used again when it returns; the picker shows it as not
+   * connected meanwhile (`optionsFor`).
+   */
+  const MIC_FELL_BACK = 'Your chosen microphone is not connected, so the call uses the system default.';
+  const CAMERA_FELL_BACK = 'Your chosen camera is not connected, so the call uses the system default.';
   /**
    * This device joined the same call from another tab, which took the call over from this one.
    *
@@ -590,12 +598,20 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   function optionsFor(kind: 'audioinput' | 'videoinput', noun: string) {
     const found = inputDevices().filter((device) => device.kind === kind);
+    const chosenId = kind === 'audioinput' ? audioDevice() : videoDevice();
+    // A chosen device that is not listed — unplugged, or back under another id — stays visible as the
+    // selection, so the picker never shows nothing and the person can pick another from it.
+    const missing =
+      chosenId && !found.some((device) => device.deviceId === chosenId)
+        ? [{ label: `${noun.charAt(0).toUpperCase()}${noun.slice(1)} (not connected)`, value: chosenId }]
+        : [];
     return [
       { label: `System default ${noun}`, value: '' },
       ...found.map((device, at) => ({
         label: device.label || `${noun.charAt(0).toUpperCase()}${noun.slice(1)} ${at + 1}`,
         value: device.deviceId,
       })),
+      ...missing,
     ];
   }
 
@@ -1766,6 +1782,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
         look muted to everyone and there is nothing on their own screen to say why.
       */
       onDeviceLost: (kind) => setProblem(kind === 'audio' ? MIC_LOST : CAMERA_LOST),
+      onDeviceFallback: (kind) => setProblem(kind === 'audio' ? MIC_FELL_BACK : CAMERA_FELL_BACK),
       onError: (context, error) => console.error(`call: ${context}`, error),
     });
 
@@ -2815,7 +2832,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
       writeChosenDevice(kind, deviceId);
       if (kind === 'audio') setAudioDeviceId(deviceId);
       else setVideoDeviceId(deviceId);
-      await controller?.setDevice(kind, deviceId);
+      const switched = await controller?.setDevice(kind, deviceId);
+      // A choice that took effect answers the fallback notice: the call no longer uses the default
+      // in place of a missing device.
+      if (switched && problem() === (kind === 'audio' ? MIC_FELL_BACK : CAMERA_FELL_BACK)) setProblem(null);
       // Names may have arrived with the first grant this switch triggered.
       void refreshDevices();
     }, 'Use a different microphone or camera; an empty id means whatever the system offers.'),
