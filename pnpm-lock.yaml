@@ -478,6 +478,9 @@ importers:
       '@we/backend-ad4m':
         specifier: workspace:*
         version: link:../../packages/backend-system/ad4m
+      '@we/backend-scope':
+        specifier: workspace:*
+        version: link:../../packages/backend-system/scope
       solid-js:
         specifier: ^1.9.18
         version: 1.9.18

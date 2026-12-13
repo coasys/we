@@ -37,3 +37,5 @@ export {
   makeScopeTransactionRunner,
   type StagedWrite,
 } from './scopeData';
+export { createScopeBackendPortsForAd4mClient, scopeOptionsForAd4mClient, type ScopeAd4mOptions } from './ad4mClient';
+export { createScopeWorkflowPort, SCOPE_WORKFLOW_CAPABILITIES } from './workflows';

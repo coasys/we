@@ -13,8 +13,8 @@ import { createFakeHome, createSharedFake, FakePerspective } from '@ad4m-spec/ad
 import type { Scope, Tree } from '@ad4m-spec/core';
 import { createMemoryHome, createNeighbourhoodRegistry, type NeighbourhoodRegistry } from '@ad4m-spec/memory-scope';
 
-import { createScopeBackendPorts, type ScopeBackendOptions } from '../src/index';
-import { realClient, signalsOf } from './realAd4m';
+import { createScopeBackendPorts, type ScopeBackendOptions, scopeOptionsForAd4mClient } from '../src/index';
+import { realClient } from './realAd4m';
 
 export type Ports = ReturnType<typeof createScopeBackendPorts>;
 
@@ -96,31 +96,18 @@ export function adapterPorts(agent: string, shared?: SharedFake, lane: LaneOptio
   return createScopeBackendPorts({ selfId: () => agent }, adapterOptions(agent, shared, lane));
 }
 
-/** The real lane: one executor, its client's agent/perspective/neighbourhood/expression clients. */
+/** The real lane: the app's own wiring (`scopeOptionsForAd4mClient`) over a real executor's client. */
 export async function realOptions(lane: LaneOptions = {}): Promise<{ options: ScopeBackendOptions; did: string }> {
   const { client, did } = await realClient();
-  const home = createAd4mHome({
-    agent: client.agent,
-    perspectives: client.perspective,
-    neighbourhoods: client.neighbourhood,
-    expressions: client.expression,
-  });
-  const views = new Map<string, Scope>();
+  const options = scopeOptionsForAd4mClient(client, { prefer: 'peer-to-peer' });
   return {
     did,
     options: {
-      home: lane.homeLog ? logged(home, lane.homeLog) : home,
+      ...options,
+      home: lane.homeLog ? logged(options.home, lane.homeLog) : options.home,
       async scopeFor(address) {
-        const all = await client.perspective.all();
-        // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped PerspectiveProxy
-        const p = all.find((x: any) => `ad4m://perspective/${x.uuid}` === address || x.sharedUrl === address);
-        if (!p) return undefined;
-        const existing = views.get(p.uuid);
-        if (existing) return existing;
-        const scope = createAd4mScope({ perspective: p, agent: did, neighbourhood: signalsOf(p), address });
-        const view = lane.log ? logged(scope, lane.log) : scope;
-        views.set(p.uuid, view);
-        return view;
+        const s = await options.scopeFor(address);
+        return s && (lane.log ? logged(s, lane.log) : s);
       },
     },
   };
