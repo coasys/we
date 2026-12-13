@@ -115,7 +115,7 @@ function cssProblem(css: string): string | undefined {
     (match) => !match[2].trim().startsWith('data:'),
   );
   if (fetching || /image-set\s*\(/i.test(css))
-    return '`url()` that is not a `data:` URL is removed when a theme is applied: it would fetch, telling a third party who opened the space. Carry fonts in the `fontFaces` setting, and draw backgrounds with gradients (`surfaceImages`).';
+    return '`url()` that is not a `data:` URL is removed when a theme is applied: it would fetch, telling a third party who opened the space. Carry fonts in the `fontFaces` setting and a grain or tile in `texture`, and draw backgrounds with gradients (`surfaceImages`).';
   return undefined;
 }
 

@@ -35,7 +35,6 @@ export const workingRules = `
 | \`packages/\` | Everything else: design system, schema system, backend, modules, templates, stores — package map in \`packages/AGENTS.md\` |
 | \`bundles/\` | Whole apps as data |
 | \`we-seed.json\`, \`seeds/\`, \`seed-examples/\` | What a deployment includes and how it is arranged |
-| \`crates/custody\` | The desktop identity custody service (Rust) |
 | \`docs/\` | Architecture, contributing, getting started, testing, spec; generated reference in \`docs/reference/\` |
 | \`scripts/\` | Repository tooling |
 

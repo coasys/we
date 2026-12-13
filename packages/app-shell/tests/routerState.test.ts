@@ -69,6 +69,7 @@ describe('the address a navigation asks for', () => {
     ).toEqual({
       path: '/space/s1/board?id=scheme://obj/1',
       fresh: false,
+      stated: true,
       routerOptions: { replace: true },
     });
   });
@@ -77,8 +78,15 @@ describe('the address a navigation asks for', () => {
     expect(navigationTarget('/a?x=1', { query: { y: 2 }, fresh: true }, '/', 0)).toEqual({
       path: '/a?x=1&y=2',
       fresh: true,
+      stated: true,
       routerOptions: undefined,
     });
+  });
+
+  it('says a query of empty values is stated, so it clears rather than restores', () => {
+    // `{ q: '' }` writes nothing, but it is not a bare path: it takes `q` away.
+    expect(navigationTarget('/home', { query: { q: '' } }, '/home', 0)).toMatchObject({ path: '/home', stated: true });
+    expect(navigationTarget('/home', undefined, '/', 0)).toMatchObject({ path: '/home', stated: false });
   });
 });
 

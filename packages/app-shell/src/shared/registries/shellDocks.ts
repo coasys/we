@@ -31,6 +31,17 @@ export const SHELL_DOCK_STORE_ID = 'shell';
 /** Unique across every dock, module-contributed ones included. */
 export const SPACE_SETTINGS_DOCK_ID = 'shell:space-settings';
 
+/**
+ * Where the assistant comes along its edge: before every other dock, so it holds the edge and every
+ * other panel opens inboard of it. A dock's `order` is its place along an edge counted from the
+ * outside (`edgeGroups`), and a module's panel that names none is at 0.
+ *
+ * The assistant is the one panel about the whole screen rather than a part of it. Placed by order
+ * like the rest, a panel opened after it — the editor's inspector, a module's — went outside it, and
+ * stood between the assistant and the layout it was changing.
+ */
+export const ASSISTANT_DOCK_ORDER = -100;
+
 /** The id the assistant's dock reads its keys from: the assistant store. See `hostDockStores`. */
 export const ASSISTANT_DOCK_STORE_ID = 'assistant';
 export const ASSISTANT_DOCK_ID = 'shell:assistant';
@@ -51,6 +62,8 @@ export function registerShellDocks(): void {
     id: SPACE_SETTINGS_DOCK_ID,
     moduleId: SHELL_DOCK_STORE_ID,
     edge: 'spaceSettingsEdge',
+    // What its header and tab say. Without it `dockTitle` falls back to the store id: "Shell".
+    title: 'Space settings',
     /*
       Written out under the `shell` contract, where chrome's bag holds it, rather than as a key on
       the shell store: a contract member is not reachable under its store, so the frame's close
@@ -68,10 +81,13 @@ export function registerShellDocks(): void {
   });
 
   /*
-    The space's assistant, once the space has a layout to stand beside. The app's rather than the
-    template's for the reason settings are: a template the assistant is changing could otherwise
-    remove the thing changing it. While the space is new the store answers no edge, and the same
-    body is drawn in the middle of the screen instead (`core:assistantCentred`).
+    The assistant, at the right edge outside every other panel (`ASSISTANT_DOCK_ORDER`). The app's
+    rather than the template's for the reason settings are: a template the assistant is changing
+    could otherwise remove the thing changing it. While a space is new the store answers no edge,
+    and the same body is drawn over the whole of the space instead (`core:assistantCentred`).
+
+    Unframed: it brings its own top (where it is, which conversation, a close) rather than a
+    titlebar saying "Assistant" over it. The sidebar's Assistant entry puts it away and brings it back.
   */
   const assistantNode: SchemaNode = { type: 'AssistantPanel' };
   dockRegistry.register({
@@ -82,12 +98,13 @@ export function registerShellDocks(): void {
     // Under the `shell` contract, as settings' close is: the store itself is not in chrome's bag.
     closeAction: { $invoke: 'shell.closeAssistant' },
     node: assistantNode,
-    order: 25,
+    order: ASSISTANT_DOCK_ORDER,
     title: 'Assistant',
+    frame: 'none',
   });
   slotRegistry.register({
     anchor: 'dock-right',
-    order: 25,
+    order: ASSISTANT_DOCK_ORDER,
     id: `dock:${ASSISTANT_DOCK_ID}`,
     node: dockFrame(dockRegistry.get(ASSISTANT_DOCK_ID)!, assistantNode),
   });

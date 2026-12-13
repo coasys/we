@@ -20,10 +20,16 @@
  *   between calls when asked (`signal`), and a model that fails or is stopped mid-way still leaves
  *   the result holding everything already written.
  */
-import type { AgentStep, ConversationReply, ConversationRequest, ConversationTurn } from '@we/backend-shared';
+import type {
+  AgentStep,
+  ConversationReply,
+  ConversationRequest,
+  ConversationTurn,
+  EntityManifestEntry,
+} from '@we/backend-shared';
 
 import { showToolset } from '../session/show';
-import { readArguments, type RecordInput, type RecordToolset } from './toolset';
+import { type Place, readArguments, type RecordInput, type RecordToolset } from './toolset';
 
 /**
  * Something the app can do for the person once the agent has answered — "Show me". It rides on the
@@ -41,11 +47,18 @@ export interface AgentAction {
   label: string;
 }
 
-/** A record a call wrote, so whoever ran the conversation can say what changed. */
+/** A record a call wrote, so whoever ran the conversation can say what changed — and undo it. */
 export interface RecordChange {
   entity: string;
   id: string;
   change: 'created' | 'updated' | 'deleted';
+  /**
+   * For a record that already existed: the values the change replaced, of the fields it wrote, as
+   * they were stored — what an undo writes back. Absent where they were not read.
+   */
+  before?: Record<string, unknown>;
+  /** Where a record was made, when it was not the space: `library`, the person's own. */
+  place?: Place;
 }
 
 export interface SessionTool {
@@ -68,6 +81,12 @@ export interface SessionAnswer {
   text: string;
   actions?: AgentAction[];
   wrote?: RecordChange[];
+  /**
+   * The reply ends with this call, and these words are its last, said to the person. For a call
+   * that takes them somewhere this conversation does not follow: whatever the model did next would
+   * be done in the place they have left.
+   */
+  ends?: string;
 }
 
 /** Tools bound to where the conversation is happening, rather than handed a record per call. */
@@ -95,7 +114,11 @@ export interface RecordHost {
 export function bindRecordToolset(
   toolset: RecordToolset,
   host: RecordHost,
-  options: { author?: string } = {},
+  options: {
+    author?: string;
+    /** The dataset's own models, which the record may name — asked at each call, so a kind added since counts. */
+    models?: () => EntityManifestEntry[];
+  } = {},
 ): SessionToolset {
   const [entity] = toolset.appliesTo;
   const tools: SessionTool[] = toolset.tools.map((tool) => {
@@ -140,17 +163,27 @@ export function bindRecordToolset(
       const record = named ? await host.read(entity, named) : undefined;
       if (named && !record) return { text: `Error: There is no ${entity} with the id ${named}.` };
 
-      const answer = await toolset.call(name, { record, args: rest, author: options.author });
+      const answer = await toolset.call(name, {
+        record,
+        args: rest,
+        author: options.author,
+        ...(options.models ? { models: options.models() } : {}),
+      });
       if (!answer.properties || answer.text.startsWith('Error:')) return { text: answer.text };
       if (answer.create) {
-        const created = await host.create(answer.create.entity, answer.create.place, answer.properties);
+        const { place } = answer.create;
+        const created = await host.create(answer.create.entity, place, answer.properties);
         return {
           text: `${answer.text} Its id is ${created}.`,
-          wrote: [{ entity: answer.create.entity, id: created, change: 'created' }],
+          wrote: [
+            { entity: answer.create.entity, id: created, change: 'created', ...(place === 'library' ? { place } : {}) },
+          ],
         };
       }
+      // What the write replaces, kept so the change can be undone: the fields it writes, as stored.
+      const before = Object.fromEntries(Object.keys(answer.properties).map((key) => [key, record!.properties[key]]));
       await host.write(entity, named!, answer.properties);
-      return { text: answer.text, wrote: [{ entity, id: named!, change: 'updated' }] };
+      return { text: answer.text, wrote: [{ entity, id: named!, change: 'updated', before }] };
     },
   };
 }
@@ -272,13 +305,16 @@ export async function runAgentConversation(options: AgentConversationOptions): P
     }
 
     turns.push({ role: 'assistant', text: reply.text, calls: reply.calls });
+    let ending: string | undefined;
     for (const call of reply.calls) {
       const args = readArguments(call.arguments ?? {}) ?? {};
       const index = result.toolCalls.length;
       const target = targetOf(args);
-      if (stopped()) {
+      // A call after one that ended the reply is not run either: it would act on the place they left.
+      if (stopped() || ending !== undefined) {
         // Every call must be answered, or the next request is malformed; this one never ran.
-        turns.push({ role: 'tool', callId: call.id, result: 'Error: Stopped before this ran.' });
+        const why = ending !== undefined ? 'The reply ended before this ran.' : 'Stopped before this ran.';
+        turns.push({ role: 'tool', callId: call.id, result: `Error: ${why}` });
         result.toolCalls.push({ name: call.name, ok: false, args });
         options.onStep?.(index, { tool: call.name, target, outcome: 'stopped' });
         continue;
@@ -287,12 +323,19 @@ export async function runAgentConversation(options: AgentConversationOptions): P
       options.onStep?.(index, { tool: call.name, target, outcome: 'running' });
       const answer = await answerCall(call.name, call.arguments, owner, mayWrite, options.confirm);
       const ok = !answer.text.startsWith('Error:');
+      if (ok && answer.ends !== undefined) ending = answer.ends;
       result.toolCalls[index] = { name: call.name, ok, args };
       result.actions.push(...(answer.actions ?? []));
       result.wrote.push(...(answer.wrote ?? []));
       options.onStep?.(index, stepOf(call.name, target, answer, owner.get(call.name)?.tool.writes === true));
       const untrusted = owner.get(call.name)?.tool.untrusted && ok;
       turns.push({ role: 'tool', callId: call.id, result: untrusted ? fence(answer.text) : answer.text });
+    }
+    if (ending !== undefined) {
+      if (ending) said.push(ending);
+      options.onText?.(sayingSoFar(''));
+      result.outcome = 'done';
+      break;
     }
   }
 

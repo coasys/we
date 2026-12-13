@@ -33,6 +33,7 @@ export const SPECIAL_SETTINGS = [
   'palette',
   'surfaceImages',
   'fontFaces',
+  'texture',
   'typeStyles',
   'components',
   'light',
@@ -53,6 +54,8 @@ export const SPECIAL_SETTING_DOCS: Record<Exclude<SpecialSetting, 'schemaVersion
   palette:
     "The ten palette hues as a set: `saturation`, `lightness` (points lighter or deeper), and `hues.<hue>` to set one hue's own angle, lightness or saturation.",
   surfaceImages: 'A gradient laid over every surface of a kind, by surface role. Gradients only.',
+  texture:
+    'A texture over everything the theme reaches, photographs and type included: `grain` (0–1) drawn from noise, or `image`, a PNG/WebP/JPEG tile it carries as a data: URL; with `blend` (multiply by default), `opacity` and `size`. Never fetched; dropped under more contrast.',
   fontFaces: 'Typefaces the theme carries, as data: URLs, so a family it names can be one nobody has installed.',
   typeStyles: 'How each kind of text looks, by type role.',
   components: 'One component apart from its family, by its registered name, with the family keys.',

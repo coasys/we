@@ -30,7 +30,7 @@ export const identityProblem: SchemaNode = {
 /**
  * This computer lost the key that opens what is sent to it (`deviceStore.encMismatch`): no master key
  * and no device names reach it, so the only way on is to revoke it and link it again. The words are
- * the custody service's own (`ENC_MISMATCH` in `crates/custody/src/service.rs`), so the identity
+ * the custody service's own (`ENC_MISMATCH` in ad4m's `ad4m-custody/src/service.rs`), so the identity
  * window and this page say the same thing.
  */
 export const encMismatchWarning: SchemaNode = {
@@ -319,7 +319,30 @@ const deviceRow: SchemaNode = listRow(
     children: [{ $: 'device.label' }],
   },
   [
-    { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [{ $: 'device.subtitle' }] },
+    {
+      type: '$if',
+      props: {
+        condition: { $: "device.subtitle != ''" },
+        then: {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted' },
+          children: [{ $: 'device.subtitle' }],
+        },
+      },
+    },
+    // A master key sent and not yet taken is a sentence and pending, not a problem: a muted line that
+    // wraps. As a badge it was drawn as a warning and, never wrapping, was cut off on a phone.
+    {
+      type: '$if',
+      props: {
+        condition: { $: "!device.revoked && device.holdsMaster == 'offered'" },
+        then: {
+          type: 'we-text',
+          props: { variant: 'footnote', color: 'text-muted', overflowWrap: 'normal' },
+          children: [{ $: 'device.master' }],
+        },
+      },
+    },
     // A revoked or unlinked device's copy of the master key is a sentence and a warning, so it is a
     // line that wraps rather than a badge (which never does).
     {
@@ -338,17 +361,29 @@ const deviceRow: SchemaNode = listRow(
     {
       type: '$if',
       props: {
-        condition: { $: "!device.revoked && !device.unlinked && device.master != ''" },
+        condition: { $: "!device.revoked && device.holdsMaster == 'yes'" },
         then: {
           type: 'we-badge',
-          props: { tone: { $: "device.holdsMaster == 'yes' ? 'accent' : 'warning'" }, size: 'sm' },
+          props: { tone: 'accent', size: 'sm' },
           children: [{ $: 'device.master' }],
         },
       },
     },
     {
-      type: 'we-badge',
-      props: { tone: { $: "device.revoked ? 'danger' : device.unlinked ? 'neutral' : 'success'" }, size: 'sm' },
+      type: '$if',
+      props: {
+        condition: { $: 'device.bot' },
+        then: { type: 'we-badge', props: { tone: 'neutral', size: 'sm' }, children: ['Bot'] },
+      },
+    },
+    {
+      // Plain text, not a badge: a pill beside the buttons reads as one more button.
+      type: 'we-text',
+      props: {
+        variant: 'footnote',
+        color: { $: "device.revoked || device.unlinked ? 'text-muted' : 'success-text'" },
+        whiteSpace: 'nowrap',
+      },
       children: [{ $: 'device.status' }],
     },
     {
@@ -388,7 +423,7 @@ const deviceRow: SchemaNode = listRow(
             disabled: { $: 'identityStore.busy || deviceStore.unlinking' },
             onClick: { $invoke: 'deviceStore.unlink', args: [{ $: 'device.keyId' }] },
           },
-          children: [{ $: "device.thisDevice ? 'Unlink this computer' : 'Unlink device'" }],
+          children: [{ $: "device.thisDevice ? 'Remove this computer' : 'Remove device'" }],
         },
       },
     },
@@ -410,19 +445,19 @@ const deviceRow: SchemaNode = listRow(
       },
     },
     {
-      // A revoked device whose copy of the master key still counts: replacing it is the way out.
+      // A revoked device whose copy of the master key still counts: rotating it is the way out.
       type: '$if',
       props: {
-        condition: { $: 'device.replaceMaster && deviceStore.canReplaceMaster' },
+        condition: { $: 'device.rotateMaster && deviceStore.canRotateMaster' },
         then: {
           type: 'we-button',
           props: {
             variant: 'ghost',
             size: 'sm',
             disabled: { $: 'identityStore.busy || deviceStore.unlinking' },
-            onClick: { $invoke: 'deviceStore.replaceMaster' },
+            onClick: { $invoke: 'deviceStore.rotateMaster' },
           },
-          children: ['Replace master key'],
+          children: ['Rotate master key'],
         },
       },
     },
@@ -450,7 +485,7 @@ export const deviceList: SchemaNode = {
 };
 
 /**
- * "Unlink this computer?", raised by `deviceStore.unlink` on this computer's own row. Dismissing it
+ * "Remove this computer?", raised by `deviceStore.unlink` on this computer's own row. Dismissing it
  * unlinks nothing. Unlinking deletes a master key kept here, and the confirm says so. It adds a
  * warning when this computer keeps the only copy a linked device could use
  * (`deviceStore.unlinkLeavesNoMaster`).
@@ -458,7 +493,7 @@ export const deviceList: SchemaNode = {
 export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
   open: { $: 'deviceStore.confirmingUnlink' },
   close: { $invoke: 'deviceStore.cancelUnlink' },
-  title: 'Unlink this computer?',
+  title: 'Remove this computer?',
   body: 'This computer leaves your identity and is signed out. Any master key kept here is deleted. What it did before stays yours.',
   children: [
     {
@@ -469,13 +504,13 @@ export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
           type: 'we-alert',
           props: { tone: 'warning' },
           children: [
-            'This computer has the only copy of your master key, and unlinking deletes it. To keep it, send it to another device and accept it there first.',
+            'This computer has the only copy of your master key, and removing this computer deletes it. To keep it, send it to another device and accept it there first.',
           ],
         },
       },
     },
   ],
-  confirmLabel: 'Unlink this computer',
+  confirmLabel: 'Remove this computer',
   cancelLabel: 'Cancel',
   confirm: { $invoke: 'deviceStore.unlinkThisComputer' },
   busy: { $: 'deviceStore.unlinking' },
@@ -495,8 +530,8 @@ const stepButton = (label: string, invoke: string, variant = 'solid', args: unkn
 });
 
 /**
- * "Link a device", where this computer can sign one in: by the code a device shows, or a host by a
- * link this computer gives it.
+ * "Link a device", where this computer can sign one in: by the code a device shows, or a host or a
+ * bot by a link this computer gives it.
  */
 export const addDeviceButton: SchemaNode = {
   type: '$if',
@@ -508,17 +543,18 @@ export const addDeviceButton: SchemaNode = {
       children: [
         stepButton('Enter code', 'deviceStore.scanDevice'),
         stepButton('Link a host', 'deviceStore.addDevice', 'soft'),
+        stepButton('Add a bot', 'deviceStore.addBot', 'soft'),
       ],
     },
   },
 };
 
-/** "Replace master key": from the 12 words, on any device of the identity that takes them. */
-export const replaceMasterButton: SchemaNode = {
+/** "Rotate master key": from the 12 words, on any device of the identity that takes them. */
+export const rotateMasterButton: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'deviceStore.canReplaceMaster' },
-    then: stepButton('Replace master key', 'deviceStore.replaceMaster', 'soft'),
+    condition: { $: 'deviceStore.canRotateMaster' },
+    then: stepButton('Rotate master key', 'deviceStore.rotateMaster', 'soft'),
   },
 };
 
@@ -531,8 +567,17 @@ export const restoreButton: SchemaNode = {
   },
 };
 
+/** Words a card shows: as written, or an expression where they name this device. */
+type Words = string | { $: string };
+
+/** "this computer" on the desktop, "this phone" on a phone, inside a sentence's expression. */
+const THIS = "' + deviceStore.deviceNoun + '";
+
+/** A sentence naming this device: `this${THIS}` is "this computer" or "this phone". */
+const naming = (sentence: string): Words => ({ $: `'${sentence}'` });
+
 /** A card with an icon, a title, a sentence and its buttons. */
-const stepCard = (icon: string, title: string, text: string, buttons: SchemaNode[]): SchemaNode => ({
+const stepCard = (icon: string, title: Words, text: Words, buttons: SchemaNode[]): SchemaNode => ({
   type: 'Card',
   props: { bg: 'surface', gap: '300' },
   children: [
@@ -555,9 +600,9 @@ const when = (condition: string, then: SchemaNode): SchemaNode => ({
 });
 
 /**
- * What this computer can do about the master key and joining an identity: show its code to join
+ * What this device can do about the master key and joining an identity: show its code to join
  * one, or bring it back from the 12 words; take the master key sent here, send one that did not go,
- * ask a device that keeps it, or delete one left behind by an unlink; replace it from the words.
+ * ask a device that keeps it, or delete one left behind by an unlink; rotate it from the words.
  * Each waits for the person to press it.
  */
 export const masterKeyCards: SchemaNode[] = [
@@ -566,15 +611,20 @@ export const masterKeyCards: SchemaNode[] = [
     stepCard(
       'qr-code',
       'Link to another device',
-      'Show this computer’s code, then enter it on a device you already use. Lost all your devices? Use your recovery phrase.',
+      naming(
+        `Show this ${THIS}’s code, then enter it on a device you already use. Lost all your devices? Use your recovery phrase.`,
+      ),
       [when('deviceStore.canShowCode', stepButton('Show code', 'deviceStore.showCode')), restoreButton],
     ),
   ),
   when(
     'deviceStore.masterWaiting',
-    stepCard('key', 'Master key sent to this computer', 'Accept it so this computer can add and remove devices.', [
-      stepButton('Accept master key', 'deviceStore.takeMaster'),
-    ]),
+    stepCard(
+      'key',
+      naming(`Master key sent to this ${THIS}`),
+      naming(`Accept it so this ${THIS} can add and remove devices.`),
+      [stepButton('Accept master key', 'deviceStore.takeMaster')],
+    ),
   ),
   when(
     'deviceStore.masterUnsent',
@@ -603,18 +653,20 @@ export const masterKeyCards: SchemaNode[] = [
     'deviceStore.canAskMaster',
     stepCard(
       'key',
-      'No master key on this computer',
+      naming(`No master key on this ${THIS}`),
       'Ask for it, then send it from a device that has it, in Settings > Devices.',
       [stepButton('Ask for master key', 'deviceStore.askMaster', 'soft')],
     ),
   ),
   when(
-    'deviceStore.canReplaceMaster',
+    'deviceStore.canRotateMaster',
     stepCard(
       'key',
       'Lost a device with the master key?',
-      'Replace it with your recovery phrase. This computer gets the new master key, and the old one stops working on every device.',
-      [replaceMasterButton],
+      naming(
+        `Rotate it with your recovery phrase. This ${THIS} gets the new master key, and the old one stops working on every device.`,
+      ),
+      [rotateMasterButton],
     ),
   ),
 ];
@@ -656,7 +708,7 @@ export const requestList: SchemaNode = when('count(deviceStore.requests)', {
 
 export const deviceListFootnote: SchemaNode = footnote(
   'lock',
-  'Only your devices can see device names. Your public key log lists only keys. Unlinking a device takes effect from that entry in the log. Revoking one also stops trusting what arrives from it after the time you pick.',
+  'Remove device signs it out, and what it did before stays yours. Lost or stolen… also stops trusting what it did after a time you choose. Only your devices can see device names.',
 );
 
 // ─── Which device serves you ────────────────────────────────────────────────────

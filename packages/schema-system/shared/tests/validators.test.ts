@@ -106,6 +106,7 @@ describe('a node-scoped theme', () => {
       surfaceImages: { surface: 'linear-gradient(red, blue)' },
       contrast: { more: { roles: { border: '#000' } } },
       fontFaces: [{ family: 'Face', src: 'data:font/woff2;base64,AAAA' }],
+      texture: { grain: 0.4, blend: 'multiply', opacity: 0.5 },
       typeStyles: { heading: { weight: 300, letterSpacing: '-0.01em', color: 'accent-text' } },
       components: { button: { radius: '0', variants: { soft: { borderWidth: '1.5px' } } } },
       controlRadius: '999px',

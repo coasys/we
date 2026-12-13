@@ -10,12 +10,16 @@ import { solidReactivity } from '@we/reactivity-solid';
 
 import { createPretendPeople } from '../../../shared/pretendPeople';
 import { createSignalOrder } from '../../../shared/signalOrder';
+import { chromeCovered } from '../windowCover';
 
 /** The order each record's reactions were held in on a press, until the address changes. See `shared/signalOrder.ts`. */
 export const signalOrder = createSignalOrder(solidReactivity);
 
 export const { pretendPeople, pretendSettings, actingAs, setPretendCount, actAs, answerAs, forgetPretendAnswers } =
   createPretendPeople(solidReactivity);
+
+/** What the layout store reads of the page — see `LayoutHostState`. */
+export const layoutHost = { chromeCovered };
 
 /** What the space store writes of the host state above — see `SpaceHostState`. */
 export const spaceHost = { signalOrder };

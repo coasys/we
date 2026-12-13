@@ -53,13 +53,13 @@ const joinSpaceModal: SchemaNode = formModal({
     {
       type: 'we-form-field',
       props: {
-        label: 'Space address',
+        label: 'Invite link',
         /*
           Every form the link might have arrived in, said plainly, because `joinSpace` accepts all
           three — a full share URL, a `neighbourhood://` URI, or the bare CID out of either. Somebody
           who has been sent one of them should not have to work out whether it is the right kind.
         */
-        description: 'A share link, a neighbourhood:// address, or the id from either.',
+        description: 'Paste the invite link you were sent.',
       },
       children: [
         {
@@ -67,7 +67,7 @@ const joinSpaceModal: SchemaNode = formModal({
           props: {
             width: '100%',
             value: { $: 'local.link' },
-            placeholder: 'neighbourhood://…',
+            placeholder: 'Paste an invite link',
             // Nothing else in this dialog to reach, and it opens because somebody is holding an
             // address they want to paste.
             autofocus: true,

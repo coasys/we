@@ -43,6 +43,7 @@ import { fieldEditValue, type RecordDisplay } from '../shapes/recordDisplay';
 import { type Spine } from '../sources/treeSpines';
 import type { Toasts } from '../toasts';
 import { createRecordCanvas } from './records/canvas';
+import type { SpaceModel } from './records/catalog';
 import { createRecordConnections } from './records/connections';
 import { operationRunner, type RecordContext, type RecordDatasets, RELATIONSHIP } from './records/context';
 import { createRecordDrops } from './records/drops';
@@ -84,6 +85,13 @@ export interface RecordStore {
    * setting, a community's vocabularies), which a list of what a space has defined leaves out.
    */
   declared: Accessor<DeclaredClass[]>;
+  /**
+   * The space's own models as it keeps them, one that cannot be adopted included, with why — what
+   * `declared` leaves out, since a broken model is no kind of record.
+   */
+  spaceModels: Accessor<SpaceModel[]>;
+  /** WE's own classes whose declaration says how a pass is to read them, so a space may tune those words. */
+  hintable: Accessor<string[]>;
   /**
    * The kinds an interpretation pass may write here: core vocabulary that declares itself extractable,
    * the space's models that do, then the classes it already held.
@@ -371,6 +379,8 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     displays,
     kinds: kinds.kinds,
     declared: kinds.declared,
+    spaceModels: kinds.spaceModels,
+    hintable: kinds.hintable,
     interpretable: kinds.interpretable,
     entitiesLoaded: kinds.entitiesLoaded,
     provideVocabularies: kinds.provideVocabularies,

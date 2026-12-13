@@ -28,6 +28,7 @@
 import type { CoreSlotAnchor, SlotAnchor, SlotContribution } from '@we/module-shared';
 import type { SchemaNode } from '@we/schema-shared';
 import {
+  assistantHeader,
   bootScreen,
   bundlePrompt,
   chromeRail,
@@ -39,6 +40,7 @@ import {
   joinPrompt,
   joinSpaceModalMount,
   leavePrompt,
+  modelEditorMount,
   namePrompt,
   removeAccountModal,
   safeModeBanner,
@@ -75,6 +77,14 @@ const isCoreAnchor = (anchor: SlotAnchor): anchor is CoreSlotAnchor => (ANCHOR_O
  * the space at the address cannot be drawn. See `spaceGateFor` in `@we/schema-shared`.
  */
 export const SPACE_ROUTE_ANCHOR: CoreSlotAnchor = 'space-route';
+
+/**
+ * Where the host draws over a space's template and under the app's own pages (settings, profile, the
+ * marketplace): the space's area, not the window. Not in {@link ANCHOR_ORDER} either, for the same
+ * reason as {@link SPACE_ROUTE_ANCHOR}: the template's area draws it, so anything that opens over the
+ * space covers it too, and an app on screen in the space's place hides it with the template.
+ */
+export const SPACE_COVER_ANCHOR: CoreSlotAnchor = 'space-cover';
 
 /**
  * Registration is observable, because chrome no longer all arrives before the first render.
@@ -315,7 +325,7 @@ export const slotRegistry = {
   /** Every anchor something has been contributed to, for reporting one nobody provides. */
   contributedAnchors(): string[] {
     return [...new Set(registry.all().map((entry) => entry.anchor))].filter(
-      (a) => !isCoreAnchor(a) && a !== SPACE_ROUTE_ANCHOR,
+      (a) => !isCoreAnchor(a) && a !== SPACE_ROUTE_ANCHOR && a !== SPACE_COVER_ANCHOR,
     );
   },
 
@@ -402,6 +412,8 @@ export function registerCoreSlots(): void {
   // `shellStore.joinSpaceOpen`. The two are mutually exclusive in practice (one menu, two items),
   // so the order between them decides nothing; it sits next to the one it belongs with.
   slotRegistry.register({ id: 'core:joinSpace', anchor: 'overlay', node: joinSpaceModalMount, order: 5 });
+  // The model editor and AI hints, asked for by the settings and by templates alike (`shell.openModelEditor`).
+  slotRegistry.register({ id: 'core:modelEditor', anchor: 'overlay', node: modelEditorMount, order: 5 });
   // Naming a fork or a new template. Opened from the template picker, which is in the app's rail, and
   // from the inspector while the app itself is edited — so it is drawn here, outside the app, where
   // editing the app cannot make it inert and an app without the rail cannot leave it out.
@@ -457,15 +469,29 @@ export function registerCoreSlots(): void {
   // restyle it like any other chrome. See `safeMode.ts`.
   slotRegistry.register({ id: 'core:safeModeBanner', anchor: 'overlay', node: safeModeBanner, order: 10 });
   /*
-    The space's assistant in the middle of a new space — a card, not a modal: everything around it
-    stays usable. Drawn only while the space is new; afterwards the same body is a dock (see
-    `shellDocks.ts`).
+    The space's assistant over the whole of a new space: its name, its people, the call, and the
+    question and the field to answer it in, over a moving field. Over the template's area rather than
+    the window, so the app's own pages open over it as they do over any space. Drawn only while the
+    space is new; afterwards the same body is a dock (see `shellDocks.ts`).
   */
   slotRegistry.register({
     id: 'core:assistantCentred',
+    anchor: SPACE_COVER_ANCHOR,
+    node: {
+      type: 'AssistantCentred',
+      children: [{ type: 'AssistantPanel', props: { centred: true }, children: [assistantHeader] }],
+    },
+    order: 0,
+  });
+  /*
+    The assistant's spotlight on part of the screen. Over the space, its assistant and every panel, since what
+    it lights up can be anywhere; below the top layer, where the safety prompts open.
+  */
+  slotRegistry.register({
+    id: 'core:assistantSpotlight',
     anchor: 'overlay',
-    node: { type: 'AssistantCentred' },
-    order: 11,
+    node: { type: 'AssistantSpotlight' },
+    order: 12,
   });
   slotRegistry.register({ id: 'core:sidebar', anchor: 'dock-left', node: sidebar, order: 0 });
   slotRegistry.register({ id: 'core:templateEditor', anchor: 'dock-right', node: templateEditor, order: 0 });

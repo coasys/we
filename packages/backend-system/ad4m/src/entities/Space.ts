@@ -28,7 +28,12 @@ export class Space extends WeNode {
   @Property({ through: 'we://name', required: true })
   name: string = '';
 
-  @Property({ through: 'we://description', required: true })
+  /**
+   * Not `required`, deliberately. Required would mean the constructor writing the literal
+   * `uninitialized` for every space made without a description, and that text then shows under the
+   * space's name and in its settings. Left unset, nothing is written and the space reads empty.
+   */
+  @Property({ through: 'we://description' })
   description: string = '';
 
   @Property({ through: 'we://discovery' })

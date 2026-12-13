@@ -1,5 +1,5 @@
 /**
- * The custody service, as the `we-custody` sidecar (`crates/custody`, `src/sidecar.rs`): the person's
+ * The custody service, as the `ad4m-custody` sidecar (ad4m's `ad4m-custody`, `src/sidecar.rs`): the person's
  * master key and the identity flows, in a process of its own beside the executor. The Tauri app
  * links the same crate; here it is a child process because the main process is Node.
  *
