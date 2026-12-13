@@ -7,13 +7,28 @@
  *
  *   We manifest → SHAPE(NAME e, CLASS iri,
  *                    PROPERTY(NAME p, TYPE t, REQUIRED?, PREDICATE?)…,
- *                    RELATION(NAME r, SHAPE "Target"?, MANY?, PREDICATE?)…)
+ *                    RELATION(NAME r, SHAPE "Target"?, MANY?, ORDERED?, PREDICATE?)…)
  *
  * `TYPE`: string/number/boolean map onto string/float/boolean; `datetime` and `json` ride as
- * `string` (the signals have no TYPE for them — see MAPPING.md). `flag`, `ordered`, `polymorphic`
- * and `reverseOf` are client-side manifest facts with no def vocabulary; `reverseOf` relations are
+ * `string` (the signals have no TYPE for them — see MAPPING.md). `ordered` maps onto `ORDERED`.
+ * `flag`, `polymorphic` and `reverseOf` are client-side manifest facts with no def vocabulary; `reverseOf` relations are
  * never installed at all (they are read views, not statements).
  */
+import {
+  child,
+  children,
+  get,
+  isRefusal,
+  property,
+  refusalKind,
+  refusalMessage,
+  refusalWhat,
+  relation,
+  type Scope,
+  shape,
+  t,
+  type Tree,
+} from '@ad4m-spec/core';
 import type {
   DatasetHandle,
   EntityManifest,
@@ -24,21 +39,6 @@ import type {
 import { CONTAINMENT_PREDICATE, manifestEntries, ModuleSchemasRefused } from '@we/backend-shared';
 import { createJsonShapeStore, registerDynamicEntities, registerEntity } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
-import {
-  type Scope,
-  type Tree,
-  child,
-  children,
-  get,
-  isRefusal,
-  property,
-  relation,
-  refusalKind,
-  refusalMessage,
-  refusalWhat,
-  shape,
-  t,
-} from '@ad4m-spec/core';
 
 import { compileEntities, type EntityRuntime } from './entities';
 import { emitOps, registerSpecs, resolvedEntity, type ScopeDataset } from './scopeData';
@@ -54,7 +54,11 @@ export interface ShapePayload {
 const TYPE_MAP = { string: 'string', number: 'float', boolean: 'boolean', datetime: 'string', json: 'string' } as const;
 
 /** `we://post_title` — the snake-case predicate leaf every backend mints the same way. */
-const snakeCase = (s: string) => s.replace(/([a-z0-9])([A-Z])/g, '$1_$2').replace(/[\s-]+/g, '_').toLowerCase();
+const snakeCase = (s: string) =>
+  s
+    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
+    .replace(/[\s-]+/g, '_')
+    .toLowerCase();
 
 interface DefOpts {
   moduleId?: string;
@@ -107,6 +111,7 @@ export function defTree(manifest: EntityManifest, name: string, opts?: DefOpts):
       .map(([relName, r]) =>
         relation(relName, r.target || undefined, {
           many: r.cardinality !== 'one',
+          ordered: r.cardinality !== 'one' && r.ordered === true,
           ...(predicateOf(name, relName, r, opts) !== undefined
             ? { predicate: predicateOf(name, relName, r, opts) }
             : {}),
@@ -120,9 +125,7 @@ export function defTree(manifest: EntityManifest, name: string, opts?: DefOpts):
 export async function describeDefs(scope: Scope): Promise<Tree[]> {
   const answer = await scope.send(t('DESCRIBE'));
   if (isRefusal(answer)) {
-    throw new Error(
-      `DESCRIBE refused: ${refusalKind(answer)} ${refusalWhat(answer)} ${refusalMessage(answer) ?? ''}`,
-    );
+    throw new Error(`DESCRIBE refused: ${refusalKind(answer)} ${refusalWhat(answer)} ${refusalMessage(answer) ?? ''}`);
   }
   const dna = child(answer, 'SOCIAL_DNA');
   return dna ? children(dna, 'SHAPE') : [];
@@ -295,8 +298,7 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
      * *changed* cannot be replaced — the signals have no SHAPE-update op — so refreshSpace
      * installs the missing and honestly cannot upgrade the stale (MAPPING.md).
      */
-    refreshSpace: (dataset) =>
-      installMissingDefs(datasetOf(dataset), payloadsOf(CORE_MANIFEST)),
+    refreshSpace: (dataset) => installMissingDefs(datasetOf(dataset), payloadsOf(CORE_MANIFEST)),
 
     ensure: async (dataset, schema) => {
       await installMissingDefs(datasetOf(dataset), [schema as ShapePayload]);
@@ -327,12 +329,18 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
               properties: Object.fromEntries(
                 entry.properties
                   .filter((p) => p.type !== 'uri')
-                  .map((p) => [p.name, { type: p.type === 'number' ? 'number' : p.type === 'boolean' ? 'boolean' : 'string' }]),
+                  .map((p) => [
+                    p.name,
+                    { type: p.type === 'number' ? 'number' : p.type === 'boolean' ? 'boolean' : 'string' },
+                  ]),
               ),
               relations: Object.fromEntries(
                 entry.properties
                   .filter((p) => p.type === 'uri')
-                  .map((p) => [p.name, { target: p.relatedEntity ?? '', cardinality: p.isCollection ? 'many' : 'one' }]),
+                  .map((p) => [
+                    p.name,
+                    { target: p.relatedEntity ?? '', cardinality: p.isCollection ? 'many' : 'one' },
+                  ]),
               ),
               namespace: entry.targetClass.replace(/[^:/#]+$/, ''),
             },
@@ -368,8 +376,7 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
       for (const entry of entries) {
         const entity = resolvedEntity(manifest, entry.name);
         for (const prop of entry.properties) {
-          prop.predicate =
-            predicateOf(entry.name, prop.name, { predicate: prop.predicate }, opts) ?? prop.predicate;
+          prop.predicate = predicateOf(entry.name, prop.name, { predicate: prop.predicate }, opts) ?? prop.predicate;
         }
         // A member the manifest names but mints no predicate for gets the module's minted one —
         // manifestEntries skipped it for lacking `predicate`, which is exactly the case this rule covers.

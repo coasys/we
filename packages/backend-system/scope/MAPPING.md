@@ -7,7 +7,7 @@ code anywhere in the package.
 
 Wiring: the backend takes `{ home: Scope, scopeFor: (address) => Scope | undefined,
 agent: string }`. `scopeFor` is the one seam the signals do not cover: a home scope
-tells you *which* scopes are joined (`ASK /SCOPE`), but the spec hands the caller a
+tells you _which_ scopes are joined (`ASK /SCOPE`), but the spec hands the caller a
 `Scope` object per address by construction, not through a signal. For the memory
 backend it is `MemoryHome.neighbourhood`; for the adapter it is
 `createAd4mScope({ perspective })` for the joined neighbourhood's perspective.
@@ -43,19 +43,19 @@ other backend.
 
 ## Symbols and names
 
-| We side | Signal-tree side |
-|---|---|
-| entity name `TaskBlock` | SHAPE `NAME "TaskBlock"` → root symbol `TASKBLOCK`; MATCH's `SHAPE` child reads it back → `RECORD_TYPE_KEY` |
-| `flag: {predicate, value}` | `PROPERTY(NAME "flag", TYPE address, REQUIRED, PREDICATE we://flag)` written with `flag.value`; `CLASS <flag.value>` on the SHAPE binds the target class |
-| `properties: { title: {predicate: 'we://title', type: 'string' } }` | `PROPERTY(NAME "title", TYPE string, PREDICATE "we://title")` |
-| `type: 'json'` | `TYPE string`; the value is `JSON.stringify`'d on write and `JSON.parse`'d on hydrate (the shape stores a string; the manifest's type is the backend's to read) |
-| `type: 'boolean' / 'number'` | `TYPE boolean` / `TYPE float` |
-| `format: 'file'` | `TYPE address`; value is a RESOLVE address (`mem://…`) |
-| relation to-one / to-many | `RELATION(NAME n, SHAPE target, [MANY], PREDICATE …)` |
-| relation `target: ''` (untyped) | `RELATION(NAME n, MANY)` with SHAPE omitted — members are hydrated via the all-shapes union below |
-| `ordered: true` | statements are read in insertion order; `setRelation` re-SETs the member list in the given order |
-| `interpretationHint` (entity/property) | declared hints: `INTERPRETATION_HINT` on SHAPE / a `PROPERTY`'s (see "hints" below) |
-| property `default` | written by the entity layer at create — a plain field statement |
+| We side                                                             | Signal-tree side                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| entity name `TaskBlock`                                             | SHAPE `NAME "TaskBlock"` → root symbol `TASKBLOCK`; MATCH's `SHAPE` child reads it back → `RECORD_TYPE_KEY`                                                                                                                                                                                             |
+| `flag: {predicate, value}`                                          | `PROPERTY(NAME "flag", TYPE address, REQUIRED, PREDICATE we://flag)` written with `flag.value`; `CLASS <flag.value>` on the SHAPE binds the target class                                                                                                                                                |
+| `properties: { title: {predicate: 'we://title', type: 'string' } }` | `PROPERTY(NAME "title", TYPE string, PREDICATE "we://title")`                                                                                                                                                                                                                                           |
+| `type: 'json'`                                                      | `TYPE string`; the value is `JSON.stringify`'d on write and `JSON.parse`'d on hydrate (the shape stores a string; the manifest's type is the backend's to read)                                                                                                                                         |
+| `type: 'boolean' / 'number'`                                        | `TYPE boolean` / `TYPE float`                                                                                                                                                                                                                                                                           |
+| `format: 'file'`                                                    | `TYPE address`; value is a RESOLVE address (`mem://…`)                                                                                                                                                                                                                                                  |
+| relation to-one / to-many                                           | `RELATION(NAME n, SHAPE target, [MANY], PREDICATE …)`                                                                                                                                                                                                                                                   |
+| relation `target: ''` (untyped)                                     | `RELATION(NAME n, MANY)` with SHAPE omitted — members are hydrated via the all-shapes union below                                                                                                                                                                                                       |
+| `ordered: true`                                                     | `RELATION(… MANY, ORDERED)`: members read back in written order; `setRelation` re-SETs the member list in the given order (`REMOVE(REL)` + `ADD(REL …)`). Without `ordered`, member order is statement-time order, undefined within one write. On AD4M: the executor's `linkedList` collection ordering |
+| `interpretationHint` (entity/property)                              | declared hints: `INTERPRETATION_HINT` on SHAPE / a `PROPERTY`'s (see "hints" below)                                                                                                                                                                                                                     |
+| property `default`                                                  | written by the entity layer at create — a plain field statement                                                                                                                                                                                                                                         |
 
 ## Reads — the heart
 
@@ -69,23 +69,23 @@ correct (the member shapes are live-asked too).
 
 Pattern push-down (verified identical on memory-scope and adapter-ad4m):
 
-| QueryIR / flat where | pattern |
-|---|---|
-| `{f: v}` (eq) | `F="v"` |
-| `{f: {in:[…]}}` | `F={"a","b"}` |
-| `{f: {not:v}}` / `{nin:[…]}` | `F!="v"` / `F!={…}` |
-| `{f: {lt|lte|gt|gte:v}}`, `{between:[a,b]}` | `F<v`, `F<=v`, `F>v`, `F>=v` (×2 for between) |
-| `{f: {contains:v}}` (case-insensitive only) | `F~"v"` |
-| `{f: {exists:true}}`, `{rel:{exists:true}}` | bare `F` child |
-| `{f: {exists:false}}`, `{rel:{none:{}}}` | `~(..., F)` group |
-| `{rel: id}` (to-one or membership) | `REL="id"` |
-| `{author: did}` | `{by:"did"}` on the root |
-| `{createdAt: {lt|lte|gt|gte}}` | `{at<"T"}` etc. on the root |
-| `{id: x}` / `{id:{in:[…]}}` | `/E="x"` / `/E={"a","b"}` — needs addition 1+2 |
-| `order:{createdAt|updatedAt}` | `ORDER(KEY created|updated, DIRECTION …)` |
-| `order:{f}` (plain property) | `<k:F>` capture + `ORDER(KEY k, DIRECTION …)` (orders by statement value — vector 09) |
-| `limit`/`offset`/`count` | `LIMIT`/`OFFSET`/`COUNT` — only when *all* filter+sort pushed |
-| conjuncts of pushables | joined in one children group (`and` splits across pattern/engine) |
+| QueryIR / flat where                        | pattern                                                                               |
+| ------------------------------------------- | ------------------------------------------------------------------------------------- |
+| `{f: v}` (eq)                               | `F="v"`                                                                               |
+| `{f: {in:[…]}}`                             | `F={"a","b"}`                                                                         |
+| `{f: {not:v}}` / `{nin:[…]}`                | `F!="v"` / `F!={…}`                                                                   |
+| `{f: {lt                                    | lte                                                                                   | gt                 | gte:v}}`, `{between:[a,b]}` | `F<v`, `F<=v`, `F>v`, `F>=v` (×2 for between) |
+| `{f: {contains:v}}` (case-insensitive only) | `F~"v"`                                                                               |
+| `{f: {exists:true}}`, `{rel:{exists:true}}` | bare `F` child                                                                        |
+| `{f: {exists:false}}`, `{rel:{none:{}}}`    | `~(..., F)` group                                                                     |
+| `{rel: id}` (to-one or membership)          | `REL="id"`                                                                            |
+| `{author: did}`                             | `{by:"did"}` on the root                                                              |
+| `{createdAt: {lt                            | lte                                                                                   | gt                 | gte}}`                      | `{at<"T"}` etc. on the root                   |
+| `{id: x}` / `{id:{in:[…]}}`                 | `/E="x"` / `/E={"a","b"}` — needs addition 1+2                                        |
+| `order:{createdAt                           | updatedAt}`                                                                           | `ORDER(KEY created | updated, DIRECTION …)`      |
+| `order:{f}` (plain property)                | `<k:F>` capture + `ORDER(KEY k, DIRECTION …)` (orders by statement value — vector 09) |
+| `limit`/`offset`/`count`                    | `LIMIT`/`OFFSET`/`COUNT` — only when _all_ filter+sort pushed                         |
+| conjuncts of pushables                      | joined in one children group (`and` splits across pattern/engine)                     |
 
 Computed (hydrate → `executeQueryIR` — never dropped, never approximated):
 `or`/`not` branches that are not all pushable, `startsWith`/`endsWith`,
@@ -110,46 +110,46 @@ one ASK per member id over the union of every shape symbol the scope knows,
 
 ## `agentSession`
 
-| member | mapping |
-|---|---|
-| `me()` | `ASK /ME(*<a:AGENT>)` on home → `{ id, did }` from capture `a` |
-| `status()` | `{ hasAgent: true, unlocked: true }` — a home scope the caller handed in *is* an unlocked session |
+| member                          | mapping                                                                                                                                                                                                                                                                                                            |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `me()`                          | `ASK /ME(*<a:AGENT>)` on home → `{ id, did }` from capture `a`                                                                                                                                                                                                                                                     |
+| `status()`                      | `{ hasAgent: true, unlocked: true }` — a home scope the caller handed in _is_ an unlocked session                                                                                                                                                                                                                  |
 | `signUp` / `signIn` / `signOut` | **cannot be said**: there is no credential signal (spec §4.4: "Sign-in stays with the host"). `signUp`/`signIn` reject with a plain error; `signOut` resolves `false` (nothing this backend began). `SessionTimeoutError`/`AgentExistsError` cannot be produced — session lifecycle is the host's, not the scope's |
 
 ## `lifecycle`
 
-| member | mapping |
-|---|---|
-| `list()` | `ASK /SCOPE(*<a:ADDRESS>, *<n:NAME>)` on home → `DatasetRef{id: ADDRESS, name: NAME ?? id, sharedUri: ADDRESS, handle}` |
-| `get(id)` | same ask, match filtered; `null` when absent |
-| `create(name)` | `EMIT CREATE(SCOPE(NAME "n"))` → `RECEIPT ID` is the address; `handle.scope = scopeFor(address)` |
-| `join(idOrUri)` | `EMIT JOIN(ADDRESS <uri>)` → receipt id = joined address |
-| `remove(id)` | `EMIT LEAVE(ADDRESS <uri>)` on home |
-| `publish(id)` | resolves `{uri: <scope address>, sharedId: <address>}` — a scope is shared by construction (memory home: every scope is a `nh://`; adapter home: `CREATE(SCOPE)` already publishes). `EMIT PUBLISH` itself is refused `not-supported` on both impls — nothing else to call |
-| `sharedIdOf(uri)` | `uri` verbatim (the address is the shared id) |
-| `members(id)` | `[]` — neighbourhood membership has no signal shape in the two impls (no `/MEMBER` instances); **cannot be said** without a spec change |
-| `subscribe(h)` | live `ASK /SCOPE` on home; answer diffs drive `onAdded`/`onRemoved`/`onUpdated` |
-| `syncState` | `'synced'` when joined/`sharedUri` known, else `'local'` |
+| member            | mapping                                                                                                                                                                                                                                                                    |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `list()`          | `ASK /SCOPE(*<a:ADDRESS>, *<n:NAME>)` on home → `DatasetRef{id: ADDRESS, name: NAME ?? id, sharedUri: ADDRESS, handle}`                                                                                                                                                    |
+| `get(id)`         | same ask, match filtered; `null` when absent                                                                                                                                                                                                                               |
+| `create(name)`    | `EMIT CREATE(SCOPE(NAME "n"))` → `RECEIPT ID` is the address; `handle.scope = scopeFor(address)`                                                                                                                                                                           |
+| `join(idOrUri)`   | `EMIT JOIN(ADDRESS <uri>)` → receipt id = joined address                                                                                                                                                                                                                   |
+| `remove(id)`      | `EMIT LEAVE(ADDRESS <uri>)` on home                                                                                                                                                                                                                                        |
+| `publish(id)`     | resolves `{uri: <scope address>, sharedId: <address>}` — a scope is shared by construction (memory home: every scope is a `nh://`; adapter home: `CREATE(SCOPE)` already publishes). `EMIT PUBLISH` itself is refused `not-supported` on both impls — nothing else to call |
+| `sharedIdOf(uri)` | `uri` verbatim (the address is the shared id)                                                                                                                                                                                                                              |
+| `members(id)`     | `[]` — neighbourhood membership has no signal shape in the two impls (no `/MEMBER` instances); **cannot be said** without a spec change                                                                                                                                    |
+| `subscribe(h)`    | live `ASK /SCOPE` on home; answer diffs drive `onAdded`/`onRemoved`/`onUpdated`                                                                                                                                                                                            |
+| `syncState`       | `'synced'` when joined/`sharedUri` known, else `'local'`                                                                                                                                                                                                                   |
 
 ## `schemas`
 
-| member | mapping |
-|---|---|
-| `declare(manifest, {moduleId})` | `computed`: compile manifest → `Record<string, EntityClass>` (+ `.shapeDef` SHAPE trees carried on the classes for `ensure`/`installModules`) and `registerEntity` — no signals; the contract's `declare` produces opaque payloads |
-| `entries(manifest)` | `computed`: shared `manifestEntries` helper — the PREDICATE bindings make the projected entries honest |
-| `declareInDataset(dataset, manifest)` | `computed`: same compile, `registerDynamicEntities` keyed by `handle.uuid`; nothing emitted (per contract — `ensure` installs) |
-| `installSpace(dataset, modules)` | `EMIT BATCH( CREATE(SHAPE def)… )` for core + each payload's `.shapeDef` |
-| `installModules(dataset, modules)` | same for payloads only; `ModuleSchemasRefused` per refused def |
-| `installRoot(dataset)` | `EMIT` the root-dataset SHAPE set |
-| `ensure(dataset, schema)` | `EMIT CREATE(SHAPE)`; `already-exists` counted as installed (idempotent) |
-| `refreshSpace(dataset)` | `computed`: DESCRIBE → diff installed defs vs declared; installs the *missing*; an installed def that *changed* **cannot be said** — spec has no shape amendment (`CREATE(SHAPE)` same-name is refused `already-exists`). Returns only what it wrote |
-| `hasCoreSchema` | `DESCRIBE` → SOCIAL_DNA contains the `Space` SHAPE def |
-| `hasAnySchema` | `DESCRIBE` → SOCIAL_DNA contains ≥1 SHAPE |
-| `foreignSchemas` / `foreignEntries` | `DESCRIBE` → SHAPE defs not among declared → parsed back to `EntityManifestEntry`s (CLASS → flag, PREDICATE → predicates); `foreignSchemas` also `registerDynamicEntities` |
-| `interpretationHints` | `computed`: declared hints (kept from `declare`) overlaid by the `WeHints` *instance* in the dataset (`/WEHINTS(ENTITY="e")` — ordinary instance data, customized = instance exists) |
-| `setInterpretationHints` | `EMIT` upsert of that instance (`customized` = its presence) |
-| `resetInterpretationHints` | `EMIT DELETE(INSTANCE <hints-id>)` |
-| `shapes` | `createJsonShapeStore` — `Shape` records are ordinary entities → instance trees (no new signals) |
+| member                                | mapping                                                                                                                                                                                                                                              |
+| ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `declare(manifest, {moduleId})`       | `computed`: compile manifest → `Record<string, EntityClass>` (+ `.shapeDef` SHAPE trees carried on the classes for `ensure`/`installModules`) and `registerEntity` — no signals; the contract's `declare` produces opaque payloads                   |
+| `entries(manifest)`                   | `computed`: shared `manifestEntries` helper — the PREDICATE bindings make the projected entries honest                                                                                                                                               |
+| `declareInDataset(dataset, manifest)` | `computed`: same compile, `registerDynamicEntities` keyed by `handle.uuid`; nothing emitted (per contract — `ensure` installs)                                                                                                                       |
+| `installSpace(dataset, modules)`      | `EMIT BATCH( CREATE(SHAPE def)… )` for core + each payload's `.shapeDef`                                                                                                                                                                             |
+| `installModules(dataset, modules)`    | same for payloads only; `ModuleSchemasRefused` per refused def                                                                                                                                                                                       |
+| `installRoot(dataset)`                | `EMIT` the root-dataset SHAPE set                                                                                                                                                                                                                    |
+| `ensure(dataset, schema)`             | `EMIT CREATE(SHAPE)`; `already-exists` counted as installed (idempotent)                                                                                                                                                                             |
+| `refreshSpace(dataset)`               | `computed`: DESCRIBE → diff installed defs vs declared; installs the _missing_; an installed def that _changed_ **cannot be said** — spec has no shape amendment (`CREATE(SHAPE)` same-name is refused `already-exists`). Returns only what it wrote |
+| `hasCoreSchema`                       | `DESCRIBE` → SOCIAL_DNA contains the `Space` SHAPE def                                                                                                                                                                                               |
+| `hasAnySchema`                        | `DESCRIBE` → SOCIAL_DNA contains ≥1 SHAPE                                                                                                                                                                                                            |
+| `foreignSchemas` / `foreignEntries`   | `DESCRIBE` → SHAPE defs not among declared → parsed back to `EntityManifestEntry`s (CLASS → flag, PREDICATE → predicates); `foreignSchemas` also `registerDynamicEntities`                                                                           |
+| `interpretationHints`                 | `computed`: declared hints (kept from `declare`) overlaid by the `WeHints` _instance_ in the dataset (`/WEHINTS(ENTITY="e")` — ordinary instance data, customized = instance exists)                                                                 |
+| `setInterpretationHints`              | `EMIT` upsert of that instance (`customized` = its presence)                                                                                                                                                                                         |
+| `resetInterpretationHints`            | `EMIT DELETE(INSTANCE <hints-id>)`                                                                                                                                                                                                                   |
+| `shapes`                              | `createJsonShapeStore` — `Shape` records are ordinary entities → instance trees (no new signals)                                                                                                                                                     |
 
 ## `profiles`
 
@@ -159,24 +159,24 @@ instance data in the **root scope** — a `PROFILE` shape
 (`AGENT`, `FIRST_NAME`, `LAST_NAME`, `HANDLE`, `BIO`, `AVATAR`, `COVER_IMAGE`,
 `LOCATION` fields).
 
-| member | mapping |
-|---|---|
-| `publish(fields)` | `EMIT` upsert the `PROFILE` instance with `AGENT = selfId()` |
-| `get(did)` | `ASK /PROFILE(AGENT="did")` on the root scope → blank summary when absent (the port's own "no profile" answer) |
-| `uploadFile(file)` | `RESOLVE PUT` the file payload on the root scope → its `mem://` address |
+| member             | mapping                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `publish(fields)`  | `EMIT` upsert the `PROFILE` instance with `AGENT = selfId()`                                                   |
+| `get(did)`         | `ASK /PROFILE(AGENT="did")` on the root scope → blank summary when absent (the port's own "no profile" answer) |
+| `uploadFile(file)` | `RESOLVE PUT` the file payload on the root scope → its `mem://` address                                        |
 
-Other agents' profiles live in *their* nodes — `get(did)` can only answer a profile
+Other agents' profiles live in _their_ nodes — `get(did)` can only answer a profile
 this agent's scopes already carry, which is all the port can promise here.
 
 ## `ephemeral`
 
-| member | mapping |
-|---|---|
-| `ephemeral(dataset)` | per-dataset `EphemeralScope` over `SIGNAL`/`on('signal:…')` — not null |
-| `channel(tag).publish(msg)` | `EMIT`-less `SIGNAL(TAG "tag", PAYLOAD(JSON "<msg>"))` broadcast — own view never receives its own signal (verified), so `no-echo` holds by construction |
-| `channel(tag).send(did,msg)` | `SIGNAL(…, TO "did")` — native unicast on both impls |
-| `onMessage` | `scope.on('signal:' + tag)`; `JSON` payload node decoded back |
-| capabilities | `fanout: true`, `unicast: 'native'`, `reliability: 'unreliable'` (fire-and-forget, no ordering guarantee) |
+| member                       | mapping                                                                                                                                                  |
+| ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ephemeral(dataset)`         | per-dataset `EphemeralScope` over `SIGNAL`/`on('signal:…')` — not null                                                                                   |
+| `channel(tag).publish(msg)`  | `EMIT`-less `SIGNAL(TAG "tag", PAYLOAD(JSON "<msg>"))` broadcast — own view never receives its own signal (verified), so `no-echo` holds by construction |
+| `channel(tag).send(did,msg)` | `SIGNAL(…, TO "did")` — native unicast on both impls                                                                                                     |
+| `onMessage`                  | `scope.on('signal:' + tag)`; `JSON` payload node decoded back                                                                                            |
+| capabilities                 | `fanout: true`, `unicast: 'native'`, `reliability: 'unreliable'` (fire-and-forget, no ordering guarantee)                                                |
 
 ## `dataBindings` (the renderer surface — structural copy of the in-memory bundle)
 
@@ -203,25 +203,25 @@ dataset-keyed question dedupe over the entity classes' raw `query`).
 
 ## Optional ports
 
-| port | disposition |
-|---|---|
-| `references.referrers` | **implemented**: `relation` → the field symbols that carry its predicate (from installed defs via DESCRIBE, so foreign shapes count too) → one ASK `/<S>(<m:FIELD>="did")` … per shape carrying the predicate — a union with a shared children group does not translate on the adapter, so fan-out + merge, sorted by captured statement time desc, `limit` post-merge. `Referrer{id, author}`: id = INSTANCE, author = captured statement's provenance |
-| `workflows` | **implemented** by re-exporting `@we/backend-inmemory`'s `createInMemoryWorkflowPort` — We workflow definitions are ordinary records over the entity layer, so the port runs unchanged on top of this backend's signal-driven entities |
-| `schemas.shapes` | implemented (ShapeStore over `Shape` entity records — see schemas) |
-| `runtime`, `models`, `transcription`, `languageModel`, `agents`, `interpretation`, `call`, `identity`, `persons` | **omitted** — no signal covers them; the contract allows absence |
+| port                                                                                                             | disposition                                                                                                                                                                                                                                                                                                                                                                                                                                             |
+| ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `references.referrers`                                                                                           | **implemented**: `relation` → the field symbols that carry its predicate (from installed defs via DESCRIBE, so foreign shapes count too) → one ASK `/<S>(<m:FIELD>="did")` … per shape carrying the predicate — a union with a shared children group does not translate on the adapter, so fan-out + merge, sorted by captured statement time desc, `limit` post-merge. `Referrer{id, author}`: id = INSTANCE, author = captured statement's provenance |
+| `workflows`                                                                                                      | **implemented** by re-exporting `@we/backend-inmemory`'s `createInMemoryWorkflowPort` — We workflow definitions are ordinary records over the entity layer, so the port runs unchanged on top of this backend's signal-driven entities                                                                                                                                                                                                                  |
+| `schemas.shapes`                                                                                                 | implemented (ShapeStore over `Shape` entity records — see schemas)                                                                                                                                                                                                                                                                                                                                                                                      |
+| `runtime`, `models`, `transcription`, `languageModel`, `agents`, `interpretation`, `call`, `identity`, `persons` | **omitted** — no signal covers them; the contract allows absence                                                                                                                                                                                                                                                                                                                                                                                        |
 
 ## Cannot be said with the signals today (summary list)
 
 1. `agentSession.signUp` / `signIn` / `signOut` — no credential/session signal
    (by design in the spec: sign-in is the host's).
 2. `lifecycle.members` — no membership listing signal.
-3. `schemas.refreshSpace` for an *already-installed but changed* shape —
+3. `schemas.refreshSpace` for an _already-installed but changed_ shape —
    no shape-amendment op (`CREATE(SHAPE)` same-name → `already-exists`). The
    missing half wants an `AMEND`/`UPDATE(SHAPE)` op — proposed in the report.
-4. `schemas.interpretationHints` — said *via data* (a `WeHints` instance), not
+4. `schemas.interpretationHints` — said _via data_ (a `WeHints` instance), not
    via shape defs: spec SHAPE has no per-PROPERTY `INTERPRETATION_HINT` and no
    shape update. (Decided: data approach — no spec change needed.)
-5. `references` for a *foreign* predicate — only fields whose symbol names the
+5. `references` for a _foreign_ predicate — only fields whose symbol names the
    predicate's owner declared can be enumerated; an inbound statement written
    under an unknown symbol cannot be found (`/*(*="v")` is not in the grammar).
    Same residual gap for `delete`-cascade: statements pointing at a deleted
@@ -231,10 +231,10 @@ dataset-keyed question dedupe over the entity classes' raw `query`).
    statements coexist. Faithful to the spec; a We record is single-author in
    practice.
 7. `workflows.remove` — no `DELETE(FLOW)` signal (if the port ships).
-8. DESCRIBE gives no per-shape *instance count* — `workflows.list`'s `records`
+8. DESCRIBE gives no per-shape _instance count_ — `workflows.list`'s `records`
    is answered by an ask (COUNT), fine.
-9. Ordered-relation order under concurrent `ADD` interleaves by emission order —
-   the spec has no ordinal data on statements beyond insertion.
+9. Ordered-relation order under concurrent `ADD` from two agents is the scope's
+   merge (on AD4M: the linked-list CRDT); the spec only fixes one writer's order.
 10. `RESOLVE` only speaks the `mem` language on these impls — a `format:'file'`
     property therefore stores `mem://`/`expr` addresses; any other language is
     the scope's business (DESCRIBE CAPABILITIES lists them).

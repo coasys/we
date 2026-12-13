@@ -20,7 +20,7 @@ import { describeBackendConformance } from '@we/backend-conformance';
 import { describe, expect, it } from 'vitest';
 
 import { createScopeBackendPorts } from '../src/index';
-import { classNameBridge, REAL, realClient } from './realAd4m';
+import { REAL, realClient, signalsOf } from './realAd4m';
 
 const AGENT = 'did:test:me';
 
@@ -78,8 +78,7 @@ async function realLane() {
   });
   // eslint-disable-next-line @typescript-eslint/no-explicit-any -- untyped PerspectiveProxy
   const scopeOf = (proxy: any, address: string) => {
-    const p = process.env.AD4M_NO_BRIDGE === '1' ? proxy : classNameBridge(proxy);
-    return createAd4mScope({ perspective: p, agent: did, neighbourhood: p, address });
+    return createAd4mScope({ perspective: proxy, agent: did, neighbourhood: signalsOf(proxy), address });
   };
   const ports = createScopeBackendPorts(
     { selfId: () => did },
