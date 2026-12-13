@@ -486,6 +486,14 @@ export interface TemplateSource {
   bundle: string;
   version: string;
   piece: string;
+  /**
+   * The bundle's content hash, as its install checked it: with `key`, the install lock this piece
+   * carries wherever it is copied, so a space holding it records what it installed. See
+   * `docs/spec/template/authorship.md`, "The install lock".
+   */
+  hash?: string;
+  /** The key the bundle was signed by, for a signed one. */
+  key?: string;
 }
 export type RouteSchema = SchemaNode & { path: string; redirect?: string; keepAlive?: boolean };
 

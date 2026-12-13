@@ -72,6 +72,18 @@ is the lock's key; a different key, or a drop from `signed` to anything less, is
 install, with everything it asks for listed as new. The same `hash` again changes nothing, whatever
 its version says.
 
+Every template a bundle installs carries the lock in its `source` (`bundle`, `version`, `piece`, and
+the bundle's `hash` and `key`), so wherever a piece is copied (a section copied into a space for its
+members, say) the copy records what was installed and by whom. A space therefore holds its own lock,
+one entry per piece it holds, without a list kept anywhere else.
+
+### What a space can agree to
+
+Grants beyond the space tier are all about the person: their other spaces, their account, their
+library, their clipboard. A space cannot agree to those on its members' behalf, so a space's lock
+records provenance and never lifts what a template is drawn with. Work that needs more than the space
+tier asks each person, as an app does.
+
 ## Conformance
 
 `authorship.json` holds the cases: `{ id, note, work, attested?, expect: { level, hash, key?, problem } }`.

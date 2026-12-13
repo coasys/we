@@ -686,7 +686,16 @@ export const zTemplateSchema: z.ZodType<TemplateSchema> = z
     meta: zTemplateMeta,
     _fromSpace: z.boolean().optional(),
     _fromStranger: z.boolean().optional(),
-    source: z.object({ bundle: z.string(), version: z.string(), piece: z.string() }).strict().optional(),
+    source: z
+      .object({
+        bundle: z.string(),
+        version: z.string(),
+        piece: z.string(),
+        hash: z.string().optional(),
+        key: z.string().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

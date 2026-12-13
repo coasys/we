@@ -48,12 +48,12 @@ named and versioned on their own.
 A template is a JSON object: a [node](nodes.md) that also carries the root keys below. A _fragment_
 is a node meant to be composed into a template, and carries none of them.
 
-| Key                                         | Value                                                                                                                                                            |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`                             | REQUIRED. A whole number from 1: the template format the document is written in. This version of the spec defines formats `1` and `2`.                           |
-| `meta`                                      | REQUIRED. What the template is and how it is listed: below.                                                                                                      |
-| `$defs`                                     | Optional. Shapes the template uses more than once ([Shared shapes](nodes.md#shared-shapes-defs-and-ref)). Root only.                                             |
-| `id`, `author`, `templateVersion`, `source` | Optional bookkeeping: the template's own id, who wrote it, a count of its author's edits, and the bundle it was installed from. They carry no rendering meaning. |
+| Key                                         | Value                                                                                                                                                                                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion`                             | REQUIRED. A whole number from 1: the template format the document is written in. This version of the spec defines formats `1` and `2`.                                                                                    |
+| `meta`                                      | REQUIRED. What the template is and how it is listed: below.                                                                                                                                                               |
+| `$defs`                                     | Optional. Shapes the template uses more than once ([Shared shapes](nodes.md#shared-shapes-defs-and-ref)). Root only.                                                                                                      |
+| `id`, `author`, `templateVersion`, `source` | Optional bookkeeping: the template's own id, who wrote it, a count of its author's edits, and the bundle it was installed from, with its [install lock](authorship.md#the-install-lock). They carry no rendering meaning. |
 
 A reader MUST check `schemaVersion` before anything else
 ([The format version](degradation-and-versioning.md#the-format-version)).

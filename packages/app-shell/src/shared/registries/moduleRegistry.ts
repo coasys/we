@@ -61,6 +61,7 @@ import {
 
 import type { SettingGroup, SettingValue } from '../moduleSettings';
 import { type DockEntry, dockFrame, dockRegistry, dockTitle } from './dockRegistry';
+import { unknownGroups } from './grants';
 import { notePublisher } from './moduleHostServices';
 import { slotRegistry } from './slotRegistry';
 
@@ -592,6 +593,9 @@ export const moduleRegistry = {
         console.warn(`module "${id}" declares activity "${type}", already declared by "${other.moduleId}"`);
       }
     }
+
+    const unknown = unknownGroups(manifest.requires?.groups ?? []);
+    if (unknown.length) return refuse([`asks for capability groups this host does not have: ${unknown.join(', ')}`]);
 
     const compatibility = checkModuleCompatibility(definition, host);
     if (!compatibility.compatible) return refuse(compatibility.problems);

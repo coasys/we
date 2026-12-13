@@ -663,9 +663,24 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
               },
             }
           : template;
+      /*
+        Each piece carries the install lock — the bundle's hash and, for a signed one, its key — in its
+        `source`, so a section copied into a space records there what the space installed.
+      */
+      const locked = (template: TemplateSchema): TemplateSchema =>
+        template.source
+          ? {
+              ...template,
+              source: {
+                ...template.source,
+                hash: request.digest,
+                ...(request.authorship.key ? { key: request.authorship.key } : {}),
+              },
+            }
+          : template;
       await templateStore.writeLibraryTemplates(
         [...(pieces.app ? [pieces.app] : []), ...pieces.spaceTemplates, ...pieces.views, ...pieces.pages].map(
-          pointAtTheme,
+          (template) => locked(pointAtTheme(template)),
         ),
         'bundle',
       );

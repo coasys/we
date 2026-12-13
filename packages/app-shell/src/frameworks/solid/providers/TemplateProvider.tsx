@@ -6,6 +6,7 @@ import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shar
 import { withPredictedReads } from '@shared/predictedBindings';
 import { findEntityRows, moduleQueryAsOrm, subscribeEntityRows } from '@shared/recordsRead';
 import { BUILT_IN_EXTRA_GROUPS, builtInTemplateGrants, builtInViewGrants } from '@shared/registries/builtInGrants';
+import { moduleCardGrants } from '@shared/registries/grants';
 import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
@@ -15,6 +16,7 @@ import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegi
 import {
   provideBuiltInBag,
   provideChromeBag,
+  provideModuleCardBags,
   provideSignInBag,
   provideTemplateBag,
 } from '@shared/registries/templateBag';
@@ -841,8 +843,27 @@ export default function TemplateProvider() {
 
   onCleanup(provideTemplateBag(templateBag));
   onCleanup(provideBuiltInBag(builtInBag));
-  // And the chrome bag, for a module's declared card drawn inside a template's post. See `templateBag.ts`.
+  // And the chrome bag, for WE's own parts an app places. See `templateBag.ts`.
   onCleanup(provideChromeBag(chromeBag));
+  /*
+    A module's declared card, drawn inside a template's post: the template's grants ∩ what the module
+    asks for (`grants.ts`). One bag per module, built the first time a card of it is drawn.
+  */
+  const cardBags = new Map<string, ReturnType<typeof strangerBag>>();
+  onCleanup(
+    provideModuleCardBags((moduleId) => {
+      const held = cardBags.get(moduleId);
+      if (held) return held;
+      const asked = moduleRegistry.get(moduleId)?.definition.manifest.requires?.groups;
+      const bag = strangerBag(moduleCardGrants(asked), templateOwner);
+      cardBags.set(moduleId, bag);
+      return bag;
+    }),
+  );
+  // Built where a card is first drawn, under that card's owner, so let go of here, with the provider.
+  onCleanup(() => {
+    for (const bag of cardBags.values()) dropPreviews(bag);
+  });
 
   /*
     What a drag looks like. Registered from here because it is the same kind of knowledge as

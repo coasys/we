@@ -38,6 +38,16 @@ it. A host MUST build the bag from what the template was granted, and nothing el
 - **Unclassified is ungranted.** A member nobody has classified is in no group and so in no bag.
 - **Grants follow authorship.** What a node may name is decided by who wrote it, not where it is
   drawn: a template's node inside a host frame still has the template's grant.
+- **Embedding only narrows.** Work by one author drawn inside another's (a module's card inside a
+  template's post, a fragment inside a template) is granted the parent's groups ∩ the groups the
+  work asks for, and each further level intersects again. A parent MAY narrow what a slot it embeds
+  into gets, which is one more intersection. Nothing drawn inside a template has more than the
+  template has.
+- **Consent decides anything above the space tier.** A template from outside is drawn at the host's
+  space tier. More is granted only by consent recorded for that work: a person's, at install, for
+  work whose [authorship](authorship.md) is `signed`, or a deployment's, for work it ships. Groups
+  above the space tier are about the person, so a space cannot consent to them on its members'
+  behalf.
 - **Scope is part of the grant.** An action that could act on something other than what is on screen
   (another space than the one the template is in) is pinned to what is on screen unless the grant
   includes acting elsewhere: arguments that would name another target are dropped.

@@ -241,6 +241,15 @@ export interface ModuleRequirements {
   kernels?: KernelName[];
   /** Browser and network capabilities, for the install screen. */
   permissions?: ModulePermission[];
+  /**
+   * The host's capability groups this module's parts are drawn with where they are embedded in
+   * somebody else's work — its declared card inside a template's post. What it reaches there is the
+   * template's grants ∩ these, so it never reaches further than the template around it, nor further
+   * than it asked. Omit for none: the card then reaches only its own module's store
+   * (`modules.<id>.*`) and what it is handed (`block`). A name the host does not know refuses the
+   * module at registration, so a typo never silently narrows a card to nothing.
+   */
+  groups?: string[];
 }
 
 /**

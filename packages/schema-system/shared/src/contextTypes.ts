@@ -253,7 +253,13 @@ export interface ModuleCatalogEntry {
   icon?: string;
   scope: 'space' | 'agent';
   /** What it needs from a host — its manifest's `requires`. */
-  requires: { backends?: string[]; frameworks?: string[]; kernels?: string[]; permissions?: string[] };
+  requires: {
+    backends?: string[];
+    frameworks?: string[];
+    kernels?: string[];
+    permissions?: string[];
+    groups?: string[];
+  };
   /** What a person agrees to, derived. */
   capabilities: string[];
   /** The store's public members — `modules.<id>.<name>` — with what each is and means. */
