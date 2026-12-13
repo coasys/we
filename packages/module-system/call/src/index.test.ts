@@ -419,25 +419,72 @@ describe('the readouts the bar dropped', () => {
     }
   });
 
-  it('keeps the quality in plain words inside call settings', () => {
+  it('has no quality choice and no participant count in call settings', () => {
     const json = JSON.stringify(callSettingsModal);
-    expect(json).toContain('Video quality');
-    for (const word of ['High', 'Medium', 'Low']) expect(json).toContain(word);
+    for (const gone of ['Video quality', 'High', 'Medium', 'setQualityPreference', 'qualityPreference'])
+      expect(json).not.toContain(gone);
+    for (const gone of ['In this call', 'participant', 'tiles.length']) expect(json).not.toContain(gone);
   });
 
-  it('shows the topology, the mesh warning and the switch in call settings, to everyone', () => {
-    const json = JSON.stringify(callSettingsModal);
-    for (const word of ['Topology', 'SFU relay', 'Peer-to-peer mesh', 'meshLimitReached']) {
-      expect(json).toContain(word);
+  /** The words people read in the sheet: every string child and every expression's string literals. */
+  const sheetWords = () => JSON.stringify(callSettingsModal);
+
+  it('shows one Relay toggle that reads the real route, in call settings, to everyone', () => {
+    const json = sheetWords();
+    const toggles = walk(callSettingsModal).filter((node) => node.type === 'we-switch');
+    expect(toggles.length).toBeGreaterThan(0);
+    for (const toggle of toggles) {
+      expect(props(toggle).label).toBe('Relay');
+      // The real topology, never the pending choice.
+      expect(JSON.stringify(props(toggle).checked)).toContain("modules.call.topology == 'sfu'");
+      expect(JSON.stringify(props(toggle).checked)).not.toContain('confirmSwitch');
+      // Disabled, not hidden, when switching is unsupported or under way.
+      expect(JSON.stringify(props(toggle).disabled)).toContain('callConfigSupported');
+      expect(JSON.stringify(props(toggle).disabled)).toContain('switchingTopology');
+      // Flipping it asks; it does not switch.
+      expect(JSON.stringify(props(toggle).onChange)).toContain('confirmSwitch');
+      expect(JSON.stringify(props(toggle).onChange)).not.toContain('switchTopology');
     }
+    for (const text of [
+      'Direct: everyone connects to each other.',
+      'Relay: the call goes through a server.',
+      'Reconnecting everyone…',
+      'meshLimitReached',
+      'Too many people for a direct call. Turn on Relay to keep the call clear.',
+      "Switched for this call only. The space's setting is unchanged.",
+      'Turn on Relay for this call?',
+      'Turn off Relay for this call?',
+      'Everyone reconnects now. Audio and video stop for a few seconds. Only this call changes.',
+      'Cancel',
+      'Reconnect everyone',
+    ])
+      expect(json).toContain(text);
     expect(json).not.toContain('sessionStore.devTools');
   });
 
-  it('says who is here in plain words', () => {
-    const json = JSON.stringify(callSettingsModal);
-    expect(json).toContain('In this call');
-    expect(json).toContain('participant');
-    expect(json).not.toContain('"Connection"');
+  it('names no technical term anywhere a person reads in call settings', () => {
+    const read = JSON.stringify(
+      walk(callSettingsModal).flatMap((node) => [node.children ?? [], props(node).label ?? '']),
+    ).toLowerCase();
+    for (const word of ['sfu', 'mesh', 'peer-to-peer', 'topology']) {
+      // `modules.call.topology == 'sfu'` is an expression, not words; strip those before looking.
+      expect(read.replace(/modules\.call\.[a-z.]+|'sfu'|'mesh'/gi, ''), word).not.toContain(word);
+    }
+  });
+
+  it('switches only after the confirmation, and then through switchTopology', () => {
+    const confirm = walk(callSettingsModal).find(
+      (node) => node.type === 'we-button' && JSON.stringify(node.children) === '["Reconnect everyone"]',
+    ) as SchemaNode;
+    expect(confirm).toBeDefined();
+    const click = JSON.stringify(props(confirm).onClick);
+    expect(click).toContain('modules.call.switchTopology');
+    expect(click).toContain('confirmSwitch');
+    // The toggle is the only other control that touches the switch, and it does not invoke it.
+    const invokers = walk(callSettingsModal).filter((node) =>
+      (JSON.stringify(props(node).onClick ?? props(node).onChange) ?? '').includes('modules.call.switchTopology'),
+    );
+    expect(invokers).toEqual([confirm]);
   });
 
   it('opens settings in the overlay layer, so a small call window cannot clip it', () => {

@@ -1224,19 +1224,19 @@ function displaceButton(id: string): SchemaNode {
 }
 
 function displaceControl(id: string, place: (field: string) => string): SchemaNode {
+  // The name says what a press does, so a screen reader also hears whether content is pushed aside:
+  // the button has no pressed state of its own, only the `soft` fill.
+  const name = {
+    $: `${place('canDisplace')} ? (${place('displace')} ? 'Stop pushing content aside' : 'Push content aside') : 'Snap to an edge to push content aside'`,
+  };
   return {
     type: 'we-tooltip',
-    props: {
-      content: { $: `${place('canDisplace')} ? 'Push content aside' : 'Snap to an edge to push content aside'` },
-      placement: 'bottom',
-    },
+    props: { content: name, placement: 'bottom' },
     children: [
       {
         type: 'we-button',
         props: {
-          label: {
-            $: `${place('canDisplace')} ? 'Push content aside' : 'Snap to an edge to push content aside'`,
-          },
+          label: name,
           size: 'xs',
           square: true,
           variant: { $: `${place('displace')} ? 'soft' : 'ghost'` },

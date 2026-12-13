@@ -6,8 +6,9 @@
  * - **Sharing your pointer and taking the wheel** are lines in the call bar's More menu, which the
  *   live module reaches through the call's `call-menu` anchor. Nowhere else — not the bar's row, not
  *   another anchor, not the module rail.
- * - **The route a call takes and its quality** are words in Call settings. The bar once carried a
- *   broadcast glyph and a quality toggle beside the gear; nothing outside the settings sheet may again.
+ * - **The route a call takes** is the Relay toggle in Call settings (quality is automatic and has no
+ *   control). The bar once carried a broadcast glyph and a quality toggle beside the gear; nothing
+ *   outside the settings sheet may again.
  * - **Fake participants** exist only behind the Test people switch: with it off the section is
  *   not drawn at all, rather than drawn empty or disabled.
  *
@@ -89,9 +90,8 @@ describe('sharing your pointer and taking the wheel', () => {
   });
 });
 
-describe('the route a call takes and its quality', () => {
-  const ROUTE_OR_QUALITY =
-    /modules\.call\.(topology|qualityPreference|setQualityPreference|cycleQuality|switchTopology)/;
+describe('the route a call takes', () => {
+  const ROUTE_OR_QUALITY = /modules\.call\.(topology|switchTopology)/;
   /** Call settings is the sheet the store's `settingsOpen` mounts, in the overlay layer. */
   const outsideSettings = (tree: unknown): string =>
     JSON.stringify(without(tree, (record) => conditionIs(record, 'modules.call.active && modules.call.settingsOpen')));
@@ -119,9 +119,9 @@ describe('the route a call takes and its quality', () => {
       )?.node;
     const json = JSON.stringify(sheet);
     expect(json).toMatch(ROUTE_OR_QUALITY);
-    expect(json).toContain('Video quality');
-    // The route is words here too, but only for a developer (`sessionStore.devTools`).
-    expect(json).toContain('SFU relay');
+    // Quality is automatic, so the sheet offers none; the route is one Relay toggle.
+    expect(json).not.toContain('Video quality');
+    expect(json).toContain('Relay: the call goes through a server.');
   });
 
   it('is placed by no template, view or bundle', () => {

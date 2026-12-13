@@ -416,10 +416,12 @@ export function createCallStore(deps: ModuleStoreDeps) {
   const [topology, setTopology] = signal<CallTopology>('mesh');
   /** Whether this call uses a Session backend (as opposed to pure-mesh fallback). */
   const [hasSessionBackend, setHasSessionBackend] = signal(false);
-  /** The SFU quality layer this agent prefers. Only meaningful when `topology() === 'sfu'`. */
+  /**
+   * The SFU quality layer last asked of the backend. Only meaningful when `topology() === 'sfu'`.
+   * Set by the automatic choice by participant count (see `rebuildTiles`) and nowhere else: there is
+   * no manual choice, so it is internal and not published.
+   */
   const [qualityPreference, setQualityPreferenceSignal] = signal<BackendQuality>('high');
-  /** Whether the user explicitly chose a quality preference, disabling auto. */
-  let qualityIsManual = false;
 
   // ── Call configuration (SFU topology defaults) ──────────────────────
   //
@@ -996,9 +998,9 @@ export function createCallStore(deps: ModuleStoreDeps) {
     // ── Auto quality ──────────────────────────────────────────────────
     //
     // Adjusts the SFU simulcast layer based on participant count when
-    // the user has not explicitly chosen a preference.  More
-    // participants → lower quality → less bandwidth per stream.
-    if (topology() === 'sfu' && backend && !qualityIsManual) {
+    // by participant count: more participants → lower quality → less
+    // bandwidth per stream. This is the only way quality is chosen.
+    if (topology() === 'sfu' && backend) {
       const count = next.length;
       let target: BackendQuality = 'high';
       if (count >= AUTO_QUALITY_LOW) target = 'low';
@@ -1324,7 +1326,9 @@ export function createCallStore(deps: ModuleStoreDeps) {
     if (backend !== next) return false;
     setBackendJoined(true);
     sendLate();
-    if (qualityIsManual) await next.setQualityPreference(qualityPreference());
+    // A fresh session starts at the backend's default (high); keep the signal in step so the
+    // automatic choice re-applies from there rather than comparing against the last session's layer.
+    setQualityPreferenceSignal('high');
     syncStreams();
     return true;
   }
@@ -1461,7 +1465,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
     joiningSession = false;
     switchProblem = null;
     setHasSessionBackend(false);
-    qualityIsManual = false;
+    setQualityPreferenceSignal('high');
     anchor = undefined;
     setCallRecord(null);
     setVisible(false);
@@ -2304,7 +2308,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
       (mode: CallTopology) => switchTopology(mode),
       "Switch this call to 'mesh' or 'sfu' for everyone in it, for this call only. Everyone reconnects at once.",
     ),
-    qualityPreference: state(qualityPreference, 'The SFU quality layer this agent prefers.'),
     relayInfo: (): RelayInfo => ({
       relayActive: topology() === 'sfu',
       participantCount: tiles().length,
@@ -2977,20 +2980,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
       target.reconnect(id);
       rebuildTiles();
     }, "Build one peer's connection again from scratch, without leaving the call."),
-
-    setQualityPreference: action(async (quality: BackendQuality) => {
-      qualityIsManual = true;
-      setQualityPreferenceSignal(quality);
-      if (backend) await backend.setQualityPreference(quality);
-    }, 'Set the SFU quality layer preference.'),
-
-    cycleQuality: action(async () => {
-      const order: BackendQuality[] = ['high', 'medium', 'low'];
-      const next = order[(order.indexOf(qualityPreference()) + 1) % order.length];
-      qualityIsManual = true;
-      setQualityPreferenceSignal(next);
-      if (backend) await backend.setQualityPreference(next);
-    }, 'Cycle through quality presets: high, medium, low.'),
 
     sendData: async (label: string, data: string, binary?: boolean) => {
       if (backend) await backend.sendData(label, data, binary);

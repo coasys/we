@@ -310,16 +310,38 @@ function unlabelledIconButtons(node: unknown, found: unknown[] = []): unknown[] 
   return found;
 }
 
+/** Each `we-tooltip` whose child is an icon-only `we-button`: the tooltip's text and the button's name. */
+function tooltipButtons(node: unknown, found: { content: unknown; label: unknown }[] = []) {
+  if (Array.isArray(node)) {
+    for (const item of node) tooltipButtons(item, found);
+    return found;
+  }
+  if (!node || typeof node !== 'object') return found;
+  const record = node as Record<string, unknown>;
+  if (record.type === 'we-tooltip') {
+    const button = ((record.children ?? []) as Record<string, unknown>[]).find(
+      (child) => child?.type === 'we-button' && (child.props as Record<string, unknown>)?.square === true,
+    );
+    if (button)
+      found.push({
+        content: (record.props as Record<string, unknown>)?.content,
+        label: (button.props as Record<string, unknown>).label,
+      });
+  }
+  for (const value of Object.values(record)) if (value && typeof value === 'object') tooltipButtons(value, found);
+  return found;
+}
+
 describe('a panel’s titlebar icons', () => {
   it('names every icon-only button, for a screen reader as well as the tooltip', () => {
     const frame = dockFrame(entry as unknown as DockEntry, { type: 'Column' } as never);
     expect(unlabelledIconButtons(frame)).toEqual([]);
   });
 
-  it('names each control the way its tooltip does', () => {
+  it('names each icon button the way its own tooltip does', () => {
     const frame = dockFrame(entry as unknown as DockEntry, { type: 'Column' } as never);
-    for (const text of ['Collapse to edge', 'Fit to content', 'Position', 'Close']) {
-      expect(names(frame, text) || JSON.stringify(frame).includes(text)).toBe(true);
-    }
+    const pairs = tooltipButtons(frame);
+    expect(pairs.length).toBeGreaterThan(0);
+    for (const { content, label } of pairs) expect(label).toEqual(content);
   });
 });
