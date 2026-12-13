@@ -130,7 +130,7 @@ function ticksOf(
 function momentsIn(settings: ClockSettings): ClockSettings {
   const read = { ...settings };
   for (const key of ['from', 'to', 'viewFrom', 'viewTo'] as const) {
-    if (key in read) read[key] = momentOf(read[key] as number | string | null | undefined);
+    if (key in read) read[key] = momentOf(read[key]);
   }
   return read;
 }

@@ -60,7 +60,7 @@ const part = (id: string, index: number, name: string, start: number, end: numbe
   end: end - shift,
 });
 
-const NOWHERE: Place = Object.freeze({ before: true, units: {}, groups: {}, rest: null, spans: [] }) as Place;
+const NOWHERE: Place = Object.freeze({ before: true, units: {}, groups: {}, rest: null, spans: [] });
 
 /**
  * Where `at` (an instant, or anything `Date` reads) falls in `calendar`. A calendar that does not read

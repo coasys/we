@@ -48,7 +48,7 @@ export const coasysSpace: TemplateSchema & { id: string } = {
       catalogs: { core: '^1' },
       contracts: {
         navigation: '^0.5',
-        'view-state': '^0.2',
+        'view-state': '^0.3',
         layout: '^0.2',
         identity: '^0.5',
         'space-settings': '^0.5',

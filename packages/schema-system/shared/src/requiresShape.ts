@@ -7,7 +7,7 @@
  * "requires": {
  *   "contracts":         { "navigation": "^0.5", "session": { "version": "^1", "depth": ["steps", "whole"] } },
  *   "optionalContracts": { "shell": "^0.7" },
- *   "functions":         { "calendar": "^0.2" },
+ *   "functions":         { "calendar": "^0.3" },
  *   "modules":           { "call": "*" },
  *   "parts":             { "host.sidebar": "^1" },
  *   "catalogs":          { "core": "^1" },
