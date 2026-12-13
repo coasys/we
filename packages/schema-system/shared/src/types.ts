@@ -268,8 +268,25 @@ export type TemplateMeta = {
    * A `'page'` is a page of an app's own — its About page, a guide — opened above everything as the
    * host's settings and profile are, never as a space's template. Only a bundle brings one, in its
    * `pages`; see `Bundle.pages`.
+   *
+   * A `'base'` is the app before a session: the screens a deployment shows before any backend is
+   * connected — making or linking an identity, choosing where to connect, the device being offline.
+   * Only a bundle brings one, in its `base`, and only the base host draws it, against the session-less
+   * `baseStore`; see `Bundle.base`.
    */
-  role?: 'space' | 'view' | 'app' | 'page';
+  role?: 'space' | 'view' | 'app' | 'page' | 'part' | 'base';
+  /**
+   * For a `'part'`: up to six rows of each query it reads, as they were where it was kept, holding only
+   * the fields it reads. What it is drawn against where it is not in a space — its card in the person's
+   * library or the marketplace — so a post card looks like a post card rather than its empty state.
+   * Never read in a space, where its queries answer.
+   *
+   * A part is a piece of a template kept to use again: a node and the root queries and local state it
+   * reads, hoisted onto it. It is never worn as a space's template; it is put into one.
+   */
+  sample?: Record<string, Record<string, unknown>[]>;
+  /** For a `'part'`: the kinds of record its queries read, by name, which a space it goes into needs. */
+  kinds?: string[];
   /**
    * For a `'view'`: the URL segment it renders at, and the identity a space enables or disables it
    * by. Ignored on a space template.
@@ -320,8 +337,18 @@ export type TemplateMeta = {
    * Declared, as `chromeReserve` is, so chrome that grows as somebody opens it does not shove every
    * docked panel across the screen. A band left out is empty; an app declaring no frame keeps WE's
    * own furniture. Ignored on a space template or a view.
+   *
+   * `narrow` is the frame below the `sm` breakpoint (`layoutStore.narrowWindow`), where a phone has no
+   * width to give a sidebar: an app whose sidebar becomes a bar across the top there declares that
+   * band, `{ top: 56 }`. Left out, the frame is the same at every width.
    */
-  frame?: { left?: number; right?: number; top?: number; bottom?: number };
+  frame?: {
+    left?: number;
+    right?: number;
+    top?: number;
+    bottom?: number;
+    narrow?: { left?: number; right?: number; top?: number; bottom?: number };
+  };
   /**
    * For an `'app'`: how a panel pushing the content aside at each window edge is framed, when the
    * panel declares no frame of its own — `'flush'` makes that edge's lanes part of the app around
@@ -329,6 +356,20 @@ export type TemplateMeta = {
    * windows. See {@link PanelFrame}. Ignored on a space template or a view.
    */
   edges?: Partial<Record<'left' | 'right' | 'top' | 'bottom', { frame?: PanelFrame }>>;
+  /**
+   * For an `'app'`: the module settings it ships with, `{ [module]: { [key]: value } }`, the shape a
+   * seed's `settings` has. While this is the app in use they are read as part of the deployment's
+   * level, over what the seed says, so an app that has not taken on a module's newer behaviour (cursors
+   * on arrival, say) keeps the earlier one in whichever deployment builds it in. Only settings a module
+   * lets the deployment decide are honoured. Ignored on a space template or a view.
+   */
+  settings?: Record<string, Record<string, unknown>>;
+  /**
+   * For an `'app'`: whether it offers the space's assistant. `false` keeps the assistant closed while
+   * this is the app in use, even over a new space. Absent means it follows the deployment (the seed's
+   * `host.ui.assistant`). Ignored on a space template or a view.
+   */
+  offersAssistant?: boolean;
   /**
    * The panels this interface has, and where each one starts. See {@link TemplatePanel}.
    *
@@ -490,7 +531,12 @@ export type SchemaNode = {
   routes?: RouteSchema[]; // Routes for routing components
   /** Child nodes, text, and expressions drawn as their value. No other token: a child has no event and no owner for a query. */
   children?: (SchemaNode | string | ExpressionToken)[];
-  theme?: ThemeOverrides; // Scoped theme overrides — applied as CSS custom properties on a display:contents wrapper
+  /**
+   * Scoped theme overrides — applied as CSS custom properties on a display:contents wrapper. Written
+   * out, or an expression answering a theme's parameters (`{ $: 'theme.overrides' }`), so a row can
+   * be drawn in the theme it shows; one answering nothing draws the subtree in the theme around it.
+   */
+  theme?: ThemeOverrides | ExpressionToken;
   styles?: Record<string, string | number>; // Raw CSS escape hatch — applied as inline styles on the node wrapper element
   $localState?: Record<string, LocalStateField>; // Scoped local state — creates signals on mount, discarded on unmount
   $queries?: Record<string, QueryStateField>; // Hoisted reactive query subscriptions — results injected into $local, shared across entire subtree

@@ -19,12 +19,23 @@ export interface UiAction {
   description: string;
   /** The one argument it takes, if any: its name, and what to pass. */
   arg?: { name: string; description: string; options?: string[] };
+  /**
+   * The question to put to the person before doing it with this argument, or undefined to go
+   * ahead. For what turns on their mic or takes them out of the place the conversation is in.
+   */
+  confirm?: (arg: string | undefined) => string | undefined;
 }
+
+/** What doing it came to: what the person now sees, and whether the reply ends there. */
+export type UiOutcome = string | { text: string; ends: string };
 
 export interface UiToolsetOptions {
   actions: UiAction[];
-  /** Do it. Answers what the person now sees, in a sentence, or throws. */
-  invoke(action: string, arg: string | undefined): Promise<string>;
+  /**
+   * Do it. Answers what the person now sees, in a sentence, or throws. Answers `ends` too where it
+   * takes them somewhere this conversation does not follow, as the reply's last words.
+   */
+  invoke(action: string, arg: string | undefined): Promise<UiOutcome>;
 }
 
 /** The `ui_invoke` tool, over the host's own list of actions. */
@@ -35,7 +46,7 @@ export function createUiToolset(options: UiToolsetOptions): SessionToolset {
       const arg = a.arg
         ? ` Takes \`arg\`: ${a.arg.description}${a.arg.options ? ` (one of ${a.arg.options.join(', ')})` : ''}.`
         : '';
-      return `- \`${a.name}\`: ${a.description}${arg}`;
+      return `- \`${a.name}\`: ${a.description}${arg}${a.confirm ? ' The person is asked first.' : ''}`;
     })
     .join('\n');
   return {
@@ -55,6 +66,10 @@ export function createUiToolset(options: UiToolsetOptions): SessionToolset {
           required: ['action'],
         },
         writes: false,
+        confirm: (args) => {
+          const action = typeof args.action === 'string' ? byName.get(args.action) : undefined;
+          return action?.confirm?.(typeof args.arg === 'string' && args.arg ? args.arg : undefined);
+        },
       },
     ],
     async call(_name, args) {
@@ -63,7 +78,8 @@ export function createUiToolset(options: UiToolsetOptions): SessionToolset {
       const arg = typeof args.arg === 'string' && args.arg ? args.arg : undefined;
       if (action.arg?.options && arg && !action.arg.options.includes(arg))
         return { text: `Error: \`arg\` for ${action.name} is one of ${action.arg.options.join(', ')}.` };
-      return { text: await options.invoke(action.name, arg) };
+      const done = await options.invoke(action.name, arg);
+      return typeof done === 'string' ? { text: done } : done;
     },
   };
 }

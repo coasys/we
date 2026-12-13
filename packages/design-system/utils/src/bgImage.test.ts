@@ -55,6 +55,19 @@ describe('bgImageLayer', () => {
     expect(bgImageLayer('linear-gradient(  to   right,  red,  blue )')).toBe('linear-gradient( to right, red, blue )');
   });
 
+  it('reads a role named inside a gradient as the theme’s colour, and leaves CSS’s own words alone', () => {
+    expect(bgImageLayer('radial-gradient(circle at 70% 0%, accent-soft, transparent 70%)')).toBe(
+      'radial-gradient(circle at 70% 0%, var(--we-role-accent-soft), transparent 70%)',
+    );
+    expect(
+      bgImageLayer('linear-gradient(to bottom, color-mix(in oklch, accent 14%, transparent), surface-sunken)'),
+    ).toBe(
+      'linear-gradient(to bottom, color-mix(in oklch, var(--we-role-accent) 14%, transparent), var(--we-role-surface-sunken))',
+    );
+    // A palette word stays CSS's colour here: gradients were written with it before roles reached in.
+    expect(bgImageLayer('linear-gradient(red, blue)')).toBe('linear-gradient(red, blue)');
+  });
+
   it('still wraps a plain URL', () => {
     expect(bgImageLayer('https://example.com/a.png')).toBe('url("https://example.com/a.png")');
   });

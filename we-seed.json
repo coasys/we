@@ -5,7 +5,13 @@
     "description": "Pure WE application built with design system and schema renderer",
     "author": "James Weir"
   },
+  "mobile": {
+    "productName": "Coasys",
+    "appId": "org.coasys.app",
+    "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
+  },
   "bundles": ["coasys"],
+  "examples": ["field-notes", "shared-ground", "hollyhock"],
   "contentSecurity": {
     "images": ["https://coasys.org"],
     "media": ["https://coasys.org"]

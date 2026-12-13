@@ -73,10 +73,9 @@ describe('flows and rules', () => {
         read: () => Promise.resolve({ policy: { format: 1, permissions: [] }, sentences: [], roles: [] }),
         update: () => Promise.resolve(),
       },
-      setup: true,
     }).flatMap((t) => t.tools);
 
-  it('are offered to someone who administers the space, and the rules still ask while it is set up', () => {
+  it('are offered to someone who administers the space, and the rules still ask', () => {
     const tools = offered(all);
     expect(tools.map((t) => t.name)).toEqual(expect.arrayContaining(['flow_save', 'policy_update']));
     expect(tools.find((t) => t.name === 'flow_save')?.confirm).toBeUndefined();
@@ -88,27 +87,24 @@ describe('flows and rules', () => {
   });
 });
 
-describe('setting up a new space', () => {
-  const tools = (setup: boolean) =>
+describe('building the space', () => {
+  const tools = () =>
     assistantToolsets({
       data: { dataset, invoker: 'did:test:me', invoke: runOperation, defineModel: () => Promise.resolve('Plot') },
       records: host,
       themes: { createTheme: () => Promise.resolve('theme-1') },
       may: all,
-      setup,
     }).flatMap((t) => t.tools);
-  const asks = (setup: boolean, name: string, args: Record<string, unknown> = {}) =>
-    tools(setup)
+  const asks = (name: string, args: Record<string, unknown> = {}) =>
+    tools()
       .find((t) => t.name === name)
       ?.confirm?.(args);
 
-  it('builds without asking while the space is being set up, and still asks before a delete', () => {
-    expect(asks(false, 'define_model', { name: 'Plot' })).toBeTruthy();
-    expect(asks(false, 'theme_create', { name: 'Moss' })).toBeTruthy();
-    expect(asks(true, 'define_model', { name: 'Plot' })).toBeUndefined();
-    expect(asks(true, 'theme_create', { name: 'Moss' })).toBeUndefined();
-    expect(asks(true, 'template_create', { name: 'Plots', place: 'space' })).toBeUndefined();
-    expect(asks(true, 'delete_record', { entity: 'TaskBlock', id: 'x' })).toBeTruthy();
+  it('builds without asking, and still asks before a delete', () => {
+    expect(asks('define_model', { name: 'Plot' })).toBeUndefined();
+    expect(asks('theme_create', { name: 'Moss' })).toBeUndefined();
+    expect(asks('template_create', { name: 'Plots', place: 'space' })).toBeUndefined();
+    expect(asks('delete_record', { entity: 'TaskBlock', id: 'x' })).toBeTruthy();
   });
 
   it('makes a theme through the host, and offers it only to someone who may change the look', async () => {
@@ -165,6 +161,33 @@ describe('its instructions', () => {
     expect(prompt).toContain('tpl-1');
     expect(prompt).toContain('brand new');
     expect(prompt).toContain('may not change its look, or add kinds of record to it');
+  });
+
+  // A space whose template is not its own cannot have its layout changed, and that is not the rules:
+  // told it was "for admins", the assistant sent a person who may change everything to the settings.
+  it('say a layout that is not the space’s own cannot be changed, without blaming the rules', () => {
+    const prompt = assistantSystemPrompt({
+      name: 'Book club',
+      may: { template: false, theme: true, models: true, flows: true, policy: true },
+    });
+    expect(prompt).toContain('Its layout cannot be changed from here');
+    expect(prompt).not.toContain('may not change its layout');
+    expect(prompt).toContain('Never make a broader change in its place');
+  });
+  it('say whose conversation it is: the person’s own goes with them to the space they are in', () => {
+    const space = { name: 'Allotment', may: all };
+    expect(assistantSystemPrompt(space)).toContain('You are the assistant of "Allotment"');
+    const own = assistantSystemPrompt(space, { personal: true });
+    expect(own).toContain('This conversation is theirs');
+    expect(own).toContain('They are in "Allotment" now');
+  });
+
+  it('outside any space, offer the way to one rather than a space’s tools', () => {
+    const prompt = assistantSystemPrompt(undefined);
+    expect(prompt).toContain('They are not in a space right now');
+    expect(prompt).not.toContain('## The space');
+    const offered = assistantToolsets({ records: host, may: none }).flatMap((t) => t.tools.map((tool) => tool.name));
+    expect(offered).toEqual([]);
   });
 });
 

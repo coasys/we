@@ -26,10 +26,41 @@ import type { ConversationTurn, Policy, WorkflowDefinition } from '@we/backend-s
 import { runOperation } from '@we/entities';
 import { afterAll, beforeAll, describe, it } from 'vitest';
 
+import { assistantPointTargets, assistantScreenActions } from '../../src/shared/assistant/screenActions';
 import { describeUndo, undoChanges } from '../../src/shared/assistant/undo';
+import { createLibrary } from '../../src/shared/library/library';
 import { describePolicy, POLICY_PRESETS } from '../../src/shared/spacePolicy';
+import type { LauncherRow } from '../../src/shared/stores/space/types';
 import { PERSONAS } from './personas';
 import { blankSlateSpace, ME } from './space';
+
+/** The rail buttons every eval space has: notes, and a call that begins with the mic on. */
+const LAUNCHERS: LauncherRow[] = [
+  { id: 'notes:panel', icon: 'note', label: 'Notes', active: false, busy: false, concealed: false },
+  {
+    id: 'call',
+    icon: 'phone-call',
+    label: 'Start call',
+    active: false,
+    busy: false,
+    concealed: false,
+    starts: 'a call in this space, with your microphone on',
+  },
+];
+
+/** The screen as the app offers it, with nothing on it: every press answered, none drawn. */
+const screen = assistantScreenActions({
+  shellStore: { openSpaceSettings() {}, openView() {}, openCreateSpace() {}, openJoinSpace() {} },
+  editorStore: { enterThemeEditing() {} },
+  spaceStore: {
+    moduleLaunchers: () => LAUNCHERS,
+    launchModule() {},
+    spaces: () => [],
+    currentSpace: () => null,
+    navigateToSpace: () => Promise.resolve(),
+  },
+  layout: { available: () => true, visual: () => false, set: () => true, stop() {} },
+} as never);
 
 const env = process.env;
 const list = (value: string | undefined) =>
@@ -194,17 +225,29 @@ for (const model of models) {
                 }),
               update: (next) => Promise.resolve(void (rules = next)),
             },
-            ui: {
-              actions: [{ name: 'open_space_settings', description: 'Opens the space’s settings.' }],
-              invoke: () => Promise.resolve('The settings are open.'),
+            // Shared as it would be from the settings: answered, not written anywhere.
+            share: {
+              save: () => Promise.resolve('Saved the space as an app file; the person has it now to pass on.'),
+              publish: () => Promise.resolve('Shared the space in the marketplace as an app.'),
             },
+            ui: screen,
             // No screen: whatever is pointed at counts as found, and the first card is picked.
             point: {
-              targets: [{ name: 'space_settings_button', description: 'The button that opens the space’s settings.' }],
+              targets: assistantPointTargets(),
               template: { recordId: space.templateRecordId, records: space.records },
               point: () => Promise.resolve('It is lit up on their screen.'),
             },
             choices: { choose: () => Promise.resolve(0) },
+            // The person's library as the app has it; no marketplace is joined here.
+            library: createLibrary({
+              library: () => space.library,
+              marketplace: () => null,
+              here: () => space.dataset,
+              space: () => ({ name: persona.who, recordTypes: [], workflows: [...flows.values()], policy: rules }),
+              addRecordTypes: () => Promise.resolve([]),
+              keepTheme: () => Promise.resolve(''),
+              now: () => Date.now(),
+            }),
             undo: {
               undoLast: async () => {
                 const last = changed.pop();

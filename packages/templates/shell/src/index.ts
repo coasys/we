@@ -7,6 +7,7 @@
  * schema system stays honest because WE's own UI is its heaviest consumer.
  */
 export { accountSettings, removeAccountModal } from './AccountSettings.schema';
+export { baseFallback } from './BaseFallback.schema';
 export { bootScreen, signInAccounts, signInForm } from './BootScreen.schema';
 export { consentPrompt, consentSecret } from './ConsentPrompt.schema';
 export { destructivePrompt } from './DestructivePrompt.schema';
@@ -18,6 +19,7 @@ export { namePrompt } from './NamePrompt.schema';
 export { landingPageTemplate } from './about';
 export { marketplaceTemplate } from './marketplace';
 export { CHROME_RAIL_WIDTH, chromeRail } from './ChromeRail.schema';
+export { assistantHeader } from './AssistantHeader.schema';
 export { weApp } from './WeApp.schema';
 export { templateNameDialog, templatePicker, themeNameDialog, themePicker } from './DesignControls';
 export { profileTemplate } from './Profile.schema';
@@ -39,6 +41,7 @@ export { sidebar } from './Sidebar.schema';
 export { templateEditor } from './TemplateEditor.schema';
 export { createSpaceModal, createSpaceModalMount } from './CreateSpaceModal.ts';
 export { joinSpaceModalMount } from './JoinSpaceModal.ts';
+export { modelEditorMount } from './ModelEditorModals.ts';
 export { safeModeBanner } from './SafeModeBanner.schema';
 export { spaceGate, spaceGateInitialize, spaceGateJoin } from './spaceGate';
 export { screenSourcePrompt } from './ScreenSourcePrompt.schema.ts';

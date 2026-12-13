@@ -49,7 +49,7 @@ Sources, from the repository root:
 | `@we/drag` | design-system/drag | The drag session and its payload — references, never DOM — plus the ghost, the zone registry and the press-to-drag threshold | Agnostic |
 | `@we/entities` | packages/entities | WE's domain models: the authored neutral manifest (src/manifest, the source of truth), the neutral type contract, and the entity proxies backends register into | **Agnostic** |
 | `@we/app-shell` | packages/app-shell | App shell, stores, registries, built-in template schemas | Solid |
-| `@we/identity-window` | packages/identity-window | The desktop identity window's screens (make an identity, add, unlink or revoke a device) over an `IdentityTransport`; each desktop app supplies the transport to its custody service (`crates/custody`) | Vanilla DOM |
+| `@we/identity-window` | packages/identity-window | The desktop identity window's screens (make an identity, add, unlink or revoke a device) over an `IdentityTransport`; each desktop app supplies the transport to its custody service (ad4m's `ad4m-custody`) | Vanilla DOM |
 | `@we/ai-context` | packages/ai-context | Generates the AGENTS.md files and the in-app schema reference from code + fragments | Build tool |
 | `@we/e2e` | packages/e2e | What every live test shares: a fresh multi-user executor and its accounts, a build served under the production CSP, Chrome, waits and failure artifacts (docs/testing/e2e.md) | Test tool |
 | `@we/agent-tools` | packages/agent-tools | What a model can do with WE: templates and themes as tools for any host, a space's records and WE's conventions for a conversation WE runs itself, and a single-file bundle for agent hosts | **Agnostic** |
@@ -60,6 +60,15 @@ Each supplies two things: a `PlatformAdapter` (where am I running) and a `Backen
 address, the window and the document, and their timers, clocks and ids, which they reach through
 `platform` rather than the browser's or the runtime's globals; a browser host spreads
 `createBrowserPlatform()` into it.
+A host boots with no backend at all: `BaseBoot` draws the seed's `base` template (first run, where
+to connect, offline) against `baseStore` alone, then mounts `App` in the same page with the
+connector for the place chosen. A `BaseHost` says, per device, where the identity is and what can be
+connected to: the web app's platform layer has the browser's and the phone's, and the desktop entries
+use the shell's `desktopBaseHost`. No app imports another app. See "Before a session" in
+docs/architecture/apps-as-data.md.
+The phone app (`apps/we-mobile`, Capacitor, `org.coasys.app`) is not a fourth host: it ships
+`apps/we-web`'s build for the Coasys seed unchanged inside a native WebView, with only a page of its own for a WebView too
+old to run WE (`android.minWebViewVersion`). Its README says how to build it and where the floor came from.
 
 **Dependency direction:** `templates → shell → backend-shared ← backend-ad4m`, and
 `modules → shell → backend-shared`. Dependencies point inward toward the contract packages; there are

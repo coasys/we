@@ -8,7 +8,7 @@ import { solidReactivity } from '@we/reactivity-solid';
 
 import { credential } from '../../src/frameworks/solid/credential';
 import { firstScreen } from '../../src/frameworks/solid/firstScreen';
-import { spaceHost } from '../../src/frameworks/solid/stores/hostState';
+import { layoutHost, spaceHost } from '../../src/frameworks/solid/stores/hostState';
 import { solidLiveTemplates } from '../../src/frameworks/solid/stores/liveTemplate';
 import { createBrowserPlatform } from '../../src/shared/platform/browser';
 import { asAdapter, type ContractHostKit } from './contractHost';
@@ -67,6 +67,7 @@ export const solidContractHost: ContractHostKit = {
       firstScreen,
       credential,
       liveTemplates: solidLiveTemplates,
+      layoutHost,
       spaceHost,
       close: restoreGaps,
     };

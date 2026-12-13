@@ -16,6 +16,7 @@
  * `host.ts`, which binds them to a Solid context: the editing session (`@we/editor/session`) is
  * written against these types and must not load Solid to read them.
  */
+import type { LibraryHost } from '@we/agent-tools';
 import type { AgentPort, EntityManifestEntry, LanguageModelPort } from '@we/backend-shared';
 import type { DisplayPreferences, SchemaNode, TemplateSchema, ValidationContext, ViewDraws } from '@we/schema-shared';
 
@@ -591,6 +592,11 @@ export interface EditorSessionHost {
   models: () => EntityManifestEntry[];
   /** The space on screen, if any: a fork can be put there. */
   currentSpace: () => unknown;
+  /**
+   * The person's library and the marketplace, for keeping a part of the template and using one kept
+   * (`keep_part`, `use_part`, `find_building_blocks`). Absent: the chat is not offered them.
+   */
+  library?: () => Omit<LibraryHost, 'tree' | 'kinds'> | undefined;
   /**
    * Show a view in a view slot, for this reader — what a view made for a slot is drawn in as soon as
    * it exists, so it is edited where it will be seen. Absent where the host has no slots.

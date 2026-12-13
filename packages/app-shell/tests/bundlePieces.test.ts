@@ -43,6 +43,16 @@ describe('the pieces a bundle lands as', () => {
     expect(pieces.themes.map((t) => t.id)).toEqual(['field-guide--moss']);
   });
 
+  it('lands the app before a session under the bundle’s id, and none where it brings none', () => {
+    const base = { id: 'base', type: 'Column', meta: meta('Before sign-in', 'base') };
+    const withBase = bundlePieces({ ...bundle, base } as unknown as Bundle);
+    expect(withBase.base?.id).toBe('field-guide--base');
+    expect(withBase.base?.source).toEqual({ bundle: 'field-guide', version: '1.2.0', piece: 'base' });
+    // Landed as a copy: the bundle itself is not changed.
+    expect(base.id).toBe('base');
+    expect(pieces.base).toBeUndefined();
+  });
+
   it('says where each template came from', () => {
     expect(pieces.views[0].source).toEqual({ bundle: 'field-guide', version: '1.2.0', piece: 'species' });
   });
@@ -107,6 +117,17 @@ describe('the pieces a bundle lands as', () => {
       { defaultTemplateId: 'workshop', defaultThemeId: 'dark' },
     ]);
     expect(pieces.starters).toEqual([]);
+  });
+
+  it('forks a starter’s template from the landed piece, and a built-in’s by its own name', () => {
+    const started = bundlePieces({
+      ...bundle,
+      starters: [
+        { id: 'own', template: 'shell' },
+        { id: 'builtIn', template: 'workshop' },
+      ],
+    } as unknown as Bundle);
+    expect(started.starters.map((s) => s.template)).toEqual(['field-guide--shell', 'workshop']);
   });
 });
 

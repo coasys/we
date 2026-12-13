@@ -218,6 +218,17 @@ export const APP_TIER: readonly CapabilityGroup[] = CHROME_TIER.filter(
  */
 export const PRE_SIGN_IN_TIER: readonly CapabilityGroup[] = ['session', 'appearance', 'navigation'];
 
+/**
+ * What a bundle's screens for before a session get (`Bundle.base`), whoever wrote them.
+ *
+ * Fixed, as {@link PRE_SIGN_IN_TIER} is and for its reason: they are drawn before anybody has signed
+ * in. `APP_TIER` assumes a session and grants far more than such a screen should have (a space's
+ * administration, the library). So it is the sign-in screen's three, and the two these screens are
+ * for: the identity's recovery words and custody (`keys`), and the identity's devices (`devices`).
+ * `bundles/judgeBundle.ts` judges a base against it and the base host draws it with it.
+ */
+export const BASE_TIER: readonly CapabilityGroup[] = [...PRE_SIGN_IN_TIER, 'keys', 'devices'];
+
 /** Host wiring: never in any template bag, at any tier. */
 const WIRING = 'wiring' as const;
 
@@ -705,6 +716,20 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       `shell.spaces`'s fields, and in no contract.
     */
     spaceFeatures: state('chrome-only'),
+    /*
+      How sync of each space is going, and the Status section of one: what Settings draws. The status
+      and its log carry the space's internal sync figures, and the watch starts reads of the backend,
+      so they stay with WE's own chrome, beside `spaceInvites`.
+    */
+    spaceSync: state('chrome-only'),
+    spaceStatus: state('chrome-only'),
+    spaceLog: state('chrome-only'),
+    // Called as the Status section appears and goes, with no press: it only starts and stops reads.
+    watchSpaceStatus: ambient('chrome-only'),
+    unwatchSpaceStatus: ambient('chrome-only'),
+    setSpaceLogLevel: action('chrome-only'),
+    followSpaceLog: action('chrome-only'),
+    copySpaceLog: action('chrome-only'),
     // The person's own order of their spaces: `shell.reorderSpaces`, beside the list it orders.
     reorderSpaces: action('spaces'),
     // Every Space record held, which the host's parts read; a template reads `shell.spaces`.
@@ -903,7 +928,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     draftNameMember: state('space-settings'),
     hintEditor: state('space-settings'),
     hintBusy: state('space-settings'),
-    openShapeWizard: ambient('space-settings'),
+    openModelEditor: ambient('space-settings'),
     cancelShapeWizard: ambient('space-settings'),
     setShapeField: ambient('space-settings'),
     setIdentityMember: ambient('space-settings'),
@@ -934,8 +959,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     defineModel: WIRING,
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
-    deleteShape: destructive('space-settings'),
-    openHintEditor: ambient('space-settings'),
+    deleteModel: destructive('space-settings'),
+    openModelHints: ambient('space-settings'),
     closeHintEditor: ambient('space-settings'),
     hintEditorDirty: state('space-settings'),
     setHintDraft: ambient('space-settings'),
@@ -953,6 +978,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     kinds: state('content'),
     displays: state('content'),
     declared: state('content'),
+    spaceModels: state('content'),
+    hintable: state('content'),
     interpretable: state('content'),
     entitiesLoaded: state('content'),
     // SpaceStore fills this on the way past, with the lists a community owns — see `vocabulary` on
@@ -1377,6 +1404,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       chrome-tier: a space's template has no business moving the app's panels around, and its own
       view state is `view-state`.
     */
+    // Read by the sidebar, which opens from a menu button rather than under the pointer on a phone.
+    /*
+      Read by the sidebar, and by an installed app's own rail, which turns into a bar on a phone and
+      stands outside every surface, so it has no `surface.tier` to ask. `view-state` for the same
+      reason `panelMaximised` is below: facts about the window, which an app is not granted
+      `chrome-only` to read. A template inside a surface answers to that, never to the window.
+    */
+    narrowWindow: state('view-state'),
+    // Read by a compact rail, which draws no bar while a cover holds the whole window.
+    chromeCovered: state('view-state'),
     dockGeometry: state('chrome-only'),
     contentInset: WIRING,
     coveredInset: WIRING,
@@ -1476,6 +1513,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     collapsedLanes: state('view-state'),
     toggleLane: ambient('view-state'),
     setLaneCollapsed: ambient('view-state'),
+    focusInLane: ambient('view-state'),
     laneWidth: WIRING,
     setLaneWidth: WIRING,
     customisingLayout: state('chrome-only'),
@@ -1565,6 +1603,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     closeSetUp: ambient('library'),
     confirmSetUp: action('library'),
     removeBundle: destructive('library'),
+    exportSpace: action('library'),
+    publishSpace: action('library'),
+    installFromMarketplace: action('library'),
+    marketplaceLoading: state('library'),
+    examples: state('library'),
+    exampleDetails: state('library'),
+    installExample: action('library'),
   },
 
   interpretationStore: {
@@ -1644,13 +1689,53 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     makeIdentity: action('keys'),
     startWithoutIdentity: action('keys'),
   },
+  /*
+    The app before a session (`BaseApp`): only ever in the base host's bag, which is built from this
+    store alone. Its identity reads are `keys`, its device list `devices`, where it connects `session`.
+    The doors are actions a press runs: each opens the host's identity window, which asks the person
+    itself. `choose` and `retry` connect or start a backend, so a press too; the pages only show.
+  */
+  baseStore: {
+    stage: state('session'),
+    page: state('session'),
+    hostKind: state('session'),
+    brand: state('session'),
+    executorReason: state('session'),
+    executorStopped: state('session'),
+    identityKnown: state('keys'),
+    did: state('keys'),
+    unpublished: state('keys'),
+    keepsLine: state('keys'),
+    blocked: state('keys'),
+    devices: state('devices'),
+    doors: state('keys'),
+    signInFirst: state('keys'),
+    connections: state('session'),
+    busy: state('session'),
+    lastOutcome: state('keys'),
+    error: state('session'),
+    offlineReason: state('session'),
+    makeIdentity: action('keys'),
+    linkIdentity: action('keys'),
+    useWords: action('keys'),
+    signIn: action('session'),
+    startNow: action('keys'),
+    choose: action('session'),
+    retry: action('session'),
+    showConnections: ambient('session'),
+    openPage: ambient('session'),
+    closePage: ambient('session'),
+    handBack: WIRING,
+  },
   deviceStore: {
     devices: state('devices'),
     devicesLoaded: state('devices'),
+    serving: state('devices'),
+    deviceNoun: state('devices'),
     canManage: state('devices'),
     canShowCode: state('devices'),
     canAskMaster: state('devices'),
-    canReplaceMaster: state('devices'),
+    canRotateMaster: state('devices'),
     canRestore: state('devices'),
     canRemoveMaster: state('devices'),
     masterWaiting: state('devices'),
@@ -1662,6 +1747,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     error: state('devices'),
     refresh: WIRING,
     addDevice: action('devices'),
+    addBot: action('devices'),
     scanDevice: action('devices'),
     showCode: action('devices'),
     takeMaster: action('devices'),
@@ -1677,7 +1763,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     cancelUnlink: ambient('devices'),
     unlinkThisComputer: action('devices'),
     revoke: action('devices'),
-    replaceMaster: action('devices'),
+    rotateMaster: action('devices'),
     restore: action('devices'),
     removeMaster: action('devices'),
     canSwitch: state('devices'),
@@ -1801,13 +1887,28 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   */
   assistantStore: {
     assistantOpen: state('navigation'),
+    // Whether something waits unseen, and where: for a dot, never what it is.
+    assistantNotice: state('navigation'),
+    assistantNotices: state('navigation'),
     assistantCentred: WIRING,
     assistantEdge: WIRING,
+    openingQuestion: WIRING,
+    // A developer's, and the panel's: copying what a reply did, in full.
+    trace: WIRING,
+    // The panel's switch into the layout editor: a template reaches the editor by its own members.
+    layoutEditing: WIRING,
     openAssistant: ambient('navigation'),
     closeAssistant: ambient('navigation'),
     toggleAssistant: ambient('navigation'),
     assistantAvailable: WIRING,
     conversations: WIRING,
+    // Which place and conversation the panel shows: the panel's own tabs.
+    place: WIRING,
+    places: WIRING,
+    choosePlace: WIRING,
+    chats: WIRING,
+    chatInView: WIRING,
+    chooseChat: WIRING,
     pendingConfirm: WIRING,
     answerConfirm: WIRING,
     actionsOf: WIRING,
@@ -1894,7 +1995,14 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     spaceStore: ['reactionOrders', 'holdReactionOrder'],
   },
   layout: {
-    layoutStore: ['layoutDirty', 'collapsedLanes', 'toggleLane', 'setLaneCollapsed', 'resetTemplateLayout'],
+    layoutStore: [
+      'layoutDirty',
+      'collapsedLanes',
+      'toggleLane',
+      'setLaneCollapsed',
+      'focusInLane',
+      'resetTemplateLayout',
+    ],
   },
   presence: {
     presenceStore: ['available', 'peers', 'online', 'onlineHere', 'setAvailability', 'setActivity', 'clearActivity'],
@@ -1958,7 +2066,16 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     ],
   },
   entities: {
-    recordStore: ['displays', 'kinds', 'creatable', 'declared', 'interpretable', 'entitiesLoaded'],
+    recordStore: [
+      'displays',
+      'kinds',
+      'creatable',
+      'declared',
+      'spaceModels',
+      'hintable',
+      'interpretable',
+      'entitiesLoaded',
+    ],
   },
   workflows: {
     workflowStore: [
@@ -1994,8 +2111,16 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'openJoinSpace',
     ],
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
+    shapeStore: ['openModelEditor', 'openModelHints', 'deleteModel'],
     chatStore: ['openChat'],
-    assistantStore: ['assistantOpen', 'toggleAssistant', 'openAssistant', 'closeAssistant'],
+    assistantStore: [
+      'assistantOpen',
+      'assistantNotice',
+      'assistantNotices',
+      'toggleAssistant',
+      'openAssistant',
+      'closeAssistant',
+    ],
     editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],
     themeStore: ['startThemeFork'],
   },

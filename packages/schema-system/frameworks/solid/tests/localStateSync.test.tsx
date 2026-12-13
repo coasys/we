@@ -5,8 +5,8 @@
  * docs/architecture/routing-and-view-state.md.
  */
 import { render } from '@solidjs/testing-library';
-import type { SchemaNode } from '@we/schema-shared';
-import { createSignal } from 'solid-js';
+import { markReactive, type SchemaNode } from '@we/schema-shared';
+import { createEffect, createSignal } from 'solid-js';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { RenderSchema } from '../src/SchemaRenderer';
@@ -171,5 +171,86 @@ describe('$localState syncParam and the address changing', () => {
 
     expect(mounts).toBe(1);
     expect(container.querySelector('[data-testid="counted"]')).toBe(counted);
+  });
+
+  /*
+    A template's root stays mounted while its pages change. A link to `?shelf=mine` from one of its
+    pages left the root's synced field at what it mounted with, so the page drew the other shelf.
+  */
+  it('follows its parameter when the address changes it, and its initial when the parameter goes', () => {
+    const [params, setParams] = createSignal<Record<string, string>>({});
+    const binding = {
+      get: (name: string) => params()[name],
+      set: (name: string, value: string | null) =>
+        setParams((p) => {
+          const next = { ...p };
+          if (value === null) delete next[name];
+          else next[name] = value;
+          return next;
+        }),
+    };
+    const { container } = render(() => (
+      <RenderSchema node={node({ syncParam: 'type' })} stores={{ $routeParams: binding }} registry={registry} />
+    ));
+    const probe = () => container.querySelector('[data-testid="probe"]')!;
+    expect(probe().textContent).toBe('posts');
+
+    setParams({ type: 'spaces' });
+    expect(probe().textContent).toBe('spaces');
+
+    // A write's own mirror reads back as the value written.
+    (probe() as HTMLButtonElement).click();
+    expect(probe().textContent).toBe('users');
+    expect(params()).toEqual({ type: 'users' });
+
+    setParams({});
+    expect(probe().textContent).toBe('posts');
+  });
+});
+
+describe('$localState persisted over an expression initial', () => {
+  // An object initial can only be written as an expression, which the renderer also follows.
+  it('keeps the stored value on mount, and still follows the initial when it changes', async () => {
+    localStorage.setItem('we-local:cards.contentType', JSON.stringify('templates'));
+    const around: SchemaNode = {
+      type: 'div',
+      $localState: { fallback: { type: 'string', initial: 'posts' } as never },
+      children: [
+        { type: 'Probe', props: { value: 'change', set: { $setLocal: 'fallback', value: 'users' } as never } },
+        {
+          ...node({ initial: { $: 'local.fallback' }, persist: 'cards.contentType' }),
+          children: [{ type: 'span', children: [{ $: 'local.contentType' }] }],
+        },
+      ],
+    };
+    const { container } = render(() => <RenderSchema node={around} stores={{}} registry={registry} />);
+    const shown = () => container.querySelector('span')?.textContent;
+    await Promise.resolve();
+    expect(shown()).toBe('templates');
+
+    (container.querySelector('[data-testid="probe"]') as HTMLButtonElement).click();
+    await Promise.resolve();
+    expect(shown()).toBe('users');
+  });
+});
+
+describe('$localState restored over an initial that changes while mounting', () => {
+  // A host's own effect, made before the renderer's, runs before it.
+  it('follows a change made before its first effect ran', async () => {
+    localStorage.setItem('we-local:cards.contentType', JSON.stringify('templates'));
+    const [type, setType] = createSignal('posts');
+    const Host = () => {
+      createEffect(() => setType('users'));
+      return (
+        <RenderSchema
+          node={node({ initial: { $: 'prefs.type' }, persist: 'cards.contentType' })}
+          stores={{ prefs: { type: markReactive(type) } }}
+          registry={registry}
+        />
+      );
+    };
+    const { container } = render(() => <Host />);
+    await Promise.resolve();
+    expect(container.querySelector('[data-testid="probe"]')?.textContent).toBe('users');
   });
 });

@@ -322,6 +322,17 @@ const CASES: FunctionCatalogCase[] = [
   H('yearLabel', { month: '2020-12-31', offset: 1 }, NOW),
   H('yearLabel', { offset: -13 }, NOW),
   H('yearLabel', U, NOW),
+  H('calendarFile', {
+    title: 'Seed swap, Hall; bring jars',
+    start: '2026-12-13T10:30:00Z',
+    end: '2026-12-13T12:00:00Z',
+    location: 'Polytunnel',
+    description: 'Line one\nline two',
+    uid: 'ev:1',
+  }),
+  H('calendarFile', { title: 'No end', start: '2026-12-13T10:30:00Z' }),
+  H('calendarFile', { title: 'No start' }),
+  H('calendarFile', U),
 
   /* ---- arrangedBoard: a board from its records, and the task workflow's runs ---- */
   H('arrangedBoard', {

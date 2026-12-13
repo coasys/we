@@ -14,6 +14,7 @@
 import { tokenVar } from '@we/design-utils';
 import { createEffect, createSignal, onCleanup, Show } from 'solid-js';
 
+import { pointSelector } from '../../../../shared/assistant/screenActions';
 import type { Pointing } from '../../../../shared/stores/AssistantStore';
 import { useStore } from '../../stores/useStore';
 
@@ -23,25 +24,40 @@ const SHOWN_MS = 7000;
 const FIND_MS = 2000;
 const PAD = 6;
 
-/**
- * Where each of the host's targets is on the page: the rail's buttons, named by their `key` in the
- * chrome rail (`ChromeRail.schema.ts`) and in an app's own rail.
- */
-export const POINT_SELECTORS: Record<string, string> = {
-  assistant_button: '[data-we-key="assistant"]',
-  space_settings_button: '[data-we-key="space-settings"]',
-};
-
-function selectorOf(pointing: Pointing): string | undefined {
-  if ('node' in pointing.what) return `[data-we-node-id="${CSS.escape(pointing.what.node)}"]`;
-  return POINT_SELECTORS[pointing.what.target];
+function selectorOf(pointing: Pointing): { selector: string; nth?: number } | undefined {
+  if ('node' in pointing.what) return { selector: `[data-we-node-id="${CSS.escape(pointing.what.node)}"]` };
+  return pointSelector(pointing.what.target);
 }
 
-/** The first match that is drawn: a node used twice is lit where it can be seen. */
-function find(selector: string): HTMLElement | null {
-  for (const el of document.querySelectorAll<HTMLElement>(selector)) {
-    const box = el.getBoundingClientRect();
-    if (box.width > 0 && box.height > 0) return el;
+/**
+ * The element drawn for `el`: itself, or the first drawn element under it. A template node's mark is
+ * on its wrapper, which is `display: contents` and has no box of its own, so what is drawn is under
+ * it, a wrapper or two down where nodes nest. Measured on the wrapper, every node read as not on screen.
+ */
+function drawn(el: Element, depth = 3): Element | null {
+  const box = el.getBoundingClientRect();
+  if (box.width > 0 && box.height > 0) return el;
+  if (depth === 0) return null;
+  for (const child of el.children) {
+    const found = drawn(child, depth - 1);
+    if (found) return found;
+  }
+  return null;
+}
+
+/**
+ * The first match that is drawn: a node used twice is lit where it can be seen. With `nth`, that one
+ * of the matches only: the rail's module buttons share a key and are told apart by their order.
+ */
+function find({ selector, nth }: { selector: string; nth?: number }): Element | null {
+  const all = [...document.querySelectorAll(selector)];
+  if (nth !== undefined) {
+    const el = all[nth];
+    return el ? drawn(el) : null;
+  }
+  for (const el of all) {
+    const shown = drawn(el);
+    if (shown) return shown;
   }
   return null;
 }
@@ -57,7 +73,7 @@ export function AssistantSpotlight() {
     const selector = selectorOf(pointing);
     const began = performance.now();
     let frame = 0;
-    let target: HTMLElement | null = null;
+    let target: Element | null = null;
     let reported = false;
     const track = () => {
       target = target?.isConnected ? target : selector ? find(selector) : null;

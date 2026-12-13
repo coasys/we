@@ -277,3 +277,14 @@ describe('sending from the composer', () => {
     }
   });
 });
+
+describe('pressing Reply on a line', () => {
+  it('asks the composer of the same list to take focus', () => {
+    expect(view).toContain(
+      `"focusToken":{"$":"modules.feed.replyingTo.surface == 'feed' ? modules.feed.replyStarts : 0"}`,
+    );
+    expect(callView).toContain(
+      `"focusToken":{"$":"modules.feed.replyingTo.surface == 'callFeed' ? modules.feed.replyStarts : 0"}`,
+    );
+  });
+});

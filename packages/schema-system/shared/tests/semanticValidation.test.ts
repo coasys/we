@@ -881,6 +881,23 @@ describe('$each validation', () => {
     const eachErrors = result.errors.filter((e) => e.message.includes('$each'));
     expect(eachErrors).toHaveLength(0);
   });
+
+  it('warns when the item is named for what a handler is given', () => {
+    // A row named `event` reads as the click inside the row's onClick, so `event.id` is undefined.
+    for (const as of ['event', 'result', 'arg']) {
+      const row = { type: 'we-button', props: { onClick: { $setLocal: 'picked', value: { $: `${as}.id` } } } };
+      const result = validateSemantic({ type: '$each', props: { source: [], as }, children: [row] }, ctx());
+      const hidden = result.errors.filter((e) => e.path.endsWith('props.as'));
+      expect(hidden).toHaveLength(1);
+      expect(hidden[0]!.severity).toBe('warning');
+    }
+  });
+
+  it('leaves an item named event alone when no handler reads it', () => {
+    const row = { type: 'we-text', props: { text: { $: 'event.title' } } };
+    const result = validateSemantic({ type: '$each', props: { source: [], as: 'event' }, children: [row] }, ctx());
+    expect(result.errors.filter((e) => e.path.endsWith('props.as'))).toHaveLength(0);
+  });
 });
 
 describe('composed validation', () => {

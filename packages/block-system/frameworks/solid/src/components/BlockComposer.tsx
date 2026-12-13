@@ -383,6 +383,20 @@ export function BlockComposer(props: Props) {
     });
   });
 
+  // Focus when asked: `focusToken` changing to a truthy value. Not on mount, and not when put down to 0.
+  createEffect(
+    on(
+      () => [view(), props.focusToken] as const,
+      ([v, token], prev) => {
+        if (!v || !token || prev?.[1] === token) return;
+        // After the click that asked has finished moving focus about.
+        requestAnimationFrame(() => {
+          if (!v.isDestroyed) v.focus();
+        });
+      },
+    ),
+  );
+
   // Load whenever the content changes — including when the same instance is reused for another
   // post, which `reconcile({ key: 'id' })` in a list deliberately does.
   createEffect(

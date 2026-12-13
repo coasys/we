@@ -57,6 +57,15 @@ describe('raw HTML inside markdown', () => {
     expect(base.textContent).toContain('click me');
   });
 
+  it('opens a link to another site in a new tab, and leaves links within the app in place', async () => {
+    const base = await render('[away](https://example.org/a) [here](/space/x/home) [down](#notes)');
+    const [away, here, down] = [...base.querySelectorAll('a')];
+    expect(away!.getAttribute('target')).toBe('_blank');
+    expect(away!.getAttribute('rel')).toBe('noopener noreferrer');
+    expect(here!.hasAttribute('target')).toBe(false);
+    expect(down!.hasAttribute('target')).toBe(false);
+  });
+
   it('strips an svg/onload payload', async () => {
     const base = await render('<svg onload="window.__pwned = true"></svg>');
     expect(base.querySelector('svg')?.getAttribute('onload')).toBeNull();

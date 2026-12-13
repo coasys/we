@@ -218,8 +218,8 @@ describe('the events template’s answers', () => {
   it('answers through core.respond, with the space’s own reflexive kinds, read back from involvements', () => {
     expect(events).toContain('"$invoke":"ops.core.respond"');
     expect(events).toContain('vocabulary.offeredInvolvementKinds.filter(k, k.reflexive');
-    expect(events).toContain('.answers[event.id]');
-    expect(events).toContain('.byNode[event.id].committed');
+    expect(events).toContain('.answers[meetup.id]');
+    expect(events).toContain('.byNode[meetup.id].committed');
     expect(events).toContain('"involvements":{"entity":"Involvement"}');
     expect(events).not.toContain('participants');
     expect(events).not.toContain('setAttending');
@@ -929,7 +929,10 @@ describe('the workshop template’s call selection', () => {
     */
     const json = JSON.stringify(workshop);
 
-    expect(json).toContain('"id":"delete","icon":"trash","title":"Delete","when":{"data.pending":{"exists":false}}');
+    // Nor on a node standing for a group of cards, where it would delete the record behind it.
+    expect(json).toContain(
+      '"id":"delete","icon":"trash","title":"Delete","when":{"data.pending":{"exists":false},"kind":{"not":"cluster"}}',
+    );
   });
 
   it('places the transcribe module’s transcript panel rather than writing a second one', () => {

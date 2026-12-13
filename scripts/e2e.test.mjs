@@ -65,12 +65,9 @@ describe('plan', () => {
     ]);
   });
 
-  it('runs the custody test with cargo, in its crate, switched on', () => {
-    const run = plan(parseArgs(['custody-live'])).at(-1);
-    assert.equal(run.command, 'cargo');
-    assert.equal(run.cwd, 'crates/custody');
-    assert.deepEqual(run.env, { CUSTODY_LIVE: '1' });
-    assert.ok(run.args.includes('cheap-kdf'));
+  // The custody crates and their live test moved to ad4m (`ad4m-custody/tests/live.rs`).
+  it('has no custody suite: its test runs in ad4m', () => {
+    assert.throws(() => plan(parseArgs(['custody-live'])), /custody-live/);
   });
 
   it('refuses a suite that does not exist, and the spaces flags on another suite', () => {

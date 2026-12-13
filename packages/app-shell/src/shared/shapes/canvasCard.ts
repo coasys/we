@@ -14,6 +14,7 @@
  * is pure, so it is tested without mounting anything. {@link CANVAS_RECORD_CARD} is arrangement, a
  * fragment the host renders through `RenderSchema` the way `recordGhost` draws a record under a drag.
  */
+import { summarise } from '@we/module-feed';
 import type { SchemaNode } from '@we/schema-shared';
 
 import { modelLabel, type RecordDisplay } from './recordDisplay';
@@ -360,6 +361,81 @@ export const CANVAS_RECORD_CARD: SchemaNode = {
             },
             { $: 'card.responses' },
           ],
+        },
+      ],
+    },
+  ],
+};
+
+/** A record drawn closed, standing for the cards it holds — the canvas seed's `group`. */
+export interface CanvasGroup {
+  icon: string;
+  /** The record's own name, or the one the template gives a record without. */
+  title: string;
+  /** When the record was made, as stored — said relative to now. */
+  createdAt: string | number;
+  /** What is inside, by kind, in the words the Feed's activity rows use. */
+  holding: string;
+  /** How many of those are still suggestions. */
+  suggested: number;
+}
+
+export function canvasGroup(label: string, data: Record<string, unknown> | undefined): CanvasGroup {
+  const text = (value: unknown) => (typeof value === 'string' ? value : '');
+  const kinds = text(data?.holding).split(' ').filter(Boolean);
+  return {
+    icon: text(data?.icon) || 'cube',
+    title: label,
+    createdAt: (data?.createdAt as string | number | undefined) ?? '',
+    holding: summarise(kinds.map((entity) => ({ entity }))),
+    suggested: count(data?.suggested),
+  };
+}
+
+/**
+ * The closed group, as a fragment over `card`, a {@link CanvasGroup} — drawn by the rules
+ * {@link CANVAS_RECORD_CARD} is drawn by. The heading stops short of the card's top corner, where the
+ * graph puts the control that opens it.
+ */
+export const CANVAS_GROUP_CARD: SchemaNode = {
+  type: 'div',
+  children: [
+    {
+      type: 'div',
+      props: { style: 'font-weight: 600; padding-inline-end: 2em;' },
+      children: [
+        {
+          type: 'span',
+          props: { style: 'display: inline-flex; vertical-align: -0.15em; margin-inline-end: 0.35em;' },
+          children: [{ type: 'we-icon', props: { name: { $: 'card.icon' }, size: '1.1em' } }],
+        },
+        { type: 'span', children: [{ $: 'card.title' }] },
+        {
+          type: 'span',
+          props: { style: 'font-weight: 400; opacity: 0.7;' },
+          children: [
+            ' · ',
+            {
+              type: 'we-timestamp',
+              props: { value: { $: 'card.createdAt' }, relative: true, relativeStyle: 'narrow' },
+            },
+          ],
+        },
+      ],
+    },
+    { type: 'div', props: { style: 'margin-top: 0.35em;' }, children: [{ $: 'card.holding' }] },
+    {
+      type: 'div',
+      props: { style: { $: "card.suggested ? 'margin-top: 0.4em;' : 'display: none;'" } },
+      children: [
+        {
+          type: 'span',
+          props: {
+            // The badge a draft carries on a card — see `CANVAS_RECORD_CARD`.
+            style:
+              'padding: 0 0.5em; border-radius: 0.4em; font-size: 0.8em; line-height: 1.5; background: var(--we-role-warning); color: var(--we-role-on-warning);',
+          },
+          children: [{ $: "card.suggested + ' suggested'" }],
         },
       ],
     },

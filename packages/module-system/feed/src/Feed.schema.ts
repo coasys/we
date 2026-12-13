@@ -297,6 +297,8 @@ const composer = (scope: FeedScope): SchemaNode => ({
     // The block composer in its one-line mode, as the transcript's — see `lineComposer`.
     lineComposer({
       placeholder: `Write to ${scope.of}…`,
+      // Pressing Reply on a line of this list puts the caret here, so what is typed goes into the reply.
+      focusToken: { $: `${replyHere(scope)} ? modules.feed.replyStarts : 0` },
       sendLabel: `Send to ${scope.of}`,
       /*
         Each submit writes at once, drawn before the write resolves, and the composer empties

@@ -90,7 +90,7 @@ const CALENDAR_OPTIONS: CatalogFunctionOption[] = [
 export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
   {
     id: 'calendar',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Calendar',
     description: 'A month as rows a template draws, and its labels.',
     functions: [
@@ -121,6 +121,25 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
         answers: 'string',
         doc: 'The year a calendar is showing, on its own.',
         example: 'yearLabel({ offset: local.monthOffset })',
+      },
+      {
+        name: 'calendarFile',
+        options: [
+          { name: 'title', type: 'string', optional: true, doc: 'What the event is called.' },
+          { name: 'start', type: 'string', doc: 'When it starts, as an ISO date and time.' },
+          { name: 'end', type: 'string', optional: true, doc: 'When it ends. Defaults to the start.' },
+          { name: 'location', type: 'string', optional: true, doc: 'Where, in words.' },
+          { name: 'description', type: 'string', optional: true, doc: 'The words about it.' },
+          {
+            name: 'uid',
+            type: 'string',
+            optional: true,
+            doc: 'A stable id — the record’s — so importing twice keeps one copy.',
+          },
+        ],
+        answers: 'string',
+        doc: "An event as an iCalendar file, a `data:` URL for a link with `download` set, so a person can add it to their own calendar. '' when the start is not a date.",
+        example: 'calendarFile({ title: event.title, start: when.startDate, end: when.endDate, uid: event.id })',
       },
     ],
   },
