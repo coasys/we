@@ -13,11 +13,11 @@ import { adminSection, confirmModal, discardGuard, emptyNote } from '@we/templat
  * OpenAI, Anthropic). So the page has two lists and two forms: the servers, with their addresses,
  * keys and health; and the models, each naming its server and the id the server knows it by.
  *
- * Where the backend can install and run model servers itself (local AI), "This device" comes first:
+ * Where the backend can install and run model servers itself (local AI), "Local AI" comes first:
  * the machine it found, the models and programs fitted to it, an install with its progress, and how
  * the servers run. Those servers are listed with the rest but are the backend's — edited and removed
- * only through "This device". Before anything is set up, the page asks which of three ways to go
- * (this device, a model server, or skip), the choice the launcher's onboarding offers.
+ * only through "Local AI". Before anything is set up, the page asks which of three ways to go
+ * (local, an external endpoint, or skip), the choice the launcher's onboarding offers.
  *
  * Both forms live in `modelAdminStore` rather than in `$localState`: their fields depend on each other
  * (the kind of model decides which servers fit, the server decides which models are listed), and a
@@ -260,8 +260,8 @@ const modelForm: SchemaNode = {
               props: {
                 value: { $: 'weApp.ai.aiForm.kind' },
                 options: [
-                  { label: 'Language model', value: 'llm' },
-                  { label: 'Embeddings', value: 'embedding' },
+                  { label: 'Chat', value: 'llm' },
+                  { label: 'Search', value: 'embedding' },
                   { label: 'Transcription', value: 'transcription' },
                   { label: 'Speech', value: 'speech' },
                 ],
@@ -455,7 +455,7 @@ const endpointCard: SchemaNode = {
     },
     // Its address is a port the backend chose and may change at the next start: what it is matters more.
     footnote({
-      $: "endpoint.managed ? 'Run by local AI on this device. Start, stop or remove it under This device.' : endpoint.baseUrl",
+      $: "endpoint.managed ? 'Runs on this computer. Start, stop or remove it under Local AI.' : endpoint.baseUrl",
     }),
     {
       type: 'Row',
@@ -569,7 +569,7 @@ const endpointsSection: SchemaNode = {
                   type: 'Row',
                   props: { gap: '200', ay: 'center', wrap: true },
                   children: [
-                    footnote('No model server is running on the node’s machine. Install one, then look again:'),
+                    footnote('No model server found. Install one, then look again:'),
                     {
                       type: '$each',
                       props: { items: { $: 'weApp.ai.aiInstallLinks' }, as: 'link' },
@@ -736,7 +736,7 @@ const taskCard: SchemaNode = {
   ],
 };
 
-// ── This device ─────────────────────────────────────────────────────────────────
+// ── Local AI ─────────────────────────────────────────────────────────────────
 
 /** Nothing is set up yet: no server, and local AI not installed. When Settings offers the choice. */
 const UNSET = '!weApp.ai.localAi.installed && !count(weApp.ai.aiEndpoints)';
@@ -747,7 +747,7 @@ const UNSET = '!weApp.ai.localAi.installed && !count(weApp.ai.aiEndpoints)';
  * holding an icon, a title and two lines of text overflows it.
  */
 function setupChoice(value: string, icon: string, title: string, text: string): SchemaNode {
-  // Offered only where this connection can act on it — see `modelAdminStore.aiSetupOptions`.
+  // Offered only where this connection can act on it — see `weApp.ai.aiSetupOptions`.
   return {
     type: '$if',
     props: {
@@ -813,10 +813,10 @@ export function aiSetupHeading(variant: 'settings' | 'step'): SchemaNode {
             type: 'we-text',
             props: { color: 'text-muted' },
             children: [
-              'Nothing answers prompts or transcribes yet. Choose where the models run. You can change this later in Settings.',
+              { $: '`Choose where ${appearance.brand.name} runs AI. You can change this later in Settings.`' },
             ],
           }
-        : footnote('Nothing answers prompts or transcribes yet. Choose where the models run.'),
+        : footnote({ $: '`Choose where ${appearance.brand.name} runs AI.`' }),
     ],
   };
 }
@@ -837,16 +837,18 @@ const setupChooser = (choosing: string, heading: boolean): SchemaNode => ({
             setupChoice(
               'local',
               'cpu',
-              'This device',
-              'Recommended. Models fitted to this computer run on it, and nothing leaves it.',
+              'Local (recommended)',
+              'Sets up a private AI server on this computer. Nothing leaves it.',
             ),
             setupChoice(
               'server',
               'hard-drives',
-              'A model server',
-              'One on this computer (Ollama, llama-server, a speech server) or an API such as OpenAI, with your key.',
+              'External endpoint',
+              'Use a model server by its address, or a service such as OpenAI with your key.',
             ),
-            setupChoice('skip', 'x', 'Skip', 'No AI for now. Come back here when you want it.'),
+            // The first run has its own "Skip for now" beside Continue: a card for it as well is two
+            // ways to say the same thing.
+            ...(heading ? [setupChoice('skip', 'x', 'Skip', 'No AI for now. Come back here when you want it.')] : []),
           ],
         },
         {
@@ -873,8 +875,8 @@ const planRow: SchemaNode = {
           type: 'Row',
           props: { gap: '200', ay: 'center', minWidth: '0' },
           children: [
-            { type: 'we-text', props: { variant: 'label', color: 'text-muted' }, children: [{ $: 'item.label' }] },
-            { type: 'we-text', props: { truncate: true }, children: [{ $: 'item.name' }] },
+            // The kind, not the model's own id: the id means nothing to read.
+            { type: 'we-text', props: { variant: 'label', truncate: true }, children: [{ $: 'item.label' }] },
           ],
         },
         // A model's licence and memory: part of what an install agrees to.
@@ -1073,7 +1075,7 @@ const localSection = (shown: string): SchemaNode => ({
       },
       children: [
         adminSection({
-          title: 'This device',
+          title: 'Local AI',
           icon: 'cpu',
           refresh: 'weApp.ai.loadLocalAi',
           children: [
@@ -1132,7 +1134,7 @@ const localSection = (shown: string): SchemaNode => ({
                               $: '!weApp.ai.localAi.installed || weApp.ai.localAi.incomplete',
                             },
                             then: footnote(
-                              'An install cannot be cancelled, and it continues if you close Settings. When it is installed, the model servers start each time the node starts.',
+                              'An install cannot be cancelled, and it continues if you close Settings. When it is installed, the model servers start with Coasys.',
                             ),
                           },
                         },
@@ -1199,7 +1201,7 @@ const localSection = (shown: string): SchemaNode => ({
 });
 
 /**
- * "Set up AI": the choice between this device, a model server and nothing for now, and what each
+ * "Set up AI": the choice between local AI, an external endpoint and nothing for now, and what each
  * choice opens — the device and its plan, or the servers. One fragment for the two places that ask
  * the question: the AI settings, and a first run's AI step (`aiSetupStep` in the sign-in screen).
  *
@@ -1257,7 +1259,7 @@ export const aiModelsSection: SchemaNode = adminSection({
           ],
         },
         else: emptyNote(
-          'No models are configured. Apps asking for one will have nothing to use. Models that once ran inside the node itself are no longer supported and were removed on purpose: every model now runs on a server.',
+          'No models are set up. Apps that ask for one have nothing to use. Add a model server, then pick its models here.',
         ),
       },
     },

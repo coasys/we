@@ -394,23 +394,66 @@ describe('the Coasys cartridge', () => {
     expect(glow.css ?? '').not.toMatch(/url\(/);
   });
 
-  it('draws "Make my identity here" disabled, with the reason, on a build that cannot make one', () => {
-    const doors: SchemaNode[] = [];
-    const walk = (node: unknown): void => {
-      if (!node || typeof node !== 'object') return;
-      if (Array.isArray(node)) return node.forEach(walk);
-      const n = node as SchemaNode;
-      if (n.type === 'we-button' && JSON.stringify(n.children ?? []).includes('weApp.keys.custody.unlock')) {
-        doors.push(n);
-      }
-      Object.values(n).forEach(walk);
+  describe('the first run', () => {
+    /** The doors of the card, by the store method a press invokes. */
+    const doorsByInvoke = () => {
+      const doors = new Map<string, SchemaNode>();
+      const walk = (node: unknown): void => {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) return node.forEach(walk);
+        const n = node as SchemaNode;
+        const invoke = (n.props?.onClick as { $invoke?: string } | undefined)?.$invoke;
+        if (n.type === 'we-button' && invoke) doors.set(invoke, n);
+        Object.values(n).forEach(walk);
+      };
+      walk(coasysFirstRun);
+      return doors;
     };
-    walk(coasysFirstRun);
-    expect(doors).toHaveLength(1);
-    const [makeHere] = doors;
-    expect((makeHere.props?.disabled as { $: string }).$).toContain("weApp.keys.changeBlocked != ''");
-    // The detail line reads the reason first.
-    expect(JSON.stringify(makeHere.children)).toContain('weApp.keys.changeBlocked ? weApp.keys.changeBlocked');
+
+    it('is titled "Set up Coasys" and offers the three identity doors, then "Start now"', () => {
+      const json = JSON.stringify(coasysFirstRun);
+      expect(json).toContain('Set up Coasys');
+      expect([...doorsByInvoke().keys()]).toEqual([
+        'weApp.keys.makeIdentity',
+        'weApp.keys.linkToDevice',
+        'weApp.keys.restoreIdentity',
+        'weApp.keys.startWithoutIdentity',
+      ]);
+      for (const text of [
+        'Create new identity',
+        'Link to another device',
+        'Restore with recovery phrase',
+        'Start now',
+      ]) {
+        expect(json).toContain(text);
+      }
+    });
+
+    it('draws no "Coming soon" row and no Coasys account login', () => {
+      const json = JSON.stringify(coasysFirstRun);
+      expect(json).not.toContain('Coming soon');
+      expect(json).not.toContain('Log in with');
+      expect(json).not.toContain('Make my identity here');
+    });
+
+    it('draws the identity doors disabled, with the reason, on a build that cannot make one', () => {
+      const make = doorsByInvoke().get('weApp.keys.makeIdentity')!;
+      expect((make.props?.disabled as { $: string }).$).toContain("weApp.keys.changeBlocked != ''");
+      // The detail line reads the reason first.
+      expect(JSON.stringify(make.children)).toContain('weApp.keys.changeBlocked ? weApp.keys.changeBlocked');
+    });
+
+    it('turns the link and restore doors off by the existing capability flags, on a platform without them', () => {
+      const doors = doorsByInvoke();
+      const link = (doors.get('weApp.keys.linkToDevice')!.props?.disabled as { $: string }).$;
+      const restore = (doors.get('weApp.keys.restoreIdentity')!.props?.disabled as { $: string }).$;
+      expect(link).toContain('!weApp.session.identityCapabilities.linkDevice');
+      expect(restore).toContain('!weApp.session.identityCapabilities.recoveryWords');
+      // "Start now" never waits on a capability.
+      expect(JSON.stringify(doors.get('weApp.keys.startWithoutIdentity')!.props?.disabled)).not.toContain(
+        'identityCapabilities',
+      );
+    });
   });
 
   /*
@@ -2096,7 +2139,7 @@ describe('the Coasys space on a phone', () => {
   );
 
   // A phone is the template's own surface under `sm` — `surface.tier == 'base'` — the rule a space
-  // template answers to, `layoutStore.narrowWindow` being chrome's.
+  // template answers to, `weApp.layout.narrowWindow` being chrome's.
   const covers = (tier: string, collapsedLanes: string[]) =>
     evaluate((chatRoute.props as Record<string, { $: string }>)['data-we-covers-window'].$, {
       layout: { collapsedLanes },

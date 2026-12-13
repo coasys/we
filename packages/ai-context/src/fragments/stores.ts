@@ -701,14 +701,14 @@ export const storeEntries: StoreEntry[] = [
         properties: ['seq', 'position', 'icon', 'title', 'detail', 'hash', 'hashShort', 'thisComputer'],
       },
       forked: { type: 'boolean' },
-      custody: { type: 'object' },
       needsFirstRun: { type: 'boolean' },
       pending: { type: 'boolean' },
       busy: { type: 'boolean' },
+      running: { type: 'object', properties: ['kind', 'id', 'keyId'] },
       lastOutcome: { type: 'string' },
       error: { type: 'string' },
     },
-    actions: ['makeIdentity', 'startWithoutIdentity'],
+    actions: ['makeIdentity', 'linkToDevice', 'restoreIdentity', 'startWithoutIdentity'],
   },
   {
     name: 'baseStore',
@@ -1210,7 +1210,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       credentialEntered:
         "boolean — something has been typed into the host's password field. The password itself is never readable from a template — see CredentialField — so gate a Sign in button on this",
       credentialConfirmed:
-        "boolean — a CredentialField with purpose 'new' holds a password typed twice and the same both times. Gate the call to weApp.profile.completeAccountSetup on it",
+        "boolean — a CredentialField with purpose 'new' holds a password of at least 8 characters, typed twice and the same both times. Gate the call to weApp.profile.completeAccountSetup on it",
       setDevTools:
         'shows or hides developer affordances for this device. Takes the value a switch emits, so pass `event.detail` bare — wrapping it in another token would resolve at render time and send a constant. Cannot turn them ON in a production build; the build is the ceiling. Gate the control that calls this on devFeatures, NOT on devTools — gating the way to the switch on the switch makes turning it off a one-way door',
     },
@@ -1373,13 +1373,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       canManageAiEndpoints:
         'boolean — the backend shows its model servers to this connection: the operator only, since a server carries an address and health. Gate the servers section on it',
       aiEndpoints:
-        'AiEndpointView[] — the model servers: id, name, kind, baseUrl, hasApiKey (never the key), capabilities, health ({ state, detail, models }), managed, and the display strings kindLabel, healthText, healthy, modelCount, editable. A managed server is the one local AI runs ("This device"): editable is false, it cannot be edited or removed as a server, and it goes with removeLocalAi. Loaded with loadAiModels()',
+        'AiEndpointView[] — the model servers: id, name, kind, baseUrl, hasApiKey (never the key), capabilities, health ({ state, detail, models }), managed, and the display strings kindLabel, healthText, healthy, modelCount, editable. A managed server is the one local AI runs ("Local AI"): editable is false, it cannot be edited or removed as a server, and it goes with removeLocalAi. Loaded with loadAiModels()',
       canUseLocalAi:
-        'boolean — the backend can install and run models on its own machine, and shows this connection that machine and what an install would do. The operator only. Gate the "This device" section on it',
+        'boolean — the backend can install and run models on its own machine, and shows this connection that machine and what an install would do. The operator only. Gate the "Local AI" section on it',
       canConfigureLocalAi:
         "boolean — local AI can be installed, started, stopped and removed from here: the connection holds the node's operator credential. A grant never does, whatever its capabilities, so WE web's app token reads false. Gate those controls on it",
       localAi:
-        'LocalAiView — the "This device" section, already in words: device (processor and memory), gpus (string[]), compute (what the models would run on), budget, notes, items ({ id, label, name, sizeText, detail, done }[] — the models and server programs an install brings; detail is the licence and memory of a model, empty for a server program), unavailable and reasons (string[]), planNotes (string[] — how the plan was chosen where not by measurement: the kinds nothing was measured for on this class of device, which take the smallest model, and the backend the settings of the node hold it to), fits, summary ("Downloads 3.1 GB · fits this device"), installLabel ("Install (2.5 GB)", or "Install the rest (2.5 GB)" while incomplete), installed (something is installed, not necessarily the whole plan), incomplete (installed, and the plan still has something not downloaded: offer Install again, which fetches the rest), installing, running (every server runs), anyRunning (a server runs in any state — running, starting, restarting or failed — so there is something to stop), canStart (a server is never started, stopped or failed, so a start has something to start — a failed one is offered both), runtimes ({ id, label, stateText, ok, tone }[] — phase, on the GPU or not, restarts; tone is success, idle (never started or stopped on purpose) or warning), progress ({ percent, text, failed } while an install runs, and after one fails) and canInstall (never true where canConfigureLocalAi is false). loaded is false until the machine and the plan have been read',
+        'LocalAiView — the "Local AI" section, already in words: device (processor and memory), gpus (string[]), compute (what the models would run on), budget, notes, items ({ id, label, name, sizeText, detail, done }[] — the models and server programs an install brings; detail is the licence and memory of a model, empty for a server program), unavailable and reasons (string[]), planNotes (string[] — how the plan was chosen where not by measurement: the kinds nothing was measured for on this class of device, which take the smallest model, and the backend the settings of the node hold it to), fits, summary ("Downloads 3.1 GB · fits this device"), installLabel ("Install (2.5 GB)", or "Install the rest (2.5 GB)" while incomplete), installed (something is installed, not necessarily the whole plan), incomplete (installed, and the plan still has something not downloaded: offer Install again, which fetches the rest), installing, running (every server runs), anyRunning (a server runs in any state — running, starting, restarting or failed — so there is something to stop), canStart (a server is never started, stopped or failed, so a start has something to start — a failed one is offered both), runtimes ({ id, label, stateText, ok, tone }[] — phase, on the GPU or not, restarts; tone is success, idle (never started or stopped on purpose) or warning), progress ({ percent, text, failed } while an install runs, and after one fails) and canInstall (never true where canConfigureLocalAi is false). loaded is false until the machine and the plan have been read',
       aiSetupOptions:
         "('local' | 'server' | 'skip')[] — the ways to get AI this connection can choose between, in order: 'local' where it may install local AI on the node's machine, 'server' where it may add model servers and models, and always 'skip'. Gate each card of a Set up AI choice on it, as 'local' in weApp.ai.aiSetupOptions. Only 'skip' means there is nothing this connection can set up",
       aiDetectedEndpoints:
@@ -2078,26 +2078,30 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       canChange:
         'boolean — this computer can sign changes to the identity, and has said so. False where the backend cannot change an identity from here (the web, and desktop builds without a custody service): Settings shows the log and devices and offers no change. False too while the backend has not answered, and where changeBlocked says why',
       changeBlocked:
-        'string — why the identity cannot be made or changed on this computer although it could sign changes (the backend has nowhere to publish them, say), ready to show; empty when it can. Show it beside a disabled "Make my identity here" rather than hiding the door',
+        'string — why the identity cannot be made or changed on this computer although it could sign changes (the backend has nowhere to publish them, say), ready to show; empty when it can. Show it beside a disabled "Create new identity" rather than hiding the door',
       status:
         '{ did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy',
       did: 'string — the person’s identifier, or empty while this device speaks for nobody',
       keyLog:
         '{ seq, op, keys, position, icon, title, detail, hash, hashShort, thisComputer }[] — the key log, newest first, with what each row says made from `op` and `keys` (reword from those where a template wants other words), already worded: `title` "Created identity", "Added d2", "Revoked d2"; `detail` the keys it names with this computer’s marked "This computer"; `hashShort` the event’s hash for a monospace column',
       forked: 'boolean — the backend found two different logs for this identity',
-      custody:
-        "{ did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, thisDevice, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`: the log let the device keep it and its first end came after the last rotation, so a device a rotation unlinked and the next event revoked is not listed; a revoke after a rotation that did not unlink the key is), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), whether an identity made here is not published yet (`pending`), whether a master key meant for another device has not been sent (`unsent`), whether this computer was unlinked and still keeps that master key (`masterLeft`), where the custody service is a device apart from the backend (a phone), that device (`thisDevice`: { keyId, kind }, else null), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`; always false on a phone, which opens what is sent to it with its own key). deviceStore words all of these for a page. Null where the backend cannot change an identity from here",
       needsFirstRun:
         'boolean — ask the first-run question now: this computer can sign changes, this device speaks for nobody, and "Start now" was not chosen for this account on this computer. Still true where changeBlocked is set, so the person learns why; offer "Start now" then',
       pending:
         'boolean — an identity was made on this computer and not published yet. Nothing publishes it on its own: `makeIdentity` finishes it, so word that control "Finish"',
-      busy: 'boolean — a change is running',
+      busy: 'boolean — a change is running: disable every button that starts one',
+      running:
+        '{ kind, id?, keyId? } | null — the change that is running. Only the button that started it shows the spinner: `loading: { $: "weApp.keys.running.kind == \'scan-device\'" }` (a member of null reads as null)',
       lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last change ended",
       error:
         'string — why the last read or change failed, ready to show, or empty. A change never rejects: it resolves "failed" and the reason is here, so draw it beside the control that asked',
     },
     actions: {
-      makeIdentity: '(): "Make my identity here" — runs `create`, which finishes a pending identity',
+      makeIdentity: '(): "Create new identity" — runs `create`, which finishes a pending identity',
+      linkToDevice:
+        '(): "Link to another device" — runs `show-code`: the identity window shows a code that a device holding the master key scans. Offer it while `weApp.session.identityCapabilities.linkDevice`',
+      restoreIdentity:
+        '(): "Restore with recovery phrase" — runs `restore`: the identity window asks for the 12 words, which are typed there only. Offer it while `weApp.session.identityCapabilities.recoveryWords`',
       startWithoutIdentity:
         '(): "Start now" — use this account without an identity; remembered for it on this computer, so the first-run question stops',
     },
@@ -2135,7 +2139,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     },
     actions: {
       makeIdentity:
-        '(): "Make my identity here" — opens the host’s identity window on making one (the 12 words are shown there, never here); resolves with the outcome, and the stage moves on once the identity exists',
+        '(): "Create new identity" — opens the host’s identity window on making one (the 12 words are shown there, never here); resolves with the outcome, and the stage moves on once the identity exists',
       linkIdentity:
         '(): "Link to my identity" — opens the identity window on joining one another device keeps: on a computer it shows this computer’s code, on a phone it opens the join page',
       useWords:
@@ -2213,7 +2217,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       addBot:
         '(): "Add a bot" — addDevice for a bot: it claims the offer link itself, and its key joins the key log marked as a bot. Resolves with the outcome',
       scanDevice:
-        '(): "Enter code" — adds a device by the code it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key',
+        '(): "Enter link" — adds a device by the link it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key',
       showCode:
         '(): "Show code" — on a computer of no identity yet, shows its code (QR and link) until a device of the identity adds it',
       takeMaster:
@@ -2247,7 +2251,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       definitions:
         '{ [name]: WorkflowDefinition } — every workflow definition read so far, as stored: what workflowDraftOpen({ definition: workflowStore.definitions[name] }) opens a saved workflow for editing from. The draft itself is the template’s own local, changed with workflowDraftApply and drawn with workflowDraftView (the requirements function catalog)',
       active:
-        "{ id, workflow, label, record, title, kind, state, stateLabel, lastActivity, waiting, stalled }[] — what is going on: every record still going through a workflow a record can be started on (not at a final step), across all of them, the one with the latest activity first. A record in two workflows is two rows. `title` is what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `lastActivity` an ISO date for a we-timestamp — when it started, or a move was last asked for or made — `waiting` how many moves are asked for and not made. `count(workflowStore.active)` is how many are running; take the first few with `slice` for a short list. Live, for this member's moves and anybody else's",
+        "{ id, workflow, label, record, title, kind, state, stateLabel, lastActivity, waiting, stalled }[] — what is going on: every record still going through a workflow a record can be started on (not at a final step), across all of them, the one with the latest activity first. A record in two workflows is two rows. `title` is what the record is called (its name, else its kind and a short id, never empty), `kind` what kind of record it is ('Task', empty until read), `lastActivity` an ISO date for a we-timestamp — when it started, or a move was last asked for or made — `waiting` how many moves are asked for and not made. `count(workflows.active)` is how many are running; take the first few with `slice` for a short list. Live, for this member's moves and anybody else's",
     },
     actions: {
       saveWorkflow:

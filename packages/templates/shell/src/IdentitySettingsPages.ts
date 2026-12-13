@@ -2,7 +2,7 @@
  * The identity's own pages in Settings: the key log, the device list, and the way to make an
  * identity on a computer that started without one.
  *
- * Every word on a row comes worded from the stores (`identityStore.keyLog`, `deviceStore.devices`),
+ * Every word on a row comes worded from the stores (`weApp.keys.keyLog`, `weApp.devices.devices`),
  * so these nodes only arrange.
  * Nothing here changes the identity itself: the buttons ask the backend for a change, which asks the
  * person wherever it keeps the master key and signs there, and the lists are read again when it ends.
@@ -28,7 +28,7 @@ export const identityProblem: SchemaNode = {
 };
 
 /**
- * This computer lost the key that opens what is sent to it (`deviceStore.encMismatch`): no master key
+ * This computer lost the key that opens what is sent to it (`weApp.devices.encMismatch`): no master key
  * and no device names reach it, so the only way on is to revoke it and link it again. The words are
  * the custody service's own (`ENC_MISMATCH` in ad4m's `ad4m-custody/src/service.rs`), so the identity
  * window and this page say the same thing.
@@ -243,7 +243,7 @@ export const keyLogSummary: SchemaNode[] = [
 
 /**
  * Making the identity later, for somebody who chose "Start now" at the first run, or finishing one
- * made here that is not published yet (`identityStore.pending`): nothing publishes it unasked. Only
+ * made here that is not published yet (`weApp.keys.pending`): nothing publishes it unasked. Only
  * where this app keeps master keys; elsewhere the identity is made in an app that does.
  */
 export const makeIdentityCard: SchemaNode = {
@@ -485,10 +485,10 @@ export const deviceList: SchemaNode = {
 };
 
 /**
- * "Remove this computer?", raised by `deviceStore.unlink` on this computer's own row. Dismissing it
+ * "Remove this computer?", raised by `weApp.devices.unlink` on this computer's own row. Dismissing it
  * unlinks nothing. Unlinking deletes a master key kept here, and the confirm says so. It adds a
  * warning when this computer keeps the only copy a linked device could use
- * (`deviceStore.unlinkLeavesNoMaster`).
+ * (`weApp.devices.unlinkLeavesNoMaster`).
  */
 export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
   open: { $: 'weApp.devices.confirmingUnlink' },
@@ -516,18 +516,30 @@ export const unlinkThisComputerConfirm: SchemaNode = confirmModal({
   busy: { $: 'weApp.devices.unlinking' },
 });
 
-/** A button that opens a step in the identity window, idle while one runs. */
-const stepButton = (label: string, invoke: string, variant = 'solid', args: unknown[] = []): SchemaNode => ({
+/**
+ * A button that opens one identity change. While any change runs every such button is off, and only
+ * the one whose change it is (`running`, an expression over `weApp.keys.running`) spins.
+ */
+const stepButton = (
+  label: string,
+  invoke: string,
+  running: string,
+  variant = 'solid',
+  args: unknown[] = [],
+): SchemaNode => ({
   type: 'we-button',
   props: {
     variant,
     size: 'sm',
-    loading: { $: 'weApp.keys.busy' },
+    loading: { $: running },
     disabled: { $: 'weApp.keys.busy || weApp.devices.unlinking' },
     onClick: { $invoke: invoke, ...(args.length ? { args } : {}) },
   },
   children: [label],
 });
+
+/** `running` for a change of this kind (an `IdentityChange` kind, as `deviceStore` opens it). */
+const runs = (kind: string) => `weApp.keys.running.kind == '${kind}'`;
 
 /**
  * "Link a device", where this computer can sign one in: by the code a device shows, or a host or a
@@ -541,9 +553,9 @@ export const addDeviceButton: SchemaNode = {
       type: 'Row',
       props: { gap: '200', wrap: true },
       children: [
-        stepButton('Enter code', 'weApp.devices.scanDevice'),
-        stepButton('Link a host', 'weApp.devices.addDevice', 'soft'),
-        stepButton('Add a bot', 'weApp.devices.addBot', 'soft'),
+        stepButton('Enter link', 'weApp.devices.scanDevice', runs('scan-device')),
+        stepButton('Link a host or phone', 'weApp.devices.addDevice', runs('add-device'), 'soft'),
+        stepButton('Add a bot', 'weApp.devices.addBot', runs('add-bot'), 'soft'),
       ],
     },
   },
@@ -554,7 +566,7 @@ export const rotateMasterButton: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'weApp.devices.canRotateMaster' },
-    then: stepButton('Rotate master key', 'weApp.devices.rotateMaster', 'soft'),
+    then: stepButton('Rotate master key', 'weApp.devices.rotateMaster', runs('rotate-master'), 'soft'),
   },
 };
 
@@ -563,7 +575,7 @@ export const restoreButton: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'weApp.devices.canRestore' },
-    then: stepButton('Restore with recovery phrase', 'weApp.devices.restore', 'soft'),
+    then: stepButton('Restore with recovery phrase', 'weApp.devices.restore', runs('restore'), 'soft'),
   },
 };
 
@@ -602,8 +614,9 @@ const when = (condition: string, then: SchemaNode): SchemaNode => ({
 /**
  * What this device can do about the master key and joining an identity: show its code to join
  * one, or bring it back from the 12 words; take the master key sent here, send one that did not go,
- * ask a device that keeps it, or delete one left behind by an unlink; rotate it from the words.
- * Each waits for the person to press it.
+ * ask a device that keeps it, or delete one left behind by an unlink. Each waits for the person to
+ * press it. Rotating the master key is Security's (`rotateMasterButton`); here only a device row offers
+ * it, for a lost or stolen device.
  */
 export const masterKeyCards: SchemaNode[] = [
   when(
@@ -614,7 +627,10 @@ export const masterKeyCards: SchemaNode[] = [
       naming(
         `Show this ${THIS}’s code, then enter it on a device you already use. Lost all your devices? Use your recovery phrase.`,
       ),
-      [when('weApp.devices.canShowCode', stepButton('Show code', 'weApp.devices.showCode')), restoreButton],
+      [
+        when('weApp.devices.canShowCode', stepButton('Show code', 'weApp.devices.showCode', runs('show-code'))),
+        restoreButton,
+      ],
     ),
   ),
   when(
@@ -623,13 +639,13 @@ export const masterKeyCards: SchemaNode[] = [
       'key',
       naming(`Master key sent to this ${THIS}`),
       naming(`Accept it so this ${THIS} can add and remove devices.`),
-      [stepButton('Accept master key', 'weApp.devices.takeMaster')],
+      [stepButton('Accept master key', 'weApp.devices.takeMaster', runs('take-master'))],
     ),
   ),
   when(
     'weApp.devices.masterUnsent',
     stepCard('key', 'Master key not sent', 'It hasn’t reached your other device yet.', [
-      stepButton('Send master key', 'weApp.devices.sendMaster'),
+      stepButton('Send master key', 'weApp.devices.sendMaster', runs('retry-send')),
     ]),
   ),
   when(
@@ -655,18 +671,7 @@ export const masterKeyCards: SchemaNode[] = [
       'key',
       naming(`No master key on this ${THIS}`),
       'Ask for it, then send it from a device that has it, in Settings > Devices.',
-      [stepButton('Ask for master key', 'weApp.devices.askMaster', 'soft')],
-    ),
-  ),
-  when(
-    'weApp.devices.canRotateMaster',
-    stepCard(
-      'key',
-      'Lost a device with the master key?',
-      naming(
-        `Rotate it with your recovery phrase. This ${THIS} gets the new master key, and the old one stops working on every device.`,
-      ),
-      [rotateMasterButton],
+      [stepButton('Ask for master key', 'weApp.devices.askMaster', runs('ask-master'), 'soft')],
     ),
   ),
 ];
@@ -687,7 +692,15 @@ const requestRow: SchemaNode = listRow(
   },
   { type: 'we-text', children: [{ $: 'request.title' }] },
   { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [{ $: 'request.detail' }] },
-  [stepButton('Review', 'weApp.devices.answerRequest', 'solid', [{ $: 'request.id' }])],
+  [
+    stepButton(
+      'Review',
+      'weApp.devices.answerRequest',
+      `${runs('answer-request')} && weApp.keys.running.id == request.id`,
+      'solid',
+      [{ $: 'request.id' }],
+    ),
+  ],
 );
 
 /** What your other devices asked, while this computer keeps the master key. */

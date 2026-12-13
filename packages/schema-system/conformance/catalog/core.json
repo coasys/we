@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.0.0",
+  "version": "1.1.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -577,6 +577,7 @@
         "error": { "type": "string" },
         "label": { "type": "string" },
         "required": { "type": "boolean" },
+        "reserveError": { "type": "boolean" },
         "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] }
       }
     },
@@ -637,6 +638,8 @@
         "autocomplete": { "type": "string" },
         "autofocus": { "type": "boolean" },
         "disabled": { "type": "boolean" },
+        "hint": { "type": "string" },
+        "invalid": { "type": "boolean" },
         "label": { "type": "string" },
         "max": { "type": "string" },
         "maxlength": { "type": "unknown" },

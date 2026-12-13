@@ -7,7 +7,7 @@ import { COLLAPSED } from './lockup.ts';
  *
  * Drawn by the base host (`BaseApp`) against `baseStore` alone, on every platform Coasys runs on —
  * the desktop, the phone, a browser — so there is one way in and no separate identity app anywhere.
- * What it asks, in the order `baseStore.stage` gives:
+ * What it asks, in the order `weApp.start.stage` gives:
  *
  * - **starting / failed** — the desktop's own backend coming up, and why it did not, with "Try
  *   again". It used to be an error box and a quit.
@@ -232,7 +232,7 @@ const PUBLISH_FAILED = 'Couldn’t publish your identity.';
 const firstRun = screen('base__first-run', [
   {
     type: 'Column',
-    props: { gap: '200' },
+    props: { gap: '200', ax: 'center', textAlign: 'center' },
     children: [
       {
         type: 'we-text',
@@ -244,7 +244,7 @@ const firstRun = screen('base__first-run', [
         props: { color: 'text-muted' },
         children: [
           {
-            $: "weApp.start.signInFirst == 'create-account' ? 'Create an account first. Then set up your identity.' : weApp.start.signInFirst == 'sign-in' ? 'Sign in first. Then set up your identity.' : weApp.start.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
+            $: "weApp.start.signInFirst == 'create-account' ? 'First, create an account on this computer.' : weApp.start.signInFirst == 'sign-in' ? 'First, sign in to your account on this computer.' : weApp.start.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
           },
         ],
       },
@@ -286,7 +286,7 @@ const firstRun = screen('base__first-run', [
       },
     },
     row({
-      icon: 'lightning',
+      icon: 'arrow-right',
       title: 'Skip for now',
       detail: 'Set up your identity later in Settings.',
       onClick: { $invoke: 'weApp.start.startNow' },
