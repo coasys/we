@@ -174,6 +174,16 @@ const styles = css`
     color: var(--we-role-text-faint);
   }
 
+  /* Visually hidden, still read: the description the inner control points at. */
+  .hint {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+  }
+
   /* The reveal toggle sits in the field's own flex row, so it needs no absolute positioning and
      the input's padding does not have to be adjusted to keep text clear of it. */
   [part='reveal'] {
@@ -227,6 +237,20 @@ export default class Input extends DesignSystemElement {
    * has no visible label at all.
    */
   @property({ type: String }) label = '';
+  /**
+   * Whether the value is wrong, for anybody who cannot see the red ring. Rendered as `aria-invalid`
+   * on the **inner control**: a group's `aria-invalid` (as `we-form-field` sets) says nothing about
+   * the input inside it. `we-form-field` sets this while it has an error.
+   */
+  @property({ type: Boolean }) invalid = false;
+  /**
+   * The text that explains this control — an error, instructions — read after its name.
+   *
+   * An id reference does not cross a shadow root, so `aria-describedby` on the inner control cannot
+   * name the form field's error element. The text is copied into a visually hidden node inside this
+   * shadow root instead, and the inner control points at that. `we-form-field` sets it.
+   */
+  @property({ type: String }) hint = '';
 
   @property({ type: String, reflect: true }) step = '';
   @property({ type: String, reflect: true }) placeholder = '';
@@ -332,9 +356,12 @@ export default class Input extends DesignSystemElement {
     return html`
       <div part="base" style=${styleMap(inline)}>
         <slot name="start"></slot>
+        ${this.hint ? html`<span id="hint" class="hint">${this.hint}</span>` : nothing}
         <input
           part="input"
           aria-label=${this.label || nothing}
+          aria-invalid=${this.invalid ? 'true' : nothing}
+          aria-describedby=${this.hint ? 'hint' : nothing}
           .value=${
             // A missing value is an empty field, not the text "undefined" — see `we-textarea`.
             this.value ?? ''

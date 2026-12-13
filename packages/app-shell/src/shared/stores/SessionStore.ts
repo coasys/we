@@ -185,7 +185,10 @@ export interface SessionStore {
    * see `credential.ts` — so this is what a Sign in button is gated on.
    */
   credentialEntered: Accessor<boolean>;
-  /** A new password has been typed twice and the same both times. What Create account is gated on. */
+  /**
+   * A new password of at least 8 characters has been typed twice and the same both times. What
+   * Create account is gated on.
+   */
   credentialConfirmed: Accessor<boolean>;
 
   // Actions

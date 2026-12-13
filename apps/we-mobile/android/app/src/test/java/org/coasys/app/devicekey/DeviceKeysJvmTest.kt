@@ -114,11 +114,11 @@ class DeviceKeysJvmTest {
     // The store's answers, as the plugin hands them over.
     assertEquals(
       ClaimProgress.Waiting("claimed"),
-      keys.claimAnswer(201u, """{"state":"claimed","kind":"node","expires":1}"""),
+      keys.claimAnswer(offer.offerId, 201u, """{"state":"claimed","kind":"node","expires":1}"""),
     )
     assertEquals(ClaimProgress.Waiting("unreachable-or-busy").javaClass,
-      keys.claimAnswer(503u, "").javaClass)
-    val joined = keys.claimAnswer(200u, """{"state":"spent","seq":4}""") as ClaimProgress.Joined
+      keys.claimAnswer(offer.offerId, 503u, "").javaClass)
+    val joined = keys.claimAnswer(offer.offerId, 200u, """{"state":"spent","seq":4}""") as ClaimProgress.Joined
     assertEquals(offer.scid, joined.member.scid)
     assertEquals(4uL, joined.member.seq)
     assertNull(keys.status().pending)

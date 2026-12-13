@@ -270,7 +270,7 @@ class PhoneIdentityJvmTest {
     val s = DeviceKeysJvmTest.base58(ByteArray(32).also(random::nextBytes))
     val json = """{"offerId":"$offerId","s":"$s","scid":"$scid","store":"$store"}"""
     keys.prepareClaim("coasys:offer:1:" + DeviceKeysJvmTest.base58(json.toByteArray()), "Test phone")
-    val joined = keys.claimAnswer(200u, """{"state":"spent","seq":1}""") as ClaimProgress.Joined
+    val joined = keys.claimAnswer(offerId, 200u, """{"state":"spent","seq":1}""") as ClaimProgress.Joined
     assertEquals(scid, joined.member.scid)
     return keys to scid
   }

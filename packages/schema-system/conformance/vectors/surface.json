@@ -2845,8 +2845,7 @@
       "wiring": true
     },
     "identityStore.custody": {
-      "group": "keys",
-      "kind": "state"
+      "wiring": true
     },
     "identityStore.pending": {
       "group": "keys",
@@ -2857,6 +2856,10 @@
       "kind": "state"
     },
     "identityStore.busy": {
+      "group": "keys",
+      "kind": "state"
+    },
+    "identityStore.running": {
       "group": "keys",
       "kind": "state"
     },
@@ -2875,6 +2878,14 @@
       "wiring": true
     },
     "identityStore.makeIdentity": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "identityStore.linkToDevice": {
+      "group": "keys",
+      "kind": "action"
+    },
+    "identityStore.restoreIdentity": {
       "group": "keys",
       "kind": "action"
     },
@@ -2941,6 +2952,39 @@
     "baseStore.connections": {
       "group": "session",
       "kind": "state"
+    },
+    "baseStore.canAddHosts": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hosts": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hostAddress": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hostError": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.hostBusy": {
+      "group": "session",
+      "kind": "state"
+    },
+    "baseStore.setHostAddress": {
+      "group": "session",
+      "kind": "action",
+      "ambient": true
+    },
+    "baseStore.addHost": {
+      "group": "session",
+      "kind": "action"
+    },
+    "baseStore.removeHost": {
+      "group": "session",
+      "kind": "action"
     },
     "baseStore.busy": {
       "group": "session",

@@ -213,6 +213,61 @@ export async function pointOnCard(page, card, title = 'the card') {
 }
 
 /**
+ * Where a drag of `card`, pressed at `from`, is released so that it ends on the canvas it started on.
+ *
+ * A release over anything that is not that graph's own surface is not a move. The call's view is
+ * framed over the Feed canvas, and the Feed canvas is a drop zone: a card let go over the view's
+ * title bar is carried to the Feed, `GraphView.solid.tsx` `endCarry` puts it back and `nodeDragEnd`
+ * is not reported, so no Placement is written (nightly coasys-spaces 2026-12-12: a card near the top
+ * of the view, a fixed 100 px upward drag, a release at y 117 on the title bar).
+ *
+ * The wish is `from` moved by (`dx`, `dy`). It is clamped into the surface's box, inset by `margin`.
+ * A point must be the surface itself under `elementFromPoint` (not the parked stage, not a panel)
+ * and at least `least` px from `from`; the wish is tried first, then the same move mirrored
+ * vertically, then the surface's centre. None fits: this throws and names what covers the wish.
+ *
+ * @returns {Promise<{ x: number, y: number }>} viewport coordinates for `page.mouse`
+ */
+export async function dropPointOnCanvas(page, card, from, { dx = 40, dy = -100, margin = 24, least = 30 } = {}) {
+  const read = await card.evaluate(
+    (el, args) => {
+      const surface = el.closest('.we-graph')?.querySelector('.we-graph__surface') ?? null;
+      if (!surface) return { error: 'the card is not inside a graph with a surface' };
+      const box = surface.getBoundingClientRect();
+      const clamp = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
+      const inside = (x, y) => ({
+        x: clamp(x, box.left + args.margin, box.right - args.margin),
+        y: clamp(y, box.top + args.margin, box.bottom - args.margin),
+      });
+      const candidates = [
+        inside(args.from.x + args.dx, args.from.y + args.dy),
+        inside(args.from.x + args.dx, args.from.y - args.dy),
+        { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+      ];
+      const hit = (point) => {
+        const found = document.elementFromPoint(point.x, point.y);
+        if (found === surface) return '';
+        const cls = typeof found?.className === 'string' ? found.className.trim().split(/\s+/)[0] : '';
+        return found ? `${found.tagName.toLowerCase()}${cls ? `.${cls}` : ''}` : 'nothing';
+      };
+      const covers = [];
+      for (const point of candidates) {
+        const cover = hit(point);
+        const far = Math.hypot(point.x - args.from.x, point.y - args.from.y) >= args.least;
+        if (!cover && far) return { point };
+        covers.push(cover || 'too near the press');
+      }
+      return {
+        error: `no free point on the canvas surface (${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}) to drop at; tried ${covers.join(', ')}`,
+      };
+    },
+    { from, dx, dy, margin, least },
+  );
+  if (read.error) throw new Error(read.error);
+  return read.point;
+}
+
+/**
  * Which sample point is the surface inside the card's box.
  * Runs in the page: `elementFromPoint` is the same hit the next press will land on.
  */

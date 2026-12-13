@@ -56,7 +56,7 @@ export interface DeviceRow {
   revokedSeq: number | null;
   /** "This computer", the record's name, or "Unnamed device". */
   label: string;
-  /** "d1 · added at #0" */
+  /** "This computer" beside a name the person gave it; otherwise empty. */
   subtitle: string;
   icon: string;
   thisDevice: boolean;
@@ -65,7 +65,7 @@ export interface DeviceRow {
   /** Unlinked: it signs nothing new, and what it signed before stays valid. */
   unlinked: boolean;
   revoked: boolean;
-  /** "Active", "Unlinked" or "Revoked". */
+  /** "Active" or "Removed". */
   status: string;
   /**
    * Whether an unlink may be offered: a key still active. This computer's own may leave too, without
@@ -270,6 +270,8 @@ export function deviceRows(
   const ended = (d: DeviceKeyView) => Number(d.revokedSeq !== null || d.unlinkedSeq !== null);
   const thisLabel = here?.label ?? THIS_COMPUTER;
   const thisIcon = here?.icon ?? 'laptop';
+  // The only active device cannot be removed: nothing would be left to be the identity's device.
+  const onlyActive = devices.filter((d) => d.revokedSeq === null && d.unlinkedSeq === null).length <= 1;
   return devices
     .map((device) => (here ? { ...device, thisDevice: here.keyId !== null && device.keyId === here.keyId } : device))
     .sort((a, b) => ended(a) - ended(b) || Number(b.thisDevice) - Number(a.thisDevice) || a.addedSeq - b.addedSeq)
@@ -301,18 +303,19 @@ export function deviceRows(
         unlinkedSeq: device.unlinkedSeq,
         revokedSeq: device.revokedSeq,
         label: name || fallback,
-        // Where it is in the key log, not its key id (the key log lists that).
-        subtitle: [...(name && device.thisDevice ? [thisLabel] : []), `added at #${device.addedSeq}`].join(' · '),
+        // Not where it is in the key log, nor its key id: the key log lists those, and the log has no dates.
+        subtitle: name && device.thisDevice ? thisLabel : '',
         icon: device.bot ? 'robot' : (record && DEVICE_ICONS[record.kind]) || (device.thisDevice ? thisIcon : 'key'),
         thisDevice: device.thisDevice,
         bot: !!device.bot,
         unlinked,
         revoked,
-        status: revoked ? 'Revoked' : unlinked ? 'Unlinked' : 'Active',
+        // "Removed" for both: a person removes a device; unlink and revoke are the key log's words.
+        status: revoked || unlinked ? 'Removed' : 'Active',
         // This computer's own row can end itself too (`deviceStore.unlinkThisComputer`) — except a
         // phone's: `identity.unlinkSelf` unlinks the key of the computer the phone reaches, not the
         // phone's own, so no phone row offers it.
-        canUnlink: !revoked && !unlinked && deviceNoun(here) !== 'phone' && !(here && device.thisDevice),
+        canUnlink: !revoked && !unlinked && !onlyActive && deviceNoun(here) !== 'phone' && !(here && device.thisDevice),
         canRevoke: !revoked && !device.thisDevice,
         name,
         holdsMaster,

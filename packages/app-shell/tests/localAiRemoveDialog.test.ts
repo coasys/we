@@ -1,5 +1,5 @@
 /**
- * Settings → This device: the dialog that removes local AI.
+ * Settings → Local AI: the dialog that removes local AI.
  *
  * "Also delete the downloaded models and programs" is a choice about one removal. Held in the
  * section's local state, it stayed ticked when the dialog closed, so the next removal opened with the
@@ -36,7 +36,7 @@ const openers = walk(settingsTemplate).filter((node) =>
   ),
 );
 
-describe('Settings → This device → Remove', () => {
+describe('Settings → Local AI → Remove', () => {
   it('finds the button that opens the dialog', () => {
     expect(openers.length).toBeGreaterThan(0);
   });

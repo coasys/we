@@ -8,8 +8,11 @@ is replaced or patched in.
 
 The Coasys app boots before any session (`apps/we-web/README.md`). On the phone it finds the
 `DeviceKey` plugin and uses the phone's host: the first run asks how the phone comes in (make an
-identity here, link to one, or use the 12 words), and the connection choice offers the key host the
-phone was given (`we-phone/key-host`) and AD4M Connect. With no network it shows the offline screen
+identity here, link to one, or use the 12 words), and the connection choice lists the hosts the person added
+in Settings → Devices (and a `we-phone/key-host` an older install kept; both are kept as `https://` origin and
+path, so one host is listed once). The join page asks for no host. The first run has no "Skip for now" on the phone: with no identity it
+could sign in to no host. A host address is `https://` only, as the release build allows no cleartext.
+AD4M Connect is not on the phone. With no network it shows the offline screen
 rather than a connect screen that cannot answer. WE's app mounts in the same page once a connection
 is chosen.
 
@@ -41,10 +44,8 @@ tree, and `cap sync ios` works, but nothing builds it.
 
 ## How the phone connects
 
-Through ad4m-connect, as the web app does (`apps/we-web/src/platform/ad4mConnector.ts`), once
-"A host" is chosen on the connection choice. On a
-phone-sized screen it offers only **Remote Node**: pick a listed host or type a URL, then sign in or
-register with email and password on that executor (a multi-user executor: a host or Coasys cloud).
+Through a host the person adds in **Settings → Devices** (an address; the person's own executor too),
+signed in to with the device key. There is no AD4M Connect on the phone.
 The executor must be reachable over `https`/`wss` with a certificate the phone trusts. The release
 build allows no cleartext (`android/app/src/main/res/xml/network_security_config.xml`).
 
@@ -71,7 +72,7 @@ built for Android with uniffi bindings:
   `strongbox` or `tee`. The join screen also says so to the person when it is `software` or
   `unknown` ("This phone keeps your sign-in key without hardware protection"). The sealed seeds are
   in `no_backup/device-keys/device-keys.json`, which no backup or transfer includes. Only public
-  keys and signatures cross into JS. The bridge is `status`, `create`, `join`, `waitJoined` and
+  keys and signatures cross into JS. The bridge is `status`, `create`, `join`, `waitJoined`, `cancelJoin` and
   `signSession`. `signSession` signs a login or renewal statement, and each call raises a prompt
   that shows the whole canonical address it signs for ("Sign in to https://host.example"; never
   cut, and a destination that cannot be shown in full is refused), which the person
@@ -80,14 +81,22 @@ built for Android with uniffi bindings:
   cannot get one the person does not see and allow. See "Who may call the plugin" below.
 - **Joining an identity.** `join({link})` claims an offer a computer holding the identity's master
   key opened (`https://coasys.id/o#coasys:offer:1:…`); both sides show the same match code, the
-  computer signs an `add` listing the phone's keys, and `waitJoined()` sees it land.
+  computer signs an `add` listing the phone's keys, and `waitJoined()` sees it land. The claim stays
+  pending in the key file until the store ends it, so the match screen's Cancel calls `cancelJoin()`,
+  which drops it (no pending claim is no error; a joined identity is never touched), and the next
+  join asks for an offer again. The plugin hands the crate each store answer with the offer id it
+  is for (`claimAnswer(offerId, status, body)`); an answer for a claim since cancelled or
+  replaced gets `NoClaim` and changes nothing, so a late `waitJoined` GET cannot record another
+  claim's identity. When the store is not answering (`join` or `waitJoined` answer `waiting` with
+  the detail `unreachable`, or `http <status>` for a 5xx or an unreadable failure) the match screen says so, with the same notice field the
+  no-hardware warning uses.
 - **Key login.** Once the phone has joined and has an executor to log in to, the connection choice
   offers it, and WE logs in there with the device key (`user.sessionChallenge` → a signed statement →
-  `user.loginWithKey`), with no AD4M Connect involved, and renews the session five minutes before
+  `user.loginWithKey`), and renews the session five minutes before
   each expiry (`apps/we-web/src/platform/deviceKeyConnector.ts`, `keySession.ts`). The token is
-  never stored, and AD4M Connect's stored session is left as it was: every boot logs in afresh. A key
+  never stored, every boot logs in afresh. A key
   login the executor refuses (the key not known there, or revoked) goes back to the connection
-  choice with the reason, where AD4M Connect is still offered; it never opens by itself. A session
+  choice with the reason; it never opens by itself. A session
   that ends by itself (no renewal succeeded before it expired, or the executor refused the token)
   starts WE again: the boot logs in afresh, or comes back to the connection choice when it cannot; a
   session that ended within a minute of opening skips the key login on the next boot, so it cannot
@@ -108,7 +117,7 @@ built for Android with uniffi bindings:
   Follow-up: a zeroizing transfer path for secret bytes across the FFI.
 
 The device key once had no screens of its own (the identity page, below, is how a person does it
-now). The executor to log in to is the localStorage key `we-phone/key-host` (an http(s) URL); the
+now). The hosts are the localStorage list `we-phone/hosts` (Settings → Devices writes it); `we-phone/key-host` (an http(s) URL; Settings adds `https://` only, an `http://` loopback one is for a debug build) still counts as a host; the
 plugin's calls can still be driven from DevTools:
 
 ```sh
@@ -193,14 +202,15 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   - for each change Settings asks for (`?change=<json>`), through the phone's custody host
     (`apps/we-web/src/platform/phoneCustody.ts`).
 
-  It goes back (`?back=`) when the change ends. The join screen asks for the offer link and for the
-  executor the phone signs in to (`we-phone/key-host`). The page is held to WE's WebView floor, not
+  It goes back (`?back=`) when the change ends. The join screen asks for the offer link only; a
+  failed join shows its reason with the link still in the field. The person adds a host afterwards in
+  Settings → Devices. The page is held to WE's WebView floor, not
   the error page's: only WE opens it. Its script runs before its load has finished, so it asks
   `pageReady` until the plugin will take its calls (see below), for ten seconds at most.
 
-  Logging out keeps `we-phone/key-host`: only a join writes it, and a joined phone cannot join
-  again. The next boot asks for the key sign-in's confirmation, and Cancel there leads to the
-  connection choice, which offers that executor again beside AD4M Connect.
+  Logging out keeps the hosts the person added (`we-phone/hosts`, and an older install's
+  `we-phone/key-host`). The next boot asks for the key sign-in's confirmation, and Cancel there leads
+  to the connection choice, which offers those hosts again.
 
 - **What the phone can do.**
   - Join by an offer link, scanned or pasted.

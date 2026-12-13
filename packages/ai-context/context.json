@@ -644,6 +644,12 @@
           "default": "false"
         },
         {
+          "name": "reserveError",
+          "type": "boolean",
+          "optional": false,
+          "default": "false"
+        },
+        {
           "name": "size",
           "type": "'xs' | 'sm' | 'md' | 'lg' | 'xl'",
           "optional": false,
@@ -867,6 +873,18 @@
         },
         {
           "name": "label",
+          "type": "string",
+          "optional": false,
+          "default": "''"
+        },
+        {
+          "name": "invalid",
+          "type": "boolean",
+          "optional": false,
+          "default": "false"
+        },
+        {
+          "name": "hint",
           "type": "string",
           "optional": false,
           "default": "''"
@@ -2449,6 +2467,11 @@
         {
           "name": "autoFocus",
           "type": "boolean",
+          "optional": true
+        },
+        {
+          "name": "focusToken",
+          "type": "unknown",
           "optional": true
         },
         {
@@ -5214,7 +5237,7 @@
           "name": "description",
           "type": "string",
           "predicate": "we://description",
-          "required": true
+          "required": false
         },
         {
           "name": "discovery",
@@ -7079,6 +7102,21 @@
           "type": "array",
           "properties": ["id", "kind", "label", "detail", "icon", "chosen"]
         },
+        "canAddHosts": {
+          "type": "boolean"
+        },
+        "hosts": {
+          "type": "array"
+        },
+        "hostAddress": {
+          "type": "string"
+        },
+        "hostError": {
+          "type": "string"
+        },
+        "hostBusy": {
+          "type": "boolean"
+        },
         "busy": {
           "type": "boolean"
         },
@@ -7093,6 +7131,9 @@
         }
       },
       "actions": [
+        "setHostAddress",
+        "addHost",
+        "removeHost",
         "makeIdentity",
         "linkIdentity",
         "useWords",
@@ -7105,9 +7146,11 @@
         "closePage"
       ],
       "groups": {
+        "addHost": "session",
         "blocked": "keys",
         "brand": "session",
         "busy": "session",
+        "canAddHosts": "session",
         "choose": "session",
         "closePage": "session",
         "connections": "session",
@@ -7117,7 +7160,11 @@
         "error": "session",
         "executorReason": "session",
         "executorStopped": "session",
+        "hostAddress": "session",
+        "hostBusy": "session",
+        "hostError": "session",
         "hostKind": "session",
+        "hosts": "session",
         "identityKnown": "keys",
         "keepsLine": "keys",
         "lastOutcome": "keys",
@@ -7126,7 +7173,9 @@
         "offlineReason": "session",
         "openPage": "session",
         "page": "session",
+        "removeHost": "session",
         "retry": "session",
+        "setHostAddress": "session",
         "showConnections": "session",
         "signIn": "session",
         "signInFirst": "keys",
@@ -7135,8 +7184,8 @@
         "unpublished": "keys",
         "useWords": "keys"
       },
-      "ambient": ["showConnections", "openPage", "closePage"],
-      "needsArgs": ["choose", "openPage"]
+      "ambient": ["setHostAddress", "showConnections", "openPage", "closePage"],
+      "needsArgs": ["setHostAddress", "removeHost", "choose", "openPage"]
     },
     {
       "name": "bundleStore",
@@ -7524,9 +7573,6 @@
         "forked": {
           "type": "boolean"
         },
-        "custody": {
-          "type": "object"
-        },
         "pending": {
           "type": "boolean"
         },
@@ -7536,6 +7582,10 @@
         "busy": {
           "type": "boolean"
         },
+        "running": {
+          "type": "object",
+          "properties": ["kind", "id", "keyId"]
+        },
         "lastOutcome": {
           "type": "string"
         },
@@ -7543,21 +7593,23 @@
           "type": "string"
         }
       },
-      "actions": ["makeIdentity", "startWithoutIdentity"],
+      "actions": ["makeIdentity", "linkToDevice", "restoreIdentity", "startWithoutIdentity"],
       "groups": {
         "busy": "keys",
         "canChange": "keys",
         "changeBlocked": "keys",
-        "custody": "keys",
         "did": "keys",
         "error": "keys",
         "forked": "keys",
         "keyLog": "keys",
         "keyLogLoaded": "keys",
         "lastOutcome": "keys",
+        "linkToDevice": "keys",
         "makeIdentity": "keys",
         "needsFirstRun": "keys",
         "pending": "keys",
+        "restoreIdentity": "keys",
+        "running": "keys",
         "startWithoutIdentity": "keys",
         "status": "keys",
         "statusLoaded": "keys"
@@ -10219,6 +10271,11 @@
           "name": "replyingTo",
           "kind": "state",
           "doc": "The line a reply is being written to — { id, text, author, surface } — or null. `surface` is the list it was started from, 'feed' or 'callFeed', so only that list's composer answers it."
+        },
+        {
+          "name": "replyStarts",
+          "kind": "state",
+          "doc": "How many replies have been started: it rises on every press of Reply. A composer passes it as `focusToken` to take focus when a reply starts."
         },
         {
           "name": "sendToCallFeed",

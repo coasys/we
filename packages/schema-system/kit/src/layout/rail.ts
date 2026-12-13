@@ -400,6 +400,9 @@ export function railButton(opts: RailButtonOptions): SchemaNode {
         type: 'we-button',
         props: {
           square: true,
+          // The tooltip's words double as the accessible name: an icon-only button has none
+          // otherwise, and a screen reader would announce an unnamed button.
+          label: opts.tooltip,
           variant: expr`${opts.active ?? false} ? 'soft' : 'ghost'`,
           ...(opts.onClick !== undefined && { onClick: opts.onClick }),
         },
