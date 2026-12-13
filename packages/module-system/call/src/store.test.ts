@@ -1151,6 +1151,28 @@ describe('transport and device lifetime', () => {
       expect(store.cameras().map((device: { deviceId: string }) => device.deviceId)).toEqual(['cam-1']);
     });
 
+    it('lists a chosen device that is not connected, so a picker never shows an empty selection', async () => {
+      const { store } = callable({
+        devices: [{ deviceId: 'mic-1', kind: 'audioinput', label: 'Headset', groupId: 'g1' }],
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      await store.setDevice('audio', 'mic-gone');
+      await store.setDevice('video', 'cam-gone');
+
+      const mics = store.microphoneOptions() as { label: string; value: string }[];
+      expect(mics.map((option) => option.value)).toEqual(['', 'mic-1', 'mic-gone']);
+      expect(mics.at(-1)?.label).toBe('Microphone (not connected)');
+      const cameras = store.cameraOptions() as { label: string; value: string }[];
+      expect(cameras.at(-1)).toEqual({ label: 'Camera (not connected)', value: 'cam-gone' });
+
+      // Choosing a listed one drops the extra entry; the stored choice is cleared for other tests.
+      await store.setDevice('audio', 'mic-1');
+      expect((store.microphoneOptions() as { value: string }[]).map((option) => option.value)).toEqual(['', 'mic-1']);
+      await store.setDevice('audio', '');
+      await store.setDevice('video', '');
+    });
+
     it('has not probed until something asks, so an empty list is not read as an empty machine', async () => {
       const { store } = callable();
       await Promise.resolve();

@@ -67,16 +67,18 @@ function setup(overrides: Partial<MediaDeviceAccess> = {}) {
   const errors: string[] = [];
 
   const lost: string[] = [];
+  const fellBack: string[] = [];
 
   const controller = createMediaController({
     devices,
     onTrackChanged: (kind, track) => tracks.push([kind, track]),
     onStateChanged: (state) => states.push(state),
     onDeviceLost: (kind) => lost.push(kind),
+    onDeviceFallback: (kind) => fellBack.push(kind),
     onError: (context) => errors.push(context),
   });
 
-  return { controller, devices, mic, camera, screen, tracks, states, errors, lost };
+  return { controller, devices, mic, camera, screen, tracks, states, errors, lost, fellBack };
 }
 
 /** The track the mesh would currently be sending for a kind. */
@@ -1280,5 +1282,117 @@ describe('starting with the microphone and camera off', () => {
     await controller.setVideoEnabled(true);
     expect(controller.localStream()).toBe(stream);
     expect(stream?.getVideoTracks()).toHaveLength(1);
+  });
+});
+
+/**
+ * Turning a device on when the one the person chose is not there.
+ *
+ * Seen in a real call: the microphone ended mid-call, the chosen device did not come back under the
+ * same id, and every unmute failed on `exact` — muted, with no way out but the settings page. A
+ * turn-on falls back to the system default and says so; a deliberate switch still fails.
+ */
+describe('a chosen device that is not connected', () => {
+  const missing = (name: string) => {
+    const error = new Error('gone');
+    error.name = name;
+    return error;
+  };
+  const pinned = (constraint: MediaStreamConstraints['audio']) =>
+    typeof constraint === 'object' && !!(constraint.deviceId as { exact?: string } | undefined)?.exact;
+
+  function withGoneMic(errorName = 'OverconstrainedError') {
+    const replacement = fakeTrack('audio');
+    const world = setup({
+      getUserMedia: vi.fn(async (constraints: MediaStreamConstraints) => {
+        if (pinned(constraints.audio)) throw missing(errorName);
+        return fakeStream([constraints.audio ? replacement : fakeTrack('video')]);
+      }),
+    });
+    return { ...world, replacement };
+  }
+
+  it.each(['OverconstrainedError', 'NotFoundError'])(
+    'unmutes on the system default after the microphone was lost (%s), and says so',
+    async (name) => {
+      const { controller, replacement, tracks, fellBack, devices } = withGoneMic(name);
+      // The call has no microphone (it was lost, or never opened) and the chosen one is not connected.
+      await controller.setDevice('audio', 'mic-gone');
+      await controller.setAudioEnabled(false);
+      await controller.setAudioEnabled(true);
+
+      expect(fellBack).toEqual(['audio']);
+      expect(sent(tracks, 'audio')).toBe(replacement);
+      expect(controller.state().audioEnabled).toBe(true);
+      const calls = (devices.getUserMedia as ReturnType<typeof vi.fn>).mock.calls;
+      expect(pinned(calls[0][0].audio), 'first tried the chosen device').toBe(true);
+      expect(pinned(calls[1][0].audio), 'then the default').toBe(false);
+    },
+  );
+
+  it('fails as itself when nothing is pinned, rather than retrying', async () => {
+    const { controller, fellBack, errors } = setup({
+      getUserMedia: vi.fn(async () => {
+        throw missing('NotFoundError');
+      }),
+    });
+    await controller.setAudioEnabled(true);
+    expect(fellBack).toEqual([]);
+    expect(errors).toContain('turning the microphone on');
+    expect(controller.state().audioEnabled).toBe(false);
+  });
+
+  it('does not retry a refused permission', async () => {
+    const { controller, fellBack } = setup({
+      getUserMedia: vi.fn(async () => {
+        throw missing('NotAllowedError');
+      }),
+    });
+    await controller.setDevice('audio', 'mic-gone');
+    await controller.setAudioEnabled(true);
+    expect(fellBack).toEqual([]);
+    expect(controller.state().audioEnabled).toBe(false);
+  });
+
+  it('keeps the choice, so the device is used again when it returns', async () => {
+    const { controller, devices } = withGoneMic();
+    await controller.setDevice('audio', 'mic-gone');
+    await controller.setAudioEnabled(true);
+    await controller.setAudioEnabled(false);
+    await controller.setAudioEnabled(true);
+    // Still pinned on the next attempt: the choice was not cleared by the fallback.
+    const first = (devices.getUserMedia as ReturnType<typeof vi.fn>).mock.calls[0][0];
+    expect(pinned(first.audio)).toBe(true);
+  });
+
+  it('turns the camera on with the default when the chosen camera is gone', async () => {
+    const replacement = fakeTrack('video');
+    const { controller, fellBack, tracks } = setup({
+      getUserMedia: vi.fn(async (constraints: MediaStreamConstraints) => {
+        if (typeof constraints.video === 'object' && constraints.video.deviceId) throw missing('OverconstrainedError');
+        return fakeStream([replacement]);
+      }),
+    });
+    await controller.setDevice('video', 'cam-gone');
+    await controller.setVideoEnabled(true);
+    expect(fellBack).toEqual(['video']);
+    expect(sent(tracks, 'video')).toBe(replacement);
+  });
+
+  it('still fails a deliberate switch to a missing device, and keeps the working one', async () => {
+    const { controller, tracks, fellBack, errors } = setup({
+      getUserMedia: vi.fn(async (constraints: MediaStreamConstraints) => {
+        if (pinned(constraints.audio)) throw missing('OverconstrainedError');
+        return fakeStream([fakeTrack('audio'), fakeTrack('video')]);
+      }),
+    });
+    await controller.start();
+    const before = sent(tracks, 'audio');
+
+    expect(await controller.setDevice('audio', 'mic-gone')).toBe(false);
+
+    expect(errors).toContain('switching microphone');
+    expect(fellBack, 'a switch must not quietly pick something else').toEqual([]);
+    expect(sent(tracks, 'audio')).toBe(before);
   });
 });

@@ -57,6 +57,14 @@ export interface MediaControllerOptions {
    * with it is say so, since the alternative is a person who looks unmuted and is sending silence.
    */
   onDeviceLost?: (kind: 'audio' | 'video') => void;
+  /**
+   * A turn-on found the chosen device missing and opened the system default instead.
+   *
+   * Only for turning a device on (an unmute, a camera press), never for a deliberate switch, which
+   * must fail rather than quietly pick something else. The choice itself is kept, so the device is
+   * used again when it comes back; the host says which happened.
+   */
+  onDeviceFallback?: (kind: 'audio' | 'video') => void;
   onError?: (context: string, error: unknown) => void;
 }
 
@@ -192,6 +200,29 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
   }
 
   /**
+   * Open one kind for a turn-on, falling back to the system default when the chosen device is gone.
+   *
+   * `exact` is right for a switch — see `constraintsFor` — but a turn-on has nothing to protect: the
+   * person asked for sound or picture, and a chosen device that is unplugged, or came back under
+   * another id, would otherwise leave them unable to unmute with no way out but the settings. Only
+   * the two errors that mean "that device is not there" retry, and only when a device is pinned, so a
+   * refused permission still fails as itself. The stored choice is left alone.
+   */
+  async function openForTurnOn(kind: 'audio' | 'video'): Promise<{ acquired: MediaStream; fellBack: boolean }> {
+    const request = (constraint: MediaTrackConstraints | boolean): MediaStreamConstraints =>
+      kind === 'audio' ? { audio: constraint } : { video: constraint };
+    try {
+      return { acquired: await devices.getUserMedia(request(constraintsFor(kind))), fellBack: false };
+    } catch (error) {
+      const name = (error as { name?: string } | null)?.name;
+      if (!chosen[kind] || (name !== 'OverconstrainedError' && name !== 'NotFoundError')) throw error;
+      options.onError?.(`opening the chosen ${kind === 'audio' ? 'microphone' : 'camera'}`, error);
+      const base = (kind === 'audio' ? asked.audio : asked.video) ?? true;
+      return { acquired: await devices.getUserMedia(request(base)), fellBack: true };
+    }
+  }
+
+  /**
    * A local track that stops existing, rather than one this agent turned off.
    *
    * ## What went wrong without it
@@ -301,8 +332,9 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
   async function acquireMic(request: number): Promise<void> {
     const isMine = acquisitions.current();
     let acquired: MediaStream;
+    let fellBack = false;
     try {
-      acquired = await devices.getUserMedia({ audio: constraintsFor('audio') });
+      ({ acquired, fellBack } = await openForTurnOn('audio'));
     } catch (error) {
       options.onError?.('turning the microphone on', error);
       // Only the latest ask may write the state back — a later `setAudioEnabled` owns it now.
@@ -330,6 +362,8 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
     watchForLoss(track, 'audio');
     publishAudio();
     emitState();
+    // After the state, so the host's sentence is the last word rather than cleared by it.
+    if (fellBack) options.onDeviceFallback?.('audio');
   }
 
   /**
@@ -340,10 +374,11 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
   async function acquireCamera(request: number): Promise<void> {
     const isMine = acquisitions.current();
     let acquired: MediaStream;
+    let fellBack = false;
     try {
       // What was asked for at `start`, with whatever camera has been chosen since — not
       // `DEFAULT_CONSTRAINTS`, which would revert a chosen camera to the system default.
-      acquired = await devices.getUserMedia({ video: constraintsFor('video') });
+      ({ acquired, fellBack } = await openForTurnOn('video'));
     } catch (error) {
       // Still refused. The flag goes back off rather than staying true with nothing behind it,
       // which is the state that could not be recovered from.
@@ -373,6 +408,7 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
     // The camera acquired here is as losable as the one acquired at `start` — see `watchForLoss`.
     watchForLoss(track, 'video');
     publishVideo();
+    if (fellBack) options.onDeviceFallback?.('video');
   }
 
   /** The work of `setDevice`: open the chosen device, then let the old one go. */
