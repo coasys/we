@@ -42,6 +42,7 @@ import './primitives/scroll-area';
 import './primitives/select';
 import './primitives/move-handle';
 import './primitives/resize-handle';
+import './primitives/shape';
 import './primitives/skeleton';
 import './primitives/slider';
 import './primitives/sortable';
