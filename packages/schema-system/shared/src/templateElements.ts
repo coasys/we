@@ -22,8 +22,8 @@
  * of its own. Frames remain available through `we-iframe`, which owns its own sandbox.
  *
  * Props are checked by value as well as by name, because an expression can produce `javascript:` as
- * easily as a literal can: a URL-bearing prop refuses a script scheme, and a `data:` URL that is not an
- * image, audio or video.
+ * easily as a literal can: a URL-bearing prop refuses a script scheme, and a `data:` URL that is neither
+ * media nor a plain-data file (a calendar event, a contact, CSV, plain text).
  *
  * The CSP is the second layer under this one. Either alone would hold; both are here so that a
  * misconfigured policy, or a host that cannot set one, does not reopen the hole.
@@ -211,14 +211,18 @@ const SUBMISSION_PROPS = new Set([
 
 /** A scheme that runs code when loaded or followed. */
 const SCRIPT_SCHEME = /^\s*(javascript|vbscript):/i;
-/** A `data:` URL — permitted only when it is something to look at or listen to. */
+/**
+ * A `data:` URL — permitted only when it is something to look at or listen to, or a plain-data file
+ * to save: an event for a calendar, a contact, a table, some text. Those are read by another program
+ * as data and run nothing, which is the line; HTML, script, XML and every other type stay refused.
+ */
 const DATA_SCHEME = /^\s*data:/i;
-const MEDIA_DATA = /^\s*data:(image|audio|video)\//i;
+const MEDIA_DATA = /^\s*data:((image|audio|video)\/|text\/(calendar|vcard|csv|plain)[;,])/i;
 
 /** Why a URL may not be loaded or followed, or null when it may. */
 function refusedUrl(value: string): string | null {
   if (SCRIPT_SCHEME.test(value)) return 'a script URL';
-  if (DATA_SCHEME.test(value) && !MEDIA_DATA.test(value)) return 'a data URL that is not an image, audio or video';
+  if (DATA_SCHEME.test(value) && !MEDIA_DATA.test(value)) return 'a data URL that is not media or a plain-data file';
   return null;
 }
 

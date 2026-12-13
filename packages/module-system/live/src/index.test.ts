@@ -52,15 +52,19 @@ const slots = () => liveModule.contributes?.slots ?? [];
 const into = (anchor: string) => slots().filter((slot) => slot.anchor === anchor);
 
 describe('what this module puts in the call bar', () => {
-  it('puts the wheel behind the More menu, as a menu item', () => {
+  it('puts the wheel behind the More menu, as a menu item, with the pointer switch where cursors are the call’s', () => {
     /*
       A less-used action the bar keeps out of the row, so it goes where the call module opened for it:
       `call-menu`, the region inside its More menu. Contributed as a `we-menu-item` rather than a button,
       which is what a menu can hold.
     */
     const items = into('call-menu');
-    expect(items).toHaveLength(1);
-    expect(JSON.stringify(items[0].node)).toMatch(/toggleWheel/);
+    expect(items.map((item) => JSON.stringify(item.node).match(/toggle(Wheel|Cursors)/)?.[0])).toEqual([
+      'toggleCursors',
+      'toggleWheel',
+    ]);
+    // The pointer line shows only where the rail does not hold that switch.
+    expect(JSON.stringify(items[0].node)).toMatch(/!modules\.live\.cursorsOnRail/);
     for (const { node } of items) {
       expect(walk(node).some((child) => child.type === 'we-menu-item')).toBe(true);
     }
@@ -134,11 +138,11 @@ describe('one home each for the pointer and the wheel', () => {
     expect(keys).not.toContain('wheel');
   });
 
-  it('contributes the pointer switch nowhere else, and the wheel only to the More menu', () => {
-    const cursors = (liveModule.contributes?.slots ?? []).filter((slot) =>
-      /toggleCursors/.test(JSON.stringify(slot.node)),
-    );
-    expect(cursors).toEqual([]);
+  it('contributes the pointer switch only to the More menu, for where the rail does not hold it, and the wheel only there too', () => {
+    const cursors = (liveModule.contributes?.slots ?? [])
+      .filter((slot) => /toggleCursors/.test(JSON.stringify(slot.node)))
+      .map((slot) => slot.anchor);
+    expect(cursors).toEqual(['call-menu']);
     const wheel = (liveModule.contributes?.slots ?? [])
       .filter((slot) => /toggleWheel/.test(JSON.stringify(slot.node)))
       .map((slot) => slot.anchor);

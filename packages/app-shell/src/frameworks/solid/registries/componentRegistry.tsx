@@ -49,6 +49,7 @@ import type { ComponentRegistry } from '@we/schema-solid';
 import { lazy } from 'solid-js';
 
 import CredentialField from '../components/CredentialField';
+import WhileDrawn from '../components/WhileDrawn';
 
 /**
  * Components fetched when something first renders them, rather than before anything renders at all.
@@ -108,6 +109,7 @@ const WeCubeOnDemand = lazy(() => import('../components/3d/WeCube'));
 /** The editing surface — CodeMirror and Prism arrive with it, once a template is being edited. */
 const EditingBar = lazy(() => import('@we/editor').then((m) => ({ default: m.EditingBar })));
 const TemplateCard = lazy(() => import('@we/editor').then((m) => ({ default: m.TemplateCard })));
+const TemplateRecordPreviewOnDemand = lazy(() => import('../components/TemplateRecordPreview'));
 const AiPanel = lazy(() => import('@we/editor/ai').then((m) => ({ default: m.AiPanel })));
 
 /*
@@ -222,6 +224,8 @@ export const componentRegistry: ComponentRegistry = {
 
   // Marketplace
   TemplateCard,
+  // A kept or shared template, part or view, drawn small on its card.
+  TemplateRecordPreview: TemplateRecordPreviewOnDemand,
 
   // Shell
   EditingBar,
@@ -271,6 +275,8 @@ export const chromeComponentRegistry: ComponentRegistry = {
     an app places one, and `resolveParts` writes this for it.
   */
   HostPartBody: HostPartBodyOnDemand,
+  // Chrome only: it runs actions with nobody having pressed anything. See `WhileDrawn.tsx`.
+  WhileDrawn,
   AppSignInScreen: AppSignInScreenOnDemand,
 };
 

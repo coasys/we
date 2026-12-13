@@ -204,23 +204,31 @@ const spaceSection: SchemaNode = {
           // own rail. See `docs/getting-started/seed-system.md`, which now says so.
           props: { items: { $: 'shell.moduleLaunchers' }, as: 'mod' },
           children: [
-            railButton({
-              icon: { $: 'mod.icon' },
-              tooltip: { $: 'mod.label' },
-              // Highlighted while the module reports itself open, which is what makes the rail read
-              // as a set of tabs rather than a row of buttons — and only while its panel is in
-              // sight. A lit button says pressing it puts the panel away; for a panel stacked behind
-              // another tab, folded, or collapsed to its edge, pressing brings it forward instead,
-              // and the button should not promise the opposite. See `launchModule`.
-              active: { $: 'mod.active && !mod.concealed' },
-              // A spinner while the module has work running behind the panel — an interpretation pass
-              // somebody else started. This replaced a square in the call bar, which only existed
-              // during a call; the rail is where the panel is opened from and outlives the call.
-              busy: { $: 'mod.busy' },
-              // The id is passed rather than a path: `$invoke` resolves a literal string, so a rail
-              // iterating over modules cannot build `modules.<id>.<method>` itself.
-              onClick: { $invoke: 'shell.launchModule', args: [{ $: 'mod.id' }] },
-            }),
+            {
+              ...railButton({
+                icon: { $: 'mod.icon' },
+                tooltip: { $: 'mod.label' },
+                // Highlighted while the module reports itself open, which is what makes the rail read
+                // as a set of tabs rather than a row of buttons — and only while its panel is in
+                // sight. A lit button says pressing it puts the panel away; for a panel stacked behind
+                // another tab, folded, or collapsed to its edge, pressing brings it forward instead,
+                // and the button should not promise the opposite. See `launchModule`.
+                active: { $: 'mod.active && !mod.concealed' },
+                // A spinner while the module has work running behind the panel — an interpretation pass
+                // somebody else started. This replaced a square in the call bar, which only existed
+                // during a call; the rail is where the panel is opened from and outlives the call.
+                busy: { $: 'mod.busy' },
+                // The id is passed rather than a path: `$invoke` resolves a literal string, so a rail
+                // iterating over modules cannot build `modules.<id>.<method>` itself.
+                onClick: { $invoke: 'shell.launchModule', args: [{ $: 'mod.id' }] },
+              }),
+              /*
+                One key for every module button: a key is a literal, so the space's assistant finds
+                one (`point_at`'s `panel:<id>`) by where it comes among them, which is its place
+                in `shell.moduleLaunchers`.
+              */
+              key: 'module-launcher',
+            },
           ],
         },
       ],
@@ -326,7 +334,7 @@ export const chromeRail: SchemaNode = {
           nothing.
 
           A maximised panel is not among the collisions, and briefly was: this used to drop below its
-          titlebar so it stayed reachable over the top of one. The rail hides instead — see `styles`
+          titlebar so it stayed reachable over the top of one. The rail hides instead — see `display`
           below — because full screen means the app's own furniture is gone.
 
           The band is this rail's alone, which is why it is not folded into `--we-chrome-top`: every
@@ -384,8 +392,11 @@ export const chromeRail: SchemaNode = {
           un-maximise button that recover it. Hidden rather than dropped below the titlebar, which
           was the first answer: full screen means the app's own furniture is gone, and the way back
           is the panel's titlebar and the Escape key.
+
+          The same while a cover has the whole window (`data-we-covers-window="window"`, a phone's
+          thread): the frame's bands are the cover's then, and this rail's 56px is one of them.
         */
-        styles: { $: "layoutStore.panelMaximised ? { display: 'none' } : null" },
+        display: { $: "layoutStore.panelMaximised || layoutStore.chromeCovered ? 'none' : 'flex'" },
         transition: 'right var(--we-chrome-transition, 300ms) ease, top var(--we-chrome-transition, 300ms) ease',
       },
       /*

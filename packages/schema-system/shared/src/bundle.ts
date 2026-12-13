@@ -30,6 +30,8 @@ import {
   type EntityManifest,
   type OperationDefinition,
   operationsSchema,
+  type Policy,
+  validatePolicy,
   validateWorkflowDefinition,
   type WorkflowDefinition,
 } from '@we/backend-shared';
@@ -151,6 +153,13 @@ export interface Bundle {
    * record types they are about.
    */
   workflows?: BundleWorkflow[];
+  /**
+   * A space's own rules, as they were where they were kept: who may do what. Put into a space only
+   * after asking, as every change to a space's rules is, and with any role it names that the space
+   * lacks made first. A bundle bringing only this — or only `recordTypes`, or only `workflows` — is
+   * one thing kept from a space in somebody's library, to put into another.
+   */
+  policy?: Policy;
   display?: BundleDisplay;
   /** The app's name, mark and About page. Absent, the app goes by WE's. */
   brand?: BundleBrand;
@@ -160,6 +169,15 @@ export interface Bundle {
    * the chrome tier, as the app is. See `docs/architecture/protected-pieces.md`.
    */
   bootScreen?: SchemaNode;
+  /**
+   * The app before a session (`meta.role: 'base'`): what the deployment draws before any backend is
+   * connected — the first run, the phone joining an identity, the choice of where to connect, the
+   * offline state, and the identity's devices and security read without a session. Drawn by the base
+   * host against `baseStore` alone, at the tier of a screen with no session (`BASE_TIER`), and only for a bundle the seed builds in: an
+   * installed bundle is installed into a session, which by then exists. Every secret step it starts
+   * opens the host's own identity window; it never collects a word or a key itself.
+   */
+  base?: TemplateSchema & { id: string };
   /**
    * What the app draws at a space's address while the space cannot be drawn — one this person has
    * not joined, or a dataset another app made that is not a WE space yet — in place of WE's. Drawn
@@ -259,7 +277,7 @@ export function readBundle(
   if (input.author !== undefined && !isObject(input.author)) problem('author', 'author must be an object');
 
   const ids = new Set<string>();
-  const checkTemplate = (value: unknown, path: string, role: 'app' | 'page' | 'any') => {
+  const checkTemplate = (value: unknown, path: string, role: 'app' | 'page' | 'base' | 'any') => {
     if (!isObject(value)) return problem(path, 'Not a template');
     const id = value.id;
     if (typeof id !== 'string' || !ID.test(id))
@@ -270,6 +288,10 @@ export function readBundle(
     if (!isObject(meta)) return problem(`${path}.meta`, 'A template needs meta');
     if (role === 'app' && meta.role !== 'app') problem(`${path}.meta.role`, 'The app must have role "app"');
     if (role === 'page' && meta.role !== 'page') problem(`${path}.meta.role`, 'A page must have role "page"');
+    if (role === 'base' && meta.role !== 'base')
+      problem(`${path}.meta.role`, 'The app before a session must have role "base"');
+    if (role !== 'base' && meta.role === 'base')
+      problem(`${path}.meta.role`, 'The app before a session goes in "base", nowhere else');
     if (role === 'any' && meta.role === 'app')
       problem(`${path}.meta.role`, 'An app goes in "app", not among the templates');
     if (role === 'any' && meta.role === 'page')
@@ -277,6 +299,7 @@ export function readBundle(
   };
 
   if (input.app !== undefined) checkTemplate(input.app, 'app', 'app');
+  if (input.base !== undefined) checkTemplate(input.base, 'base', 'base');
   if (input.templates !== undefined) {
     if (!Array.isArray(input.templates)) problem('templates', 'templates must be a list');
     else input.templates.forEach((template, index) => checkTemplate(template, `templates.${index}`, 'any'));
@@ -433,14 +456,29 @@ export function readBundle(
     }
   }
 
+  if (input.policy !== undefined) {
+    const rules = input.policy;
+    if (!isObject(rules) || !Array.isArray(rules.permissions) || typeof rules.format !== 'number')
+      problem('policy', 'policy must be a space’s rules: a format and a list of permissions');
+    else for (const issue of validatePolicy(rules as unknown as Policy)) problem('policy', issue);
+  }
+
+  // One kind of record, one flow or one space's rules is enough: what somebody kept to use again.
+  const list = (value: unknown) => Array.isArray(value) && value.length > 0;
   if (
     input.app === undefined &&
-    !(Array.isArray(input.templates) && input.templates.length) &&
-    !(Array.isArray(input.pages) && input.pages.length) &&
+    !list(input.templates) &&
+    !list(input.pages) &&
     input.theme === undefined &&
-    !(Array.isArray(input.themes) && input.themes.length)
+    !list(input.themes) &&
+    !list(input.recordTypes) &&
+    !list(input.workflows) &&
+    input.policy === undefined
   )
-    problem('', 'A bundle with no app, no templates, no pages and no theme has nothing to install');
+    problem(
+      '',
+      'A bundle with nothing in it — no app, templates, pages, theme, kinds of record, workflows or rules — has nothing to install',
+    );
 
   return problems.length ? { bundle: null, problems } : { bundle: input as unknown as Bundle, problems: [] };
 }

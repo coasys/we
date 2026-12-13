@@ -112,6 +112,30 @@ export const RECORD_OPERATIONS: Record<string, OperationDefinition> = {
     steps: [{ update: { entity: { $: 'entity' }, oneOf: ANY, id: { $: 'id' }, fields: { $: 'fields' } } }],
   },
 
+  editRecords: {
+    description:
+      'Change the named fields of several records of any type as one act — marking a list read, archiving a selection — each { entity, id, fields }, leaving the rest of each record.',
+    params: { records: { type: 'list', required: true, description: 'Each { entity, id, fields }.' } },
+    steps: [
+      {
+        forEach: {
+          in: { $: 'records' },
+          as: 'record',
+          steps: [
+            {
+              update: {
+                entity: { $: 'record.entity' },
+                oneOf: ANY,
+                id: { $: 'record.id' },
+                fields: { $: 'record.fields' },
+              },
+            },
+          ],
+        },
+      },
+    ],
+  },
+
   deleteRecords: {
     description: 'Delete several records of any type, for everyone, as one act. Not undoable.',
     params: { records: { type: 'list', required: true, description: 'Each { entity, id }.' } },

@@ -62,7 +62,20 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     vi.advanceTimersByTime(100);
     expect(platform.asked.revealed).toEqual([{ id: 'vocab-state-1', block: 'center' }]);
     vi.advanceTimersByTime(1000);
-    expect(platform.asked.revealed).toHaveLength(1);
+    expect(platform.asked.revealed).toEqual([{ id: 'vocab-state-1', block: 'center' }]);
+  });
+
+  // A page that opens a form and scrolls to it in one handler asks before the form is drawn.
+  it('scrolls a template’s target into view once it is drawn, and ignores an id that is not text', () => {
+    vi.useFakeTimers();
+    const { members } = build();
+    members.scrollToId({ type: 'click' } as never);
+    members.scrollToId('sign');
+    vi.advanceTimersByTime(250);
+    expect(platform.asked.revealed).toEqual([]);
+    platform.setDrawnId('sign', true);
+    vi.advanceTimersByTime(100);
+    expect(platform.asked.revealed).toEqual([{ id: 'sign', block: 'start' }]);
   });
 
   it('forgets the record when the panel is closed', () => {

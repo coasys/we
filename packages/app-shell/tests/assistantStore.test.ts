@@ -6,8 +6,9 @@
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import type { AgentConversationMessage, ConversationReply, ConversationRequest } from '@we/backend-shared';
 import { registerCoreBlocks } from '@we/block-shared';
-import { type DatasetProxy, getEntity, runOperation } from '@we/entities';
+import { asFileField, type DatasetProxy, encodeTemplateFile, getEntity, runOperation, Template } from '@we/entities';
 import type { ReactivityPort } from '@we/reactivity';
+import type { TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { ASSISTANT_KIND } from '../src/shared/assistant/assistantConversation';
@@ -100,7 +101,8 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
 
   /** Send, and wait for the reply to settle. */
   async function ask(store: AssistantStore, text: string): Promise<AgentConversationMessage[]> {
-    const ref = await store.conversations.create({});
+    // The conversation on screen, as the panel sends to: a new one only the first time.
+    const ref = store.chatInView() ?? (await store.conversations.create({}));
     let latest: AgentConversationMessage[] = [];
     const stop = store.conversations.follow(ref, (messages) => (latest = messages));
     await store.conversations.send(ref, text);
@@ -122,7 +124,8 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     text: string,
     ready: () => boolean,
   ): Promise<() => Promise<AgentConversationMessage[]>> {
-    const ref = await store.conversations.create({});
+    // The conversation on screen, as the panel sends to: a new one only the first time.
+    const ref = store.chatInView() ?? (await store.conversations.create({}));
     let latest: AgentConversationMessage[] = [];
     const stop = store.conversations.follow(ref, (messages) => (latest = messages));
     await store.conversations.send(ref, text);
@@ -144,17 +147,23 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
 
   it('keeps the conversation in the space, under its landmark, with the reply’s steps on its run', async () => {
     const { converse } = scripted([
-      { calls: [{ id: '', name: 'create_record', arguments: { entity: 'TaskBlock', fields: { title: 'Dig' } } }] },
+      {
+        text: 'On it.',
+        calls: [{ id: '', name: 'create_record', arguments: { entity: 'TaskBlock', fields: { title: 'Dig' } } }],
+      },
       { text: 'Added a first job.' },
     ]);
     const store = mount({ converse });
     const messages = await ask(store, 'We share an allotment');
 
     expect(messages.map((m) => [m.role, m.text])).toEqual([
+      // The question it opened on, first, as its own line: the request is the answer to it.
+      ['assistant', 'What would you like to change?'],
       ['user', 'We share an allotment'],
-      ['assistant', 'Added a first job.'],
+      ['assistant', 'On it.\n\nAdded a first job.'],
     ]);
-    expect(messages[1]).toMatchObject({ status: 'done', steps: [{ tool: 'create_record', outcome: 'ok' }] });
+    // The step, kept where it was taken among the words: after "On it.".
+    expect(messages[2]).toMatchObject({ status: 'done', steps: [{ tool: 'create_record', outcome: 'ok', at: 6 }] });
 
     const [conversation] = await model('CollectionBlock').findAll(dataset, { where: { kind: ASSISTANT_KIND } });
     expect((await readSpaceLandmarks(dataset)).assistant).toBe(conversation.id);
@@ -166,12 +175,34 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     ).toBe(run.id);
   });
 
+  /*
+    A reply starts with nothing said, and a backend stores no empty text — so the reply had no
+    `text` at all until its words arrived, was left out of the conversation, and nothing showed it
+    was working.
+  */
+  it('shows a reply as running while nothing has been said yet', async () => {
+    let answer!: (reply: ConversationReply) => void;
+    const store = mount({ converse: () => new Promise((resolve) => (answer = resolve)) });
+    // The conversation on screen, as the panel sends to: a new one only the first time.
+    const ref = store.chatInView() ?? (await store.conversations.create({}));
+    let latest: AgentConversationMessage[] = [];
+    const stop = store.conversations.follow(ref, (messages) => (latest = messages));
+    await store.conversations.send(ref, 'We share an allotment');
+    await vi.waitFor(() => expect(latest.at(-1)).toMatchObject({ role: 'assistant', status: 'running' }), {
+      timeout: 3000,
+    });
+    answer({ text: 'Hello.', calls: [], finish: 'done' });
+    await vi.waitFor(() => expect(latest.at(-1)).toMatchObject({ text: 'Hello.', status: 'done' }), { timeout: 3000 });
+    stop();
+  });
+
   it('gives a later request what was said before', async () => {
     const { converse, seen } = scripted([{ text: 'A shared allotment, then.' }, { text: 'Yes.' }]);
     const store = mount({ converse });
     await ask(store, 'We share an allotment');
     await ask(store, 'Is that right?');
     expect(seen[1].turns.map((t) => (t.role === 'tool' ? 'tool' : `${t.role}: ${t.text}`))).toEqual([
+      'assistant: What would you like to change?',
       'user: We share an allotment',
       'assistant: A shared allotment, then.',
       'user: Is that right?',
@@ -185,6 +216,44 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     const offered = (seen[0].tools ?? []).map((t) => t.name);
     expect(offered).toContain('create_record');
     expect(offered).not.toContain('define_model');
+  });
+
+  it('offers kinds of record, flows and the rules only to someone who administers the space', async () => {
+    const hosts: Partial<AssistantStoreDeps> = {
+      flows: { list: () => [], read: () => null, save: () => Promise.resolve(), remove: () => Promise.resolve() },
+      policy: {
+        current: () => ({ policy: { format: 1, permissions: [] }, sentences: [], roles: [] }),
+        set: () => Promise.resolve(),
+      },
+    };
+    const offeredTo = async (administers: boolean) => {
+      const { converse, seen } = scripted([{ text: 'Noted.' }]);
+      await ask(mount({ converse, deps: { ...hosts, administers: () => administers } }), 'Track our plots');
+      return (seen[0].tools ?? []).map((t) => t.name);
+    };
+    expect(await offeredTo(true)).toEqual(expect.arrayContaining(['define_model', 'flow_save', 'policy_update']));
+    // The policy would let them, but on some backends it does not judge these: administering is asked too.
+    const member = await offeredTo(false);
+    expect(member).not.toContain('define_model');
+    expect(member.some((name) => name.startsWith('flow_') || name.startsWith('policy_'))).toBe(false);
+    expect(member).toContain('create_record');
+  });
+
+  it('shares the space as an app, in the marketplace only when there is one', async () => {
+    let marketplace = false;
+    const share: AssistantStoreDeps['share'] = () => ({
+      save: () => Promise.resolve('Saved.'),
+      ...(marketplace ? { publish: () => Promise.resolve('Shared.') } : {}),
+    });
+    const whereOffered = async () => {
+      const { converse, seen } = scripted([{ text: 'Noted.' }]);
+      await ask(mount({ converse, deps: { share } }), 'Share this');
+      const tool = (seen[0].tools ?? []).find((t) => t.name === 'share_space');
+      return (tool?.parameters as { properties: { where: { enum: string[] } } }).properties.where.enum;
+    };
+    expect(await whereOffered()).toEqual(['file']);
+    marketplace = true;
+    expect(await whereOffered()).toEqual(['file', 'marketplace']);
   });
 
   it('opens itself on a new space, and stays closed once closed', async () => {
@@ -202,6 +271,31 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     expect(store.assistantCentred()).toBe(false);
     expect(store.assistantEdge()).toBe('right');
   });
+  it('never opens where the deployment does not offer it, not even over a new space', async () => {
+    const store = mount({ isNew: () => true, deps: { offered: () => false } });
+    await Promise.resolve();
+    expect(store.assistantOpen()).toBe(false);
+    expect(store.assistantCentred()).toBe(false);
+    store.openAssistant();
+    store.toggleAssistant();
+    expect(store.assistantOpen()).toBe(false);
+    expect(store.assistantEdge()).toBeNull();
+  });
+
+  it('moves aside rather than closing when a reply builds on the new space it opened on', async () => {
+    const [isNew, setNew] = port.signal(true);
+    const { converse } = scripted([{ text: 'Built it.' }]);
+    const store = mount({ isNew, converse });
+    await Promise.resolve();
+    // Open because the space is new, not because anybody opened it.
+    expect(store.assistantCentred()).toBe(true);
+    await ask(store, 'A book club');
+    // The reply's first build: the space is no longer new.
+    setNew(false);
+    expect(store.assistantOpen()).toBe(true);
+    expect(store.assistantEdge()).toBe('right');
+  });
+
   it('takes back what a reply made, once', async () => {
     const { converse } = scripted([
       { calls: [{ id: '', name: 'create_record', arguments: { entity: 'TaskBlock', fields: { title: 'Dig' } } }] },
@@ -216,6 +310,62 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     expect(await model('TaskBlock').findAll(dataset)).toHaveLength(0);
     expect(store.undoState(reply.id)).toBe('undone');
     expect(await store.undoReply(reply.id)).toBe('That reply has nothing to undo.');
+  });
+
+  it('writes the space’s template through the host, so what it built goes on screen, and its undo too', async () => {
+    const template = await Template.create(dataset, {
+      name: 'Blank slate',
+      slug: 'blank-slate-1',
+      origin: 'starter',
+      version: 1,
+      schema: asFileField(
+        encodeTemplateFile({
+          id: 'blank-slate-1',
+          schemaVersion: 1,
+          meta: { name: 'Blank slate', description: 'Empty', icon: 'magic-wand' },
+          type: 'Column',
+          children: [],
+        } as unknown as TemplateSchema),
+      ),
+    } as never);
+    const { converse } = scripted([
+      {
+        calls: [
+          {
+            id: '',
+            name: 'template_update',
+            arguments: { id: template.id, version: 1, patches: [{ targetId: '', node: { props: { bg: 'page' } } }] },
+          },
+        ],
+      },
+      { text: 'Coloured it.' },
+    ]);
+    const writes: { recordId: string; version: unknown }[] = [];
+    // The test's own space context, with a template of the space's own and the host's door.
+    const withTemplate = mount({
+      converse,
+      deps: {
+        space: {
+          dataset: () => ({ id: 'space', handle: dataset }),
+          library: () => null,
+          name: () => 'Allotment',
+          models: () => [],
+          templateRecordId: () => template.id,
+          themeRecordId: () => undefined,
+          isNew: () => true,
+          writeTemplate: async (recordId, write) => {
+            const result = await write();
+            const [row] = (await Template.findAll(dataset, { where: { id: recordId } })) as { version?: unknown }[];
+            writes.push({ recordId, version: row?.version });
+            return result;
+          },
+        },
+      },
+    });
+    const reply = lastReply(await ask(withTemplate, 'Colour the page'));
+    expect(writes).toEqual([{ recordId: template.id, version: 2 }]);
+    await withTemplate.undoReply(reply.id);
+    expect(writes.map((w) => w.recordId)).toEqual([template.id, template.id]);
   });
 
   it('puts a changed record’s fields back as they were', async () => {
@@ -259,7 +409,7 @@ describe.each(reactivityPorts)('assistantStore, under %s', (_name, makePort) => 
     ]);
     const store = mount({
       converse,
-      deps: { pointTargets: [{ name: 'space_settings_button', description: 'The gear.' }] },
+      deps: { pointTargets: () => [{ name: 'space_settings_button', description: 'The gear.' }] },
     });
     const settled = await askUntil(store, 'Where are the settings?', () => store.pointing() !== null);
     expect(store.pointing()).toEqual({ what: { target: 'space_settings_button' }, label: 'Here' });

@@ -26,7 +26,14 @@ import { field, formModal, MEMBERS, sectionCard } from '@we/template-kit';
  * The space's policy names roles — moderators delete anything, admins change the settings — so it is
  * read beside them: which preset the space is on, and each permission as a sentence. Switching preset
  * is offered to whoever the policy lets change it (`can()`), and the store judges the switch again.
+ *
+ * A rule is changed one at a time: each sentence can be taken out, and a row below sets who alone may
+ * make, change or delete a kind of record — or anything. "Who alone" because permissions on one action
+ * add up: making deletes admin-only has to take the members' permission away, not sit beside it.
  */
+
+/** Whether the viewer may change the rules: what offers each control below. */
+const MAY_CHANGE_RULES = "can({ policy: spaceSettings.policy, action: 'Policy.edit' })";
 
 const openSpaceFirst: SchemaNode = {
   type: 'Column',
@@ -200,6 +207,94 @@ const presetOption = (preset: 'community' | 'open', name: string, description: s
   ],
 });
 
+/** One permission, in words, and a way to take it out for whoever may change the rules. */
+const ruleRow: SchemaNode = {
+  type: 'Row',
+  props: { gap: '200', ay: 'center', width: '100%' },
+  children: [
+    { type: 'we-text', props: { variant: 'footnote', flex: '1' }, children: [{ $: 'rule.says' }] },
+    {
+      type: '$if',
+      props: {
+        condition: { $: MAY_CHANGE_RULES },
+        then: {
+          type: 'we-button',
+          props: {
+            variant: 'ghost',
+            size: 'sm',
+            title: 'Take this rule out',
+            onClick: { $invoke: 'policyStore.removePolicyRule', args: [{ $: 'rule.index' }] },
+          },
+          children: [{ type: 'we-icon', props: { name: 'x' } }],
+        },
+      },
+    },
+  ],
+};
+
+/** Who alone may make, change or delete what: three choices and a button. */
+const ruleSetter: SchemaNode = {
+  type: 'Row',
+  props: { gap: '200', ay: 'center', wrap: true, pt: '300' },
+  $localState: {
+    ruleWho: { type: 'string', initial: 'member' },
+    ruleVerb: { type: 'string', initial: 'delete' },
+    ruleWhat: { type: 'string', initial: '*' },
+  },
+  children: [
+    { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['Only'] },
+    {
+      type: 'we-select',
+      props: {
+        size: 'sm',
+        value: { $: 'local.ruleWho' },
+        options: {
+          // `distinct` joins the two lists: the grammar has no operator for it.
+          $: "distinct([{ value: 'member', label: 'members' }, { value: 'author', label: 'whoever made it' }, { value: 'anyone', label: 'anyone' }], local.roles.map(r, { value: r.slug, label: r.name }))",
+        },
+        onChange: { $setLocal: 'ruleWho', value: { $: 'event.detail' } },
+      },
+    },
+    { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: ['may'] },
+    {
+      type: 'we-select',
+      props: {
+        size: 'sm',
+        value: { $: 'local.ruleVerb' },
+        options: [
+          { value: 'create', label: 'make' },
+          { value: 'edit', label: 'change' },
+          { value: 'delete', label: 'delete' },
+        ],
+        onChange: { $setLocal: 'ruleVerb', value: { $: 'event.detail' } },
+      },
+    },
+    {
+      type: 'we-select',
+      props: {
+        size: 'sm',
+        value: { $: 'local.ruleWhat' },
+        options: {
+          $: "distinct([{ value: '*', label: 'anything' }], entities.creatable.map(k, { value: k.value, label: k.label }))",
+        },
+        onChange: { $setLocal: 'ruleWhat', value: { $: 'event.detail' } },
+      },
+    },
+    {
+      type: 'we-button',
+      props: {
+        variant: 'soft',
+        size: 'sm',
+        onClick: {
+          $invoke: 'policyStore.setPolicyRule',
+          args: [{ $: '{ what: local.ruleWhat, verb: local.ruleVerb, who: local.ruleWho }' }],
+        },
+      },
+      children: [{ type: 'we-text', children: ['Set'] }],
+    },
+  ],
+};
+
 const policySection: SchemaNode = sectionCard({
   title: 'Rules',
   description:
@@ -232,10 +327,14 @@ const policySection: SchemaNode = sectionCard({
       children: [
         {
           type: '$each',
-          props: { items: { $: 'spaceSettings.policy.sentences' }, as: 'sentence' },
-          children: [{ type: 'we-text', props: { variant: 'footnote' }, children: [{ $: 'sentence' }] }],
+          props: { items: { $: 'spaceSettings.policy.rules' }, as: 'rule' },
+          children: [ruleRow],
         },
       ],
+    },
+    {
+      type: '$if',
+      props: { condition: { $: MAY_CHANGE_RULES }, then: ruleSetter },
     },
   ],
 });

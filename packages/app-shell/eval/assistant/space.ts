@@ -44,6 +44,8 @@ export interface EvalSpace {
   models: string[];
   defineModel: (definition: Parameters<typeof draftFromDefinition>[0]) => Promise<string>;
   records: RecordHost;
+  /** The person's library: their root dataset, where kept parts and things go. */
+  library: DatasetProxy;
   snapshot: (turn: { tools: string[]; reply: string }) => Promise<SpaceSnapshot>;
 }
 
@@ -126,5 +128,5 @@ export async function blankSlateSpace(name = 'New space'): Promise<EvalSpace> {
     };
   }
 
-  return { dataset, templateRecordId: template.id, models, defineModel, records, snapshot };
+  return { dataset, templateRecordId: template.id, models, defineModel, records, library, snapshot };
 }

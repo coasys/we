@@ -55,7 +55,6 @@ describe('toNeutralManifest', () => {
     expect(manifest.entities.Post.properties).toEqual({
       title: { type: 'string', required: true },
       content: { type: 'string' },
-      createdAt: { type: 'string' },
       coverImage: { type: 'string' }, // uri without sh:class → string scalar
       comments: { type: 'string' }, // untyped collection edge → string scalar (can't be include-d anyway)
     });

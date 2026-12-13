@@ -403,7 +403,7 @@ WE on a new platform. A host is thin: a `PlatformAdapter` (where am I running) a
 Four checks cover most surfaces, and three of them are not widely known:
 
 ```sh
-pnpm validate:schemas                          # every .schema.ts in shell, default, views, showcase, modules
+pnpm validate:schemas                          # every .schema.ts in shell, default, views, showcase, modules; bundles' sign-in screens
 pnpm --filter @we/schema-shared role-audit     # colours naming a scale position where a role belongs
 pnpm --filter @we/schema-shared surface-audit  # what each surface-sunken is actually sitting on
 pnpm validate:seed                             # we-seed.json against its schema

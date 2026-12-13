@@ -423,7 +423,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'layout',
     namespace: 'layout',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Layout',
     description:
       'How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.',
@@ -465,6 +465,16 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         description: 'Folds a lane away or brings it back, as said rather than flipped.',
         ambient: true,
         events: ['layout'],
+      },
+      {
+        path: 'layout.focusInLane',
+        kind: 'action',
+        group: 'view-state',
+        args: [{ name: 'lane', type: 'string' }],
+        description:
+          'Moves focus into a lane just brought back: its selected row, else its first control. What the way back from a view covering the lane calls after `setLaneCollapsed`, so the keyboard is left on screen. Nothing a contract reads changes.',
+        ambient: true,
+        events: [],
       },
       {
         path: 'layout.resetTemplateLayout',
@@ -854,7 +864,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'appearance',
     namespace: 'appearance',
-    version: '0.3.0',
+    version: '0.4.0',
     title: 'Appearance',
     description:
       'Which template and theme this person is looking at, and what they may choose between: the templates and themes on offer here, the ones on screen, switching between them, and this person’s own choice for the space on screen. Choosing is always this person’s own — it changes what they see and nothing anybody else does. A space’s defaults are its record’s, and change through operations.',
@@ -863,9 +873,10 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'appearance.switcherGroups',
         kind: 'state',
         group: 'appearance',
-        shape: '{ label: string, items: { id: string, name: string, icon: string, editable: boolean }[] }[]',
+        shape:
+          '{ label: string, items: { id: string, name: string, icon: string, editable: boolean, renders: string[] }[] }[]',
         description:
-          'The templates this person may switch to here, grouped as a switcher lists them: the space’s own, this person’s, and those the host brings. A row’s `id` is the host’s key for that choice — what `switchTemplate` takes and `currentSwitcherId` names — and `editable` says whether it can be changed in place rather than copied first.',
+          'The templates this person may switch to here, grouped as a switcher lists them: the space’s own, this person’s, and those the host brings. A row’s `id` is the host’s key for that choice — what `switchTemplate` takes and `currentSwitcherId` names — and `editable` says whether it can be changed in place rather than copied first. `renders` names the record types the template declares it draws (its `recordViews` and `draws`), usually none.',
         events: ['templates'],
       },
       {
@@ -1135,7 +1146,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'entities',
     namespace: 'entities',
-    version: '0.3.0',
+    version: '0.4.0',
     title: 'Entities',
     description:
       'The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.',
@@ -1184,6 +1195,26 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         freshness: { own: 'landed', peers: 'on-visit' },
       },
       {
+        path: 'entities.spaceModels',
+        kind: 'state',
+        group: 'content',
+        shape: '{ id: string, name: string, icon: string, description: string, version: number, problems: string[] }[]',
+        description:
+          'The community’s own models as the space keeps them, one that cannot be adopted included: `problems` says why, and is empty for a healthy one, whose fields and relations are its row of `declared`. `id` is the model’s own record, what `shell.openModelEditor` and `shell.deleteModel` take; `version` is raised by every accepted edit.',
+        events: ['entities'],
+        freshness: { own: 'landed', peers: 'on-visit' },
+      },
+      {
+        path: 'entities.hintable',
+        kind: 'state',
+        group: 'content',
+        shape: 'string[]',
+        description:
+          'The built-in kinds whose declaration says how a pass reading a conversation is to understand them, so a space may tune those words (`shell.openModelHints`). A community’s own model may always be tuned, and is not listed.',
+        events: ['entities'],
+        freshness: { own: 'landed', peers: 'on-visit' },
+      },
+      {
         path: 'entities.interpretable',
         kind: 'state',
         group: 'content',
@@ -1211,6 +1242,8 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           'entities.kinds',
           'entities.creatable',
           'entities.declared',
+          'entities.spaceModels',
+          'entities.hintable',
           'entities.interpretable',
           'entities.entitiesLoaded',
         ],
@@ -1464,10 +1497,10 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'shell',
     namespace: 'shell',
-    version: '0.4.0',
+    version: '0.6.0',
     title: 'Shell',
     description:
-      'The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.',
+      'The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.',
     members: [
       {
         path: 'shell.spaces',
@@ -1544,7 +1577,27 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'navigation',
         shape: 'boolean',
         description:
-          'The space’s assistant is open: the agent that builds the space while somebody talks to it. It opens by itself on a space that is new and nothing has been built in, unless the person closed it there.',
+          'The assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app holding the person’s own conversations and each space’s. It opens by itself on a space that is new and nothing has been built in, unless the person closed it there.',
+        events: ['assistant'],
+        freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
+        path: 'shell.assistantNotice',
+        kind: 'state',
+        group: 'navigation',
+        shape: '"unread" | "waiting" | null',
+        description:
+          'Whether any of the assistant’s conversations has something the person has not seen: `unread` for a reply that came back while they were elsewhere, `waiting` for a question or options it waits on them for, which wants a stronger mark. Null for nothing. For a dot on the way into the assistant.',
+        events: ['assistant'],
+        freshness: { own: 'held', peers: 'on-visit' },
+      },
+      {
+        path: 'shell.assistantNotices',
+        kind: 'state',
+        group: 'navigation',
+        shape: 'Record<string, "unread" | "waiting">',
+        description:
+          'The same, by place: a space’s dataset id (a row of `shell.spaces` by its `id`), or `personal` for the person’s own conversations. A place with nothing unseen is absent. For a dot on a space’s face: `shell.assistantNotices[space.id]`.',
         events: ['assistant'],
         freshness: { own: 'held', peers: 'on-visit' },
       },
@@ -1555,7 +1608,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         ambient: true,
         args: [],
         description:
-          'Opens the space’s assistant. Opening it asks it nothing: what it is asked is the person’s to type or say.',
+          'Opens the assistant. Opening it asks it nothing: what it is asked is the person’s to type or say.',
         events: ['assistant'],
       },
       {
@@ -1564,7 +1617,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'navigation',
         ambient: true,
         args: [],
-        description: 'Closes the space’s assistant. A reply it is writing carries on.',
+        description: 'Closes the assistant. A reply it is writing carries on.',
         events: ['assistant'],
       },
       {
@@ -1573,7 +1626,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         group: 'navigation',
         ambient: true,
         args: [],
-        description: 'Opens the space’s assistant where it is closed, and closes it where it is open.',
+        description: 'Opens the assistant where it is closed, and closes it where it is open.',
         events: ['assistant'],
       },
       {
@@ -1592,6 +1645,35 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         args: [{ name: 'link', type: 'string', optional: true }],
         description:
           'Opens the host’s own dialog for joining a space, holding `link` where one is given. Opening it joins nothing: the person presses its button.',
+        events: [],
+      },
+      {
+        path: 'shell.openModelEditor',
+        kind: 'action',
+        group: 'space-settings',
+        ambient: true,
+        args: [{ name: 'id', type: 'string', optional: true }],
+        description:
+          'Opens the host’s own dialog for a model of the space: a new one, or the one `id` names (a row of `entities.spaceModels`). Opening it changes nothing: the person fills it in and presses its button, and the space’s rules decide whether the write is allowed.',
+        events: [],
+      },
+      {
+        path: 'shell.openModelHints',
+        kind: 'action',
+        group: 'space-settings',
+        ambient: true,
+        args: [{ name: 'entity', type: 'string' }],
+        description:
+          'Opens the host’s own dialog for the words that tell a pass reading a conversation how to understand a kind, in this space: a community’s own model, or a built-in of `entities.hintable`. Opening it changes nothing.',
+        events: [],
+      },
+      {
+        path: 'shell.deleteModel',
+        kind: 'action',
+        group: 'space-settings',
+        args: [{ name: 'id', type: 'string' }],
+        description:
+          'Removes a model of the space, by its `id` in `entities.spaceModels`. Records of it keep their data; the space no longer lists the model, and nothing new can be made from it. A host asks the person before it runs it for a template.',
         events: [],
       },
       {
@@ -1725,8 +1807,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
       },
       {
         name: 'assistant',
-        changes: ['shell.assistantOpen'],
-        description: 'The space’s assistant was opened or closed.',
+        changes: ['shell.assistantOpen', 'shell.assistantNotice', 'shell.assistantNotices'],
+        description:
+          'The assistant was opened or closed, or one of its conversations came to have, or stopped having, something the person has not seen.',
       },
       {
         name: 'modules',

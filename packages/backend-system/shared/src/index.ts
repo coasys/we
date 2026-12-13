@@ -159,10 +159,15 @@ export type {
   AgentSessionStatus,
   DatasetChangeHandlers,
   DatasetLifecyclePort,
+  DatasetLog,
+  DatasetLogLevel,
+  DatasetLogLine,
   DatasetRef,
+  DatasetStatus,
+  DatasetSyncState,
   SharingOption,
 } from './lifecycle';
-export { isSessionTimeout, parseServerUrl, SessionTimeoutError } from './lifecycle';
+export { AgentExistsError, isAgentExists, isSessionTimeout, parseServerUrl, SessionTimeoutError } from './lifecycle';
 export { manifestEntries } from './manifestEntry';
 export type { EntityManifestEntry, EntityManifestProperty } from './manifestEntry';
 export { NAME_CANDIDATES, nameFromProperties, namePropertyOf } from './recordName';
@@ -327,6 +332,7 @@ export type {
 export type { ShapeInput, ShapeStore, StoredShape } from './shapes';
 export type { PersonPort } from './persons';
 export type {
+  CustodyDeviceView,
   DeviceKeyView,
   DeviceNameView,
   DeviceRequestView,

@@ -64,6 +64,10 @@ Semantics:
 - **Clean URLs:** a field back at its declared `initial` removes its param.
   Defaults are never spelled out in the address.
 - **Precedence on mount:** URL param > persisted value > declared `initial`.
+- **The field follows the address:** when a link, Back or Forward changes the
+  param, the field is set again by the same precedence, so a template root's
+  field (mounted across pages) follows `?shelf=mine` rather than keeping what
+  it mounted with.
 - Param names are short and per-view (`type`, `sort`, `dir`, `q`); two lists
   on one page must not share names.
 - The machinery is the host's `$routeParams` binding (app shell wires it from

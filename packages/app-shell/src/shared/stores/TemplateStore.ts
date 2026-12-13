@@ -67,6 +67,12 @@ export type TemplateSwitcherItem = {
    * now (see `reserveTemplateId`), so that state cannot arise and one predicate answers both.
    */
   editable: boolean;
+  /**
+   * The record types it declares it draws — the keys of its `meta.recordViews` and the `entity` of each entry in its
+   * `meta.draws`. Empty for most. Its schema is not read, so a type it draws only through a `query` block there is
+   * not listed.
+   */
+  renders: string[];
 };
 export type TemplateSwitcherGroup = { label: string; items: TemplateSwitcherItem[] };
 
@@ -107,6 +113,9 @@ export interface AppBrand {
   /** The bundle's own page that "About" opens, by the id it is opened at; empty when it has none. */
   aboutPage: string;
 }
+
+/** A space's dataset as a write into it needs it: its id, and the handle its records are written through. */
+export type SpaceDataset = Pick<AppDataset, 'id' | 'handle'>;
 
 /** Where a template is stored, and what its record says of it. See {@link TemplateStore.storedAt}. */
 export interface StoredTemplate {
@@ -163,9 +172,10 @@ export interface TemplateStore {
   /**
    * Give a space its own copy of a template the app has, answering the copy's id — how a starter that
    * names a `template` starts a space on one it may change. Undefined when there is no such template.
+   * The dataset is given, not looked up, so a space being made can have its copy before it is listed.
    * Wiring, not template API.
    */
-  forkIntoSpace: (templateId: string, datasetId: string) => Promise<string | undefined>;
+  forkIntoSpace: (templateId: string, dataset: SpaceDataset) => Promise<string | undefined>;
   deleteRefusedTemplate: (recordId: string) => Promise<void>;
   installTemplate: (templateId: string) => Promise<void>;
   uninstallTemplate: (templateId: string) => Promise<void>;

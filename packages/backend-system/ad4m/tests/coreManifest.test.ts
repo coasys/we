@@ -183,3 +183,14 @@ describe('every core entity is registered somewhere', () => {
     for (const name of registered) expect(entityNames).toContain(name);
   });
 });
+
+describe('a space made without a description', () => {
+  it('has no placeholder written for it', () => {
+    for (const shape of [shapeSummary(Classes.Space), shapeSummary(compiled.Space)]) {
+      if (!shape) continue;
+      const description = shape.properties.find((p) => p.path === 'we://description');
+      expect(description?.required).toBe(false);
+      expect(String(description?.initial ?? '')).not.toContain('uninitialized');
+    }
+  });
+});
