@@ -62,9 +62,19 @@ export function bundleIdOf(name: string): string {
   return id || 'space';
 }
 
-/** A template with nothing kept of where it was read from, under a bundle-local id. */
+/**
+ * A template with nothing kept of where it was read from, under a bundle-local id.
+ *
+ * Copied through JSON, not `structuredClone`: a template is JSON by definition, and the one on screen
+ * reaches here as a reactive store, a proxy that a structured clone refuses to copy.
+ */
 function asPiece(schema: TemplateSchema, id: string): TemplateSchema & { id: string } {
-  const { source: _source, _fromSpace: _space, _fromStranger: _stranger, ...rest } = structuredClone(schema);
+  const {
+    source: _source,
+    _fromSpace: _space,
+    _fromStranger: _stranger,
+    ...rest
+  } = JSON.parse(JSON.stringify(schema)) as TemplateSchema;
   return { ...rest, id };
 }
 
