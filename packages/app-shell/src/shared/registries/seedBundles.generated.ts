@@ -43677,37 +43677,58 @@ export const seedBundles: Bundle[] = [
                       ],
                     },
                     {
-                      type: '$if',
-                      props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
-                        then: {
-                          type: 'Row',
-                          props: { gap: '200', pr: '400' },
-                          children: [
-                            {
+                      type: 'Row',
+                      props: { gap: '200', pr: '400' },
+                      children: [
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: 'baseStore.canAddHosts' },
+                            then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'baseStore.openPage', args: ['settings'] },
                               },
-                              children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                              children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
                             },
-                            {
-                              type: 'we-button',
-                              props: {
-                                variant: 'ghost',
-                                size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
-                              },
+                          },
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                            then: {
+                              type: 'Row',
+                              props: { gap: '200' },
                               children: [
-                                { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
-                                'Security',
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                                },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
+                                    'Security',
+                                  ],
+                                },
                               ],
                             },
-                          ],
+                          },
                         },
-                      },
+                      ],
                     },
                   ],
                 },
@@ -43842,37 +43863,58 @@ export const seedBundles: Bundle[] = [
                       ],
                     },
                     {
-                      type: '$if',
-                      props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
-                        then: {
-                          type: 'Row',
-                          props: { gap: '200', pr: '400' },
-                          children: [
-                            {
+                      type: 'Row',
+                      props: { gap: '200', pr: '400' },
+                      children: [
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: 'baseStore.canAddHosts' },
+                            then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'baseStore.openPage', args: ['settings'] },
                               },
-                              children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                              children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
                             },
-                            {
-                              type: 'we-button',
-                              props: {
-                                variant: 'ghost',
-                                size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
-                              },
+                          },
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                            then: {
+                              type: 'Row',
+                              props: { gap: '200' },
                               children: [
-                                { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
-                                'Security',
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                                },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
+                                    'Security',
+                                  ],
+                                },
                               ],
                             },
-                          ],
+                          },
                         },
-                      },
+                      ],
                     },
                   ],
                 },
@@ -44286,37 +44328,58 @@ export const seedBundles: Bundle[] = [
                       ],
                     },
                     {
-                      type: '$if',
-                      props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
-                        then: {
-                          type: 'Row',
-                          props: { gap: '200', pr: '400' },
-                          children: [
-                            {
+                      type: 'Row',
+                      props: { gap: '200', pr: '400' },
+                      children: [
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: 'baseStore.canAddHosts' },
+                            then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'baseStore.openPage', args: ['settings'] },
                               },
-                              children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                              children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
                             },
-                            {
-                              type: 'we-button',
-                              props: {
-                                variant: 'ghost',
-                                size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
-                              },
+                          },
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                            then: {
+                              type: 'Row',
+                              props: { gap: '200' },
                               children: [
-                                { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
-                                'Security',
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                                },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
+                                    'Security',
+                                  ],
+                                },
                               ],
                             },
-                          ],
+                          },
                         },
-                      },
+                      ],
                     },
                   ],
                 },
@@ -44336,69 +44399,85 @@ export const seedBundles: Bundle[] = [
                       ],
                     },
                     {
-                      type: 'Column',
-                      props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
-                      children: [
-                        {
-                          type: '$each',
-                          props: { items: { $: 'baseStore.connections' }, as: 'place' },
+                      type: '$if',
+                      props: {
+                        condition: { $: 'baseStore.connections.length > 0' },
+                        then: {
+                          type: 'Column',
+                          props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
                           children: [
                             {
-                              type: 'we-button',
-                              props: {
-                                variant: 'bare',
-                                width: '100%',
-                                disabled: { $: 'baseStore.busy' },
-                                onClick: { $invoke: 'baseStore.choose', args: [{ $: 'place.id' }] },
-                              },
+                              type: '$each',
+                              props: { items: { $: 'baseStore.connections' }, as: 'place' },
                               children: [
                                 {
-                                  type: 'Row',
+                                  type: 'we-button',
                                   props: {
+                                    variant: 'bare',
                                     width: '100%',
-                                    gap: '400',
-                                    ay: 'center',
-                                    px: '400',
-                                    py: '400',
-                                    borderBottom: '1px solid border',
-                                    opacity: 1,
-                                    hoverProps: { bg: 'surface-hover' },
+                                    disabled: { $: 'baseStore.busy' },
+                                    onClick: { $invoke: 'baseStore.choose', args: [{ $: 'place.id' }] },
                                   },
                                   children: [
                                     {
                                       type: 'Row',
                                       props: {
-                                        width: '44px',
-                                        height: '44px',
-                                        r: 'full',
-                                        bg: 'surface-sunken',
-                                        ax: 'center',
+                                        width: '100%',
+                                        gap: '400',
                                         ay: 'center',
-                                        flexShrink: '0',
+                                        px: '400',
+                                        py: '400',
+                                        borderBottom: '1px solid border',
+                                        opacity: 1,
+                                        hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
-                                        { type: 'we-icon', props: { name: { $: 'place.icon' }, color: 'accent-text' } },
-                                      ],
-                                    },
-                                    {
-                                      type: 'Column',
-                                      props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
-                                      children: [
-                                        { type: 'we-text', children: [{ $: 'place.label' }] },
                                         {
-                                          type: 'we-text',
-                                          props: { variant: 'footnote', color: 'text-muted' },
-                                          children: [{ $: 'place.detail' }],
+                                          type: 'Row',
+                                          props: {
+                                            width: '44px',
+                                            height: '44px',
+                                            r: 'full',
+                                            bg: 'surface-sunken',
+                                            ax: 'center',
+                                            ay: 'center',
+                                            flexShrink: '0',
+                                          },
+                                          children: [
+                                            {
+                                              type: 'we-icon',
+                                              props: { name: { $: 'place.icon' }, color: 'accent-text' },
+                                            },
+                                          ],
+                                        },
+                                        {
+                                          type: 'Column',
+                                          props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                          children: [
+                                            { type: 'we-text', children: [{ $: 'place.label' }] },
+                                            {
+                                              type: 'we-text',
+                                              props: { variant: 'footnote', color: 'text-muted' },
+                                              children: [{ $: 'place.detail' }],
+                                            },
+                                          ],
+                                        },
+                                        {
+                                          type: '$if',
+                                          props: {
+                                            condition: { $: 'place.chosen' },
+                                            then: {
+                                              type: 'we-tag',
+                                              props: { tone: 'neutral' },
+                                              children: ['Last used'],
+                                            },
+                                            else: {
+                                              type: 'we-icon',
+                                              props: { name: 'caret-right', color: 'text-faint' },
+                                            },
+                                          },
                                         },
                                       ],
-                                    },
-                                    {
-                                      type: '$if',
-                                      props: {
-                                        condition: { $: 'place.chosen' },
-                                        then: { type: 'we-tag', props: { tone: 'neutral' }, children: ['Last used'] },
-                                        else: { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
-                                      },
                                     },
                                   ],
                                 },
@@ -44406,7 +44485,34 @@ export const seedBundles: Bundle[] = [
                             },
                           ],
                         },
-                      ],
+                      },
+                    },
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: 'baseStore.canAddHosts && baseStore.connections.length == 0' },
+                        then: {
+                          type: 'Column',
+                          props: { gap: '300', ax: 'start' },
+                          children: [
+                            {
+                              type: 'we-text',
+                              props: { color: 'text-muted' },
+                              children: [
+                                'You haven’t added a host yet. A host keeps your spaces and is always available.',
+                              ],
+                            },
+                            {
+                              type: 'we-button',
+                              props: {
+                                variant: 'primary',
+                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                              },
+                              children: ['Add a host'],
+                            },
+                          ],
+                        },
+                      },
                     },
                     {
                       id: 'base__hosted',
@@ -44511,37 +44617,58 @@ export const seedBundles: Bundle[] = [
                       ],
                     },
                     {
-                      type: '$if',
-                      props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
-                        then: {
-                          type: 'Row',
-                          props: { gap: '200', pr: '400' },
-                          children: [
-                            {
+                      type: 'Row',
+                      props: { gap: '200', pr: '400' },
+                      children: [
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: 'baseStore.canAddHosts' },
+                            then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'baseStore.openPage', args: ['settings'] },
                               },
-                              children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                              children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
                             },
-                            {
-                              type: 'we-button',
-                              props: {
-                                variant: 'ghost',
-                                size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
-                              },
+                          },
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                            then: {
+                              type: 'Row',
+                              props: { gap: '200' },
                               children: [
-                                { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
-                                'Security',
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                                },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
+                                    'Security',
+                                  ],
+                                },
                               ],
                             },
-                          ],
+                          },
                         },
-                      },
+                      ],
                     },
                   ],
                 },
@@ -44594,6 +44721,374 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
+            condition: { $: "baseStore.page == 'settings'" },
+            then: {
+              id: 'base__settings',
+              type: 'Column',
+              props: {
+                position: 'fixed',
+                top: '0',
+                left: '0',
+                width: '100vw',
+                height: '100dvh',
+                bg: 'page',
+                overflowY: 'auto',
+                zIndex: 'modal',
+                gap: '600',
+                pb: '800',
+              },
+              children: [
+                {
+                  type: 'Row',
+                  props: { minHeight: '72px', ay: 'center', px: '400' },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: { variant: 'ghost', onClick: { $invoke: 'baseStore.closePage' } },
+                      children: [{ type: 'we-icon', props: { name: 'arrow-left', slot: 'start' } }, 'Back'],
+                    },
+                  ],
+                },
+                {
+                  type: 'Column',
+                  props: { width: '100%', maxWidth: '720px', mx: 'auto', px: '600', gap: '500' },
+                  children: [
+                    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Settings'] },
+                    {
+                      type: 'Column',
+                      props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
+                      children: [
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: 'baseStore.busy' },
+                            onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: 1,
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'devices', color: 'accent-text' } }],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Devices'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: ['Your hosts and linked devices.'],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: "baseStore.busy || baseStore.did == ''" },
+                            onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: { $: "baseStore.did == '' ? 0.55 : 1" },
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'shield-check', color: 'accent-text' } },
+                                  ],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Security'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: [
+                                        {
+                                          $: "baseStore.did != '' ? 'Where your master key is kept.' : 'Set up your identity first.'",
+                                        },
+                                      ],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: 'baseStore.busy || true' },
+                            onClick: { $invoke: 'baseStore.closePage' },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: { $: 'true ? 0.55 : 1' },
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'user', color: 'accent-text' } }],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Profile'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: ['Connect to a host first.'],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: 'baseStore.busy || true' },
+                            onClick: { $invoke: 'baseStore.closePage' },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: { $: 'true ? 0.55 : 1' },
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'planet', color: 'accent-text' } }],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Spaces'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: ['Connect to a host first.'],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: 'baseStore.busy || true' },
+                            onClick: { $invoke: 'baseStore.closePage' },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: { $: 'true ? 0.55 : 1' },
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'palette', color: 'accent-text' } }],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Appearance'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: ['Connect to a host first.'],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: 'baseStore.busy || true' },
+                            onClick: { $invoke: 'baseStore.closePage' },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: { $: 'true ? 0.55 : 1' },
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'squares-four', color: 'accent-text' } },
+                                  ],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Apps and templates'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: ['Connect to a host first.'],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+        {
+          type: '$if',
+          props: {
             condition: { $: "baseStore.page == 'devices'" },
             then: {
               id: 'base__devices',
@@ -44626,7 +45121,153 @@ export const seedBundles: Bundle[] = [
                   type: 'Column',
                   props: { width: '100%', maxWidth: '720px', mx: 'auto', px: '600', gap: '500' },
                   children: [
-                    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Your devices'] },
+                    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Devices'] },
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: 'baseStore.canAddHosts' },
+                        then: {
+                          type: 'Column',
+                          props: { gap: '400' },
+                          children: [
+                            { type: 'we-text', props: { variant: 'heading-md', tag: 'h2' }, children: ['Hosts'] },
+                            {
+                              type: 'we-text',
+                              props: { color: 'text-muted' },
+                              children: [
+                                'A host keeps your spaces and is always available. Add your own, or one you trust.',
+                              ],
+                            },
+                            {
+                              type: 'Column',
+                              props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
+                              children: [
+                                {
+                                  type: '$each',
+                                  props: { items: { $: 'baseStore.hosts' }, as: 'entry' },
+                                  children: [
+                                    {
+                                      type: 'Row',
+                                      props: {
+                                        gap: '400',
+                                        px: '400',
+                                        py: '300',
+                                        ay: 'center',
+                                        borderBottom: '1px solid border',
+                                      },
+                                      children: [
+                                        { type: 'we-icon', props: { name: 'hard-drives', color: 'accent-text' } },
+                                        {
+                                          type: 'Column',
+                                          props: { gap: '100', flex: '1', minWidth: '0' },
+                                          children: [
+                                            { type: 'we-text', children: [{ $: 'entry.name' }] },
+                                            {
+                                              type: 'we-text',
+                                              props: { variant: 'footnote', color: 'text-muted' },
+                                              children: [{ $: 'entry.address' }],
+                                            },
+                                          ],
+                                        },
+                                        {
+                                          type: 'we-button',
+                                          props: {
+                                            variant: 'ghost',
+                                            size: 'sm',
+                                            onClick: {
+                                              $invoke: 'baseStore.removeHost',
+                                              args: [{ $: 'entry.address' }],
+                                            },
+                                          },
+                                          children: ['Remove'],
+                                        },
+                                      ],
+                                    },
+                                  ],
+                                },
+                                {
+                                  type: '$if',
+                                  props: {
+                                    condition: { $: 'baseStore.hosts.length == 0' },
+                                    then: {
+                                      type: 'we-text',
+                                      props: { color: 'text-muted', px: '400', py: '400' },
+                                      children: ['No hosts yet.'],
+                                    },
+                                  },
+                                },
+                              ],
+                            },
+                            {
+                              type: 'Column',
+                              props: { gap: '200' },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: { gap: '200', ay: 'center' },
+                                  children: [
+                                    {
+                                      type: 'we-input',
+                                      props: {
+                                        flex: '1',
+                                        minWidth: '0',
+                                        label: 'Host address',
+                                        placeholder: 'https://host.example:12000',
+                                        value: { $: 'baseStore.hostAddress' },
+                                        onInput: { $invoke: 'baseStore.setHostAddress', args: [{ $: 'event.detail' }] },
+                                      },
+                                    },
+                                    {
+                                      type: 'we-button',
+                                      props: {
+                                        variant: 'solid',
+                                        loading: { $: 'baseStore.hostBusy' },
+                                        disabled: { $: "baseStore.hostBusy || baseStore.hostAddress == ''" },
+                                        onClick: { $invoke: 'baseStore.addHost' },
+                                      },
+                                      children: ['Add host'],
+                                    },
+                                  ],
+                                },
+                                {
+                                  type: 'we-text',
+                                  props: { variant: 'footnote', color: 'text-muted' },
+                                  children: ['Use an https:// address. http:// works only for a host on this device.'],
+                                },
+                                {
+                                  type: '$if',
+                                  props: {
+                                    condition: { $: "baseStore.hostError != ''" },
+                                    then: {
+                                      type: 'we-alert',
+                                      props: { tone: 'danger' },
+                                      children: [{ $: 'baseStore.hostError' }],
+                                    },
+                                  },
+                                },
+                              ],
+                            },
+                            {
+                              type: '$if',
+                              props: {
+                                condition: { $: 'baseStore.hosts.length > 0' },
+                                then: {
+                                  type: 'Row',
+                                  children: [
+                                    {
+                                      type: 'we-button',
+                                      props: { variant: 'primary', onClick: { $invoke: 'baseStore.showConnections' } },
+                                      children: ['Choose a host to connect to'],
+                                    },
+                                  ],
+                                },
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    },
+                    { type: 'we-text', props: { variant: 'heading-md', tag: 'h2' }, children: ['Linked devices'] },
                     {
                       type: 'Column',
                       props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
@@ -44689,7 +45330,7 @@ export const seedBundles: Bundle[] = [
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', color: 'text-muted' },
-                      children: ['To make changes, open Settings after you connect.'],
+                      children: ['To change linked devices, open Settings after you connect.'],
                     },
                   ],
                 },

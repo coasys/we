@@ -41,6 +41,7 @@ import type {
   BaseExecutorState,
   BaseHandOff,
   BaseHost,
+  BaseHostEntry,
   BaseIdentityStep,
   BaseSignIn,
 } from '../platform/baseHost';
@@ -54,7 +55,10 @@ export interface BaseStore {
    * `offline`, `handing-off` while the chosen connection is reached, `session` once WE's app has it.
    */
   stage: Accessor<BaseStage>;
-  /** A page open over the stage: `devices` or `security`, read-only; empty for none. */
+  /**
+   * A page open over the stage: `settings` (the menu), `hosts` (the list and adding one), `devices` or
+   * `security` (read-only); empty for none.
+   */
   page: Accessor<BasePage>;
   /** What this device is: `computer`, `phone` or `browser`. */
   hostKind: Accessor<BaseHost['kind']>;
@@ -89,6 +93,21 @@ export interface BaseStore {
   signInFirst: Accessor<BaseSignIn | ''>;
   /** The places a session can be had from here, for the connection choice. */
   connections: Accessor<BaseConnectionRow[]>;
+  /** This device keeps a list of hosts the person adds (the phone): Settings is offered before a session. */
+  canAddHosts: Accessor<boolean>;
+  /** The hosts added, each also one of `connections`. */
+  hosts: Accessor<BaseHostEntry[]>;
+  /** The address typed in the add-host input. */
+  hostAddress: Accessor<string>;
+  setHostAddress: (address: string) => void;
+  /** Why the last host was not added, in words a person reads; empty when it was, or none was tried. */
+  hostError: Accessor<string>;
+  /** A host is being added. */
+  hostBusy: Accessor<boolean>;
+  /** Adds the host at `hostAddress`, and lists it as a place to connect. */
+  addHost: () => Promise<void>;
+  /** Forgets the host at `address`. */
+  removeHost: (address: string) => Promise<void>;
   /** A step or a connection is under way. */
   busy: Accessor<boolean>;
   /** How the last identity step ended, or empty. */
@@ -114,8 +133,9 @@ export interface BaseStore {
   retry: () => Promise<void>;
   /** Back to the connection choice, from the offline state or the first run's end. */
   showConnections: () => Promise<void>;
-  /** Opens a read-only page over the stage: `devices` or `security`. */
+  /** Opens a page over the stage. */
   openPage: (page: BasePage) => void;
+  /** Closes the page, back to the one it was opened from, or to the stage. */
   closePage: () => void;
   /**
    * The host's own: a session the app had came back unreachable, and the offline state is due
@@ -128,7 +148,7 @@ export interface BaseStore {
 export type BaseStage =
   'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session';
 
-export type BasePage = '' | 'devices' | 'security';
+export type BasePage = '' | 'settings' | 'devices' | 'security';
 
 /** Where a session handed back goes: the offline state, or the connection choice. */
 export type BaseHandBack = 'offline' | 'connect';
@@ -208,7 +228,7 @@ const BASE_PICK_KEY = 'we.base.connection.pick';
 const CONNECTION_ICONS: Record<BaseConnection['kind'], string> = {
   'this-device': 'laptop',
   server: 'hard-drives',
-  'key-host': 'device-mobile',
+  'key-host': 'hard-drives',
   connect: 'plugs-connected',
 };
 
@@ -220,6 +240,8 @@ const KIND_WORDS: Record<string, string> = {
   'community-host': 'Server',
   browser: 'Browser',
 };
+
+const PAGES: readonly BasePage[] = ['settings', 'devices', 'security'];
 
 const message = (e: unknown) => (e instanceof Error ? e.message : String(e));
 
@@ -277,6 +299,12 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
 
   const [stage, setStage] = signal<BaseStage>('loading');
   const [page, setPage] = signal<BasePage>('');
+  // The pages a page was opened from, so Back from Hosts is Settings and Back from Settings the stage.
+  let pageTrail: BasePage[] = [];
+  const [hosts, setHosts] = signal<BaseHostEntry[]>([]);
+  const [hostAddress, setHostAddress] = signal('');
+  const [hostError, setHostError] = signal('');
+  const [hostBusy, setHostBusy] = signal(false);
   const [executor, setExecutor] = signal<BaseExecutorState | null>(host.executor?.state() ?? null);
   const [custody, setCustody] = signal<IdentityCustodyView | null>(null);
   // Read with `custody`, and as old as it.
@@ -350,6 +378,25 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     if (startNowChosen()) return false;
     if (safely(() => source.skipped?.() ?? false, false)) return false;
     return true;
+  }
+
+  const clearPages = () => {
+    pageTrail = [];
+    setPage('');
+  };
+
+  /** The hosts added, and the places they are, read again. */
+  async function refreshHosts(): Promise<void> {
+    const list = host.hosts;
+    if (!list) return;
+    try {
+      setHosts(await list.list());
+    } catch (e) {
+      setHostError(`Couldn't load your hosts: ${message(e)}`);
+    }
+    // Each host is a place to connect: the choice is read again with the list. Not a new generation:
+    // a pass already under way is not overtaken by a host being added.
+    await loadConnections(() => stage() !== 'session');
   }
 
   async function loadConnections(current: () => boolean): Promise<BaseConnection[] | null> {
@@ -449,7 +496,7 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
       setChosen(id);
       setError('');
       setOfflineReason('');
-      setPage('');
+      clearPages();
     });
     safely(() => storage.setItem(BASE_CONNECTION_KEY, id), undefined);
     const picked = how.chosen === true || pick === id;
@@ -614,13 +661,58 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     },
     showConnections: async () => {
       auto = false;
-      setPage('');
+      clearPages();
       const asked = ++generation;
       const list = await loadConnections(() => asked === generation);
       if (list) setStage('connect');
     },
-    openPage: (next) => setPage(next === 'devices' || next === 'security' ? next : ''),
-    closePage: () => setPage(''),
+    openPage: (next) => {
+      if (!PAGES.includes(next)) return clearPages();
+      if (next === page()) return;
+      // The menu is only offered where hosts can be added.
+      if (next === 'settings' && !host.hosts) return;
+      if (page()) pageTrail.push(page());
+      setPage(next);
+    },
+    closePage: () => setPage(pageTrail.pop() ?? ''),
+    canAddHosts: () => !!host.hosts,
+    hosts,
+    hostAddress,
+    setHostAddress,
+    hostError,
+    hostBusy,
+    addHost: async () => {
+      const list = host.hosts;
+      const address = hostAddress().trim();
+      if (!list || !address || hostBusy()) return;
+      batch(() => {
+        setHostBusy(true);
+        setHostError('');
+      });
+      try {
+        await list.add(address);
+        batch(() => {
+          setHostAddress('');
+          setError('');
+        });
+        await refreshHosts();
+      } catch (e) {
+        setHostError(message(e));
+      } finally {
+        setHostBusy(false);
+      }
+    },
+    removeHost: async (address) => {
+      const list = host.hosts;
+      if (!list) return;
+      try {
+        await list.remove(address);
+        setHostError('');
+      } catch (e) {
+        setHostError(message(e));
+      }
+      await refreshHosts();
+    },
     handBack: (reason, to = 'offline') => {
       generation++;
       if (to === 'connect') {
@@ -641,6 +733,8 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     },
   };
 
+  // The hosts already added, for Settings; the connection choice reads its own list.
+  void host.hosts?.list().then(setHosts, (e: unknown) => setHostError(`Couldn't load your hosts: ${message(e)}`));
   void evaluate();
   return store;
 }

@@ -1,16 +1,19 @@
 /**
  * The phone's host: its identity read from the device key plugin, the three doors it opens, and the
- * places it offers — the executor its key logs in to, and AD4M Connect.
+ * places it offers — the hosts the person added, and nothing else: never AD4M Connect.
  */
-import type { BackendConnector } from '@we/app-shell/shared';
+import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
+import type { BackendConnector, BaseHostList } from '@we/app-shell/shared';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { DeviceKeyPlugin, PhoneIdentityView } from './deviceKey';
 import type { DeviceKeyConnectorDeps } from './deviceKeyConnector';
 import { KeyLoginRefused, KeyLoginUnreachable } from './deviceKeyConnector';
-import { keyHostConnection, phoneBaseHost, phoneIdentitySource } from './phoneBaseHost';
+import { addHostAddress, HOSTS_KEY, KEY_HOST_KEY, parseHostAddress, readHosts, removeHostAddress } from './keyHost';
+import { hostEntry, keyHostConnection, phoneBaseHost, phoneIdentitySource } from './phoneBaseHost';
 import type { PageNav } from './phoneCustody';
-import { CONNECT, ConnectUnreachable } from './webBaseHost';
 
 const DID = 'did:scid:coasys:1:QmTestIdentity';
 const KEY_HOST = 'https://executor.example:12000';
@@ -47,8 +50,6 @@ function nav(here = '/~/home'): PageNav & { went: string[] } {
   const went: string[] = [];
   return { went, here: () => here, assign: (url) => went.push(url) };
 }
-
-const fallback = { initialize: async () => ({}) } as unknown as BackendConnector;
 
 describe('the phone identity source', () => {
   it('reads an identity the phone has joined', async () => {
@@ -112,97 +113,117 @@ describe('the phone identity source', () => {
   });
 });
 
+const memory = (initial: Record<string, string> = {}) => {
+  const data = new Map(Object.entries(initial));
+  return {
+    getItem: (key: string) => data.get(key) ?? null,
+    setItem: (key: string, value: string) => void data.set(key, value),
+    removeItem: (key: string) => void data.delete(key),
+  };
+};
+
 describe('keyHostConnection', () => {
-  it('names the executor by its host', () => {
-    expect(keyHostConnection(KEY_HOST)).toMatchObject({
-      id: 'key-host',
+  it('names the executor by its host, and its id is the address', () => {
+    expect(keyHostConnection(hostEntry(KEY_HOST))).toMatchObject({
+      id: KEY_HOST,
       kind: 'key-host',
       label: 'executor.example:12000',
     });
   });
 
-  it('keeps the whole address as the label when it is not a URL', () => {
-    expect(keyHostConnection('not a url').label).toBe('not a url');
+  it('keeps the whole address as the name when it is not a URL', () => {
+    expect(hostEntry('not a url').name).toBe('not a url');
+  });
+});
+
+describe('the hosts a phone keeps', () => {
+  it('lists what was added, and the host the join page remembered', () => {
+    const storage = memory({
+      [HOSTS_KEY]: JSON.stringify(['https://a.example']),
+      [KEY_HOST_KEY]: 'https://b.example/',
+    });
+    expect(readHosts(storage)).toEqual(['https://a.example', 'https://b.example']);
+    expect(readHosts(memory())).toEqual([]);
+    expect(readHosts(memory({ [HOSTS_KEY]: 'not json' }))).toEqual([]);
+  });
+
+  it('adds an https address once, as its origin', () => {
+    const storage = memory();
+    expect(addHostAddress(' https://a.example:12000/some/path ', storage)).toBe('https://a.example:12000');
+    addHostAddress('https://a.example:12000', storage);
+    expect(readHosts(storage)).toEqual(['https://a.example:12000']);
+  });
+
+  it('takes http only for a host on this device', () => {
+    expect(parseHostAddress('http://127.0.0.1:12000')).toBe('http://127.0.0.1:12000');
+    expect(parseHostAddress('http://localhost:12000')).toBe('http://localhost:12000');
+    expect(() => parseHostAddress('http://host.example')).toThrow('Use an https:// address');
+  });
+
+  it('says in words why an address is not taken', () => {
+    expect(() => parseHostAddress('host.example')).toThrow('That isn’t an address');
+    expect(() => parseHostAddress('ftp://host.example')).toThrow('Use an https:// address');
+    expect(readHosts(memory())).toEqual([]);
+  });
+
+  it('forgets a host, including the one the join page remembered', () => {
+    const storage = memory({ [HOSTS_KEY]: JSON.stringify(['https://a.example']), [KEY_HOST_KEY]: 'https://b.example' });
+    removeHostAddress('https://b.example', storage);
+    expect(readHosts(storage)).toEqual(['https://a.example']);
+    removeHostAddress('https://a.example', storage);
+    expect(readHosts(storage)).toEqual([]);
   });
 });
 
 describe('the phone host', () => {
-  it('offers the key host first when the phone was told one, and AD4M Connect always', async () => {
-    const told = phoneBaseHost({ plugin: plugin(), fallback, keyHost: () => KEY_HOST, nav: nav() });
-    expect((await told.connections()).map((c) => c.kind)).toEqual(['key-host', 'connect']);
-    const none = phoneBaseHost({ plugin: plugin(), fallback, keyHost: () => null, nav: nav() });
-    expect(await none.connections()).toEqual([CONNECT]);
+  const listOf = (...addresses: string[]): BaseHostList => ({
+    list: async () => addresses.map(hostEntry),
+    add: async (address) => hostEntry(address),
+    remove: async () => {},
   });
 
-  it('logs in with the device key on the key host, with no other way to sign in behind it', async () => {
+  it('offers every host the person added, and nothing else: no AD4M Connect', async () => {
+    const told = phoneBaseHost({ plugin: plugin(), hosts: listOf(KEY_HOST, 'https://b.example'), nav: nav() });
+    const connections = await told.connections();
+    expect(connections.map((c) => c.id)).toEqual([KEY_HOST, 'https://b.example']);
+    expect(connections.map((c) => c.kind)).toEqual(['key-host', 'key-host']);
+    expect(await phoneBaseHost({ plugin: plugin(), hosts: listOf(), nav: nav() }).connections()).toEqual([]);
+  });
+
+  it('lets the person add and forget hosts, which is the one way in', () => {
+    const host = phoneBaseHost({ plugin: plugin(), hosts: listOf(), nav: nav() });
+    expect(host.hosts).toBeDefined();
+    expect(host.signedInTo).toBeUndefined();
+  });
+
+  it('logs in with the device key on the host that was picked', async () => {
     const made = { initialize: async () => ({}) } as unknown as BackendConnector;
     const keyConnector = vi.fn((_deps: DeviceKeyConnectorDeps) => made);
     const p = plugin();
-    const host = phoneBaseHost({ plugin: p, fallback, keyHost: () => KEY_HOST, nav: nav(), keyConnector });
-    expect(await host.connector(keyHostConnection(KEY_HOST))).toBe(made);
+    const host = phoneBaseHost({ plugin: p, hosts: listOf(KEY_HOST, 'https://b.example'), nav: nav(), keyConnector });
+    expect(await host.connector(keyHostConnection(hostEntry('https://b.example')))).toBe(made);
     const deps = keyConnector.mock.calls[0][0];
     expect(deps.plugin?.()).toBe(p);
-    expect(deps.keyHost?.()).toBe(KEY_HOST);
+    expect(deps.keyHost?.()).toBe('https://b.example');
     expect(Object.keys(deps).sort()).toEqual(['keyHost', 'nav', 'plugin']);
   });
 
-  it('hands AD4M Connect the browser connector', async () => {
-    const keyConnector = vi.fn();
-    const initialize = vi.fn(async () => ({}));
-    const host = phoneBaseHost({
-      plugin: plugin(),
-      fallback: { initialize } as unknown as BackendConnector,
-      nav: nav(),
-      keyConnector,
-      remembered: () => null,
-    });
-    await (await host.connector(CONNECT)).initialize({} as never);
-    expect(initialize).toHaveBeenCalledTimes(1);
-    expect(keyConnector).not.toHaveBeenCalled();
+  it('stores its hosts in the app, and reads them back as connections', async () => {
+    const host = phoneBaseHost({ plugin: plugin(), nav: nav() });
+    await host.hosts!.add('https://stored.example');
+    expect((await host.connections()).map((c) => c.id)).toContain('https://stored.example');
+    await host.hosts!.remove('https://stored.example');
+    expect((await host.connections()).map((c) => c.id)).not.toContain('https://stored.example');
+    await expect(host.hosts!.add('nope')).rejects.toThrow('That isn’t an address');
   });
 
-  /*
-    Found on a real phone: relaunched with the executor AD4M Connect signed in to last switched off,
-    the app drew AD4M Connect's own connect screen rather than the base's offline state.
-  */
-  it("hands back as unreachable when AD4M Connect's last executor does not answer", async () => {
-    const initialize = vi.fn(async () => ({}));
-    const host = phoneBaseHost({
-      plugin: plugin(),
-      fallback: { initialize } as unknown as BackendConnector,
-      nav: nav(),
-      online: () => true,
-      remembered: () => 'http://10.0.2.2:12000',
-      reach: async () => {
-        throw new TypeError('Failed to fetch');
-      },
-    });
-    const failed = await (await host.connector(CONNECT)).initialize({} as never).catch((e: unknown) => e);
-    expect(failed).toBeInstanceOf(ConnectUnreachable);
-    expect(host.isUnreachable?.(failed)).toBe(true);
-    expect(initialize).not.toHaveBeenCalled();
-  });
-
-  it('opens AD4M Connect when the person chooses it, without asking that executor first', async () => {
-    const initialize = vi.fn(async () => ({}));
-    const reach = vi.fn(async () => {
-      throw new TypeError('Failed to fetch');
-    });
-    const host = phoneBaseHost({
-      plugin: plugin(),
-      fallback: { initialize } as unknown as BackendConnector,
-      nav: nav(),
-      online: () => true,
-      remembered: () => 'http://10.0.2.2:12000',
-      reach,
-    });
-    await (await host.connector(CONNECT, { chosen: true })).initialize({} as never);
-    expect(reach).not.toHaveBeenCalled();
-    expect(initialize).toHaveBeenCalledTimes(1);
+  it('imports nothing of AD4M Connect', () => {
+    const source = readFileSync(resolve(process.cwd(), 'src/platform/phoneBaseHost.ts'), 'utf8');
+    expect(source).not.toMatch(/ad4m-connect|ad4mConnector|webBaseHost|CONNECT/);
   });
 
   it('tells a place it could not reach from one that refused', () => {
-    const online = phoneBaseHost({ plugin: plugin(), fallback, nav: nav(), online: () => true });
+    const online = phoneBaseHost({ plugin: plugin(), nav: nav(), online: () => true });
     expect(online.isUnreachable?.(new KeyLoginUnreachable(KEY_HOST, null))).toBe(true);
     expect(online.isUnreachable?.(new TypeError('Failed to fetch'))).toBe(true);
     expect(online.isUnreachable?.(new Error('The key was refused'))).toBe(false);
@@ -212,7 +233,7 @@ describe('the phone host', () => {
     );
     expect(online.isRefused?.(new KeyLoginUnreachable(KEY_HOST, null))).toBe(false);
     expect(online.isRefused?.(new Error('The key was refused'))).toBe(false);
-    const offline = phoneBaseHost({ plugin: plugin(), fallback, nav: nav(), online: () => false });
+    const offline = phoneBaseHost({ plugin: plugin(), nav: nav(), online: () => false });
     expect(offline.isUnreachable?.(new Error('The key was refused'))).toBe(true);
     expect(offline.online?.()).toBe(false);
   });

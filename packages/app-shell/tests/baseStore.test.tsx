@@ -664,3 +664,100 @@ describe('baseStore, the connection', () => {
     expect(store.page()).toBe('');
   });
 });
+
+/** A host list the test holds: each address is one connection, as a phone's are. */
+function fakeHosts(initial: string[] = []) {
+  const addresses = [...initial];
+  const entry = (address: string) => ({ address, name: new URL(address).host });
+  return {
+    addresses,
+    list: {
+      list: async () => addresses.map(entry),
+      add: async (address: string) => {
+        if (!address.startsWith('https://')) throw new Error('Use an https:// address.');
+        addresses.push(address);
+        return entry(address);
+      },
+      remove: async (address: string) => void addresses.splice(addresses.indexOf(address), 1),
+    },
+    connections: async (): Promise<BaseConnection[]> =>
+      addresses.map((a) => ({ id: `host:${a}`, kind: 'key-host', label: new URL(a).host, detail: 'Signs in' })),
+  };
+}
+
+describe('baseStore, the hosts a device lets the person add', () => {
+  it('offers Settings only where the host keeps a host list', async () => {
+    const none = make(host());
+    await until(() => none.store.stage() === 'connect');
+    expect(none.store.canAddHosts()).toBe(false);
+    none.store.openPage('settings');
+    expect(none.store.page()).toBe('');
+    dispose?.();
+
+    const hosts = fakeHosts();
+    const phone = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }));
+    await until(() => phone.store.stage() === 'connect');
+    expect(phone.store.canAddHosts()).toBe(true);
+    expect(phone.store.connections()).toEqual([]);
+  });
+
+  it('opens Settings with no host, and goes back through the pages it came by', async () => {
+    const hosts = fakeHosts();
+    const { store } = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }));
+    await until(() => store.stage() === 'connect');
+    store.openPage('settings');
+    store.openPage('devices');
+    expect(store.page()).toBe('devices');
+    store.closePage();
+    expect(store.page()).toBe('settings');
+    store.closePage();
+    expect(store.page()).toBe('');
+    // The stage is still the one due: Settings never needed a connection.
+    expect(store.stage()).toBe('connect');
+  });
+
+  it('adds a host, lists it as a place to connect, and clears the input', async () => {
+    const hosts = fakeHosts();
+    const { store } = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }));
+    await until(() => store.stage() === 'connect');
+    store.setHostAddress('https://one.example:12000');
+    await store.addHost();
+    expect(store.hosts()).toEqual([{ address: 'https://one.example:12000', name: 'one.example:12000' }]);
+    expect(store.connections().map((c) => c.id)).toEqual(['host:https://one.example:12000']);
+    expect(store.hostAddress()).toBe('');
+    expect(store.hostError()).toBe('');
+  });
+
+  it('says why a host was not added, and keeps what was typed', async () => {
+    const hosts = fakeHosts();
+    const { store } = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }));
+    await until(() => store.stage() === 'connect');
+    store.setHostAddress('http://one.example');
+    await store.addHost();
+    expect(store.hostError()).toBe('Use an https:// address.');
+    expect(store.hostAddress()).toBe('http://one.example');
+    expect(store.hosts()).toEqual([]);
+    expect(store.hostBusy()).toBe(false);
+  });
+
+  it('forgets a host, and hands off to the one picked', async () => {
+    const hosts = fakeHosts(['https://a.example', 'https://b.example']);
+    const { store, handedOff } = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }));
+    await until(() => store.stage() === 'connect');
+    expect(store.hosts()).toHaveLength(2);
+    await store.removeHost('https://a.example');
+    expect(store.connections().map((c) => c.id)).toEqual(['host:https://b.example']);
+    await store.choose('host:https://b.example');
+    expect(handedOff.map((c) => c.id)).toEqual(['host:https://b.example']);
+  });
+
+  it('falls back to the connection choice when the host remembered was forgotten', async () => {
+    const hosts = fakeHosts(['https://a.example']);
+    const platform = platformWith({ [BASE_CONNECTION_KEY]: 'host:https://gone.example' });
+    const { store, handedOff } = make(host({ kind: 'phone', hosts: hosts.list, connections: hosts.connections }), {
+      platform,
+    });
+    await until(() => store.stage() === 'connect');
+    expect(handedOff).toEqual([]);
+  });
+});

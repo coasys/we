@@ -199,11 +199,11 @@ source, its own executor if it runs one, the places it can connect to, and the c
 host app brings its own, in its platform layer; the one both desktop shells use is the shell's
 (`desktopBaseHost`, which is handed its custody service's reader by the app and so names no backend):
 
-| Host    | Where                                              | Identity                                      | Executor                                          | Places                                              |
-| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | --------------------------------------------------- |
-| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron) |
-| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the executor its key logs in to, then AD4M Connect  |
-| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | AD4M Connect                                        |
+| Host    | Where                                              | Identity                                      | Executor                                          | Places                                                  |
+| ------- | -------------------------------------------------- | --------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------- |
+| Desktop | `app-shell/src/shared/platform/desktopBaseHost.ts` | the custody service (Electron preload, Tauri) | Electron reports its own; Tauri's runs in-process | this computer, and the account's servers (Electron)     |
+| Phone   | `apps/we-web/src/platform/phoneBaseHost.ts`        | the `DeviceKey` plugin (`phoneCustody.ts`)    | none                                              | the hosts the person added in Settings; no AD4M Connect |
+| Browser | `apps/we-web/src/platform/webBaseHost.ts`          | none: the identity comes with the session     | none                                              | AD4M Connect                                            |
 
 Every desktop row has the one connector, which brings this computer's executor up and then signs in to
 the server the shell records for the account, with this computer's device key and never its admin
@@ -219,6 +219,13 @@ base's offline state with "Try again", not to the session's error screen. A depl
 no `base` hands off at once to the host's first place, so nothing changes for it. A device already signed
 in to a place (`BaseHost.signedInTo`: a browser keeping an AD4M Connect session) has chosen it, and is
 resumed rather than asked.
+
+**Settings before a session, on the phone.** A host that supplies `BaseHost.hosts` (only the phone) gets a
+Settings button in the base. Its pages are `settings` (a menu), `devices` (the hosts added, adding one, and the linked devices,
+read-only) and the read-only `security`. What needs a session (Profile, Spaces, Appearance, apps) is
+drawn disabled with "Connect to a host first."; adding a host and the identity pages work without one.
+Adding a host here, including the person's own executor, is the one way in on the phone: with no host
+the connect screen says so and has one button, "Add a host". Nothing on the phone path loads AD4M Connect.
 
 **With no base.** The host's own `baseFallback` (`@we/template-shell`) still draws the executor's
 failure and the offline state, so those are never a blank page.

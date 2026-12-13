@@ -2098,7 +2098,13 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     state: {
       stage:
         "'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)",
-      page: "'' | 'devices' | 'security' — a read-only page open over the stage",
+      page: "'' | 'settings' | 'devices' | 'security' — a page open over the stage. `settings` (the menu) is offered only where `canAddHosts`; `devices` lists the hosts (added and removed there, where `canAddHosts`) and the linked devices; `security` is read-only",
+      canAddHosts:
+        'boolean — this device lets the person add hosts before a session (the phone). Where it is false there is no Settings button; the browser keeps AD4M Connect',
+      hosts: '{ address, name }[] — the hosts the person added, shown on the devices page',
+      hostAddress: 'string — the address typed in the add-host input',
+      hostError: 'string — why the last host could not be added, ready to show; empty otherwise',
+      hostBusy: 'boolean — a host is being added',
       hostKind: "'computer' | 'phone' | 'browser' — what this device is",
       brand:
         '{ name, mark } — the deployment’s name and mark (an image URL) for the header; templateStore is not there before a session',
@@ -2119,7 +2125,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       signInFirst:
         "'create-account' | 'sign-in' | '' — on a desktop whose account is not made yet or is locked, no door can run: draw, in place of the doors, a button labelled 'Create account' or 'Sign in' that invokes signIn. Empty once the doors can run, and always on a phone or in a browser",
       connections:
-        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (the computer this phone's key signs in to), 'connect' (the browser's AD4M Connect screen, which asks where). Coasys cloud and the hosting index are not in it until they exist: a template says so in its own words rather than listing them",
+        "{ id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'connect' (the browser's AD4M Connect screen, which asks where; never on a phone). Coasys cloud and the hosting index are not in it until they exist: a template says so in its own words rather than listing them",
       busy: 'boolean — an identity step or a connection is under way',
       lastOutcome: "'done' | 'cancelled' | 'failed' | '' — how the last identity step ended",
       error: 'string — why the last step, read or connection failed, ready to show; empty otherwise',
@@ -2140,8 +2146,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       retry:
         '(): "Try again" — starts this device’s backend again after a failure, or reaches the chosen place again from offline',
       showConnections: '(): back to the connection choice, from offline or after a first run',
-      openPage: "(page: 'devices' | 'security'): opens a read-only page over the stage",
-      closePage: '(): closes it',
+      openPage:
+        "(page: 'settings' | 'devices' | 'security'): opens a page over the stage; the page it was opened from is kept",
+      closePage: '(): closes it, back to the page it was opened from',
+      setHostAddress: '(address): the add-host input’s value',
+      addHost: '(): "Add host" — adds the typed address to the hosts; a failure is `hostError`',
+      removeHost: '(address): "Remove" — forgets one of the hosts',
     },
   },
   deviceStore: {

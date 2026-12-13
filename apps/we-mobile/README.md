@@ -8,8 +8,8 @@ is replaced or patched in.
 
 The Coasys app boots before any session (`apps/we-web/README.md`). On the phone it finds the
 `DeviceKey` plugin and uses the phone's host: the first run asks how the phone comes in (make an
-identity here, link to one, or use the 12 words), and the connection choice offers the key host the
-phone was given (`we-phone/key-host`) and AD4M Connect. With no network it shows the offline screen
+identity here, link to one, or use the 12 words), and the connection choice lists the hosts the person added
+in Settings (and the one the join page was given, `we-phone/key-host`). AD4M Connect is not on the phone. With no network it shows the offline screen
 rather than a connect screen that cannot answer. WE's app mounts in the same page once a connection
 is chosen.
 
@@ -41,10 +41,8 @@ tree, and `cap sync ios` works, but nothing builds it.
 
 ## How the phone connects
 
-Through ad4m-connect, as the web app does (`apps/we-web/src/platform/ad4mConnector.ts`), once
-"A host" is chosen on the connection choice. On a
-phone-sized screen it offers only **Remote Node**: pick a listed host or type a URL, then sign in or
-register with email and password on that executor (a multi-user executor: a host or Coasys cloud).
+Through a host the person adds in **Settings → Devices** (an address; the person's own executor too),
+signed in to with the device key. There is no AD4M Connect on the phone.
 The executor must be reachable over `https`/`wss` with a certificate the phone trusts. The release
 build allows no cleartext (`android/app/src/main/res/xml/network_security_config.xml`).
 
@@ -83,11 +81,11 @@ built for Android with uniffi bindings:
   computer signs an `add` listing the phone's keys, and `waitJoined()` sees it land.
 - **Key login.** Once the phone has joined and has an executor to log in to, the connection choice
   offers it, and WE logs in there with the device key (`user.sessionChallenge` → a signed statement →
-  `user.loginWithKey`), with no AD4M Connect involved, and renews the session five minutes before
+  `user.loginWithKey`), and renews the session five minutes before
   each expiry (`apps/we-web/src/platform/deviceKeyConnector.ts`, `keySession.ts`). The token is
-  never stored, and AD4M Connect's stored session is left as it was: every boot logs in afresh. A key
+  never stored, every boot logs in afresh. A key
   login the executor refuses (the key not known there, or revoked) goes back to the connection
-  choice with the reason, where AD4M Connect is still offered; it never opens by itself. A session
+  choice with the reason; it never opens by itself. A session
   that ends by itself (no renewal succeeded before it expired, or the executor refused the token)
   starts WE again: the boot logs in afresh, or comes back to the connection choice when it cannot; a
   session that ended within a minute of opening skips the key login on the next boot, so it cannot
@@ -108,7 +106,7 @@ built for Android with uniffi bindings:
   Follow-up: a zeroizing transfer path for secret bytes across the FFI.
 
 The device key once had no screens of its own (the identity page, below, is how a person does it
-now). The executor to log in to is the localStorage key `we-phone/key-host` (an http(s) URL); the
+now). The hosts are the localStorage list `we-phone/hosts` (Settings → Devices writes it); `we-phone/key-host` (an http(s) URL) still counts as a host; the
 plugin's calls can still be driven from DevTools:
 
 ```sh
@@ -200,7 +198,7 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
 
   Logging out keeps `we-phone/key-host`: only a join writes it, and a joined phone cannot join
   again. The next boot asks for the key sign-in's confirmation, and Cancel there leads to the
-  connection choice, which offers that executor again beside AD4M Connect.
+  connection choice, which offers that executor again.
 
 - **What the phone can do.**
   - Join by an offer link, scanned or pasted.

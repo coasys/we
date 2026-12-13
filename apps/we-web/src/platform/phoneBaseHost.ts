@@ -1,7 +1,8 @@
 /**
  * The phone's base host: the identity is the `DeviceKey` plugin's (its custody, `phoneCustody.ts`), and
- * a session is had with the device key from the executor the phone was told to use, or through AD4M
- * Connect like a browser.
+ * a session is had with the device key from a host the person added (Settings → Devices, also asked for
+ * at the connection choice). That is the one way in: the phone never shows AD4M Connect, and this
+ * module imports nothing of it.
  *
  * The first run's three doors all open here: "Create new identity" makes one with its 12 words and
  * keeps its master key on this phone, "Link to another device" joins one by a device's offer, and
@@ -9,26 +10,32 @@
  * (`apps/we-mobile/src/identity`), the only place a secret is shown or typed, and the app boots again
  * when that page sends the person back.
  */
-import type { BackendConnector, BaseConnection, BaseHost, BaseIdentitySource } from '@we/app-shell/shared';
+import type {
+  BackendConnector,
+  BaseConnection,
+  BaseHost,
+  BaseHostEntry,
+  BaseHostList,
+  BaseIdentitySource,
+} from '@we/app-shell/shared';
 import { readCustody } from '@we/backend-ad4m';
 
 import type { DeviceKeyPlugin } from './deviceKey';
 import {
   createDeviceKeyConnector,
   type DeviceKeyConnectorDeps,
+  isUnreachable,
   KeyLoginRefused,
   KeyLoginUnreachable,
 } from './deviceKeyConnector';
-import { joinDeclined, readKeyHost } from './keyHost';
+import { addHostAddress, joinDeclined, readHosts, removeHostAddress } from './keyHost';
 import { browserNav, identityPageUrl, type PageNav, phoneCustodyHost } from './phoneCustody';
-import { CONNECT, connectFor, type ReachDeps, unreachable } from './webBaseHost';
 
 /** What the phone host is built from; the tests pass their own. */
-export interface PhoneHostDeps extends Pick<ReachDeps, 'remembered' | 'reach'> {
+export interface PhoneHostDeps {
   plugin: DeviceKeyPlugin;
-  /** The connector AD4M Connect gives, for the CONNECT choice: the browser's. */
-  fallback: BackendConnector;
-  keyHost?: () => string | null;
+  /** The hosts the person added; the app's localStorage list by default. */
+  hosts?: BaseHostList;
   joinDeclined?: () => boolean;
   nav?: PageNav;
   online?: () => boolean;
@@ -69,24 +76,37 @@ export function phoneIdentitySource(
   };
 }
 
-/** The executor a phone's key logs in to, as a connection: named by its host. */
-export function keyHostConnection(url: string): BaseConnection {
-  let host = url;
+/** What the list calls a host: its host, which is what a person typed. */
+export function hostEntry(address: string): BaseHostEntry {
+  let name = address;
   try {
-    host = new URL(url).host;
+    name = new URL(address).host;
   } catch {
-    // `readKeyHost` only hands out http(s) URLs; the whole of one is still a fair label.
+    // Only http(s) URLs are listed; the whole of one is still a fair name.
   }
+  return { address, name };
+}
+
+/** The hosts as the app's localStorage keeps them (`keyHost.ts`). */
+export const storedHosts: BaseHostList = {
+  list: () => Promise.resolve(readHosts().map(hostEntry)),
+  add: (address) => Promise.resolve().then(() => hostEntry(addHostAddress(address))),
+  remove: (address) => Promise.resolve().then(() => removeHostAddress(address)),
+};
+
+/** A host the person added, as a connection: the executor the phone's key logs in to there. */
+export function keyHostConnection(entry: BaseHostEntry): BaseConnection {
   return {
-    id: 'key-host',
+    // The host's address is its id: the choice is remembered by it, and a login goes to it.
+    id: entry.address,
     kind: 'key-host',
-    label: host,
+    label: entry.name,
     detail: 'Signs in automatically',
   };
 }
 
 export function phoneBaseHost(deps: PhoneHostDeps): BaseHost {
-  const keyHost = deps.keyHost ?? (() => readKeyHost());
+  const hosts = deps.hosts ?? storedHosts;
   const declined = deps.joinDeclined ?? joinDeclined;
   const nav = deps.nav ?? browserNav;
   const online = deps.online ?? (() => globalThis.navigator?.onLine ?? true);
@@ -94,20 +114,15 @@ export function phoneBaseHost(deps: PhoneHostDeps): BaseHost {
   return {
     kind: 'phone',
     identity: phoneIdentitySource(deps.plugin, nav, declined),
-    connections: () => {
-      const url = keyHost();
-      return Promise.resolve(url ? [keyHostConnection(url), CONNECT] : [CONNECT]);
-    },
-    connector: (connection, how) => {
-      if (connection.kind !== 'key-host')
-        return Promise.resolve(
-          connectFor(deps.fallback, how, { remembered: deps.remembered, reach: deps.reach, online }),
-        );
-      return Promise.resolve(makeKeyConnector({ plugin: () => deps.plugin, keyHost, nav }));
-    },
-    isUnreachable: (error) => error instanceof KeyLoginUnreachable || unreachable(error, online),
-    // The key login not made (the key not known there, revoked): back to the choice, which still
-    // offers AD4M Connect.
+    hosts,
+    connections: async () => (await hosts.list()).map(keyHostConnection),
+    // A login goes to the host that was picked (its id is its address), whichever one the join page
+    // last remembered.
+    connector: (connection) =>
+      Promise.resolve(makeKeyConnector({ plugin: () => deps.plugin, keyHost: () => connection.id, nav })),
+    isUnreachable: (error) => error instanceof KeyLoginUnreachable || isUnreachable(error, online()),
+    // The key login not made (the key not known there, revoked): back to the choice, where another
+    // host can be picked or added.
     isRefused: (error) => error instanceof KeyLoginRefused,
     online,
   };

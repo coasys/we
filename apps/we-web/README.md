@@ -61,12 +61,12 @@ checked-in ones. `dist/` holds whichever seed was built last.
 `src/platform/` holds the `BaseHost` for each device this page runs on; the desktop shells render the
 same `BaseBoot` from their own entries with the shell's `desktopBaseHost`:
 
-| File                                                        | Host                    | Identity                | Places                                                |
-| ----------------------------------------------------------- | ----------------------- | ----------------------- | ----------------------------------------------------- |
-| `webBaseHost.ts`                                            | A browser               | none                    | AD4M Connect                                          |
-| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the executor the phone's key logs in to, AD4M Connect |
-| `chooseBaseHost.ts`                                         | Picks one of the two    | by the plugin answering |                                                       |
-| `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service     | this computer, and the account's servers (Electron)   |
+| File                                                        | Host                    | Identity                | Places                                              |
+| ----------------------------------------------------------- | ----------------------- | ----------------------- | --------------------------------------------------- |
+| `webBaseHost.ts`                                            | A browser               | none                    | AD4M Connect                                        |
+| `phoneBaseHost.ts`                                          | The phone app's WebView | the `DeviceKey` plugin  | the hosts the person added in Settings (key login)  |
+| `chooseBaseHost.ts`                                         | Picks one of the two    | by the plugin answering |                                                     |
+| `packages/app-shell/src/shared/platform/desktopBaseHost.ts` | Electron and Tauri      | the custody service     | this computer, and the account's servers (Electron) |
 
 **The desktop's remote servers** are listed where the shell keeps them (Electron; Tauri keeps none).
 Picking a row records it with the shell (a server's address, or none for this computer), and resuming
