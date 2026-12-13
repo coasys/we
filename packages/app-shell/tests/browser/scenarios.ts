@@ -31,6 +31,7 @@ import {
   treeRow,
 } from '@we/template-kit';
 import {
+  assistantHeader,
   bootScreen,
   bundlePrompt,
   createSpaceModal,
@@ -821,6 +822,28 @@ const squareLoading = (): Scenario => ({
  * a shadow root, and it is what showed the document's rule never reached one. Two live dots, so the
  * case can see two copies move in step; two badges, the size a bar draws and the size the tree does.
  */
+/** Gradient buttons, an icon alone and with a label, the label over the gradient (`gradientButtonsLook`). */
+const gradientButtons = (): Scenario => ({
+  node: {
+    type: 'Row',
+    props: { gap: '400', p: '400', ay: 'center' },
+    children: [
+      {
+        type: 'we-button',
+        props: { id: 'mic', gradient: true, square: true, size: 'sm', r: 'full' },
+        children: [{ type: 'we-icon', props: { name: 'microphone', size: 'sm' } }],
+      },
+      {
+        type: 'we-button',
+        props: { id: 'labelled', gradient: true },
+        children: [{ type: 'we-icon', props: { name: 'sparkle', size: 'sm' } }, 'Create'],
+      },
+      { type: 'we-button', props: { id: 'plain' }, children: ['Plain'] },
+    ],
+  },
+  tables: {},
+});
+
 const animatedIcons = (): Scenario => ({
   node: {
     type: 'Column',
@@ -1934,13 +1957,54 @@ const safeModeLeaving = (): Scenario => ({
 });
 
 /**
- * A rail shaped like the Coasys app's: 72px closed with a border, a reorderable group of spaces with
- * a row at its foot that opens a menu, and a footer holding an icon row and a person behind a menu.
+ * A rail shaped like the Coasys app's: 72px closed with a border, a reorderable group of spaces (each
+ * with a settings cog at its end, as WE's sidebar draws them) with a row at its foot that opens a
+ * menu, and a footer holding an icon row and a person behind a menu.
  * Every kind of row the rail draws, in each of the two places a row can sit.
  */
+/**
+ * The top of the space's assistant at the two widths it is drawn at: over a new space, and in its
+ * panel. A long description, which has to stop short of the people and the call, and an admin, who
+ * gets the pencil.
+ */
+const assistantTop = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { gap: '600', p: '400', bg: 'page' },
+    children: [1100, 440].map((width) => ({
+      type: 'Column',
+      props: { width: `${width}px`, px: '400', py: '300', border: '1px solid border', r: '300' },
+      children: [assistantHeader],
+    })),
+  },
+  tables: {},
+  stores: {
+    spaceStore: {
+      mutedDids: [],
+      members: [],
+      currentSpace: {
+        id: 'space-1',
+        uuid: 'space-1',
+        name: 'Riverside Book Club',
+        description:
+          'We meet on the first Thursday of the month to argue about what to read next, and sometimes to read it.',
+        avatar: '',
+      },
+    },
+    policyStore: { canAdministerCurrentSpace: true },
+  },
+});
+
 const appRail = (): Scenario => {
   const space = (id: string, name: string) =>
-    railItem({ id, avatar: { src: '', name, hash: id }, label: name, onClick: { $setLocal: 'picked', value: id } });
+    railItem({
+      id,
+      avatar: { src: '', name, hash: id },
+      label: name,
+      onClick: { $setLocal: 'picked', value: id },
+      // A space's settings beside it, as WE's sidebar draws them.
+      action: { icon: 'gear', label: 'Space settings', onClick: { $setLocal: 'cog', value: id } },
+    });
   const menu = (label: string, row: SchemaNode): SchemaNode => ({
     type: 'DropdownMenu',
     props: { placement: 'right-start', items: [{ id: 'one', label }] },
@@ -1956,11 +2020,12 @@ const appRail = (): Scenario => {
           expandedWidth: '256px',
           position: 'static',
           border: '1px solid border',
-          localState: { picked: { type: 'string', initial: '' } },
+          localState: { picked: { type: 'string', initial: '' }, cog: { type: 'string', initial: '' } },
           footer: {
             type: 'Column',
             props: { width: '100%', gap: '200' },
             children: [
+              { type: 'span', props: { id: 'cog-pressed', 'data-cog': { $: 'local.cog' } } },
               railItem({ icon: 'gear-six', label: 'Settings' }),
               menu(
                 'Profile',
@@ -2457,6 +2522,45 @@ const spaceGateScenario = (gate: 'join' | 'initialize', theme?: Record<string, u
  * A card that lights on hover, with a border at rest: the state stylesheet once reset each side its
  * element had not named, so it drew no border at all, lit or not.
  */
+/**
+ * A segment button whose padding grows at a wider tier, and which only recolours when hovered. In a
+ * surface of its own, so its `smUpProps` answer to the width.
+ */
+const hoverKeepsTier = (): Scenario => ({
+  node: {
+    type: '$surface',
+    children: [
+      {
+        type: 'Row',
+        props: {
+          'data-probe': 'segment',
+          px: '300',
+          py: '200',
+          r: 'pill',
+          color: 'text-muted',
+          smUpProps: { px: '400' },
+          hoverProps: { color: 'text' },
+        },
+        children: ['Marketplace'],
+      },
+    ],
+  },
+  tables: {},
+});
+
+/** Two grid cells of different heights: one asked to sit at the top of its row, one left to stretch. */
+const gridAlign = (): Scenario => ({
+  node: {
+    type: 'Grid',
+    props: { template: '1fr 1fr', gap: '400', p: '400', ay: 'start', bg: 'page' },
+    children: [
+      { type: 'Column', props: { 'data-probe': 'short', p: '300', bg: 'surface' }, children: ['Short'] },
+      { type: 'Column', props: { 'data-probe': 'tall', height: '240px', bg: 'surface' }, children: ['Tall'] },
+    ],
+  },
+  tables: {},
+});
+
 const borderWithHover = (): Scenario => ({
   node: {
     type: 'Column',
@@ -3842,6 +3946,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:community': () => viewSlotScenario('community'),
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
+  'grid:align': gridAlign,
+  'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
   'signIn:we': signInScreen,
@@ -3855,6 +3961,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'settings:devices-ended-holders': devicesEndedHolders,
   'tree:caret-end': treeCaretEnd,
   'rail:app': appRail,
+  'assistant:top': assistantTop,
   'shell:settings': shellSettings,
   'shell:space-settings': spaceSettingsPanelScenario,
   'shell:landing': shellLanding,
@@ -3903,6 +4010,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:token-offsets': tokenOffsets,
   'ds:square-loading': squareLoading,
   'ds:animated-icons': animatedIcons,
+  'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
   'ds:pinned-page': pinnedPage(120),
   'ds:pinned-short': pinnedPage(20),

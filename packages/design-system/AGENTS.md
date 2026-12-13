@@ -148,6 +148,50 @@ DOM. See `_zone` for what happened when they did.
 Give every nested zone `noArm`, so picking something up speaks once about the container rather
 than once about every row inside it.
   Props: accepts: string = '', disabled: boolean = false, noArm: boolean = false, noSelf: boolean = false, hint: string = ''
+- we-field (DesignSystemElement) — A generative drawing behind content: hairlines in the field's ink and the theme's accent, moving
+slowly and answering the pointer.
+
+#### Patterns
+
+- `network`: clusters of small nodes joined by curved links. Activity spreads from node to node,
+  links between active nodes darken to the accent, and new nodes bud toward the pointer.
+- `mend`: a maze of short wiggly lines with holes. Parts wear away and small accent diamonds fly in
+  from spare material to rebuild them; the pointer speeds the repair and bridges holes it rests on.
+- `play`: soft outlined shapes that drift, swirl round the pointer, merge when they touch gently and
+  split when they collide hard. Interactive, they can be grabbed and thrown; a click spawns or kicks.
+- `filings`: short dashes following a smooth flow, like iron filings. The one nearest the pointer
+  turns to it; hold still and the new angle spreads outward as a wave.
+- `cycles`: nine dandelion heads on a nineteen-second life — rise, release seeds that drift to the
+  next plant, sink. The pointer's position is wind; a click drops seeds that sprout.
+
+`seed` changes the layout; the same pattern, size and seed always give the same drawing.
+
+#### Colour
+
+Every stroke is a share of the field's `color` (the ink) or of the theme's accent, faded toward
+transparent — so the DS `color` prop, a `tone` and the theme all reach it, and it reads on any
+background. The ink defaults to `text-muted`. Shapes that must hide what is behind them (the
+network's nodes) are filled with the page colour, or `--we-field-paper` when set.
+
+#### Behind content
+
+It is meant to sit behind something: typically `position: absolute; inset: 0` inside a
+`position: relative` parent, with the content after it. It takes no pointer events, so the content
+keeps them. It reads the pointer from its nearest `section`, or else its parent, so the drawing
+answers a hand that is over the text in front of it.
+
+#### Interactive
+
+With `interactive` set the field takes the pointer itself and becomes a button: a click acts where
+it lands (`play` also lets a shape be grabbed and thrown), Enter or Space acts near the middle, and
+it is labelled with what a press does. Use it where the field is the thing, not a backdrop to it.
+
+#### Cost and motion
+
+SVG, a few paths per colour, stepped at most about thirty times a second, and not at all while it
+is off-screen or the page is hidden. For somebody who asked for less motion — their system's
+setting or the app's own — nothing loops: it draws one still frame, and one more per input.
+  Props: pattern: 'network' | 'mend' | 'play' | 'filings' | 'cycles' = 'network', seed?: number | undefined, interactive: boolean = false
 - we-file-upload (DesignSystemElement) — A place to drop or browse for files.
 
 A picked file is handed to the host to hold (`requestFileHold`, `@we/design-utils`), and `change`
@@ -159,9 +203,11 @@ here, under the control it was picked in.
 Where no host answers — a page with the design system alone — and where `raw` is set, `change`
 reports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,
 such as an editor inserting an image it draws at once.
-  Props: accept: string = '', multiple: boolean = false, disabled: boolean = false, name: string = '', raw: boolean = false, files: File[]
+
+With `forget`, `change` reports each pick alone and the control keeps nothing.
+  Props: accept: string = '', multiple: boolean = false, disabled: boolean = false, name: string = '', raw: boolean = false, forget: boolean = false, files: File[]
 - we-form-field (DesignSystemElement)
-  Props: label: string = '', description: string = '', error: string = '', required: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: label: string = '', description: string = '', error: string = '', required: boolean = false, reserveError: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-html (DesignSystemElement) — Renders a raw HTML string safely via DOMPurify sanitization.
 
 Use this instead of `we-text` when content is stored as HTML (e.g. rich-text
@@ -194,7 +240,7 @@ development only.
 - we-image (LayoutVisualElement)
   Props: src: string | File = '', alt: string = '', fit: '' | 'cover' | 'contain' | 'fill' | 'none' | 'scale-down' = '', loading: 'eager' | 'lazy' = 'eager', gradient: string = '', objectPosition: string = ''
 - we-input (DesignSystemElement)
-  Props: value: string = '', max: string = '', min: string = '', maxlength: unknown = Infinity, minlength: number = 0, pattern: string = '', name: string = '', label: string = '', step: string = '', placeholder: string = '', autocomplete: string = '', autofocus: boolean = false, disabled: boolean = false, required: boolean = false, readonly: boolean = false, type: string = 'text', revealable: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
+  Props: value: string = '', max: string = '', min: string = '', maxlength: unknown = Infinity, minlength: number = 0, pattern: string = '', name: string = '', label: string = '', invalid: boolean = false, hint: string = '', step: string = '', placeholder: string = '', autocomplete: string = '', autofocus: boolean = false, disabled: boolean = false, required: boolean = false, readonly: boolean = false, type: string = 'text', revealable: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-link (DesignSystemElement)
   Props: href: string = '', target: string = '', rel: string = '', download: string = '', label: string = '', disabled: boolean = false
 - we-live-cursor (DesignSystemElement)
@@ -214,6 +260,8 @@ Supports selected and active states; `tone: 'danger'` marks a destructive item.
   Props: size: 'sm' | 'md' | 'lg' | 'fullscreen' = 'md', hideclosebutton: boolean = false, close: () => void
 - we-move-handle (LayoutElement)
   Props: step: number = 24, dragging: boolean = false, label: string = 'Move'
+- we-network-field (DesignSystemElement)
+  Props: pulse: boolean = false
 - we-number (DesignSystemElement) — Displays a number, optionally abbreviated (1 200 → 1.2K, 1 500 000 → 1.5M).
   Props: value: number = 0, shorten: boolean = false, precision: number = 1, locale: string = 'en', formattedValue: string
 - we-number-input (DesignSystemElement)
@@ -349,7 +397,7 @@ item is considered.
 - we-tag (DesignSystemElement)
   Props: variant: 'soft' | 'solid' = 'soft', dismissible: boolean = false
 - we-text (DesignSystemElement)
-  Props: text?: string | undefined, variant: '' | 'body' | 'label' | 'footnote' | 'subheading' | 'ingress' | 'heading-sm' | 'heading-md' | 'heading-lg' | 'heading-xl' | 'overline' = '', tag: 'p' | 'span' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'small' | 'b' | 'i' | 'label' | 'div' = 'span', inline: boolean = false, uppercase: boolean = false, italic: boolean = false, truncate: boolean = false, lines?: number | undefined, gradient: string = '', loading: boolean = false, loadingWidth: string = '100%'
+  Props: text?: string | undefined, variant: '' | 'body' | 'label' | 'footnote' | 'subheading' | 'ingress' | 'heading-sm' | 'heading-md' | 'heading-lg' | 'heading-xl' | 'overline' = '', tag: 'p' | 'span' | 'h1' | 'h2' | 'h3' | 'h4' | 'h5' | 'h6' | 'small' | 'b' | 'i' | 'label' | 'div' = 'span', inline: boolean = false, uppercase: boolean = false, italic: boolean = false, truncate: boolean = false, lines?: number | undefined, gradient: string = '', shine: boolean = false, loading: boolean = false, loadingWidth: string = '100%'
 - we-textarea (DesignSystemElement)
   Props: value: string = '', name: string = '', label: string = '', placeholder: string = '', rows: number = 3, maxlength: unknown = Infinity, minlength: number = 0, disabled: boolean = false, required: boolean = false, readonly: boolean = false, resize: 'none' | 'vertical' | 'horizontal' | 'both' = 'vertical', autoGrow: boolean = false, maxRows: number = 6, submitOnEnter: boolean = false, size: 'xs' | 'sm' | 'md' | 'lg' | 'xl' = 'md'
 - we-timestamp (DesignSystemElement) — Displays a formatted or relative timestamp that self-updates each minute

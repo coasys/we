@@ -35,7 +35,7 @@ Host contracts come first. A contract's members are written under its namespace 
 - entities (entities 0.4.0): displays, kinds, creatable, declared, spaceModels, hintable, interpretable, entitiesLoaded
 - workflows (workflows 0.2.0): workflowsAvailable, capabilities, list, listLoaded, runs, byRecord, details, active, moves, start, move, withdraw, loadMoves, save, remove
 - history (history 0.1.0): of, undo, redo
-- shell (shell 0.5.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, openModelEditor, openModelHints, deleteModel, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
+- shell (shell 0.6.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, assistantOpen, assistantNotice, assistantNotices, openAssistant, closeAssistant, toggleAssistant, openCreateSpace, openJoinSpace, openModelEditor, openModelHints, deleteModel, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
 
 navigation (the navigation contract, 0.5.0):
 - State:
@@ -193,17 +193,23 @@ history (the history contract, 0.1.0):
   - undo(key: string): puts back the latest act recorded under key, whole; where it no longer applies (somebody changed what it would put back) it is dropped, the person is told, and nothing older is undone on that press. An act is recorded by invoking an operation with { history: key, label } as its second argument. Needs a press
   - redo(key: string): does again the latest act undone under key, whole, or drops it as undo does. Needs a press
 
-shell (the shell contract, 0.5.0):
+shell (the shell contract, 0.6.0):
 - State:
   - spaces: { id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: "filter(shell.spaces, { kind: ['personal', 'shared'] })" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space
   - activeView: string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'
   - spaceSettingsOpen: boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it
+  - assistantOpen: boolean — the assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app. Bind a launcher's active state to it
+  - assistantNotice: 'unread' | 'waiting' | null — one of the assistant's conversations has a reply the person has not seen (unread), or waits on them (waiting, mark it more strongly). For a dot on the way into the assistant
+  - assistantNotices: Record<string, 'unread' | 'waiting'> — the same by place: a space's dataset id (shell.spaces row id) or 'personal'. For a dot on a space's face: shell.assistantNotices[space.id]
   - moduleLaunchers: { id, icon, label, active, busy, concealed }[] — a launcher per panel a module available here asks a button for, then each module's own launchers: what a module rail draws. Pass a row's id to shell.launchModule. `active` lights the button, `busy` says the module is working in the background, `concealed` that its panel is open where nobody can see it
 - Actions:
   - openView(view: string): opens a view above everything — 'settings', 'profile', 'about' (the app's own About page where it has one) or one of the app's own pages by id. Any other id opens nothing. Needs a press
   - closeView(): closes the view above everything
   - openSpaceSettings(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press
   - closeSpaceSettings(): closes the space's settings
+  - openAssistant(): opens the assistant. Asks it nothing: what it is asked is the person's to say
+  - closeAssistant(): closes the assistant; a reply it is writing carries on
+  - toggleAssistant(): opens the assistant where it is closed, closes it where it is open — for a launcher
   - openCreateSpace(): opens the host's dialog for making a space; the person fills it in. Needs a press
   - openJoinSpace(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press
   - openModelEditor(id?: string): opens the host's model wizard — empty for a new model of this space, or holding the stored one named (an entities.spaceModels id) to edit it. The person saves it there. Needs a press
@@ -248,7 +254,7 @@ appStore (WE-host-only):
 baseStore (WE-host-only):
 - State:
   - stage: 'loading' | 'starting' | 'failed' | 'first-run' | 'connect' | 'offline' | 'handing-off' | 'session' — which screen of the app before a session is due. Only a bundle's `base` template (role 'base') reads this store, and only before WE's app has a session: `starting`/`failed` while this device's own backend starts or after it failed to, `first-run` for the three doors, `connect` for the connection choice, `offline` when the chosen place cannot be reached, `handing-off` while it is reached, `session` once the app has it (nothing of the base is drawn then)
-  - page: '' | 'devices' | 'security' — a read-only page open over the stage
+  - page: '' | 'settings' | 'devices' | 'security' — a page open over the stage. `settings` (the menu) is offered only where `canAddHosts`; `devices` lists the hosts (added and removed there, where `canAddHosts`) and the linked devices; `security` is read-only
   - hostKind: 'computer' | 'phone' | 'browser' — what this device is
   - brand: { name, mark } — the deployment’s name and mark (an image URL) for the header; templateStore is not there before a session
   - executorReason: string — why it failed to start, ready to show; empty otherwise. Offer retry beside it
@@ -261,13 +267,21 @@ baseStore (WE-host-only):
   - devices: { keyId, label, subtitle, icon, thisDevice, master }[] — the devices the identity's private record names, read-only before a session: `label` 'This computer' / 'This phone', the record's name, or 'Unnamed device'; `master` 'Has master key', 'Master key sent' or empty
   - doors: { make, link, words } each { open: boolean, note: string } — the three ways in as this device offers them: `open` the door runs a step here, else `note` says why not ('A phone joins an identity made on a computer'). Draw a closed door disabled with its note, never hide it
   - signInFirst: 'create-account' | 'sign-in' | '' — on a desktop whose account is not made yet or is locked, no door can run: draw, in place of the doors, a button labelled 'Create account' or 'Sign in' that invokes signIn. Empty once the doors can run, and always on a phone or in a browser
-  - connections: { id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (the computer this phone's key signs in to), 'connect' (the browser's AD4M Connect screen, which asks where). Coasys cloud and the hosting index are not in it until they exist: a template says so in its own words rather than listing them
+  - connections: { id, kind, label, detail, icon, chosen }[] — where a session can be had from here. `kind` 'this-device' (the backend this computer runs), 'server' (one the person added; on the desktop, picking it signs this computer in to it, and one that will not let it in leaves the session on this computer, with the reason in Settings), 'key-host' (a host this phone's key signs in to; one per host the person added), 'connect' (the browser's AD4M Connect screen, which asks where; never on a phone). Coasys cloud and the hosting index are not in it until they exist: a template says so in its own words rather than listing them
+  - canAddHosts: boolean — this device lets the person add hosts before a session (the phone). Where it is false there is no Settings button; the browser keeps AD4M Connect
+  - hosts: { address, name }[] — the hosts the person added, shown on the devices page
+  - hostAddress: string — the address typed in the add-host input
+  - hostError: string — why the last host could not be added, ready to show; empty otherwise
+  - hostBusy: boolean — a host is being added
   - busy: boolean — an identity step or a connection is under way
   - lastOutcome: 'done' | 'cancelled' | 'failed' | '' — how the last identity step ended
   - error: string — why the last step, read or connection failed, ready to show; empty otherwise
   - offlineReason: string — why the offline state is up: no network, or the place chosen could not be reached
 - Actions:
-  - makeIdentity(): "Make my identity here" — opens the host’s identity window on making one (the 12 words are shown there, never here); resolves with the outcome, and the stage moves on once the identity exists
+  - setHostAddress(address): the add-host input’s value
+  - addHost(): "Add host" — adds the typed address to the hosts; a failure is `hostError`
+  - removeHost(address): "Remove" — forgets one of the hosts
+  - makeIdentity(): "Create new identity" — opens the host’s identity window on making one (the 12 words are shown there, never here); resolves with the outcome, and the stage moves on once the identity exists
   - linkIdentity(): "Link to my identity" — opens the identity window on joining one another device keeps: on a computer it shows this computer’s code, on a phone it opens the join page
   - useWords(): "Use my recovery phrase" — opens the identity window on bringing the identity back from it; the words are typed there only
   - signIn(): "Create account" / "Sign in" — connects to this device’s own backend, whose sign-in screen asks; offer it while signInFirst is set
@@ -275,8 +289,8 @@ baseStore (WE-host-only):
   - choose(id): connects to one of `connections` and hands the session to the app; remembered for the next boot
   - retry(): "Try again" — starts this device’s backend again after a failure, or reaches the chosen place again from offline
   - showConnections(): back to the connection choice, from offline or after a first run
-  - openPage(page: 'devices' | 'security'): opens a read-only page over the stage
-  - closePage(): closes it
+  - openPage(page: 'settings' | 'devices' | 'security'): opens a page over the stage; the page it was opened from is kept
+  - closePage(): closes it, back to the page it was opened from
 
 bundleStore (WE-host-only):
 - State:
@@ -285,6 +299,9 @@ bundleStore (WE-host-only):
   - busy: boolean — an install, a set-up or a removal is in flight
   - spaceChoices: { id, name, avatar, chosen, done, here }[] — the spaces this agent runs, for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up and has nothing to tick, `here` is the space on screen — ticked to start with, since that is where somebody asked from
   - setUpPicker: { id, name, icon } | null — the app the set-up picker is open for. Its non-nullness is what mounts the picker
+  - marketplaceLoading: string | null — what a marketplace action is doing: 'publish-marketplace', 'marketplace-install:<listing id>' for the row whose install prompt is being raised, or 'example-install:<example id>'. Compare to the row's own key so one spinner does not appear on every card
+  - examples: { id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], kinds[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and kinds of record) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails
+  - exampleDetails: { id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(bundleStore.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)
 - Actions:
   - installFromFile(file): reads an app from a file — pass a we-file-upload’s change event detail, the token it reports for the picked file — and raises the install prompt, or a toast saying why it cannot be installed. Writes nothing
   - confirmInstall(): installs what the prompt is showing — its app, templates and theme into this agent’s library, the modules it needs turned on, its record types and sections into every space ticked in spaceChoices — and makes its app the one in use. The prompt stays up until it is done, so give its button `loading: bundleStore.busy`. Host chrome only
@@ -294,6 +311,10 @@ bundleStore (WE-host-only):
   - closeSetUp(): closes the set-up picker without setting anything up
   - confirmSetUp(): adds the picker’s app’s record types to every ticked space, copies its views in and switches them on — for everybody in each. Only spaces this agent runs are ever offered
   - removeBundle(bundleId: string): removes an installed app: its app, templates and theme. Never its record types, which hold the records people made with it
+  - exportSpace(): saves the space on screen as an app file someone else can install: its own template and sections, its theme, its record types, its flows, and a starter for a space like it. Not its records, members or rules of its own (a preset travels). A toast says what was left out
+  - publishSpace(options?: { name?, description? }): publishes the space on screen to the marketplace as an app — what exportSpace saves to a file — under the id its name gives it, updating this agent’s own listing there. Lists as BundleListing records in the marketplace dataset. Resolves to whether it was published
+  - installFromMarketplace(listingId: string): reads an app out of a BundleListing in the marketplace and raises the install prompt for it, exactly as installFromFile does for a file. Writes nothing
+  - installExample(exampleId: string): raises the install prompt for an example’s design — its space template, views, themes, kinds of record and flows — exactly as installFromFile does for a file. Its sample content does not come with it. Writes nothing
 
 datasetStore (WE-host-only):
 - State:
@@ -344,7 +365,7 @@ deviceStore (WE-host-only):
 - Actions:
   - addDevice(): adds a server by an offer link — the backend asks the person wherever it keeps the master key (on the desktop: the offer link and QR code, then the match code, then the confirmation that signs it). Resolves with the outcome; the list is read again
   - addBot(): "Add a bot" — addDevice for a bot: it claims the offer link itself, and its key joins the key log marked as a bot. Resolves with the outcome
-  - scanDevice(): "Enter code" — adds a device by the code it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key
+  - scanDevice(): "Enter link" — adds a device by the link it shows: the person pastes it, both show a match code, and the confirmation names the device and may let it keep the master key
   - showCode(): "Show code" — on a computer of no identity yet, shows its code (QR and link) until a device of the identity adds it
   - takeMaster(): "Accept master key" — keeps the master key another device sent here. Nothing takes it without this, also where the computer’s own prompt unlocks it
   - askMaster(): "Ask for master key" — asks the devices that keep it to send it here; one answers from its own requests
@@ -384,21 +405,23 @@ editorStore (WE-host-only):
 identityStore (WE-host-only):
 - State:
   - canChange: boolean — this computer can sign changes to the identity, and has said so. False where the backend cannot change an identity from here (the web, and desktop builds without a custody service): Settings shows the log and devices and offers no change. False too while the backend has not answered, and where changeBlocked says why
-  - changeBlocked: string — why the identity cannot be made or changed on this computer although it could sign changes (the backend has nowhere to publish them, say), ready to show; empty when it can. Show it beside a disabled "Make my identity here" rather than hiding the door
+  - changeBlocked: string — why the identity cannot be made or changed on this computer although it could sign changes (the backend has nowhere to publish them, say), ready to show; empty when it can. Show it beside a disabled "Create new identity" rather than hiding the door
   - status: { did, deviceKey, keyId, revoked, unlinked, head, fork, storeBehind } | null — what this device’s key speaks for, as the executor reports it. `revoked` and `unlinked` are the seq of the log event that did either to this device’s key (it then no longer speaks for the person), or null. `storeBehind` ({ since, seq }) is set while the shared store answers the log behind what the executor has checked, which then answers from its own copy
   - statusLoaded: boolean — the backend has answered `status` once. Gate a "no identity yet" sentence on it
   - did: string — the person’s identifier, or empty while this device speaks for nobody
   - keyLog: { seq, op, keys, position, icon, title, detail, hash, hashShort, thisComputer }[] — the key log, newest first, with what each row says made from `op` and `keys` (reword from those where a template wants other words), already worded: `title` "Created identity", "Added d2", "Revoked d2"; `detail` the keys it names with this computer’s marked "This computer"; `hashShort` the event’s hash for a monospace column
   - keyLogLoaded: boolean — the log has been read once
   - forked: boolean — the backend found two different logs for this identity
-  - custody: { did, holdsMaster, unlock, blocked, devices, endedHolders, requests, masterWaiting, thisDevice, encMismatch } | null — whether this computer can sign changes, as public facts: whether it keeps a master key (`holdsMaster`, a boolean), how that key unlocks ('os' for the computer's own prompt, or 'passphrase'), why no change can run, if one cannot (`blocked`), the devices the private record names (`devices`: { keyId, name, kind, holdsMaster: 'yes' | 'no' | 'offered' }[]), the revoked or unlinked key ids the key log says may still hold a valid master key (`endedHolders`: the log let the device keep it and its first end came after the last rotation, so a device a rotation unlinked and the next event revoked is not listed; a revoke after a rotation that did not unlink the key is), what other devices asked (`requests`: { id, kind, by, keyIds, expires }[]), whether a master key waits here to be taken (`masterWaiting`), whether an identity made here is not published yet (`pending`), whether a master key meant for another device has not been sent (`unsent`), whether this computer was unlinked and still keeps that master key (`masterLeft`), where the custody service is a device apart from the backend (a phone), that device (`thisDevice`: { keyId, kind }, else null), and whether this computer lost the key that opens what is sent to it, so no master key or device list reaches it until it is revoked and linked again (`encMismatch`; always false on a phone, which opens what is sent to it with its own key). deviceStore words all of these for a page. Null where the backend cannot change an identity from here
   - pending: boolean — an identity was made on this computer and not published yet. Nothing publishes it on its own: `makeIdentity` finishes it, so word that control "Finish"
   - needsFirstRun: boolean — ask the first-run question now: this computer can sign changes, this device speaks for nobody, and "Start now" was not chosen for this account on this computer. Still true where changeBlocked is set, so the person learns why; offer "Start now" then
-  - busy: boolean — a change is running
+  - busy: boolean — a change is running: disable every button that starts one
+  - running: { kind, id?, keyId? } | null — the change that is running. Only the button that started it shows the spinner: `loading: { $: "identityStore.running.kind == 'scan-device'" }` (a member of null reads as null)
   - lastOutcome: 'done' | 'cancelled' | 'failed' | '' — how the last change ended
   - error: string — why the last read or change failed, ready to show, or empty. A change never rejects: it resolves "failed" and the reason is here, so draw it beside the control that asked
 - Actions:
-  - makeIdentity(): "Make my identity here" — runs `create`, which finishes a pending identity
+  - makeIdentity(): "Create new identity" — runs `create`, which finishes a pending identity
+  - linkToDevice(): "Link to another device" — runs `show-code`: the identity window shows a code that a device holding the master key scans. Offer it while `sessionStore.identityCapabilities.linkDevice`
+  - restoreIdentity(): "Restore with recovery phrase" — runs `restore`: the identity window asks for the 12 words, which are typed there only. Offer it while `sessionStore.identityCapabilities.recoveryWords`
   - startWithoutIdentity(): "Start now" — use this account without an identity; remembered for it on this computer, so the first-run question stops
 
 interpretationStore (WE-host-only):
@@ -468,7 +491,7 @@ modelAdminStore (WE-host-only):
   - aiCanPull: boolean — the open form's model can be downloaded onto its server: an Ollama that does not list it. Offer pullAiModel on it
   - aiPullText: string — a download onto a server in progress, in words ("Downloading qwen3:8b — 45%"), or empty. Moves with the backend’s events
   - canManageAiEndpoints: boolean — the backend shows its model servers to this connection: the operator only, since a server carries an address and health. Gate the servers section on it
-  - aiEndpoints: AiEndpointView[] — the model servers: id, name, kind, baseUrl, hasApiKey (never the key), capabilities, health ({ state, detail, models }), managed, and the display strings kindLabel, healthText, healthy, modelCount, editable. A managed server is the one local AI runs ("This device"): editable is false, it cannot be edited or removed as a server, and it goes with removeLocalAi. Loaded with loadAiModels()
+  - aiEndpoints: AiEndpointView[] — the model servers: id, name, kind, baseUrl, hasApiKey (never the key), capabilities, health ({ state, detail, models }), managed, and the display strings kindLabel, healthText, healthy, modelCount, editable. A managed server is the one local AI runs ("Local AI"): editable is false, it cannot be edited or removed as a server, and it goes with removeLocalAi. Loaded with loadAiModels()
   - aiDetectedEndpoints: { kind, baseUrl, capabilities, models, label, detail }[] — model servers running on the node's machine that are not added yet, found when settings open or by detectAiEndpoints(). One press from use: addDetectedEndpoint(baseUrl)
   - aiInstallLinks: { label, url }[] — where to get a model server (Ollama, a speech server), for when none runs on the node's machine
   - aiEndpointForm: AiEndpointForm | null — the server form while it is open: { id, name, service, kind, baseUrl, apiKey, apiKeyStored, apiKeyBaseUrl, apiKeyRemoved, maxContext }. The backend never returns a stored key: apiKey is only a key typed to send (empty keeps the stored one), apiKeyStored says one is held, and apiKeyRemoved set true removes it on save. An empty name saves as the kind and port
@@ -477,9 +500,9 @@ modelAdminStore (WE-host-only):
   - aiMaxContextError: string — why the open server form's context limit (aiEndpointForm.maxContext) cannot be saved, or empty. Bind it to that field's error: a limit that does not parse holds Save disabled, and nothing else says which field is doing it
   - aiApiKeyError: string — why the open server form's key holds Save, or empty: the address moved away from the one the stored key was set for and no new key was typed. Bind it to the key field's error
   - aiServiceOptions: { label, value }[] — the kinds of server an endpoint can be (Ollama, llama-server, vLLM, a speech server, Anthropic, OpenAI, OpenRouter…) plus 'custom', for a we-select bound to aiEndpointForm.service. Pass the value to setAiService, which sets the kind and a starting address
-  - canUseLocalAi: boolean — the backend can install and run models on its own machine, and shows this connection that machine and what an install would do. The operator only. Gate the "This device" section on it
+  - canUseLocalAi: boolean — the backend can install and run models on its own machine, and shows this connection that machine and what an install would do. The operator only. Gate the "Local AI" section on it
   - canConfigureLocalAi: boolean — local AI can be installed, started, stopped and removed from here: the connection holds the node's operator credential. A grant never does, whatever its capabilities, so WE web's app token reads false. Gate those controls on it
-  - localAi: LocalAiView — the "This device" section, already in words: device (processor and memory), gpus (string[]), compute (what the models would run on), budget, notes, items ({ id, label, name, sizeText, detail, done }[] — the models and server programs an install brings; detail is the licence and memory of a model, empty for a server program), unavailable and reasons (string[]), planNotes (string[] — how the plan was chosen where not by measurement: the kinds nothing was measured for on this class of device, which take the smallest model, and the backend the settings of the node hold it to), fits, summary ("Downloads 3.1 GB · fits this device"), installLabel ("Install (2.5 GB)", or "Install the rest (2.5 GB)" while incomplete), installed (something is installed, not necessarily the whole plan), incomplete (installed, and the plan still has something not downloaded: offer Install again, which fetches the rest), installing, running (every server runs), anyRunning (a server runs in any state — running, starting, restarting or failed — so there is something to stop), canStart (a server is never started, stopped or failed, so a start has something to start — a failed one is offered both), runtimes ({ id, label, stateText, ok, tone }[] — phase, on the GPU or not, restarts; tone is success, idle (never started or stopped on purpose) or warning), progress ({ percent, text, failed } while an install runs, and after one fails) and canInstall (never true where canConfigureLocalAi is false). loaded is false until the machine and the plan have been read
+  - localAi: LocalAiView — the "Local AI" section, already in words: device (processor and memory), gpus (string[]), compute (what the models would run on), budget, notes, items ({ id, label, name, sizeText, detail, done }[] — the models and server programs an install brings; detail is the licence and memory of a model, empty for a server program), unavailable and reasons (string[]), planNotes (string[] — how the plan was chosen where not by measurement: the kinds nothing was measured for on this class of device, which take the smallest model, and the backend the settings of the node hold it to), fits, summary ("Downloads 3.1 GB · fits this device"), installLabel ("Install (2.5 GB)", or "Install the rest (2.5 GB)" while incomplete), installed (something is installed, not necessarily the whole plan), incomplete (installed, and the plan still has something not downloaded: offer Install again, which fetches the rest), installing, running (every server runs), anyRunning (a server runs in any state — running, starting, restarting or failed — so there is something to stop), canStart (a server is never started, stopped or failed, so a start has something to start — a failed one is offered both), runtimes ({ id, label, stateText, ok, tone }[] — phase, on the GPU or not, restarts; tone is success, idle (never started or stopped on purpose) or warning), progress ({ percent, text, failed } while an install runs, and after one fails) and canInstall (never true where canConfigureLocalAi is false). loaded is false until the machine and the plan have been read
   - aiSetupOptions: ('local' | 'server' | 'skip')[] — the ways to get AI this connection can choose between, in order: 'local' where it may install local AI on the node's machine, 'server' where it may add model servers and models, and always 'skip'. Gate each card of a Set up AI choice on it, as 'local' in modelAdminStore.aiSetupOptions. Only 'skip' means there is nothing this connection can set up
   - pending: string[] — the model-admin actions with a call in flight, by name: { $: "'saveAiModel' in modelAdminStore.pending" } spins a control for its own call
   - error: string — the last model-admin error, for display: the AI sections' own line, apart from the runtime's (runtimeStore.error)
@@ -520,6 +543,8 @@ policyStore (WE-host-only):
   - grantRole(slug: string, agent: string): gives a member the role. Holding it already changes nothing. Only whoever administers the space; rejects otherwise
   - revokeRole(slug: string, agent: string): takes the role from a member. The last admin cannot lose `admin` — somebody else has to be made one first — and is told so in a toast. Only whoever administers the space
   - setPolicyPreset(preset: 'open' | 'community'): replaces the space's policy with a preset — a new version of it, judged like any change to the rules by the version in force, so it rejects for anybody that version does not let change them. Choosing the preset already in force changes nothing
+  - setPolicyRule({ what, verb, who }): sets who alone may take one action, as a new version of the rules. what is an entity name or '*' for anything; verb is 'create', 'edit' or 'delete'; who is 'member', 'author', 'anyone' or a role's slug. Replaces the permission naming exactly that action, or adds one: permissions on one action add up, so 'only admins may delete' takes the members' away. Judged like setPolicyPreset, and refused when the rules would lock everybody out of changing them
+  - removePolicyRule(index: number): takes out the permission at that place in policy.rules, as a new version of the rules. Judged like setPolicyPreset
 
 profileStore (WE-host-only):
 - State:
@@ -624,7 +649,7 @@ sessionStore (WE-host-only):
   - devTools: boolean — whether developer affordances should be VISIBLE. True in a development build unless a developer has thrown the Settings → Developer switch to see what a shipped app looks like. Reactive, so a control gated on it appears and disappears on the press. Gate any developer-only control on this — a schema-test page, a fixture toggle — and wrap it in $if rather than hiding it, since a hidden row is still in the accessibility tree and still found by find-in-page. Never true in a production build, whatever the switch says
   - testPeople: boolean — whether the test people are offered: fake participants and fake cursors in a call, pretend people on a weighed canvas. OFF until a developer turns it on in Settings → Developer, and never on while devTools is off. Gate any control that puts people on screen who are not there on this, not on devTools
   - credentialEntered: boolean — something has been typed into the host's password field. The password itself is never readable from a template — see CredentialField — so gate a Sign in button on this
-  - credentialConfirmed: boolean — a CredentialField with purpose 'new' holds a password typed twice and the same both times. Gate the call to profileStore.completeAccountSetup on it
+  - credentialConfirmed: boolean — a CredentialField with purpose 'new' holds a password of at least 8 characters, typed twice and the same both times. Gate the call to profileStore.completeAccountSetup on it
 - Actions:
   - setDevTools(on: boolean): shows or hides developer affordances for this session. Takes the value the control shows, so a we-switch can pass `event.detail` bare. Cannot turn developer UI on in a production build
   - setTestPeople(on: boolean): turns the test people on or off for this device. Takes the value a we-switch emits, so pass `event.detail` bare. While devTools is off the device keeps the choice, but testPeople stays false until devTools is on again

@@ -1,5 +1,13 @@
 import type { SchemaNode, TemplatePanel, TemplateSchema } from '@we/schema-shared';
-import { closeWhenCompact, confirmModal, railGroup, railItem, railShell } from '@we/template-kit';
+import {
+  closeWhenCompact,
+  GUEST_LOGOUT_FLAG,
+  railAccount,
+  railAddSpace,
+  railGroup,
+  railItem,
+  railShell,
+} from '@we/template-kit';
 
 import { coasysFirstRun } from './firstRun.ts';
 import { COLLAPSED, lockup } from './lockup.ts';
@@ -67,88 +75,6 @@ const menuToggle: SchemaNode = {
   ],
 };
 
-/** The person, as the foot of the rail draws them: a menu behind their own face. */
-const accountMenu: SchemaNode = {
-  type: 'DropdownMenu',
-  props: {
-    // Above the person on a phone, where the rail is the window's width and there is no right of it.
-    placement: { $: "layoutStore.narrowWindow ? 'top-start' : 'right-end'" },
-    items: [
-      { id: 'profile', label: 'Profile', icon: 'user' },
-      { id: 'about', label: 'About Coasys', icon: 'info' },
-      { id: 'logout', label: 'Log out', icon: 'sign-out' },
-    ],
-    onSelect: [
-      {
-        $if: {
-          condition: { $: "arg.id == 'profile'" },
-          then: [shutOnPhone, { $invoke: 'shell.openView', args: ['profile'] }],
-        },
-      },
-      {
-        $if: {
-          condition: { $: "arg.id == 'about'" },
-          then: [shutOnPhone, { $invoke: 'shell.openView', args: ['about'] }],
-        },
-      },
-      /*
-        One-way for a guest, who has no password and no other way back — so a guest is told first,
-        as WE's own sidebar does. Anybody else simply signs out.
-      */
-      {
-        $if: {
-          condition: { $: "arg.id == 'logout'" },
-          then: {
-            $if: {
-              condition: { $: 'sessionStore.isGuest' },
-              then: { $setLocal: 'confirmGuestLogout', value: true },
-              else: { $invoke: 'sessionStore.logout' },
-            },
-          },
-        },
-      },
-    ],
-  },
-  children: [
-    railItem({
-      avatar: {
-        src: { $: 'identity.ownProfile.avatar' },
-        name: { $: 'identity.ownProfile.name' },
-        // The person, not this device, so every one of their devices draws them in one colour.
-        hash: { $: 'last(identity.ownDids) ?? me.did' },
-      },
-      label: { $: 'identity.ownProfile.name' },
-      active: { $: "shell.activeView == 'profile'" },
-    }),
-  ],
-};
-
-/*
-  The ways to a new space: two rows at the foot of the spaces, creating one and joining one, each
-  opening its dialog directly.
-
-  Rows rather than a + beside the "Spaces" heading, because the heading is only there while the rail
-  is open. Closed, the rail had no way to add a space at all — and on a first run, with no spaces yet,
-  nothing on it said spaces existed. A row is drawn either way, icon-only when closed.
-
-  Two rows rather than one row opening a menu of the two: the menu cost every new space a second
-  click to choose between options there is room to show. Joining is the one that most needs showing —
-  a desktop build has no address bar, so an address somebody was sent needs a visible place to go.
-  WE's sidebar keeps its menu, for the reason its narrow heading gives.
-*/
-const addSpace: SchemaNode[] = [
-  railItem({
-    icon: 'plus',
-    label: 'Create a space',
-    onClick: [shutOnPhone, { $invoke: 'shell.openCreateSpace' }],
-  }),
-  railItem({
-    icon: 'link',
-    label: 'Join a space',
-    onClick: [shutOnPhone, { $invoke: 'shell.openJoinSpace' }],
-  }),
-];
-
 const rail: SchemaNode = railShell({
   collapsedWidth: COLLAPSED,
   expandedWidth: '256px',
@@ -165,7 +91,7 @@ const rail: SchemaNode = railShell({
     is, and its way back is what gives the window up.
   */
   barHidden: { $: 'layoutStore.chromeCovered' },
-  localState: { confirmGuestLogout: { type: 'boolean', initial: false } },
+  localState: { [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false } },
   // The mark where the sign-in screen draws it, and the name beside it while the rail is open.
   header: {
     type: 'Column',
@@ -250,16 +176,12 @@ const rail: SchemaNode = railShell({
           { $invoke: 'shell.openView', args: ['settings'] },
         ],
       }),
-      accountMenu,
-      confirmModal({
-        open: { $: 'local.confirmGuestLogout' },
-        close: { $setLocal: 'confirmGuestLogout', value: false },
-        title: 'Sign out of this guest account?',
-        body: 'This identity was created by the invite link you followed. It has no password and no other way back in, so signing out ends it for good — along with anything you have posted from it.',
-        detail: 'To keep it, stay signed in on this browser.',
-        confirmLabel: 'Sign out anyway',
-        cancelLabel: 'Stay signed in',
-        confirm: { $invoke: 'sessionStore.logout' },
+      // The person, a menu behind their own face; and a guest's question before logging out.
+      ...railAccount({
+        about: 'About Coasys',
+        onChoose: shutOnPhone,
+        // Above the person on a phone, where the rail is the window's width and there is no right of it.
+        placement: { $: "layoutStore.narrowWindow ? 'top-start' : 'right-end'" },
       }),
     ],
   },
@@ -271,7 +193,8 @@ const rail: SchemaNode = railShell({
       foldable: false,
       reorderable: true,
       onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
-      after: addSpace,
+      // The ways to a new space, under the spaces — WE's sidebar draws the same rows.
+      after: railAddSpace({ onChoose: shutOnPhone }),
       children: [
         {
           type: '$each',
@@ -352,6 +275,10 @@ export const coasysApp: TemplateSchema & { id: string } = {
     // On a phone the rail is the bar across the top (`menuToggle`), and the page sits below it.
     frame: { left: 72, narrow: { top: BAR } },
     panels: chatPanels,
+    // What the Coasys team has not taken on yet, kept as it was in whichever deployment draws this
+    // app: the space's assistant, cursors that start on arrival, and the trails behind them.
+    offersAssistant: false,
+    settings: { live: { cursorsOnArrival: false, trails: false } },
   },
   props: { styles: { display: 'contents' } },
   children: [

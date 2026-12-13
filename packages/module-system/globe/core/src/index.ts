@@ -17,6 +17,7 @@ export {
   type Polygon,
 } from './areas';
 export { ClockLink, type FollowedClock, NO_CLOCK } from './clockLink';
+export { atLeast, boundsOf, followFrame, FrameLink, NO_FRAME, unionOf } from './frame';
 export { clusterCellDegrees, ClusterLevels, clusterPoints, type Cluster } from './cluster';
 export { clusterMark, clusterRadiusOf, DEFAULT_CLUSTER_RADIUS, type Mark, markOf, marksOf } from './marks';
 export { PICTURE_OVERSAMPLE, ringedPicture } from './pictures';

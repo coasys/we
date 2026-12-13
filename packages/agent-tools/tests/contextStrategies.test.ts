@@ -10,14 +10,14 @@ import { schemaContext } from '@we/ai-context';
 import type { SchemaNode } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { chatSystemPreamble } from '../src/templates/chatSystemPrompt';
+import { chatSystemPreamble } from '../src/records/template/chatSystemPrompt';
 import {
   fullContext,
   lookupContext,
   sectionsContext,
   selectReference,
   splitReference,
-} from '../src/templates/contextStrategies';
+} from '../src/records/template/contextStrategies';
 
 const call = (name: string, args: Record<string, unknown> = {}) => ({ id: 'c', name, arguments: args });
 /** A Stores entry's heading: the name a template writes, then what it is. */

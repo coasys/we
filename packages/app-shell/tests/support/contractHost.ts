@@ -135,7 +135,12 @@ export interface WorldModule {
 
 /** The app the host draws around its spaces: its own pages, by the id each opens at. */
 export interface WorldApp {
-  pages: string[];
+  pages?: string[];
+  /**
+   * The app offers the space's assistant. Without it a host may draw an app that declines it (Coasys's
+   * does), so a case about the assistant sets it.
+   */
+  offersAssistant?: boolean;
 }
 
 /** Everything a case's host starts with. */
@@ -1077,7 +1082,10 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
   provideSeed({
     ...SEED,
-    ...(input.world.followSpaceTemplates ? { host: { ui: { app: DEFAULT_APP_ID } } } : {}),
+    // WE's own app offers the assistant too, where the build's first app (Coasys's) declines it.
+    ...(input.world.followSpaceTemplates || input.world.app?.offersAssistant
+      ? { host: { ui: { app: DEFAULT_APP_ID } } }
+      : {}),
     ...(input.world.globalSpace ? { globalSpaceUrl: `inmemory://${input.world.globalSpace}` } : {}),
   } as never);
   setTemplatePanels(input.world.panels as never, input.world.panels ? `vectors:${input.id}` : '');

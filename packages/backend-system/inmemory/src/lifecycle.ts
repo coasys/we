@@ -38,6 +38,7 @@ import {
   createJsonShapeStore,
   getEntity,
   getEntityForDataset,
+  mergeDynamicEntities,
   registerEntity,
   registerFileStore,
   registerTransactionRunner,
@@ -54,6 +55,8 @@ export interface InMemoryDatasetSeed {
   id: string;
   name: string;
   sharedUri?: string;
+  /** Other agents holding it, by DID: what `members` answers for it. Absent, nobody else. */
+  members?: string[];
 }
 
 export interface InMemoryLifecycle extends DatasetLifecyclePort {
@@ -70,8 +73,14 @@ let datasetCounter = 0;
 export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): InMemoryLifecycle {
   type Entry = {
     id: string;
+    /**
+     * The id again, under the name the model registry keys a dataset's own models by — a space's
+     * models are registered for it alone, here as on every backend (`declareInDataset`).
+     */
+    uuid: string;
     name: string;
     sharedUri?: string;
+    members?: string[];
     tables: Record<string, unknown[]>;
   };
   const datasets = new Map<string, Entry>();
@@ -87,7 +96,7 @@ export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): In
   });
 
   for (const seed of initial) {
-    datasets.set(seed.id, { ...seed, tables: {} });
+    datasets.set(seed.id, { ...seed, uuid: seed.id, tables: {} });
   }
 
   const emit = (fn: (h: DatasetChangeHandlers) => void) => subscribers.forEach(fn);
@@ -105,7 +114,8 @@ export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): In
 
     // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so a subscriber that throws reaches the caller as a rejection, as the port promises.
     async create(name) {
-      const entry: Entry = { id: `ds-${++datasetCounter}`, name, tables: {} };
+      const id = `ds-${++datasetCounter}`;
+      const entry: Entry = { id, uuid: id, name, tables: {} };
       datasets.set(entry.id, entry);
       const ref = toRef(entry);
       emit((h) => h.onAdded?.(ref));
@@ -147,8 +157,8 @@ export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): In
       return toRef(e);
     },
 
-    members() {
-      return Promise.resolve([]);
+    members(id) {
+      return Promise.resolve([...(datasets.get(id)?.members ?? [])]);
     },
 
     subscribe(handlers) {
@@ -157,7 +167,7 @@ export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): In
     },
 
     seedShared(seed) {
-      joinable.set(seed.sharedUri, { ...seed, tables: {} });
+      joinable.set(seed.sharedUri, { ...seed, uuid: seed.id, tables: {} });
     },
 
     removeRemotely(id) {
@@ -287,12 +297,17 @@ export function createInMemorySchemaPort(runtime: EntityRuntime): SchemaPort {
     entries: (manifest) => manifestEntries(manifest, { parents: CORE_MANIFEST }),
 
     declareInDataset(dataset, manifest) {
-      // Rows need no per-dataset schema separation here — the runtime resolves entities by name at
-      // query time — so dataset-scoped declaration degrades to a plain declare.
-      void dataset;
+      /*
+        For this dataset alone, as every backend keeps a space's models. Rows here are found by
+        entity name whatever registers them, so a global declare would answer every read just as
+        well, and it did, until it hid that the app wrote a space's records through a lookup only a
+        global class satisfies: every write here worked and every one on a real backend failed.
+      */
+      const uuid = (dataset as { uuid?: string } | null)?.uuid;
+      if (!uuid) throw new Error('declareInDataset: the dataset handle names no dataset');
       seedDeclaredHints(manifest);
       const compiled = compileEntities(manifest, runtime);
-      for (const [name, cls] of Object.entries(compiled)) registerEntity(name, cls as never);
+      mergeDynamicEntities(uuid, compiled as never);
       return compiled;
     },
 
@@ -641,22 +656,25 @@ export function createInMemoryBackendPorts(
       $ephemeral: deps.ephemeral,
       model: {
         async create(model, data, mutationOpts) {
-          const cls = getEntity(model) as unknown as {
+          const dataset = mutationDataset(deps, mutationOpts);
+          const cls = getEntity(model, dataset) as unknown as {
             create(dataset: unknown, data?: Record<string, unknown>): Promise<{ id: string }>;
           };
-          return cls.create(mutationDataset(deps, mutationOpts), data);
+          return cls.create(dataset, data);
         },
         async update(model, id, data, mutationOpts) {
-          const cls = getEntity(model) as unknown as {
+          const dataset = mutationDataset(deps, mutationOpts);
+          const cls = getEntity(model, dataset) as unknown as {
             update(dataset: unknown, id: string, data: Record<string, unknown>): Promise<unknown>;
           };
-          return cls.update(mutationDataset(deps, mutationOpts), id, data);
+          return cls.update(dataset, id, data);
         },
         async delete(model, id, mutationOpts) {
-          const cls = getEntity(model) as unknown as {
+          const dataset = mutationDataset(deps, mutationOpts);
+          const cls = getEntity(model, dataset) as unknown as {
             findOne(dataset: unknown, query?: Record<string, unknown>): Promise<{ delete(): Promise<void> } | null>;
           };
-          const instance = await cls.findOne(mutationDataset(deps, mutationOpts), { where: { id } });
+          const instance = await cls.findOne(dataset, { where: { id } });
           await instance?.delete();
         },
       },

@@ -285,6 +285,29 @@ export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
   };
 }
 
+/**
+ * Whether `person` may take `action` in a space whose rules have been read — the question something
+ * asks before it *offers* a change, such as an agent deciding which tools to hand a model. `record`
+ * is the record the action is on, its `author` already read as a person; absent for a create. The
+ * write is still judged when it is made; this decides only what to offer.
+ */
+export function mayIn(
+  space: GovernedSpace,
+  person: string | null,
+  action: string,
+  record?: (Record<string, unknown> & { author?: string | null }) | null,
+): boolean {
+  const request: ActionRequest = { action };
+  if (record) {
+    request.before = record;
+    request.author = record.author ?? null;
+  } else if (action.endsWith('.create')) {
+    request.author = person;
+    request.after = {};
+  }
+  return evaluate(space.policy, request, actorFacts(space, person)) === null;
+}
+
 // ─── For templates ─────────────────────────────────────────────────────────────
 
 /** The policy of the space on screen, as `spaceSettings.policy` hands it to a template. */
@@ -302,6 +325,11 @@ export interface SpacePolicyView {
   roles: readonly string[];
   /** Each permission as a sentence, in order. */
   sentences: string[];
+  /**
+   * Each permission with its sentence and its place in the list — what a page lists one rule per row
+   * from, and the `index` it hands `removePolicyRule`.
+   */
+  rules: { index: number; says: string; action: string }[];
 }
 
 /** The policy in force as a template reads it. */
@@ -319,8 +347,45 @@ export function policyView(
     frozen: Boolean(policy.frozen),
     me,
     roles: actorFacts(standing, me).roles,
-    sentences: describePolicy(policy, standing.roles),
+    ...(() => {
+      const sentences = describePolicy(policy, standing.roles);
+      return {
+        sentences,
+        rules: policy.permissions.map((permission, index) => ({
+          index,
+          says: sentences[index],
+          action: permission.action,
+        })),
+      };
+    })(),
   };
+}
+
+/** What a rule set in People can say: who may make, change or delete a kind of record, or anything. */
+export interface PolicyRuleInput {
+  /** A kind of record by its entity name, or `*` for anything. */
+  what: string;
+  verb: 'create' | 'edit' | 'delete';
+  /** `member`, `author`, `anyone`, or a role's slug. */
+  who: string;
+}
+
+const ACTOR_WORDS = new Set(['member', 'author', 'anyone']);
+
+/**
+ * `policy` with who may take one action set to `who` alone: the permission naming exactly that action
+ * is replaced, or one is added. Replaced rather than added to, because permissions on one action
+ * add up — "only admins may delete" has to take the members' permission away, not sit beside it.
+ */
+export function withRule(policy: Policy, rule: PolicyRuleInput): Policy {
+  const action = `${rule.what || '*'}.${rule.verb}`;
+  const by: Permission['by'] = [ACTOR_WORDS.has(rule.who) ? (rule.who as 'member') : { role: rule.who }];
+  const at = policy.permissions.findIndex((p) => p.action === action);
+  const permissions =
+    at === -1
+      ? [...policy.permissions, { action, by }]
+      : policy.permissions.map((p, i) => (i === at ? { action, by } : p));
+  return { ...policy, format: Math.max(policy.format, 1), permissions };
 }
 
 /**

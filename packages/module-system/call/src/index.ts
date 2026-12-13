@@ -2410,6 +2410,7 @@ export const callModule = defineModule({
         action: 'goToCall',
         activeWhen: 'active',
         availableWhen: 'canCall',
+        starts: 'a call in this space, with your microphone on',
       },
     ],
 

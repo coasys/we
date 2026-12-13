@@ -136,6 +136,10 @@ decide differently where the module's declaration allows it (see
 `docs/architecture/capabilities-and-surfaces.md`). It is the right place for a fact about the
 deployment rather than about any one space.
 
+The app in use can carry settings of its own in `meta.settings`, the same shape. While it is the app
+in use they are laid over the seed's, key by key, as part of the deployment's level. Coasys's app
+uses this to keep cursors off on arrival and without trails in any deployment that builds it in.
+
 A call's relay is not a seed setting. A deployment configures its STUN and TURN servers on the
 executor, as `sfu_ice_servers` in `executor-config.json`; with none, calls use public STUN, which
 cannot connect two peers behind symmetric NAT.
@@ -247,6 +251,11 @@ What it writes:
 - **`policy`:** the rules a new space starts from, `"community"` or `"open"`. Without it, nothing is
   written and the space is open. See
   [the policy doc](../architecture/space-policy.md).
+- **`template`:** a template the deployment bundles, by id, that the new space gets its own copy
+  of, as its default. The space can then change the copy, where `settings.defaultTemplateId` would
+  point it at the shared one. A space started this way opens on its assistant, which builds the
+  space from what people say it is for; while the copy is unchanged the app treats the space as new.
+  A starter with a `template` also stands in for "Empty space" in the create dialog.
 
 Two further rules:
 
@@ -267,7 +276,10 @@ Optional shell white-labeling: `host.theme` (color/font overrides),
 schema node replacing what stands at a space's address while the space cannot be drawn, placing
 `host.spaceGate.join` and `host.spaceGate.initialize`; see `docs/architecture/apps-as-data.md`, "A
 space not held") and `host.ui.app` (the app the deployment opens in, `we-app` for WE's own; without
-it, the first built-in bundle bringing an app).
+it, the first built-in bundle bringing an app). `host.ui.assistant: false` keeps the space's
+assistant closed, even over a new space, for a deployment that doesn't offer it; it is offered by
+default. An app can decide for itself with `meta.offersAssistant`, which wins while it is the app in
+use.
 
 A replacement boot screen draws everything except the password field. It places
 the host's own field, `CredentialField`, which keeps what is typed out of

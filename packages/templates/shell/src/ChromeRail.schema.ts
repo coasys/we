@@ -141,19 +141,45 @@ const spaceSettingsLauncher: SchemaNode = {
   type: '$if',
   props: {
     condition: IN_SPACE,
-    then: railButton({
-      icon: 'gear',
-      tooltip: 'Space settings',
-      // Lit while its panel is up, exactly as a module launcher is — see `activeWhen` on those.
-      active: { $: 'shell.spaceSettingsOpen' },
-      onClick: {
-        $if: {
-          condition: { $: 'shell.spaceSettingsOpen' },
-          then: { $invoke: 'shell.closeSpaceSettings' },
-          else: { $invoke: 'shell.openSpaceSettings' },
+    then: {
+      ...railButton({
+        icon: 'gear',
+        tooltip: 'Space settings',
+        // Lit while its panel is up, exactly as a module launcher is — see `activeWhen` on those.
+        active: { $: 'shell.spaceSettingsOpen' },
+        onClick: {
+          $if: {
+            condition: { $: 'shell.spaceSettingsOpen' },
+            then: { $invoke: 'shell.closeSpaceSettings' },
+            else: { $invoke: 'shell.openSpaceSettings' },
+          },
         },
-      },
-    }),
+      }),
+      // What the space's assistant points at it by (`point_at`'s `space_settings_button`).
+      key: 'space-settings',
+    },
+  },
+};
+
+/**
+ * The space's assistant, beside the gear: the way to ask for a change to the space in words, which
+ * is the same kind of thing as the settings beside it. Chrome rather than a module launcher for the
+ * gear's reason — it can rebuild the space, so a deployment where it could be uninstalled is one
+ * where a space could be talked into a state its assistant cannot reach.
+ */
+const assistantLauncher: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: IN_SPACE,
+    then: {
+      ...railButton({
+        icon: 'magic-wand',
+        tooltip: 'Assistant',
+        active: { $: 'shell.assistantOpen' },
+        onClick: { $invoke: 'shell.toggleAssistant' },
+      }),
+      key: 'assistant',
+    },
   },
 };
 
@@ -178,23 +204,31 @@ const spaceSection: SchemaNode = {
           // own rail. See `docs/getting-started/seed-system.md`, which now says so.
           props: { items: { $: 'shell.moduleLaunchers' }, as: 'mod' },
           children: [
-            railButton({
-              icon: { $: 'mod.icon' },
-              tooltip: { $: 'mod.label' },
-              // Highlighted while the module reports itself open, which is what makes the rail read
-              // as a set of tabs rather than a row of buttons — and only while its panel is in
-              // sight. A lit button says pressing it puts the panel away; for a panel stacked behind
-              // another tab, folded, or collapsed to its edge, pressing brings it forward instead,
-              // and the button should not promise the opposite. See `launchModule`.
-              active: { $: 'mod.active && !mod.concealed' },
-              // A spinner while the module has work running behind the panel — an interpretation pass
-              // somebody else started. This replaced a square in the call bar, which only existed
-              // during a call; the rail is where the panel is opened from and outlives the call.
-              busy: { $: 'mod.busy' },
-              // The id is passed rather than a path: `$invoke` resolves a literal string, so a rail
-              // iterating over modules cannot build `modules.<id>.<method>` itself.
-              onClick: { $invoke: 'shell.launchModule', args: [{ $: 'mod.id' }] },
-            }),
+            {
+              ...railButton({
+                icon: { $: 'mod.icon' },
+                tooltip: { $: 'mod.label' },
+                // Highlighted while the module reports itself open, which is what makes the rail read
+                // as a set of tabs rather than a row of buttons — and only while its panel is in
+                // sight. A lit button says pressing it puts the panel away; for a panel stacked behind
+                // another tab, folded, or collapsed to its edge, pressing brings it forward instead,
+                // and the button should not promise the opposite. See `launchModule`.
+                active: { $: 'mod.active && !mod.concealed' },
+                // A spinner while the module has work running behind the panel — an interpretation pass
+                // somebody else started. This replaced a square in the call bar, which only existed
+                // during a call; the rail is where the panel is opened from and outlives the call.
+                busy: { $: 'mod.busy' },
+                // The id is passed rather than a path: `$invoke` resolves a literal string, so a rail
+                // iterating over modules cannot build `modules.<id>.<method>` itself.
+                onClick: { $invoke: 'shell.launchModule', args: [{ $: 'mod.id' }] },
+              }),
+              /*
+                One key for every module button: a key is a literal, so the space's assistant finds
+                one (`point_at`'s `panel:<id>`) by where it comes among them, which is its place
+                in `shell.moduleLaunchers`.
+              */
+              key: 'module-launcher',
+            },
           ],
         },
       ],
@@ -378,6 +412,7 @@ export const chromeRail: SchemaNode = {
         designSection,
         dividerBeforeSettings,
         panelsToggle,
+        assistantLauncher,
         spaceSettingsLauncher,
       ],
     },

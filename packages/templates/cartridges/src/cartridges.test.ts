@@ -55,6 +55,7 @@ import { coasysSpace } from './coasys/space/template.ts';
 import { treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
+import { exampleFileName, examples, toExampleEntry } from './examples/index.ts';
 import { bundleFileName, type Cartridge, cartridgeBundles, coasys, fieldGuide, toolLibrary } from './index.ts';
 
 const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
@@ -412,23 +413,66 @@ describe('the Coasys cartridge', () => {
     expect(glow.css ?? '').not.toMatch(/url\(/);
   });
 
-  it('draws "Make my identity here" disabled, with the reason, on a build that cannot make one', () => {
-    const doors: SchemaNode[] = [];
-    const walk = (node: unknown): void => {
-      if (!node || typeof node !== 'object') return;
-      if (Array.isArray(node)) return node.forEach(walk);
-      const n = node as SchemaNode;
-      if (n.type === 'we-button' && JSON.stringify(n.children ?? []).includes('identityStore.custody.unlock')) {
-        doors.push(n);
-      }
-      Object.values(n).forEach(walk);
+  describe('the first run', () => {
+    /** The doors of the card, by the store method a press invokes. */
+    const doorsByInvoke = () => {
+      const doors = new Map<string, SchemaNode>();
+      const walk = (node: unknown): void => {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) return node.forEach(walk);
+        const n = node as SchemaNode;
+        const invoke = (n.props?.onClick as { $invoke?: string } | undefined)?.$invoke;
+        if (n.type === 'we-button' && invoke) doors.set(invoke, n);
+        Object.values(n).forEach(walk);
+      };
+      walk(coasysFirstRun);
+      return doors;
     };
-    walk(coasysFirstRun);
-    expect(doors).toHaveLength(1);
-    const [makeHere] = doors;
-    expect((makeHere.props?.disabled as { $: string }).$).toContain("identityStore.changeBlocked != ''");
-    // The detail line reads the reason first.
-    expect(JSON.stringify(makeHere.children)).toContain('identityStore.changeBlocked ? identityStore.changeBlocked');
+
+    it('is titled "Set up Coasys" and offers the three identity doors, then "Start now"', () => {
+      const json = JSON.stringify(coasysFirstRun);
+      expect(json).toContain('Set up Coasys');
+      expect([...doorsByInvoke().keys()]).toEqual([
+        'identityStore.makeIdentity',
+        'identityStore.linkToDevice',
+        'identityStore.restoreIdentity',
+        'identityStore.startWithoutIdentity',
+      ]);
+      for (const text of [
+        'Create new identity',
+        'Link to another device',
+        'Restore with recovery phrase',
+        'Start now',
+      ]) {
+        expect(json).toContain(text);
+      }
+    });
+
+    it('draws no "Coming soon" row and no Coasys account login', () => {
+      const json = JSON.stringify(coasysFirstRun);
+      expect(json).not.toContain('Coming soon');
+      expect(json).not.toContain('Log in with');
+      expect(json).not.toContain('Make my identity here');
+    });
+
+    it('draws the identity doors disabled, with the reason, on a build that cannot make one', () => {
+      const make = doorsByInvoke().get('identityStore.makeIdentity')!;
+      expect((make.props?.disabled as { $: string }).$).toContain("identityStore.changeBlocked != ''");
+      // The detail line reads the reason first.
+      expect(JSON.stringify(make.children)).toContain('identityStore.changeBlocked ? identityStore.changeBlocked');
+    });
+
+    it('turns the link and restore doors off by the existing capability flags, on a platform without them', () => {
+      const doors = doorsByInvoke();
+      const link = (doors.get('identityStore.linkToDevice')!.props?.disabled as { $: string }).$;
+      const restore = (doors.get('identityStore.restoreIdentity')!.props?.disabled as { $: string }).$;
+      expect(link).toContain('!sessionStore.identityCapabilities.linkDevice');
+      expect(restore).toContain('!sessionStore.identityCapabilities.recoveryWords');
+      // "Start now" never waits on a capability.
+      expect(JSON.stringify(doors.get('identityStore.startWithoutIdentity')!.props?.disabled)).not.toContain(
+        'identityCapabilities',
+      );
+    });
   });
 
   /*
@@ -1882,6 +1926,15 @@ describe('the cartridges as bundles', () => {
     },
   );
 
+  it.each(examples.map((example) => [example.cartridge.id, toExampleEntry(example)] as const))(
+    'the example %s is checked in as the bundle script writes it, and its design reads as a bundle',
+    (id, entry) => {
+      const onDisk = JSON.parse(readFileSync(resolve(bundlesDir, 'examples', exampleFileName(id)), 'utf-8'));
+      expect(onDisk).toEqual(JSON.parse(JSON.stringify(entry)));
+      expect(readBundle(JSON.parse(JSON.stringify(entry.bundle))).problems).toEqual([]);
+    },
+  );
+
   it.each(cartridgeBundles().map((bundle) => [bundle.id, bundle] as const))('%s reads as a bundle', (_id, bundle) => {
     expect(readBundle(JSON.parse(JSON.stringify(bundle))).problems).toEqual([]);
   });
@@ -2255,6 +2308,26 @@ describe('the Coasys first run on a phone', () => {
     expect(json).toContain('Enter the code from a computer that has your master key.');
     expect(json).not.toContain('Enter the code from a device');
   });
+
+  // A phone with no identity signs in to no host, so a skip would strand it: only a host that adds
+  // no hosts (a computer) is offered "Skip for now".
+  it('offers "Skip for now" only where hosts are not added', () => {
+    const skip = findNode(coasysBase, (n) => {
+      const node = n as { type?: string; props?: { condition?: { $?: string }; then?: unknown } };
+      return (
+        node.type === '$if' &&
+        node.props?.condition?.$ === '!baseStore.canAddHosts' &&
+        JSON.stringify(node.props.then ?? '').includes('Skip for now')
+      );
+    });
+    expect(skip).toBeDefined();
+    // The one place the title appears, so no unguarded copy exists.
+    expect(JSON.stringify(coasysBase).match(/Skip for now/g)).toHaveLength(1);
+  });
+
+  it('uses only variants the design system has', () => {
+    expect(JSON.stringify(coasysBase)).not.toContain('"variant":"primary"');
+  });
 });
 
 describe('the Coasys space’s inspector', () => {
@@ -2273,5 +2346,90 @@ describe('the Coasys space’s inspector', () => {
     const inspector = slot?.props?.default;
     expect(inspector?.$queries).toHaveProperty('spaceLandmarks');
     expect(JSON.stringify(inspector)).toContain('ops.core.deleteRecords');
+  });
+});
+
+describe('the Coasys base: Settings before a session', () => {
+  const pageNamed = (name: string) =>
+    findNode(coasysBase, (n) => (n as { id?: string }).id === `base__${name}`) as { children: unknown[] };
+  /** The rows of a page, by their title: the press-able button around each. */
+  const rowTitled = (page: unknown, title: string) =>
+    findNode(page, (n) => {
+      const node = n as { type?: string; props?: { variant?: string }; children?: unknown[] };
+      return node.type === 'we-button' && node.props?.variant === 'bare' && JSON.stringify(node).includes(`"${title}"`);
+    }) as { props: { disabled: { $: string } } };
+
+  it('opens from a header button that only a device with a host list shows', () => {
+    const button = findNode(
+      coasysBase,
+      (n) =>
+        (n as { props?: { onClick?: { $invoke?: string; args?: unknown[] } } }).props?.onClick?.args?.[0] ===
+        'settings',
+    );
+    expect(button).toBeDefined();
+    const gate = findNode(
+      coasysBase,
+      (n) => (n as { props?: { condition?: { $: string } } }).props?.condition?.$ === 'baseStore.canAddHosts',
+    );
+    expect(gate).toBeDefined();
+  });
+
+  it('keeps the header to Settings where Settings is offered: Devices and Security are in it', () => {
+    const identityButtons = findNode(
+      coasysBase,
+      (n) =>
+        (n as { props?: { condition?: { $: string } } }).props?.condition?.$ ===
+        "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''",
+    );
+    expect(JSON.stringify(identityButtons)).toContain('"security"');
+  });
+
+  it('keeps what needs a host in the list, drawn but not pressable, and what does not working', () => {
+    const settings = pageNamed('settings');
+    for (const title of ['Profile', 'Spaces', 'Appearance', 'Apps and templates']) {
+      expect(rowTitled(settings, title).props.disabled.$).toMatch(/\|\| true$/);
+      expect(JSON.stringify(rowTitled(settings, title))).toContain('Connect to a host first.');
+    }
+    // Devices (where hosts are added) always works; Security waits for an identity, which needs no host.
+    expect(rowTitled(settings, 'Devices').props.disabled.$).toBe('baseStore.busy');
+    expect(rowTitled(settings, 'Security').props.disabled.$).toContain("baseStore.did == ''");
+  });
+
+  it('adds a host on Devices, with the input and button bound to baseStore, only where hosts can be added', () => {
+    const devices = pageNamed('devices');
+    const section = findNode(
+      devices,
+      (n) => (n as { props?: { condition?: { $: string } } }).props?.condition?.$ === 'baseStore.canAddHosts',
+    );
+    const json = JSON.stringify(section);
+    for (const name of ['hostAddress', 'setHostAddress', 'addHost', 'removeHost', 'hostError', 'hosts']) {
+      expect(json).toContain(`baseStore.${name}`);
+    }
+    expect(JSON.stringify(devices)).toContain('baseStore.devices');
+  });
+
+  it('sends a phone with no host to Devices, in one button, and never offers AD4M Connect', () => {
+    const json = JSON.stringify(coasysBase);
+    expect(json).toContain('baseStore.canAddHosts && baseStore.connections.length == 0');
+    const add = findNode(
+      coasysBase,
+      (n) => JSON.stringify((n as { children?: unknown }).children) === '["Add a host"]',
+    ) as {
+      props: { onClick: { args: unknown[] } };
+    };
+    expect(add.props.onClick.args).toEqual(['devices']);
+    expect(json).not.toMatch(/ad4m-connect|AD4M Connect/i);
+  });
+
+  it('titles the phone connect screen by what it needs: a host to add, or one to choose', () => {
+    const phone = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__connect-title') as {
+      props: { then: unknown; else: unknown };
+    };
+    const then = JSON.stringify(phone.props.then);
+    expect(then).toContain('baseStore.connections.length == 0');
+    expect(then).toContain('"Connect to a host"');
+    expect(then).toContain('"Choose a host"');
+    expect(then).toContain('This phone opens your spaces from a host, a computer that stays online.');
+    expect(JSON.stringify(phone.props.else)).toContain('Where to keep your spaces');
   });
 });
