@@ -20,7 +20,8 @@
  * Apart from the range a clock plays over, it may hold a range in view (`viewFrom`/`viewTo`): what a
  * timeline is scrolled to, which layers that follow the view draw. A template sets it with `setView`,
  * or zooms and pans what is there (`zoomView`, `panView`); whatever else follows the clock moves with
- * it. Published at the same pace as a playing clock, since a drag moves it every frame.
+ * it. A press on one of those actions is published at once; a view moved frame by frame from the clock
+ * itself (a timeline being dragged) is published at the pace of a playing clock.
  *
  * ## Presentation lives here
  *
@@ -190,6 +191,14 @@ export function createClockStore({
   onCleanup(() => unsubscribes.forEach((unsubscribe) => unsubscribe()));
 
   const clock = (id: string) => clockRegistry.get(String(id));
+  /** Do something to a clock and publish it now, rather than when the throttle next would. */
+  const pressed = (id: string, act: (clock: Clock) => void) => {
+    const target = clock(id);
+    const before = target.get();
+    act(target);
+    const after = target.get();
+    if (after !== before) show(String(id), target, after);
+  };
 
   const store: ClockStore = {
     clocks,
@@ -209,14 +218,17 @@ export function createClockStore({
     setSpeed: (id, speed) => clock(id).configure({ speed: Number(speed) }),
     setLoop: (id, loop) => clock(id).configure({ loop: loop === true }),
     configure: (id, settings) => clock(id).configure(momentsIn(settings ?? {})),
-    setView: (id, from, to) => clock(id).setView(momentOf(from), momentOf(to)),
-    zoomView: (id, factor, around) => clock(id).zoomView(Number(factor), momentOf(around)),
-    panView: (id, by) => {
-      if (typeof by !== 'string') return clock(id).panView(Number(by));
-      const earlier = by.trim().startsWith('-');
-      const span = parseDuration(by.trim().replace(/^-/, ''));
-      if (span !== undefined) clock(id).panView(earlier ? -span : span);
-    },
+    // A press on a template's control is shown at once, as every other action is: only a view moved
+    // frame by frame (a drag, followed from the clock itself) waits for the next publish.
+    setView: (id, from, to) => pressed(id, (c) => c.setView(momentOf(from), momentOf(to))),
+    zoomView: (id, factor, around) => pressed(id, (c) => c.zoomView(Number(factor), momentOf(around))),
+    panView: (id, by) =>
+      pressed(id, (c) => {
+        if (typeof by !== 'string') return c.panView(Number(by));
+        const earlier = by.trim().startsWith('-');
+        const span = parseDuration(by.trim().replace(/^-/, ''));
+        if (span !== undefined) c.panView(earlier ? -span : span);
+      }),
   };
 
   return store;

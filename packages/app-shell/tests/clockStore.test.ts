@@ -123,9 +123,8 @@ describe.each(reactivityPorts)('clockStore, under %s', (_name, makePort) => {
     store.configure(id, { from: 0, to: 100 * DAY });
     expect(store.clocks()[id]).toMatchObject({ viewFrom: null, viewTo: null, viewFromIso: '', viewTicks: [] });
 
-    // A view change is paced like a tick: published once the interval is up.
+    // A press is shown at once, though a view change from the clock itself is paced like a tick.
     store.setView(id, '1970-01-11T00:00:00.000Z', 30 * DAY);
-    vi.advanceTimersByTime(500);
     expect(store.clocks()[id]).toMatchObject({
       viewFrom: 10 * DAY,
       viewTo: 30 * DAY,
@@ -134,15 +133,17 @@ describe.each(reactivityPorts)('clockStore, under %s', (_name, makePort) => {
     expect(store.clocks()[id].viewTicks.length).toBeGreaterThan(0);
 
     store.zoomView(id, 2, 20 * DAY);
-    vi.advanceTimersByTime(500);
     expect(store.clocks()[id]).toMatchObject({ viewFrom: 0, viewTo: 40 * DAY });
     store.panView(id, '-7d');
-    vi.advanceTimersByTime(500);
     expect(store.clocks()[id]).toMatchObject({ viewFrom: -7 * DAY, viewTo: 33 * DAY });
     store.panView(id, 'soon');
     store.setView(id, null, null);
-    vi.advanceTimersByTime(500);
     expect(store.clocks()[id]).toMatchObject({ viewFrom: null, viewTo: null });
+    // Moved from the clock itself, as a drag would, it waits for the next publish.
+    clockRegistry.get(id).setView(0, DAY);
+    expect(store.clocks()[id].viewFrom).toBeNull();
+    vi.advanceTimersByTime(500);
+    expect(store.clocks()[id]).toMatchObject({ viewFrom: 0, viewTo: DAY });
     vi.useRealTimers();
   });
 
