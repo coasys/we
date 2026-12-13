@@ -478,16 +478,6 @@ describe('a call with nobody else in it', () => {
 });
 
 describe('the microphone', () => {
-  it('shows danger when it is off, on the bar and on the stage strip', () => {
-    const toggles = walk(chrome()).filter(
-      (node) =>
-        node.type === 'we-button' &&
-        JSON.stringify(props(node).onClick) === JSON.stringify({ $invoke: 'modules.call.toggleAudio' }),
-    );
-    expect(toggles.length).toBeGreaterThan(0);
-    for (const toggle of toggles) expect(JSON.stringify(props(toggle).tone)).toContain('danger');
-  });
-
   it('labels your own tile "You\'re muted" while it is', () => {
     const label = expressionsIn(part('tile')).find((source) => source.includes("You're muted"));
     expect(label).toBeDefined();

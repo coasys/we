@@ -325,11 +325,9 @@ picture. With your camera on you keep your own tile and no hint.
 (`stageBid` in `packages/module-system/call/src/store.ts`). It is vertically centred, so it stays
 clear of the Feed's message box along the bottom. The host still lets a person move it anywhere.
 
-**A new shared space says it is getting ready.** Until a new shared space's publish lands it has no
-address to call on. The host lends the module `ModuleStoreDeps.datasetSharing` (`'sharing'`,
-`'failed'` or `''`, read off `spaceStore.spaceInvites`, which a template may not read), and the call
-store publishes `preparing` from it. The Coasys call button and Feed hint show "Getting ready…" on
-`modules.call.preparing`; a failed share is not preparing and stays dimmed.
+**Nothing offers a call before one can start.** A new shared space has no address to call on until
+its publish lands. Until then the Coasys tree shows no "Start a call" button and the Feed shows no
+"Start a call" card; both appear on `modules.call.canCall`.
 
 ### Home lanes
 

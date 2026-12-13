@@ -1023,25 +1023,16 @@ const callButton: SchemaNode = {
   type: '$if',
   props: {
     // Only while there is no call here: once there is, its row under Calls, tagged Live, is the way in.
-    // Also while the space is getting ready, so the wait is shown rather than the button being absent.
-    condition: { $: '(modules.call.canCall || modules.call.preparing) && !count(modules.call.liveCalls)' },
+    condition: { $: 'modules.call.canCall && !count(modules.call.liveCalls)' },
     then: {
       type: 'Column',
       props: { p: '300', ax: 'start' },
       children: [
         {
           type: 'we-button',
-          // Solid, in the accent: starting a call is the one thing the tree invites. `loading` while the
-          // space is getting ready: the button refuses the press and says why, rather than dimming.
-          props: {
-            variant: 'solid',
-            loading: { $: 'modules.call.preparing' },
-            onClick: { $invoke: 'modules.call.startCall' },
-          },
-          children: [
-            { type: 'we-icon', props: { name: 'phone' } },
-            { $: "modules.call.preparing ? 'Getting ready…' : 'Start a call'" },
-          ],
+          // Solid, in the accent: starting a call is the one thing the tree invites.
+          props: { variant: 'solid', onClick: { $invoke: 'modules.call.startCall' } },
+          children: [{ type: 'we-icon', props: { name: 'phone' } }, 'Start a call'],
         },
       ],
     },

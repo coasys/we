@@ -2282,26 +2282,28 @@ describe('the tree’s Start a call', () => {
   });
 });
 
-describe('Start a call while a new space is still being shared', () => {
+describe('Start a call before a call can start', () => {
   /*
     `canCall` waits on the space's network address, which a new shared space does not have until its
-    background publish lands (about twenty seconds). Until then the button used to sit dimmed with no
-    word why; it now says it is getting ready, and is busy rather than clickable.
+    background publish lands. Until then nothing offers a call: no button, no dimmed card.
   */
-  it('shows the tree button busy and renamed while preparing', () => {
-    const button = findNode(
-      treeSection,
-      (node) => node.type === 'we-button' && JSON.stringify(node).includes('Getting ready…'),
-    ) as { props: { loading: { $: string }; onClick: unknown } };
-    expect(button.props.loading.$).toBe('modules.call.preparing');
-    expect(JSON.stringify(button)).toContain('Start a call');
-    expect(button.props.onClick).toEqual({ $invoke: 'modules.call.startCall' });
-  });
-
-  it('shows the feed hint busy rather than dimmed while preparing', () => {
-    const json = JSON.stringify(spaceRoutes);
-    expect(json).toContain('Getting ready…');
-    expect(json).toContain('!modules.call.canCall && !modules.call.preparing');
+  it('is offered in the tree and the Feed only once a call can start', () => {
+    for (const [name, tree] of [
+      ['tree', treeSection],
+      ['feed', spaceRoutes],
+    ] as const) {
+      const start = findNode(
+        tree,
+        (node) => JSON.stringify(node).includes('Start a call') && node.type === 'we-button',
+      );
+      expect(start, name).toBeDefined();
+      expect(JSON.stringify(start), name).not.toMatch(/disabled|loading|Getting ready/);
+      // The nearest gate above the button.
+      const gate = pathTo(tree, (node) => node === start)!.findLast((node) => node.type === '$if') as {
+        props: { condition: { $: string } };
+      };
+      expect(gate.props.condition.$, name).toContain('modules.call.canCall');
+    }
   });
 });
 

@@ -947,12 +947,6 @@ function mediaToggle(opts: {
   action: string;
   /** What pressing it does while it is on, and while it is off. */
   tip: { on: string; off: string };
-  /**
-   * A colour family for the button while it is off, and the fill that goes with it. For the one
-   * toggle whose "off" is a state to be told about rather than a rest: a microphone that starts off
-   * (see `join`) says so on the button, in the colour a muted microphone has in every call app.
-   */
-  offTone?: string;
 }): SchemaNode {
   const toggled = (then: string, otherwise: string) => expr`${{ $: opts.enabled }} ? ${then} : ${otherwise}`;
 
@@ -965,8 +959,7 @@ function mediaToggle(opts: {
         props: {
           square: true,
           label: toggled(opts.tip.on, opts.tip.off),
-          variant: opts.offTone ? toggled('soft', 'soft') : toggled('soft', 'ghost'),
-          ...(opts.offTone ? { tone: toggled('neutral', opts.offTone) } : {}),
+          variant: toggled('soft', 'ghost'),
           onClick: { $invoke: opts.action },
         },
         children: [{ type: 'we-icon', props: { name: toggled(opts.on, opts.off) } }],
@@ -1349,7 +1342,6 @@ const controls: SchemaNode = {
           enabled: 'modules.call.media.audioEnabled',
           action: 'modules.call.toggleAudio',
           tip: { on: 'Mute', off: 'Unmute' },
-          offTone: 'danger',
         }),
         mediaToggle({
           on: 'video-camera',
@@ -1470,8 +1462,7 @@ const controls: SchemaNode = {
  * It takes the place of the pictures, and only while there is no picture worth showing: you are
  * alone and your camera and screen share are off, so your own tile would be your initials. A row
  * of its own beside the tiles took its height from the pictures, and in the small floating window
- * your tile shrank to a sliver. With your camera on you keep your picture and no hint. While the
- * hint stands, the red microphone in the bar says that you are muted.
+ * your tile shrank to a sliver. With your camera on you keep your picture and no hint.
  */
 export const SOLO_HINT_WHEN =
   'modules.call.active && !modules.call.elsewhere && count(modules.call.tiles) == 1 && !modules.call.media.videoEnabled && !modules.call.media.screenShareEnabled';
@@ -1764,7 +1755,6 @@ const stageStrip: SchemaNode = {
           enabled: 'modules.call.media.audioEnabled',
           action: 'modules.call.toggleAudio',
           tip: { on: 'Mute', off: 'Unmute' },
-          offTone: 'danger',
         }),
         {
           type: 'we-tooltip',

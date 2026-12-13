@@ -47,19 +47,7 @@ const channelQueries = {
  * announced as what it does. It lights under the pointer — an accent border and a glow, as a
  * highlighted card is in Nico's design; how bright the glow is, is the theme's.
  */
-const hint = (
-  icon: string,
-  title: string,
-  body: string,
-  onClick?: SchemaProp,
-  disabled?: SchemaProp,
-  /*
-    An expression true while the thing the card does is not ready yet, and the word to show meanwhile.
-    The card keeps its place and says it is waiting, rather than dimming as if it were refused: a
-    `loading` button turns the press away without being disabled, and announces itself busy.
-  */
-  waiting?: { when: string; title: string },
-): SchemaNode => {
+const hint = (icon: string, title: string, body: string, onClick?: SchemaProp): SchemaNode => {
   const card: SchemaNode = {
     type: 'Card',
     props: {
@@ -72,11 +60,7 @@ const hint = (
     },
     children: [
       { type: 'we-icon', props: { name: icon, color: 'accent-text', size: 'md' } },
-      {
-        type: 'we-text',
-        props: { fontWeight: 'semibold' },
-        children: [waiting ? { $: `${waiting.when} ? '${waiting.title}' : '${title}'` } : title],
-      },
+      { type: 'we-text', props: { fontWeight: 'semibold' }, children: [title] },
       { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [body] },
     ],
   };
@@ -84,14 +68,7 @@ const hint = (
   if (!onClick) return { type: 'Column', props: { flex: '1 1 200px' }, children: [card] };
   return {
     type: 'we-button',
-    props: {
-      variant: 'bare',
-      label: waiting ? { $: `${waiting.when} ? '${waiting.title}' : '${title}'` } : title,
-      flex: '1 1 200px',
-      onClick,
-      ...(disabled ? { disabled } : {}),
-      ...(waiting ? { loading: { $: waiting.when } } : {}),
-    },
+    props: { variant: 'bare', label: title, flex: '1 1 200px', onClick },
     children: [card],
   };
 };
@@ -128,15 +105,20 @@ const firstSteps: SchemaNode = {
           type: 'Row',
           props: { gap: '300', wrap: true },
           children: [
-            hint(
-              'phone',
-              'Start a call',
-              'Everyone here can join. What is said is written down, and what is decided becomes work you can see.',
-              { $invoke: 'modules.call.goToCall' },
-              // Not disabled while the space is still being shared: that is a wait, shown as one below.
-              { $: '!modules.call.canCall && !modules.call.preparing' },
-              { when: 'modules.call.preparing', title: 'Getting ready…' },
-            ),
+            // Only once a call can start here: a card for something not yet possible is not offered,
+            // not shown dimmed. A new shared space gains it when its publish lands.
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'modules.call.canCall' },
+                then: hint(
+                  'phone',
+                  'Start a call',
+                  'Everyone here can join. What is said is written down, and what is decided becomes work you can see.',
+                  { $invoke: 'modules.call.goToCall' },
+                ),
+              },
+            },
             hint('chat-circle', 'Say hello', 'Write in the box below. Everyone in the space reads the Feed.'),
           ],
         },
