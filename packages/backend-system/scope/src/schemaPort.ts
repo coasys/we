@@ -41,7 +41,56 @@ import { createJsonShapeStore, registerDynamicEntities, registerEntity } from '@
 import { CORE_MANIFEST } from '@we/entities/manifest';
 
 import { compileEntities, type EntityRuntime } from './entities';
-import { emitOps, registerSpecs, resolvedEntity, type ScopeDataset } from './scopeData';
+import {
+  createOp,
+  deleteOp,
+  emitOps,
+  fieldStmt,
+  registerSpecs,
+  resolvedEntity,
+  type ScopeDataset,
+  updateOp,
+} from './scopeData';
+
+/**
+ * A dataset's customized interpretation hints: one `WeHints` instance per entity, ordinary instance
+ * data (`ENTITY`, ?`CLASSHINT`, `PROPHINTS` as JSON; symbols are the upper-cased names). Customized = the instance exists.
+ */
+const HINTS_DEF = shape('WeHints', {
+  classIri: 'we://we_hints',
+  properties: [property('entity', 'string'), property('classHint', 'string'), property('propHints', 'string')],
+});
+const HINTS_PATTERN = '/WEHINTS(<e:ENTITY>|<c:CLASSHINT>|<p:PROPHINTS>|.)*';
+
+interface StoredHints {
+  id: string;
+  classHint?: string;
+  propHints: Record<string, string>;
+}
+
+async function readHints(dataset: ScopeDataset, entity: string): Promise<StoredHints | undefined> {
+  await installMissingDefs(dataset, [{ entity: 'WeHints', def: HINTS_DEF }]);
+  const answer = await dataset.scope.send(t('ASK', undefined, t('PATTERN', HINTS_PATTERN)));
+  if (isRefusal(answer)) throw new Error(`hints: ${refusalKind(answer)} ${refusalMessage(answer) ?? ''}`);
+  for (const match of children(answer, 'MATCH')) {
+    const cap = (c: string) => {
+      const node = child(match, c);
+      return node?.children?.[node.children.length - 1]?.value;
+    };
+    if (cap('e') !== entity) continue;
+    const id = get(match, 'INSTANCE');
+    if (typeof id !== 'string') continue;
+    let propHints: Record<string, string> = {};
+    try {
+      propHints = JSON.parse(String(cap('p') ?? '{}')) as Record<string, string>;
+    } catch {
+      /* a malformed record reads as no prop hints */
+    }
+    const classHint = cap('c');
+    return { id, ...(typeof classHint === 'string' && classHint ? { classHint } : {}), propHints };
+  }
+  return undefined;
+}
 
 /** The payload `declare` hands back and `ensure`/`install*` consume: one entity's SHAPE def. */
 export interface ShapePayload {
@@ -232,12 +281,9 @@ function foreignEntriesFromDefs(defs: Tree[], known: Set<string>): EntityManifes
 export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
   const registry = runtime.registry;
 
-  // Declared hint defaults by entity, captured at declare time; customizations by dataset+entity —
-  // the same client-side model the in-memory port keeps, since the signals have no hint channel.
+  // Declared hint defaults by entity, captured at declare time (they are the manifest's); a
+  // dataset's customizations are `WeHints` instances in it (see `readHints`).
   const declaredHints = new Map<string, { classHint?: string; propHints: Record<string, string> }>();
-  const customized = new Map<string, { classHint?: string; propHints: Record<string, string> }>();
-  const key = (dataset: unknown, entity: string) =>
-    `${(dataset as { id?: string } | undefined)?.id ?? 'default'}::${entity}`;
 
   const seedDeclaredHints = (manifest: Parameters<SchemaPort['declare']>[0]) => {
     for (const [name, entity] of Object.entries(manifest.entities)) {
@@ -267,7 +313,7 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
     registerSpecs(manifest, registry);
     const compiled = compileEntities(manifest, runtime);
     if (dataset) {
-      registerDynamicEntities(dataset.uuid, compiled as unknown as Record<string, never>);
+      registerDynamicEntities(dataset.uuid, compiled);
     } else {
       for (const [name, cls] of Object.entries(compiled)) registerEntity(name, cls as never);
     }
@@ -348,7 +394,7 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
         };
         registerSpecs(manifest, registry);
         const compiled = compileEntities(manifest, runtime);
-        registerDynamicEntities(ds.uuid, compiled as unknown as Record<string, never>);
+        registerDynamicEntities(ds.uuid, compiled);
       }
       return entries;
     },
@@ -428,7 +474,7 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
     interpretationHints: async (dataset, entity) => {
       const declared = declaredHints.get(entity);
       if (!declared) return null;
-      const custom = customized.get(key(dataset, entity));
+      const custom = await readHints(dataset as ScopeDataset, entity);
       return custom
         ? {
             ...(custom.classHint !== undefined ? { classHint: custom.classHint } : {}),
@@ -445,11 +491,17 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
     setInterpretationHints: async (dataset, entity, hints) => {
       const declared = declaredHints.get(entity);
       if (!declared) throw new Error(`setInterpretationHints: no declared entity "${entity}"`);
-      const k = key(dataset, entity);
-      const current = customized.get(k) ?? {
-        ...(declared.classHint !== undefined ? { classHint: declared.classHint } : {}),
-        propHints: { ...declared.propHints },
-      };
+      const ds = dataset as ScopeDataset;
+      const stored = await readHints(ds, entity);
+      const current: { classHint?: string; propHints: Record<string, string> } = stored
+        ? {
+            ...(stored.classHint !== undefined ? { classHint: stored.classHint } : {}),
+            propHints: { ...stored.propHints },
+          }
+        : {
+            ...(declared.classHint !== undefined ? { classHint: declared.classHint } : {}),
+            propHints: { ...declared.propHints },
+          };
       if (hints.classHint !== undefined) {
         if (hints.classHint) current.classHint = hints.classHint;
         else delete current.classHint;
@@ -458,11 +510,19 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
         if (hint) current.propHints[name] = hint;
         else delete current.propHints[name];
       }
-      customized.set(k, current);
+      const fields = [
+        fieldStmt('ENTITY', entity),
+        fieldStmt('CLASSHINT', current.classHint ?? ''),
+        fieldStmt('PROPHINTS', JSON.stringify(current.propHints)),
+      ];
+      await emitOps(ds, [
+        stored ? updateOp(stored.id, { set: fields }) : createOp('WeHints', `urn:uuid:${crypto.randomUUID()}`, fields),
+      ]);
     },
 
     resetInterpretationHints: async (dataset, entity) => {
-      customized.delete(key(dataset, entity));
+      const stored = await readHints(dataset as ScopeDataset, entity);
+      if (stored) await emitOps(dataset as ScopeDataset, [deleteOp(stored.id)]);
     },
   };
 }
