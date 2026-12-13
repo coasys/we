@@ -18,9 +18,9 @@
     }
   },
   "dependencies": {
-    "@ad4m-spec/adapter-ad4m": "link:../../../../ad4m-spec/packages/adapter-ad4m",
-    "@ad4m-spec/core": "link:../../../../ad4m-spec/packages/core",
-    "@ad4m-spec/memory-scope": "link:../../../../ad4m-spec/packages/memory-scope",
+    "@ad4m-spec/adapter-ad4m": "github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/adapter-ad4m",
+    "@ad4m-spec/core": "github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/core",
+    "@ad4m-spec/memory-scope": "github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/memory-scope",
     "@we/backend-inmemory": "workspace:*",
     "@we/backend-shared": "workspace:*",
     "@we/entities": "workspace:*",

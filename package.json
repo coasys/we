@@ -79,7 +79,10 @@
       "builder-util-runtime": ">=9.7.0",
       "fast-uri": ">=3.1.6",
       "qs": ">=6.16.0",
-      "tar": ">=7.5.21"
+      "tar": ">=7.5.21",
+      "@ad4m-spec/core": "github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/core",
+      "@ad4m-spec/ceptr-binding": "github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/ceptr-binding",
+      "ceptr-js": "github:coasys/ceptr-js#a94fdf7fb0abef937c939850aa83c08d0b8a12e6"
     }
   }
 }

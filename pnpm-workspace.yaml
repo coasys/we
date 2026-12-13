@@ -21,3 +21,4 @@ packages:
 
 onlyBuiltDependencies:
   - electron
+  - ceptr-js

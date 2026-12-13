@@ -21,6 +21,9 @@ overrides:
   fast-uri: '>=3.1.6'
   qs: '>=6.16.0'
   tar: '>=7.5.21'
+  '@ad4m-spec/core': github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/core
+  '@ad4m-spec/ceptr-binding': github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/ceptr-binding
+  ceptr-js: github:coasys/ceptr-js#a94fdf7fb0abef937c939850aa83c08d0b8a12e6
 
 importers:
 
@@ -866,6 +869,9 @@ importers:
 
   packages/backend-system/ad4m:
     dependencies:
+      '@coasys/ad4m':
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
       '@we/backend-shared':
         specifier: workspace:*
         version: link:../shared
@@ -876,9 +882,6 @@ importers:
         specifier: workspace:*
         version: link:../../query
     devDependencies:
-      '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -972,14 +975,14 @@ importers:
   packages/backend-system/scope:
     dependencies:
       '@ad4m-spec/adapter-ad4m':
-        specifier: link:../../../../ad4m-spec/packages/adapter-ad4m
-        version: link:../../../../ad4m-spec/packages/adapter-ad4m
+        specifier: github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/adapter-ad4m
+        version: https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/adapter-ad4m
       '@ad4m-spec/core':
-        specifier: link:../../../../ad4m-spec/packages/core
-        version: link:../../../../ad4m-spec/packages/core
+        specifier: github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/core
+        version: https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/core
       '@ad4m-spec/memory-scope':
-        specifier: link:../../../../ad4m-spec/packages/memory-scope
-        version: link:../../../../ad4m-spec/packages/memory-scope
+        specifier: github:coasys/ad4m-spec#2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7&path:/packages/memory-scope
+        version: https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/memory-scope
       '@we/backend-inmemory':
         specifier: workspace:*
         version: link:../inmemory
@@ -1878,10 +1881,11 @@ importers:
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/module-system/flux:
-    devDependencies:
+    dependencies:
       '@coasys/ad4m':
         specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
         version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@5850e3ba1e2f5beff214319a791c3709544f010a
+    devDependencies:
       '@we/cli':
         specifier: workspace:*
         version: link:../../cli
@@ -2723,6 +2727,22 @@ packages:
 
   7zip-bin@5.2.0:
     resolution: {integrity: sha512-ukTPVhqG4jNzMro2qA9HSCSSVJN3aN7tlb+hfqYCt3ER0yWroeA2VR38MNrOHLQ/cVj+DaIMad0kFCtWWowh/A==}
+
+  '@ad4m-spec/adapter-ad4m@https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/adapter-ad4m':
+    resolution: {path: /packages/adapter-ad4m, tarball: https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7}
+    version: 0.1.0
+
+  '@ad4m-spec/ceptr-binding@https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/ceptr-binding':
+    resolution: {path: /packages/ceptr-binding, tarball: https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7}
+    version: 0.1.0
+
+  '@ad4m-spec/core@https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/core':
+    resolution: {path: /packages/core, tarball: https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7}
+    version: 0.1.0
+
+  '@ad4m-spec/memory-scope@https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/memory-scope':
+    resolution: {path: /packages/memory-scope, tarball: https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7}
+    version: 0.1.0
 
   '@asamuzakjp/css-color@6.0.7':
     resolution: {integrity: sha512-vC/bk1Lz7Tn/EfU9/apOTBk80/8dyGyWMowPoV1tJ52muDGsDqt2HPT2klrFUiY60MQmQv9q8yIht15JnBgDGw==}
@@ -4664,6 +4684,10 @@ packages:
 
   canvas-renderer@2.2.1:
     resolution: {integrity: sha512-RrBgVL5qCEDIXpJ6NrzyRNoTnXxYarqm/cS/W6ERhUJts5UQtt/XPEosGN3rqUkZ4fjBArlnCbsISJ+KCFnIAg==}
+
+  ceptr-js@https://codeload.github.com/coasys/ceptr-js/tar.gz/a94fdf7fb0abef937c939850aa83c08d0b8a12e6:
+    resolution: {tarball: https://codeload.github.com/coasys/ceptr-js/tar.gz/a94fdf7fb0abef937c939850aa83c08d0b8a12e6}
+    version: 0.1.0
 
   cesium@1.146.0:
     resolution: {integrity: sha512-hvKkURnmc8OZ8qKNrwawl/YijwAItaWLbpAdIVNAUXODCLMjpod4PbdLuwo8Ab6ETL915MUGV2NocHFCRCeqqA==}
@@ -7563,6 +7587,23 @@ snapshots:
 
   7zip-bin@5.2.0: {}
 
+  '@ad4m-spec/adapter-ad4m@https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/adapter-ad4m':
+    dependencies:
+      '@ad4m-spec/ceptr-binding': https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/ceptr-binding
+      '@ad4m-spec/core': https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/core
+
+  '@ad4m-spec/ceptr-binding@https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/ceptr-binding':
+    dependencies:
+      '@ad4m-spec/core': https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/core
+      ceptr-js: https://codeload.github.com/coasys/ceptr-js/tar.gz/a94fdf7fb0abef937c939850aa83c08d0b8a12e6
+
+  '@ad4m-spec/core@https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/core': {}
+
+  '@ad4m-spec/memory-scope@https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/memory-scope':
+    dependencies:
+      '@ad4m-spec/ceptr-binding': https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/ceptr-binding
+      '@ad4m-spec/core': https://codeload.github.com/coasys/ad4m-spec/tar.gz/2cb1043b0c76e32e0e25a19bdb3de51efa8c96a7#path:/packages/core
+
   '@asamuzakjp/css-color@6.0.7':
     dependencies:
       '@csstools/css-calc': 3.3.0(@csstools/css-parser-algorithms@4.0.0(@csstools/css-tokenizer@4.0.0))(@csstools/css-tokenizer@4.0.0)
@@ -9594,6 +9635,8 @@ snapshots:
   canvas-renderer@2.2.1:
     dependencies:
       '@types/node': 26.6.6
+
+  ceptr-js@https://codeload.github.com/coasys/ceptr-js/tar.gz/a94fdf7fb0abef937c939850aa83c08d0b8a12e6: {}
 
   cesium@1.146.0:
     dependencies:
