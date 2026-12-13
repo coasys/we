@@ -135,7 +135,8 @@ const sees = (page, words) => page.getByText(words, { exact: false }).first().wa
 async function handedOff(page) {
   await page.waitForFunction(
     () =>
-      !document.querySelector('[data-node-id^="base__"]') && !/Where to keep your spaces/.test(document.body.innerText),
+      !document.querySelector('[data-node-id^="base__"]') &&
+      !/Where to keep your spaces|This phone opens your spaces/.test(document.body.innerText),
     null,
     { timeout: STEP_MS },
   );
@@ -202,7 +203,7 @@ describe('the phone, with no identity and no executor', () => {
     });
     await page.reload();
     await sees(page, 'Set up Coasys');
-    assert.equal(await page.getByText('Where to keep your spaces').count(), 0);
+    assert.equal(await page.getByText('This phone opens your spaces from a host').count(), 0);
     await shot(page, 'phone-first-run-skip-ignored');
     // The phone's page never loads AD4M Connect: its connector is a chunk only the browser fetches.
     assert.deepEqual(
@@ -214,7 +215,8 @@ describe('the phone, with no identity and no executor', () => {
 
   it('with an identity and no host, sends the person to Devices, where they add one and choose it', async () => {
     const { context, page } = await open({ phone: { hosts: false, identity: true } });
-    await sees(page, 'You haven’t added a host yet.');
+    await sees(page, 'Connect to a host');
+    await sees(page, 'This phone opens your spaces from a host, a computer that stays online.');
     await shot(page, 'phone-no-host');
     await control(page, 'Add a host').click();
     await sees(page, 'Linked devices');
@@ -223,7 +225,8 @@ describe('the phone, with no identity and no executor', () => {
     await sees(page, 'https://host.example:12000');
     await shot(page, 'phone-devices-hosts');
     await control(page, 'Choose a host to connect to').click();
-    await sees(page, 'Where to keep your spaces');
+    await sees(page, 'This phone opens your spaces from a host');
+    assert.equal(await page.getByText('Connect to a host', { exact: true }).count(), 0);
     await sees(page, 'host.example:12000');
     await context.close();
   });
@@ -261,7 +264,7 @@ describe('the phone, with no identity and no executor', () => {
 
   it('shows the device offline when its host does not answer, and a relaunch tries the same host', async () => {
     const { context, page } = await open({ phone: { identity: true } });
-    await sees(page, 'Where to keep your spaces');
+    await sees(page, 'This phone opens your spaces from a host');
     await sees(page, '127.0.0.1:9');
     await sees(page, 'Hosts run by Coasys and by communities will appear here.');
     assert.equal(await control(page, 'A host').count(), 0);

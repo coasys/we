@@ -2410,4 +2410,16 @@ describe('the Coasys base: Settings before a session', () => {
     expect(add.props.onClick.args).toEqual(['devices']);
     expect(json).not.toMatch(/ad4m-connect|AD4M Connect/i);
   });
+
+  it('titles the phone connect screen by what it needs: a host to add, or one to choose', () => {
+    const phone = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__connect-title') as {
+      props: { then: unknown; else: unknown };
+    };
+    const then = JSON.stringify(phone.props.then);
+    expect(then).toContain('baseStore.connections.length == 0');
+    expect(then).toContain('"Connect to a host"');
+    expect(then).toContain('"Choose a host"');
+    expect(then).toContain('This phone opens your spaces from a host, a computer that stays online.');
+    expect(JSON.stringify(phone.props.else)).toContain('Where to keep your spaces');
+  });
 });

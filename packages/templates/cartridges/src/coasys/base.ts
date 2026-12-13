@@ -385,28 +385,58 @@ const connect = screen('base__connect', [
     children: [
       // Read as the list grows: today this computer, later a server of your own or a host you trust.
       // No "you can change this later": a place once chosen is taken again at each start, and only an
-      // unreachable one brings this choice back.
-      { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Where to keep your spaces'] },
+      // unreachable one brings this choice back. A phone keeps no spaces itself, so it says what it
+      // needs: a host, added or chosen.
+      {
+        id: 'base__connect-title',
+        type: '$if',
+        props: {
+          condition: { $: 'baseStore.canAddHosts' },
+          then: {
+            type: 'Column',
+            props: { gap: '200' },
+            children: [
+              {
+                type: '$if',
+                props: {
+                  condition: { $: 'baseStore.connections.length == 0' },
+                  then: {
+                    type: 'we-text',
+                    props: { variant: 'heading-xl', tag: 'h1' },
+                    children: ['Connect to a host'],
+                  },
+                  else: { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Choose a host'] },
+                },
+              },
+              {
+                type: 'we-text',
+                props: { color: 'text-muted' },
+                children: ['This phone opens your spaces from a host, a computer that stays online.'],
+              },
+            ],
+          },
+          else: {
+            type: 'we-text',
+            props: { variant: 'heading-xl', tag: 'h1' },
+            children: ['Where to keep your spaces'],
+          },
+        },
+      },
     ],
   },
   {
     type: '$if',
     props: { condition: { $: 'baseStore.connections.length > 0' }, then: card([connectionRow]) },
   },
-  // A phone reaches a host only by adding one: with none added, say so and offer the one way in.
+  // A phone reaches a host only by adding one: with none added, offer the one way in.
   {
     type: '$if',
     props: {
       condition: { $: 'baseStore.canAddHosts && baseStore.connections.length == 0' },
       then: {
-        type: 'Column',
-        props: { gap: '300', ax: 'start' },
+        type: 'Row',
+        props: { ax: 'start' },
         children: [
-          {
-            type: 'we-text',
-            props: { color: 'text-muted' },
-            children: ['You haven’t added a host yet. A host keeps your spaces and is always available.'],
-          },
           {
             type: 'we-button',
             props: { variant: 'solid', onClick: { $invoke: 'baseStore.openPage', args: ['devices'] } },
