@@ -1499,9 +1499,9 @@ describe('the vocabulary map’s uses, by class', () => {
   the tree alike — so a class something here declares is on neither.
 */
 describe('the vocabulary map’s classes from other apps', () => {
-  // `entities.declared` as the record catalog answers it: each class once, from where its name resolves.
+  // `recordTypes.declared` as the record catalog answers it: each class once, from where its name resolves.
   const roots = {
-    entities: {
+    recordTypes: {
       creatable: [{ value: 'Sighting', label: 'Sighting' }],
       declared: [
         { name: 'Sighting', source: 'space', plumbing: false, properties: [] },

@@ -26,7 +26,7 @@ export interface SpaceFactStores {
   spaceStore: Pick<SpaceStore, 'currentSpace' | 'spaceDefaultThemeId'>;
   templateStore: Pick<TemplateStore, 'allTemplates' | 'storedAt' | 'currentTemplate'>;
   themeStore: Pick<ThemeStore, 'spaceThemes'>;
-  shapeStore: Pick<ShapeStore, 'spaceShapes'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined'>;
   workflowStore: Pick<WorkflowStore, 'list' | 'details'>;
   policyStore: Pick<PolicyStore, 'policy'>;
 }
@@ -48,7 +48,7 @@ export function spaceFactsOf(stores: SpaceFactStores): SpaceFacts | null {
   const theme = themeId ? stores.themeStore.spaceThemes().find((t) => t.id === themeId) : undefined;
 
   const recordTypes = stores.shapeStore
-    .spaceShapes()
+    .spaceDefined()
     .filter((shape) => shape.manifest && !shape.problems.length && shape.editable)
     .map((shape) => ({
       name: shape.name,

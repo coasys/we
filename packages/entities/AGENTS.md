@@ -34,7 +34,7 @@ which is where "who is named in this post" is answered).
 
 Every model is a class with an IRI: its namespace followed by its name. These built-ins are `we://<Name>`,
 and a template names them freely. A type the template expects the space or another app to provide is
-listed by the IRI it means: `meta.requires.models: { "Sighting": "https://birds.example/#Sighting" }`. The
+listed by the IRI it means: `meta.requires.recordTypes: { "Sighting": "https://birds.example/#Sighting" }`. The
 name must be the IRI's last segment, and an install into a space without that type is refused with a
 reason. A model a bundle brings needs no entry; give its manifest a `namespace` (an IRI prefix such as
 "https://birds.example/#") so its types mean the same thing in every space, and reuse an existing

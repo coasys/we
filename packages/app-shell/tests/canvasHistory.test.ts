@@ -50,7 +50,7 @@ vi.mock('../src/shared/bringIn', () => ({
 
 const sessionStub = { me: () => ({ did: 'did:key:z6Mk' }) };
 const shapeStub = {
-  spaceShapes: () => [],
+  spaceDefined: () => [],
   shapesLoaded: () => true,
 };
 

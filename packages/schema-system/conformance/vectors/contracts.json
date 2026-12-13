@@ -10,10 +10,10 @@
     "space-settings": "0.5.0",
     "appearance": "0.4.0",
     "vocabulary": "0.2.0",
-    "entities": "0.5.0",
+    "record-types": "0.6.0",
     "workflows": "0.3.0",
     "history": "0.1.0",
-    "shell": "0.6.0"
+    "shell": "0.7.0"
   },
   "worlds": {
     "community": {
@@ -12646,7 +12646,7 @@
       },
       "events": {
         "vocabulary": ["taskStates"],
-        "entities": ["entities"]
+        "record-types": ["recordTypes"]
       }
     },
     {
@@ -13297,7 +13297,7 @@
       },
       "events": {
         "vocabulary": ["taskStates"],
-        "entities": ["entities"]
+        "record-types": ["recordTypes"]
       }
     },
     {
@@ -13482,23 +13482,23 @@
       }
     },
     {
-      "id": "entities.as-declared",
-      "contract": "entities",
+      "id": "record-types.as-declared",
+      "contract": "record-types",
       "note": "A space that defined nothing: the built-in kinds, every class from where it is declared, and what a pass may write.",
       "world": "community",
       "address": "/space/garden",
       "observe": [
-        "entities.displays",
-        "entities.kinds",
-        "entities.creatable",
-        "entities.declared",
-        "entities.spaceModels",
-        "entities.hintable",
-        "entities.interpretable",
-        "entities.declaredStatus"
+        "recordTypes.displays",
+        "recordTypes.kinds",
+        "recordTypes.creatable",
+        "recordTypes.declared",
+        "recordTypes.spaceDefined",
+        "recordTypes.hintable",
+        "recordTypes.interpretable",
+        "recordTypes.declaredStatus"
       ],
       "state": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "TaskBlock": {
             "entity": "TaskBlock",
             "fields": [
@@ -13544,7 +13544,7 @@
             "title": "title"
           }
         },
-        "entities.kinds": [
+        "recordTypes.kinds": [
           {
             "group": "Built in",
             "value": "AudioBlock"
@@ -13630,7 +13630,7 @@
             "value": "DividerBlock"
           }
         ],
-        "entities.creatable": [
+        "recordTypes.creatable": [
           {
             "group": "Built in",
             "value": "AudioBlock",
@@ -13702,7 +13702,7 @@
             "via": "form"
           }
         ],
-        "entities.declared": [
+        "recordTypes.declared": [
           {
             "name": "AgentSettings",
             "plumbing": true,
@@ -13919,32 +13919,32 @@
             "source": "core"
           }
         ],
-        "entities.spaceModels": [],
-        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
-        "entities.interpretable": ["EventBlock", "Relationship", "TaskBlock"],
-        "entities.declaredStatus": {
+        "recordTypes.spaceDefined": [],
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
+        "recordTypes.interpretable": ["EventBlock", "Relationship", "TaskBlock"],
+        "recordTypes.declaredStatus": {
           "state": "ready"
         }
       }
     },
     {
-      "id": "entities.model-defined",
-      "contract": "entities",
+      "id": "record-types.model-defined",
+      "contract": "record-types",
       "note": "A kind the community defined is made first, drawn from its own declaration, and offered to a pass reading a conversation.",
       "world": "modelled",
       "address": "/space/garden",
       "observe": [
-        "entities.displays",
-        "entities.kinds",
-        "entities.creatable",
-        "entities.declared",
-        "entities.spaceModels",
-        "entities.hintable",
-        "entities.interpretable",
-        "entities.declaredStatus"
+        "recordTypes.displays",
+        "recordTypes.kinds",
+        "recordTypes.creatable",
+        "recordTypes.declared",
+        "recordTypes.spaceDefined",
+        "recordTypes.hintable",
+        "recordTypes.interpretable",
+        "recordTypes.declaredStatus"
       ],
       "state": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "Sighting": {
             "entity": "Sighting",
             "fields": [
@@ -14010,7 +14010,7 @@
             "title": "title"
           }
         },
-        "entities.kinds": [
+        "recordTypes.kinds": [
           {
             "group": "This space",
             "value": "Sighting"
@@ -14100,7 +14100,7 @@
             "value": "DividerBlock"
           }
         ],
-        "entities.creatable": [
+        "recordTypes.creatable": [
           {
             "group": "This space",
             "value": "Sighting",
@@ -14177,7 +14177,7 @@
             "via": "form"
           }
         ],
-        "entities.declared": [
+        "recordTypes.declared": [
           {
             "name": "Sighting",
             "plumbing": false,
@@ -14399,7 +14399,7 @@
             "source": "core"
           }
         ],
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -14408,20 +14408,20 @@
             "version": 1
           }
         ],
-        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
-        "entities.interpretable": ["EventBlock", "Relationship", "TaskBlock", "Sighting"],
-        "entities.declaredStatus": {
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
+        "recordTypes.interpretable": ["EventBlock", "Relationship", "TaskBlock", "Sighting"],
+        "recordTypes.declaredStatus": {
           "state": "ready"
         }
       }
     },
     {
-      "id": "entities.vocabulary-change-redraws-status",
-      "contract": "entities",
+      "id": "record-types.vocabulary-change-redraws-status",
+      "contract": "record-types",
       "note": "A state the community names is one a task’s status offers at once.",
       "world": "vocabulary",
       "address": "/space/garden",
-      "observe": ["entities.displays"],
+      "observe": ["recordTypes.displays"],
       "action": "ops.core.createTaskState",
       "args": [
         {
@@ -14431,7 +14431,7 @@
         }
       ],
       "before": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "TaskBlock": {
             "entity": "TaskBlock",
             "fields": [
@@ -14479,7 +14479,7 @@
         }
       },
       "after": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "TaskBlock": {
             "entity": "TaskBlock",
             "fields": [
@@ -14528,7 +14528,7 @@
       },
       "events": {
         "vocabulary": ["taskStates"],
-        "entities": ["entities"]
+        "record-types": ["recordTypes"]
       }
     },
     {
@@ -17639,16 +17639,16 @@
       "note": "Asking for the host’s model editor makes, changes and removes no model.",
       "world": "modelled",
       "address": "/space/garden",
-      "observe": ["shell.activeView", "entities.spaceModels"],
-      "action": "shell.openModelEditor",
+      "observe": ["shell.activeView", "recordTypes.spaceDefined"],
+      "action": "shell.openRecordTypeEditor",
       "args": [
         {
-          "$read": ["entities.spaceModels", 0, "id"]
+          "$read": ["recordTypes.spaceDefined", 0, "id"]
         }
       ],
       "before": {
         "shell.activeView": "",
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -17660,7 +17660,7 @@
       },
       "after": {
         "shell.activeView": "",
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -17678,12 +17678,12 @@
       "note": "Asking for the host’s AI hints dialog changes no model.",
       "world": "modelled",
       "address": "/space/garden",
-      "observe": ["shell.activeView", "entities.spaceModels", "entities.hintable"],
-      "action": "shell.openModelHints",
+      "observe": ["shell.activeView", "recordTypes.spaceDefined", "recordTypes.hintable"],
+      "action": "shell.openRecordTypeHints",
       "args": ["TaskBlock"],
       "before": {
         "shell.activeView": "",
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -17692,11 +17692,11 @@
             "version": 1
           }
         ],
-        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
       },
       "after": {
         "shell.activeView": "",
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -17705,7 +17705,7 @@
             "version": 1
           }
         ],
-        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
       },
       "events": {}
     },
@@ -17715,15 +17715,15 @@
       "note": "A model the person agrees to delete leaves the community’s own.",
       "world": "prunes",
       "address": "/space/garden",
-      "observe": ["entities.spaceModels"],
-      "action": "shell.deleteModel",
+      "observe": ["recordTypes.spaceDefined"],
+      "action": "shell.deleteRecordType",
       "args": [
         {
-          "$read": ["entities.spaceModels", 0, "id"]
+          "$read": ["recordTypes.spaceDefined", 0, "id"]
         }
       ],
       "before": {
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -17734,10 +17734,10 @@
         ]
       },
       "after": {
-        "entities.spaceModels": []
+        "recordTypes.spaceDefined": []
       },
       "events": {
-        "entities": ["entities"]
+        "record-types": ["recordTypes"]
       }
     },
     {

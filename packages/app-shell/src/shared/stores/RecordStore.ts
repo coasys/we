@@ -90,7 +90,7 @@ export interface RecordStore {
    * The space's own models as it keeps them, one that cannot be adopted included, with why — what
    * `declared` leaves out, since a broken model is no kind of record.
    */
-  spaceModels: Accessor<SpaceModel[]>;
+  spaceDefined: Accessor<SpaceModel[]>;
   /** WE's own classes whose declaration says how a pass is to read them, so a space may tune those words. */
   hintable: Accessor<string[]>;
   /**
@@ -291,7 +291,7 @@ export interface RecordStoreDeps {
   sessionStore: Pick<SessionStore, 'me' | 'ownDids'>;
   datasetStore: RecordDatasets;
   /** The space's own models, which it offers forms and displays for beside WE's, and whether they have answered. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes' | 'shapesLoaded'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined' | 'shapesLoaded'>;
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: RecordContext['operations'];
 }
@@ -367,7 +367,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     displays,
     kinds: kinds.kinds,
     declared: kinds.declared,
-    spaceModels: kinds.spaceModels,
+    spaceDefined: kinds.spaceDefined,
     hintable: kinds.hintable,
     interpretable: kinds.interpretable,
     entitiesLoaded: kinds.entitiesLoaded,

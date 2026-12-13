@@ -265,7 +265,7 @@ export interface WorkflowStoreDeps {
   /** Who may edit the space's workflows: whoever administers it. */
   policyStore: Pick<PolicyStore, 'canAdministerCurrentSpace'>;
   /** The models the space adopted, which name a record. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined'>;
   parts: WorkflowStoreParts;
 }
 
@@ -496,7 +496,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     for (const entry of datasetStore.currentDatasetEntities()) {
       out.set(entry.name, nameFromProperties(entry.properties.filter((p) => !p.isCollection)));
     }
-    for (const shape of shapeStore.spaceShapes()) {
+    for (const shape of shapeStore.spaceDefined()) {
       const schema = shape.manifest?.entities[shape.name];
       if (schema) out.set(shape.name, namePropertyOf(schema));
       else if (!out.has(shape.name)) out.set(shape.name, '');
@@ -520,7 +520,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     const defs = definitions();
     // Tracked so a record whose model was not registered yet is looked for again once it is. The
     // foreign snapshot is read on navigation; a model adopted since is only in the shape store's list.
-    const spaceModels = [...nameProperties().keys()];
+    const spaceDefined = [...nameProperties().keys()];
     if (!h) return;
     const known = untrack(subjects);
     const byModels = new Map<string, { models: { entity: string; Model: Finder }[]; missing: Set<string> }>();
@@ -529,7 +529,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       const definition = defs[name];
       const candidates = definition?.entities.length
         ? definition.entities
-        : [...new Set([...ANY_RECORD, ...spaceModels])];
+        : [...new Set([...ANY_RECORD, ...spaceDefined])];
       const models = candidates.flatMap((entity) => {
         const Model = getEntityForDataset(entity, h) as Finder | undefined;
         return Model ? [{ entity, Model }] : [];

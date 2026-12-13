@@ -4,7 +4,7 @@ A template draws records of types it was not written for: a community's own mode
 type that arrived in a bundle. It does that through a **display**, which a host derives from the
 record type's declaration ([Record types](../records/record-types.md)). The display says what a record
 of that type is called, which property names one, which fields are worth showing and how each is
-drawn. A template reads it under `entities.displays`, by type name, and draws with ordinary `$each` and
+drawn. A template reads it under `recordTypes.displays`, by type name, and draws with ordinary `$each` and
 `$if` blocks.
 
 ## A display

@@ -76,9 +76,9 @@ export const WE_APP_CONTRACTS: readonly WeAppContract[] = [
     'The language models WE uses: the models and endpoints configured, a local model, and the tasks they run.',
   ),
   contract(
-    'models',
-    'Models',
-    'Defining a community’s own kinds of record: the model wizard, its draft, and the hints an interpretation pass reads.',
+    'recordTypes',
+    'Record types',
+    'Defining a community’s own record types: the record type wizard, its draft, and the hints an interpretation pass reads.',
   ),
   contract(
     'templates',

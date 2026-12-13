@@ -271,7 +271,7 @@ export function worldEntities(names: readonly string[]): Record<string, { proper
 const STATE_MEMBERS = HOST_CONTRACTS.flatMap((contract) =>
   contract.members.filter((member) => member.kind === 'state').map((member) => member.path),
 );
-// Each state member's read status is observable beside it (`entities.declaredStatus`).
+// Each state member's read status is observable beside it (`recordTypes.declaredStatus`).
 const STATE_SET = new Set([...STATE_MEMBERS, ...STATE_MEMBERS.map(statusName)]);
 /** How fresh each state member says it is, where it says. */
 const FRESHNESS = new Map(
@@ -585,7 +585,7 @@ function projected(path: string, value: unknown): unknown {
           ]),
         ),
       );
-    case 'entities.displays':
+    case 'recordTypes.displays':
       /*
         How the built-in kinds are drawn is the record catalog's to pin, in its own vectors. A case
         reads the kinds its world defined, and a task's, whose status draws from the community's
@@ -604,13 +604,13 @@ function projected(path: string, value: unknown): unknown {
             },
           ]),
       );
-    case 'entities.kinds':
+    case 'recordTypes.kinds':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group']));
-    case 'entities.creatable':
+    case 'recordTypes.creatable':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group', 'via']));
-    case 'entities.declared':
+    case 'recordTypes.declared':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['name', 'source', 'plumbing']));
-    case 'entities.spaceModels':
+    case 'recordTypes.spaceDefined':
       // A model's id is the backend's to mint; a case that needs one reads it (see `decodeArg`).
       return (value as Record<string, unknown>[]).map((row) =>
         pick(row, ['name', 'icon', 'description', 'version', 'problems']),

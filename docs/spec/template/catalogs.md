@@ -11,15 +11,15 @@ the format ([How the format evolves](degradation-and-versioning.md#how-the-forma
 The vocabulary every host provides, all of it. A template that names only the core catalog draws the
 same on every conforming host.
 
-| Part                          | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Layout components             | `Column`, `Row`, `Grid`, `Card`, `Canvas` and the other components of the design system's component layer.                                                                                                                                                                                                                                                                                                                                          |
-| Controls and primitives       | `we-button`, `we-input`, `we-select`, `we-text`, `we-icon` and every other `we-` element.                                                                                                                                                                                                                                                                                                                                                           |
-| A record form                 | `RecordForm`: a form for making one record of any kind, drawn by the host from the kind's row of `entities.declared` (the `records` function catalog's `recordForm`) and saved through the template's own `ops.core.createRecord`, or `ops.core.connectRecords` for a connection, under the template's grants. A host provides it where it provides `entities` and those operations. What is typed into it is the form's own: no contract holds it. |
-| Design-system props           | The layout and style props every component and primitive takes (`gap`, `p`, `width`, `tone`, `*UpProps`).                                                                                                                                                                                                                                                                                                                                           |
-| Tokens and colour roles       | The spacing, radius, type, colour and motion scales, and the roles a theme maps colours to.                                                                                                                                                                                                                                                                                                                                                         |
-| Theme parameters and families | What a node's `theme` and a theme may set.                                                                                                                                                                                                                                                                                                                                                                                                          |
-| Transitions                   | The effects of `enterTransition` and `exitTransition` ([Transitions](blocks.md#transitions)).                                                                                                                                                                                                                                                                                                                                                       |
+| Part                          | What it holds                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Layout components             | `Column`, `Row`, `Grid`, `Card`, `Canvas` and the other components of the design system's component layer.                                                                                                                                                                                                                                                                                                                                             |
+| Controls and primitives       | `we-button`, `we-input`, `we-select`, `we-text`, `we-icon` and every other `we-` element.                                                                                                                                                                                                                                                                                                                                                              |
+| A record form                 | `RecordForm`: a form for making one record of any kind, drawn by the host from the kind's row of `recordTypes.declared` (the `records` function catalog's `recordForm`) and saved through the template's own `ops.core.createRecord`, or `ops.core.connectRecords` for a connection, under the template's grants. A host provides it where it provides `entities` and those operations. What is typed into it is the form's own: no contract holds it. |
+| Design-system props           | The layout and style props every component and primitive takes (`gap`, `p`, `width`, `tone`, `*UpProps`).                                                                                                                                                                                                                                                                                                                                              |
+| Tokens and colour roles       | The spacing, radius, type, colour and motion scales, and the roles a theme maps colours to.                                                                                                                                                                                                                                                                                                                                                            |
+| Theme parameters and families | What a node's `theme` and a theme may set.                                                                                                                                                                                                                                                                                                                                                                                                             |
+| Transitions                   | The effects of `enterTransition` and `exitTransition` ([Transitions](blocks.md#transitions)).                                                                                                                                                                                                                                                                                                                                                          |
 
 Where each part is listed today is in the footer of this section. The design-system props and the
 tokens have vectors of their own (`style.json`, `tokens/*.json`, [Conformance](conformance.md#the-files)).
@@ -126,12 +126,12 @@ and operations:
 ```json
 "requires": {
   "contracts": { "navigation": "^0.5", "view-state": { "version": "^0.2", "depth": ["whole"] } },
-  "optionalContracts": { "shell": "^0.6" },
+  "optionalContracts": { "shell": "^0.7" },
   "functions": { "calendar": "^0.2" },
   "modules": { "call": "*" },
   "optionalModules": { "flux": "*" },
   "parts": { "host.sidebar": "^1" },
-  "models": { "Sighting": "https://birds.example/#Sighting" }
+  "recordTypes": { "Sighting": "https://birds.example/#Sighting" }
 }
 ```
 
@@ -145,7 +145,7 @@ and operations:
 | `parts`             | The host parts (`$part` with a `host.*` id) an app template places and cannot work without.                                                                      |
 | `optionalParts`     | The host parts it places and does without where a host does not draw them.                                                                                       |
 | `catalogs`          | The element catalogs it draws from: `core`, and an extension's element prefix for any other custom element it mounts (`sl` for `sl-button`).                     |
-| `models`            | The record types it names that the space or another bundle provides: the name the body uses, to the type's IRI ([Names by IRI](#names-by-iri)).                  |
+| `recordTypes`       | The record types it names that the space or another bundle provides: the name the body uses, to the type's IRI ([Names by IRI](#names-by-iri)).                  |
 | `workflows`         | The workflows it names that something else provides: name to IRI.                                                                                                |
 | `operations`        | The declared operations it calls that something else provides: path (`<namespace>.<name>`) to IRI.                                                               |
 
@@ -156,7 +156,7 @@ it may skip from one the template cannot work without. A module in both lists is
 
 In format 2 each of `contracts`, `optionalContracts`, `functions`, `modules`, `optionalModules`,
 `parts`, `optionalParts` and `catalogs` maps an id to the version range the template was written
-against. `models`, `workflows` and `operations` map names to IRIs and carry no range: a type is
+against. `recordTypes`, `workflows` and `operations` map names to IRIs and carry no range: a type is
 versioned by adding to it ([Records](../records/record-types.md)).
 
 - A range is `*`, a version (`1.2.0`, meaning exactly that), or a version prefixed with `^` (the
@@ -184,8 +184,8 @@ template means the same thing in every space it is installed in.
 
 - **WE's built-in record types** and **whatever the template's own bundle declares** resolve by name
   with no entry: their manifests give them IRIs.
-- **Anything else** is listed in `models`, `workflows` or `operations`, name to IRI:
-  `"models": { "Sighting": "https://birds.example/#Sighting" }`. A record type's IRI ends with its
+- **Anything else** is listed in `recordTypes`, `workflows` or `operations`, name to IRI:
+  `"recordTypes": { "Sighting": "https://birds.example/#Sighting" }`. A record type's IRI ends with its
   name, so a model entry's name MUST be its IRI's last segment, and an entry MUST NOT give one of the
   built-in types another IRI.
 - **A name computed at run time** (a query whose `entity` is an expression) is generic over the
@@ -285,7 +285,7 @@ A **contract** is the part of a host's bag that is neither a store of a module n
 the host state and actions a template reaches beyond records, queries and operations. Each is a
 versioned member list with change events, specified in [Host contracts](../host-contracts/README.md):
 `navigation`, `view-state`, `layout`, `presence`, `identity`, `space-settings`, `appearance`,
-`vocabulary`, `entities`, `workflows` and `shell`. A template writes each contract's members under the
+`vocabulary`, `record-types`, `workflows` and `shell`. A template writes each contract's members under the
 contract's namespace (`navigation.params`, `viewState.openPanel`, `spaceSettings.currentSpace`), never
 under a store. Each member keeps the [capability group](safety.md#capability-grants) that grants it.
 

@@ -528,7 +528,7 @@ export const storeEntries: StoreEntry[] = [
   {
     name: 'shapeStore',
     state: {
-      spaceShapes: {
+      spaceDefined: {
         type: 'array',
         properties: [
           'id',
@@ -542,16 +542,16 @@ export const storeEntries: StoreEntry[] = [
           'problems',
         ],
       },
-      shapeDraft: {
+      draft: {
         type: 'object',
         properties: ['name', 'description', 'icon', 'classHint', 'identityMember', 'members'],
       },
-      editingShapeId: { type: 'string' },
+      editingId: { type: 'string' },
       draftErrors: { type: 'array' },
-      savingShape: { type: 'boolean' },
+      savingDraft: { type: 'boolean' },
       aiAvailable: { type: 'boolean' },
       generating: { type: 'boolean' },
-      hintEntities: { type: 'array', properties: ['entity', 'source'] },
+      hintableTypes: { type: 'array', properties: ['entity', 'source'] },
       interpretationNeedsIdentity: { type: 'boolean' },
       relationshipTargets: { type: 'array', properties: ['label', 'value'] },
       identityOptions: { type: 'array', properties: ['label', 'value'] },
@@ -569,9 +569,9 @@ export const storeEntries: StoreEntry[] = [
       generateIntent: { type: 'string' },
     },
     actions: [
-      'openModelEditor',
-      'cancelShapeWizard',
-      'setShapeField',
+      'openRecordTypeEditor',
+      'cancelWizard',
+      'setDraftField',
       'setIdentityMember',
       'setNameMember',
       'addProperty',
@@ -583,12 +583,12 @@ export const storeEntries: StoreEntry[] = [
       'commitDraft',
       'requestCloseWizard',
       'cancelDiscard',
-      'generateShapeFields',
+      'generateFields',
       'requestGenerateFields',
       'cancelReplaceFields',
       'saveShapeDraft',
-      'deleteModel',
-      'openModelHints',
+      'deleteRecordType',
+      'openRecordTypeHints',
       'closeHintEditor',
       'setHintDraft',
       'saveHintEditor',
@@ -1037,22 +1037,22 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
     },
     actions: {},
   },
-  entities: {
+  recordTypes: {
     state: {
       creatable:
-        "{ label, value, icon, hue, group, description, via }[] — the content a person can create here, each with the one-line `description` from its manifest (or the shape's), ready for a we-select: this space's own models first, then WE's built-in blocks, each group by label. A built-in entity is here when it is a block there is a way to make — `authoring` fields (via 'form') or `composed` (via 'composer': a CollectionBlock, which is a note or a post, written in BlockComposer). Not blocks — spaces, templates, vocabulary entries, drawn Relationships — are never here. Filter by `via` for what a surface can host: a record form's type selector lists `entities.creatable.filter(k, k.via == 'form')`; a canvas's 'add' chooser lists them all and opens the composer for 'composer'",
+        "{ label, value, icon, hue, group, description, via }[] — the content a person can create here, each with the one-line `description` from its manifest (or the shape's), ready for a we-select: this space's own models first, then WE's built-in blocks, each group by label. A built-in entity is here when it is a block there is a way to make — `authoring` fields (via 'form') or `composed` (via 'composer': a CollectionBlock, which is a note or a post, written in BlockComposer). Not blocks — spaces, templates, vocabulary entries, drawn Relationships — are never here. Filter by `via` for what a surface can host: a record form's type selector lists `recordTypes.creatable.filter(k, k.via == 'form')`; a canvas's 'add' chooser lists them all and opens the composer for 'composer'",
       kinds:
         "{ label, value, icon, hue, group }[] — every kind of record that can be shown here: what can be made, then every core block and the kinds read without being made (a drawn connection, the space's vocabulary). hue is the palette hue the kind is drawn in where the community has chosen no colour — WE's own kinds have one chosen for what they are, and any other takes one from its name, the same everywhere. For colouring cards by kind: the kit's kindColour reads the community's choice first",
       declared:
-        "{ name, source, plumbing, properties, nameProperty?, interpretationHint? }[] — every class the space knows of, each once, from where its name resolves: source 'space' (the community's own models, which win over a built-in of the same name), 'core', 'module', then 'foreign' — a class the space holds that none of those names, which another app brought. `plumbing` marks WE's own structural classes (a Space, a setting, a placement, a community's vocabularies), which a list of what a space has defined leaves out. Another app's classes are `entities.declared.filter(c, c.source == 'foreign' && !c.plumbing)`",
+        "{ name, source, plumbing, properties, nameProperty?, interpretationHint? }[] — every class the space knows of, each once, from where its name resolves: source 'space' (the community's own models, which win over a built-in of the same name), 'core', 'module', then 'foreign' — a class the space holds that none of those names, which another app brought. `plumbing` marks WE's own structural classes (a Space, a setting, a placement, a community's vocabularies), which a list of what a space has defined leaves out. Another app's classes are `recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing)`",
       displays:
-        "Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, icon, title, summary, media, mediaRelation, fields[] }, where title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'entities.displays[row.type]' } — and render the fields with $each; see \"A record of any type\" in Common Patterns",
+        "Record<entity, RecordDisplay> — how to show an instance of each creatable model, every core block (a divider or a quote card included) and Relationship, keyed by entity name and derived from its declaration: { entity, label, icon, title, summary, media, mediaRelation, fields[] }, where title/summary/media name the properties playing those roles ('' when none does) and mediaRelation names a relation to an ImageBlock that pictures the record when no property does — look the image up by the ids it holds ({ entity: 'ImageBlock', where: { id: row[display.mediaRelation] } }) rather than drawing them and each field is { name, label, kind, role, options, vocabulary }. kind is one of text, longText, number, boolean, date, datetime, color, url, image, file, json, relation (with target, the model it points at); role is title, summary, media or detail. `options` is the values a field is allowed to hold where the model closes the set (a task's status — the community's own state slugs), empty otherwise — count() it to tell a state worth drawing as a we-badge from free text, and map it into a we-select rather than offering a text box that accepts a word the model does not know. `vocabulary` names the community list a value is a slug of ('taskState' for a task's status, looked up in vocabulary.taskStates for its name and colour), empty otherwise. Index it by a row's type — { $: 'recordTypes.displays[row.type]' } — and render the fields with $each; see \"A record of any type\" in Common Patterns",
       interpretable:
         "string[] — entity names an interpretation pass COULD write here: core vocabulary that declares itself interpretable, then every adopted shape that does, then the classes the space already had (those saying how to be read first). Candidacy, not a decision — which of these a collection actually looks for is two layers down (weApp.spaces.interpretationTargets, the default a new collection copies, then the collection's own list). Read it to offer a choice, and to display findings: a card should show a record somebody interpreted an hour ago even if the target has since been switched off",
-      spaceModels:
-        '{ id, name, icon, description, version, problems }[] — the models THIS space defines, including any that could not be adopted (`problems` says why; empty for a healthy one, and `declared` lists only the healthy). `id` is what shell.openModelEditor and shell.deleteModel take',
+      spaceDefined:
+        '{ id, name, icon, description, version, problems }[] — the record types THIS space defines, including any that could not be adopted (`problems` says why; empty for a healthy one, and `declared` lists only the healthy). `id` is what shell.openRecordTypeEditor and shell.deleteRecordType take',
       hintable:
-        "string[] — WE's built-in entities whose AI hints a space may tune (TaskBlock, EventBlock, Relationship). The space's own models are tunable too; pass either name to shell.openModelHints",
+        "string[] — WE's built-in entities whose AI hints a space may tune (TaskBlock, EventBlock, Relationship). The space's own record types are tunable too; pass either name to shell.openRecordTypeHints",
     },
     actions: {},
   },
@@ -1121,12 +1121,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       openAssistant: "(): opens the assistant. Asks it nothing: what it is asked is the person's to say",
       closeAssistant: '(): closes the assistant; a reply it is writing carries on',
       toggleAssistant: '(): opens the assistant where it is closed, closes it where it is open — for a launcher',
-      openModelEditor:
-        "(id?: string): opens the host's model wizard — empty for a new model of this space, or holding the stored one named (an entities.spaceModels id) to edit it. The person saves it there. Needs a press",
-      openModelHints:
-        "(entity: string): opens the host's editor for how AI interprets one kind of record in this space — an entities.hintable name or one of the space's own models. Needs a press",
-      deleteModel:
-        '(id: string): takes a model definition out of the space, by its entities.spaceModels id. Existing records keep their data; only the definition goes. The host raises its own confirmation first. Needs a press',
+      openRecordTypeEditor:
+        "(id?: string): opens the host's record type wizard — empty for a new record type of this space, or holding the stored one named (a recordTypes.spaceDefined id) to edit it. The person saves it there. Needs a press",
+      openRecordTypeHints:
+        "(entity: string): opens the host's editor for how AI interprets one kind of record in this space — a recordTypes.hintable name or one of the space's own record types. Needs a press",
+      deleteRecordType:
+        '(id: string): takes a record type definition out of the space, by its recordTypes.spaceDefined id. Existing records keep their data; only the definition goes. The host raises its own confirmation first. Needs a press',
       openCreateSpace: "(): opens the host's dialog for making a space; the person fills it in. Needs a press",
       openJoinSpace:
         "(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press",
@@ -1650,7 +1650,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       agentModuleSettings:
         'SettingRow[] — the same rows, for what THIS AGENT has decided everywhere. Private. Render it in global settings, where the question is what you want in every space',
       interpretationTargets:
-        'string[] — the models a NEW collection here starts out interpreting. The middle of three layers: entities.interpretable says what COULD be interpreted, this says which of them a new conversation begins with, and each collection then holds its own list, which its participants change (modules.transcribe.interpretationFor[id].targets). A default, copied when a collection is made. Unset falls back to the two classes that were hardcoded before the setting existed, so no space silently stops interpreting. Writing it is space-settings',
+        'string[] — the models a NEW collection here starts out interpreting. The middle of three layers: recordTypes.interpretable says what COULD be interpreted, this says which of them a new conversation begins with, and each collection then holds its own list, which its participants change (modules.transcribe.interpretationFor[id].targets). A default, copied when a collection is made. Unset falls back to the two classes that were hardcoded before the setting existed, so no space silently stops interpreting. Writing it is space-settings',
       spaces:
         "{ id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's list of spaces, read as shell.spaces: one row per joined dataset the agent can act on, in the order they keep them (the sidebar's order), the system datasets and the marketplace left out, with a row for joining the deployment's global space first while it is not joined (kind 'joinable', id its spaceId, no recordId). Filter it by kind, or sort it again; never rebuild the order. Includes datasets that are not WE spaces (kind 'foreign'), which are waiting to be initialized. `canAdminister` is null while that space's rules have not been read this session — the host reads them when its settings open — so show the controls as waiting rather than refused. `loading` is true for the first seconds of a boot while a row's Space record has not been read yet — then kind is 'foreign' without meaning the dataset is from another app, so show a placeholder rather than the initialize state. `id` is the dataset id, so it keys navigation and settings whether or not a Space record exists, and it is the row's identity, which keeps a row drawn over the list in place while its fields change; `spaceId` is the id it is reached at, and navigation.navigateToSpace takes either. No row carries a link into its space: that is spaceInvites",
       spaceFeatures:
@@ -1770,7 +1770,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       bringIn:
         "(payload): takes a `we-drop-zone`'s dropped detail ({ items }) into the space on screen as posts — `onDropped: { $invoke: 'weApp.content.bringIn', args: [{ $: 'event.detail' }] }`. Your own note or post becomes a copy (a post from another shared space records sourceRef/sourceName, shown as 'Also posted in …'); anybody else's post or block becomes a new post quoting it through an EmbedBlock carrying sourceAuthor and sourceName. Things already in this space are ignored. Each new post shows a toast with Undo",
       setSpaceTypePresentation:
-        "(spaceId: string, nodeType: string, presentation: { display?: { title?, summary?, media?, fields? }, controls?: Record<field, control>, authoring?: string[] } | null): how every record of one type is laid out in this space, over the model's own — which field titles, summarises and pictures its cards and which it lists, the control a field uses, the fields its form asks for. Only what it sets is overridden, slot by slot; null puts the type back to the model's. Read back through entities.displays, which every card and form draws from. Keeps the type's colour in the space's key. Takes spaceSettings.currentSpace.id",
+        "(spaceId: string, nodeType: string, presentation: { display?: { title?, summary?, media?, fields? }, controls?: Record<field, control>, authoring?: string[] } | null): how every record of one type is laid out in this space, over the model's own — which field titles, summarises and pictures its cards and which it lists, the control a field uses, the fields its form asks for. Only what it sets is overridden, slot by slot; null puts the type back to the model's. Read back through recordTypes.displays, which every card and form draws from. Keeps the type's colour in the space's key. Takes spaceSettings.currentSpace.id",
       createCardOnCanvas:
         "(editorState, { canvas, at? }): composes a card onto a canvas and records where it sits, as one write. Without `at` the card lands in the canvas's tray.",
     },
@@ -1778,21 +1778,21 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
 
   shapeStore: {
     state: {
-      spaceShapes:
-        'SpaceShapeView[] — the content models THIS SPACE defines (id, name, description, icon, shapeId, version, forkedFrom, propertyCount, problems). A shape with a non-empty problems array failed validation or adoption and its entity is not queryable; render the problems rather than hiding the row',
-      shapeDraft:
-        "the model wizard's draft (name, description, icon, classHint, identityMember, members[]) or null while the wizard is closed — its non-nullness is what mounts the wizard modal. Each member is { rowId, kind: 'property' | 'relationship', name, … }: a property carries type/required/hint/options/defaultValue, a relationship carries target/many. Form state lives here rather than $localState because rows are structured and validated as a whole, and the LLM flow fills the same draft",
-      editingShapeId: 'string | null — the Shape record being edited; null means the draft is a new model',
+      spaceDefined:
+        'SpaceShapeView[] — the record types THIS SPACE defines (id, name, description, icon, shapeId, version, forkedFrom, propertyCount, problems). A shape with a non-empty problems array failed validation or adoption and its entity is not queryable; render the problems rather than hiding the row',
+      draft:
+        "the record type wizard's draft (name, description, icon, classHint, identityMember, members[]) or null while the wizard is closed — its non-nullness is what mounts the wizard modal. Each member is { rowId, kind: 'property' | 'relationship', name, … }: a property carries type/required/hint/options/defaultValue, a relationship carries target/many. Form state lives here rather than $localState because rows are structured and validated as a whole, and the LLM flow fills the same draft",
+      editingId: 'string | null — the Shape record being edited; null means the draft is a new record type',
       draftErrors: 'string[] — wizard-facing validation errors from the last save attempt',
-      savingShape: 'boolean — a save is in flight',
+      savingDraft: 'boolean — a save is in flight',
       aiAvailable: 'boolean — AI model generation is available (the agent has a Claude API key configured)',
       generating: 'boolean — an AI generation is in flight',
       interpretationNeedsIdentity:
         'boolean — the open draft would be interpreted into and has no field to recognise what it already wrote, so every pass duplicates everything. A warning to put beside the switch, not a refusal: the wizard saves either way',
       hintEditorDirty:
         'whether the open hint editor holds edits that closing would lose. What a discard guard reads: the rows come from the model’s declaration, so a schema has no set of local names it could test. Compares against the state the editor opened in, so an editor somebody only read closes without a question',
-      hintEntities:
-        "{ entity, source: 'core' | 'shape' }[] — entities offering AI-hint tuning in this space: core interpretable vocabulary (TaskBlock, EventBlock, Relationship) plus the space's own shapes",
+      hintableTypes:
+        "{ entity, source: 'core' | 'shape' }[] — record types offering AI-hint tuning in this space: core interpretable vocabulary (TaskBlock, EventBlock, Relationship) plus the space's own record types",
       relationshipTargets:
         "{ label, value }[] — what a relationship may point at here, ready for a we-select: this space's own models, then block types, then other apps' models. Core infrastructure entities are deliberately absent",
       identityOptions:
@@ -1800,29 +1800,29 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       nameOptions:
         '{ label, value }[] — "Work it out" (naming the field it worked out, "Work it out (title)") plus every named property of the open draft, for the naming-field picker. A different first entry from identityOptions on purpose: no identity means no dedup key, where no naming field means the name is DERIVED (a property called name or title, else whichever string is required or first) — there is no such thing as a record with no name',
       draftNameMember:
-        "string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out while the picker says Work it out. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == weApp.models.draftNameMember' }",
+        "string — the row id of the field that will name a record of the open draft: the one chosen, or the one worked out while the picker says Work it out. Empty when no field qualifies. For a badge on that field's row: { $: 'member.rowId == weApp.recordTypes.draftNameMember' }",
       hintEditor:
         'the hint editor state ({ entity, classHint, defaultClassHint, rows: { name, hint, defaultHint }[], customized }) or null while closed — non-nullness mounts the hint editor modal',
       hintBusy: 'boolean — the hint editor is loading or saving',
       memberOptions:
-        "{ rowId, options }[] — each member's default-value picker entries. Read with find(weApp.models.memberOptions, { rowId: member.rowId }) rather than off member: rows are mutated in place while typing, so values hanging off the row cannot be reactive",
+        "{ rowId, options }[] — each member's default-value picker entries. Read with find(weApp.recordTypes.memberOptions, { rowId: member.rowId }) rather than off member: rows are mutated in place while typing, so values hanging off the row cannot be reactive",
       confirmDiscard: 'boolean — the "discard this model?" confirmation is showing',
       confirmReplaceFields:
         'boolean — the "replace the fields below?" confirmation is showing. Only ever raised for a generation over hand-written rows; a generated proposal nobody touched re-runs on the click',
       generateIntent:
         "'none' | 'generate' | 'regenerate' | 'replace' — what the generate button would do right now, given what the draft holds. Label it \"Regenerate\" on 'regenerate' and 'replace' and \"Generate\" otherwise — 'none' is an empty draft, which has nothing to re-run, so testing for 'generate' alone labels a fresh form wrongly. Disable only on 'none', and route the click through requestGenerateFields, which decides whether to ask first",
       expandedMembers:
-        "string[] — rowIds whose detail panel is open. Read with { $: 'member.rowId in weApp.models.expandedMembers' }; a new row and any row an error names open themselves. Generation leaves rows closed — a collapsed row shows its hint, so what was generated is readable without opening anything",
+        "string[] — rowIds whose detail panel is open. Read with { $: 'member.rowId in weApp.recordTypes.expandedMembers' }; a new row and any row an error names open themselves. Generation leaves rows closed — a collapsed row shows its hint, so what was generated is readable without opening anything",
     },
     actions: {
-      cancelShapeWizard: '(): closes the wizard, discarding the draft',
-      setShapeField: "(field: 'name' | 'description' | 'icon' | 'classHint', value): sets one top-level draft field",
+      cancelWizard: '(): closes the wizard, discarding the draft',
+      setDraftField: "(field: 'name' | 'description' | 'icon' | 'classHint', value): sets one top-level draft field",
       setIdentityMember:
         "(rowId): chooses which member identifies duplicates for AI interpretation; 'none' clears it. At most one, which is why it is a picker rather than a per-row flag",
       setNameMember:
         "(rowId): chooses which member NAMES an instance — the heading on a card, the caption on a canvas, the label on a drag chip; 'none' returns it to being worked out. Not the same question as setIdentityMember: a dedup key may be a composite nobody would recognise (an event's is its title and day joined), where this is the one short string every surface shows when it has room for one line",
       setInterpretable:
-        '(on: boolean): allows or refuses an AI interpretation pass writing instances of the open draft. Its own action rather than a setShapeField case, because the value is a boolean and that field takes strings',
+        '(on: boolean): allows or refuses an AI interpretation pass writing instances of the open draft. Its own action rather than a setDraftField case, because the value is a boolean and that field takes strings',
       addProperty: '(): appends an empty property (scalar field) row to the draft',
       addRelationship: '(): appends an empty relationship (edge to another model) row to the draft',
       removeMember: '(rowId): removes one member row',
@@ -1836,7 +1836,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): publishes in-place edits to the draft signal. Typed fields are mutated without touching it so inputs keep focus, which leaves derived values stale — pair with onBlur on a field something else is computed from',
       reorderMembers:
         '(rowIds: string[]): applies a drag-reorder. Pair with we-sortable\'s onReorder and pass { $: "arg.detail" } — order is the stored declaration order, not decoration',
-      generateShapeFields:
+      generateFields:
         "(): generates the draft's fields from what the author actually wrote — the name, description and AI hint they typed — and answers whatever they left blank, including anything a previous run had filled in (that being the machine's own output, which would otherwise steer the next prompt and return a model half about the last subject). Replaces the member list wholesale, so call requestGenerateFields from a button instead, and this from the confirmation it raises",
       requestGenerateFields:
         "(): the generate button's own entry point — generates now, or raises confirmReplaceFields when the click would discard hand-written rows. The store makes that choice because only it can tell a proposal nobody touched from rows somebody wrote",
@@ -2433,7 +2433,7 @@ function contractsIntro(): string[] {
   return [
     '',
     `Host contracts come first. A contract's members are written under its namespace — ${HOST_CONTRACTS.map((contract) => contract.namespace).join(', ')} — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — ${WE_APP_CONTRACTS.map((contract) => contract.namespace).join(', ')} — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.`,
-    `Every state member has its read status beside it, by its name with Status after it: entities.declaredStatus, workflows.listStatus, weApp.devices.devicesStatus. It is { state, why? }, state being 'loading' (no answer yet), 'ready', 'stale' (an earlier answer) or 'error'. Gate an empty state on answered(status), true for any state but 'loading': { "$": "answered(workflows.listStatus) && !count(workflows.list)" }. A status is not listed under its member; there is no other "has it loaded" member.`,
+    `Every state member has its read status beside it, by its name with Status after it: recordTypes.declaredStatus, workflows.listStatus, weApp.devices.devicesStatus. It is { state, why? }, state being 'loading' (no answer yet), 'ready', 'stale' (an earlier answer) or 'error'. Gate an empty state on answered(status), true for any state but 'loading': { "$": "answered(workflows.listStatus) && !count(workflows.list)" }. A status is not listed under its member; there is no other "has it loaded" member.`,
     ...HOST_CONTRACTS.map(
       (contract) =>
         `- ${contract.namespace} (${contract.id} ${contract.version}): ${contract.members.map((member) => member.path.slice(contract.namespace.length + 1)).join(', ')}`,

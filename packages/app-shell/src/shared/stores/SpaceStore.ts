@@ -486,7 +486,7 @@ export interface SpaceStoreDeps {
   routeStore: SpaceListDeps['routeStore'] & SpaceNavigationDeps['routeStore'];
   shapeStore: SpaceListDeps['shapeStore'] &
     SpaceExtractionDeps['shapeStore'] &
-    Partial<Pick<ShapeStore, 'spaceShapes'>>;
+    Partial<Pick<ShapeStore, 'spaceDefined'>>;
   /** The kinds an interpretation pass may write here, which extraction offers. */
   recordStore: SpaceExtractionDeps['recordStore'];
   shellStore: SpaceNavigationDeps['shellStore'] & Pick<ShellStore, 'spaceSettingsOpen' | 'viewPath'>;
@@ -692,7 +692,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     currentSpace: onScreen.currentSpace,
     taskStates: vocabulary.taskStates,
     taskStatesRead: vocabulary.taskStatesRead,
-    shapes: shapeStore.spaceShapes,
+    shapes: shapeStore.spaceDefined,
     canAdministerCurrentSpace,
     watches: deps.workflowWatches,
   });

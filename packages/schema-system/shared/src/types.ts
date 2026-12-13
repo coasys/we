@@ -434,7 +434,7 @@ export type TemplateMeta = {
    * built-in types and whatever the template's own bundle declares resolve by name already, because
    * their manifests give them IRIs (`recordIris.ts`). A type the body names that resolves through
    * none of these is an error, and an install into a space without a type of that IRI, under that
-   * name, is refused (`modelNeeds`). A name computed at run time is generic over the space's types and
+   * name, is refused (`recordTypeNeeds`). A name computed at run time is generic over the space's types and
    * needs no entry.
    */
   requires?: {
@@ -450,7 +450,7 @@ export type TemplateMeta = {
     /** Element catalogs it draws from (`core`, an extension's id), at a range of their versions. */
     catalogs?: VersionedIds;
     /** Record type name in the body → its class IRI (`{ "Sighting": "https://birds.example/#Sighting" }`). */
-    models?: Record<string, string>;
+    recordTypes?: Record<string, string>;
     /** Workflow name in the body → its IRI. */
     workflows?: Record<string, string>;
     /** Operation path in the body (`<namespace>.<name>`) → its IRI. */

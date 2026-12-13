@@ -275,7 +275,7 @@ const ruleSetter: SchemaNode = {
         size: 'sm',
         value: { $: 'local.ruleWhat' },
         options: {
-          $: "distinct([{ value: '*', label: 'anything' }], entities.creatable.map(k, { value: k.value, label: k.label }))",
+          $: "distinct([{ value: '*', label: 'anything' }], recordTypes.creatable.map(k, { value: k.value, label: k.label }))",
         },
         onChange: { $setLocal: 'ruleWhat', value: { $: 'event.detail' } },
       },

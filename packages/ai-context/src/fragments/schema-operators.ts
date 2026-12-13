@@ -106,7 +106,7 @@ The ROOT node carries two more, and both are required:
   than one language.
 
 - meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules?, parts?, optionalParts?,
-  catalogs?, models?, workflows?, operations? } — what the template needs of a host. Each of the first eight
+  catalogs?, recordTypes?, workflows?, operations? } — what the template needs of a host. Each of the first eight
   is a map of id to the version range it works with: { "contracts": { "navigation": "^0.5" }, "modules":
   { "call": "*" } }, "^0.5" meaning 0.5.x (a 0.x minor may break), "^1" any 1.x, "*" any. A host compares
   each with what it provides before drawing and refuses the template, saying which, where one is missing
@@ -493,14 +493,14 @@ the template was not written for. Put the query inside an $each over a list of m
 the row:
 {
   "type": "$each",
-  "props": { "items": { "$": "entities.interpretable" }, "as": "target" },
+  "props": { "items": { "$": "recordTypes.interpretable" }, "as": "target" },
   "children": [{
     "type": "Column",
     "$queries": { "found": { "entity": { "$": "target" }, "order": { "createdAt": "asc" } } },
     "children": ["…one group per model, each with its own subscription…"]
   }]
 }
-Pair it with entities.displays[target] to draw the rows, and the group renders a model a
+Pair it with recordTypes.displays[target] to draw the rows, and the group renders a model a
 community defined this morning with no template change (see "A record of any type" in Common Patterns).
 USE A LITERAL WHEREVER THE TYPE IS KNOWN. The validator cannot check a name it only sees at
 runtime, so a typo fails as a silently empty list rather than as an error — and a name that has not
@@ -515,7 +515,7 @@ are on this canvas", or anything whose total or emptiness you need to read above
 {
   "$queries": {
     "produced": {
-      "entity": { "$": "entities.interpretable" },
+      "entity": { "$": "recordTypes.interpretable" },
       "scope": { "anchor": "CollectionBlock", "via": "children", "anchorId": { "$": "local.callId" } },
       "order": { "createdAt": "desc" },
       "limit": 50
@@ -523,7 +523,7 @@ are on this canvas", or anything whose total or emptiness you need to read above
   }
 }
 - Every row carries the entity it came from as __subjectClass — { "$": "row.__subjectClass" } — the
-  same key a polymorphic include already sets, so entities.displays[row.__subjectClass] draws it.
+  same key a polymorphic include already sets, so recordTypes.displays[row.__subjectClass] draws it.
 - order and limit apply to the WHOLE list, not to each entity. offset is refused.
 - A record two entities both answer with (an abstract model and a concrete one) is listed once, as
   the first entity in the list.
@@ -773,7 +773,7 @@ Query options are identical to $each's $query prop (entity, where, order, limit,
 Each entry also exposes its read status, local.<name>Status: { state, why? }, where state is 'loading'
 (no answer yet), 'ready', 'stale' (asked again over the rows it holds, which stand until the new ones
 arrive) or 'error' (the first read failed; why says why). Every contract state member has one too,
-by the same rule: entities.declaredStatus, workflows.listStatus. answered(status) is true for any state
+by the same rule: recordTypes.declaredStatus, workflows.listStatus. answered(status) is true for any state
 but 'loading'. Gate a loading skeleton on it so the empty state only ever asserts "answered and
 empty", never "not answered yet":
 { "type": "$if", "props": { "condition": { "$": "answered(local.signalTypesStatus)" }, "then": <list-or-empty>, "else": <skeleton> } }

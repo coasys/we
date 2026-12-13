@@ -535,7 +535,7 @@ function MESSAGE_CASES(): FunctionCatalogCase[] {
 }
 
 /**
- * The declarations the record form cases read, as `entities.declared` lists them: a built-in task with
+ * The declarations the record form cases read, as `recordTypes.declared` lists them: a built-in task with
  * `authoring` (a closed vocabulary, a date, a number with no default), a community's model (every
  * field and relation the author's: a required name, a number with a default, a required photo, a
  * switch, a place, a to-many relation to a species that can be picked, and an image that is made in

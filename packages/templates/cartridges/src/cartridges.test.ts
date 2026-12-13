@@ -466,7 +466,7 @@ describe('the Coasys cartridge', () => {
     const props = graph.props as Record<string, unknown>;
     const options = (props.seeds as { options: Record<string, unknown> }).options;
     expect(JSON.stringify(options.canvas)).toContain("{ name: 'canvas' }).node");
-    expect(options.contains).toEqual({ $: 'entities.interpretable' });
+    expect(options.contains).toEqual({ $: 'recordTypes.interpretable' });
     expect(options.connections).toBe('Relationship');
     expect(options.pending).toBeTruthy();
     expect((props.nodeActions as { id: string }[]).map((a) => a.id)).toEqual(
@@ -552,7 +552,7 @@ describe('the Coasys cartridge', () => {
         navigation: { templateSegments: path, params, spacePath: '/space/s1' },
         spaceStore: { policy: { sentences: [] } },
         workflows: { details: {} },
-        shapeStore: { spaceShapes: [] },
+        shapeStore: { spaceDefined: [] },
         local: { others: 'dim', spaceLandmarks: [{ id: 'l1', name: 'canvas', node: 'c1' }] },
         ...extra,
       };
@@ -734,7 +734,7 @@ describe('the Coasys cartridge', () => {
         'like',
       ]);
       // A class of the space's own or of another app is a model on the map: centred, and opened into its records.
-      const models = { entities: { creatable: [{ value: 'Sighting', group: 'This space' }] } };
+      const models = { recordTypes: { creatable: [{ value: 'Sighting', group: 'This space' }] } };
       expect(at([], { view: 'canvas', dna: 'model|Sighting' }, models)(focus)).toBe('Sighting');
       expect(at([], { view: 'canvas', dna: 'model|Sighting' }, models)(props.open)).toEqual([
         'we-graph://cluster/vocabulary/models',
@@ -1064,7 +1064,7 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          entities: {
+          recordTypes: {
             creatable: [
               { value: 'Sighting', label: 'Sighting', icon: 'binoculars', group: 'This space' },
               { value: 'TaskBlock', label: 'Task', icon: 'check', group: 'Built in' },
@@ -1240,8 +1240,8 @@ describe('the Coasys cartridge', () => {
         ],
       },
       vocabulary: { taskFlow: 'task-states' },
-      entities: {
-        spaceModels: [{ id: 'shape-1', name: 'ActionItem', icon: 'check', version: 2 }],
+      recordTypes: {
+        spaceDefined: [{ id: 'shape-1', name: 'ActionItem', icon: 'check', version: 2 }],
         creatable: [],
         declared: [
           { name: 'ActionItem', source: 'space', plumbing: false },
@@ -1289,7 +1289,7 @@ describe('the Coasys cartridge', () => {
       const each = (items: string) =>
         findNode(panel, (n) => (n.props as { items?: { $?: string } } | undefined)?.items?.$ === items)!;
       const stores = {
-        entities: {
+        recordTypes: {
           declared: [
             {
               name: 'ActionItem',
@@ -1305,7 +1305,7 @@ describe('the Coasys cartridge', () => {
         },
         local: { picked: 'dna-model|ActionItem' },
       };
-      const base = "keys(find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' })";
+      const base = "keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' })";
       const read = (value: unknown, field = '') => at(['dna'], { dna: 'all' }, { ...stores, field })(value as never);
       expect(read({ $: `${base}.fields)` })).toEqual(['due', 'title']);
       expect(read({ $: `${base}.relations)` })).toEqual(['about', 'owner', 'topics']);
@@ -1330,7 +1330,7 @@ describe('the Coasys cartridge', () => {
           ['dna'],
           { dna: 'all' },
           {
-            entities: { declaredStatus: status(entitiesAnswered) },
+            recordTypes: { declaredStatus: status(entitiesAnswered) },
             workflows: { listStatus: status(listAnswered) },
           },
         )(gate.condition as never);
@@ -1358,7 +1358,7 @@ describe('the Coasys cartridge', () => {
       expect(press('dna-template', 'mine')).toEqual([['picked', 'dna-template|mine']]);
       // A draft half written on another flow is dropped, and the page's flow becomes the one pressed.
       expect(press('dna-flow', 'delivery')).toEqual(['workflowEdit', 'flow', ['picked', 'dna-flow|delivery']]);
-      expect(press('dna-add', 'models')).toEqual(['shell.openModelEditor', ['picked', 'was']]);
+      expect(press('dna-add', 'models')).toEqual(['shell.openRecordTypeEditor', ['picked', 'was']]);
       // The draft opens the panel by itself, so cancelling it leaves no empty one behind.
       expect(press('dna-add', 'flows')).toEqual(['newWorkflowOpen', ['picked', 'was']]);
     });
@@ -1367,9 +1367,9 @@ describe('the Coasys cartridge', () => {
       const page = JSON.stringify(spaceRoutes.find((route) => route.path === '/dna'));
       // The model dialogs are the host's, mounted once as chrome; a flow's editor is on the page.
       for (const action of [
-        'shell.openModelEditor',
-        'shell.openModelHints',
-        'shell.deleteModel',
+        'shell.openRecordTypeEditor',
+        'shell.openRecordTypeHints',
+        'shell.deleteRecordType',
         'workflows.save',
         'workflows.remove',
         'appearance.switchTemplate',
@@ -1385,7 +1385,7 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          entities: { creatable: [], declared: [], displays: {} },
+          recordTypes: { creatable: [], declared: [], displays: {} },
         },
       );
       const groups = evaluate({ $: CLASS_GROUPS }) as { label: string; classes: unknown[]; sub: unknown[] }[];
@@ -1402,7 +1402,7 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          entities: {
+          recordTypes: {
             creatable: [
               { value: 'Topic', label: 'Topic', icon: 'hash', group: 'Built in' },
               { value: 'TaskBlock', label: 'Task', icon: 'check', group: 'Built in' },
@@ -1753,7 +1753,9 @@ describe('the Coasys cartridge', () => {
       it('offers the spine and the order in the strip', () => {
         expect(pane).toContain('"placeholder":"Any connection"');
         // The kinds plus the space's model relations, the same list the Workshop's strip offers.
-        expect(pane).toContain('graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.models.spaceShapes');
+        expect(pane).toContain(
+          'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined',
+        );
         expect(pane).toContain('"value":"manual"');
         expect(pane).toContain('"value":"date"');
         expect(pane).toContain('"value":"newest"');
@@ -1828,7 +1830,7 @@ describe("Social DNA's classes from other apps", () => {
   const evaluate = (source: string) => {
     const roots: Record<string, unknown> = {
       // As the record catalog answers it: each class once, from where its name resolves.
-      entities: {
+      recordTypes: {
         creatable: [
           { value: 'Sighting', label: 'Sighting', icon: 'binoculars', group: 'This space' },
           { value: 'TaskBlock', label: 'Task', icon: 'check-square', group: 'Built in' },

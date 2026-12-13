@@ -66,7 +66,7 @@ export const catalogueView: TemplateSchema & { id: string } = {
     icon: 'squares-four',
     role: 'view',
     segment: 'catalogue',
-    requires: { catalogs: { core: '^1' }, contracts: { entities: '^0.5' } },
+    requires: { catalogs: { core: '^1' }, contracts: { 'record-types': '^0.6' } },
   },
   type: 'Column',
   props: { width: '100%' },

@@ -70,7 +70,7 @@ export function graphFunctions(functions: Lent): ModuleFunction[] {
       answers: '{ label, value, icon, group }[]',
       doc: 'The choices a tree-mode spine picker offers: the space’s named connection kinds, then every typed relation the models declare, grouped under "Model relations" and spelled rel:Class.prop, plus rel:* for all of them.',
       example:
-        'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.models.spaceShapes, foreign: weApp.spaces.currentDatasetEntities })',
+        'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined, foreign: weApp.spaces.currentDatasetEntities })',
       fn: lent(functions, 'graphTreeSpines', () => []),
     },
     {

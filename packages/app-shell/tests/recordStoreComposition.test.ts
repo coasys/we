@@ -62,7 +62,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             currentDatasetEntitiesLoaded: () => true,
             datasets: () => [],
           } as never,
-          shapeStore: { spaceShapes: () => [], shapesLoaded: () => true },
+          shapeStore: { spaceDefined: () => [], shapesLoaded: () => true },
         });
       }),
     );

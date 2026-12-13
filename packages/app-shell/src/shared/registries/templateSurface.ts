@@ -927,16 +927,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // ── the models this space carries, and both editing surfaces over them ──
     // All 'space-settings': defining what a "Sighting" is in this community is the same act as
     // renaming the space — the community shaping its own container, pinned to the space on screen.
-    spaceShapes: state('space-settings'),
+    spaceDefined: state('space-settings'),
     // Read as its members' status (`STATUS_OF`), never by name.
     shapesLoaded: WIRING,
-    shapeDraft: state('space-settings'),
-    editingShapeId: state('space-settings'),
+    draft: state('space-settings'),
+    editingId: state('space-settings'),
     draftErrors: state('space-settings'),
-    savingShape: state('space-settings'),
+    savingDraft: state('space-settings'),
     aiAvailable: state('space-settings'),
     generating: state('space-settings'),
-    hintEntities: state('space-settings'),
+    hintableTypes: state('space-settings'),
     // Answers for a dataset that is not on screen — host plumbing, not a template's to aim.
     interpretationCandidatesFor: WIRING,
     provideInterpretationEnroller: WIRING,
@@ -947,9 +947,9 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     draftNameMember: state('space-settings'),
     hintEditor: state('space-settings'),
     hintBusy: state('space-settings'),
-    openModelEditor: ambient('space-settings'),
-    cancelShapeWizard: ambient('space-settings'),
-    setShapeField: ambient('space-settings'),
+    openRecordTypeEditor: ambient('space-settings'),
+    cancelWizard: ambient('space-settings'),
+    setDraftField: ambient('space-settings'),
     setIdentityMember: ambient('space-settings'),
     setNameMember: ambient('space-settings'),
     setInterpretable: ambient('space-settings'),
@@ -967,7 +967,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     commitDraft: ambient('space-settings'),
     replaceDraft: WIRING,
     generateShapeDraft: WIRING,
-    generateShapeFields: action('space-settings'),
+    generateFields: action('space-settings'),
     generateIntent: state('space-settings'),
     requestGenerateFields: action('space-settings'),
     confirmReplaceFields: state('space-settings'),
@@ -978,8 +978,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     defineModel: WIRING,
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
-    deleteModel: destructive('space-settings'),
-    openModelHints: ambient('space-settings'),
+    deleteRecordType: destructive('space-settings'),
+    openRecordTypeHints: ambient('space-settings'),
     closeHintEditor: ambient('space-settings'),
     hintEditorDirty: state('space-settings'),
     setHintDraft: ambient('space-settings'),
@@ -997,7 +997,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     kinds: state('content'),
     displays: state('content'),
     declared: state('content'),
-    spaceModels: state('content'),
+    spaceDefined: state('content'),
     hintable: state('content'),
     interpretable: state('content'),
     // Read as its members' status (`STATUS_OF`), never by name.
@@ -2079,8 +2079,8 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
   vocabulary: {
     spaceStore: ['taskStates', 'offeredTaskStates', 'involvementKinds', 'offeredInvolvementKinds', 'taskFlow'],
   },
-  entities: {
-    recordStore: ['displays', 'kinds', 'creatable', 'declared', 'spaceModels', 'hintable', 'interpretable'],
+  recordTypes: {
+    recordStore: ['displays', 'kinds', 'creatable', 'declared', 'spaceDefined', 'hintable', 'interpretable'],
   },
   workflows: {
     workflowStore: [
@@ -2115,7 +2115,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'openJoinSpace',
     ],
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
-    shapeStore: ['openModelEditor', 'openModelHints', 'deleteModel'],
+    shapeStore: ['openRecordTypeEditor', 'openRecordTypeHints', 'deleteRecordType'],
     chatStore: ['openChat'],
     assistantStore: [
       'assistantOpen',
@@ -2399,16 +2399,16 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'saveLayout',
     ],
   },
-  'weApp.models': {
+  'weApp.recordTypes': {
     shapeStore: [
-      'spaceShapes',
-      'shapeDraft',
-      'editingShapeId',
+      'spaceDefined',
+      'draft',
+      'editingId',
       'draftErrors',
-      'savingShape',
+      'savingDraft',
       'aiAvailable',
       'generating',
-      'hintEntities',
+      'hintableTypes',
       'interpretationNeedsIdentity',
       'relationshipTargets',
       'identityOptions',
@@ -2416,8 +2416,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'draftNameMember',
       'hintEditor',
       'hintBusy',
-      'cancelShapeWizard',
-      'setShapeField',
+      'cancelWizard',
+      'setDraftField',
       'setIdentityMember',
       'setNameMember',
       'setInterpretable',
@@ -2433,7 +2433,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'cancelDiscard',
       'toggleMemberExpanded',
       'commitDraft',
-      'generateShapeFields',
+      'generateFields',
       'generateIntent',
       'requestGenerateFields',
       'confirmReplaceFields',
@@ -2740,7 +2740,7 @@ export const DATASET_NAMES: ReadonlyMap<string, string> = new Map([
 /**
  * Where WE learns that a state member has answered: the store flag behind its read status.
  *
- * Every state member a template reaches has a status beside it (`entities.declaredStatus`, see
+ * Every state member a template reaches has a status beside it (`recordTypes.declaredStatus`, see
  * `ReadStatus`). A member listed here reads `loading` until its flag turns true; every other one is
  * one WE answers at once and reads `ready`. The flags themselves are wiring: no template names them.
  * A neutral member listed here is one its contract marks `loads`, and the test says so.
@@ -2762,13 +2762,13 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
       ],
       [
         [
-          'entities.displays',
-          'entities.kinds',
-          'entities.creatable',
-          'entities.declared',
-          'entities.spaceModels',
-          'entities.hintable',
-          'entities.interpretable',
+          'recordTypes.displays',
+          'recordTypes.kinds',
+          'recordTypes.creatable',
+          'recordTypes.declared',
+          'recordTypes.spaceDefined',
+          'recordTypes.hintable',
+          'recordTypes.interpretable',
         ],
         'recordStore',
         'entitiesLoaded',
@@ -2777,7 +2777,7 @@ export const STATUS_OF: ReadonlyMap<string, readonly [store: string, flag: strin
       [['weApp.keys.status'], 'identityStore', 'statusLoaded'],
       [['weApp.keys.keyLog'], 'identityStore', 'keyLogLoaded'],
       [['weApp.devices.devices'], 'deviceStore', 'devicesLoaded'],
-      [['weApp.models.spaceShapes'], 'shapeStore', 'shapesLoaded'],
+      [['weApp.recordTypes.spaceDefined'], 'shapeStore', 'shapesLoaded'],
     ] as const
   ).flatMap(([paths, store, flag]) => paths.map((path) => [path, [store, flag]] as const)),
 );
@@ -3238,7 +3238,7 @@ export function buildTemplateBag<T extends Record<string, unknown>>(
 
       if (spec.kind === 'state') {
         /*
-          Its read status beside it, granted with it: `entities.declared` → `entities.declaredStatus`.
+          Its read status beside it, granted with it: `recordTypes.declared` → `recordTypes.declaredStatus`.
           Not enumerable: a status belongs to its read rather than being a member, so a namespace lists
           its members alone.
         */

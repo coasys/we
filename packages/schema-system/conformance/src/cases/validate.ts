@@ -624,33 +624,33 @@ export const VALIDATE_CASES: ValidateCase[] = [
   ),
   /* ── meta.requires: names by IRI ───────────────────────────────────────────────────────── */
   C(
-    'validate.requires.models.listed',
-    'a record type the space provides is named once its IRI is listed in requires.models',
+    'validate.requires.recordTypes.listed',
+    'a record type the space provides is named once its IRI is listed in requires.recordTypes',
     querying(
-      requiring({ contracts: [], models: { Sighting: 'https://birds.example/#Sighting' } }, [text('x')]),
+      requiring({ contracts: [], recordTypes: { Sighting: 'https://birds.example/#Sighting' } }, [text('x')]),
       'Sighting',
     ),
   ),
   C(
-    'validate.requires.models.unlisted',
+    'validate.requires.recordTypes.unlisted',
     'a record type that is neither built in nor listed resolves to nothing: an error',
     querying(requiring({ contracts: [] }, [text('x')]), 'Sighting'),
   ),
   C(
-    'validate.requires.models.name-not-iri-tail',
+    'validate.requires.recordTypes.name-not-iri-tail',
     "a model entry whose name is not its IRI's last segment names a type no space holds under that name",
     querying(
-      requiring({ contracts: [], models: { Sighting: 'https://birds.example/#Observation' } }, [text('x')]),
+      requiring({ contracts: [], recordTypes: { Sighting: 'https://birds.example/#Observation' } }, [text('x')]),
       'Sighting',
     ),
   ),
   C(
-    'validate.requires.models.not-an-iri',
+    'validate.requires.recordTypes.not-an-iri',
     'an alias list entry that is not an absolute IRI is an error',
     requiring({ contracts: [], workflows: { tasks: 'tasks' } }, [text('x')]),
   ),
   C(
-    'validate.requires.models.computed',
+    'validate.requires.recordTypes.computed',
     'a type chosen at run time is generic over the space and needs no entry',
     querying(requiring({ contracts: [] }, [text('x')]), { $: "'Post'" }),
   ),

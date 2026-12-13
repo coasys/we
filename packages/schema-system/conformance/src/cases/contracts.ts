@@ -28,7 +28,7 @@ export interface ContractCase extends Omit<ContractCaseInput, 'world'> {
     | 'space-settings'
     | 'appearance'
     | 'vocabulary'
-    | 'entities'
+    | 'record-types'
     | 'workflows'
     | 'shell'
     | 'history';
@@ -267,14 +267,14 @@ const RANGE = { action: 'viewState.configure', args: ['main', { from: 0, to: 600
 const STATES = ['vocabulary.taskStates', 'vocabulary.offeredTaskStates'];
 const KINDS = ['vocabulary.involvementKinds', 'vocabulary.offeredInvolvementKinds'];
 const ENTITIES = [
-  'entities.displays',
-  'entities.kinds',
-  'entities.creatable',
-  'entities.declared',
-  'entities.spaceModels',
-  'entities.hintable',
-  'entities.interpretable',
-  'entities.declaredStatus',
+  'recordTypes.displays',
+  'recordTypes.kinds',
+  'recordTypes.creatable',
+  'recordTypes.declared',
+  'recordTypes.spaceDefined',
+  'recordTypes.hintable',
+  'recordTypes.interpretable',
+  'recordTypes.declaredStatus',
 ];
 
 const task = (id: string, title: string, status: string): WorldRecord => ({
@@ -1512,27 +1512,27 @@ export const CONTRACT_CASES: ContractCase[] = [
 
   // ── entities ──────────────────────────────────────────────────────────────
   c({
-    id: 'entities.as-declared',
-    contract: 'entities',
+    id: 'record-types.as-declared',
+    contract: 'record-types',
     note: 'A space that defined nothing: the built-in kinds, every class from where it is declared, and what a pass may write.',
     address: '/space/garden',
     observe: ENTITIES,
   }),
   c({
-    id: 'entities.model-defined',
-    contract: 'entities',
+    id: 'record-types.model-defined',
+    contract: 'record-types',
     note: 'A kind the community defined is made first, drawn from its own declaration, and offered to a pass reading a conversation.',
     world: 'modelled',
     address: '/space/garden',
     observe: ENTITIES,
   }),
   c({
-    id: 'entities.vocabulary-change-redraws-status',
-    contract: 'entities',
+    id: 'record-types.vocabulary-change-redraws-status',
+    contract: 'record-types',
     note: 'A state the community names is one a task’s status offers at once.',
     world: 'vocabulary',
     address: '/space/garden',
-    observe: ['entities.displays'],
+    observe: ['recordTypes.displays'],
     action: 'ops.core.createTaskState',
     args: [{ space: GARDEN, name: 'Shipped', semantic: 'done' }],
   }),
@@ -1822,9 +1822,9 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Asking for the host’s model editor makes, changes and removes no model.',
     world: 'modelled',
     address: '/space/garden',
-    observe: ['shell.activeView', 'entities.spaceModels'],
-    action: 'shell.openModelEditor',
-    args: [{ $read: ['entities.spaceModels', 0, 'id'] }],
+    observe: ['shell.activeView', 'recordTypes.spaceDefined'],
+    action: 'shell.openRecordTypeEditor',
+    args: [{ $read: ['recordTypes.spaceDefined', 0, 'id'] }],
   }),
   c({
     id: 'shell.open-model-hints',
@@ -1832,8 +1832,8 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Asking for the host’s AI hints dialog changes no model.',
     world: 'modelled',
     address: '/space/garden',
-    observe: ['shell.activeView', 'entities.spaceModels', 'entities.hintable'],
-    action: 'shell.openModelHints',
+    observe: ['shell.activeView', 'recordTypes.spaceDefined', 'recordTypes.hintable'],
+    action: 'shell.openRecordTypeHints',
     args: ['TaskBlock'],
   }),
   c({
@@ -1842,9 +1842,9 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'A model the person agrees to delete leaves the community’s own.',
     world: 'prunes',
     address: '/space/garden',
-    observe: ['entities.spaceModels'],
-    action: 'shell.deleteModel',
-    args: [{ $read: ['entities.spaceModels', 0, 'id'] }],
+    observe: ['recordTypes.spaceDefined'],
+    action: 'shell.deleteRecordType',
+    args: [{ $read: ['recordTypes.spaceDefined', 0, 'id'] }],
   }),
   c({
     id: 'shell.launchers-as-joined',

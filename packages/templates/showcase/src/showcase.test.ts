@@ -683,7 +683,7 @@ describe('the workshop template’s call selection', () => {
 
     // Every kind the space could extract, whether or not a call has it ticked now — the canvas is the
     // space's, and over the space collection rather than inside the canvas record.
-    expect(json).toContain('"contains":{"$":"entities.interpretable"}');
+    expect(json).toContain('"contains":{"$":"recordTypes.interpretable"}');
     expect(json).toContain('"members":{"id":{"$":"spaceSettings.currentSpace.root"},"via":"children"}');
     expect(json).not.toContain('"TaskBlock","EventBlock"');
   });
@@ -691,7 +691,7 @@ describe('the workshop template’s call selection', () => {
   it('inspects the selected card from a panel, through the model’s own declaration', () => {
     /*
       A community defines a model, extraction writes one, and it lands on the canvas as a card nobody
-      can look inside. The panel names no property of anything: `entities.displays` is derived
+      can look inside. The panel names no property of anything: `recordTypes.displays` is derived
       from the model's own declaration, so a model adopted this morning renders with nothing written
       for it.
 
@@ -703,7 +703,7 @@ describe('the workshop template’s call selection', () => {
     const json = JSON.stringify(workshop);
 
     expect(inspector).toBeTruthy();
-    expect(JSON.stringify(inspector)).toContain('entities.displays[navigation.params.cardType]');
+    expect(JSON.stringify(inspector)).toContain('recordTypes.displays[navigation.params.cardType]');
     expect(json).toContain('"syncParam":"card"');
     expect(json).toContain('"syncParam":"cardType"');
     // Set from the click, cleared only when the selection actually empties — an unguarded clear
@@ -1356,7 +1356,7 @@ describe('the workshop’s key', () => {
     expect(canvas).toContain(`"showLabel":true,"color":{"$":"${LINK_FILL}"}`);
     // The per-kind rules are built from the space's kinds, never from these rows, so none becomes a
     // rule matching a type called `@card`.
-    expect(canvas).toContain('entities.kinds.map(k, { when: { type: k.value }');
+    expect(canvas).toContain('recordTypes.kinds.map(k, { when: { type: k.value }');
     expect(canvas).not.toContain('local.typeStyles.filter(s');
   });
 
@@ -1397,7 +1397,7 @@ describe('the workshop’s key', () => {
     */
     const key = panel('key');
 
-    expect(key).toContain(`(entities.interpretable).filter(k, k != '${LINK_ENTITY}')"`);
+    expect(key).toContain(`(recordTypes.interpretable).filter(k, k != '${LINK_ENTITY}')"`);
     expect(key).toContain(`local.placements.map(p, p.nodeType)).filter(k, k != '${LINK_ENTITY}')`);
   });
 
@@ -1549,7 +1549,7 @@ describe('the workshop’s canvas', () => {
     // and events (see `typePicker`). A composed kind opens the composer, anything else the form.
     expect(canvas).toContain('"placeholder":"Search types…"');
     expect(canvas).toContain(
-      "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable",
+      "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable",
     );
     // Back from the form or the composer reopens this chooser — and not for a drawn connection. In
     // the modal's top-left corner, not in the title's line.
@@ -1673,7 +1673,7 @@ describe('the workshop’s canvas', () => {
 
     expect(key).not.toContain('"found":{"entity":{"$":"kind"}');
     expect(key).not.toContain('placement.nodeType != prev.nodeType');
-    expect(key).toContain('"onCall":{"entity":{"$":"(entities.interpretable)');
+    expect(key).toContain('"onCall":{"entity":{"$":"(recordTypes.interpretable)');
     expect(key).toContain('distinct(local.onCall.map(r, r.__subjectClass), local.placements.map(p, p.nodeType))');
     expect(key).toContain("'CollectionBlock' ? 'Note'");
   });
@@ -1810,7 +1810,7 @@ describe('the inspector’s connections', () => {
   const scopeFor = (connections: unknown[], link: unknown[] = []) => ({
     local: { connections, link, relationshipKinds: kinds },
     navigation: { params: { card: 'me' } },
-    entities: { displays },
+    recordTypes: { displays },
   });
 
   it('asks for the card’s connections at either end, with both ends hydrated', () => {
@@ -2022,11 +2022,11 @@ describe('the chooser’s colours', () => {
     // every lookup miss, and every icon came out the plain card's colour.
     const glyph = kindGlyph('kind.value');
     const kind = { value: 'ImageBlock', label: 'Image' };
-    const entities = { kinds: [{ value: 'ImageBlock', hue: 'green' }] };
-    expect(run(glyph, { kind, entities, local: { typeStyles: [] } })).toBe('green-text');
+    const recordTypes = { kinds: [{ value: 'ImageBlock', hue: 'green' }] };
+    expect(run(glyph, { kind, recordTypes, local: { typeStyles: [] } })).toBe('green-text');
     const chosen = (color: string) => ({ typeStyles: [{ nodeType: 'ImageBlock', color }] });
-    expect(run(glyph, { kind, entities, local: chosen('#123456') })).toBe('#123456');
-    expect(run(glyph, { kind, entities, local: chosen('teal') })).toBe('teal-text');
+    expect(run(glyph, { kind, recordTypes, local: chosen('#123456') })).toBe('#123456');
+    expect(run(glyph, { kind, recordTypes, local: chosen('teal') })).toBe('teal-text');
   });
 });
 

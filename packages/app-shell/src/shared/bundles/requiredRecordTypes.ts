@@ -1,5 +1,5 @@
 /**
- * Whether a space can hold what an app's templates name by IRI — `meta.requires.models` — before the
+ * Whether a space can hold what an app's templates name by IRI — `meta.requires.recordTypes` — before the
  * app is set up in it.
  *
  * A template names a record type the app does not bring by the IRI it means. The space must hold a
@@ -11,12 +11,12 @@ import { classIri, type EntityManifest, shapeNamespace } from '@we/backend-share
 import type { BundleRecordType, TemplateSchema } from '@we/schema-shared';
 import { requiredNames } from '@we/schema-shared';
 
-/** Every `meta.requires.models` entry across an app's templates, name to IRI; the first wins on a disagreement. */
-export function requiredModelsOf(templates: readonly (TemplateSchema | undefined)[]): Record<string, string> {
+/** Every `meta.requires.recordTypes` entry across an app's templates, name to IRI; the first wins on a disagreement. */
+export function requiredRecordTypesOf(templates: readonly (TemplateSchema | undefined)[]): Record<string, string> {
   const out: Record<string, string> = {};
   for (const template of templates) {
     if (!template) continue;
-    for (const [name, iri] of Object.entries(requiredNames(template).models)) out[name] ??= iri;
+    for (const [name, iri] of Object.entries(requiredNames(template).recordTypes)) out[name] ??= iri;
   }
   return out;
 }
@@ -47,7 +47,7 @@ export interface HeldTypes {
   bundle: ReadonlyMap<string, string>;
 }
 
-export function requiredModelProblems(required: Readonly<Record<string, string>>, held: HeldTypes): string[] {
+export function requiredRecordTypeProblems(required: Readonly<Record<string, string>>, held: HeldTypes): string[] {
   const problems: string[] = [];
   for (const [name, iri] of Object.entries(required)) {
     const brought = held.bundle.get(name);

@@ -3,7 +3,7 @@
  *
  * A contract's state member and a node's hoisted query both answer later than the template first
  * draws, and a template must tell "nothing there" from "not answered yet". Each read therefore has a
- * status beside it, read by the read's own name with `Status` after it: `entities.declaredStatus`,
+ * status beside it, read by the read's own name with `Status` after it: `recordTypes.declaredStatus`,
  * `local.tasksStatus`. Its shape is fixed (charter: new states are never added; detail goes in
  * `why`):
  *

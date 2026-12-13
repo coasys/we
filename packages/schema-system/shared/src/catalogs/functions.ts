@@ -522,7 +522,7 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
         name: 'recordForm',
         options: [
           { name: 'entity', type: 'string', doc: 'The kind to make.' },
-          { name: 'declared', type: 'DeclaredClass[]', doc: 'The space’s declarations: `entities.declared`.' },
+          { name: 'declared', type: 'DeclaredClass[]', doc: 'The space’s declarations: `recordTypes.declared`.' },
           {
             name: 'nested',
             type: 'boolean',
@@ -533,7 +533,7 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
         answers:
           "{ entity, label, icon, nameProperty, path: 'form' | 'composer', place, rows: { id, name, label, control, required, rules, options, placeholder, accept, initial, relation: null | { target, targetLabel, many, canCreate, canPick, inline, imageField } }[], initial } | null",
         doc: 'The form for one kind, or null for a kind the declarations do not have (a class the space only holds included), one made only in the composer, or a built-in kind with nothing to fill in. Rows are the fields a person fills in, in order: a built-in kind’s `authoring`, or every field and then every relation of a model the community defined. `control` is text, textarea, url, number, switch, select, date, datetime, color, icon, file or relation: a closed vocabulary is a select, a file is chosen, then the declared control, then the type. `rules` are in the `$localState` vocabulary, for `error(field, key, rules)`: a required row is required, and a typed one also not only whitespace, with the message "<Label> is required.". A relation is a row only where its target can be made (it has rows of its own) or picked (it is not a block); `inline` is "location" for a place and "image" for a kind whose picture is required, and then `imageField` is the target’s field the picture goes in. `initial` holds each field row’s declared default, or false for a switch and "" otherwise. `place` is true when latitude and longitude are both rows. Rows keep their `id` (the field’s name), so a form drawn with `$each` keeps every row while values change.',
-        example: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })',
+        example: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })',
       },
       {
         name: 'recordFormArgs',
@@ -578,7 +578,7 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
       {
         name: 'placeEntry',
         options: [
-          { name: 'declaration', type: 'DeclaredClass', doc: 'The relation target’s row of `entities.declared`.' },
+          { name: 'declaration', type: 'DeclaredClass', doc: 'The relation target’s row of `recordTypes.declared`.' },
           {
             name: 'existing',
             type: 'Record<string, unknown>',
@@ -590,7 +590,7 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
         answers: '{ fields, label } | null',
         doc: 'A picked place as the fields of a record still to be made for a relation, and its chip’s label: the place fields the target declares, over `existing`, and its name from the city or address where it has none. The label is the name, else the coordinate to four places. Null when `detail` is not a place.',
         example:
-          "placeEntry({ declaration: find(entities.declared, { name: 'LocationBlock' }), detail: event.detail })",
+          "placeEntry({ declaration: find(recordTypes.declared, { name: 'LocationBlock' }), detail: event.detail })",
       },
     ],
   },

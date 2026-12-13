@@ -1457,7 +1457,7 @@
         },
         {
           "at": ["meta", "requires", "contracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/models, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
         }
       ]
     },
@@ -2024,7 +2024,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "optionalContracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/models, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, record-types, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/recordTypes, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
         }
       ]
     },
@@ -2578,8 +2578,8 @@
       ]
     },
     {
-      "id": "validate.requires.models.listed",
-      "note": "a record type the space provides is named once its IRI is listed in requires.models",
+      "id": "validate.requires.recordTypes.listed",
+      "note": "a record type the space provides is named once its IRI is listed in requires.recordTypes",
       "document": {
         "schemaVersion": 1,
         "meta": {
@@ -2588,7 +2588,7 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "models": {
+            "recordTypes": {
               "Sighting": "https://birds.example/#Sighting"
             }
           }
@@ -2609,13 +2609,13 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
-          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+          "at": ["meta", "requires"],
+          "message": "Unrecognized key: \"recordTypes\""
         }
       ]
     },
     {
-      "id": "validate.requires.models.unlisted",
+      "id": "validate.requires.recordTypes.unlisted",
       "note": "a record type that is neither built in nor listed resolves to nothing: an error",
       "document": {
         "schemaVersion": 1,
@@ -2653,7 +2653,7 @@
       ]
     },
     {
-      "id": "validate.requires.models.name-not-iri-tail",
+      "id": "validate.requires.recordTypes.name-not-iri-tail",
       "note": "a model entry whose name is not its IRI's last segment names a type no space holds under that name",
       "document": {
         "schemaVersion": 1,
@@ -2663,7 +2663,7 @@
           "icon": "check",
           "requires": {
             "contracts": [],
-            "models": {
+            "recordTypes": {
               "Sighting": "https://birds.example/#Observation"
             }
           }
@@ -2684,17 +2684,13 @@
       "valid": false,
       "errors": [
         {
-          "at": ["meta", "requires", "catalogs"],
-          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
-        },
-        {
-          "at": ["meta", "requires", "models", "Sighting"],
-          "message": "Lists \"Sighting\" as https://birds.example/#Observation, but a space holds that type under the name \"Observation\": a type's IRI ends with its name. Use \"Observation\" in the body and here."
+          "at": ["meta", "requires"],
+          "message": "Unrecognized key: \"recordTypes\""
         }
       ]
     },
     {
-      "id": "validate.requires.models.not-an-iri",
+      "id": "validate.requires.recordTypes.not-an-iri",
       "note": "an alias list entry that is not an absolute IRI is an error",
       "document": {
         "schemaVersion": 1,
@@ -2730,7 +2726,7 @@
       ]
     },
     {
-      "id": "validate.requires.models.computed",
+      "id": "validate.requires.recordTypes.computed",
       "note": "a type chosen at run time is generic over the space and needs no entry",
       "document": {
         "schemaVersion": 1,

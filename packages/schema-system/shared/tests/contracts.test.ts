@@ -26,7 +26,7 @@ describe('host contracts', () => {
       'space-settings',
       'appearance',
       'vocabulary',
-      'entities',
+      'record-types',
       'workflows',
       'history',
       'shell',
@@ -51,7 +51,7 @@ describe('host contracts', () => {
       'spaceSettings',
       'appearance',
       'vocabulary',
-      'entities',
+      'recordTypes',
       'workflows',
       'history',
       'shell',
@@ -196,7 +196,12 @@ describe('a contract over data another spec defines', () => {
 
   it('names its spec, and every member names the section that defines it', () => {
     const defined = HOST_CONTRACTS.filter((contract) => contract.definedBy);
-    expect(defined.map((contract) => contract.id).sort()).toEqual(['entities', 'session', 'vocabulary', 'workflows']);
+    expect(defined.map((contract) => contract.id).sort()).toEqual([
+      'record-types',
+      'session',
+      'vocabulary',
+      'workflows',
+    ]);
     for (const contract of defined)
       for (const member of contract.members) expect(member.definedBy, member.path).toBeTruthy();
   });

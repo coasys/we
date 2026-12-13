@@ -115,7 +115,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             writeLibraryTheme: async (theme) => theme.id,
             deleteTheme: async () => {},
           },
-          shapeStore: { spaceShapes: () => [], addRecordTypes: async () => [] },
+          shapeStore: { spaceDefined: () => [], addRecordTypes: async () => [] },
           spaceStore: {
             spaces,
             spaceFeatures: () => ({}),

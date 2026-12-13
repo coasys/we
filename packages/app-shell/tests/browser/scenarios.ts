@@ -2709,7 +2709,7 @@ const coasysSpecMap = (): Scenario => {
  */
 function hostStandIns(): Record<string, unknown> {
   // What answers a list or a map answers an empty one; anything else answers nothing.
-  const lists = ['currentDatasetEntities', 'datasets', 'taskStates', 'profiles', 'testPeople', 'spaceShapes'];
+  const lists = ['currentDatasetEntities', 'datasets', 'taskStates', 'profiles', 'testPeople', 'spaceDefined'];
   const maps = ['byRecord', 'displays', 'coveredInset'];
   const store = (): unknown =>
     new Proxy(
@@ -3049,7 +3049,7 @@ const coasysTreeDna = (): Scenario => {
           sentences: ['Members can make anything.', 'People can change and delete what they made.'],
         },
       },
-      shapeStore: { spaceShapes: [{ id: 'shape-hive', name: 'Hive', icon: 'hexagon' }] },
+      shapeStore: { spaceDefined: [{ id: 'shape-hive', name: 'Hive', icon: 'hexagon' }] },
       // Another app's class, and WE's plumbing an older version wrote under another IRI.
       datasetStore: {
         currentDatasetEntities: [

@@ -38,7 +38,7 @@ named and versioned on their own.
 | [Degradation and versioning](degradation-and-versioning.md) | The format version, how the format and its catalogs evolve, and what a host does with each thing it does not know.                              |
 | [Safety](safety.md)                                         | Capability grants, gesture-only actions, protected pieces, host-drawn confirmation, element and URL allowlists, and the refusals that pin each. |
 | [Catalogs](catalogs.md)                                     | The core catalog and extension catalogs, `meta.requires`.                                                                                       |
-| [Drawing a record](record-display.md)                       | The display a host derives for any record type, under `entities.displays`, and the annotations a type decides it by.                            |
+| [Drawing a record](record-display.md)                       | The display a host derives for any record type, under `recordTypes.displays`, and the annotations a type decides it by.                         |
 | [Authorship](authorship.md)                                 | A work's verifiable authorship: content hash, `did:key` signature, the three levels, the install lock.                                          |
 | [Messages](messages.md)                                     | `meta.messages` and `meta.language`: a template's own words in more than one language, and how `t()` picks and fills them.                      |
 | [Conformance](conformance.md)                               | The vector families: their files, how another renderer runs them, how outputs are compared, which are core.                                     |

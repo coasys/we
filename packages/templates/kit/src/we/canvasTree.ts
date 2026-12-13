@@ -720,7 +720,7 @@ export function treeStrip(opts: { below?: string; controls?: SchemaNode[] } = {}
                   placeholder: 'Any connection',
                   value: { $: 'local.spine' },
                   options: {
-                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.models.spaceShapes, foreign: weApp.spaces.currentDatasetEntities })',
+                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined, foreign: weApp.spaces.currentDatasetEntities })',
                   },
                   onChange: { $setLocal: 'spine', value: { $: 'event.detail' } },
                 },

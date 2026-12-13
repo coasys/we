@@ -6,7 +6,7 @@
  * ```jsonc
  * "requires": {
  *   "contracts":         { "navigation": "^0.5", "session": { "version": "^1", "depth": ["steps", "whole"] } },
- *   "optionalContracts": { "shell": "^0.6" },
+ *   "optionalContracts": { "shell": "^0.7" },
  *   "functions":         { "calendar": "^0.2" },
  *   "modules":           { "call": "*" },
  *   "parts":             { "host.sidebar": "^1" },

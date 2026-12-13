@@ -2,7 +2,7 @@ import { isExpressionToken } from '@we/expressions';
 
 /**
  * The record types, workflows and operations a template names, and the fields it reads and writes on
- * each type: what `meta.requires.models` / `workflows` / `operations` resolve, and what an install
+ * each type: what `meta.requires.recordTypes` / `workflows` / `operations` resolve, and what an install
  * checks against a space.
  *
  * A type is named by a query's `entity` (one name or a literal list) where the query reads the space
@@ -19,7 +19,7 @@ import { isExpressionToken } from '@we/expressions';
  * expression does not say which type a name holds. So the field list is what a template is known to
  * use, never more than it uses.
  */
-export interface NamedModels {
+export interface NamedRecordTypes {
   /** By type name, the fields read and written, with the first place each type was named. */
   types: Map<string, { at: string; reads: Set<string>; writes: Set<string> }>;
   /** Places a type is chosen at run time. */
@@ -37,8 +37,8 @@ const RECORD_VERBS = new Set(['record.create', 'record.update', 'record.delete']
 /** The workflows contract's actions whose first argument names a workflow. */
 const WORKFLOW_ACTIONS = new Set(['workflows.start', 'workflows.save', 'workflows.remove']);
 
-export function modelsNamedBy(schema: unknown): NamedModels {
-  const types: NamedModels['types'] = new Map();
+export function recordTypesNamedBy(schema: unknown): NamedRecordTypes {
+  const types: NamedRecordTypes['types'] = new Map();
   const computed: string[] = [];
   const workflows = new Map<string, string>();
   const operations = new Map<string, string>();
@@ -125,12 +125,12 @@ export function modelsNamedBy(schema: unknown): NamedModels {
 
 /** The alias lists a template writes in `meta.requires`: name in the body to IRI. */
 export interface RequiredNames {
-  models: Record<string, string>;
+  recordTypes: Record<string, string>;
   workflows: Record<string, string>;
   operations: Record<string, string>;
 }
 
-/** `meta.requires.models` / `workflows` / `operations`, each read as name → IRI, empty where absent. */
+/** `meta.requires.recordTypes` / `workflows` / `operations`, each read as name → IRI, empty where absent. */
 export function requiredNames(schema: unknown): RequiredNames {
   const requires = (schema as { meta?: { requires?: Record<string, unknown> } } | null)?.meta?.requires;
   const list = (value: unknown): Record<string, string> =>
@@ -142,27 +142,27 @@ export function requiredNames(schema: unknown): RequiredNames {
         )
       : {};
   return {
-    models: list(requires?.models),
+    recordTypes: list(requires?.recordTypes),
     workflows: list(requires?.workflows),
     operations: list(requires?.operations),
   };
 }
 
 /** What one type a template names needs of a space: its IRI and the fields it uses, by field IRI. */
-export interface ModelNeed {
+export interface RecordTypeNeed {
   iri: string;
   /** By field name: the field's IRI, and whether the template writes it. */
   fields: Record<string, { iri: string; write: boolean }>;
 }
 
 /** Where a name's meaning comes from when a template is judged. */
-export interface ModelSources {
+export interface RecordTypeSources {
   /** Types the template can count on without listing them (WE's built-ins), by name: IRI and field IRIs. */
   core: Record<string, { iri: string; fields: Record<string, string> }>;
   /** Types the template's own bundle declares, by name. */
   own?: Record<string, { iri: string; fields: Record<string, string> }>;
   /**
-   * Field IRIs of a type listed only in `requires.models`, where the space or a catalog knows them.
+   * Field IRIs of a type listed only in `requires.recordTypes`, where the space or a catalog knows them.
    * Without it, a listed type's field is formed under the type's IRI namespace by the Records rule.
    */
   listed?: (iri: string) => Record<string, string> | undefined;
@@ -170,16 +170,16 @@ export interface ModelSources {
 
 /**
  * Every type a template names, resolved to what it needs of a space; and the names that resolve to
- * nothing (neither built in, declared by its bundle, nor listed in `requires.models`). The second list
+ * nothing (neither built in, declared by its bundle, nor listed in `requires.recordTypes`). The second list
  * is what a validator refuses and an install cannot satisfy.
  */
-export function modelNeeds(
+export function recordTypeNeeds(
   schema: unknown,
-  sources: ModelSources,
-): { needs: Record<string, ModelNeed>; unresolved: { name: string; at: string }[] } {
-  const named = modelsNamedBy(schema);
-  const listed = requiredNames(schema).models;
-  const needs: Record<string, ModelNeed> = {};
+  sources: RecordTypeSources,
+): { needs: Record<string, RecordTypeNeed>; unresolved: { name: string; at: string }[] } {
+  const named = recordTypesNamedBy(schema);
+  const listed = requiredNames(schema).recordTypes;
+  const needs: Record<string, RecordTypeNeed> = {};
   const unresolved: { name: string; at: string }[] = [];
   for (const [name, use] of named.types) {
     const known = sources.own?.[name] ?? (listed[name] === undefined ? sources.core[name] : undefined);
@@ -190,7 +190,7 @@ export function modelNeeds(
     }
     const fieldIris = known?.fields ?? sources.listed?.(iri) ?? {};
     const namespace = iri.slice(0, iri.length - name.length);
-    const fields: ModelNeed['fields'] = {};
+    const fields: RecordTypeNeed['fields'] = {};
     for (const field of new Set([...use.reads, ...use.writes]))
       if (!RECORD_METADATA.has(field))
         fields[field] = { iri: fieldIris[field] ?? `${namespace}${field}`, write: use.writes.has(field) };

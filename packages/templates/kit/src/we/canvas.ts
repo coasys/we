@@ -30,7 +30,7 @@ import type { SchemaProp } from '@we/schema-shared';
 import { CHANGED, UNCONFIRMED } from './suggestions.ts';
 
 /** The kinds of record extraction can make — what an unplaced card on a canvas can be. */
-export const INTERPRETABLE = 'entities.interpretable';
+export const INTERPRETABLE = 'recordTypes.interpretable';
 
 /**
  * How many cards a space's canvas draws at most — its graph's `expansion.maxNodes`, placed and

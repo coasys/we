@@ -1196,16 +1196,16 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
     ],
   },
   {
-    id: 'entities',
-    namespace: 'entities',
-    version: '0.5.0',
-    title: 'Entities',
+    id: 'record-types',
+    namespace: 'recordTypes',
+    version: '0.6.0',
+    title: 'Record types',
     description:
-      'The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.',
+      'The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the record types the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a record type a community defined this morning is drawn at once. Read-only: a community defines a record type in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.',
     definedBy: 'records/record-types.md',
     members: [
       {
-        path: 'entities.displays',
+        path: 'recordTypes.displays',
         definedBy: 'template/record-display.md#a-display',
         kind: 'state',
         loads: true,
@@ -1213,12 +1213,12 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         shape:
           "Record<string, { entity: string, label: string, icon: string, title: string, summary: string, media: string, mediaRelation: string, fields: { name: string, label: string, kind: string, role: 'title' | 'summary' | 'media' | 'detail', options: string[], vocabulary: string, target: string, many: boolean }[] }>",
         description:
-          'How a record of each kind is drawn, by entity name: the property naming it (`title`), the one beneath (`summary`), its picture (`media`, or `mediaRelation` for an image it links to), and every field worth showing, in order. A field whose values are a community vocabulary names it (`vocabulary`, such as `taskState`), and its `options` are the community’s own — a task’s `status` offers the space’s state slugs, not the three a model declares. Index it by a row’s type: `entities.displays[row.__subjectClass]`.',
-        events: ['entities'],
+          'How a record of each kind is drawn, by entity name: the property naming it (`title`), the one beneath (`summary`), its picture (`media`, or `mediaRelation` for an image it links to), and every field worth showing, in order. A field whose values are a community vocabulary names it (`vocabulary`, such as `taskState`), and its `options` are the community’s own — a task’s `status` offers the space’s state slugs, not the three a record type declares. Index it by a row’s type: `recordTypes.displays[row.__subjectClass]`.',
+        events: ['recordTypes'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
       {
-        path: 'entities.kinds',
+        path: 'recordTypes.kinds',
         definedBy: 'template/record-display.md#a-display',
         kind: 'state',
         loads: true,
@@ -1226,11 +1226,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         shape: '{ label: string, value: string, icon: string, hue: string, group: string }[]',
         description:
           'Every kind that can be shown, each with its name, glyph and the palette hue it is drawn in where the community chose no colour: what can be made, then what can only be shown (a drawn connection, the space’s vocabulary, every built-in block).',
-        events: ['entities'],
+        events: ['recordTypes'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
       {
-        path: 'entities.creatable',
+        path: 'recordTypes.creatable',
         definedBy: 'records/record-types.md#a-record-type',
         kind: 'state',
         loads: true,
@@ -1238,12 +1238,12 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         shape:
           "{ label: string, value: string, icon: string, hue: string, group: string, description: string, via: 'form' | 'composer' }[]",
         description:
-          'What a person can make here, the community’s own models first, then the built-ins, each group by label. `via` says how one is made: a surface that can only host a form lists the `form` ones.',
-        events: ['entities'],
+          'What a person can make here, the community’s own record types first, then the built-ins, each group by label. `via` says how one is made: a surface that can only host a form lists the `form` ones.',
+        events: ['recordTypes'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
       {
-        path: 'entities.declared',
+        path: 'recordTypes.declared',
         definedBy: 'records/record-types.md#a-record-type',
         kind: 'state',
         loads: true,
@@ -1251,61 +1251,61 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         shape:
           "{ name: string, source: 'core' | 'module' | 'space' | 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string, label: string, icon: string, authorable: boolean, blockable: boolean, composed: boolean, authoring: string[] | null, fields: Record<string, { type: string, required?: boolean, default?: string | number | boolean | null, options?: (string | number)[], format?: 'file', control?: string }>, relations: Record<string, { target: string, many: boolean }>, shapeId?: string, targetClass?: string }[]",
         description:
-          'Every class the space knows of, each once, from where its name resolves: the community’s models, the built-ins, the modules’, then the classes the space holds that none of those names (`foreign`), each group by name. `plumbing` marks the host’s own structural classes — the space, its settings, its vocabularies — which a map of what the space has defined leaves out; `nameProperty` is the property naming an instance. Each row also carries what a form for one reads (the `records` catalog’s `recordForm` takes this list): its `label` and `icon`; `authorable`, true for a model the community defined, every field of which is the author’s; `blockable` and `composed`, whether it is content and whether it is written in the composer; `authoring`, the fields a person fills in for a built-in kind, in order, or null; and each field and relation as declared. A model the community defined carries `shapeId`, its own record, which the space’s settings open it by; a class another app wrote carries `targetClass`, the class it is stored as, where the backend says.',
-        events: ['entities'],
+          'Every class the space knows of, each once, from where its name resolves: the community’s record types, the built-ins, the modules’, then the classes the space holds that none of those names (`foreign`), each group by name. `plumbing` marks the host’s own structural classes — the space, its settings, its vocabularies — which a map of what the space has defined leaves out; `nameProperty` is the property naming an instance. Each row also carries what a form for one reads (the `records` catalog’s `recordForm` takes this list): its `label` and `icon`; `authorable`, true for a record type the community defined, every field of which is the author’s; `blockable` and `composed`, whether it is content and whether it is written in the composer; `authoring`, the fields a person fills in for a built-in kind, in order, or null; and each field and relation as declared. A record type the community defined carries `shapeId`, its own record, which the space’s settings open it by; a class another app wrote carries `targetClass`, the class it is stored as, where the backend says.',
+        events: ['recordTypes'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
       {
-        path: 'entities.spaceModels',
+        path: 'recordTypes.spaceDefined',
         definedBy: 'records/record-types.md#the-document',
         kind: 'state',
         loads: true,
         group: 'content',
         shape: '{ id: string, name: string, icon: string, description: string, version: number, problems: string[] }[]',
         description:
-          'The community’s own models as the space keeps them, one that cannot be adopted included: `problems` says why, and is empty for a healthy one, whose fields and relations are its row of `declared`. `id` is the model’s own record, what `shell.openModelEditor` and `shell.deleteModel` take; `version` is raised by every accepted edit.',
-        events: ['entities'],
+          'The community’s own record types as the space keeps them, one that cannot be adopted included: `problems` says why, and is empty for a healthy one, whose fields and relations are its row of `declared`. `id` is the record type’s own record, what `shell.openRecordTypeEditor` and `shell.deleteRecordType` take; `version` is raised by every accepted edit.',
+        events: ['recordTypes'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
       {
-        path: 'entities.hintable',
+        path: 'recordTypes.hintable',
         definedBy: 'records/record-types.md#annotations',
         kind: 'state',
         loads: true,
         group: 'content',
         shape: 'string[]',
         description:
-          'The built-in kinds whose declaration says how a pass reading a conversation is to understand them, so a space may tune those words (`shell.openModelHints`). A community’s own model may always be tuned, and is not listed.',
-        events: ['entities'],
+          'The built-in kinds whose declaration says how a pass reading a conversation is to understand them, so a space may tune those words (`shell.openRecordTypeHints`). A community’s own record type may always be tuned, and is not listed.',
+        events: ['recordTypes'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
       {
-        path: 'entities.interpretable',
+        path: 'recordTypes.interpretable',
         definedBy: 'records/record-types.md#annotations',
         kind: 'state',
         loads: true,
         group: 'content',
         shape: 'string[]',
         description:
-          'The kinds a pass reading a conversation may write here: the built-ins that say they can be, the community’s models that say so, then the classes the space already held, those saying how to be read first. A held class named like one of the others is left out, since the name means the other.',
-        events: ['entities'],
+          'The kinds a pass reading a conversation may write here: the built-ins that say they can be, the community’s record types that say so, then the classes the space already held, those saying how to be read first. A held class named like one of the others is left out, since the name means the other.',
+        events: ['recordTypes'],
         freshness: { own: 'landed', peers: 'on-visit' },
       },
     ],
     events: [
       {
-        name: 'entities',
+        name: 'recordTypes',
         changes: [
-          'entities.displays',
-          'entities.kinds',
-          'entities.creatable',
-          'entities.declared',
-          'entities.spaceModels',
-          'entities.hintable',
-          'entities.interpretable',
+          'recordTypes.displays',
+          'recordTypes.kinds',
+          'recordTypes.creatable',
+          'recordTypes.declared',
+          'recordTypes.spaceDefined',
+          'recordTypes.hintable',
+          'recordTypes.interpretable',
         ],
         description:
-          'A model was defined, changed or removed, the space’s key changed how a kind is drawn, or the space’s vocabulary changed (a field drawing from it offers its words); or a different space is on screen.',
+          'A record type was defined, changed or removed, the space’s key changed how a kind is drawn, or the space’s vocabulary changed (a field drawing from it offers its words); or a different space is on screen.',
       },
     ],
   },
@@ -1556,7 +1556,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'shell',
     namespace: 'shell',
-    version: '0.6.0',
+    version: '0.7.0',
     title: 'Shell',
     description:
       'The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.',
@@ -1707,32 +1707,32 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         events: [],
       },
       {
-        path: 'shell.openModelEditor',
+        path: 'shell.openRecordTypeEditor',
         kind: 'action',
         group: 'space-settings',
         ambient: true,
         args: [{ name: 'id', type: 'string', optional: true }],
         description:
-          'Opens the host’s own dialog for a model of the space: a new one, or the one `id` names (a row of `entities.spaceModels`). Opening it changes nothing: the person fills it in and presses its button, and the space’s rules decide whether the write is allowed.',
+          'Opens the host’s own dialog for a record type of the space: a new one, or the one `id` names (a row of `recordTypes.spaceDefined`). Opening it changes nothing: the person fills it in and presses its button, and the space’s rules decide whether the write is allowed.',
         events: [],
       },
       {
-        path: 'shell.openModelHints',
+        path: 'shell.openRecordTypeHints',
         kind: 'action',
         group: 'space-settings',
         ambient: true,
         args: [{ name: 'entity', type: 'string' }],
         description:
-          'Opens the host’s own dialog for the words that tell a pass reading a conversation how to understand a kind, in this space: a community’s own model, or a built-in of `entities.hintable`. Opening it changes nothing.',
+          'Opens the host’s own dialog for the words that tell a pass reading a conversation how to understand a kind, in this space: a community’s own record type, or a built-in of `recordTypes.hintable`. Opening it changes nothing.',
         events: [],
       },
       {
-        path: 'shell.deleteModel',
+        path: 'shell.deleteRecordType',
         kind: 'action',
         group: 'space-settings',
         args: [{ name: 'id', type: 'string' }],
         description:
-          'Removes a model of the space, by its `id` in `entities.spaceModels`. Records of it keep their data; the space no longer lists the model, and nothing new can be made from it. A host asks the person before it runs it for a template.',
+          'Removes a record type of the space, by its `id` in `recordTypes.spaceDefined`. Records of it keep their data; the space no longer lists the record type, and nothing new can be made from it. A host asks the person before it runs it for a template.',
         events: [],
       },
       {

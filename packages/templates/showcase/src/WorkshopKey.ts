@@ -221,7 +221,7 @@ export function placementsQuery(call: Record<string, unknown>) {
 
 /*
  * What a kind is drawn in before the community says otherwise is the kind's own palette hue —
- * `entities.kinds[].hue`, drawn through the theme's roles by the kit (`kindColour.ts`). It was a
+ * `recordTypes.kinds[].hue`, drawn through the theme's roles by the kit (`kindColour.ts`). It was a
  * table of hexes here, which the canvas shared with nothing and no theme could reach: a pastel chosen
  * against one theme sat pasted onto the next. The Coasys canvas draws kinds by the same rule.
  */

@@ -26,7 +26,7 @@ export const globeView: TemplateSchema = {
     requires: {
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', 'view-state': '^0.2', identity: '^0.5', 'space-settings': '^0.5' },
-      optionalContracts: { shell: '^0.6' },
+      optionalContracts: { shell: '^0.7' },
       optionalModules: { globe: '*' },
     },
   },

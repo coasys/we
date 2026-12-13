@@ -39,7 +39,7 @@ const datasetStub = {
 };
 const sessionStub = { me: () => ({ did: 'did:key:z6Mk' }) };
 const shapeStub = {
-  spaceShapes: () => [],
+  spaceDefined: () => [],
   shapesLoaded: () => true,
 };
 

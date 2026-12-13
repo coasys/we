@@ -1,7 +1,11 @@
 import type { TemplateSchema } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { bundleTypeIri, requiredModelProblems, requiredModelsOf } from '../src/shared/bundles/requiredModels';
+import {
+  bundleTypeIri,
+  requiredRecordTypeProblems,
+  requiredRecordTypesOf,
+} from '../src/shared/bundles/requiredRecordTypes';
 
 const held = (space: Record<string, string | undefined>, bundle: Record<string, string> = {}) => ({
   core: new Map([['TaskBlock', 'we://TaskBlock']]),
@@ -9,40 +13,42 @@ const held = (space: Record<string, string | undefined>, bundle: Record<string, 
   bundle: new Map(Object.entries(bundle)),
 });
 
-describe('requiredModelProblems', () => {
+describe('requiredRecordTypeProblems', () => {
   const required = { Sighting: 'https://birds.example/#Sighting' };
 
   it('passes when the space holds the type under that IRI, or the app brings it', () => {
-    expect(requiredModelProblems(required, held({ Sighting: 'https://birds.example/#Sighting' }))).toEqual([]);
-    expect(requiredModelProblems(required, held({}, { Sighting: 'https://birds.example/#Sighting' }))).toEqual([]);
+    expect(requiredRecordTypeProblems(required, held({ Sighting: 'https://birds.example/#Sighting' }))).toEqual([]);
+    expect(requiredRecordTypeProblems(required, held({}, { Sighting: 'https://birds.example/#Sighting' }))).toEqual([]);
   });
 
   it('refuses a space without the type, saying which', () => {
-    expect(requiredModelProblems(required, held({}))).toEqual([
+    expect(requiredRecordTypeProblems(required, held({}))).toEqual([
       'it needs a kind of record called “Sighting” (https://birds.example/#Sighting) that this space does not have',
     ]);
   });
 
   it('refuses a space whose type of that name is another kind of record', () => {
-    const [problem] = requiredModelProblems(required, held({ Sighting: 'we://shape/abc/Sighting' }));
+    const [problem] = requiredRecordTypeProblems(required, held({ Sighting: 'we://shape/abc/Sighting' }));
     expect(problem).toContain('a different kind of record (we://shape/abc/Sighting)');
   });
 
   it('refuses an app whose templates expect another IRI than the type it brings', () => {
-    const [problem] = requiredModelProblems(required, held({}, { Sighting: 'we://bundle/x/Sighting' }));
+    const [problem] = requiredRecordTypeProblems(required, held({}, { Sighting: 'we://bundle/x/Sighting' }));
     expect(problem).toContain('it brings “Sighting” as we://bundle/x/Sighting');
   });
 });
 
-describe('requiredModelsOf and bundleTypeIri', () => {
+describe('requiredRecordTypesOf and bundleTypeIri', () => {
   it("collects every template's list", () => {
-    const t = (models: Record<string, string>) =>
+    const t = (recordTypes: Record<string, string>) =>
       ({
         type: 'Row',
         schemaVersion: 2,
-        meta: { name: 'x', description: '', icon: '', requires: { models } },
+        meta: { name: 'x', description: '', icon: '', requires: { recordTypes } },
       }) as TemplateSchema;
-    expect(requiredModelsOf([t({ A: 'https://a.example/#A' }), undefined, t({ B: 'https://b.example/#B' })])).toEqual({
+    expect(
+      requiredRecordTypesOf([t({ A: 'https://a.example/#A' }), undefined, t({ B: 'https://b.example/#B' })]),
+    ).toEqual({
       A: 'https://a.example/#A',
       B: 'https://b.example/#B',
     });

@@ -146,7 +146,7 @@
         "icon": "leaf",
         "role": "view",
         "segment": "species",
-        "requires": { "catalogs": { "core": "^1" }, "contracts": { "entities": "^0.5" } }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "record-types": "^0.6" } }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -360,7 +360,7 @@
         "icon": "binoculars",
         "role": "view",
         "segment": "sightings",
-        "requires": { "catalogs": { "core": "^1" }, "contracts": { "entities": "^0.5" } }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "record-types": "^0.6" } }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -545,7 +545,7 @@
         "icon": "map-trifold",
         "role": "view",
         "segment": "map",
-        "requires": { "catalogs": { "core": "^1" }, "contracts": { "entities": "^0.5" } },
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "record-types": "^0.6" } },
         "keepAlive": true
       },
       "type": "Column",

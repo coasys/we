@@ -102,7 +102,7 @@ export type ValidationContext = {
   entityNames: Set<string>;
   /**
    * WE's built-in record types, by name, to their class IRI. A template may name them without
-   * listing them in `meta.requires.models`, and may not list one under another IRI.
+   * listing them in `meta.requires.recordTypes`, and may not list one under another IRI.
    */
   coreEntityIris?: Map<string, string>;
   dsPropToLayer: Map<string, string>;
@@ -522,7 +522,7 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     for (const [key, meta] of Object.entries(store.state)) {
       members.add(key);
       metaMap.set(key, meta);
-      // Every state member has its read status beside it (`entities.declaredStatus`).
+      // Every state member has its read status beside it (`recordTypes.declaredStatus`).
       members.add(statusName(key));
       metaMap.set(statusName(key), { type: 'object', properties: [...READ_STATUS_PROPERTIES] });
     }
@@ -3206,8 +3206,8 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
   // stores and modules are added below.
   const declared = context;
   context = withAbsentOptional(schema, context);
-  // The types it lists in `meta.requires.models` are types it may name: the space provides them.
-  context = withEntities(context, Object.keys(requiredNames(schema).models));
+  // The types it lists in `meta.requires.recordTypes` are types it may name: the space provides them.
+  context = withEntities(context, Object.keys(requiredNames(schema).recordTypes));
   // If the schema declares custom stores/components in meta, extend the known sets for this validation
   // meta.stores supports two formats:
   //   string[]  — just declares store names exist (original behavior)
@@ -3519,13 +3519,16 @@ function iriTail(iri: string): string {
 }
 
 /**
- * `meta.requires.models`, `workflows` and `operations`: each entry an absolute IRI.
+ * `meta.requires.recordTypes`, `workflows` and `operations`: each entry an absolute IRI.
  *
  * A record type's IRI is its namespace followed by its name, so the type a space holds under a model
  * entry's IRI is called by the IRI's last segment: an entry whose name differs from it names a type no
  * space can hold under that name. An entry naming one of WE's built-in types must give that type's
  * own IRI, or the body's name would mean two things.
  */
+/** What one entry of each alias list names, for messages. */
+const REQUIRED_KIND = { recordTypes: 'record type', workflows: 'workflow', operations: 'operation' } as const;
+
 function checkRequiredNames(schema: unknown, context: ValidationContext, errors: ValidationError[]): void {
   const lists = requiredNames(schema);
   const absolute = /^[a-z][a-z0-9+.-]*:\S+$/i;
@@ -3535,12 +3538,12 @@ function checkRequiredNames(schema: unknown, context: ValidationContext, errors:
       if (!absolute.test(iri)) {
         errors.push({
           path,
-          message: `"${iri}" is not an IRI. List each ${kind.slice(0, -1)} by the IRI it means.`,
+          message: `"${iri}" is not an IRI. List each ${REQUIRED_KIND[kind]} by the IRI it means.`,
           severity: 'error',
         });
         continue;
       }
-      if (kind !== 'models') continue;
+      if (kind !== 'recordTypes') continue;
       if (iriTail(iri) !== name)
         errors.push({
           path,

@@ -571,8 +571,8 @@ export const coverage: SchemaNode = {
   },
 };
 
-/** What the card knows about the model it is a suggestion of — see `entities.displays`. */
-const DISPLAY = 'entities.displays[proposal.entity]';
+/** What the card knows about the model it is a suggestion of — see `recordTypes.displays`. */
+const DISPLAY = 'recordTypes.displays[proposal.entity]';
 
 /**
  * The glyph that stands in for a field's caption, or empty when nothing sensible does.
@@ -587,7 +587,7 @@ const DISPLAY = 'entities.displays[proposal.entity]';
  * for everything a community defines.
  */
 const FIELD_ICON =
-  `field.kind == 'relation' ? entities.displays[field.target].icon ` +
+  `field.kind == 'relation' ? recordTypes.displays[field.target].icon ` +
   `: field.kind == 'datetime' ? 'clock' ` +
   `: field.kind == 'date' ? 'calendar' ` +
   `: field.kind == 'url' ? 'link' ` +
@@ -622,7 +622,7 @@ const timestamp = (withTime: boolean, value: string): SchemaNode => ({
  *
  * So the card is written against this pair rather than against either, which is what lets one
  * definition draw both. Everything else on a card — the kind, the title, which fields count as
- * detail — comes from `entities.displays`, and that is the same lookup for both.
+ * detail — comes from `recordTypes.displays`, and that is the same lookup for both.
  */
 interface CardShape {
   /** The display descriptor for this row's model. */
@@ -676,7 +676,7 @@ const RECORD_SHAPE: CardShape = {
     Not `item.type`: `CollectionBlock` has a real `type` property of its own, so that spelling means
     something else on half the rows a call can hold.
   */
-  display: 'entities.displays[item.__subjectClass]',
+  display: 'recordTypes.displays[item.__subjectClass]',
   value: (name) => `item[${name}]`,
   present: (field) => `(${field}.many ? count(item[${field}.name]) : item[${field}.name])`,
 };
@@ -782,7 +782,7 @@ const detailRows = (shape: CardShape): SchemaNode => ({
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', truncate: true },
-                      children: [{ $: 'related[entities.displays[field.target].title]' }],
+                      children: [{ $: 'related[recordTypes.displays[field.target].title]' }],
                     },
                   ],
                 },
@@ -1742,17 +1742,17 @@ export const interpretationTargets: SchemaNode = {
 
                   Not carried on the target itself, and it should not be: the port answers with an
                   entity name and whether it is on, which is what extraction knows. How a model is
-                  *shown* is the record layer's, and `entities.displays` is where every other
+                  *shown* is the record layer's, and `recordTypes.displays` is where every other
                   surface reads it — so a space that gives its own model an icon gets it here for
                   nothing, and a model with none renders no glyph rather than a placeholder.
                 */
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'entities.displays[target.entity].icon' },
+                    condition: { $: 'recordTypes.displays[target.entity].icon' },
                     then: {
                       type: 'we-icon',
-                      props: { name: { $: 'entities.displays[target.entity].icon' } },
+                      props: { name: { $: 'recordTypes.displays[target.entity].icon' } },
                     },
                   },
                 },
@@ -2339,7 +2339,7 @@ const extractedRows: SchemaNode = {
  * is a fact about a pair, so neither end alone can draw the card.
  */
 const AMENDMENT_SHAPE: CardShape = {
-  display: 'entities.displays[amendment.nodeType]',
+  display: 'recordTypes.displays[amendment.nodeType]',
   value: (name) => `first(local.amended)[${name}]`,
   present: (field) => `first(local.amended)[${field}.name]`,
 };

@@ -14,7 +14,7 @@
  *
  * One function, used by every binding that stores IRIs and by every check that compares them, so two
  * backends holding the same manifest name its classes and fields the same way, and a template's
- * `requires.models` can name a type by an IRI that means one thing everywhere.
+ * `requires.recordTypes` can name a type by an IRI that means one thing everywhere.
  */
 import { CONTAINMENT_PREDICATE, type EntityManifest, type EntitySchema } from './manifest';
 

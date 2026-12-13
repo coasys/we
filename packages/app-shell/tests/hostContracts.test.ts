@@ -116,11 +116,11 @@ describe('a read status for every state member', () => {
       },
       { grants: CHROME_TIER },
     ) as Record<string, Record<string, unknown>>;
-    expect(bag.entities.declaredStatus).toEqual({ state: 'loading' });
+    expect(bag.recordTypes.declaredStatus).toEqual({ state: 'loading' });
     answered = true;
-    expect(bag.entities.declaredStatus).toEqual({ state: 'ready' });
+    expect(bag.recordTypes.declaredStatus).toEqual({ state: 'ready' });
     expect(bag.navigation.currentPathStatus).toEqual({ state: 'ready' });
     // The flag itself is not in the bag, under any name.
-    expect(bag.entities).not.toHaveProperty('entitiesLoaded');
+    expect(bag.recordTypes).not.toHaveProperty('entitiesLoaded');
   });
 });

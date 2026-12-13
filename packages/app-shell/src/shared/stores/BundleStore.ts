@@ -196,7 +196,7 @@ interface SetUpSource {
   views: string[];
   recordTypes: BundleRecordType[];
   /** What its templates name by IRI and do not bring; the space must hold each. */
-  requiredModels: Record<string, string>;
+  requiredRecordTypes: Record<string, string>;
   /** The workflows its records move through, installed after the record types they are about. */
   workflows: WorkflowDefinition[];
   /**
@@ -261,7 +261,7 @@ export interface BundleStoreDeps {
   templateStore: BundleTemplates;
   themeStore: BundleThemes;
   /** What it reads and writes of a space's models: which it has, and an app's record types added. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes' | 'addRecordTypes'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined' | 'addRecordTypes'>;
   spaceStore: BundleSpaces;
   /** Reads a space's rules, so a space not on screen can say whether this agent runs it. */
   policyStore: Pick<PolicyStore, 'governance'>;
@@ -376,7 +376,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       name: pieces.name,
       views: pieces.views.map((view) => view.id),
       recordTypes: pieces.recordTypes,
-      requiredModels: pieces.requiredModels,
+      requiredRecordTypes: pieces.requiredRecordTypes,
       workflows: pieces.workflows,
       copyViews: false,
     })),
@@ -385,7 +385,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       name: entry.name,
       views: entry.views,
       recordTypes: entry.recordTypes,
-      requiredModels: entry.requiredModels ?? {},
+      requiredRecordTypes: entry.requiredRecordTypes ?? {},
       workflows: entry.workflows ?? [],
       copyViews: true,
     })),
@@ -423,7 +423,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
     if (!source.views.every((id) => enabled.has(id))) return false;
     if (spaceId !== datasetStore.currentDataset()?.id) return source.views.length > 0;
-    const shapes = new Set(shapeStore.spaceShapes().map((shape) => shape.name));
+    const shapes = new Set(shapeStore.spaceDefined().map((shape) => shape.name));
     return source.recordTypes.every((type) => shapes.has(type.name));
   };
 
@@ -785,8 +785,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     // records as though they were this app's, so a space that refused one gets no sections either.
     const problems = await setUpForApp({
       addRecordTypes: async () =>
-        source.recordTypes.length || Object.keys(source.requiredModels).length
-          ? shapeStore.addRecordTypes(source.id, source.recordTypes, spaceId, source.requiredModels)
+        source.recordTypes.length || Object.keys(source.requiredRecordTypes).length
+          ? shapeStore.addRecordTypes(source.id, source.recordTypes, spaceId, source.requiredRecordTypes)
           : [],
       installWorkflows: () =>
         installBundleWorkflows(

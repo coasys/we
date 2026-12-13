@@ -113,7 +113,7 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
         shapeStore: {
           addRecordTypes: () => Promise.resolve([]),
           interpretationCandidatesFor: () => Promise.resolve({ candidates: [], installed: [] }),
-          spaceShapes: () => [],
+          spaceDefined: () => [],
         } as never,
         recordStore: { interpretable: () => [], entitiesLoaded: () => true },
         shellStore: {
@@ -160,7 +160,7 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
         datasetStore: ctx.datasetStore,
         spaceStore: store,
         policyStore,
-        shapeStore: { spaceShapes: () => [] } as never,
+        shapeStore: { spaceDefined: () => [] } as never,
         parts: { watches, taskWorkflow: built.parts.taskWorkflow },
       });
       // Registered as the composition registers them (`wireHost`).

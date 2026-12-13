@@ -13,7 +13,7 @@ export const sidebarLayout: TemplateSchema = {
     requires: {
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', 'space-settings': '^0.5' },
-      optionalContracts: { shell: '^0.6' },
+      optionalContracts: { shell: '^0.7' },
     },
   },
   type: 'Row',

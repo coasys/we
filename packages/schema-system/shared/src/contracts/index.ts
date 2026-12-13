@@ -18,14 +18,14 @@ export type {
   ContractMember,
 } from './types';
 export {
-  type ModelNeed,
-  modelNeeds,
-  type ModelSources,
-  modelsNamedBy,
-  type NamedModels,
+  type RecordTypeNeed,
+  recordTypeNeeds,
+  type RecordTypeSources,
+  recordTypesNamedBy,
+  type NamedRecordTypes,
   requiredNames,
   type RequiredNames,
-} from './models';
+} from './recordTypes';
 export {
   WE_APP_CONTRACT_OF,
   WE_APP_CONTRACTS,

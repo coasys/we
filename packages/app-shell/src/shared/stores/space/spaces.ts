@@ -383,8 +383,8 @@ export function createSpaceList(deps: SpaceListDeps) {
     if (!pieces) return;
     const problems = await setUpForApp({
       addRecordTypes: async () =>
-        pieces.recordTypes.length || Object.keys(pieces.requiredModels).length
-          ? shapeStore.addRecordTypes(pieces.bundleId, pieces.recordTypes, spaceId, pieces.requiredModels)
+        pieces.recordTypes.length || Object.keys(pieces.requiredRecordTypes).length
+          ? shapeStore.addRecordTypes(pieces.bundleId, pieces.recordTypes, spaceId, pieces.requiredRecordTypes)
           : [],
       installWorkflows: () => installBundleWorkflows(session.backendPorts()?.workflows, handle, pieces.workflows),
       finish: async () => {

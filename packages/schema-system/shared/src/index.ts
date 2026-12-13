@@ -75,8 +75,8 @@ export {
   CONTRACT_NAMESPACES,
   contractMemberNamed,
   contractOf,
-  modelNeeds,
-  modelsNamedBy,
+  recordTypeNeeds,
+  recordTypesNamedBy,
   requiredNames,
   WE_APP_CONTRACT_OF,
   WE_APP_CONTRACTS,
@@ -92,9 +92,9 @@ export {
   statusName,
 } from './contracts';
 export type {
-  ModelNeed,
-  ModelSources,
-  NamedModels,
+  RecordTypeNeed,
+  RecordTypeSources,
+  NamedRecordTypes,
   RequiredNames,
   HostContract,
   NamedCatalogs,

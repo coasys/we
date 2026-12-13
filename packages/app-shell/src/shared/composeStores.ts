@@ -455,7 +455,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       */
       models: () => {
         const defined = shapeStore
-          .spaceShapes()
+          .spaceDefined()
           .flatMap((shape) => (shape.manifest ? manifestEntries(shape.manifest, { parents: CORE_MANIFEST }) : []));
         const names = new Set(defined.map((entry) => entry.name));
         return [...defined, ...datasetStore.currentDatasetEntities().filter((entry) => !names.has(entry.name))];

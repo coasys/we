@@ -1360,18 +1360,18 @@
       "group": "space-settings",
       "kind": "action"
     },
-    "shapeStore.spaceShapes": {
+    "shapeStore.spaceDefined": {
       "group": "space-settings",
       "kind": "state"
     },
     "shapeStore.shapesLoaded": {
       "wiring": true
     },
-    "shapeStore.shapeDraft": {
+    "shapeStore.draft": {
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.editingShapeId": {
+    "shapeStore.editingId": {
       "group": "space-settings",
       "kind": "state"
     },
@@ -1379,7 +1379,7 @@
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.savingShape": {
+    "shapeStore.savingDraft": {
       "group": "space-settings",
       "kind": "state"
     },
@@ -1391,7 +1391,7 @@
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.hintEntities": {
+    "shapeStore.hintableTypes": {
       "group": "space-settings",
       "kind": "state"
     },
@@ -1429,17 +1429,17 @@
       "group": "space-settings",
       "kind": "state"
     },
-    "shapeStore.openModelEditor": {
+    "shapeStore.openRecordTypeEditor": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
     },
-    "shapeStore.cancelShapeWizard": {
+    "shapeStore.cancelWizard": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
     },
-    "shapeStore.setShapeField": {
+    "shapeStore.setDraftField": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
@@ -1522,7 +1522,7 @@
     "shapeStore.generateShapeDraft": {
       "wiring": true
     },
-    "shapeStore.generateShapeFields": {
+    "shapeStore.generateFields": {
       "group": "space-settings",
       "kind": "action"
     },
@@ -1553,12 +1553,12 @@
     "shapeStore.defineModel": {
       "wiring": true
     },
-    "shapeStore.deleteModel": {
+    "shapeStore.deleteRecordType": {
       "group": "space-settings",
       "kind": "action",
       "destructive": true
     },
-    "shapeStore.openModelHints": {
+    "shapeStore.openRecordTypeHints": {
       "group": "space-settings",
       "kind": "action",
       "ambient": true
@@ -1601,7 +1601,7 @@
       "group": "content",
       "kind": "state"
     },
-    "recordStore.spaceModels": {
+    "recordStore.spaceDefined": {
       "group": "content",
       "kind": "state"
     },
@@ -3716,8 +3716,8 @@
     "vocabulary": {
       "spaceStore": ["taskStates", "offeredTaskStates", "involvementKinds", "offeredInvolvementKinds", "taskFlow"]
     },
-    "entities": {
-      "recordStore": ["displays", "kinds", "creatable", "declared", "spaceModels", "hintable", "interpretable"]
+    "recordTypes": {
+      "recordStore": ["displays", "kinds", "creatable", "declared", "spaceDefined", "hintable", "interpretable"]
     },
     "workflows": {
       "workflowStore": [
@@ -3752,7 +3752,7 @@
         "openJoinSpace"
       ],
       "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
-      "shapeStore": ["openModelEditor", "openModelHints", "deleteModel"],
+      "shapeStore": ["openRecordTypeEditor", "openRecordTypeHints", "deleteRecordType"],
       "chatStore": ["openChat"],
       "assistantStore": [
         "assistantOpen",

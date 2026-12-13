@@ -202,7 +202,7 @@ const UNDO = canvasUndo(SPACE_CANVAS);
  * must not take what that call already found off them, and neither should a kind only one call
  * ever looked for.
  */
-const INTERPRETABLE = { $: 'entities.interpretable' };
+const INTERPRETABLE = { $: 'recordTypes.interpretable' };
 
 /**
  * The scope lens: the space's views picking out what one conversation produced.
@@ -1989,7 +1989,7 @@ const canvas: SchemaNode = {
       same benefits, that a reload comes back to the same card and the link can be sent.
 
       Two parameters rather than one, because a schema cannot ask what type an id is: `$query` needs
-      an entity, and so does `entities.displays`. The graph carries both on the payload, which is
+      an entity, and so does `recordTypes.displays`. The graph carries both on the payload, which is
       the reason `recordType` is on a single click at all.
     */
     /*
@@ -3490,15 +3490,15 @@ export const workshopTemplate: TemplateSchema = {
         identity: '^0.5',
         'space-settings': '^0.5',
         vocabulary: '^0.2',
-        entities: '^0.5',
+        'record-types': '^0.6',
         workflows: '^0.3',
         history: '^0.1',
         'we://app/content': '^0.1',
-        'we://app/models': '^0.1',
+        'we://app/recordTypes': '^0.1',
         'we://app/spaces': '^0.1',
       },
       // The key's button for editing the states opens the host's space settings, where it has them.
-      optionalContracts: { shell: '^0.6' },
+      optionalContracts: { shell: '^0.7' },
       functions: {
         calendar: '^0.2',
         reactions: '^0.1',

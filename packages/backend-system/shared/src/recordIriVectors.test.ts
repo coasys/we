@@ -3,7 +3,7 @@
  * cases, made from `recordIris.ts`.
  *
  * Every backend that stores IRIs has to name a manifest's types and fields the same way, or a
- * template's `requires.models` means one thing on one backend and another elsewhere. Another
+ * template's `requires.recordTypes` means one thing on one backend and another elsewhere. Another
  * implementation cannot import this one, so the two meet in a file: each manifest below, with the
  * author's namespace it was declared under, and every IRI it means. This test fails when the recorded
  * file no longer matches (`UPDATE_IRI_VECTORS=1` rewrites it).

@@ -36,11 +36,11 @@ import { workflowsSection } from './workflows.ts';
  * it is the model's own name, for a kind nothing has a display for at all.
  */
 export function kindLabel(kind: string): string {
-  return `(${kind} == 'CollectionBlock' ? 'Note' : entities.displays[${kind}].label ? entities.displays[${kind}].label : ${kind})`;
+  return `(${kind} == 'CollectionBlock' ? 'Note' : recordTypes.displays[${kind}].label ? recordTypes.displays[${kind}].label : ${kind})`;
 }
 
 export function kindIcon(kind: string): string {
-  return `(${kind} == 'CollectionBlock' ? 'note' : entities.displays[${kind}].icon)`;
+  return `(${kind} == 'CollectionBlock' ? 'note' : recordTypes.displays[${kind}].icon)`;
 }
 
 /**
@@ -288,7 +288,7 @@ const EMPTY_COUNT = `count(${EMPTY_FIELDS})`;
  * `CollectionBlock`'s manifest entry), so unlocking editing on a note produced a mode with nothing
  * in it: the same empty panel this whole piece of work started from, one press further in.
  */
-const HAS_EDITABLE_FIELDS = `count(entities.displays[${CARD_TYPE}].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json'])))`;
+const HAS_EDITABLE_FIELDS = `count(recordTypes.displays[${CARD_TYPE}].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json'])))`;
 
 /**
  * Whether the selected RECORD is a composed document — the header's reading of {@link COMPOSED}.
@@ -480,7 +480,7 @@ const COMPOSED = 'row.editorState';
 /**
  * A note's actual content, drawn the way the cards route draws a post.
  *
- * The panel is derived from `entities.displays`, which is a list of *properties* — and a
+ * The panel is derived from `recordTypes.displays`, which is a list of *properties* — and a
  * composed document has none worth reading: its title is usually empty and its text lives in
  * `editorState`, a blob no field row can render. So the panel that had just learned to say
  * "Note" went on to say "Untitled" over nothing at all, about a sticky note with three paragraphs
@@ -587,7 +587,7 @@ const CARD_ID = 'navigation.params.card';
  * connections to "Note" would say nothing), then the kind's own name as the floor.
  */
 function endName(end: string, type: string): string {
-  const title = `${end}[entities.displays[${type}].title]`;
+  const title = `${end}[recordTypes.displays[${type}].title]`;
   return `(!${end} ? 'Removed' : ${title} ? ${title} : ${end}.textContent ? ${end}.textContent : ${kindLabel(type)})`;
 }
 
@@ -1307,7 +1307,7 @@ const discussion: SchemaNode = {
  * ## Nothing here names a property of anything
  *
  * Which is the point, and the case that prompted it: a community defines a model, extraction writes
- * one, and it appears on the canvas as a card nobody can look inside. `entities.displays` is
+ * one, and it appears on the canvas as a card nobody can look inside. `recordTypes.displays` is
  * derived from the model's own declaration, so the fields, their labels and their kinds all arrive
  * from the same place the create form gets them. A model adopted this morning renders here with
  * nothing written for it.
@@ -1699,12 +1699,12 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                     /*
                     The model's own declaration, held for the subtree rather than read at each use.
 
-                    An object local rather than five reads of `entities.displays[…]`: the fields
+                    An object local rather than five reads of `recordTypes.displays[…]`: the fields
                     below index into it repeatedly, and one name is easier to follow than the same
                     expression written out six times.
                   */
                     $localState: {
-                      display: { type: 'object', initial: { $: `entities.displays[${CARD_TYPE}]` } },
+                      display: { type: 'object', initial: { $: `recordTypes.displays[${CARD_TYPE}]` } },
                       /*
                       Whether the empty fields are showing. Per record, because it is declared inside
                       the `$each` — selecting another card closes it again, which is right: it was

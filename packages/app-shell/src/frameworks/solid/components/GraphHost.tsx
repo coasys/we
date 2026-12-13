@@ -327,7 +327,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
       into it, and never drawn: its type was skipped as undeclared. The shape list is live.
     */
     const shapes = shapeStore
-      .spaceShapes()
+      .spaceDefined()
       .filter((shape) => shape.manifest && !shape.problems.length && !known.has(shape.name))
       .flatMap((shape) => manifestEntries(shape.manifest!, { parents: CORE_MANIFEST }))
       .filter((entry) => !known.has(entry.name));
