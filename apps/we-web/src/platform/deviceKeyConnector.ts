@@ -296,6 +296,37 @@ function errorText(error: unknown): string {
   return error instanceof Error ? error.message : String(error);
 }
 
+/**
+ * What the person is told when the executor refuses a key login, or the session it opened will not
+ * answer: one plain sentence, never the executor's words. The reasons are ad4m's
+ * `KeyLoginError::code` values (rust-executor/src/identity/key_login.rs), in an RPC error's text as
+ * `RPC error <status>: <reason>[: detail]`. `store-unavailable` never gets here: {@link isUnreachable}
+ * takes it as the host out of reach. Any other reason gets the general sentence, and the raw text
+ * goes to the log for whoever runs the host.
+ */
+function refusalSentence(error: unknown, host: string): string {
+  const text = errorText(error);
+  const reason = /^(?:RPC error \d+: )?([a-z][a-z-]*)(?::|$)/.exec(text)?.[1];
+  console.warn(`[WE] ${host} refused the device-key sign-in: ${text}`, error);
+  switch (reason) {
+    case 'no-public-origin':
+    case 'no-audience':
+      return `${host} doesn’t take sign-ins from other devices yet. On that computer, set its public address to the address this phone uses.`;
+    case 'not-known':
+      return `${host} doesn’t know this phone. Link this phone to your identity first, or check that the host belongs to you.`;
+    case 'key':
+      return 'This phone was removed from your identity, or was never linked to it. Link it again.';
+    case 'audience':
+      return 'This phone’s clock may be off, or it is signing in to another host. Check the date and time, then try again.';
+    case 'challenge':
+      return 'The sign-in took too long. Try again.';
+    case 'too-many-challenges':
+      return `${host} is busy with sign-ins. Try again in a moment.`;
+    default:
+      return `${host} didn’t accept this phone’s sign-in. Try again, or choose another host.`;
+  }
+}
+
 export function createDeviceKeyConnector(deps: DeviceKeyConnectorDeps = defaultDeps): BackendConnector {
   return {
     async initialize(ctx): Promise<BackendInitResult> {
@@ -332,9 +363,7 @@ export function createDeviceKeyConnector(deps: DeviceKeyConnectorDeps = defaultD
           throw new KeyLoginRefused('Sign-in cancelled.', { cause: error });
         }
         // Not known there, or refused: handed back to the connection choice, with the reason.
-        throw new KeyLoginRefused(`${hostOf(url)} didn’t accept this phone’s sign-in (${errorText(error)}).`, {
-          cause: error,
-        });
+        throw new KeyLoginRefused(refusalSentence(error, hostOf(url)), { cause: error });
       }
 
       // The client WE keeps, opened with the key session's token. Nothing is written to
@@ -346,11 +375,11 @@ export function createDeviceKeyConnector(deps: DeviceKeyConnectorDeps = defaultD
         status = await client.agent.status();
       } catch (error) {
         client.close();
-        throw new Error(`${hostOf(url)} didn’t accept this phone’s sign-in (${errorText(error)}).`);
+        throw new Error(refusalSentence(error, hostOf(url)));
       }
       if (!status.isInitialized || !status.isUnlocked) {
         client.close();
-        throw new Error(`${hostOf(url)} didn’t accept this phone’s sign-in (its agent is locked).`);
+        throw new Error(`${hostOf(url)} is locked. Unlock it on that computer, then try again.`);
       }
 
       // A session that ends by itself is told once, and logging out is not an ending.
