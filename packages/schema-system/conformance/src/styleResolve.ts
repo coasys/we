@@ -200,6 +200,8 @@ function emittedFor(prop: string, value: unknown, style: Record<string, unknown>
       return style['max-height'];
     case 'aspectRatio':
       return style['aspect-ratio'];
+    case 'containerUnits':
+      return style['container-type'];
     case 'gap':
       return style.gap;
     case 'overflow':

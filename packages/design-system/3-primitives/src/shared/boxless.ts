@@ -37,6 +37,7 @@ const NEEDS_A_BOX = [
   'minHeight',
   'maxHeight',
   'aspectRatio',
+  'containerUnits',
   'flex',
   'flexShrink',
   'alignSelf',

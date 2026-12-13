@@ -65,6 +65,7 @@ export const layoutKeys = [
   'maxWidth',
   'maxHeight',
   'aspectRatio',
+  'containerUnits',
   'position',
   'top',
   'right',
@@ -958,6 +959,7 @@ export const HOST_LAYOUT_SPECS: PropSpec[] = [
   ['max-width', 'max-width'],
   ['max-height', 'max-height'],
   ['aspect-ratio', 'aspect-ratio'],
+  ['container-type', 'container-type'],
   ['position', 'position'],
   ['top', 'top'],
   ['right', 'right'],
@@ -1480,6 +1482,7 @@ export function buildLayoutStyles(props: LayoutStyleProps, direction: 'row' | 'c
   if (props.maxWidth) style['max-width'] = props.maxWidth;
   if (props.maxHeight) style['max-height'] = props.maxHeight;
   if (props.aspectRatio) style['aspect-ratio'] = props.aspectRatio;
+  if (props.containerUnits) style['container-type'] = 'inline-size';
   const { main, cross } = mapFlexAxes(props, props.reverse ? `${direction}-reverse` : direction);
   if (main !== undefined) style['justify-content'] = main;
   if (cross !== undefined) style['align-items'] = cross;
