@@ -31,6 +31,7 @@
         "description": "A naturalist group’s species and sightings",
         "icon": "binoculars",
         "requires": {
+          "catalogs": { "core": "^1" },
           "contracts": { "navigation": "^0.5", "space-settings": "^0.5" },
           "functions": { "messages": "^0.1" },
           "modules": { "globe": "*" }
@@ -145,7 +146,7 @@
         "icon": "leaf",
         "role": "view",
         "segment": "species",
-        "requires": { "contracts": { "entities": "^0.5" } }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "entities": "^0.5" } }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -359,7 +360,7 @@
         "icon": "binoculars",
         "role": "view",
         "segment": "sightings",
-        "requires": { "contracts": { "entities": "^0.5" } }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "entities": "^0.5" } }
       },
       "type": "Column",
       "props": { "width": "100%", "ax": "center" },
@@ -544,7 +545,7 @@
         "icon": "map-trifold",
         "role": "view",
         "segment": "map",
-        "requires": { "contracts": { "entities": "^0.5" } },
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "entities": "^0.5" } },
         "keepAlive": true
       },
       "type": "Column",

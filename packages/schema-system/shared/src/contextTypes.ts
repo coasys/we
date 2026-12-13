@@ -12,6 +12,8 @@ export interface PrimitiveEntry {
   tagName: string;
   className: string;
   description?: string;
+  /** Set when the element is deprecated: what to use instead, from its `@deprecated` tag. */
+  deprecated?: string;
   superclass?: string;
   ownProps: PropEntry[];
 }
@@ -20,6 +22,8 @@ export interface PrimitiveEntry {
 export interface ComponentEntry {
   name: string;
   description?: string;
+  /** Set when the component is deprecated: what to use instead, from its `@deprecated` tag. */
+  deprecated?: string;
   superclass?: string;
   props: PropEntry[];
   source: 'components' | 'widgets';
@@ -30,6 +34,8 @@ export interface PropEntry {
   type: string;
   optional: boolean;
   default?: string;
+  /** Set when the prop is deprecated: what to use instead, from its `@deprecated` tag. */
+  deprecated?: string;
 }
 
 /** A block or entity model from @we/entities */

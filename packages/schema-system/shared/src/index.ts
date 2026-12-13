@@ -67,6 +67,7 @@ export type {
 export {
   HOST_CONTRACTS,
   catalogsNamedBy,
+  elementCatalogsNamedBy,
   declaredModules,
   NEUTRAL_NAMESPACES,
   CONTRACT_MEMBERS,
@@ -159,6 +160,20 @@ export {
   runWithGesture,
 } from './gesture';
 export type { GestureOwner, GestureToken } from './gesture';
+// The core catalog as one versioned document — see `catalogs/core.ts`.
+export {
+  buildCoreCatalog,
+  type CatalogChange,
+  catalogChange,
+  type CatalogElement,
+  type CatalogProp,
+  type CoreCatalog,
+  nextCoreCatalog,
+  UndeprecatedRemovalError,
+} from './catalogs/core';
+export { CORE_CATALOG_VERSION } from './generated/coreCatalog';
+export { THEME_PARAMETER_NAMES } from './zodSchemas';
+export { TRANSITION_AXES, TRANSITION_DIRECTIONS, TRANSITION_TYPES } from './types';
 // A template's own words in more than one language — see `messages.ts`.
 export {
   isMessageKey,

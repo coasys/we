@@ -21,7 +21,8 @@
  *
  * A contract entry may say which **depths** it accepts the contract at: `whole` (a host part draws
  * it), `steps` (the host describes the flow as data and the template draws it) or `redraw` (fixed
- * members). The field and its meaning are fixed now; no contract is offered at a depth yet.
+ * members). WE offers `session` at all three (`docs/spec/host-contracts/session.md`); every other
+ * contract only at `redraw`.
  */
 
 /** The ways a host may meet a contract. See the module comment. */

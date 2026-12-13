@@ -305,6 +305,7 @@ export const declarationView: TemplateSchema & { id: string } = {
     role: 'view',
     segment: 'declaration',
     requires: {
+      catalogs: { core: '^1' },
       contracts: {
         entities: '^0.5',
         identity: '^0.5',

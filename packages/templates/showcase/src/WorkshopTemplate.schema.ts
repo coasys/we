@@ -3482,6 +3482,7 @@ export const workshopTemplate: TemplateSchema = {
       a dead call button and two empty panels.
     */
     requires: {
+      catalogs: { core: '^1' },
       contracts: {
         navigation: '^0.5',
         'view-state': '^0.2',

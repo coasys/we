@@ -1166,6 +1166,25 @@ export const RENDER_CASES: RenderCase[] = [
     'a we-* element nobody defined renders the missing marker, saying so, not an empty element',
     { type: 'Column', children: [{ type: 'we-no-such-element', children: ['inside'] }] },
   ),
+  C(
+    'render.degrade.unknown-prop',
+    'a prop the element does not declare is ignored: the element and its siblings draw as without it',
+    {
+      type: 'Column',
+      children: [{ type: 'we-badge', props: { sparkle: true, glowRadius: '4px' }, children: ['New'] }, text('after')],
+    },
+  ),
+  C(
+    'render.degrade.unknown-token',
+    'a token value no theme names draws as the prop’s default, never as a failure: the node and its siblings draw',
+    {
+      type: 'Column',
+      children: [
+        { type: 'Row', props: { p: 'enormous', bg: 'not-a-role' }, children: [text('inside')] },
+        text('after'),
+      ],
+    },
+  ),
   C('render.degrade.unknown-part', 'a part no module publishes resolves to a frame naming it, with nothing inside', {
     type: 'Column',
     children: [{ type: '$part', props: { id: 'nomodule.panel' } }, text('after')],

@@ -15,7 +15,7 @@
         "name": "Tool Library",
         "description": "A neighbourhood lending library",
         "icon": "wrench",
-        "requires": { "contracts": { "navigation": "^0.5", "space-settings": "^0.5" } },
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "navigation": "^0.5", "space-settings": "^0.5" } },
         "themeId": "workshop"
       },
       "type": "Column",
@@ -117,7 +117,7 @@
         "icon": "squares-four",
         "role": "view",
         "segment": "catalogue",
-        "requires": { "contracts": { "entities": "^0.5" } }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "entities": "^0.5" } }
       },
       "type": "Column",
       "props": { "width": "100%" },
@@ -359,7 +359,7 @@
         "icon": "clipboard-text",
         "role": "view",
         "segment": "desk",
-        "requires": { "contracts": {} }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": {} }
       },
       "type": "Column",
       "props": { "width": "100%" },
@@ -539,7 +539,7 @@
         "icon": "user",
         "role": "view",
         "segment": "mine",
-        "requires": { "contracts": { "identity": "^0.5" } }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "identity": "^0.5" } }
       },
       "type": "Column",
       "props": { "width": "100%" },

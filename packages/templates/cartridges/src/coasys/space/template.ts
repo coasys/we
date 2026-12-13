@@ -45,6 +45,7 @@ export const coasysSpace: TemplateSchema & { id: string } = {
     // Drawn inside the Coasys app, whose chrome is the host's `shell`: its gear and module launchers
     // open the host's views, so it needs a host that draws one.
     requires: {
+      catalogs: { core: '^1' },
       contracts: {
         navigation: '^0.5',
         'view-state': '^0.2',

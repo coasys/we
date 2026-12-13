@@ -2,6 +2,8 @@ import { type Expr, isExpressionToken, parseExpression, referencedPaths, walkExp
 
 import { CATALOG_OF_FUNCTION } from '../catalogs/functions';
 import { normalizeRequires } from '../requiresShape';
+import { forEachChild } from '../treeUtils';
+import type { SchemaNode } from '../types';
 import { CONTRACT_NAMESPACES } from './lookup';
 import { WE_APP_NAMESPACES, WE_APP_ROOT } from './weApp';
 
@@ -119,4 +121,27 @@ export function declaredModules(schema: unknown): { required: string[]; optional
   const required = [...modules.keys()];
   const optional = [...optionalModules.keys()].filter((id) => !required.includes(id));
   return { required, optional };
+}
+
+/**
+ * The element catalogs a template names, each with the first node that names it: `core` for a `we-`
+ * element or a component, and an extension catalog for any other custom element, named by its
+ * author's prefix (`sl-button` names `sl`). Native elements are the format's own, and `$`-types are
+ * blocks, so neither names a catalog.
+ */
+export function elementCatalogsNamedBy(schema: unknown): Map<string, string> {
+  const named = new Map<string, string>();
+  // Node positions only, so a `type` inside a prop's value (an input's `datetime-local`, a gesture's
+  // `drag-node`) is not read as an element.
+  const visit = (node: SchemaNode): void => {
+    const type = node.type;
+    if (typeof type === 'string' && !type.startsWith('$')) {
+      const catalog =
+        type.startsWith('we-') || /^[A-Z]/.test(type) ? 'core' : type.includes('-') ? type.split('-')[0] : null;
+      if (catalog && !named.has(catalog)) named.set(catalog, type);
+    }
+    forEachChild(node, visit);
+  };
+  if (schema && typeof schema === 'object' && !Array.isArray(schema)) visit(schema);
+  return named;
 }

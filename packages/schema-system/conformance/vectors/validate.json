@@ -1372,6 +1372,10 @@
       "valid": false,
       "errors": [
         {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
+        {
           "at": ["meta", "requires", "contracts"],
           "message": "Names navigation.params, a member of the \"navigation\" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add \"navigation\" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: 'navigation' }."
         }
@@ -1412,8 +1416,13 @@
           }
         ]
       },
-      "valid": true,
-      "errors": []
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
     },
     {
       "id": "validate.requires.contract-unknown",
@@ -1442,6 +1451,10 @@
       },
       "valid": false,
       "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
         {
           "at": ["meta", "requires", "contracts"],
           "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/models, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
@@ -1559,6 +1572,10 @@
       "valid": false,
       "errors": [
         {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
+        {
           "at": ["meta", "requires", "contracts"],
           "message": "Names weApp.spaces.spaceGate, a member of the \"we://app/spaces\" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add \"we://app/spaces\" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: 'weApp.spaces' }."
         }
@@ -1591,8 +1608,13 @@
           }
         ]
       },
-      "valid": true,
-      "errors": []
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
     },
     {
       "id": "validate.weapp.out-of-range",
@@ -1626,6 +1648,10 @@
         {
           "at": ["meta", "requires", "contracts", "we://app/spaces"],
           "message": "Asks for \"we://app/spaces\" at ^0.2; this host provides 0.1.0, so it would refuse the template."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -1659,6 +1685,10 @@
         {
           "at": ["children", 0, "children", 0, "$"],
           "message": "Expression: Unknown member \"nowhere\" on weApp (column 0)"
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -1694,6 +1724,10 @@
         {
           "at": ["children", 0, "children", 0, "$"],
           "message": "Expression: Unknown member \"notAMember\" on weApp.spaces (column 0)"
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -1729,6 +1763,10 @@
         {
           "at": ["children", 0, "children", 0, "$"],
           "message": "Expression: spaceStore.spaceGate is not reachable under its store: it is a contract member, written weApp.spaces.spaceGate (column 0)"
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -1761,8 +1799,13 @@
           }
         ]
       },
-      "valid": true,
-      "errors": []
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
     },
     {
       "id": "validate.portable.module-member-undeclared",
@@ -1795,6 +1838,10 @@
         {
           "at": ["children", 0, "children", 0, "$"],
           "message": "Expression: Unknown member \"notAMember\" on modules.call. A module's store is private unless it marks a member public (column 0)"
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -1825,6 +1872,10 @@
         {
           "at": ["meta", "requires", "modules", "nowhere"],
           "message": "Requires module \"nowhere\", which this deployment does not ship. This deployment ships: call, transcribe, feed, live, pocket, notes, globe, graph, flux, polls"
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -1862,8 +1913,13 @@
           }
         ]
       },
-      "valid": true,
-      "errors": []
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
     },
     {
       "id": "validate.builtin.must-declare",
@@ -1935,8 +1991,13 @@
           }
         ]
       },
-      "valid": true,
-      "errors": []
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
     },
     {
       "id": "validate.requires.optional-contract-unknown",
@@ -2057,6 +2118,10 @@
         {
           "at": ["meta", "requires", "functions"],
           "message": "Calls monthLabel(), a function of the \"calendar\" catalog, which meta.requires.functions does not list. Add \"calendar\" to it."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -2085,8 +2150,13 @@
           }
         ]
       },
-      "valid": true,
-      "errors": []
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
     },
     {
       "id": "validate.requires.functions.unknown",
@@ -2118,6 +2188,10 @@
         {
           "at": ["meta", "requires", "functions"],
           "message": "\"weather\" is not a function catalog. The catalogs are: calendar, reactions, involvements, boards, requirements, permissions, records, messages."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -2151,6 +2225,10 @@
         {
           "at": ["meta", "requires", "functions"],
           "message": "Calls monthLabel(), a function of the \"calendar\" catalog, which meta.requires.functions does not list. Add \"calendar\" to it."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -2191,6 +2269,10 @@
         {
           "at": ["meta", "requires", "modules"],
           "message": "Names the \"votes\" module (votesTally()), which neither meta.requires.modules nor meta.requires.optionalModules lists. A host reads them before drawing; add \"votes\" to modules if the template cannot work without it, or to optionalModules if it does without."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -2221,8 +2303,13 @@
           }
         ]
       },
-      "valid": true,
-      "errors": []
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
     },
     {
       "id": "validate.requires.versioned.out-of-range",
@@ -2256,6 +2343,10 @@
         {
           "at": ["meta", "requires", "contracts", "navigation"],
           "message": "Asks for \"navigation\" at ^9.0; this host provides 0.5.0, so it would refuse the template."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -2291,6 +2382,10 @@
         {
           "at": ["meta", "requires", "contracts", "navigation"],
           "message": "\"latest\" is not a version range. Write \"*\", a version, or one prefixed with ^, ~ or >= (\"^0.5\")."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -2324,8 +2419,13 @@
           }
         ]
       },
-      "valid": true,
-      "errors": []
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
     },
     {
       "id": "validate.requires.versioned.depth-elsewhere",
@@ -2363,6 +2463,10 @@
         {
           "at": ["meta", "requires", "functions", "calendar"],
           "message": "Only a contract is met at a depth."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -2395,6 +2499,10 @@
         {
           "at": ["meta", "requires", "parts"],
           "message": "Places the host part \"host.sidebar\", which neither meta.requires.parts nor meta.requires.optionalParts lists. Add it as \"host.sidebar\": \"^1\"."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -2425,8 +2533,13 @@
           }
         ]
       },
-      "valid": true,
-      "errors": []
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
     },
     {
       "id": "validate.requires.parts.unknown",
@@ -2457,6 +2570,10 @@
         {
           "at": ["meta", "requires", "optionalParts", "host", "nowhere"],
           "message": "\"host.nowhere\" is not a host part. The parts are: host.sidebar, host.rail, host.signIn.form, host.signIn.accounts, host.spaceGate.join, host.spaceGate.initialize."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -2489,8 +2606,13 @@
           }
         }
       },
-      "valid": true,
-      "errors": []
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
     },
     {
       "id": "validate.requires.models.unlisted",
@@ -2523,6 +2645,10 @@
         {
           "at": ["$queries", "q", "entity"],
           "message": "Unknown model \"Sighting\" in $query."
+        },
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }
       ]
     },
@@ -2558,6 +2684,10 @@
       "valid": false,
       "errors": [
         {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
+        {
           "at": ["meta", "requires", "models", "Sighting"],
           "message": "Lists \"Sighting\" as https://birds.example/#Observation, but a space holds that type under the name \"Observation\": a type's IRI ends with its name. Use \"Observation\" in the body and here."
         }
@@ -2589,6 +2719,10 @@
       },
       "valid": false,
       "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        },
         {
           "at": ["meta", "requires", "workflows", "tasks"],
           "message": "\"tasks\" is not an IRI. List each workflow by the IRI it means."
@@ -2623,8 +2757,13 @@
           }
         }
       },
-      "valid": true,
-      "errors": []
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "catalogs"],
+          "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
+        }
+      ]
     },
     {
       "id": "validate.module-function.clash",

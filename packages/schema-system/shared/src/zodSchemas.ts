@@ -33,6 +33,7 @@ const lazyRouteSchema = z.lazy(() => zRouteSchema);
   template saved before then is not newly refused.
 */
 type LegacyThemeKey = 'multiplier' | 'subtractor' | 'primaryHue';
+const LEGACY_THEME_KEYS: ReadonlySet<string> = new Set<LegacyThemeKey>(['multiplier', 'subtractor', 'primaryHue']);
 
 const zTypeRole = z.enum(TYPE_ROLES);
 const zTypeStyle = z
@@ -190,6 +191,11 @@ const themeOverridesShape = {
 };
 
 const zThemeOverrides = z.object(themeOverridesShape).strict();
+
+/** What a node's `theme` and a theme may set, by name: the core catalog's theme parameters. */
+export const THEME_PARAMETER_NAMES: readonly string[] = Object.keys(themeOverridesShape)
+  .filter((key) => !LEGACY_THEME_KEYS.has(key))
+  .sort();
 
 // `satisfies` checks each schema is no wider than its key's type. This checks the reverse, so a value
 // added to a union there (a fifth `shadowIntensity`) is a type error here rather than a refused theme.

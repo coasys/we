@@ -21,10 +21,11 @@ import {
 import { radius, role, semanticValues, space, TONES } from '@we/tokens';
 
 import { FUNCTION_CATALOG_OF, FUNCTION_CATALOGS } from './catalogs';
-import type { ContextData, OperationEntry, StateMemberMeta } from './contextTypes';
+import type { ContextData, OperationEntry, PropEntry, StateMemberMeta } from './contextTypes';
 import {
   catalogsNamedBy,
   CONTRACT_NAMESPACES,
+  elementCatalogsNamedBy,
   HOST_CONTRACTS,
   requiredNames,
   WE_APP_CONTRACT_OF,
@@ -105,6 +106,14 @@ export type ValidationContext = {
    */
   coreEntityIris?: Map<string, string>;
   dsPropToLayer: Map<string, string>;
+  /**
+   * Elements and props their declarations mark `@deprecated`, with what to use instead: a warning
+   * where a template names one, since it goes at the next major of the core catalog.
+   */
+  deprecatedElements?: Map<string, string>;
+  deprecatedProps?: Map<string, Map<string, string>>;
+  /** The element prefixes of the custom elements this deployment allows beyond `we-`: extension catalogs. */
+  foreignPrefixes?: string[];
   /**
    * Functions the host lends to expressions beyond the core library and the renderer's own: every
    * catalog's (`FUNCTION_CATALOGS`), and every function a module in the context lends.
@@ -209,7 +218,7 @@ function suggest(name: string, knownNames: Iterable<string>): string | undefined
 
 // DS layer keys whose runtime type isn't a plain token string (see DesignSystemProps
 // in @we/design-types). Every other layer key is a token/CSS string.
-const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
+export const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   wrap: 'boolean',
   opacity: 'number',
   bgImageOpacity: 'number',
@@ -227,7 +236,7 @@ const DS_PROP_TYPE_OVERRIDES: Record<string, string> = {
   rotate: 'string|number',
 };
 
-function classifyPropType(typeText: string): string {
+export function classifyPropType(typeText: string): string {
   if (!typeText || typeText === 'unknown') return 'unknown';
   const t = typeText.replace(/\s*\|\s*undefined/g, '').trim();
   /*
@@ -284,7 +293,7 @@ const CSS_LENGTH_RE =
  */
 const CSS_COMPUTED_LENGTH_RE = /^(calc|min|max|clamp|env|var)\(/i;
 
-function extractAllowedValues(typeText: string): string[] | null {
+export function extractAllowedValues(typeText: string): string[] | null {
   const t = typeText.replace(/\s*\|\s*undefined/g, '').trim();
   if (!t.includes('|')) {
     // Single literal e.g. "'primary'"
@@ -364,6 +373,23 @@ export function withOperations(context: ValidationContext, entries: Iterable<Ope
     hostConfirmed: context.hostConfirmed ? hostConfirmed : undefined,
   };
 }
+
+/**
+ * The props every node takes whatever its type: the element's own attributes a renderer passes
+ * through, the raw-style escape hatch, and the breakpoint bags (`mdUpProps`, …).
+ */
+export const UNIVERSAL_PROPS: readonly string[] = [
+  'style',
+  'styles',
+  'children',
+  'ref',
+  'key',
+  'title',
+  'id',
+  'class',
+  'tabindex',
+  ...tierKeys,
+];
 
 export function buildValidationContext(data: ContextData): ValidationContext {
   const componentNames = new Set<string>();
@@ -465,18 +491,22 @@ export function buildValidationContext(data: ContextData): ValidationContext {
   // are not in `layerKeyMap` either: a layer answers "which kinds of property does this element
   // accept", and a tier is not a kind of property but a condition under which any of them apply.
   // What a tier bag may contain is bounded by the element's own layers where the CSS is generated.
-  const universalProps = new Set([
-    'style',
-    'styles',
-    'children',
-    'ref',
-    'key',
-    'title',
-    'id',
-    'class',
-    'tabindex',
-    ...tierKeys,
-  ]);
+  // What the declarations deprecate, from their `@deprecated` tags.
+  const deprecatedElements = new Map<string, string>();
+  const deprecatedProps = new Map<string, Map<string, string>>();
+  const noteDeprecated = (name: string, own: string | undefined, props: readonly PropEntry[]) => {
+    if (own !== undefined) deprecatedElements.set(name, own);
+    for (const prop of props)
+      if (prop.deprecated !== undefined) {
+        const map = deprecatedProps.get(name) ?? new Map<string, string>();
+        map.set(prop.name, prop.deprecated);
+        deprecatedProps.set(name, map);
+      }
+  };
+  for (const prim of data.primitives) noteDeprecated(prim.tagName, prim.deprecated, prim.ownProps);
+  for (const comp of data.components) noteDeprecated(comp.name, comp.deprecated, comp.props);
+
+  const universalProps = new Set(UNIVERSAL_PROPS);
 
   // Stores
   const storeNames = new Set<string>();
@@ -616,6 +646,9 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     entityNames,
     coreEntityIris,
     dsPropToLayer,
+    deprecatedElements,
+    deprecatedProps,
+    foreignPrefixes: [...new Set((data.foreignElements ?? []).map((element) => element.tagName.split('-')[0]))],
     hostFunctions,
     ...(modules ? { modules } : {}),
   };
@@ -1033,6 +1066,13 @@ function walkNode(
     walkChildren(n, path, ctx, state, errors);
     return;
   }
+  const elementDeprecation = ctx.deprecatedElements?.get(type);
+  if (elementDeprecation !== undefined)
+    errors.push({
+      path: `${path}.type`,
+      message: `"${type}" is deprecated${elementDeprecation ? `: ${elementDeprecation.replace(/\.$/, '')}` : ''}. It goes at the next major of the core catalog.`,
+      severity: 'warning',
+    });
 
   /**
    * Bring this node's own `$localState` into scope *before* reading its props.
@@ -2115,6 +2155,13 @@ function checkProps(
       continue;
     }
 
+    const propDeprecation = ctx.deprecatedProps?.get(componentType)?.get(propName);
+    if (propDeprecation !== undefined)
+      errors.push({
+        path: propPath,
+        message: `"${propName}" on "${componentType}" is deprecated${propDeprecation ? `: ${propDeprecation.replace(/\.$/, '')}` : ''}. It goes at the next major of the core catalog.`,
+        severity: 'warning',
+      });
     checkLegacyReference(propValue, propPath, errors);
 
     // Check prop type category (only for static values, not token objects)
@@ -3573,7 +3620,7 @@ function checkRequires(schema: unknown, context: ValidationContext, errors: Vali
   const lenders = moduleFunctions
     ? new Map([...moduleFunctions].flatMap(([name, ids]) => (ids[0] ? [[name, ids[0]] as const] : [])))
     : undefined;
-  const named = catalogsNamedBy(schema, lenders);
+  const named = { ...catalogsNamedBy(schema, lenders), elements: elementCatalogsNamedBy(schema) };
 
   for (const [id, via] of named.modules)
     if (!modules.has(id))
@@ -3603,6 +3650,32 @@ function checkRequires(schema: unknown, context: ValidationContext, errors: Vali
         errors.push({
           path: 'meta.requires.functions',
           message: `Calls ${via}, a function of the "${id}" catalog, which meta.requires.functions does not list. Add "${id}" to it.`,
+          severity: 'error',
+        });
+
+    /*
+      The element catalogs, judged on the same condition: a template that says what it needs of a
+      host says which catalogs its elements come from, `core` for the design system's and an
+      extension's prefix for any other custom element, so a host whose core catalog is older, or
+      that lacks the extension, refuses it before drawing.
+    */
+    const elementCatalogs = strings((requires as { catalogs?: unknown }).catalogs);
+    const extensionPrefixes = new Set((context.foreignPrefixes ?? []).map(String));
+    for (const id of elementCatalogs)
+      if (id !== 'core' && !extensionPrefixes.has(id) && !named.elements.has(id))
+        errors.push({
+          path: 'meta.requires.catalogs',
+          message: `"${id}" is not an element catalog this template uses or this host knows. Catalogs are "core" and an extension's element prefix.`,
+          severity: 'error',
+        });
+    for (const [id, via] of named.elements)
+      if (!elementCatalogs.has(id))
+        errors.push({
+          path: 'meta.requires.catalogs',
+          message:
+            id === 'core'
+              ? `Draws ${via}, from the core catalog, which meta.requires.catalogs does not list. Add "catalogs": { "core": "^1" }.`
+              : `Draws ${via}, from the "${id}" element catalog, which meta.requires.catalogs does not list. Add "${id}" to it.`,
           severity: 'error',
         });
   }

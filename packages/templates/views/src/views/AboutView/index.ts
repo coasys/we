@@ -18,7 +18,11 @@ export const aboutView: TemplateSchema = {
     role: 'view',
     segment: 'about',
     // The pencil opens the host's space settings, where the host has them.
-    requires: { contracts: { 'space-settings': '^0.5' }, optionalContracts: { shell: '^0.6' } },
+    requires: {
+      catalogs: { core: '^1' },
+      contracts: { 'space-settings': '^0.5' },
+      optionalContracts: { shell: '^0.6' },
+    },
   },
   ...pageShell({
     children: [

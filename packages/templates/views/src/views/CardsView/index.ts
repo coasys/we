@@ -55,6 +55,7 @@ export const cardsView: TemplateSchema = {
       them off.
     */
     requires: {
+      catalogs: { core: '^1' },
       contracts: {
         navigation: '^0.5',
         'view-state': '^0.2',

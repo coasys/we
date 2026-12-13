@@ -226,6 +226,7 @@ export const graphView: TemplateSchema = {
     role: 'view',
     segment: 'graph',
     requires: {
+      catalogs: { core: '^1' },
       contracts: {
         'view-state': '^0.2',
         identity: '^0.5',

@@ -1,0 +1,1451 @@
+{
+  "catalog": "core",
+  "version": "1.0.0",
+  "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
+  "elements": {
+    "AudioDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "albumArt": { "type": "string" },
+        "artist": { "type": "string" },
+        "audioUrl": { "type": "string" },
+        "duration": { "type": "number" },
+        "title": { "type": "string" }
+      }
+    },
+    "AvatarStack": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "avatars": { "type": "string" },
+        "edge": { "type": "string" },
+        "max": { "type": "number" },
+        "overlap": { "type": "number" },
+        "ringWidth": { "type": "string" },
+        "size": { "type": "unknown" },
+        "styles": { "type": "string" }
+      }
+    },
+    "BlockComposer": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "autoFocus": { "type": "boolean" },
+        "collaborate": { "type": "string" },
+        "compact": { "type": "boolean" },
+        "container": { "type": "string" },
+        "dataset": { "type": "unknown" },
+        "editorState": { "type": "string" },
+        "focusToken": { "type": "unknown" },
+        "handles": { "type": "boolean" },
+        "kind": { "type": "string" },
+        "mentions": { "type": "string" },
+        "onDirtyChange": { "type": "function" },
+        "onReady": { "type": "function" },
+        "onSave": { "type": "function" },
+        "onSaved": { "type": "function" },
+        "onSaveFailed": { "type": "function" },
+        "onSubmit": { "type": "function" },
+        "placeholder": { "type": "string" },
+        "post": { "type": "string" },
+        "respondsTo": { "type": "string" }
+      }
+    },
+    "BlockRenderer": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "blockDrag": { "type": "string" },
+        "dataset": { "type": "unknown" },
+        "editorState": { "type": "string" },
+        "rootClass": { "type": "string" }
+      }
+    },
+    "Calendar": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "events": { "type": "string" },
+        "onSelect": { "type": "function" },
+        "styles": { "type": "string" },
+        "value": { "type": "string" }
+      }
+    },
+    "CalloutDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": { "icon": { "type": "string" }, "text": { "type": "string" }, "variant": { "type": "string" } }
+    },
+    "Canvas": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "artboard": { "type": "unknown" }, "fit": { "type": "unknown" }, "onMeasure": { "type": "function" } }
+    },
+    "Card": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
+    "CodeDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": { "code": { "type": "string" }, "language": { "type": "string" }, "title": { "type": "string" } }
+    },
+    "CodeEditor": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "code": { "type": "string" },
+        "language": { "type": "string" },
+        "maxHeight": { "type": "string" },
+        "onChange": { "type": "function" },
+        "onReady": { "type": "function" },
+        "onSave": { "type": "function" },
+        "onSearchMatches": { "type": "function" },
+        "readOnly": { "type": "boolean" },
+        "styles": { "type": "string" }
+      }
+    },
+    "CollapsedContent": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "children": { "type": "string" },
+        "class": { "type": "string" },
+        "collapsed": { "type": "boolean" },
+        "fadeColor": { "type": "string" },
+        "icon": { "type": "string" },
+        "maxHeight": { "type": "string" },
+        "onExpandClick": { "type": "function" },
+        "showToggle": { "type": "boolean" },
+        "styles": { "type": "string" }
+      }
+    },
+    "Column": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
+    "Combobox": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "onChange": { "type": "function" },
+        "options": { "type": "unknown" },
+        "placeholder": { "type": "string" },
+        "size": { "type": "unknown" },
+        "value": { "type": "string" }
+      }
+    },
+    "CountMark": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "class": { "type": "string" },
+        "count": { "type": "number" },
+        "countFirst": { "type": "boolean" },
+        "countTone": { "type": "unknown" },
+        "disabled": { "type": "boolean" },
+        "emphasis": { "type": "unknown" },
+        "icon": { "type": "string" },
+        "label": { "type": "string" },
+        "mine": { "type": "boolean" },
+        "onPress": { "type": "function" },
+        "size": { "type": "unknown" },
+        "styles": { "type": "string" }
+      }
+    },
+    "DropdownMenu": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "children": { "type": "string" },
+        "class": { "type": "string" },
+        "items": { "type": "string" },
+        "itemSize": { "type": "unknown" },
+        "onSelect": { "type": "function" },
+        "placement": { "type": "string" },
+        "searchable": { "type": "boolean" },
+        "searchPlaceholder": { "type": "string" },
+        "size": { "type": "unknown" },
+        "styles": { "type": "string" },
+        "triggerIcon": { "type": "string" },
+        "triggerLabel": { "type": "string" },
+        "triggerTitle": { "type": "string" },
+        "triggerTone": { "type": "string" },
+        "triggerVariant": { "type": "unknown" }
+      }
+    },
+    "EditableImage": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "alt": { "type": "string" },
+        "aspect": { "type": "number" },
+        "class": { "type": "string" },
+        "editLabel": { "type": "string" },
+        "fit": { "type": "unknown" },
+        "maxSize": { "type": "number" },
+        "onImageChange": { "type": "function" },
+        "onImageHeld": { "type": "function" },
+        "onImageRemove": { "type": "function" },
+        "placeholderIcon": { "type": "string" },
+        "src": { "type": "string" },
+        "uploadLabel": { "type": "string" }
+      }
+    },
+    "EmbedDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "displayMode": { "type": "string" },
+        "label": { "type": "string" },
+        "onOpenRef": { "type": "function" },
+        "sourceAuthor": { "type": "string" },
+        "sourceName": { "type": "string" },
+        "target": { "type": "string" },
+        "targetType": { "type": "string" },
+        "thumbnail": { "type": "string" },
+        "url": { "type": "string" }
+      }
+    },
+    "EventDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "allDay": { "type": "boolean" },
+        "description": { "type": "string" },
+        "endDate": { "type": "string" },
+        "location": { "type": "string" },
+        "startDate": { "type": "string" },
+        "title": { "type": "string" }
+      }
+    },
+    "FileDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "mimeType": { "type": "string" },
+        "name": { "type": "string" },
+        "size": { "type": "number" },
+        "title": { "type": "string" },
+        "url": { "type": "string" }
+      }
+    },
+    "FlipCard": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "back": { "type": "string" },
+        "class": { "type": "string" },
+        "flipDuration": { "type": "string" },
+        "flipOnHover": { "type": "boolean" },
+        "front": { "type": "string" },
+        "height": { "type": "string" },
+        "styles": { "type": "string" },
+        "width": { "type": "string" },
+        "wobbleDegree": { "type": "number" },
+        "wobbleOnHover": { "type": "boolean" }
+      },
+      "nodeProps": ["front", "back"]
+    },
+    "Grid": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "childAspect": { "type": "string" },
+        "columns": { "type": "number" },
+        "minChildWidth": { "type": "string" },
+        "onArrange": { "type": "function" },
+        "onMeasure": { "type": "function" },
+        "rows": { "type": "string" },
+        "template": { "type": "string" }
+      }
+    },
+    "ImageDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "altText": { "type": "string" },
+        "height": { "type": "number" },
+        "src": { "type": "string" },
+        "width": { "type": "number" }
+      }
+    },
+    "ImageLightbox": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "initialIndex": { "type": "number" },
+        "onClose": { "type": "function" },
+        "srcs": { "type": "unknown" }
+      }
+    },
+    "LinkDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "description": { "type": "string" },
+        "thumbnail": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" }
+      }
+    },
+    "LocationDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "address": { "type": "string" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "name": { "type": "string" }
+      }
+    },
+    "RecordForm": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "at": { "type": "unknown" },
+        "canvas": { "type": "string" },
+        "entity": { "type": "string" },
+        "home": { "type": "string" },
+        "link": { "type": "string" },
+        "modal": { "type": "boolean" },
+        "nested": { "type": "boolean" },
+        "onCancel": { "type": "function" },
+        "onSaved": { "type": "function" }
+      }
+    },
+    "Row": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
+    "Search": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "debounce": { "type": "number" },
+        "onSearch": { "type": "function" },
+        "placeholder": { "type": "string" },
+        "value": { "type": "string" }
+      }
+    },
+    "Select": {
+      "kind": "component",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "label": { "type": "string" },
+        "onChange": { "type": "function" },
+        "options": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "searchable": { "type": "boolean" },
+        "size": { "type": "unknown" },
+        "value": { "type": "string" }
+      }
+    },
+    "SignalControl": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "class": { "type": "string" },
+        "disabled": { "type": "boolean" },
+        "myDids": { "type": "unknown" },
+        "onSignal": { "type": "function" },
+        "preview": { "type": "boolean" },
+        "signals": { "type": "string" },
+        "signalType": { "type": "string" },
+        "size": { "type": "unknown" },
+        "styles": { "type": "string" }
+      }
+    },
+    "TagDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": { "color": { "type": "string" }, "name": { "type": "string" } }
+    },
+    "TaskDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "assignee": { "type": "string" },
+        "description": { "type": "string" },
+        "dueDate": { "type": "string" },
+        "priority": { "type": "string" },
+        "status": { "type": "string" },
+        "title": { "type": "string" }
+      }
+    },
+    "ToastContainer": {
+      "kind": "component",
+      "layers": [],
+      "props": { "position": { "type": "unknown" }, "styles": { "type": "string" } }
+    },
+    "VideoDisplay": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "provider": { "type": "string" },
+        "thumbnail": { "type": "string" },
+        "title": { "type": "string" },
+        "url": { "type": "string" },
+        "width": { "type": "number" }
+      }
+    },
+    "we-alert": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "dismissible": { "type": "boolean" },
+        "icon": { "type": "string" },
+        "variant": { "type": "string", "values": ["soft", "edge"] }
+      }
+    },
+    "we-animated-icon": {
+      "kind": "primitive",
+      "layers": ["layout"],
+      "props": {
+        "color": { "type": "string" },
+        "name": { "type": "string", "values": ["spinner", "live", "typing", "speaking"] },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "{css-length}"] }
+      }
+    },
+    "we-audio": {
+      "kind": "primitive",
+      "layers": ["layout", "visual"],
+      "props": {
+        "autoplay": { "type": "boolean" },
+        "controls": { "type": "boolean" },
+        "loop": { "type": "boolean" },
+        "muted": { "type": "boolean" },
+        "preload": { "type": "string", "values": ["none", "metadata", "auto"] },
+        "src": { "type": "string" },
+        "stream": { "type": "string" }
+      }
+    },
+    "we-avatar": {
+      "kind": "primitive",
+      "layers": ["layout", "visual"],
+      "props": {
+        "clickable": { "type": "boolean" },
+        "edgeColor": { "type": "string" },
+        "hash": { "type": "string" },
+        "icon": { "type": "string" },
+        "image": { "type": "string" },
+        "initials": { "type": "string" },
+        "ringColor": { "type": "string" },
+        "ringWidth": { "type": "string" },
+        "size": { "type": "string", "values": ["xxs", "xs", "sm", "md", "lg", "xl", "xxl", "{css-length}"] }
+      }
+    },
+    "we-badge": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "variant": { "type": "string", "values": ["soft", "solid"] }
+      }
+    },
+    "we-blockquote": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {}
+    },
+    "we-button": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "autofocus": { "type": "boolean" },
+        "disabled": { "type": "boolean" },
+        "expanded": { "type": "boolean" },
+        "gradient": { "type": "boolean" },
+        "href": { "type": "string" },
+        "label": { "type": "string" },
+        "loading": { "type": "boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "square": { "type": "boolean" },
+        "text": { "type": "string" },
+        "variant": { "type": "string", "values": ["solid", "soft", "outline", "ghost", "bare"] }
+      }
+    },
+    "we-checkbox": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "checked": { "type": "boolean" },
+        "disabled": { "type": "boolean" },
+        "label": { "type": "string" },
+        "name": { "type": "string" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "value": { "type": "string" }
+      }
+    },
+    "we-code": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "block": { "type": "boolean" } }
+    },
+    "we-color-picker": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "alpha": { "type": "boolean" },
+        "clearable": { "type": "boolean" },
+        "confirm": { "type": "boolean" },
+        "disabled": { "type": "boolean" },
+        "name": { "type": "string" },
+        "palette": { "type": "unknown" },
+        "tokens": { "type": "boolean" },
+        "value": { "type": "string" }
+      }
+    },
+    "we-date-picker": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "disabled": { "type": "boolean" },
+        "label": { "type": "string" },
+        "name": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "showTime": { "type": "boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "value": { "type": "string" }
+      }
+    },
+    "we-divider": {
+      "kind": "primitive",
+      "layers": ["layout"],
+      "props": {
+        "color": { "type": "string" },
+        "orientation": { "type": "string", "values": ["horizontal", "vertical"] },
+        "thickness": { "type": "string" },
+        "variant": { "type": "string", "values": ["solid", "dashed", "dotted"] }
+      }
+    },
+    "we-draggable": {
+      "kind": "primitive",
+      "layers": ["layout"],
+      "props": {
+        "datasetKey": { "type": "string" },
+        "disabled": { "type": "boolean" },
+        "effect": { "type": "string", "values": ["move", "copy", "link"] },
+        "entity": { "type": "string" },
+        "icon": { "type": "string" },
+        "label": { "type": "string" },
+        "origin": { "type": "unknown" },
+        "preview": { "type": "unknown" },
+        "recordId": { "type": "string" },
+        "within": { "type": "string" }
+      }
+    },
+    "we-drawer": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "close": { "type": "function" },
+        "hideclosebutton": { "type": "boolean" },
+        "label": { "type": "string" }
+      }
+    },
+    "we-drop-zone": {
+      "kind": "primitive",
+      "layers": ["layout"],
+      "props": {
+        "accepts": { "type": "string" },
+        "disabled": { "type": "boolean" },
+        "hint": { "type": "string" },
+        "noArm": { "type": "boolean" },
+        "noSelf": { "type": "boolean" }
+      }
+    },
+    "we-field": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "interactive": { "type": "boolean" },
+        "pattern": { "type": "string", "values": ["network", "mend", "play", "filings", "cycles"] },
+        "seed": { "type": "number" }
+      }
+    },
+    "we-file-upload": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "accept": { "type": "string" },
+        "disabled": { "type": "boolean" },
+        "files": { "type": "string" },
+        "forget": { "type": "boolean" },
+        "multiple": { "type": "boolean" },
+        "name": { "type": "string" },
+        "raw": { "type": "boolean" }
+      }
+    },
+    "we-form-field": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "description": { "type": "string" },
+        "error": { "type": "string" },
+        "label": { "type": "string" },
+        "required": { "type": "boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] }
+      }
+    },
+    "we-html": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "content": { "type": "string" } }
+    },
+    "we-icon": {
+      "kind": "primitive",
+      "layers": ["layout"],
+      "props": {
+        "color": { "type": "string" },
+        "gradient": { "type": "string" },
+        "name": { "type": "string" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl", "{css-length}"] },
+        "weight": { "type": "string", "values": ["thin", "light", "regular", "bold", "fill", "duotone", ""] }
+      }
+    },
+    "we-icon-picker": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "disabled": { "type": "boolean" },
+        "label": { "type": "string" },
+        "name": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "value": { "type": "string" }
+      }
+    },
+    "we-iframe": {
+      "kind": "primitive",
+      "layers": ["layout", "visual"],
+      "props": {
+        "allow": { "type": "string" },
+        "sandbox": { "type": "string" },
+        "src": { "type": "string" },
+        "title": { "type": "string" }
+      }
+    },
+    "we-image": {
+      "kind": "primitive",
+      "layers": ["layout", "visual"],
+      "props": {
+        "alt": { "type": "string" },
+        "fit": { "type": "string", "values": ["", "cover", "contain", "fill", "none", "scale-down"] },
+        "gradient": { "type": "string" },
+        "loading": { "type": "string", "values": ["eager", "lazy"] },
+        "objectPosition": { "type": "string" },
+        "src": { "type": "string" }
+      }
+    },
+    "we-input": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "autocomplete": { "type": "string" },
+        "autofocus": { "type": "boolean" },
+        "disabled": { "type": "boolean" },
+        "label": { "type": "string" },
+        "max": { "type": "string" },
+        "maxlength": { "type": "unknown" },
+        "min": { "type": "string" },
+        "minlength": { "type": "number" },
+        "name": { "type": "string" },
+        "pattern": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "readonly": { "type": "boolean" },
+        "required": { "type": "boolean" },
+        "revealable": { "type": "boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "step": { "type": "string" },
+        "type": { "type": "string" },
+        "value": { "type": "string" }
+      }
+    },
+    "we-link": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "disabled": { "type": "boolean" },
+        "download": { "type": "string" },
+        "href": { "type": "string" },
+        "label": { "type": "string" },
+        "rel": { "type": "string" },
+        "target": { "type": "string" }
+      }
+    },
+    "we-live-cursor": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "color": { "type": "string" },
+        "hash": { "type": "string" },
+        "image": { "type": "string" },
+        "name": { "type": "string" }
+      }
+    },
+    "we-location-picker": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "disabled": { "type": "boolean" },
+        "latitude": { "type": "number" },
+        "longitude": { "type": "number" },
+        "placeholder": { "type": "string" },
+        "reverseGeocode": { "type": "boolean" }
+      }
+    },
+    "we-markdown": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "content": { "type": "string" },
+        "headings": { "type": "string", "values": ["", "document"] },
+        "markdownGap": { "type": "string" }
+      }
+    },
+    "we-menu": { "kind": "primitive", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
+    "we-menu-group": {
+      "kind": "primitive",
+      "layers": ["layout"],
+      "props": { "collapsible": { "type": "boolean" }, "heading": { "type": "string" }, "open": { "type": "boolean" } }
+    },
+    "we-menu-item": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "active": { "type": "boolean" },
+        "disabled": { "type": "boolean" },
+        "dismiss": { "type": "boolean" },
+        "label": { "type": "unknown" },
+        "selected": { "type": "boolean" },
+        "value": { "type": "unknown" }
+      }
+    },
+    "we-modal": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "close": { "type": "function" },
+        "hideclosebutton": { "type": "boolean" },
+        "size": { "type": "string", "values": ["sm", "md", "lg", "fullscreen"] }
+      }
+    },
+    "we-move-handle": {
+      "kind": "primitive",
+      "layers": ["layout"],
+      "props": { "dragging": { "type": "boolean" }, "label": { "type": "string" }, "step": { "type": "number" } }
+    },
+    "we-network-field": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "pulse": { "type": "boolean" } }
+    },
+    "we-number": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "formattedValue": { "type": "string" },
+        "locale": { "type": "string" },
+        "precision": { "type": "number" },
+        "shorten": { "type": "boolean" },
+        "value": { "type": "number" }
+      }
+    },
+    "we-number-input": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "disabled": { "type": "boolean" },
+        "label": { "type": "string" },
+        "max": { "type": "unknown" },
+        "min": { "type": "number" },
+        "name": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "step": { "type": "number" },
+        "value": { "type": "unknown" }
+      }
+    },
+    "we-pagination": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "page": { "type": "number" },
+        "siblings": { "type": "number" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "total": { "type": "number" }
+      }
+    },
+    "we-popover": {
+      "kind": "primitive",
+      "layers": ["layout"],
+      "props": {
+        "open": { "type": "boolean" },
+        "placement": {
+          "type": "string",
+          "values": [
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "top-start",
+            "top-end",
+            "bottom-start",
+            "bottom-end",
+            "left-start",
+            "left-end",
+            "right-start",
+            "right-end"
+          ]
+        },
+        "popoverElement": { "type": "string" },
+        "triggerElement": { "type": "string" }
+      }
+    },
+    "we-progress-bar": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "label": { "type": "string" },
+        "max": { "type": "number" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "value": { "type": "number" }
+      }
+    },
+    "we-radio": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "checked": { "type": "boolean" },
+        "disabled": { "type": "boolean" },
+        "label": { "type": "string" },
+        "name": { "type": "string" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "value": { "type": "string" }
+      }
+    },
+    "we-resize-handle": {
+      "kind": "primitive",
+      "layers": ["layout"],
+      "props": {
+        "align": { "type": "string", "values": ["start", "center", "end"] },
+        "dragging": { "type": "boolean" },
+        "line": { "type": "string", "values": ["auto", "none"] },
+        "orientation": { "type": "string", "values": ["vertical", "horizontal"] },
+        "step": { "type": "number" }
+      }
+    },
+    "we-scroll-area": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "jump": { "type": "string", "values": ["", "start", "end", "both"] },
+        "maxHeight": { "type": "string" },
+        "maxWidth": { "type": "string" },
+        "nearEnd": { "type": "number" },
+        "nearStart": { "type": "number" },
+        "pin": { "type": "string", "values": ["", "end"] }
+      }
+    },
+    "we-select": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "disabled": { "type": "boolean" },
+        "fit": { "type": "boolean" },
+        "label": { "type": "string" },
+        "name": { "type": "string" },
+        "options": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "searchable": { "type": "boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "value": { "type": "string" }
+      }
+    },
+    "we-skeleton": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "animation": { "type": "string", "values": ["pulse", "wave"] },
+        "height": { "type": "string" },
+        "width": { "type": "string" }
+      }
+    },
+    "we-slider": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "disabled": { "type": "boolean" },
+        "label": { "type": "string" },
+        "marks": { "type": "string" },
+        "max": { "type": "number" },
+        "min": { "type": "number" },
+        "name": { "type": "string" },
+        "showValue": { "type": "boolean" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "step": { "type": "number" },
+        "ticks": { "type": "string", "values": ["auto", "on", "off"] },
+        "value": { "type": "number" },
+        "valueText": { "type": "string" }
+      }
+    },
+    "we-sortable": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "direction": { "type": "string", "values": ["vertical", "horizontal"] },
+        "gap": { "type": "string" },
+        "group": { "type": "string" },
+        "locked": { "type": "boolean" },
+        "zone": { "type": "string" }
+      }
+    },
+    "we-switch": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "checked": { "type": "boolean" },
+        "disabled": { "type": "boolean" },
+        "label": { "type": "string" },
+        "labelOff": { "type": "string" },
+        "labelOn": { "type": "string" },
+        "name": { "type": "string" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "value": { "type": "string" }
+      }
+    },
+    "we-tab": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "disabled": { "type": "boolean" },
+        "key": { "type": "string" },
+        "label": { "type": "string" },
+        "selected": { "type": "boolean" },
+        "selectedProps": { "type": "string" }
+      }
+    },
+    "we-tabs": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "selectedKey": { "type": "string" } }
+    },
+    "we-tag": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": { "dismissible": { "type": "boolean" }, "variant": { "type": "string", "values": ["soft", "solid"] } }
+    },
+    "we-text": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "gradient": { "type": "string" },
+        "inline": { "type": "boolean" },
+        "italic": { "type": "boolean" },
+        "lines": { "type": "number" },
+        "loading": { "type": "boolean" },
+        "loadingWidth": { "type": "string" },
+        "shine": { "type": "boolean" },
+        "tag": {
+          "type": "string",
+          "values": ["p", "span", "h1", "h2", "h3", "h4", "h5", "h6", "small", "b", "i", "label", "div"]
+        },
+        "text": { "type": "string" },
+        "truncate": { "type": "boolean" },
+        "uppercase": { "type": "boolean" },
+        "variant": {
+          "type": "string",
+          "values": [
+            "",
+            "body",
+            "label",
+            "footnote",
+            "subheading",
+            "ingress",
+            "heading-sm",
+            "heading-md",
+            "heading-lg",
+            "heading-xl",
+            "overline"
+          ]
+        }
+      }
+    },
+    "we-textarea": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "autoGrow": { "type": "boolean" },
+        "disabled": { "type": "boolean" },
+        "label": { "type": "string" },
+        "maxlength": { "type": "unknown" },
+        "maxRows": { "type": "number" },
+        "minlength": { "type": "number" },
+        "name": { "type": "string" },
+        "placeholder": { "type": "string" },
+        "readonly": { "type": "boolean" },
+        "required": { "type": "boolean" },
+        "resize": { "type": "string", "values": ["none", "vertical", "horizontal", "both"] },
+        "rows": { "type": "number" },
+        "size": { "type": "string", "values": ["xs", "sm", "md", "lg", "xl"] },
+        "submitOnEnter": { "type": "boolean" },
+        "value": { "type": "string" }
+      }
+    },
+    "we-timestamp": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "dateStyle": { "type": "unknown" },
+        "day": { "type": "unknown" },
+        "formattedTime": { "type": "string" },
+        "hour": { "type": "unknown" },
+        "hourCycle": { "type": "unknown" },
+        "locale": { "type": "string" },
+        "minute": { "type": "unknown" },
+        "month": { "type": "unknown" },
+        "relative": { "type": "boolean" },
+        "relativeStyle": { "type": "string", "values": ["long", "short", "narrow"] },
+        "second": { "type": "unknown" },
+        "timeStyle": { "type": "unknown" },
+        "timeZone": { "type": "string" },
+        "value": { "type": "string" },
+        "weekday": { "type": "unknown" },
+        "year": { "type": "unknown" }
+      }
+    },
+    "we-tooltip": {
+      "kind": "primitive",
+      "layers": ["layout"],
+      "props": {
+        "arrowEl": { "type": "string" },
+        "content": { "type": "string" },
+        "open": { "type": "boolean" },
+        "placement": {
+          "type": "string",
+          "values": [
+            "top",
+            "bottom",
+            "left",
+            "right",
+            "top-start",
+            "top-end",
+            "bottom-start",
+            "bottom-end",
+            "left-start",
+            "left-end",
+            "right-start",
+            "right-end"
+          ]
+        },
+        "tooltipEl": { "type": "string" }
+      }
+    },
+    "we-tree": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "caret": { "type": "string", "values": ["start", "end"] },
+        "label": { "type": "string" },
+        "lead": { "type": "string" },
+        "selected": { "type": "string" }
+      }
+    },
+    "we-tree-item": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "caretAt": { "type": "string", "values": ["start", "end"] },
+        "expandable": { "type": "boolean" },
+        "level": { "type": "number" },
+        "open": { "type": "boolean" },
+        "scope": { "type": "boolean" },
+        "selected": { "type": "boolean" },
+        "tabStop": { "type": "boolean" },
+        "value": { "type": "string" }
+      }
+    },
+    "we-typewriter": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "deleteMs": { "type": "number" },
+        "holdMs": { "type": "number" },
+        "phraseColor": { "type": "string" },
+        "phrases": { "type": "unknown" },
+        "text": { "type": "string" },
+        "typeMs": { "type": "number" }
+      }
+    },
+    "we-video": {
+      "kind": "primitive",
+      "layers": ["layout", "visual"],
+      "props": {
+        "autoplay": { "type": "boolean" },
+        "controls": { "type": "boolean" },
+        "crossorigin": { "type": "string", "values": ["anonymous", "use-credentials"] },
+        "fit": { "type": "string", "values": ["", "cover", "contain", "fill", "none", "scale-down"] },
+        "loop": { "type": "boolean" },
+        "muted": { "type": "boolean" },
+        "playsinline": { "type": "boolean" },
+        "poster": { "type": "string" },
+        "preload": { "type": "string", "values": ["none", "metadata", "auto"] },
+        "src": { "type": "string" },
+        "stream": { "type": "string" },
+        "tracks": { "type": "string" }
+      }
+    }
+  },
+  "universalProps": [
+    "children",
+    "class",
+    "id",
+    "key",
+    "lgUpProps",
+    "mdUpProps",
+    "ref",
+    "smUpProps",
+    "style",
+    "styles",
+    "tabindex",
+    "title"
+  ],
+  "designProps": {
+    "flex": {
+      "ax": "string",
+      "ay": "string",
+      "direction": "string",
+      "gap": "string",
+      "p": "string",
+      "pb": "string",
+      "pl": "string",
+      "pr": "string",
+      "pt": "string",
+      "px": "string",
+      "py": "string",
+      "wrap": "boolean"
+    },
+    "layout": {
+      "alignSelf": "string",
+      "aspectRatio": "string",
+      "bottom": "string",
+      "display": "string",
+      "flex": "string",
+      "flexShrink": "string",
+      "height": "string",
+      "left": "string",
+      "m": "string",
+      "maxHeight": "string",
+      "maxWidth": "string",
+      "mb": "string",
+      "minHeight": "string",
+      "minWidth": "string",
+      "ml": "string",
+      "mr": "string",
+      "mt": "string",
+      "mx": "string",
+      "my": "string",
+      "overflow": "string",
+      "overflowX": "string",
+      "overflowY": "string",
+      "position": "string",
+      "right": "string",
+      "scrollbarGutter": "string",
+      "scrollbarWidth": "string",
+      "top": "string",
+      "width": "string",
+      "zIndex": "string|number"
+    },
+    "state": { "activeProps": "string", "disabledProps": "string", "focusProps": "string", "hoverProps": "string" },
+    "typography": {
+      "fontFamily": "string",
+      "fontSize": "string",
+      "fontWeight": "string",
+      "letterSpacing": "string",
+      "lineHeight": "string",
+      "overflowWrap": "string",
+      "textAlign": "string",
+      "textDecoration": "string",
+      "textTransform": "string",
+      "whiteSpace": "string"
+    },
+    "visual": {
+      "bg": "string",
+      "bgFit": "string",
+      "bgImage": "string",
+      "bgImageOpacity": "number",
+      "bgImageTint": "string",
+      "bgPosition": "string",
+      "blend": "string",
+      "border": "string",
+      "borderBottom": "string",
+      "borderColor": "string",
+      "borderLeft": "string",
+      "borderRight": "string",
+      "borderTop": "string",
+      "borderWidth": "string",
+      "clip": "string",
+      "color": "string",
+      "cursor": "string",
+      "filter": "string",
+      "opacity": "number",
+      "pointerEvents": "string",
+      "r": "string",
+      "rb": "string",
+      "rbl": "string",
+      "rbr": "string",
+      "ring": "string",
+      "rl": "string",
+      "rotate": "string|number",
+      "rr": "string",
+      "rt": "string",
+      "rtl": "string",
+      "rtr": "string",
+      "shadow": "string",
+      "tone": "string",
+      "transform": "string",
+      "transition": "string",
+      "visibility": "string",
+      "x": "string|number",
+      "y": "string|number"
+    }
+  },
+  "tokens": {
+    "animation.easing": ["in", "out", "standard"],
+    "animation.transition": ["0", "100", "200", "300", "400", "500"],
+    "avatarSize": ["lg", "md", "sm", "xl", "xs", "xxl", "xxs"],
+    "breakpoint": ["lg", "md", "sm"],
+    "color.base": ["black", "white"],
+    "color.config": ["lightnessCeiling", "lightnessFloor", "neutralSaturation", "polarity", "saturation"],
+    "color.lightness": ["0", "100", "1000", "200", "25", "300", "400", "50", "500", "600", "700", "75", "800", "900"],
+    "component.scrollbar": [
+      "background",
+      "backgroundImage",
+      "cornerBackground",
+      "thumbBackground",
+      "thumbBorderRadius",
+      "thumbBoxShadow",
+      "thumbInset",
+      "width"
+    ],
+    "componentHeight": ["lg", "md", "sm", "xl", "xs"],
+    "font.family": ["base", "boldonse", "mono", "mozilla"],
+    "font.letterSpacing": ["normal", "tight", "tighter", "wide", "wider", "widest"],
+    "font.lineHeight": ["loose", "none", "normal", "relaxed", "snug", "tight"],
+    "font.size": ["100", "1000", "200", "300", "400", "500", "600", "700", "800", "900", "base"],
+    "font.weight": [
+      "100",
+      "200",
+      "300",
+      "400",
+      "500",
+      "600",
+      "700",
+      "800",
+      "900",
+      "bold",
+      "medium",
+      "regular",
+      "semibold"
+    ],
+    "layout": ["lg", "md", "sm", "xs"],
+    "radius": ["0", "100", "200", "300", "400", "500", "600", "700", "800", "900", "full", "pill"],
+    "RAMP": ["dark", "light"],
+    "shadow": ["lg", "md", "sm", "xl"],
+    "size": ["lg", "md", "sm", "xl", "xs", "xxl", "xxs"],
+    "space": ["0", "100", "1000", "200", "300", "400", "500", "600", "700", "800", "900"],
+    "STATE_STEPS": ["dark", "light"],
+    "zIndex": ["chrome", "dropdown", "modal", "popover", "sticky", "toast", "tooltip"]
+  },
+  "colourRoles": [
+    "accent",
+    "accentActive",
+    "accentBorder",
+    "accentHover",
+    "accentSoft",
+    "accentText",
+    "blue",
+    "blueActive",
+    "blueBorder",
+    "blueHover",
+    "blueSoft",
+    "blueText",
+    "border",
+    "borderHover",
+    "borderStrong",
+    "chrome",
+    "controlSurface",
+    "cyan",
+    "cyanActive",
+    "cyanBorder",
+    "cyanHover",
+    "cyanSoft",
+    "cyanText",
+    "danger",
+    "dangerActive",
+    "dangerBorder",
+    "dangerHover",
+    "dangerSoft",
+    "dangerText",
+    "field",
+    "fieldHover",
+    "focus",
+    "green",
+    "greenActive",
+    "greenBorder",
+    "greenHover",
+    "greenSoft",
+    "greenText",
+    "itemHover",
+    "lime",
+    "limeActive",
+    "limeBorder",
+    "limeHover",
+    "limeSoft",
+    "limeText",
+    "neutral",
+    "neutralActive",
+    "neutralBorder",
+    "neutralHover",
+    "neutralSoft",
+    "neutralText",
+    "onAccent",
+    "onAccentMuted",
+    "onBlue",
+    "onCyan",
+    "onDanger",
+    "onGreen",
+    "onInverse",
+    "onLime",
+    "onNeutral",
+    "onOrange",
+    "onPink",
+    "onPurple",
+    "onRed",
+    "onSelected",
+    "onSuccess",
+    "onTeal",
+    "onWarning",
+    "onYellow",
+    "orange",
+    "orangeActive",
+    "orangeBorder",
+    "orangeHover",
+    "orangeSoft",
+    "orangeText",
+    "overlay",
+    "page",
+    "pink",
+    "pinkActive",
+    "pinkBorder",
+    "pinkHover",
+    "pinkSoft",
+    "pinkText",
+    "purple",
+    "purpleActive",
+    "purpleBorder",
+    "purpleHover",
+    "purpleSoft",
+    "purpleText",
+    "red",
+    "redActive",
+    "redBorder",
+    "redHover",
+    "redSoft",
+    "redText",
+    "selected",
+    "shadowColor",
+    "success",
+    "successActive",
+    "successBorder",
+    "successHover",
+    "successSoft",
+    "successText",
+    "surface",
+    "surfaceActive",
+    "surfaceHover",
+    "surfaceInverse",
+    "surfaceRaised",
+    "surfaceSunken",
+    "surfaceSunkenHover",
+    "teal",
+    "tealActive",
+    "tealBorder",
+    "tealHover",
+    "tealSoft",
+    "tealText",
+    "text",
+    "textFaint",
+    "textMuted",
+    "textSelection",
+    "warning",
+    "warningActive",
+    "warningBorder",
+    "warningHover",
+    "warningSoft",
+    "warningText",
+    "yellow",
+    "yellowActive",
+    "yellowBorder",
+    "yellowHover",
+    "yellowSoft",
+    "yellowText"
+  ],
+  "themeParameters": [
+    "accentHue",
+    "accentLightness",
+    "accentSaturation",
+    "animationSpeed",
+    "avatarRadius",
+    "borderWidth",
+    "components",
+    "contrast",
+    "controlGap",
+    "controlHeightOffset",
+    "controlPaddingX",
+    "controlRadius",
+    "dangerHue",
+    "dangerLightness",
+    "dangerSaturation",
+    "dark",
+    "disabledOpacity",
+    "focusRingWidth",
+    "fontFaces",
+    "fontFamily",
+    "fontScale",
+    "glowIntensity",
+    "headingFontFamily",
+    "iconWeight",
+    "inputPadding",
+    "inputRadius",
+    "letterSpacing",
+    "light",
+    "lightnessCeiling",
+    "lightnessFloor",
+    "lineHeight",
+    "monoFontFamily",
+    "neutralHue",
+    "neutralSaturation",
+    "palette",
+    "polarity",
+    "roles",
+    "saturation",
+    "schemaVersion",
+    "shadowIntensity",
+    "spacingScale",
+    "stateDuration",
+    "successHue",
+    "successLightness",
+    "successSaturation",
+    "surfaceBlur",
+    "surfaceGap",
+    "surfaceImages",
+    "surfaceOpacity",
+    "surfacePadding",
+    "surfaceRadius",
+    "texture",
+    "themeName",
+    "typeStyles",
+    "warningHue",
+    "warningLightness",
+    "warningSaturation"
+  ],
+  "transitions": {
+    "types": ["fade", "slide", "scale", "reveal", "pulse"],
+    "directions": ["left", "right", "up", "down"],
+    "axes": ["block", "inline"]
+  }
+}

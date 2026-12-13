@@ -34,25 +34,71 @@ and draws the missing marker until something defines it
 > template there is, and renaming it would be a migration of every one of them for no change in
 > meaning. The operations spec, which is about data rather than UI, names no WE vocabulary at all.
 
-The core catalog's machine-readable listing is begun in
-[`catalog/`](../../../packages/schema-system/conformance/catalog), beside the vectors: today it holds
-[`node-props.json`](../../../packages/schema-system/conformance/catalog/node-props.json), which props
-of which component hold a node ([Node props](nodes.md#node-props)), generated from the components'
-declarations.
+### The core catalog document
 
-> **Planned.** The rest of the core catalog the same way, as a document of its own with its own
-> semantic version, in place of the implementation files below.
+The core catalog is one machine-readable document,
+[`catalog/core.json`](../../../packages/schema-system/conformance/catalog/core.json), beside the
+vectors, generated from the design system's own declarations and never edited by hand:
+
+| Key               | What it lists                                                                                                                                                            |
+| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `version`         | The catalog's semantic version, stepped by what changed ([below](#versioning-the-core-catalog)).                                                                         |
+| `elements`        | Every element by name: `kind` (`primitive` for a `we-` element, `component`), the design-system `layers` it takes, its own `props` and the `nodeProps` that hold a node. |
+| `universalProps`  | The props every node takes.                                                                                                                                              |
+| `designProps`     | The design-system props by layer, each with its type.                                                                                                                    |
+| `tokens`          | Token names by category: what a token-valued prop may name.                                                                                                              |
+| `colourRoles`     | The roles a theme maps colours to, which a colour prop names.                                                                                                            |
+| `themeParameters` | What a node's `theme` and a theme may set.                                                                                                                               |
+| `transitions`     | The effect types, slide directions and reveal axes of `enterTransition` and `exitTransition`.                                                                            |
+
+A prop is `{ type, values?, deprecated? }`: its type as the validator reads it (`string`, `number`,
+`boolean`, `string|number`, `function`, `unknown`), the closed set of strings it takes where it has
+one, and, while it is deprecated, what to use instead. An element may carry `deprecated` too. The
+document lists names, not values: what a token resolves to is a theme's, pinned by the token vectors,
+and what an element looks like is the host's. A module's components are its module's catalog, not
+the core's. [`node-props.json`](../../../packages/schema-system/conformance/catalog/node-props.json)
+lists node props for every component, a module's included.
+
+### Versioning the core catalog
+
+The version is derived from the document's own diff with the one committed before it, and the
+generator writes it: nothing that changes the catalog can leave the version behind, and nobody picks
+one.
+
+- **Minor**: something added (an element, a prop, a value of a closed set, a token, a role, a theme
+  parameter, a transition), or something newly deprecated.
+- **Major**: something removed, or a prop's type changed.
+- **Unchanged**: nothing a template can name changed.
+
+The first published version is `1.0.0`. A host advertises the version it provides, and a template's
+`requires.catalogs.core` is compared with it at install ([Versions](#versions)).
+
+### Deprecation
+
+An element or prop is removed only after it has been **deprecated for one major**: marked
+`@deprecated` in its declaration, with what to use instead, in a minor version, and removed at the
+next major. The generator refuses a removal the committed document did not mark, so a removal
+cannot happen by accident. While it is deprecated a validator warns wherever a template names it, and
+a host still draws it. Where the replacement means the same, a deprecation comes with an up-converter
+a host applies to a stored template, so a template written against the older name keeps drawing
+after the removal.
 
 ---
 
-Listed in: [`componentRegistry.tsx`](../../../packages/app-shell/src/frameworks/solid/registries/componentRegistry.tsx)
-and each component's `.types.ts` in [`4-components`](../../../packages/design-system/4-components/)
-(layout components); [`custom-elements.json`](../../../packages/design-system/3-primitives/custom-elements.json),
-the primitives' Custom Elements Manifest (controls and primitives);
-[`design-utils`](../../../packages/design-system/utils/src/index.ts) (design-system props);
-[`1-tokens`](../../../packages/design-system/1-tokens/src/) (tokens and roles);
-[`presets.ts`](../../../packages/design-system/2-themes/src/presets.ts) (`ThemeOverrides`);
-[`node-props.json`](../../../packages/schema-system/conformance/catalog/node-props.json) (node props).
+Implemented by: [`catalogs/core.ts`](../../../packages/schema-system/shared/src/catalogs/core.ts)
+(`buildCoreCatalog`, `catalogChange`, `nextCoreCatalog`), written by
+[`generate.ts`](../../../packages/ai-context/src/generate.ts) from the declarations in
+[`custom-elements.json`](../../../packages/design-system/3-primitives/custom-elements.json) (primitives),
+each component's `.types.ts` in [`4-components`](../../../packages/design-system/4-components/) (components),
+[`design-utils`](../../../packages/design-system/utils/src/index.ts) (design-system props),
+[`1-tokens`](../../../packages/design-system/1-tokens/src/) (tokens and roles) and
+[`zodSchemas.ts`](../../../packages/schema-system/shared/src/zodSchemas.ts) (`THEME_PARAMETER_NAMES`);
+[`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts) (deprecation warnings).
+Pinned by: [`core.test.ts`](../../../packages/schema-system/shared/src/catalogs/core.test.ts) (the
+version steps and the refused removal), [`catalog.test.ts`](../../../packages/schema-system/conformance/tests/catalog.test.ts)
+(the committed document is what the declarations build, at the version its own diff steps to),
+[`coreRequires.test.ts`](../../../packages/schema-system/shared/src/catalogs/coreRequires.test.ts)
+(deprecation warnings).
 
 ## Extension catalogs
 
@@ -98,7 +144,7 @@ and operations:
 | `optionalModules`   | The modules it names in the same ways and does without where they are absent: what reads them draws no value, and the rest of the template works.                |
 | `parts`             | The host parts (`$part` with a `host.*` id) an app template places and cannot work without.                                                                      |
 | `optionalParts`     | The host parts it places and does without where a host does not draw them.                                                                                       |
-| `catalogs`          | The component catalogs beyond the core that it draws from. Reserved: read and range-checked, matched once component catalogs carry versions.                     |
+| `catalogs`          | The element catalogs it draws from: `core`, and an extension's element prefix for any other custom element it mounts (`sl` for `sl-button`).                     |
 | `models`            | The record types it names that the space or another bundle provides: the name the body uses, to the type's IRI ([Names by IRI](#names-by-iri)).                  |
 | `workflows`         | The workflows it names that something else provides: name to IRI.                                                                                                |
 | `operations`        | The declared operations it calls that something else provides: path (`<namespace>.<name>`) to IRI.                                                               |
@@ -205,8 +251,14 @@ that provides it reads `true` ([Reach](expressions.md#reach)), so a template dra
 > is drawn, instead of degrading part by part, and lets a validator hold a shared template to what it
 > claims.
 
-> **Planned.** Matching `catalogs` once component catalogs carry versions, and `requires` for the
-> other extension catalogs: engines and foreign elements.
+**Element catalogs.** A template that writes `contracts` or `functions` says what it needs of a
+host, and MUST then also list in `catalogs` every element catalog it draws from: `core` for any `we-`
+element or component, and for any other custom element its author's prefix, which names that
+element's extension catalog. A validator MUST report an element catalog the template draws from and
+does not list, and an id that is neither `core` nor a prefix in use or known to the deployment. Only
+node positions count: a `type` inside a prop's value is not an element.
+
+> **Planned.** `requires` for the engine catalogs (a graph's layouts, a globe's layers).
 
 ---
 
@@ -215,7 +267,7 @@ Implemented by: [`types.ts`](../../../packages/schema-system/shared/src/types.ts
 `satisfies`, `requiresProblems`), [`hostProvides.ts`](../../../packages/app-shell/src/shared/hostProvides.ts),
 [`semanticValidation.ts`](../../../packages/schema-system/shared/src/semanticValidation.ts) (`checkRequires`,
 required modules), [`requires.ts`](../../../packages/schema-system/shared/src/contracts/requires.ts)
-(`catalogsNamedBy`), [`catalogs/functions.ts`](../../../packages/schema-system/shared/src/catalogs/functions.ts)
+(`catalogsNamedBy`, `elementCatalogsNamedBy`), [`catalogs/functions.ts`](../../../packages/schema-system/shared/src/catalogs/functions.ts)
 (`FUNCTION_CATALOGS`), [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts)
 (refusal at install), [`we-validate-schemas.ts`](../../../packages/schema-system/shared/src/cli/we-validate-schemas.ts)
 (WE's own templates, which must declare), [`templateElements.ts`](../../../packages/schema-system/shared/src/templateElements.ts)
@@ -224,6 +276,7 @@ Pinned by: validate vectors `validate.requires.*`, `validate.portable.*`, `valid
 `validate.builtin.*`;
 [`semanticValidation.test.ts`](../../../packages/schema-system/shared/tests/semanticValidation.test.ts);
 [`requiresShape.test.ts`](../../../packages/schema-system/shared/src/requiresShape.test.ts);
+[`coreRequires.test.ts`](../../../packages/schema-system/shared/src/catalogs/coreRequires.test.ts) (element catalogs);
 [`templateAcceptance.test.ts`](../../../packages/app-shell/tests/templateAcceptance.test.ts).
 
 ## Contracts

@@ -13,6 +13,7 @@ export const fieldGuideSpace: TemplateSchema & { id: string } = {
     description: 'A naturalist group’s species and sightings',
     icon: 'binoculars',
     requires: {
+      catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', 'space-settings': '^0.5' },
       functions: { messages: '^0.1' },
     },

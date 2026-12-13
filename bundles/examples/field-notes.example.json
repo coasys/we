@@ -1084,7 +1084,7 @@
           "name": "Field Notes",
           "description": "A community journal laid out like a printed one: an issue of slots, an archive, a reader",
           "icon": "newspaper",
-          "requires": { "contracts": { "navigation": "^0.5", "view-state": "^0.2" } },
+          "requires": { "catalogs": { "core": "^1" }, "contracts": { "navigation": "^0.5", "view-state": "^0.2" } },
           "themeId": "newsprint"
         },
         "type": "Column",
@@ -1522,7 +1522,7 @@
           "icon": "newspaper",
           "role": "view",
           "segment": "issue",
-          "requires": { "contracts": { "navigation": "^0.5", "view-state": "^0.2" } }
+          "requires": { "catalogs": { "core": "^1" }, "contracts": { "navigation": "^0.5", "view-state": "^0.2" } }
         },
         "type": "Column",
         "props": { "width": "100%", "gap": "clamp(12px, 1.28cqi, 25px)" },
@@ -6423,7 +6423,7 @@
           "icon": "archive",
           "role": "view",
           "segment": "archive",
-          "requires": { "contracts": { "navigation": "^0.5", "view-state": "^0.2" } }
+          "requires": { "catalogs": { "core": "^1" }, "contracts": { "navigation": "^0.5", "view-state": "^0.2" } }
         },
         "type": "Column",
         "props": { "width": "100%" },
@@ -7143,7 +7143,7 @@
           "icon": "book-open-text",
           "role": "view",
           "segment": "read",
-          "requires": { "contracts": { "navigation": "^0.5", "view-state": "^0.2" } }
+          "requires": { "catalogs": { "core": "^1" }, "contracts": { "navigation": "^0.5", "view-state": "^0.2" } }
         },
         "type": "Column",
         "props": { "width": "100%" },

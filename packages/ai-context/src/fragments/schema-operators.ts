@@ -117,6 +117,9 @@ The ROOT node carries two more, and both are required:
   turned off while the template is on screen. optionalModules is for a module it uses where present
   and does without elsewhere (gate that part on a bare { "$": "modules.<id>" }): it never refuses an
   install or keeps the module on.
+  catalogs lists the element catalogs it draws from: { "core": "^1" } (every we- element and component)
+  whenever contracts or functions is written, and another custom element's prefix beside it (sl for
+  sl-button). A host with an older core catalog refuses it; a deprecated element or prop warns.
   contracts lists, by id, the host contracts whose members it names: the neutral ones (navigation,
   view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities,
   workflows, history, shell) and WE's own, written weApp.<area>.<member> and listed as

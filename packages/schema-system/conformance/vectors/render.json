@@ -6093,6 +6093,106 @@
       ]
     },
     {
+      "id": "render.degrade.unknown-prop",
+      "note": "a prop the element does not declare is ignored: the element and its siblings draw as without it",
+      "template": {
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-badge",
+            "props": {
+              "sparkle": true,
+              "glowRadius": "4px"
+            },
+            "children": ["New"]
+          },
+          {
+            "type": "we-text",
+            "children": ["after"]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-badge",
+                  "props": {
+                    "sparkle": true,
+                    "glowRadius": "4px"
+                  },
+                  "children": ["New"]
+                },
+                {
+                  "type": "we-text",
+                  "children": ["after"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        }
+      ]
+    },
+    {
+      "id": "render.degrade.unknown-token",
+      "note": "a token value no theme names draws as the prop’s default, never as a failure: the node and its siblings draw",
+      "template": {
+        "type": "Column",
+        "children": [
+          {
+            "type": "Row",
+            "props": {
+              "p": "enormous",
+              "bg": "not-a-role"
+            },
+            "children": [
+              {
+                "type": "we-text",
+                "children": ["inside"]
+              }
+            ]
+          },
+          {
+            "type": "we-text",
+            "children": ["after"]
+          }
+        ]
+      },
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "Row",
+                  "props": {
+                    "p": "enormous",
+                    "bg": "not-a-role"
+                  },
+                  "children": [
+                    {
+                      "type": "we-text",
+                      "children": ["inside"]
+                    }
+                  ]
+                },
+                {
+                  "type": "we-text",
+                  "children": ["after"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        }
+      ]
+    },
+    {
       "id": "render.degrade.unknown-part",
       "note": "a part no module publishes resolves to a frame naming it, with nothing inside",
       "template": {

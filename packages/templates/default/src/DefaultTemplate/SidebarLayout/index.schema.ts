@@ -10,7 +10,11 @@ export const sidebarLayout: TemplateSchema = {
     name: 'Default',
     description: 'Welcome screen with datasets and spaces overview',
     icon: 'layout',
-    requires: { contracts: { navigation: '^0.5', 'space-settings': '^0.5' }, optionalContracts: { shell: '^0.6' } },
+    requires: {
+      catalogs: { core: '^1' },
+      contracts: { navigation: '^0.5', 'space-settings': '^0.5' },
+      optionalContracts: { shell: '^0.6' },
+    },
   },
   type: 'Row',
   // `minHeight` rather than `height`: a fixed viewport height clips the box at the fold, so a long

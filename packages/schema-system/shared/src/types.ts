@@ -526,20 +526,27 @@ export type RouteSchema = SchemaNode & { path: string; redirect?: string; keepAl
  *   in the DS interop stylesheet). Starts once entered, stops on exit. `direction`/
  *   `distance` don't apply.
  */
+/** The transition effects, in the core catalog (`catalog/core.json`, `transitions`). */
+export const TRANSITION_TYPES = ['fade', 'slide', 'scale', 'reveal', 'pulse'] as const;
+/** The directions a `slide` takes. */
+export const TRANSITION_DIRECTIONS = ['left', 'right', 'up', 'down'] as const;
+/** The axes a `reveal` opens along. */
+export const TRANSITION_AXES = ['block', 'inline'] as const;
+
 export type TransitionEffect = {
-  type: 'fade' | 'slide' | 'scale' | 'reveal' | 'pulse';
+  type: (typeof TRANSITION_TYPES)[number];
   duration?: number; // Milliseconds (default: 300; pulse default: 1200)
   easing?: string; // CSS easing function (default: 'ease'; pulse default: 'ease-in-out')
   delay?: number; // Milliseconds (default: 0)
   // slide / scale options
-  direction?: 'left' | 'right' | 'up' | 'down'; // Slide direction (default: 'up')
+  direction?: (typeof TRANSITION_DIRECTIONS)[number]; // Slide direction (default: 'up')
   distance?: string; // Slide/scale distance (default: '40px' for slide, '0.95' for scale)
   // reveal options
   /**
    * Which way the element opens. 'block' (default) is vertical — the accordion case.
    * 'inline' is horizontal, for a label appearing beside an icon.
    */
-  axis?: 'block' | 'inline';
+  axis?: (typeof TRANSITION_AXES)[number];
 };
 
 /**

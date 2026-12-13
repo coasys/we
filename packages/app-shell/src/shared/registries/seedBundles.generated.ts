@@ -1350,6 +1350,7 @@ export const seedBundles: Bundle[] = [
             'A space as one tree and one view: its channels, calls, workflows and people beside what you chose.',
           icon: 'tree-structure',
           requires: {
+            catalogs: { core: '^1' },
             contracts: {
               navigation: '^0.5',
               'view-state': '^0.2',

@@ -1237,13 +1237,15 @@ describe("WE's own app contracts", () => {
     ];
 
     it('must list each app contract it names, as it lists any contract', () => {
-      const found = errors(template(uses, { requires: { contracts: [] } }));
+      const found = errors(template(uses, { requires: { catalogs: { core: '^1' }, contracts: [] } }));
       expect(found.map((e) => e.path)).toEqual(['meta.requires.contracts']);
       expect(found[0].message).toContain('a member of the "we://app/session" contract');
     });
 
     it('is valid listing it, which says the template needs WE', () => {
-      expect(errors(template(uses, { requires: { contracts: ['we://app/session'] } }))).toEqual([]);
+      expect(
+        errors(template(uses, { requires: { catalogs: { core: '^1' }, contracts: ['we://app/session'] } })),
+      ).toEqual([]);
     });
   });
 
@@ -1252,7 +1254,9 @@ describe("WE's own app contracts", () => {
       const found = requiresIssues(template([]), asBuiltIn(ctx()));
       expect(found).toHaveLength(1);
       expect(found[0].message).toContain('write meta.requires.contracts');
-      expect(requiresIssues(template([], { requires: { contracts: [] } }), asBuiltIn(ctx()))).toEqual([]);
+      expect(
+        requiresIssues(template([], { requires: { catalogs: { core: '^1' }, contracts: [] } }), asBuiltIn(ctx())),
+      ).toEqual([]);
     });
 
     it('is exempt when it is an app, or a fragment', () => {
