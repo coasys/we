@@ -966,6 +966,64 @@ hero, a chapter opener, a landing page. It fills its box, so it goes behind cont
 - **Reduced motion is handled:** for somebody who asked for less motion it draws one still frame
   and moves only in answer to input. It also stops while off-screen.
 
+### A drawn mark — we-shape
+
+`we-shape` draws paths, circles and rectangles in its own coordinates (`viewBox`, default
+`0 0 100 100`), scaled to its box: a logo mark, a seal, a badge, a corner glyph. Colours are
+roles or palette positions, so the theme reaches it.
+
+```json
+{
+  "type": "we-shape",
+  "props": {
+    "width": "48px",
+    "aspectRatio": "1",
+    "label": "Circle with a dot",
+    "marks": [
+      { "cx": 50, "cy": 50, "r": 48, "stroke": "text", "strokeWidth": 4 },
+      { "cx": 50, "cy": 50, "r": 4, "fill": "text" }
+    ]
+  }
+}
+```
+
+- **A mark is a circle (`r`), a rectangle (`width` + `height`) or a path (`d`).** Unset fill
+  is the element's `color`; a mark with only a stroke is not filled.
+- **Give it a size.** `width` with `aspectRatio` matching the viewBox.
+- **`marks` can be an expression**, so the drawing can follow data — a choice by `hash(name, n)`,
+  a list filtered by a count — but every coordinate is written out: nothing computes geometry.
+- No `label`, and it is decoration, hidden from screen readers.
+
+### Sized in its own width — containerUnits
+
+`containerUnits: true` makes a box the one `cqw` measures inside it. Then a card's corner marks, its
+type and its padding can be written as shares of the card (`"width": "25cqw"`, `"fontSize": "8.4cqw"`)
+and the whole card scales as one piece; a smaller copy nested inside lays itself out by the same
+rule. The box's width must come from outside (a grid track, `width`).
+
+### One at a time, or all at once — Deck
+
+A `Deck` holds a finite set of items (each top-level child is one): a **spread** lays them in a
+grid to scan, a **stack** shows one at a time to swipe, arrow-key or step through, with "n of N".
+It stops at the last item and says `endText` — a deck always ends.
+
+```json
+{
+  "type": "Deck",
+  "props": { "view": "stack", "endText": "That's all of them.", "label": "Your cards" },
+  "children": [
+    { "type": "$each", "props": { "items": { "$": "local.cards" }, "as": "card" }, "children": ["…one item…"] }
+  ]
+}
+```
+
+- Without `view` it has its own Spread / One at a time control; with `view` and `showViewToggle: false`
+  the template owns the switch (a link, a segmented control).
+- `onMove` and `onEnd` receive `{ index, count, atEnd }`. Moving on pauses any recording or film
+  playing in the item left behind.
+- A card face for its items: the kit's `cardFace` (an A-series index card with four corner slots,
+  face down, a header rule for unread) and `stampFrame` (a perforated frame for a card drawn small).
+
 ### Titled section on a card
 
 ```json

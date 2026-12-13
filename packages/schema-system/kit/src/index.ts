@@ -79,6 +79,8 @@ export type { PickerRowOptions, RowAction } from './lists/pickerRow.ts';
 export { attributeRow } from './layout/attributeRow.ts';
 export type { AttributeRowOptions } from './layout/attributeRow.ts';
 export { badgedAvatar } from './layout/badgedAvatar.ts';
+export { cardFace, DIN_RATIO, perforatedOutline, stampFrame } from './layout/cardFace.ts';
+export type { CardFaceOptions, StampFrameOptions } from './layout/cardFace.ts';
 export type { BadgedAvatarOptions } from './layout/badgedAvatar.ts';
 export { CARET_SIZE, foldingBody, foldingSectionLabel, isOpen } from './layout/foldingSection.ts';
 export type { FoldingBodyOptions, FoldingSectionLabelOptions, FoldState } from './layout/foldingSection.ts';

@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -146,6 +146,28 @@
         "onPress": { "type": "function" },
         "size": { "type": "unknown" },
         "styles": { "type": "string" }
+      }
+    },
+    "Deck": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "children": { "type": "string" },
+        "class": { "type": "string" },
+        "endText": { "type": "string" },
+        "gap": { "type": "string" },
+        "index": { "type": "number" },
+        "label": { "type": "string" },
+        "minItemWidth": { "type": "string" },
+        "onEnd": { "type": "function" },
+        "onMove": { "type": "function" },
+        "onViewChange": { "type": "function" },
+        "showViewToggle": { "type": "boolean" },
+        "spreadLabel": { "type": "string" },
+        "stackLabel": { "type": "string" },
+        "stackWidth": { "type": "string" },
+        "styles": { "type": "string" },
+        "view": { "type": "string" }
       }
     },
     "DropdownMenu": {
@@ -858,6 +880,16 @@
         "value": { "type": "string" }
       }
     },
+    "we-shape": {
+      "kind": "primitive",
+      "layers": ["layout", "visual", "flex", "typography", "state"],
+      "props": {
+        "fit": { "type": "string", "values": ["contain", "cover", "stretch"] },
+        "label": { "type": "string" },
+        "marks": { "type": "string" },
+        "viewBox": { "type": "string" }
+      }
+    },
     "we-skeleton": {
       "kind": "primitive",
       "layers": ["layout", "visual", "flex", "typography", "state"],
@@ -1125,6 +1157,7 @@
       "alignSelf": "string",
       "aspectRatio": "string",
       "bottom": "string",
+      "containerUnits": "string",
       "display": "string",
       "flex": "string",
       "flexShrink": "string",

@@ -10,17 +10,19 @@ import { provenanceOf } from '@shared/stores/BundleStore';
 import { feedView } from '@we/module-feed';
 import { transcriptLines } from '@we/module-transcribe';
 import {
+  cardFace,
   cardShell,
   lineComposer,
   panelScroll,
   railGroup,
   railItem,
   railShell,
+  stampFrame,
   timeline,
   timelineMoreAt,
   timelineOrder,
 } from '@we/schema-kit';
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp, TemplateSchema } from '@we/schema-shared';
 import { expandViewSlots } from '@we/schema-shared';
 import {
   discussionSection,
@@ -62,6 +64,13 @@ import { lineContent } from '../../../module-system/messages/src/index.ts';
 import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
 import { callBarAside, spaceRoutes } from '../../../templates/cartridges/src/coasys/space/views.ts';
+import {
+  circumpunct,
+  holdingGlyph,
+  keyGlyph,
+  makerSeal,
+  standingGlyph,
+} from '../../../templates/cartridges/src/examples/arkhive/marks.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
@@ -841,6 +850,225 @@ const gradientButtons = (): Scenario => ({
       },
       { type: 'we-button', props: { id: 'plain' }, children: ['Plain'] },
     ],
+  },
+  tables: {},
+});
+
+/**
+ * Arkhive's cards on the kit's card face, with its marks: a spread and a stack of the same deck, for
+ * the side-by-side against the design. A provisional paper-and-ink theme until the example's own.
+ */
+const ARKHIVE_PAPER: ThemeOverrides = {
+  polarity: 'light',
+  roles: {
+    page: '#eef0ea',
+    chrome: '#eef0ea',
+    surface: '#eef0ea',
+    surfaceSunken: '#e1ddc8',
+    text: '#000000',
+    textMuted: '#5f615a',
+    border: '#000000',
+    accent: '#0078bf',
+    onAccent: '#ffffff',
+  },
+};
+
+const PHOTO =
+  'data:image/svg+xml,' +
+  encodeURIComponent(
+    '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 60 85"><rect width="60" height="85" fill="#4fc214"/><circle cx="30" cy="42" r="18" fill="none" stroke="#000" stroke-width="2.5"/><circle cx="30" cy="42" r="1.6"/></svg>',
+  );
+
+interface ArkhiveCardRow {
+  id: string;
+  title: string;
+  kind: string;
+  words?: string;
+  face?: string;
+  maker: string;
+  standing: string;
+  unread?: boolean;
+  locked?: boolean;
+  answers?: { kind: string; words: string; maker: string; answers?: { kind: string; words: string; maker: string } };
+}
+
+const ARKHIVE_CARDS: ArkhiveCardRow[] = [
+  {
+    id: 'z1',
+    title: 'Something to keep, number 6.',
+    kind: 'text',
+    words: 'Something to keep, number 6.',
+    maker: 'Mira',
+    standing: 'intale',
+  },
+  {
+    id: 'z2',
+    title: 'Kiez meeting at the Hearth, first evening of the year',
+    kind: 'voice',
+    maker: 'Jonas',
+    standing: 'draft',
+  },
+  {
+    id: 'z3',
+    title: 'And we answered from the roof.',
+    kind: 'text',
+    words: 'And we answered from the roof.',
+    maker: 'Ana',
+    standing: 'intale',
+    unread: true,
+    answers: {
+      kind: 'text',
+      words: 'We heard it from the other side of the street.',
+      maker: 'Jonas',
+      answers: { kind: 'text', words: 'The lamps went out.', maker: 'Mira' },
+    },
+  },
+  { id: 'z4', title: 'Voices in the stairwell, nobody asked yet', kind: 'voice', maker: 'Ana', standing: 'offered' },
+  {
+    id: 'z5',
+    title: 'The garden on Kastanienallee, first frost',
+    kind: 'image',
+    face: PHOTO,
+    maker: 'Teodor',
+    standing: 'intale',
+  },
+  {
+    id: 'z6',
+    title: 'Under the TV tower, a busker with a cello',
+    kind: 'video',
+    maker: 'Mira',
+    standing: 'locked',
+    locked: true,
+  },
+];
+
+/** A card drawn from the row bound as `zome`, with its stamp nested to `depth`. */
+const arkhiveCard = (record: string, depth: number, mini = false): SchemaNode =>
+  cardFace({
+    mini,
+    faceDown: mini ? undefined : { $: `${record}.locked == true` },
+    back: circumpunct({ width: '30%', opacity: 0.4 }),
+    face: {
+      type: '$if',
+      props: {
+        condition: { $: `${record}.face` },
+        then: {
+          type: 'we-image',
+          props: { src: { $: `${record}.face` }, width: '100%', height: '100%', fit: 'cover' },
+        },
+        else: {
+          type: '$if',
+          props: {
+            condition: { $: `${record}.kind == 'text'` },
+            then: {
+              type: 'Column',
+              props: {
+                position: 'absolute',
+                top: '0',
+                right: '0',
+                bottom: '0',
+                left: '0',
+                pt: '12cqw',
+                px: '10cqw',
+                pb: '26cqw',
+              },
+              children: [
+                {
+                  type: 'we-text',
+                  props: { fontSize: '8.4cqw', fontWeight: '500', lineHeight: '1.34' },
+                  children: [{ $: `${record}.words` }],
+                },
+              ],
+            },
+            else: {
+              type: 'Column',
+              props: { position: 'absolute', top: '0', right: '0', bottom: '0', left: '0', ax: 'center', ay: 'center' },
+              children: [circumpunct({ width: '44%', opacity: 0.85 })],
+            },
+          },
+        },
+      },
+    },
+    topLeft: standingGlyph(`${record}.standing`),
+    topLeftWhen: { $: `${record}.standing != 'intale'` },
+    topRight: holdingGlyph(`${record}.kind`),
+    unread: mini ? undefined : { $: `${record}.unread == true` },
+    bottomLeft: makerSeal(`${record}.maker`),
+    bottomRight:
+      depth > 0
+        ? {
+            type: '$if',
+            props: {
+              condition: { $: `${record}.answers` },
+              then: stampFrame(arkhiveCard(`${record}.answers`, depth - 1, true)),
+              else: {
+                type: '$if',
+                props: {
+                  condition: { $: `${record}.locked == true` },
+                  then: {
+                    type: 'Column',
+                    props: {
+                      aspectRatio: '1 / 1.4142',
+                      border: 'max(1px, 0.65cqw) solid',
+                      borderColor: 'text',
+                      bg: 'surface',
+                      ax: 'center',
+                      ay: 'center',
+                    },
+                    children: [keyGlyph()],
+                  },
+                },
+              },
+            },
+          }
+        : undefined,
+  });
+
+const arkhiveCaption: SchemaNode = {
+  type: 'Column',
+  props: { gap: '50', pt: '200' },
+  children: [
+    {
+      type: 'we-text',
+      props: { fontSize: '15px', fontWeight: '700', lineHeight: '1.25' },
+      children: [{ $: 'zome.title' }],
+    },
+    {
+      type: 'we-text',
+      props: { fontSize: '13px', color: 'text-muted' },
+      children: ['13 December 2026 · ', { $: "zome.kind == 'text' ? 'words' : '0:02'" }],
+    },
+  ],
+};
+
+const arkhiveDeck = (view: 'spread' | 'stack', id: string): SchemaNode => ({
+  type: 'Deck',
+  props: {
+    id,
+    view,
+    showViewToggle: false,
+    minItemWidth: '150px',
+    gap: '500',
+    endText: "That's everything of yours, so far.",
+    label: 'Your zomes',
+  },
+  children: [
+    {
+      type: '$each',
+      props: { items: ARKHIVE_CARDS as unknown as SchemaProp, as: 'zome' },
+      children: [
+        { type: 'Column', props: { class: 'arkhive-card' }, children: [arkhiveCard('zome', 3), arkhiveCaption] },
+      ],
+    },
+  ],
+});
+
+const arkhiveCards = (): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: ARKHIVE_PAPER,
+    props: { gap: '800', p: '600', bg: 'page', maxWidth: '760px' },
+    children: [arkhiveDeck('spread', 'spread'), arkhiveDeck('stack', 'stack')],
   },
   tables: {},
 });
@@ -4019,6 +4247,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:token-offsets': tokenOffsets,
   'ds:square-loading': squareLoading,
   'ds:animated-icons': animatedIcons,
+  'arkhive:cards': arkhiveCards,
   'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
   'ds:pinned-page': pinnedPage(120),
