@@ -1013,7 +1013,7 @@ export function compose(
  * something of the host's own — an instance id it minted, a picture as it encoded it — which a
  * template reads back through the contract's state instead.
  */
-const ANSWERING = new Set(['workflows.move']);
+const ANSWERING = new Set(['workflows.move', 'session.submitSignIn']);
 
 /** A declared operation, named as a template invokes it. */
 const isOperation = (action: string) => /^ops\.[^.]+\.[^.]+$/.test(action);

@@ -12,6 +12,7 @@ tooling, is [`contracts.json`](contracts.json).
 | --- | --- | --- | --- |
 | [Navigation](#navigation) | `navigation` | 0.5.0 | 12 |
 | [View state](#view-state) | `viewState` | 0.2.0 | 17 |
+| [Session](#session) | `session` | 0.1.0 | 3 |
 | [Layout](#layout) | `layout` | 0.2.0 | 6 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
 | [Identity](#identity) | `identity` | 0.5.0 | 10 |
@@ -94,6 +95,31 @@ tooling, is [`contracts.json`](contracts.json).
 | `panels` | `viewState.panelInstances` | A panel instance opened or closed. |
 | `clock` | `viewState.clocks` | A clock moved, started, stopped or was reconfigured. A playing clock changes on every frame it moves. |
 | `reactionOrders` | `viewState.reactionOrders` | An order was held, or the address changed or another space came on screen and every order went. |
+
+## session
+
+**Session, version 0.1.0, written under `session`.** Signing in, met at the depth a template chooses: the whole of it as the host’s part, the current step described as data for the template to draw in its own style, or the step alone for a template redrawing each state. Never a secret: a password is the host’s own field, placed by the template and read by the host.
+
+Defined by [host-contracts/session.md](../host-contracts/session.md): each member names its section.
+
+### State
+
+| Member | Shape | Group | Events | Own | Peers | Loads | Defined by | Holds |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `session.signInStep` | `'switching' \| 'setUpAi' \| 'settingUp' \| 'starting' \| 'preparing' \| 'unlock' \| 'create' \| 'failed' \| 'ready'` | `session` | `signIn` | — | — | — | [host-contracts/session.md#the-requirement](../host-contracts/session.md#the-requirement) | Which state signing in is in. `ready` is signed in; `unlock` and `create` ask the person something; `failed` could not start; the rest are waits. |
+| `session.signIn` | `{ step: string; title: string; message: string; fields: { id: string; name: string; label: string; control: 'text' \| 'credential' \| 'image'; required: boolean; rules: object[]; options: object[]; placeholder: string; accept: string; initial: string; purpose: '' \| 'current' \| 'new' }[]; actions: { id: string; label: string; primary: boolean }[]; error: string; busy: boolean; part: string }` | `session` | `signIn` | — | — | — | [host-contracts/session.md#the-described-step](../host-contracts/session.md#the-described-step) | The current step, described: what it asks for as a record form’s rows (a `credential` row is the host’s password field, placed with its `purpose`), what can be done, why the last attempt failed, whether an answer is being acted on, and a host part to place for what cannot be described. |
+
+### Actions
+
+| Member | Arguments | Group | Ambient | Events | Defined by | Does |
+| --- | --- | --- | --- | --- | --- | --- |
+| `session.submitSignIn` | `action: string`, `values?: Record<string, unknown>` | `session` | no | `signIn` | [host-contracts/session.md#answering-a-step](../host-contracts/session.md#answering-a-step) | Answers the current step with one of its actions and its fields’ values by name, never a password. Ends done, or refused with `no-step` when the step has moved on, `invalid` for a value it refuses, or `failed`. |
+
+### Events
+
+| Event | Changes | When |
+| --- | --- | --- |
+| `signIn` | `session.signInStep`, `session.signIn` | Signing in moved to another step, or the step it is on changed: an answer is being acted on, or why the last one failed. |
 
 ## layout
 

@@ -6597,6 +6597,23 @@
       ]
     },
     {
+      "name": "session",
+      "state": {
+        "signInStep": {
+          "type": "string"
+        },
+        "signIn": {
+          "type": "object"
+        }
+      },
+      "actions": ["submitSignIn"],
+      "homes": {
+        "signInStep": "sessionStore",
+        "signIn": "sessionStore",
+        "submitSignIn": "sessionStore"
+      }
+    },
+    {
       "name": "layout",
       "state": {
         "layoutDirty": {
@@ -7228,9 +7245,6 @@
         "bootState": {
           "type": "string"
         },
-        "signInStep": {
-          "type": "string"
-        },
         "bootError": {
           "type": "string"
         },
@@ -7341,7 +7355,6 @@
       ],
       "homes": {
         "bootState": "sessionStore",
-        "signInStep": "sessionStore",
         "bootError": "sessionStore",
         "passwordError": "sessionStore",
         "loginError": "sessionStore",
@@ -7407,7 +7420,6 @@
         "retryBoot": "session",
         "setDevTools": "session",
         "setTestPeople": "session",
-        "signInStep": "session",
         "switchAccount": "session",
         "testPeople": "session",
         "touchCredential": "session",
@@ -11651,7 +11663,9 @@
       "description": "Ask the space a question and watch the answer arrive.",
       "icon": "chart-bar",
       "scope": "space",
-      "requires": {},
+      "requires": {
+        "groups": ["content", "identity"]
+      },
       "capabilities": ["storage:space"],
       "members": [
         {

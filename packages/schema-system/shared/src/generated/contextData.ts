@@ -2416,6 +2416,12 @@ export const contextData: ContextData = {
       ],
     },
     {
+      name: 'session',
+      state: { signInStep: { type: 'string' }, signIn: { type: 'object' } },
+      actions: ['submitSignIn'],
+      homes: { signInStep: 'sessionStore', signIn: 'sessionStore', submitSignIn: 'sessionStore' },
+    },
+    {
       name: 'layout',
       state: { layoutDirty: { type: 'boolean' }, collapsedLanes: { type: 'array' } },
       actions: ['toggleLane', 'setLaneCollapsed', 'focusInLane', 'resetTemplateLayout'],
@@ -2895,7 +2901,6 @@ export const contextData: ContextData = {
       name: 'weApp.session',
       state: {
         bootState: { type: 'string' },
-        signInStep: { type: 'string' },
         bootError: { type: 'string' },
         passwordError: { type: 'boolean' },
         loginError: { type: 'string' },
@@ -2960,7 +2965,6 @@ export const contextData: ContextData = {
       ],
       homes: {
         bootState: 'sessionStore',
-        signInStep: 'sessionStore',
         bootError: 'sessionStore',
         passwordError: 'sessionStore',
         loginError: 'sessionStore',
@@ -3026,7 +3030,6 @@ export const contextData: ContextData = {
         retryBoot: 'session',
         setDevTools: 'session',
         setTestPeople: 'session',
-        signInStep: 'session',
         switchAccount: 'session',
         testPeople: 'session',
         touchCredential: 'session',
@@ -6013,7 +6016,7 @@ export const contextData: ContextData = {
       description: 'Ask the space a question and watch the answer arrive.',
       icon: 'chart-bar',
       scope: 'space',
-      requires: {},
+      requires: { groups: ['content', 'identity'] },
       capabilities: ['storage:space'],
       members: [
         { name: 'lastError', kind: 'state', doc: 'Why the last vote could not be recorded, or empty.' },

@@ -332,6 +332,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   sessionStore: {
     bootState: state('session'),
     signInStep: state('session'),
+    // The current step described as data, and the answer to it: the steps depth of sign-in. Its
+    // values never hold a password, which the host reads from its own field.
+    signIn: state('session'),
+    submitSignIn: action('session'),
+    provideSignInSteps: WIRING,
     bootError: state('session'),
     passwordError: state('session'),
     loginError: state('session'),
@@ -1998,6 +2003,9 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
     spaceStore: ['reactionOrders', 'holdReactionOrder'],
   },
+  session: {
+    sessionStore: ['signInStep', 'signIn', 'submitSignIn'],
+  },
   layout: {
     layoutStore: [
       'layoutDirty',
@@ -2494,7 +2502,6 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.session': {
     sessionStore: [
       'bootState',
-      'signInStep',
       'bootError',
       'passwordError',
       'loginError',

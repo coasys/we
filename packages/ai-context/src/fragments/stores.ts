@@ -1185,6 +1185,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       bootState: "string — 'initialising' | 'login' | 'createAgent' | 'finishing' | 'ready' | 'error'",
       signInStep:
         "string — which step of signing in the screen is on: 'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'. One answer, in that order of precedence — a sign-in screen draws the step this names rather than working it out from bootState and the account flags",
+      signIn:
+        "{ step, title, message, fields, actions, error, busy, part } — the current sign-in step described as data, for a sign-in screen drawn in the template's own style: fields are record form rows (control 'text', 'image', or 'credential' — the host's password field, placed with its purpose 'current' or 'new' as { type: 'CredentialField', props: { purpose: field.purpose } }), actions are { id, label, primary }, error says why the last attempt failed, part names a host part to place for what is not fields. Answer it with session.submitSignIn(action.id, values)",
       bootError: "string — why the boot failed, when bootState is 'error'. Empty otherwise",
       passwordError:
         'boolean — true after an unlock the backend refused. Not set when it merely timed out; see loginError',
@@ -1213,6 +1215,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         'shows or hides developer affordances for this device. Takes the value a switch emits, so pass `event.detail` bare — wrapping it in another token would resolve at render time and send a constant. Cannot turn them ON in a production build; the build is the ceiling. Gate the control that calls this on devFeatures, NOT on devTools — gating the way to the switch on the switch makes turning it off a one-way door',
     },
     actions: {
+      submitSignIn:
+        "(action: string, values?: Record<string, unknown>): answers the current sign-in step (session.signIn) with one of its actions' ids and the values of its non-password fields by name. Ends done, or refused with why 'no-step', 'invalid' or 'failed' — handle it in onRefused with result.message. The password is read from the host's own field, never passed",
       unlock:
         "(): signs in with what was typed into the host's password field (a CredentialField with purpose 'unlock'), and loads user data. Takes no password, on purpose: nothing a template collected can be handed to it. Rejects when the unlock fails",
       touchCredential:
@@ -1432,7 +1436,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       removeLocalAi:
         '(deleteFiles: boolean): unregisters and stops local AI; deleteFiles true deletes the downloaded models and programs as well',
       skipAiSetup:
-        "(): leaves a first run's AI step (weApp.session.signInStep 'setUpAi') with nothing set up, and keeps that answer so the step is not asked again for this account",
+        "(): leaves a first run's AI step (session.signInStep 'setUpAi') with nothing set up, and keeps that answer so the step is not asked again for this account",
       finishAiSetup:
         "(): leaves a first run's AI step with what was set up on it, and keeps that answer. Offer it once something is set up: a model, or local AI installing or installed",
     },

@@ -3,6 +3,7 @@
   "contracts": {
     "navigation": "0.5.0",
     "view-state": "0.2.0",
+    "session": "0.1.0",
     "layout": "0.2.0",
     "presence": "0.1.0",
     "identity": "0.5.0",
@@ -10730,6 +10731,49 @@
         "navigation": ["address"],
         "presence": ["roster"]
       }
+    },
+    {
+      "id": "session.read-signed-in",
+      "contract": "session",
+      "note": "Signed in, the sign-in step is past every screen, and the described step asks for nothing and offers nothing.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["session.signInStep", "session.signIn"],
+      "state": {
+        "session.signInStep": "ready",
+        "session.signIn": {
+          "actions": [],
+          "busy": false,
+          "error": "",
+          "fields": [],
+          "message": "",
+          "part": "",
+          "step": "ready",
+          "title": ""
+        }
+      }
+    },
+    {
+      "id": "session.answer-a-step-that-moved-on",
+      "contract": "session",
+      "note": "Answering a step with an action it no longer offers is refused as no-step, and changes nothing.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["session.signInStep"],
+      "action": "session.submitSignIn",
+      "args": ["unlock", {}],
+      "before": {
+        "session.signInStep": "ready"
+      },
+      "after": {
+        "session.signInStep": "ready"
+      },
+      "answer": {
+        "message": "That is not something this step offers any more.",
+        "status": "refused",
+        "why": "no-step"
+      },
+      "events": {}
     },
     {
       "id": "identity.read",

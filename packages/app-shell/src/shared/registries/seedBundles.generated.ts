@@ -26033,6 +26033,23 @@ export const seedBundles: Bundle[] = [
                                                   },
                                                 },
                                               },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'image'" },
+                                                  then: {
+                                                    type: 'we-file-upload',
+                                                    props: {
+                                                      width: '100%',
+                                                      onChange: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                      accept: { $: 'row.accept' },
+                                                    },
+                                                  },
+                                                },
+                                              },
                                             ],
                                           },
                                         },
@@ -26434,6 +26451,25 @@ export const seedBundles: Bundle[] = [
                                                     type: '$if',
                                                     props: {
                                                       condition: { $: "row.control == 'file'" },
+                                                      then: {
+                                                        type: 'we-file-upload',
+                                                        props: {
+                                                          width: '100%',
+                                                          onChange: {
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
+                                                          },
+                                                          accept: { $: 'row.accept' },
+                                                        },
+                                                      },
+                                                    },
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'image'" },
                                                       then: {
                                                         type: 'we-file-upload',
                                                         props: {
@@ -43602,7 +43638,7 @@ export const seedBundles: Bundle[] = [
     bootScreen: {
       type: '$if',
       props: {
-        condition: { $: "weApp.session.signInStep != 'ready'" },
+        condition: { $: "session.signInStep != 'ready'" },
         exitTransition: { type: 'fade', duration: 400, easing: 'ease-out' },
         then: {
           type: 'Column',
@@ -43620,7 +43656,7 @@ export const seedBundles: Bundle[] = [
               type: '$if',
               props: {
                 condition: {
-                  $: "weApp.session.activeAccount && !(weApp.session.isFirstRun && weApp.session.signInStep == 'starting')",
+                  $: "weApp.session.activeAccount && !(weApp.session.isFirstRun && session.signInStep == 'starting')",
                 },
                 then: {
                   type: 'Column',

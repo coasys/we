@@ -23,10 +23,11 @@ Stores provide state (readable values) and actions (methods) for dynamic logic i
 Read state in an expression ({ "$": "namespace.member" }) and call actions with $invoke.
 For ephemeral/form state, use $localState with local.* reads and $setLocal writes instead of stores (see Prop-level Dynamic Logic & Expressions).
 
-Host contracts come first. A contract's members are written under its namespace — navigation, viewState, layout, presence, identity, spaceSettings, appearance, vocabulary, entities, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — weApp.start, weApp.session, weApp.keys, weApp.devices, weApp.runtime, weApp.ai, weApp.models, weApp.templates, weApp.themes, weApp.bundles, weApp.editor, weApp.apps, weApp.content, weApp.layout, weApp.chrome, weApp.spaces, weApp.policy, weApp.profile — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.
+Host contracts come first. A contract's members are written under its namespace — navigation, viewState, session, layout, presence, identity, spaceSettings, appearance, vocabulary, entities, workflows, history, shell — and every host providing the contract offers them under the same name: { "$": "navigation.params.id" }, { "$invoke": "viewState.openPanel", "args": [...] }. Reach for these, records ($query, record.*) and declared operations (ops.*) first. What only WE provides is under weApp.<area> — weApp.start, weApp.session, weApp.keys, weApp.devices, weApp.runtime, weApp.ai, weApp.models, weApp.templates, weApp.themes, weApp.bundles, weApp.editor, weApp.apps, weApp.content, weApp.layout, weApp.chrome, weApp.spaces, weApp.policy, weApp.profile — and ties a template to WE: list the area's id (we://app/<area>) in meta.requires.contracts. No template names a store (spaceStore, sessionStore, …): the validator reports one as an error and names what to write instead.
 Every state member has its read status beside it, by its name with Status after it: entities.declaredStatus, workflows.listStatus, weApp.devices.devicesStatus. It is { state, why? }, state being 'loading' (no answer yet), 'ready', 'stale' (an earlier answer) or 'error'. Gate an empty state on answered(status), true for any state but 'loading': { "$": "answered(workflows.listStatus) && !count(workflows.list)" }. A status is not listed under its member; there is no other "has it loaded" member.
 - navigation (navigation 0.5.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
 - viewState (view-state 0.2.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure, reactionOrders, holdReactionOrder
+- session (session 0.1.0): signInStep, signIn, submitSignIn
 - layout (layout 0.2.0): layoutDirty, collapsedLanes, toggleLane, setLaneCollapsed, focusInLane, resetTemplateLayout
 - presence (presence 0.1.0): available, peers, online, onlineHere, setAvailability, setActivity, clearActivity
 - identity (identity 0.5.0): ownProfile, profiles, memberDids, ownDids, mutedDids, readMarkers, markRead, updateOwnProfile, setOwnProfileImage, updateOwnLocation
@@ -74,6 +75,13 @@ viewState (the view-state contract, 0.2.0):
   - setLoop(name: string, loop: boolean): starts again at the end rather than stopping
   - configure(name: string, settings: { from?, to?, speed?, duration?, rate?, loop? }): several at once. `duration` is how long the whole range takes to play at speed 1 — seconds or a span ("45s", "2m"), default 30s; `rate` instead runs at a fixed pace (1 is real time, for a countdown); from/to fix the range rather than taking it from the data
   - holdReactionOrder(record: string, ids: string[]): holds the order a record's reaction types are drawn in now. Call it on the press, before ops.core.upsertSignal, with the same signalTypesByUse call the row draws, mapped to ids
+
+session (the session contract, 0.1.0):
+- State:
+  - signInStep: string — which step of signing in the screen is on: 'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'. One answer, in that order of precedence — a sign-in screen draws the step this names rather than working it out from bootState and the account flags
+  - signIn: { step, title, message, fields, actions, error, busy, part } — the current sign-in step described as data, for a sign-in screen drawn in the template's own style: fields are record form rows (control 'text', 'image', or 'credential' — the host's password field, placed with its purpose 'current' or 'new' as { type: 'CredentialField', props: { purpose: field.purpose } }), actions are { id, label, primary }, error says why the last attempt failed, part names a host part to place for what is not fields. Answer it with session.submitSignIn(action.id, values)
+- Actions:
+  - submitSignIn(action: string, values?: Record<string, unknown>): answers the current sign-in step (session.signIn) with one of its actions' ids and the values of its non-password fields by name. Ends done, or refused with why 'no-step', 'invalid' or 'failed' — handle it in onRefused with result.message. The password is read from the host's own field, never passed
 
 layout (the layout contract, 0.2.0):
 - State:
@@ -258,7 +266,6 @@ weApp.start (WE's own we://app/start contract, 0.1.0; needs WE):
 weApp.session (WE's own we://app/session contract, 0.1.0; needs WE):
 - State:
   - bootState: string — 'initialising' | 'login' | 'createAgent' | 'finishing' | 'ready' | 'error'
-  - signInStep: string — which step of signing in the screen is on: 'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'. One answer, in that order of precedence — a sign-in screen draws the step this names rather than working it out from bootState and the account flags
   - bootError: string — why the boot failed, when bootState is 'error'. Empty otherwise
   - passwordError: boolean — true after an unlock the backend refused. Not set when it merely timed out; see loginError
   - loginError: string — why the last sign-in failed when the password was not the problem (the backend took too long to finish), ready to display. Empty otherwise, and never set together with passwordError. Show it where passwordError’s message goes: { $: "weApp.session.passwordError ? 'Incorrect password' : weApp.session.loginError" }
@@ -481,7 +488,7 @@ weApp.ai (WE's own we://app/ai contract, 0.1.0; needs WE):
   - startLocalAi(): starts the local model servers
   - stopLocalAi(): stops them. Their models stay registered and answer again once started
   - removeLocalAi(deleteFiles: boolean): unregisters and stops local AI; deleteFiles true deletes the downloaded models and programs as well
-  - skipAiSetup(): leaves a first run's AI step (weApp.session.signInStep 'setUpAi') with nothing set up, and keeps that answer so the step is not asked again for this account
+  - skipAiSetup(): leaves a first run's AI step (session.signInStep 'setUpAi') with nothing set up, and keeps that answer so the step is not asked again for this account
   - finishAiSetup(): leaves a first run's AI step with what was set up on it, and keeps that answer. Offer it once something is set up: a model, or local AI installing or installed
 
 weApp.models (WE's own we://app/models contract, 0.1.0; needs WE):

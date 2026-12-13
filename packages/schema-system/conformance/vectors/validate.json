@@ -1444,7 +1444,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "contracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/models, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/models, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
         }
       ]
     },
@@ -1963,7 +1963,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "optionalContracts"],
-          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/models, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
+          "message": "\"nowhere\" is not a host contract. The contracts are: navigation, view-state, session, layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history, shell, we://app/start, we://app/session, we://app/keys, we://app/devices, we://app/runtime, we://app/ai, we://app/models, we://app/templates, we://app/themes, we://app/bundles, we://app/editor, we://app/apps, we://app/content, we://app/layout, we://app/chrome, we://app/spaces, we://app/policy, we://app/profile."
         }
       ]
     },

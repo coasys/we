@@ -21,6 +21,7 @@ export interface ContractCase extends Omit<ContractCaseInput, 'world'> {
   contract:
     | 'navigation'
     | 'view-state'
+    | 'session'
     | 'layout'
     | 'presence'
     | 'identity'
@@ -1132,6 +1133,24 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['presence.onlineHere'],
     action: 'navigation.navigate',
     args: ['~/about'],
+  }),
+
+  // ── session ───────────────────────────────────────────────────────────────
+  c({
+    id: 'session.read-signed-in',
+    contract: 'session',
+    note: 'Signed in, the sign-in step is past every screen, and the described step asks for nothing and offers nothing.',
+    address: '/space/garden',
+    observe: ['session.signInStep', 'session.signIn'],
+  }),
+  c({
+    id: 'session.answer-a-step-that-moved-on',
+    contract: 'session',
+    note: 'Answering a step with an action it no longer offers is refused as no-step, and changes nothing.',
+    address: '/space/garden',
+    observe: ['session.signInStep'],
+    action: 'session.submitSignIn',
+    args: ['unlock', {}],
   }),
 
   // ── identity ──────────────────────────────────────────────────────────────

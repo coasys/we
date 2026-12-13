@@ -15,10 +15,11 @@ import {
 } from '../src/contracts';
 
 describe('host contracts', () => {
-  it('are the twelve, each versioned', () => {
+  it('are the thirteen, each versioned', () => {
     expect(HOST_CONTRACTS.map((p) => p.id)).toEqual([
       'navigation',
       'view-state',
+      'session',
       'layout',
       'presence',
       'identity',
@@ -43,6 +44,7 @@ describe('host contracts', () => {
     expect(HOST_CONTRACTS.map((p) => p.namespace)).toEqual([
       'navigation',
       'viewState',
+      'session',
       'layout',
       'presence',
       'identity',
@@ -194,7 +196,7 @@ describe('a contract over data another spec defines', () => {
 
   it('names its spec, and every member names the section that defines it', () => {
     const defined = HOST_CONTRACTS.filter((contract) => contract.definedBy);
-    expect(defined.map((contract) => contract.id).sort()).toEqual(['entities', 'vocabulary', 'workflows']);
+    expect(defined.map((contract) => contract.id).sort()).toEqual(['entities', 'session', 'vocabulary', 'workflows']);
     for (const contract of defined)
       for (const member of contract.members) expect(member.definedBy, member.path).toBeTruthy();
   });

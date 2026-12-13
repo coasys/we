@@ -31,6 +31,7 @@ template can rely on, never how a host is built.
 | [This file](#the-contracts)        | What a contract is, its members and events, grants, providing one, a host's own contracts, versioning, conformance. |
 | [Members](members.md)              | Every member of every contract: shape, arguments, group, events. Generated from the definitions.                    |
 | [`contracts.json`](contracts.json) | The same, as data, for tooling and for a host checking itself. Generated.                                           |
+| [Session](session.md)              | Signing in, met at three depths: the host's part, the current step described as data, or the step alone.            |
 
 ## The contracts
 
@@ -38,6 +39,7 @@ template can rely on, never how a host is built.
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`navigation`](members.md#navigation)         | The address and moving around it: the path, its query, the person's spaces, the sections of the one on screen.                                                                                                                               |
 | [`view-state`](members.md#view-state)         | What is on screen and never stored in a space: the panels a template declared and their instances, scrolling to something, named clocks. Every host that draws has these.                                                                    |
+| [`session`](session.md)                       | Signing in at the depth a template chooses: the state, the current step described as data, and answering it. Never a secret.                                                                                                                 |
 | [`layout`](members.md#layout)                 | How declared panels are arranged where a host docks them in lanes: folded lanes, whether anything moved, putting it all back.                                                                                                                |
 | [`presence`](members.md#presence)             | Who else is in the space right now, and what this person says about themselves to them.                                                                                                                                                      |
 | [`identity`](members.md#identity)             | Who people are, as their profiles say: the person viewing, the people of the space, anybody named by a DID, and whom the person viewing has muted and what they have read.                                                                   |

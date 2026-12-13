@@ -27,6 +27,7 @@ import {
 } from '@we/backend-shared';
 import { DEV_FEATURES, devToolsEnabled, setDevToolsMuted, setTestPeopleOn, testPeopleEnabled } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
+import { type ActionOutcome, done, refused } from '@we/schema-shared';
 
 import type { BackendAccountInfo, BackendConnectionDetails, BackendConnector, BackendHostInfo } from '../backend/types';
 import type { Credential } from '../credential';
@@ -34,6 +35,7 @@ import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
 import type { PlatformAdapter } from '../platform/types';
 import { selfAcrossDevices } from '../selfAcrossDevices';
+import { describeSignIn, type SignInStepView } from '../signInFlow';
 import { type SignInStep, signInStep as stepOf } from '../signInStep';
 import type { AccountStore } from './AccountStore';
 
@@ -76,6 +78,12 @@ export interface SessionStore {
    * asks rather than working it out from the boot state and the accounts itself.
    */
   signInStep: Accessor<SignInStep>;
+  /**
+   * The current step of signing in, described as data — what it asks for, what can be done, why the
+   * last attempt failed — for a template drawing sign-in in its own style. See `shared/signInFlow.ts`
+   * and `docs/spec/host-contracts/session.md`.
+   */
+  signIn: Accessor<SignInStepView>;
   /** Why the boot failed, when it did. Empty otherwise. */
   bootError: Accessor<string>;
   passwordError: Accessor<boolean>;
@@ -249,6 +257,28 @@ export interface SessionStore {
   markReady: () => void;
   /** Register the post-unlock loader. Runs on boot when already unlocked, and after login(). */
   onSessionUnlocked: (handler: () => Promise<void>) => void;
+  /**
+   * Answer the current sign-in step with one of its actions and the values of its fields, by name. Ends
+   * as every action does: done, or refused with a `why` (`no-step` when the step has moved on,
+   * `invalid` for a value it refuses, `failed`). The password is read from the host's own field,
+   * never from `values`.
+   */
+  submitSignIn: (action: string, values?: Record<string, unknown>) => Promise<ActionOutcome>;
+  /**
+   * What answering a step needs from the stores built after this one: the profile's account setup,
+   * the picture a person chose, the AI step. Lent once, by the composition.
+   */
+  provideSignInSteps: (steps: SignInStepHandlers) => void;
+}
+
+/** What answering a sign-in step needs from the stores built after the session. */
+export interface SignInStepHandlers {
+  /** Make the account with the host field's password, and publish its name and pending picture. */
+  completeAccountSetup: (name: string) => Promise<void>;
+  /** Hold the picture a person chose, as their upload answered it (a file token), for the setup to publish. */
+  choosePicture: (picked: unknown) => Promise<void>;
+  /** Leave the AI choice for later. */
+  skipAiSetup: () => void;
 }
 
 export interface SessionStoreDeps {
@@ -288,6 +318,19 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       settingUpAi: aiStepHeld(),
     }),
   );
+
+  const signIn = memo(() =>
+    describeSignIn({
+      step: signInStep(),
+      passwordError: passwordError(),
+      loginError: loginError(),
+      bootError: bootError(),
+      createAgentError: createAgentError(),
+      loginLoading: loginLoading(),
+      createAgentLoading: createAgentLoading(),
+    }),
+  );
+  let signInSteps: SignInStepHandlers | null = null;
 
   // Set for the duration of a first run, so markReady() lands on 'finishing' instead of 'ready'.
   let settingUp = false;
@@ -550,6 +593,48 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
     credential.clear();
   }
 
+  async function submitSignIn(action: string, values: Record<string, unknown> = {}): Promise<ActionOutcome> {
+    const step = untrack(signIn);
+    if (!step.actions.some((offered) => offered.id === action))
+      return refused('no-step', 'That is not something this step offers any more.');
+    try {
+      switch (action) {
+        case 'unlock': {
+          if (!credential.entered()) return refused('invalid', 'Enter your password.');
+          // A refused sign-in throws and also sets the store's own error: report it from there, so a
+          // wrong password is `invalid` and a slow backend is `failed`, with the words the screen shows.
+          const thrown = await unlock().then(
+            () => null,
+            (error: unknown) => (error instanceof Error ? error : new Error(String(error))),
+          );
+          if (untrack(passwordError)) return refused('invalid', 'Incorrect password.');
+          const timedOut = untrack(loginError);
+          if (timedOut) return refused('failed', timedOut);
+          if (thrown) throw thrown;
+          return done();
+        }
+        case 'create': {
+          const name = typeof values.name === 'string' ? values.name.trim() : '';
+          if (!name) return refused('invalid', 'A name is needed.');
+          if (!signInSteps) return refused('failed', 'This host cannot make an account from here.');
+          if (values.picture) await signInSteps.choosePicture(values.picture);
+          await signInSteps.completeAccountSetup(name);
+          const failed = untrack(createAgentError);
+          return failed ? refused('failed', failed) : done();
+        }
+        case 'skip':
+          signInSteps?.skipAiSetup();
+          return done();
+        case 'retry':
+          platform.reload();
+          return done();
+      }
+    } catch (error) {
+      return refused('failed', error instanceof Error ? error.message : String(error));
+    }
+    return refused('no-step');
+  }
+
   /** Create the agent, then run the same post-sign-in load login does. */
   async function createAgent(password: string): Promise<void> {
     const session = agentSession();
@@ -693,6 +778,7 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
   const store: SessionStore = {
     bootState,
     signInStep,
+    signIn,
     bootError,
     passwordError,
     loginError,
@@ -740,6 +826,10 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       void loadIdentityCapabilities();
     },
     onSessionUnlocked,
+    submitSignIn,
+    provideSignInSteps: (steps) => {
+      signInSteps = steps;
+    },
   };
 
   return store;

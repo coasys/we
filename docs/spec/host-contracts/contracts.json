@@ -521,6 +521,69 @@
       ]
     },
     {
+      "id": "session",
+      "namespace": "session",
+      "version": "0.1.0",
+      "title": "Session",
+      "description": "Signing in, met at the depth a template chooses: the whole of it as the host’s part, the current step described as data for the template to draw in its own style, or the step alone for a template redrawing each state. Never a secret: a password is the host’s own field, placed by the template and read by the host.",
+      "definedBy": "host-contracts/session.md",
+      "members": [
+        {
+          "path": "session.signInStep",
+          "kind": "state",
+          "group": "session",
+          "shape": "'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'",
+          "description": "Which state signing in is in. `ready` is signed in; `unlock` and `create` ask the person something; `failed` could not start; the rest are waits.",
+          "definedBy": "host-contracts/session.md#the-requirement",
+          "events": [
+            "signIn"
+          ]
+        },
+        {
+          "path": "session.signIn",
+          "kind": "state",
+          "group": "session",
+          "shape": "{ step: string; title: string; message: string; fields: { id: string; name: string; label: string; control: 'text' | 'credential' | 'image'; required: boolean; rules: object[]; options: object[]; placeholder: string; accept: string; initial: string; purpose: '' | 'current' | 'new' }[]; actions: { id: string; label: string; primary: boolean }[]; error: string; busy: boolean; part: string }",
+          "description": "The current step, described: what it asks for as a record form’s rows (a `credential` row is the host’s password field, placed with its `purpose`), what can be done, why the last attempt failed, whether an answer is being acted on, and a host part to place for what cannot be described.",
+          "definedBy": "host-contracts/session.md#the-described-step",
+          "events": [
+            "signIn"
+          ]
+        },
+        {
+          "path": "session.submitSignIn",
+          "kind": "action",
+          "group": "session",
+          "args": [
+            {
+              "name": "action",
+              "type": "string"
+            },
+            {
+              "name": "values",
+              "type": "Record<string, unknown>",
+              "optional": true
+            }
+          ],
+          "description": "Answers the current step with one of its actions and its fields’ values by name, never a password. Ends done, or refused with `no-step` when the step has moved on, `invalid` for a value it refuses, or `failed`.",
+          "definedBy": "host-contracts/session.md#answering-a-step",
+          "events": [
+            "signIn"
+          ]
+        }
+      ],
+      "events": [
+        {
+          "name": "signIn",
+          "changes": [
+            "session.signInStep",
+            "session.signIn"
+          ],
+          "description": "Signing in moved to another step, or the step it is on changed: an answer is being acted on, or why the last one failed."
+        }
+      ]
+    },
+    {
       "id": "layout",
       "namespace": "layout",
       "version": "0.2.0",

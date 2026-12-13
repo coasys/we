@@ -167,7 +167,7 @@ const logoCorner: SchemaNode = {
     // many. `activeAccount` is also absent on a genuine first run, before anything is cached, which
     // is exactly when the splash wants the centre to itself.
     condition: {
-      $: "weApp.session.activeAccount && !(weApp.session.isFirstRun && weApp.session.signInStep == 'starting')",
+      $: "weApp.session.activeAccount && !(weApp.session.isFirstRun && session.signInStep == 'starting')",
     },
     then: {
       type: 'Column',
@@ -517,7 +517,7 @@ const unlockForm: SchemaNode = {
 const settingUpState: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "weApp.session.signInStep == 'settingUp'" },
+    condition: { $: "session.signInStep == 'settingUp'" },
     then: {
       type: 'Row',
       props: { gap: '300', ay: 'center' },
@@ -544,7 +544,7 @@ const settingUpState: SchemaNode = {
 const aiSetupStep: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "weApp.session.signInStep == 'setUpAi'" },
+    condition: { $: "session.signInStep == 'setUpAi'" },
     enterTransition: { type: 'fade', duration: 300 },
     exitTransition: { type: 'fade', duration: 0 },
     then: {
@@ -647,7 +647,7 @@ const aiSetupStep: SchemaNode = {
 const switchingState: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "weApp.session.signInStep == 'switching'" },
+    condition: { $: "session.signInStep == 'switching'" },
     then: startingState('weApp.session.activeAccount'),
   },
 };
@@ -664,7 +664,7 @@ const switchingState: SchemaNode = {
 const bootFailure: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "weApp.session.signInStep == 'failed'" },
+    condition: { $: "session.signInStep == 'failed'" },
     then: {
       type: 'Column',
       props: { gap: '400', ax: 'center', maxWidth: '420px' },
@@ -731,7 +731,7 @@ export const signInForm: SchemaNode = {
       type: '$if',
       props: {
         condition: {
-          $: "weApp.session.isFirstRun && weApp.session.signInStep == 'create'",
+          $: "weApp.session.isFirstRun && session.signInStep == 'create'",
         },
         // Matched to the form's own fade below, so the heading and the fields it belongs to
         // arrive as one thing rather than in sequence.
@@ -747,7 +747,7 @@ export const signInForm: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: "weApp.session.signInStep == 'starting'" },
+        condition: { $: "session.signInStep == 'starting'" },
         then: startingState('weApp.session.activeAccount'),
       },
     },
@@ -756,7 +756,7 @@ export const signInForm: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: "weApp.session.signInStep in ['unlock', 'preparing']" },
+        condition: { $: "session.signInStep in ['unlock', 'preparing']" },
         then: {
           type: 'Column',
           props: { gap: '400', ax: 'center' },
@@ -766,7 +766,7 @@ export const signInForm: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "weApp.session.signInStep == 'preparing'" },
+                condition: { $: "session.signInStep == 'preparing'" },
                 then: creatingAccountState,
                 else: unlockForm,
               },
@@ -782,7 +782,7 @@ export const signInForm: SchemaNode = {
       type: '$if',
       props: {
         condition: {
-          $: "weApp.session.signInStep == 'create'",
+          $: "session.signInStep == 'create'",
         },
         enterTransition: { type: 'fade', duration: 300 },
         /*
@@ -949,7 +949,7 @@ export const signInAccounts: SchemaNode = {
     // is being created and the profile published is offering to abandon a half-made
     // identity.
     condition: {
-      $: "weApp.session.signInStep in ['switching', 'starting', 'preparing', 'unlock', 'create', 'failed'] && weApp.session.canManageAccounts && weApp.session.activeAccount && !weApp.session.isFirstRun",
+      $: "session.signInStep in ['switching', 'starting', 'preparing', 'unlock', 'create', 'failed'] && weApp.session.canManageAccounts && weApp.session.activeAccount && !weApp.session.isFirstRun",
     },
     // Faded out rather than cut, because this leaves at the same moment the form it
     // sits beside does, and the form is replaced by a spinner rather than removed —
@@ -964,7 +964,7 @@ export const signInAccounts: SchemaNode = {
 export const bootScreen: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "weApp.session.signInStep != 'ready'" },
+    condition: { $: "session.signInStep != 'ready'" },
     exitTransition: { type: 'fade', duration: 500, easing: 'ease-out' },
     then: {
       type: 'Column',

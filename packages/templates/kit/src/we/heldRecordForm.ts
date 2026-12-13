@@ -142,6 +142,8 @@ const CONTROLS: Record<string, ControlSpec> = {
   icon: { tag: 'we-icon-picker', event: 'onChange' },
   // The host holds a chosen file and reports its token, which the save's operation reads.
   file: { tag: 'we-file-upload', event: 'onChange', valueProp: null, props: { accept: { $: 'row.accept' } } },
+  // A picture a described step asks for (sign-in's own control): a file, of images.
+  image: { tag: 'we-file-upload', event: 'onChange', valueProp: null, props: { accept: { $: 'row.accept' } } },
 };
 
 /**
@@ -149,7 +151,7 @@ const CONTROLS: Record<string, ControlSpec> = {
  * touched, and whichever control the row's `control` names. A value nobody has written yet reads as
  * the row's `initial`.
  */
-function fieldRow(values: string): SchemaNode {
+export function fieldRow(values: string): SchemaNode {
   return {
     type: 'we-form-field',
     props: {

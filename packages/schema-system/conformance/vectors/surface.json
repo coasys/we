@@ -73,6 +73,17 @@
       "group": "session",
       "kind": "state"
     },
+    "sessionStore.signIn": {
+      "group": "session",
+      "kind": "state"
+    },
+    "sessionStore.submitSignIn": {
+      "group": "session",
+      "kind": "action"
+    },
+    "sessionStore.provideSignInSteps": {
+      "wiring": true
+    },
     "sessionStore.bootError": {
       "group": "session",
       "kind": "state"
@@ -3600,6 +3611,9 @@
       "shellStore": ["scrollToId"],
       "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
       "spaceStore": ["reactionOrders", "holdReactionOrder"]
+    },
+    "session": {
+      "sessionStore": ["signInStep", "signIn", "submitSignIn"]
     },
     "layout": {
       "layoutStore": [
