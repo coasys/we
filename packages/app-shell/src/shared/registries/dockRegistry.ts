@@ -971,6 +971,8 @@ function stowButton(id: string): SchemaNode {
           {
             type: 'we-button',
             props: {
+              // An icon alone has no name for a screen reader; the tooltip is for the pointer.
+              label: 'Collapse to edge',
               size: 'xs',
               square: true,
               variant: 'ghost',
@@ -1006,7 +1008,13 @@ function fitButton(id: string): SchemaNode {
     children: [
       {
         type: 'we-button',
-        props: { size: 'xs', square: true, variant: 'ghost', onClick: { $invoke: 'weApp.layout.fitDock', args: [id] } },
+        props: {
+          label: 'Fit to content',
+          size: 'xs',
+          square: true,
+          variant: 'ghost',
+          onClick: { $invoke: 'weApp.layout.fitDock', args: [id] },
+        },
         children: [{ type: 'we-icon', props: { name: 'crop' } }],
       },
     ],
@@ -1189,6 +1197,9 @@ function collapseButton(id: string): SchemaNode {
       {
         type: 'we-button',
         props: {
+          label: {
+            $: `${place('canCollapse')} ? (${place('collapsed')} ? 'Unfold' : 'Fold to titlebar') : 'Open a panel beside this one to fold'`,
+          },
           size: 'xs',
           square: true,
           variant: { $: `${place('collapsed')} ? 'soft' : 'ghost'` },
@@ -1223,16 +1234,19 @@ function displaceButton(id: string): SchemaNode {
 }
 
 function displaceControl(id: string, place: (field: string) => string): SchemaNode {
+  // The name says what a press does, so a screen reader also hears whether content is pushed aside:
+  // the button has no pressed state of its own, only the `soft` fill.
+  const name = {
+    $: `${place('canDisplace')} ? (${place('displace')} ? 'Stop pushing content aside' : 'Push content aside') : 'Snap to an edge to push content aside'`,
+  };
   return {
     type: 'we-tooltip',
-    props: {
-      content: { $: `${place('canDisplace')} ? 'Push content aside' : 'Snap to an edge to push content aside'` },
-      placement: 'bottom',
-    },
+    props: { content: name, placement: 'bottom' },
     children: [
       {
         type: 'we-button',
         props: {
+          label: name,
           size: 'xs',
           square: true,
           variant: { $: `${place('displace')} ? 'soft' : 'ghost'` },
@@ -1268,6 +1282,7 @@ function maximiseButton(id: string): SchemaNode {
       {
         type: 'we-button',
         props: {
+          label: { $: `${maximised} ? 'Exit full screen' : 'Full screen'` },
           size: 'xs',
           square: true,
           variant: { $: `${maximised} ? 'soft' : 'ghost'` },

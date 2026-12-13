@@ -191,7 +191,10 @@ const calls = group(
         treeRow({
           nested: true,
           value: { $: "'call|' + call.id" },
-          label: { $: "call.title ? call.title : 'Call'" },
+          // A call has no name of its own unless somebody gave it one. While it runs, the Live tag
+          // beside "Call" says so (a longer name does not fit beside the tag); once it is over it
+          // says "Call ended", and the time beside it is when it was.
+          label: { $: `call.title ? call.title : (${LIVE} ? 'Call' : 'Call ended')` },
           icon: { $: `${LIVE} ? 'phone-call' : 'phone'` },
           badge: {
             type: '$if',

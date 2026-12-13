@@ -2265,7 +2265,7 @@ describe('the tree’s Start a call', () => {
       treeSection,
       (node) =>
         node.type === 'we-button' &&
-        JSON.stringify((node as { children?: unknown }).children ?? []).includes('"Start a call"'),
+        JSON.stringify((node as { children?: unknown }).children ?? []).includes('Start a call'),
     ) as { props: { onClick: unknown } } | undefined;
 
   it('starts a new call, never continuing the one the address names', () => {
@@ -2276,6 +2276,40 @@ describe('the tree’s Start a call', () => {
     const lineage = pathTo(treeSection, (node) => node === button()) ?? [];
     const gate = lineage.find((node) => node.type === '$if') as { props: { condition: { $: string } } };
     expect(gate.props.condition.$).toContain('!count(modules.call.liveCalls)');
+  });
+});
+
+describe('Start a call before a call can start', () => {
+  /*
+    `canCall` waits on the space's network address, which a new shared space does not have until its
+    background publish lands. Until then nothing offers a call: no button, no dimmed card.
+  */
+  it('is offered in the tree and the Feed only once a call can start', () => {
+    for (const [name, tree] of [
+      ['tree', treeSection],
+      ['feed', spaceRoutes],
+    ] as const) {
+      const start = findNode(
+        tree,
+        (node) => JSON.stringify(node).includes('Start a call') && node.type === 'we-button',
+      );
+      expect(start, name).toBeDefined();
+      expect(JSON.stringify(start), name).not.toMatch(/disabled|loading|Getting ready/);
+      // The nearest gate above the button.
+      const gate = pathTo(tree, (node) => node === start)!.findLast((node) => node.type === '$if') as {
+        props: { condition: { $: string } };
+      };
+      expect(gate.props.condition.$, name).toContain('modules.call.canCall');
+    }
+  });
+});
+
+describe('the Calls rows in the tree', () => {
+  it('say "Call ended" for an untitled call that is over, and keep "Call" with Live while it runs', () => {
+    const json = JSON.stringify(treeSection);
+    expect(json).toContain("? 'Call' : 'Call ended'");
+    // The Live badge is kept for a running call.
+    expect(json).toContain('Live');
   });
 });
 

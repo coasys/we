@@ -305,6 +305,30 @@ ancestor's scrollable area. The error view that replaces a failed overlay
 ([`TemplateBoundary.tsx`](../../packages/app-shell/src/frameworks/solid/components/TemplateBoundary.tsx))
 scrolls on its own for the same reason.
 
+### The call's own surfaces
+
+Three rules about the call keep its chrome from covering or clipping anything.
+
+**The route is one line of the More menu.** The call has no settings gear and no settings sheet. The
+bar's More menu (`moreMenu`) holds one line, `topologyItem`, drawn like the menu's other lines. It
+reads "Turn on relay" on a direct call and "Turn off relay" on a relayed one. Choosing it switches
+the call for everyone in it and closes the menu; the line is disabled, not hidden, where switching is
+not supported. The menu is a `we-popover`, drawn in the top layer, so a small floating call window's
+`overflow: hidden` does not clip it. Video quality is automatic and has no control; the number of
+people in the call is read from the stage's tiles (`data-call-tile`).
+
+**Alone, the stage shows a hint.** When you are alone with camera and screen share off
+(`SOLO_HINT_WHEN`), the stage shows `soloHint` in place of the tile grid. It takes no height from a
+picture. With your camera on you keep your own tile and no hint.
+
+**The window opens on the right.** The floating call window's opening bid is the right edge
+(`stageBid` in `packages/module-system/call/src/store.ts`). It is vertically centred, so it stays
+clear of the Feed's message box along the bottom. The host still lets a person move it anywhere.
+
+**Nothing offers a call before one can start.** A new shared space has no address to call on until
+its publish lands. Until then the Coasys tree shows no "Start a call" button and the Feed shows no
+"Start a call" card; both appear on `modules.call.canCall`.
+
 ### Home lanes
 
 A `$panels` outlet is a lane in the template's own flow. A `meta.panels` entry with `home:

@@ -8,8 +8,9 @@
  *   not the bar's row, not its More menu.
  * - **Taking the wheel** is a line in the call bar's More menu, which the live module reaches through
  *   the call's `call-menu` anchor. Nowhere else — not the bar's row, not another anchor, not the rail.
- * - **The route a call takes and its quality** are words in Call settings. The bar once carried a
- *   broadcast glyph and a quality toggle beside the gear; nothing outside the popover may again.
+ * - **The route a call takes** is the relay line, one line of the call bar's More menu (quality
+ *   is automatic and has no control). The bar once carried a broadcast glyph and a quality toggle, and
+ *   later a settings gear and sheet; nothing outside that menu line may again.
  * - **Fake participants** exist only behind the Test people switch: with it off the section is
  *   not drawn at all, rather than drawn empty or disabled.
  *
@@ -100,14 +101,14 @@ describe('sharing your pointer and taking the wheel', () => {
   });
 });
 
-describe('the route a call takes and its quality', () => {
-  const ROUTE_OR_QUALITY =
-    /modules\.call\.(topology|qualityPreference|setQualityPreference|cycleQuality|switchTopology)/;
-  /** Call settings is the popover the store's `settingsOpen` mounts. */
-  const outsideSettings = (tree: unknown): string =>
-    JSON.stringify(without(tree, (record) => conditionIs(record, 'modules.call.settingsOpen')));
+describe('the route a call takes', () => {
+  const ROUTE_OR_QUALITY = /modules\.call\.(topology|switchTopology)/;
+  /** The route's one home is the More menu: the `we-menu` that holds the relay line. */
+  const isRouteMenu = (record: Record<string, unknown>): boolean =>
+    record.type === 'we-menu' && ROUTE_OR_QUALITY.test(JSON.stringify(record));
+  const outsideMenu = (tree: unknown): string => JSON.stringify(without(tree, isRouteMenu));
 
-  it('is read or changed nowhere in a module’s chrome but Call settings', () => {
+  it('is read or changed nowhere in a module’s chrome but the More menu', () => {
     for (const module of modules) {
       const contributes = module.contributes ?? {};
       const trees: [string, unknown][] = [
@@ -117,19 +118,31 @@ describe('the route a call takes and its quality', () => {
         ...(contributes.launchers ?? []).map((launcher): [string, unknown] => [`launcher ${launcher.key}`, launcher]),
       ];
       for (const [name, tree] of trees) {
-        expect(outsideSettings(tree), `${module.manifest.id} ${name}`).not.toMatch(ROUTE_OR_QUALITY);
+        expect(outsideMenu(tree), `${module.manifest.id} ${name}`).not.toMatch(ROUTE_OR_QUALITY);
       }
     }
   });
 
-  it('is in Call settings, as words', () => {
-    const stage = modules
-      .find((module) => module.manifest.id === 'call')
-      ?.contributes?.panels?.find((panel) => panel.name === 'stage')?.node;
-    const json = JSON.stringify(stage);
-    expect(json).toMatch(ROUTE_OR_QUALITY);
-    expect(json).toContain('Quality preference');
-    expect(json).toContain('SFU relay');
+  it('is in the More menu, as words, and in no overlay sheet', () => {
+    const call = modules.find((module) => module.manifest.id === 'call');
+    const homes = [...(call?.contributes?.slots ?? []), ...(call?.contributes?.panels ?? [])].filter((entry) =>
+      ROUTE_OR_QUALITY.test(JSON.stringify(entry.node)),
+    );
+    expect(homes.map((entry) => ('anchor' in entry ? entry.anchor : entry.name))).not.toContain('overlay');
+    const menus: unknown[] = [];
+    without(
+      homes.map((entry) => entry.node),
+      (record) => {
+        if (isRouteMenu(record)) menus.push(record);
+        return false;
+      },
+    );
+    expect(menus).toHaveLength(1);
+    const json = JSON.stringify(menus[0]);
+    // Quality is automatic, so the menu offers none; the route is one line that turns the relay on or off.
+    expect(json).not.toContain('Video quality');
+    expect(json).toContain('Turn on relay');
+    expect(json).toContain('Turn off relay');
   });
 
   it('is placed by no template, view or bundle', () => {

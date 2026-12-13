@@ -2034,7 +2034,11 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: 'we-text',
                                             props: { truncate: true, flex: '1', minWidth: '0' },
-                                            children: [{ $: "call.title ? call.title : 'Call'" }],
+                                            children: [
+                                              {
+                                                $: "call.title ? call.title : (find(modules.call.liveCalls, { recordId: call.id }) ? 'Call' : 'Call ended')",
+                                              },
+                                            ],
                                           },
                                           {
                                             type: '$if',
@@ -27797,45 +27801,50 @@ export const seedBundles: Bundle[] = [
                                         props: { gap: '300', wrap: true },
                                         children: [
                                           {
-                                            type: 'we-button',
+                                            type: '$if',
                                             props: {
-                                              variant: 'bare',
-                                              label: 'Start a call',
-                                              flex: '1 1 200px',
-                                              onClick: { $invoke: 'modules.call.goToCall' },
-                                              disabled: { $: '!modules.call.canCall' },
-                                            },
-                                            children: [
-                                              {
-                                                type: 'Card',
+                                              condition: { $: 'modules.call.canCall' },
+                                              then: {
+                                                type: 'we-button',
                                                 props: {
-                                                  bg: 'surface',
-                                                  gap: '200',
-                                                  width: '100%',
-                                                  height: '100%',
-                                                  border: '1px solid transparent',
-                                                  hoverProps: { border: '1px solid accent-border', shadow: 'glow' },
+                                                  variant: 'bare',
+                                                  label: 'Start a call',
+                                                  flex: '1 1 200px',
+                                                  onClick: { $invoke: 'modules.call.goToCall' },
                                                 },
                                                 children: [
                                                   {
-                                                    type: 'we-icon',
-                                                    props: { name: 'phone', color: 'accent-text', size: 'md' },
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { fontWeight: 'semibold' },
-                                                    children: ['Start a call'],
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { variant: 'footnote', color: 'text-muted' },
+                                                    type: 'Card',
+                                                    props: {
+                                                      bg: 'surface',
+                                                      gap: '200',
+                                                      width: '100%',
+                                                      height: '100%',
+                                                      border: '1px solid transparent',
+                                                      hoverProps: { border: '1px solid accent-border', shadow: 'glow' },
+                                                    },
                                                     children: [
-                                                      'Everyone here can join. What is said is written down, and what is decided becomes work you can see.',
+                                                      {
+                                                        type: 'we-icon',
+                                                        props: { name: 'phone', color: 'accent-text', size: 'md' },
+                                                      },
+                                                      {
+                                                        type: 'we-text',
+                                                        props: { fontWeight: 'semibold' },
+                                                        children: ['Start a call'],
+                                                      },
+                                                      {
+                                                        type: 'we-text',
+                                                        props: { variant: 'footnote', color: 'text-muted' },
+                                                        children: [
+                                                          'Everyone here can join. What is said is written down, and what is decided becomes work you can see.',
+                                                        ],
+                                                      },
                                                     ],
                                                   },
                                                 ],
                                               },
-                                            ],
+                                            },
                                           },
                                           {
                                             type: 'Column',

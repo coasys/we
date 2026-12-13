@@ -4862,7 +4862,6 @@ export const contextData: ContextData = {
           kind: 'action',
           doc: 'Pick a past call back up by its record id, joining anyone already in it and writing no new record.',
         },
-        { name: 'cycleQuality', kind: 'action', doc: 'Cycle through quality presets: high, medium, low.' },
         { name: 'deviceSettingsOpen', kind: 'state', doc: 'Whether the camera and microphone chooser is open.' },
         {
           name: 'devicesNamed',
@@ -4953,7 +4952,6 @@ export const contextData: ContextData = {
           kind: 'state',
           doc: 'Why the call could not start or a device could not be reached, as a sentence to show, or null.',
         },
-        { name: 'qualityPreference', kind: 'state', doc: 'The SFU quality layer this agent prefers.' },
         {
           name: 'reconnectPeer',
           kind: 'action',
@@ -4989,7 +4987,6 @@ export const contextData: ContextData = {
           kind: 'action',
           doc: "Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.",
         },
-        { name: 'setQualityPreference', kind: 'action', doc: 'Set the SFU quality layer preference.' },
         {
           name: 'solo',
           kind: 'state',
