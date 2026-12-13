@@ -3,7 +3,7 @@ import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared'
 /**
  * The first run on a computer that keeps master keys: "Set up Coasys".
  *
- * Whole window, over the rail and the space, while `identityStore.needsFirstRun`: the desktop
+ * Whole window, over the rail and the space, while `weApp.keys.needsFirstRun`: the desktop
  * shell keeps master keys, this computer's key speaks for nobody, and "Start now" was not chosen
  * here. It offers the ways in that work on one computer:
  *
@@ -18,7 +18,7 @@ import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared'
  * - **Start now** uses the app with no identity, remembered for this account on this computer;
  *   Settings → Security offers "Create new identity" again.
  *
- * Where no identity can be made (`identityStore.changeBlocked`: the executor reports no identity
+ * Where no identity can be made (`weApp.keys.changeBlocked`: the executor reports no identity
  * store, or one it trusts no key for), the three identity rows are drawn disabled and the first
  * says why in place of its detail; "Start now" is the way in.
  *
@@ -47,7 +47,7 @@ function door(options: {
     props: {
       variant: 'bare',
       width: '100%',
-      disabled: off ? { $: `identityStore.busy || ${off}` } : options.busy ? { $: 'identityStore.busy' } : false,
+      disabled: off ? { $: `weApp.keys.busy || ${off}` } : options.busy ? { $: 'weApp.keys.busy' } : false,
       ...(options.onClick ? { onClick: options.onClick } : {}),
     },
     children: [
@@ -87,16 +87,16 @@ function door(options: {
 
 /** The line under "Create new identity": why it cannot be made here, or what it asks. */
 const createLine: ExpressionToken = {
-  $: "identityStore.changeBlocked ? identityStore.changeBlocked : 'No email or password needed.'",
+  $: "weApp.keys.changeBlocked ? weApp.keys.changeBlocked : 'No email or password needed.'",
 };
 
 /** The part of an `off` expression every identity row shares: nothing can be changed here. */
-const BLOCKED = "identityStore.changeBlocked != ''";
+const BLOCKED = "weApp.keys.changeBlocked != ''";
 
 export const coasysFirstRun: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'identityStore.needsFirstRun' },
+    condition: { $: 'weApp.keys.needsFirstRun' },
     then: {
       type: 'Column',
       props: {
@@ -143,23 +143,23 @@ export const coasysFirstRun: SchemaNode = {
                   detail: createLine,
                   busy: true,
                   off: BLOCKED,
-                  onClick: { $invoke: 'identityStore.makeIdentity' },
+                  onClick: { $invoke: 'weApp.keys.makeIdentity' },
                 }),
                 door({
                   icon: 'qr-code',
                   title: 'Link to another device',
                   detail: 'Show a code to scan on a device that has your master key.',
                   busy: true,
-                  off: `${BLOCKED} || !sessionStore.identityCapabilities.linkDevice`,
-                  onClick: { $invoke: 'identityStore.linkToDevice' },
+                  off: `${BLOCKED} || !weApp.session.identityCapabilities.linkDevice`,
+                  onClick: { $invoke: 'weApp.keys.linkToDevice' },
                 }),
                 door({
                   icon: 'key',
                   title: 'Restore with recovery phrase',
                   detail: 'Enter your 12 words.',
                   busy: true,
-                  off: `${BLOCKED} || !sessionStore.identityCapabilities.recoveryWords`,
-                  onClick: { $invoke: 'identityStore.restoreIdentity' },
+                  off: `${BLOCKED} || !weApp.session.identityCapabilities.recoveryWords`,
+                  onClick: { $invoke: 'weApp.keys.restoreIdentity' },
                 }),
                 door({
                   icon: 'arrow-right',
@@ -167,20 +167,20 @@ export const coasysFirstRun: SchemaNode = {
                   detail: 'Use Coasys on this computer alone. Create an identity later to share spaces.',
                   busy: true,
                   last: true,
-                  onClick: { $invoke: 'identityStore.startWithoutIdentity' },
+                  onClick: { $invoke: 'weApp.keys.startWithoutIdentity' },
                 }),
               ],
             },
             {
               type: '$if',
               props: {
-                condition: { $: "identityStore.lastOutcome == 'failed'" },
+                condition: { $: "weApp.keys.lastOutcome == 'failed'" },
                 then: {
                   type: 'we-alert',
                   props: { tone: 'danger' },
                   children: [
                     {
-                      $: "identityStore.error != '' ? `That did not work: ${identityStore.error}` : 'That did not work. Nothing was published. Try again.'",
+                      $: "weApp.keys.error != '' ? `That did not work: ${weApp.keys.error}` : 'That did not work. Nothing was published. Try again.'",
                     },
                   ],
                 },

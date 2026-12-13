@@ -34,7 +34,7 @@ describe('the polls module', () => {
     expect(parts?.[blocks![0].card]).toBeDefined();
     expect(views![0].meta.role).toBe('view');
     expect(views![0].id).toBe('polls');
-    expect(views![0].meta.requires?.modules).toEqual(['polls']);
+    expect(views![0].meta.requires?.modules).toEqual({ polls: '*' });
   });
 
   it('is described to a person as storage in the space and nothing else alarming', () => {

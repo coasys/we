@@ -67,24 +67,46 @@ export type {
 export {
   HOST_CONTRACTS,
   catalogsNamedBy,
+  elementCatalogsNamedBy,
   declaredModules,
-  describeHostOnly,
-  HOST_ONLY_EQUIVALENTS,
-  hostOnlyUses,
   NEUTRAL_NAMESPACES,
+  CONTRACT_ELEMENTS,
   CONTRACT_MEMBERS,
   CONTRACT_NAMESPACES,
   contractMemberNamed,
   contractOf,
+  recordTypeNeeds,
+  recordTypesNamedBy,
+  requiredNames,
+  WE_APP_CONTRACT_OF,
+  WE_APP_CONTRACTS,
+  WE_APP_NAMESPACES,
+  WE_APP_ROOT,
+  weAppContractOf,
+  weAppUses,
+  LOADING,
+  READ_STATUS_PROPERTIES,
+  READ_STATUS_SHAPE,
+  READ_STATUS_SUFFIX,
+  READY,
+  statusName,
 } from './contracts';
 export type {
+  RecordTypeNeed,
+  RecordTypeSources,
+  NamedRecordTypes,
+  RequiredNames,
   HostContract,
-  HostOnlyUse,
   NamedCatalogs,
   ContractArg,
+  ContractElement,
   ContractEvent,
   ContractFreshness,
   ContractMember,
+  WeAppContract,
+  WeAppUse,
+  ReadState,
+  ReadStatus,
 } from './contracts';
 
 // The renderer's own `formatJson`, which store code that lays out the same text calls too.
@@ -102,8 +124,6 @@ export {
   validateSchema,
   validateSemantic,
   withEntities,
-  withHostOnlyBaseline,
-  withHostOnlyReport,
   withOperations,
   controlShapedBoxes,
 } from './semanticValidation';
@@ -142,6 +162,54 @@ export {
   runWithGesture,
 } from './gesture';
 export type { GestureOwner, GestureToken } from './gesture';
+// The core catalog as one versioned document — see `catalogs/core.ts`.
+export {
+  buildCoreCatalog,
+  type CatalogChange,
+  catalogChange,
+  type CatalogElement,
+  type CatalogProp,
+  type CoreCatalog,
+  nextCoreCatalog,
+  UndeprecatedRemovalError,
+} from './catalogs/core';
+export { CORE_CATALOG_VERSION } from './generated/coreCatalog';
+export { THEME_PARAMETER_NAMES } from './zodSchemas';
+export { TRANSITION_AXES, TRANSITION_DIRECTIONS, TRANSITION_TYPES } from './types';
+// A template's own words in more than one language — see `messages.ts`.
+export {
+  isMessageKey,
+  type Message,
+  type MessageScope,
+  messageKeysCalled,
+  type MessageTable,
+  messagesProblems,
+  PLURAL_FORMS,
+  type PluralForm,
+  type TemplateMessages,
+  translate,
+} from './messages';
+// How every action ends — see `outcome.ts`.
+export { type ActionOutcome, done, fromError, isOutcome, pending, refused, toOutcome } from './outcome';
+export {
+  type Authorship,
+  type AuthorshipCheck,
+  AUTHORSHIP_FIELD,
+  type AuthorshipDigest,
+  type AuthorshipLevel,
+  canonicalJson,
+  checkAuthorship,
+  contentHash,
+  contentOf,
+  didKeyFromPublicKey,
+  newSigner,
+  publicKeyFromDidKey,
+  signedBytes,
+  type Signer,
+  signerFromKeyPair,
+  signerFromSeed,
+  signWork,
+} from './authorship';
 export {
   CHILD_POSITIONS,
   type ChildPosition,
@@ -213,7 +281,28 @@ export {
 export type { FindNodeResult, PatchError } from './indexer';
 export { deriveNodeIds, derivedNodeId, isNodeId, newNodeId, NODE_ID_LENGTH } from './nodeIdentity';
 export { type PartFork, partForkChanged, partForkPrint } from './forkPrint';
-export { HOST_PART_IDS, type HostPartId, isHostPartId } from './hostPartIds';
+export { HOST_PART_IDS, HOST_PARTS, type HostPartId, isHostPartId } from './hostPartIds';
+export {
+  caretRange,
+  CONTRACT_DEPTHS,
+  type ContractDepth,
+  type HostProvides,
+  isVersionRange,
+  normalizeRequires,
+  type NormalizedRequires,
+  parseVersion,
+  REQUIRE_KEYS,
+  type RequireEntry,
+  type Requirement,
+  requiresProblems,
+  satisfies,
+  upgradeRequires,
+  VERSIONED_REQUIRE_KEYS,
+  type VersionedRequireKey,
+  withRequirement,
+  writesContracts,
+  writesRequires,
+} from './requiresShape';
 export { templateThemeId, templateThemeIds } from './templateTheme';
 export { parseRecordViewKey, type RecordViewCandidate, recordRouteBody, recordViewCandidates } from './recordViews';
 export {
@@ -234,6 +323,14 @@ export {
   readBundle,
   svgProblem,
 } from './bundle';
+export {
+  EXAMPLE_FORMAT,
+  type ExampleEntry,
+  type ExampleLabels,
+  type ExampleScreen,
+  type ExampleSummary,
+  summariseExample,
+} from './example';
 export {
   readTemplate,
   sameTemplateContent,

@@ -16,7 +16,7 @@ describe('the spec map', () => {
   it('draws the map only while developer tools are on, however the page was opened', () => {
     const [gate, ...rest] = specMapPage.children ?? [];
     expect(rest).toEqual([]);
-    expect(gate).toMatchObject({ type: '$if', props: { condition: { $: 'sessionStore.devTools' } } });
+    expect(gate).toMatchObject({ type: '$if', props: { condition: { $: 'weApp.session.devTools' } } });
     const { then, else: otherwise } = (gate as { props: { then: unknown; else: unknown } }).props;
     expect(JSON.stringify(then)).toContain('"type":"GraphView"');
     expect(JSON.stringify(otherwise)).not.toContain('"type":"GraphView"');

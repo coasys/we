@@ -10,6 +10,7 @@ import {
   peopleTooltip,
   SPACE_TEMPLATE_CHOICES,
   SPACE_THEME_CHOICES,
+  spaceFace,
   templateChoice,
   themeChoice,
   TREE_LEAD,
@@ -550,7 +551,7 @@ const showViewIn = (slot: string, view: string, toggle = false): SchemaProp[] =>
   },
 ];
 
-const SLOTS_WITH_VIEWS = 'spaceStore.viewSlots.filter(s, count(s.options) > 0)';
+const SLOTS_WITH_VIEWS = 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)';
 const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
 const VIEW_OF = "split(event.detail.value, '|')[2]";
 
@@ -610,7 +611,7 @@ const viewsGroup = group(
     action: {
       type: '$if',
       props: {
-        condition: { $: 'shell && count(spaceStore.viewSlots) > 0' },
+        condition: { $: 'shell && count(spaceSettings.viewSlots) > 0' },
         then: {
           type: 'DropdownMenu',
           props: {
@@ -620,8 +621,8 @@ const viewsGroup = group(
             size: 'xs',
             itemSize: 'sm',
             placement: 'bottom-end',
-            items: { $: "spaceStore.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })" },
-            onSelect: { $invoke: 'shell.startView', args: [{ $: 'find(spaceStore.viewSlots, { id: arg.id })' }] },
+            items: { $: "spaceSettings.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })" },
+            onSelect: { $invoke: 'shell.startView', args: [{ $: 'find(spaceSettings.viewSlots, { id: arg.id })' }] },
           },
         },
       },
@@ -854,39 +855,8 @@ const header: SchemaNode = {
   // Wraps: in a narrow sidebar the two buttons drop under the name rather than leaving it a letter.
   props: { gap: '300', ay: 'center', wrap: true, px: INSET, pt: '400', pb: '300' },
   children: [
-    {
-      type: 'we-avatar',
-      props: {
-        // Large enough to stand beside the name and two lines of what the space is for.
-        size: 'xl',
-        r: '600',
-        image: { $: 'spaceSettings.currentSpace.avatar' },
-        initials: { $: 'spaceSettings.currentSpace.name' },
-        hash: { $: 'spaceSettings.currentSpace.uuid' },
-      },
-    },
-    {
-      type: 'Column',
-      props: { flex: '1', minWidth: '5rem' },
-      children: [
-        {
-          type: 'we-text',
-          props: { variant: 'subheading', fontWeight: 'semibold', truncate: true },
-          children: [{ $: 'spaceSettings.currentSpace.name' }],
-        },
-        {
-          type: '$if',
-          props: {
-            condition: { $: 'spaceSettings.currentSpace.description' },
-            then: {
-              type: 'we-text',
-              props: { variant: 'footnote', fontSize: '200', color: 'text-muted', lines: 2 },
-              children: [{ $: 'spaceSettings.currentSpace.description' }],
-            },
-          },
-        },
-      ],
-    },
+    // Large enough to stand beside the name and two lines of what the space is for.
+    ...spaceFace({ size: 'xl', r: '600', lines: 2, minWidth: '5rem' }),
     {
       type: 'we-tooltip',
       props: { content: 'Space settings', placement: 'bottom' },
@@ -1091,10 +1061,10 @@ export const CALLS = {
  * same question, so the renderer holds one subscription for both rather than a second for a count.
  *
  * Read once the first screen is up: neither is on the Feed's first page, and the executor answers one
- * read at a time. The prompt waits for the answer (`anyCallLoaded`), so it is never shown wrongly
+ * read at a time. The prompt waits for the answer (`anyCallStatus`), so it is never shown wrongly
  * meanwhile.
  */
-export const LATEST_CALLS = { ...CALLS, limit: 12, when: { $: 'spaceStore.firstScreenOpen' } };
+export const LATEST_CALLS = { ...CALLS, limit: 12, when: { $: 'weApp.spaces.firstScreenOpen' } };
 
 /** The tree section, as the space template's left lane holds it — the lane paints the chrome behind it. */
 export const treeSection: SchemaNode = {

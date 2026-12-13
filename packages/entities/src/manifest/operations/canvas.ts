@@ -19,6 +19,14 @@ const canvasChild = (id: string) => ({ id: { $: id }, relation: 'children', enti
 /** A canvas's own children: where its placements, routes and styles are. */
 const ON_CANVAS = { anchor: 'CollectionBlock', via: 'children', anchorId: { $: 'canvas' } };
 
+/*
+  What a canvas's style for a kind holds for "no colour of its own". An empty string cannot be
+  stored, so a colour once given could never be taken away; the canvas drops this value as it drops
+  an empty one (`PLACEMENT_UNSET` in the graph expanders, which must say the same).
+*/
+const PLACEMENT_UNSET_VALUE = 'we:unset';
+const UNSET_IF_EMPTY = `color != '' ? color : '${PLACEMENT_UNSET_VALUE}'`;
+
 /** Every field a placement says about its card, which taking it off keeps for an undo. */
 const PLACEMENT_FIELDS = [
   'node',
@@ -461,11 +469,11 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
 
   colorCanvasType: {
     description:
-      'Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none.',
+      'Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none. An empty colour takes the colour away, and makes no style where there is none.',
     params: {
       canvas: { type: 'string', required: true, description: 'The canvas.' },
       nodeType: { type: 'string', required: true, description: 'The kind of record.' },
-      color: { type: 'string', required: true, description: 'The colour, or the host’s value for none of its own.' },
+      color: { type: 'string', required: true, description: 'The colour; empty for none.' },
       create: { type: 'boolean', description: 'Whether to make a style where there is none. False when clearing.' },
     },
     steps: [
@@ -478,16 +486,16 @@ export const CANVAS_OPERATIONS: Record<string, OperationDefinition> = {
         },
       },
       {
-        update: { entity: 'TypeStyle', id: { $: 'first(styles)' }, fields: { color: { $: 'color' } } },
+        update: { entity: 'TypeStyle', id: { $: 'first(styles)' }, fields: { color: { $: UNSET_IF_EMPTY } } },
         when: { $: 'count(styles) > 0' },
       },
       {
         create: {
           entity: 'TypeStyle',
-          fields: { nodeType: { $: 'nodeType' }, color: { $: 'color' } },
+          fields: { nodeType: { $: 'nodeType' }, color: { $: UNSET_IF_EMPTY } },
           parent: canvasChild('canvas'),
         },
-        when: { $: 'count(styles) == 0 && create != false' },
+        when: { $: `count(styles) == 0 && create != false && color != '' && color != '${PLACEMENT_UNSET_VALUE}'` },
       },
     ],
   },

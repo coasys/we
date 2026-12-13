@@ -25,7 +25,7 @@
  * is not tidiness: a module cannot see the sidebar's width or the rail's, and the call module was
  * carrying `right: '72px'` — a hardcoded copy of geometry it had no way to keep in step.
  */
-import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import type { PanelFrame, SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { COLLAPSED_PX, FRAME_BORDER_PX, type SnapPoint } from '../kernels/dockLayout';
 import { createRegistry } from './createRegistry';
@@ -76,7 +76,8 @@ export interface DockEntry {
    * against `moduleStores` or `hostDockStores` and needs no path. `close` is different: it is
    * rendered into the titlebar as an `$invoke`, so it needs a name the renderer can resolve, and the
    * two namespaces do not have the same shape — a module's store is `modules.<id>`, and the host's
-   * own stores are named outright. Defaults to the module form, which is right for every module.
+   * own are under its app contract (`weApp.editor`). Defaults to the module form, which is right for
+   * every module.
    */
   storeRef?: string;
   /**
@@ -103,6 +104,12 @@ export interface DockEntry {
    * its own content, as every module's does.
    */
   title?: string;
+  /**
+   * How the host frames its own panel, where nothing else says: a panel that draws its own top
+   * wants `'none'` rather than a titlebar over it. A template's declaration for the panel still wins,
+   * as it does over an edge's frame. Omit for the usual window.
+   */
+  frame?: PanelFrame;
 }
 
 /** A tab's label for a dock: its title, else its name made readable, else its module. */
@@ -236,7 +243,7 @@ export const dockRegistry = {
  */
 export function dockGeometryPath(id: string, field: string): string {
   // By index, not by member: a dock id holds a colon (`call:0`, `editor:code`), which no identifier can.
-  return `layoutStore.dockGeometry['${id}'].${field}`;
+  return `weApp.layout.dockGeometry['${id}'].${field}`;
 }
 
 /**
@@ -388,7 +395,7 @@ export function dockFrame(entry: DockEntry, node: SchemaNode): SchemaNode {
 export function frameBox(entry: DockEntry): SchemaNode {
   const geo = (field: string) => ({ $: dockGeometryPath(entry.id, field) });
   // How it is framed: a window's titlebar unless its declaration says flush or none — see `PanelFrame`.
-  const frame = `(layoutStore.panelFrames['${entry.id}'] ?? 'window')`;
+  const frame = `(weApp.layout.panelFrames['${entry.id}'] ?? 'window')`;
   const glass = isGlass(entry.id);
   const inLane = dockGeometryPath(entry.id, 'inLane');
   const home = dockGeometryPath(entry.id, 'home');
@@ -431,7 +438,7 @@ export function frameBox(entry: DockEntry): SchemaNode {
           already the animation.
         */
         // In a lane only the fade: the lane eases its sections' sizes, and the frame just fills one.
-        $: `${dockGeometryPath(entry.id, 'settling')} || layoutStore.dockResizing ? 'none' : ${inLane} || ${home} ? 'opacity 300 ease' : 'top 300 ease, right 300 ease, bottom 300 ease, left 300 ease, width 300 ease, height 300 ease, opacity 300 ease'`,
+        $: `${dockGeometryPath(entry.id, 'settling')} || weApp.layout.dockResizing ? 'none' : ${inLane} || ${home} ? 'opacity 300 ease' : 'top 300 ease, right 300 ease, bottom 300 ease, left 300 ease, width 300 ease, height 300 ease, opacity 300 ease'`,
       },
       /*
         The panel's own surface. A module's node fills it and need not paint a background, a
@@ -519,7 +526,7 @@ export function frameBox(entry: DockEntry): SchemaNode {
       */
       // In a lane, its lane is what is layered — see `EdgeLanes` — and the lane's grips sit over it.
       zIndex: { $: `${inLane} || ${home} ? null : ${dockGeometryPath(entry.id, 'layer')}` },
-      onPointerdown: { $invoke: 'layoutStore.raiseDock', args: [entry.id] },
+      onPointerdown: { $invoke: 'weApp.layout.raiseDock', args: [entry.id] },
       onPointerenter: { $setLocal: 'framePointed', value: true },
       onPointerleave: { $setLocal: 'framePointed', value: false },
       onFocusin: { $setLocal: 'framePointed', value: true },
@@ -699,7 +706,7 @@ function flushControls(entry: DockEntry): SchemaNode {
           bg: 'surface-raised',
           shadow: 'sm',
           // Every grip at once while somebody is asking what can be moved — see `customisingLayout`.
-          opacity: { $: 'local.framePointed || layoutStore.customisingLayout ? 1 : 0' },
+          opacity: { $: 'local.framePointed || weApp.layout.customisingLayout ? 1 : 0' },
           transition: 'opacity 150 ease',
         },
         children: [
@@ -715,14 +722,14 @@ function flushControls(entry: DockEntry): SchemaNode {
                   label: { $: `${home} ? 'Break out into a panel' : 'Move panel'` },
                   'data-we-panel-grip': entry.id,
                   onMovestart: {
-                    $invoke: 'layoutStore.beginDockMove',
+                    $invoke: 'weApp.layout.beginDockMove',
                     args: [entry.id, { $: 'arg.detail.x' }, { $: 'arg.detail.y' }, { $: home }],
                   },
                   onMove: {
-                    $invoke: 'layoutStore.moveDock',
+                    $invoke: 'weApp.layout.moveDock',
                     args: [entry.id, { $: 'arg.detail.dx' }, { $: 'arg.detail.dy' }],
                   },
-                  onMoveend: { $invoke: 'layoutStore.endDockMove', args: [entry.id] },
+                  onMoveend: { $invoke: 'weApp.layout.endDockMove', args: [entry.id] },
                 },
                 children: [
                   {
@@ -807,7 +814,7 @@ function flushHeader(entry: DockEntry): SchemaNode {
 function whileRestored(id: string, node: SchemaNode): SchemaNode {
   return {
     type: '$if',
-    props: { condition: { $: `!layoutStore.dockPlacement['${id}'].maximised` }, then: node },
+    props: { condition: { $: `!weApp.layout.dockPlacement['${id}'].maximised` }, then: node },
   };
 }
 
@@ -850,7 +857,7 @@ function titleBar(entry: DockEntry): SchemaNode {
         where people aim, since the grip is a thin strip and the target for a double-click is
         "the titlebar". The button stays: this is a second route, not the only one.
       */
-      onDblclick: { $invoke: 'layoutStore.toggleMaximiseDock', args: [entry.id] },
+      onDblclick: { $invoke: 'weApp.layout.toggleMaximiseDock', args: [entry.id] },
     },
     children: [
       /*
@@ -873,11 +880,14 @@ function titleBar(entry: DockEntry): SchemaNode {
           // `onXxx`, not `on:xxx`: the schema renderer recognises an event prop by a capital after
           // "on" and Solid lowercases the rest, so these bind `movestart`, `move` and `moveend`.
           onMovestart: {
-            $invoke: 'layoutStore.beginDockMove',
+            $invoke: 'weApp.layout.beginDockMove',
             args: [entry.id, { $: 'arg.detail.x' }, { $: 'arg.detail.y' }],
           },
-          onMove: { $invoke: 'layoutStore.moveDock', args: [entry.id, { $: 'arg.detail.dx' }, { $: 'arg.detail.dy' }] },
-          onMoveend: { $invoke: 'layoutStore.endDockMove', args: [entry.id] },
+          onMove: {
+            $invoke: 'weApp.layout.moveDock',
+            args: [entry.id, { $: 'arg.detail.dx' }, { $: 'arg.detail.dy' }],
+          },
+          onMoveend: { $invoke: 'weApp.layout.endDockMove', args: [entry.id] },
         },
         children: [foldedName(entry)],
       },
@@ -966,7 +976,7 @@ function stowButton(id: string): SchemaNode {
               size: 'xs',
               square: true,
               variant: 'ghost',
-              onClick: { $invoke: 'layoutStore.toggleStowLane', args: [id] },
+              onClick: { $invoke: 'weApp.layout.toggleStowLane', args: [id] },
             },
             children: [
               {
@@ -1003,7 +1013,7 @@ function fitButton(id: string): SchemaNode {
           size: 'xs',
           square: true,
           variant: 'ghost',
-          onClick: { $invoke: 'layoutStore.fitDock', args: [id] },
+          onClick: { $invoke: 'weApp.layout.fitDock', args: [id] },
         },
         children: [{ type: 'we-icon', props: { name: 'crop' } }],
       },
@@ -1111,15 +1121,15 @@ function tabStrip(id: string): SchemaNode {
                       label: { $: '`${tab.title} — drag out of the stack`' },
                       'data-we-panel-tab': { $: 'tab.id' },
                       onMovestart: {
-                        $invoke: 'layoutStore.beginTabDrag',
+                        $invoke: 'weApp.layout.beginTabDrag',
                         args: [{ $: 'tab.id' }, { $: 'arg.detail.x' }, { $: 'arg.detail.y' }],
                       },
                       onMove: {
-                        $invoke: 'layoutStore.moveTab',
+                        $invoke: 'weApp.layout.moveTab',
                         args: [{ $: 'tab.id' }, { $: 'arg.detail.dx' }, { $: 'arg.detail.dy' }],
                       },
                       onMoveend: {
-                        $invoke: 'layoutStore.endTabDrag',
+                        $invoke: 'weApp.layout.endTabDrag',
                         args: [{ $: 'tab.id' }, { $: 'arg.detail.x' }, { $: 'arg.detail.y' }],
                       },
                     },
@@ -1171,7 +1181,7 @@ function tabStrip(id: string): SchemaNode {
  * `canFold` for when that is.
  */
 function collapseButton(id: string): SchemaNode {
-  const place = (field: string) => `layoutStore.dockPlacement['${id}'].${field}`;
+  const place = (field: string) => `weApp.layout.dockPlacement['${id}'].${field}`;
 
   return {
     type: 'we-tooltip',
@@ -1194,7 +1204,7 @@ function collapseButton(id: string): SchemaNode {
           square: true,
           variant: { $: `${place('collapsed')} ? 'soft' : 'ghost'` },
           disabled: { $: `!${place('canCollapse')}` },
-          onClick: { $invoke: 'layoutStore.toggleCollapseDock', args: [id] },
+          onClick: { $invoke: 'weApp.layout.toggleCollapseDock', args: [id] },
         },
         children: [{ type: 'we-icon', props: { name: { $: `${place('collapsed')} ? 'caret-down' : 'caret-up'` } } }],
       },
@@ -1203,7 +1213,7 @@ function collapseButton(id: string): SchemaNode {
 }
 
 function displaceButton(id: string): SchemaNode {
-  const place = (field: string) => `layoutStore.dockPlacement['${id}'].${field}`;
+  const place = (field: string) => `weApp.layout.dockPlacement['${id}'].${field}`;
 
   /*
     On the titlebar while the panel floats, and in the position menu once it docks.
@@ -1241,7 +1251,7 @@ function displaceControl(id: string, place: (field: string) => string): SchemaNo
           square: true,
           variant: { $: `${place('displace')} ? 'soft' : 'ghost'` },
           disabled: { $: `!${place('canDisplace')}` },
-          onClick: { $invoke: 'layoutStore.toggleDockDisplace', args: [id] },
+          onClick: { $invoke: 'weApp.layout.toggleDockDisplace', args: [id] },
         },
         children: [{ type: 'we-icon', props: { name: 'columns' } }],
       },
@@ -1260,7 +1270,7 @@ function displaceControl(id: string, place: (field: string) => string): SchemaNo
  * capability being on or off, so "expand" and "contract" say more than a highlight would.
  */
 function maximiseButton(id: string): SchemaNode {
-  const maximised = `layoutStore.dockPlacement['${id}'].maximised`;
+  const maximised = `weApp.layout.dockPlacement['${id}'].maximised`;
 
   return {
     type: 'we-tooltip',
@@ -1276,7 +1286,7 @@ function maximiseButton(id: string): SchemaNode {
           size: 'xs',
           square: true,
           variant: { $: `${maximised} ? 'soft' : 'ghost'` },
-          onClick: { $invoke: 'layoutStore.toggleMaximiseDock', args: [id] },
+          onClick: { $invoke: 'weApp.layout.toggleMaximiseDock', args: [id] },
         },
         children: [
           {
@@ -1335,7 +1345,7 @@ export function dockCloseButton(entry: DockEntry): SchemaNode {
 
 function positionMenu(entry: DockEntry): SchemaNode {
   const id = entry.id;
-  const place = (field: string) => `layoutStore.dockPlacement['${id}'].${field}`;
+  const place = (field: string) => `weApp.layout.dockPlacement['${id}'].${field}`;
 
   /*
     An options object, not three positional arguments — and the reason is the icon bundler.
@@ -1352,7 +1362,7 @@ function positionMenu(entry: DockEntry): SchemaNode {
     label: opts.label,
     icon: opts.icon,
     checked: { $: `${place('snap')} == '${opts.snap}'` },
-    onToggle: { $invoke: 'layoutStore.snapDock', args: [id, opts.snap] },
+    onToggle: { $invoke: 'weApp.layout.snapDock', args: [id, opts.snap] },
   });
 
   return {
@@ -1406,7 +1416,7 @@ function positionMenu(entry: DockEntry): SchemaNode {
           label: 'Return to page',
           icon: 'arrow-square-in',
           disabled: { $: `!${place('home')} || ${place('snap')} == 'home'` },
-          onAction: { $invoke: 'layoutStore.returnHome', args: [entry.id.replace(/^template:/, '')] },
+          onAction: { $invoke: 'weApp.layout.returnHome', args: [entry.id.replace(/^template:/, '')] },
         },
         {
           id: 'reset',
@@ -1415,8 +1425,8 @@ function positionMenu(entry: DockEntry): SchemaNode {
           // Disabled rather than hidden, for the reason `displaceButton` is: a control that vanishes
           // when you move a panel is one you stop looking for, and the disabled state carries the
           // actual rule — there is a layout to go back to, and you are not on it.
-          disabled: { $: `!layoutStore.layoutPinned['${id}']` },
-          onAction: { $invoke: 'layoutStore.resetDockToLayout', args: [id] },
+          disabled: { $: `!weApp.layout.layoutPinned['${id}']` },
+          onAction: { $invoke: 'weApp.layout.resetDockToLayout', args: [id] },
         },
         /*
           Taking room, for a docked panel — the titlebar's toggle, moved here once there is a sidebar's
@@ -1430,7 +1440,7 @@ function positionMenu(entry: DockEntry): SchemaNode {
           icon: 'columns',
           checked: { $: place('displace') },
           hidden: { $: dockGeometryPath(id, 'floating') },
-          onToggle: { $invoke: 'layoutStore.toggleDockDisplace', args: [id] },
+          onToggle: { $invoke: 'weApp.layout.toggleDockDisplace', args: [id] },
         },
         at({ snap: 'top-left', label: 'Top left', icon: 'arrow-up-left' }),
         at({ snap: 'top', label: 'Top', icon: 'arrow-line-up' }),
@@ -1460,16 +1470,16 @@ function positionMenu(entry: DockEntry): SchemaNode {
 // The store builds the key, and the frame only ever compares it. It names four things now — the
 // axis, the edge, the lane and the position along it — and rebuilding that here would be a second
 // spelling of one identity, for the two to disagree about the day a fifth is added.
-const INSERT_IS_ACTIVE = 'layoutStore.activeInsert == slot.key';
+const INSERT_IS_ACTIVE = 'weApp.layout.activeInsert == slot.key';
 
 function insertLines(id: string): SchemaNode {
   return {
     type: '$if',
     props: {
-      condition: { $: `layoutStore.movingDock == '${id}'` },
+      condition: { $: `weApp.layout.movingDock == '${id}'` },
       then: {
         type: '$each',
-        props: { items: { $: 'layoutStore.insertSlots' }, as: 'slot' },
+        props: { items: { $: 'weApp.layout.insertSlots' }, as: 'slot' },
         children: [
           {
             /*
@@ -1524,15 +1534,15 @@ function dragGhost(id: string): SchemaNode {
   return {
     type: '$if',
     props: {
-      condition: { $: `layoutStore.movingDock == '${id}' && layoutStore.dragGhost` },
+      condition: { $: `weApp.layout.movingDock == '${id}' && weApp.layout.dragGhost` },
       then: {
         type: 'Column',
         props: {
           position: 'fixed',
-          top: { $: 'layoutStore.dragGhost.top' },
-          left: { $: 'layoutStore.dragGhost.left' },
-          width: { $: 'layoutStore.dragGhost.width' },
-          height: { $: 'layoutStore.dragGhost.height' },
+          top: { $: 'weApp.layout.dragGhost.top' },
+          left: { $: 'weApp.layout.dragGhost.left' },
+          width: { $: 'weApp.layout.dragGhost.width' },
+          height: { $: 'weApp.layout.dragGhost.height' },
           maxHeight: '60vh',
           pointerEvents: 'none',
           zIndex: 'chrome',
@@ -1554,7 +1564,7 @@ function dragGhost(id: string): SchemaNode {
               {
                 type: 'we-text',
                 props: { variant: 'label', color: 'accent-text', truncate: true },
-                children: [{ $: 'layoutStore.dragGhost.title' }],
+                children: [{ $: 'weApp.layout.dragGhost.title' }],
               },
             ],
           },
@@ -1575,16 +1585,16 @@ function dragGhost(id: string): SchemaNode {
  * `pointerEvents: 'none'` throughout: the drag is a pointer capture on the grip, and a target that
  * could swallow a pointer event would end the drag it exists to guide.
  */
-const SNAP_IS_ACTIVE = 'layoutStore.activeSnap == target.id';
+const SNAP_IS_ACTIVE = 'weApp.layout.activeSnap == target.id';
 
 function snapTargets(id: string): SchemaNode {
   return {
     type: '$if',
     props: {
-      condition: { $: `layoutStore.movingDock == '${id}'` },
+      condition: { $: `weApp.layout.movingDock == '${id}'` },
       then: {
         type: '$each',
-        props: { items: { $: 'layoutStore.snapTargets' }, as: 'target' },
+        props: { items: { $: 'weApp.layout.snapTargets' }, as: 'target' },
         children: [
           {
             type: 'Column',
@@ -1730,14 +1740,14 @@ function resizeEdge(id: string, side: 'left' | 'right' | 'top' | 'bottom'): Sche
       ...(vertical
         ? { top: '0', bottom: '0', [side]: '0', width: '8px' }
         : { left: '0', right: '0', [side]: '0', height: '8px' }),
-      onResizestart: { $invoke: 'layoutStore.beginDockResize', args: [id] },
+      onResizestart: { $invoke: 'weApp.layout.beginDockResize', args: [id] },
       onResize: {
-        $invoke: 'layoutStore.resizeDock',
+        $invoke: 'weApp.layout.resizeDock',
         // The axis this side does not own is passed as zero rather than omitted: one action
         // signature serves edges and corners, and an edge contributes nothing on its own axis.
         args: vertical ? [id, side, { $: 'arg.detail.delta' }, 0] : [id, side, 0, { $: 'arg.detail.delta' }],
       },
-      onResizeend: { $invoke: 'layoutStore.endDockResize' },
+      onResizeend: { $invoke: 'weApp.layout.endDockResize' },
     },
   };
 }
@@ -1758,9 +1768,12 @@ function resizeCorner(id: string, corner: 'top-left' | 'top-right' | 'bottom-lef
       label: `Resize from the ${corner.replace('-', ' ')}`,
       // Diagonal both ways, so the cursor names the axis pair rather than a direction of travel.
       styles: { cursor: corner === 'top-left' || corner === 'bottom-right' ? 'nwse-resize' : 'nesw-resize' },
-      onMovestart: { $invoke: 'layoutStore.beginDockResize', args: [id] },
-      onMove: { $invoke: 'layoutStore.resizeDock', args: [id, corner, { $: 'arg.detail.dx' }, { $: 'arg.detail.dy' }] },
-      onMoveend: { $invoke: 'layoutStore.endDockResize' },
+      onMovestart: { $invoke: 'weApp.layout.beginDockResize', args: [id] },
+      onMove: {
+        $invoke: 'weApp.layout.resizeDock',
+        args: [id, corner, { $: 'arg.detail.dx' }, { $: 'arg.detail.dy' }],
+      },
+      onMoveend: { $invoke: 'weApp.layout.endDockResize' },
     },
     // No glyph: a corner grip is read from the cursor and from the corner it sits in, and a visible
     // handle in all four corners of a video tile is four things covering the picture.

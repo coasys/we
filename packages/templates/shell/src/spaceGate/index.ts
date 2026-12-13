@@ -22,12 +22,12 @@ export const spaceGate: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: "spaceStore.spaceGate == 'join'" },
+        condition: { $: "weApp.spaces.spaceGate == 'join'" },
         then: part('host.spaceGate.join'),
         else: {
           type: '$if',
           props: {
-            condition: { $: "spaceStore.spaceGate == 'initialize'" },
+            condition: { $: "weApp.spaces.spaceGate == 'initialize'" },
             then: part('host.spaceGate.initialize'),
           },
         },

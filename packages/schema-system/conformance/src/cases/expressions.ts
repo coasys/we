@@ -49,7 +49,7 @@ export const EXPRESSION_ENVS: Record<string, ExpressionEnvSpec> = {
       },
       identity: { mutedDids: [] },
       spaceSettings: { currentSpace: { id: 'sp:1', name: 'Coasys' } },
-      entities: {
+      recordTypes: {
         creatable: [
           {
             value: 'NoteBlock',

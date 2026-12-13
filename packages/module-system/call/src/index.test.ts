@@ -412,7 +412,7 @@ describe('the readouts the bar dropped', () => {
     expect(JSON.stringify(props(item).disabled)).toContain('callConfigSupported');
     expect(JSON.stringify(props(item).disabled)).toContain('switchingTopology');
     expect(walk(item).filter((node) => node.type === 'we-text')).toHaveLength(1);
-    expect(JSON.stringify(item)).not.toContain('sessionStore.devTools');
+    expect(JSON.stringify(item)).not.toContain('devTools');
   });
 
   it('has no gear, no settings sheet and no "Call settings" anywhere in the call', () => {
@@ -429,7 +429,7 @@ describe('a call with nobody else in it', () => {
   it("says so, and offers the space's own invite action", () => {
     const json = JSON.stringify(soloHint);
     expect(json).toContain("Only you're here.");
-    expect(json).toContain('spaceStore.copyShareLink');
+    expect(json).toContain('weApp.spaces.copyShareLink');
   });
 
   it('shows only while you are alone with no picture, so a camera keeps your own picture', () => {
@@ -463,8 +463,10 @@ describe('a call with nobody else in it', () => {
       (node) => node.type === '$if' && JSON.stringify(props(node).condition).includes('shareLink'),
     ) as SchemaNode;
     expect(button).toBeDefined();
-    expect(JSON.stringify(props(gate).condition)).toContain('spaceInvites[datasetStore.currentDataset.id].shareLink');
-    expect(JSON.stringify(props(gate).then)).toContain('spaceStore.copyShareLink');
+    expect(JSON.stringify(props(gate).condition)).toContain(
+      'weApp.spaces.spaceInvites[weApp.spaces.currentDataset.id].shareLink',
+    );
+    expect(JSON.stringify(props(gate).then)).toContain('weApp.spaces.copyShareLink');
   });
 
   it('takes the place of the pictures rather than a row beside them, so it takes no height from a tile', () => {

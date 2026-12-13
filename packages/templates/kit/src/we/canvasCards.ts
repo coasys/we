@@ -131,7 +131,7 @@ export function newNoteModal(canvas: SchemaProp): SchemaNode {
     title: 'New note',
     saveLabel: 'Add',
     saveAction: {
-      $invoke: 'recordStore.createCardOnCanvas',
+      $invoke: 'weApp.content.createCardOnCanvas',
       // `arg` first: the serialized tree, then where it goes.
       args: [{ $: 'arg' }, { canvas, at: { $: 'local.newAt' } }],
     },

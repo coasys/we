@@ -62,7 +62,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             currentDatasetEntitiesLoaded: () => true,
             datasets: () => [],
           } as never,
-          shapeStore: { spaceShapes: () => [], shapesLoaded: () => true },
+          shapeStore: { spaceDefined: () => [], shapesLoaded: () => true },
         });
       }),
     );
@@ -80,7 +80,6 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const store = build();
     for (const member of [
       'creatable', // the catalog
-      'rekeyConnection', // connections
       'anchorOnCanvas', // the canvas
       'arrangeOnTree', // the tree
       'dropOnCanvas', // drops

@@ -12,15 +12,18 @@ Four things carry versions, and they move independently:
 A template's `templateVersion`, a count of its author's edits, is not a format version, and nor is a
 theme's own `schemaVersion`, which numbers the theme's parameters.
 
-| Spec version | What it added                                                                                                                                                                                          |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| 1.0          | The format.                                                                                                                                                                                            |
-| 1.1          | `preview`, `end` and `replacesPreview` in an operation call's options ([Handlers](handlers.md#invoke)). A host of 1.0 runs a call carrying them as a real call, so a template that previews needs 1.1. |
+| Spec version | What it added                                                                                                                                                                                                         |
+| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 1.0          | The format.                                                                                                                                                                                                           |
+| 1.1          | `preview`, `end` and `replacesPreview` in an operation call's options ([Handlers](handlers.md#invoke)). A host of 1.0 runs a call carrying them as a real call, so a template that previews needs 1.1.                |
+| 1.2          | Template format 2: `meta.requires` as versioned maps, with host parts and contract depths ([Versions](catalogs.md#versions)). A reader of 1.2 reads format 1 by converting it. [Drawing a record](record-display.md). |
 
 ## The format version
 
 Every template root carries `schemaVersion`, the template format it is written in. This spec defines
-format `1`.
+formats `1` and `2`. Format 2 changes only `meta.requires`, whose lists of ids become maps of id to
+version range ([Versions](catalogs.md#versions)). A reader of format 2 MUST read format 1 by
+converting it, each list becoming a map whose ranges are all `*`, and a writer MUST write format 2.
 
 - A reader MUST check `schemaVersion` before anything else, and MUST refuse a template whose
   `schemaVersion` is not a format it reads, reporting only that (the version found and the versions
@@ -34,6 +37,10 @@ format `1`.
 > **Why first, and alone.** A host meeting a template written for a newer format can only guess
 > which parts it understands, and a guess renders a template that looks right and is quietly missing
 > what the newer format added. Refused with the reason, the person knows to update the host.
+
+> **Why convert rather than read both.** A reader that keeps a code path per format has every later
+> check written twice. Converting an older format once, as it is read, keeps one shape behind the
+> reader, and an older template keeps its meaning exactly.
 
 ---
 
@@ -56,12 +63,13 @@ means: a new block type, a new key with a default that keeps today's meaning, a 
 reader of an older minor version meets the addition as something it does not know, and
 [degrades](#degradation). **No syntax is added to the expression language in a minor version.**
 
-**A new format version** (`schemaVersion` 2) is needed for any change a format 1 reader would read
+**A new format version** is needed for any change a format 1 reader would read
 wrongly rather than degrade on: a key whose meaning changes, a default that changes, a value that was
 text becoming something else. A writer MUST stamp the lowest format that holds what the template
 uses, so a template that uses nothing new stays readable by every host that reads its format.
 
-**Catalogs** carry semantic versions of their own. A minor version is additive only, and the test is
+**Catalogs** carry semantic versions of their own (the core catalog's is derived from its own diff:
+[Versioning the core catalog](catalogs.md#versioning-the-core-catalog)). A minor version is additive only, and the test is
 applied both ways: a change MUST NOT tighten what an author may write (a prop removed, a value
 narrowed, a required argument added) nor loosen what a reader must handle (a new value of an existing
 prop that an older component would misread). Anything else is a major version, and comes with a
@@ -73,25 +81,27 @@ What a host does with each thing it does not know or cannot provide. The rule th
 visible placeholder that says why, never a silent blank, and never a crash** of anything but the one
 node.
 
-| What                                                                        | Result                                                                                                                                                                                                                |
-| --------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| A format version it does not read                                           | The template is refused, with the reason ([above](#the-format-version)).                                                                                                                                              |
-| A template that breaks the structure (a key no node has, a malformed token) | The template is refused, with the errors. Nothing of it is drawn.                                                                                                                                                     |
-| An unknown component (an upper-case type the catalog lacks)                 | The [missing marker](#the-missing-marker), naming the type. Its siblings draw.                                                                                                                                        |
-| An unknown `$`-type                                                         | The missing marker.                                                                                                                                                                                                   |
-| An unknown `we-` custom element (one the core catalog does not define)      | The missing marker, replaced by the element if one of that name is defined later.                                                                                                                                     |
-| A foreign custom element (a hyphenated type outside `we-`)                  | Mounted as the element it names. Whether it is defined is the deployment's ([Catalogs](catalogs.md)).                                                                                                                 |
-| A native element off the allowlist                                          | Nothing: refused ([Safety](safety.md#elements-and-urls)). Not a marker, since the marker is for what is missing, not for what is forbidden.                                                                           |
-| A missing or cyclic `$ref`                                                  | The missing marker, saying which ([Shared shapes](nodes.md#shared-shapes-defs-and-ref)).                                                                                                                              |
-| A module part the host does not have                                        | The missing marker, naming the part ([`$part`](blocks.md#part)).                                                                                                                                                      |
-| A `$slot` in a template                                                     | The missing marker ([`$slot`](blocks.md#slot)).                                                                                                                                                                       |
-| An unknown prop on a known component                                        | Reported by a validator. A renderer passes it to the component or drops it, and MUST NOT fail.                                                                                                                        |
-| A store member, a module or a host value outside the bag                    | No value; an action does nothing ([Capability grants](safety.md#capability-grants)).                                                                                                                                  |
-| A member outside every contract, on a host that does not offer it           | The same as outside the bag. A validator reports such a member as [host-only](../host-contracts/README.md#we-host-only): an error in a template that declares itself portable, advice in any other.                   |
-| A host function the host does not provide                                   | No value ([Host functions](expressions.md#host-functions)).                                                                                                                                                           |
-| An expression that does not parse, or reads something absent                | No value where it stands.                                                                                                                                                                                             |
-| A query the backend cannot run                                              | Refused: `[]`, and the reason reported ([Refusal](../query/core.md#refusal)).                                                                                                                                         |
-| A catalog the template requires and the host lacks (`meta.requires`)        | Refused at install, naming what is missing. Once installed, drawn, with the parts that need it degrading as above, and the host reports what is missing ([Catalogs](catalogs.md#declaring-what-a-template-requires)). |
+| What                                                                             | Result                                                                                                                                                                                                                |
+| -------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| A format version it does not read                                                | The template is refused, with the reason ([above](#the-format-version)).                                                                                                                                              |
+| A template that breaks the structure (a key no node has, a malformed token)      | The template is refused, with the errors. Nothing of it is drawn.                                                                                                                                                     |
+| An unknown component (an upper-case type the catalog lacks)                      | The [missing marker](#the-missing-marker), naming the type. Its siblings draw.                                                                                                                                        |
+| An unknown `$`-type                                                              | The missing marker.                                                                                                                                                                                                   |
+| An unknown `we-` custom element (one the core catalog does not define)           | The missing marker, replaced by the element if one of that name is defined later.                                                                                                                                     |
+| A foreign custom element (a hyphenated type outside `we-`)                       | Mounted as the element it names. Whether it is defined is the deployment's ([Catalogs](catalogs.md)).                                                                                                                 |
+| A native element off the allowlist                                               | Nothing: refused ([Safety](safety.md#elements-and-urls)). Not a marker, since the marker is for what is missing, not for what is forbidden.                                                                           |
+| A missing or cyclic `$ref`                                                       | The missing marker, saying which ([Shared shapes](nodes.md#shared-shapes-defs-and-ref)).                                                                                                                              |
+| A module part the host does not have                                             | The missing marker, naming the part ([`$part`](blocks.md#part)).                                                                                                                                                      |
+| A `$slot` in a template                                                          | The missing marker ([`$slot`](blocks.md#slot)).                                                                                                                                                                       |
+| An unknown prop on a known component                                             | Ignored: the element draws as it would without it, and its siblings draw. Reported by a validator; a host MAY report it while drawing. A renderer MUST NOT fail.                                                      |
+| An unknown value of a prop (a token, role or closed-set value the catalog lacks) | Drawn as the prop's default, never as a failure: a renderer resolving to CSS may emit a reference no theme declares, which computes to the property's initial value. Reported by a validator.                         |
+| A deprecated element or prop                                                     | Drawn as ever; a validator warns, naming what to use instead. It goes at the next major of its catalog ([Deprecation](catalogs.md#deprecation)).                                                                      |
+| A contract member, a module or a host value outside the bag                      | No value; an action does nothing ([Capability grants](safety.md#capability-grants)).                                                                                                                                  |
+| A member of a host's own contract, on a host that does not offer it              | The same as outside the bag. A template that needs it lists the contract ([A host's own contracts](../host-contracts/README.md#a-hosts-own-contracts)), and such a host refuses its install.                          |
+| A host function the host does not provide                                        | No value ([Host functions](expressions.md#host-functions)).                                                                                                                                                           |
+| An expression that does not parse, or reads something absent                     | No value where it stands.                                                                                                                                                                                             |
+| A query the backend cannot run                                                   | Refused: `[]`, and the reason reported ([Refusal](../query/core.md#refusal)).                                                                                                                                         |
+| A catalog the template requires and the host lacks (`meta.requires`)             | Refused at install, naming what is missing. Once installed, drawn, with the parts that need it degrading as above, and the host reports what is missing ([Catalogs](catalogs.md#declaring-what-a-template-requires)). |
 
 ### The missing marker
 
@@ -120,7 +130,8 @@ Implemented by: [`SchemaRenderer.tsx`](../../../packages/schema-system/framework
 [`definitions.ts`](../../../packages/schema-system/shared/src/definitions.ts),
 [`moduleParts.ts`](../../../packages/app-shell/src/shared/registries/moduleParts.ts),
 [`templateAcceptance.ts`](../../../packages/app-shell/src/shared/templateAcceptance.ts).
-Pinned by: render vectors `render.degrade.unknown-component`, `render.degrade.unknown-element`,
+Pinned by: render vectors `render.degrade.unknown-component`, `render.degrade.unknown-prop`,
+`render.degrade.unknown-token`, `render.degrade.unknown-element`,
 `render.degrade.unknown-element-in-list`, `render.degrade.foreign-element`,
 `render.degrade.unknown-part`, `render.degrade.part-no-id`, `render.degrade.failing-expression`,
 `render.node.ref-missing`, `render.node.ref-no-defs`, `render.node.ref-cycle`,

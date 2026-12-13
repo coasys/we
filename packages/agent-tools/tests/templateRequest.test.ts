@@ -11,9 +11,9 @@ import type { ConversationReply, ConversationRequest } from '@we/backend-shared'
 import { buildValidationContext, contextData, ensureNodeIds, type SchemaNode } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { runEditSession } from '../src/templates/editSession';
-import { DOCS_TOOL, prepareTemplateRequest, TEMPLATE_STRATEGIES } from '../src/templates/templateRequest';
-import { TEMPLATE_READ, TEMPLATE_UPDATE, templateToolset } from '../src/templates/templateToolset';
+import { runEditSession } from '../src/records/template/editSession';
+import { DOCS_TOOL, prepareTemplateRequest, TEMPLATE_STRATEGIES } from '../src/records/template/templateRequest';
+import { TEMPLATE_READ, TEMPLATE_UPDATE, templateToolset } from '../src/records/template/templateToolset';
 
 const template = ensureNodeIds({
   type: 'Column',

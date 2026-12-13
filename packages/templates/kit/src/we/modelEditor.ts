@@ -5,7 +5,7 @@ import type { SchemaNode } from '@we/schema-shared';
  * Editing a space's models: the wizard that creates and edits one, the editor of its interpretation
  * hints, and the two questions the wizard asks before throwing work away. The host mounts
  * `modelEditorModals` once, as chrome; the settings' Models section and a template's own page open
- * them through `shell.openModelEditor` and `shell.openModelHints`.
+ * them through `shell.openRecordTypeEditor` and `shell.openRecordTypeHints`.
  *
  * All form state lives in `shapeStore` rather than `$localState`: the wizard's rows are
  * structured, interdependent and validated as a whole (the `modelAdminStore.aiForm` precedent), and
@@ -110,7 +110,7 @@ const removeMemberButton: SchemaNode = {
     // Square, like every icon-only button: the default's horizontal padding is sized for a word
     // beside the icon, which leaves a lozenge around a single glyph.
     square: true,
-    onClick: { $invoke: 'shapeStore.removeMember', args: [{ $: 'member.rowId' }] },
+    onClick: { $invoke: 'weApp.recordTypes.removeMember', args: [{ $: 'member.rowId' }] },
   },
   children: [{ type: 'we-icon', props: { name: 'trash' } }],
 };
@@ -129,10 +129,13 @@ const memberNameInput: SchemaNode = {
     width: '160px',
     size: 'sm',
     value: { $: 'member.name' },
-    onInput: { $invoke: 'shapeStore.setMemberField', args: [{ $: 'member.rowId' }, 'name', { $: 'arg.detail' }] },
+    onInput: {
+      $invoke: 'weApp.recordTypes.setMemberField',
+      args: [{ $: 'member.rowId' }, 'name', { $: 'arg.detail' }],
+    },
     // Typed member fields mutate in place (the focus concession), so reactive readers — the
     // generate button's guard among them — only learn a row was touched when the edit is published.
-    onBlur: { $invoke: 'shapeStore.commitDraft' },
+    onBlur: { $invoke: 'weApp.recordTypes.commitDraft' },
   },
 };
 
@@ -148,13 +151,13 @@ const expandToggle: SchemaNode = {
         variant: 'ghost',
         size: 'sm',
         square: true,
-        onClick: { $invoke: 'shapeStore.toggleMemberExpanded', args: [{ $: 'member.rowId' }] },
+        onClick: { $invoke: 'weApp.recordTypes.toggleMemberExpanded', args: [{ $: 'member.rowId' }] },
       },
       children: [
         {
           type: 'we-icon',
           props: {
-            name: { $: "member.rowId in shapeStore.expandedMembers ? 'caret-up' : 'caret-down'" },
+            name: { $: "member.rowId in weApp.recordTypes.expandedMembers ? 'caret-up' : 'caret-down'" },
           },
         },
       ],
@@ -187,7 +190,7 @@ const defaultValueControl: SchemaNode = {
         placeholder: 'None',
         value: { $: 'member.defaultValue' },
         onChange: {
-          $invoke: 'shapeStore.setMemberField',
+          $invoke: 'weApp.recordTypes.setMemberField',
           args: [{ $: 'member.rowId' }, 'defaultValue', { $: 'arg.detail' }],
         },
       },
@@ -208,7 +211,7 @@ const defaultValueControl: SchemaNode = {
             showTime: true,
             value: { $: 'member.defaultValue' },
             onChange: {
-              $invoke: 'shapeStore.setMemberField',
+              $invoke: 'weApp.recordTypes.setMemberField',
               args: [{ $: 'member.rowId' }, 'defaultValue', { $: 'arg.detail' }],
             },
           },
@@ -232,10 +235,10 @@ const defaultValueControl: SchemaNode = {
                 placeholder: 'None',
                 // Through the store rather than off `$member`: the row is mutated in place while
                 // its values are typed, so anything read from the row itself cannot update.
-                options: { $: 'find(shapeStore.memberOptions, { rowId: member.rowId }).options' },
+                options: { $: 'find(weApp.recordTypes.memberOptions, { rowId: member.rowId }).options' },
                 value: { $: 'member.defaultValue' },
                 onChange: {
-                  $invoke: 'shapeStore.setMemberField',
+                  $invoke: 'weApp.recordTypes.setMemberField',
                   args: [{ $: 'member.rowId' }, 'defaultValue', { $: 'arg.detail' }],
                 },
               },
@@ -255,7 +258,7 @@ const defaultValueControl: SchemaNode = {
                     placeholder: 'None',
                     value: { $: 'member.defaultValue' },
                     onInput: {
-                      $invoke: 'shapeStore.setMemberField',
+                      $invoke: 'weApp.recordTypes.setMemberField',
                       args: [{ $: 'member.rowId' }, 'defaultValue', { $: 'arg.detail' }],
                     },
                   },
@@ -270,7 +273,7 @@ const defaultValueControl: SchemaNode = {
                     placeholder: { $: "member.type == 'link' ? 'https://…' : 'None'" },
                     value: { $: 'member.defaultValue' },
                     onInput: {
-                      $invoke: 'shapeStore.setMemberField',
+                      $invoke: 'weApp.recordTypes.setMemberField',
                       args: [{ $: 'member.rowId' }, 'defaultValue', { $: 'arg.detail' }],
                     },
                   },
@@ -295,7 +298,7 @@ const defaultValueControl: SchemaNode = {
 const propertyDetail: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'member.rowId in shapeStore.expandedMembers' },
+    condition: { $: 'member.rowId in weApp.recordTypes.expandedMembers' },
     enterTransition: [
       { type: 'reveal', duration: 200 },
       { type: 'fade', duration: 150 },
@@ -319,12 +322,12 @@ const propertyDetail: SchemaNode = {
                     placeholder: 'fiction, non-fiction, poetry',
                     value: { $: 'member.options' },
                     onInput: {
-                      $invoke: 'shapeStore.setMemberField',
+                      $invoke: 'weApp.recordTypes.setMemberField',
                       args: [{ $: 'member.rowId' }, 'options', { $: 'arg.detail' }],
                     },
                     // The default picker below is built from these, so the edit is published when
                     // it is finished rather than on every keystroke.
-                    onBlur: { $invoke: 'shapeStore.commitDraft' },
+                    onBlur: { $invoke: 'weApp.recordTypes.commitDraft' },
                   },
                 },
               ],
@@ -353,10 +356,10 @@ const propertyDetail: SchemaNode = {
                 placeholder: 'The title as spoken, without a subtitle.',
                 value: { $: 'member.hint' },
                 onInput: {
-                  $invoke: 'shapeStore.setMemberField',
+                  $invoke: 'weApp.recordTypes.setMemberField',
                   args: [{ $: 'member.rowId' }, 'hint', { $: 'arg.detail' }],
                 },
-                onBlur: { $invoke: 'shapeStore.commitDraft' },
+                onBlur: { $invoke: 'weApp.recordTypes.commitDraft' },
               },
             },
           ],
@@ -408,7 +411,7 @@ const propertyRow: SchemaNode = {
                 options: PROPERTY_TYPE_OPTIONS,
                 value: { $: 'member.type' },
                 onChange: {
-                  $invoke: 'shapeStore.setMemberField',
+                  $invoke: 'weApp.recordTypes.setMemberField',
                   args: [{ $: 'member.rowId' }, 'type', { $: 'arg.detail' }],
                 },
               },
@@ -428,7 +431,7 @@ const propertyRow: SchemaNode = {
                 size: 'sm',
                 checked: { $: 'member.required' },
                 onChange: {
-                  $invoke: 'shapeStore.setMemberField',
+                  $invoke: 'weApp.recordTypes.setMemberField',
                   args: [{ $: 'member.rowId' }, 'required', { $: 'arg.detail' }],
                 },
               },
@@ -443,7 +446,7 @@ const propertyRow: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'member.rowId == shapeStore.draftNameMember' },
+                condition: { $: 'member.rowId == weApp.recordTypes.draftNameMember' },
                 then: {
                   type: 'we-badge',
                   props: { size: 'xs', tone: 'accent' },
@@ -478,7 +481,7 @@ const propertyRow: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: '!(member.rowId in shapeStore.expandedMembers) && member.hint' },
+            condition: { $: '!(member.rowId in weApp.recordTypes.expandedMembers) && member.hint' },
             enterTransition: [
               { type: 'reveal', duration: 200 },
               { type: 'fade', duration: 150 },
@@ -555,10 +558,10 @@ const relationshipRow: SchemaNode = {
                 // of links. No persistent label: the arrow icon beside the picker carries the
                 // direction once a target is chosen.
                 placeholder: 'Links to…',
-                options: { $: 'shapeStore.relationshipTargets' },
+                options: { $: 'weApp.recordTypes.relationshipTargets' },
                 value: { $: 'member.target' },
                 onChange: {
-                  $invoke: 'shapeStore.setMemberField',
+                  $invoke: 'weApp.recordTypes.setMemberField',
                   args: [{ $: 'member.rowId' }, 'target', { $: 'arg.detail' }],
                 },
               },
@@ -571,7 +574,7 @@ const relationshipRow: SchemaNode = {
                 labelOn: 'Many',
                 checked: { $: 'member.many' },
                 onChange: {
-                  $invoke: 'shapeStore.setMemberField',
+                  $invoke: 'weApp.recordTypes.setMemberField',
                   args: [{ $: 'member.rowId' }, 'many', { $: 'arg.detail' }],
                 },
               },
@@ -619,7 +622,7 @@ const memberRow: SchemaNode = {
 const generateButton: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: '!shapeStore.editingShapeId && shapeStore.aiAvailable' },
+    condition: { $: '!weApp.recordTypes.editingId && weApp.recordTypes.aiAvailable' },
     then: {
       type: 'we-tooltip',
       props: { content: 'Fill in the fields from the name and description — and anything above still left blank' },
@@ -628,18 +631,20 @@ const generateButton: SchemaNode = {
           type: 'we-button',
           props: {
             variant: 'soft',
-            loading: { $: 'shapeStore.generating' },
+            loading: { $: 'weApp.recordTypes.generating' },
             // 'none' is the only state with nothing to work from. A generation that would discard
             // written rows stays clickable and asks instead — refusing the click outright is what made
             // the first attempt the only attempt.
-            disabled: { $: "shapeStore.generating || shapeStore.generateIntent == 'none'" },
-            onClick: { $invoke: 'shapeStore.requestGenerateFields' },
+            disabled: { $: "weApp.recordTypes.generating || weApp.recordTypes.generateIntent == 'none'" },
+            onClick: { $invoke: 'weApp.recordTypes.requestGenerateFields' },
           },
           children: [
             { type: 'we-icon', props: { name: 'sparkle' } },
             {
               type: 'we-text',
-              children: [{ $: "shapeStore.generateIntent in ['regenerate', 'replace'] ? 'Regenerate' : 'Generate'" }],
+              children: [
+                { $: "weApp.recordTypes.generateIntent in ['regenerate', 'replace'] ? 'Regenerate' : 'Generate'" },
+              ],
             },
           ],
         },
@@ -648,7 +653,7 @@ const generateButton: SchemaNode = {
   },
 };
 
-/** The wizard: create or edit one model. Mounted while `shapeStore.shapeDraft` is non-null. */
+/** The wizard: create or edit one model. Mounted while `shapeStore.draft` is non-null. */
 const shapeWizardModal: SchemaNode = {
   type: 'we-modal',
   // Backdrop and close button both route through the guard — that click was the way a half-written
@@ -657,13 +662,13 @@ const shapeWizardModal: SchemaNode = {
   // hand-written `min(850px, 92vw)` this replaced was the modal reinventing its own gutter, which
   // `size` now carries for every modal — and the 850 included the padding, which is why it looked
   // like a number nobody could have guessed.
-  props: { size: 'lg', close: { $invoke: 'shapeStore.requestCloseWizard' } },
+  props: { size: 'lg', close: { $invoke: 'weApp.recordTypes.requestCloseWizard' } },
   children: [
     {
       type: 'we-text',
       slot: 'header',
       props: { variant: 'heading-md', textAlign: 'center' },
-      children: [{ $: "shapeStore.editingShapeId ? 'Edit model' : 'New model'" }],
+      children: [{ $: "weApp.recordTypes.editingId ? 'Edit model' : 'New model'" }],
     },
     {
       type: 'Column',
@@ -698,8 +703,8 @@ const shapeWizardModal: SchemaNode = {
                 {
                   type: 'we-icon-picker',
                   props: {
-                    value: { $: 'shapeStore.shapeDraft.icon' },
-                    onChange: { $invoke: 'shapeStore.setShapeField', args: ['icon', { $: 'arg.detail' }] },
+                    value: { $: 'weApp.recordTypes.draft.icon' },
+                    onChange: { $invoke: 'weApp.recordTypes.setDraftField', args: ['icon', { $: 'arg.detail' }] },
                   },
                 },
               ],
@@ -714,10 +719,10 @@ const shapeWizardModal: SchemaNode = {
                     // Runs the words together on purpose: it is the spelling the field accepts, and
                     // the placeholder is the first place anyone learns that multi-word names are fine.
                     placeholder: 'BookRecommendation',
-                    value: { $: 'shapeStore.shapeDraft.name' },
+                    value: { $: 'weApp.recordTypes.draft.name' },
                     // Renaming changes what queries resolve, so an existing model's name is fixed.
-                    disabled: { $: 'shapeStore.editingShapeId' },
-                    onInput: { $invoke: 'shapeStore.setShapeField', args: ['name', { $: 'arg.detail' }] },
+                    disabled: { $: 'weApp.recordTypes.editingId' },
+                    onInput: { $invoke: 'weApp.recordTypes.setDraftField', args: ['name', { $: 'arg.detail' }] },
                   },
                 },
               ],
@@ -734,8 +739,8 @@ const shapeWizardModal: SchemaNode = {
               props: {
                 rows: 1,
                 placeholder: 'A book someone in the group recommended',
-                value: { $: 'shapeStore.shapeDraft.description' },
-                onInput: { $invoke: 'shapeStore.setShapeField', args: ['description', { $: 'arg.detail' }] },
+                value: { $: 'weApp.recordTypes.draft.description' },
+                onInput: { $invoke: 'weApp.recordTypes.setDraftField', args: ['description', { $: 'arg.detail' }] },
               },
             },
           ],
@@ -755,8 +760,8 @@ const shapeWizardModal: SchemaNode = {
                 // copy than to explain (see TaskBlock's rationale in @we/entities).
                 placeholder:
                   'Only counts when someone is actually recommending it, not books merely mentioned. Use the title as spoken, and the author if said.',
-                value: { $: 'shapeStore.shapeDraft.classHint' },
-                onInput: { $invoke: 'shapeStore.setShapeField', args: ['classHint', { $: 'arg.detail' }] },
+                value: { $: 'weApp.recordTypes.draft.classHint' },
+                onInput: { $invoke: 'weApp.recordTypes.setDraftField', args: ['classHint', { $: 'arg.detail' }] },
               },
             },
           ],
@@ -769,7 +774,7 @@ const shapeWizardModal: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: '!count(shapeStore.shapeDraft.members)' },
+                condition: { $: '!count(weApp.recordTypes.draft.members)' },
                 then: {
                   type: 'Column',
                   props: {
@@ -796,7 +801,7 @@ const shapeWizardModal: SchemaNode = {
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'shapeStore.aiAvailable' },
+                        condition: { $: 'weApp.recordTypes.aiAvailable' },
                         then: {
                           type: 'we-text',
                           props: { variant: 'footnote', color: 'text-faint', textAlign: 'center' },
@@ -823,12 +828,12 @@ const shapeWizardModal: SchemaNode = {
                 width: '100%',
                 // Order is the declaration order the manifest stores, and will be the field order
                 // of the derived creation form — so reordering is data, not decoration.
-                onReorder: { $invoke: 'shapeStore.reorderMembers', args: [{ $: 'arg.detail' }] },
+                onReorder: { $invoke: 'weApp.recordTypes.reorderMembers', args: [{ $: 'arg.detail' }] },
               },
               children: [
                 {
                   type: '$each',
-                  props: { items: { $: 'shapeStore.shapeDraft.members' }, as: 'member' },
+                  props: { items: { $: 'weApp.recordTypes.draft.members' }, as: 'member' },
                   children: [memberRow],
                 },
               ],
@@ -839,7 +844,7 @@ const shapeWizardModal: SchemaNode = {
               children: [
                 {
                   type: 'we-button',
-                  props: { variant: 'outline', size: 'sm', onClick: { $invoke: 'shapeStore.addProperty' } },
+                  props: { variant: 'outline', size: 'sm', onClick: { $invoke: 'weApp.recordTypes.addProperty' } },
                   children: [
                     { type: 'we-icon', props: { name: 'plus' } },
                     { type: 'we-text', children: ['Add property'] },
@@ -847,7 +852,7 @@ const shapeWizardModal: SchemaNode = {
                 },
                 {
                   type: 'we-button',
-                  props: { variant: 'outline', size: 'sm', onClick: { $invoke: 'shapeStore.addRelationship' } },
+                  props: { variant: 'outline', size: 'sm', onClick: { $invoke: 'weApp.recordTypes.addRelationship' } },
                   children: [
                     { type: 'we-icon', props: { name: 'arrow-right' } },
                     { type: 'we-text', children: ['Add relationship'] },
@@ -902,10 +907,10 @@ const shapeWizardModal: SchemaNode = {
                   type: 'we-switch',
                   props: {
                     size: 'sm',
-                    checked: { $: 'shapeStore.shapeDraft.extractable' },
+                    checked: { $: 'weApp.recordTypes.draft.extractable' },
                     // Bare `event.detail` — an operator around it would resolve at render time,
                     // before the event exists.
-                    onChange: { $invoke: 'shapeStore.setInterpretable', args: [{ $: 'event.detail' }] },
+                    onChange: { $invoke: 'weApp.recordTypes.setInterpretable', args: [{ $: 'event.detail' }] },
                   },
                 },
               ],
@@ -923,7 +928,7 @@ const shapeWizardModal: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'shapeStore.interpretationNeedsIdentity' },
+                condition: { $: 'weApp.recordTypes.interpretationNeedsIdentity' },
                 then: {
                   type: 'we-alert',
                   props: { tone: 'warning' },
@@ -954,9 +959,11 @@ const shapeWizardModal: SchemaNode = {
               props: {
                 size: 'sm',
                 width: '240px',
-                options: { $: 'shapeStore.identityOptions' },
-                value: { $: "shapeStore.shapeDraft.identityMember ? shapeStore.shapeDraft.identityMember : 'none'" },
-                onChange: { $invoke: 'shapeStore.setIdentityMember', args: [{ $: 'arg.detail' }] },
+                options: { $: 'weApp.recordTypes.identityOptions' },
+                value: {
+                  $: "weApp.recordTypes.draft.identityMember ? weApp.recordTypes.draft.identityMember : 'none'",
+                },
+                onChange: { $invoke: 'weApp.recordTypes.setIdentityMember', args: [{ $: 'arg.detail' }] },
               },
             },
           ],
@@ -989,9 +996,9 @@ const shapeWizardModal: SchemaNode = {
               props: {
                 size: 'sm',
                 width: '240px',
-                options: { $: 'shapeStore.nameOptions' },
-                value: { $: "shapeStore.shapeDraft.nameMember ? shapeStore.shapeDraft.nameMember : 'none'" },
-                onChange: { $invoke: 'shapeStore.setNameMember', args: [{ $: 'arg.detail' }] },
+                options: { $: 'weApp.recordTypes.nameOptions' },
+                value: { $: "weApp.recordTypes.draft.nameMember ? weApp.recordTypes.draft.nameMember : 'none'" },
+                onChange: { $invoke: 'weApp.recordTypes.setNameMember', args: [{ $: 'arg.detail' }] },
               },
             },
           ],
@@ -999,14 +1006,14 @@ const shapeWizardModal: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'count(shapeStore.draftErrors)' },
+            condition: { $: 'count(weApp.recordTypes.draftErrors)' },
             then: {
               type: 'Column',
               props: { gap: '100' },
               children: [
                 {
                   type: '$each',
-                  props: { items: { $: 'shapeStore.draftErrors' }, as: 'error' },
+                  props: { items: { $: 'weApp.recordTypes.draftErrors' }, as: 'error' },
                   children: [{ type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'error' }] }],
                 },
               ],
@@ -1022,18 +1029,18 @@ const shapeWizardModal: SchemaNode = {
       children: [
         {
           type: 'we-button',
-          props: { variant: 'ghost', onClick: { $invoke: 'shapeStore.requestCloseWizard' } },
+          props: { variant: 'ghost', onClick: { $invoke: 'weApp.recordTypes.requestCloseWizard' } },
           children: ['Cancel'],
         },
         {
           type: 'we-button',
           props: {
             variant: 'solid',
-            loading: { $: 'shapeStore.savingShape' },
-            disabled: { $: 'shapeStore.savingShape' },
-            onClick: { $invoke: 'shapeStore.saveShapeDraft' },
+            loading: { $: 'weApp.recordTypes.savingDraft' },
+            disabled: { $: 'weApp.recordTypes.savingDraft' },
+            onClick: { $invoke: 'weApp.recordTypes.saveShapeDraft' },
           },
-          children: [{ $: "shapeStore.editingShapeId ? 'Save changes' : 'Create model'" }],
+          children: [{ $: "weApp.recordTypes.editingId ? 'Save changes' : 'Create model'" }],
         },
       ],
     },
@@ -1049,8 +1056,8 @@ const shapeWizardModal: SchemaNode = {
   with the declared hint, so "holds something" is true of an editor nobody has touched.
 */
 const hintGuard = discardGuard({
-  dirty: { $: 'shapeStore.hintEditorDirty' },
-  close: { $invoke: 'shapeStore.closeHintEditor' },
+  dirty: { $: 'weApp.recordTypes.hintEditorDirty' },
+  close: { $invoke: 'weApp.recordTypes.closeHintEditor' },
   title: 'Discard these hints?',
   body: 'The hints you have written will be lost. They have not been saved to this space.',
   keepLabel: 'Keep editing',
@@ -1073,12 +1080,12 @@ const hintEditorModal: SchemaNode = {
         {
           type: 'we-text',
           props: { variant: 'heading-sm' },
-          children: [{ $: '`AI hints — ${shapeStore.hintEditor.entity}`' }],
+          children: [{ $: '`AI hints — ${weApp.recordTypes.hintEditor.entity}`' }],
         },
         {
           type: '$if',
           props: {
-            condition: { $: 'shapeStore.hintEditor.customized' },
+            condition: { $: 'weApp.recordTypes.hintEditor.customized' },
             then: { type: 'we-badge', props: { tone: 'accent' }, children: ['Customized for this space'] },
             else: { type: 'we-badge', props: {}, children: ['Using defaults'] },
           },
@@ -1104,15 +1111,15 @@ const hintEditorModal: SchemaNode = {
               type: 'we-textarea',
               props: {
                 rows: 3,
-                value: { $: 'shapeStore.hintEditor.classHint' },
-                onInput: { $invoke: 'shapeStore.setHintDraft', args: ['class', { $: 'arg.detail' }] },
+                value: { $: 'weApp.recordTypes.hintEditor.classHint' },
+                onInput: { $invoke: 'weApp.recordTypes.setHintDraft', args: ['class', { $: 'arg.detail' }] },
               },
             },
           ],
         },
         {
           type: '$each',
-          props: { items: { $: 'shapeStore.hintEditor.rows' }, as: 'row' },
+          props: { items: { $: 'weApp.recordTypes.hintEditor.rows' }, as: 'row' },
           children: [
             {
               type: 'we-form-field',
@@ -1125,7 +1132,7 @@ const hintEditorModal: SchemaNode = {
                     placeholder: 'No hint — the AI sees only the field name and type',
                     value: { $: 'row.hint' },
                     onInput: {
-                      $invoke: 'shapeStore.setHintDraft',
+                      $invoke: 'weApp.recordTypes.setHintDraft',
                       args: [{ $: 'row.name' }, { $: 'arg.detail' }],
                     },
                   },
@@ -1144,13 +1151,13 @@ const hintEditorModal: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'shapeStore.hintEditor.customized' },
+            condition: { $: 'weApp.recordTypes.hintEditor.customized' },
             then: {
               type: 'we-button',
               props: {
                 variant: 'ghost',
-                loading: { $: 'shapeStore.hintBusy' },
-                onClick: { $invoke: 'shapeStore.resetHintEditor' },
+                loading: { $: 'weApp.recordTypes.hintBusy' },
+                onClick: { $invoke: 'weApp.recordTypes.resetHintEditor' },
               },
               children: [
                 { type: 'we-icon', props: { name: 'arrows-clockwise' } },
@@ -1175,9 +1182,9 @@ const hintEditorModal: SchemaNode = {
               type: 'we-button',
               props: {
                 variant: 'solid',
-                loading: { $: 'shapeStore.hintBusy' },
-                disabled: { $: 'shapeStore.hintBusy' },
-                onClick: { $invoke: 'shapeStore.saveHintEditor' },
+                loading: { $: 'weApp.recordTypes.hintBusy' },
+                disabled: { $: 'weApp.recordTypes.hintBusy' },
+                onClick: { $invoke: 'weApp.recordTypes.saveHintEditor' },
               },
               children: ['Save for this space'],
             },
@@ -1198,13 +1205,13 @@ const hintEditorModal: SchemaNode = {
  * is not itself dismissed by the backdrop click that raised the question.
  */
 const discardConfirmModal: SchemaNode = confirmModal({
-  open: { $: 'shapeStore.confirmDiscard' },
-  close: { $invoke: 'shapeStore.cancelDiscard' },
+  open: { $: 'weApp.recordTypes.confirmDiscard' },
+  close: { $invoke: 'weApp.recordTypes.cancelDiscard' },
   title: 'Discard this model?',
   body: 'What you have filled in will be lost. Nothing has been saved to the space yet.',
   cancelLabel: 'Keep editing',
   confirmLabel: 'Discard',
-  confirm: { $invoke: 'shapeStore.cancelShapeWizard' },
+  confirm: { $invoke: 'weApp.recordTypes.cancelWizard' },
 });
 
 /**
@@ -1215,19 +1222,19 @@ const discardConfirmModal: SchemaNode = confirmModal({
  * dialogs. Beside the wizard rather than inside it, like the discard confirmation.
  */
 const replaceFieldsConfirmModal: SchemaNode = confirmModal({
-  open: { $: 'shapeStore.confirmReplaceFields' },
-  close: { $invoke: 'shapeStore.cancelReplaceFields' },
+  open: { $: 'weApp.recordTypes.confirmReplaceFields' },
+  close: { $invoke: 'weApp.recordTypes.cancelReplaceFields' },
   title: 'Replace the fields below?',
   body: 'Generating starts the field list again from the name, description and AI hint. The fields you have written will be replaced.',
   cancelLabel: 'Keep them',
   confirmLabel: 'Replace',
-  confirm: { $invoke: 'shapeStore.generateShapeFields' },
+  confirm: { $invoke: 'weApp.recordTypes.generateFields' },
 });
 
 /** The modals `shapeStore` opens. The host mounts them once. */
 export const modelEditorModals: SchemaNode[] = [
-  { type: '$if', props: { condition: { $: 'shapeStore.shapeDraft' }, then: shapeWizardModal } },
-  { type: '$if', props: { condition: { $: 'shapeStore.hintEditor' }, then: hintEditorModal } },
+  { type: '$if', props: { condition: { $: 'weApp.recordTypes.draft' }, then: shapeWizardModal } },
+  { type: '$if', props: { condition: { $: 'weApp.recordTypes.hintEditor' }, then: hintEditorModal } },
   discardConfirmModal,
   replaceFieldsConfirmModal,
 ];

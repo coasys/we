@@ -85,17 +85,17 @@ const eventCard: SchemaNode = {
           type: 'Column',
           props: { gap: '200', flex: '1', minWidth: '0' },
           children: [
-            { type: 'we-text', props: { variant: 'heading-sm' }, children: [{ $: 'event.title' }] },
-            agentByline({ did: { $: 'event.author' }, timestamp: { $: 'event.createdAt' }, avatarSize: 'xs' }),
+            { type: 'we-text', props: { variant: 'heading-sm' }, children: [{ $: 'meetup.title' }] },
+            agentByline({ did: { $: 'meetup.author' }, timestamp: { $: 'meetup.createdAt' }, avatarSize: 'xs' }),
           ],
         },
-        rsvpButtons('event'),
+        rsvpButtons('meetup'),
       ],
     },
     {
       type: 'BlockRenderer',
       props: {
-        editorState: { $: 'event.editorState' },
+        editorState: { $: 'meetup.editorState' },
       },
     },
     {
@@ -105,21 +105,25 @@ const eventCard: SchemaNode = {
         // The roster: who said they are coming. `minHeight` on the row because AvatarStack has no
         // height with no avatars, and profiles resolve after the record they belong to — without a
         // floor the row collapses and then shoves everything below it down a second time.
-        peopleRow({ items: { $: `${ON_EVENTS}.byNode[event.id].committed` }, dids: true, noun: 'going', max: 6 }),
+        peopleRow({ items: { $: `${ON_EVENTS}.byNode[meetup.id].committed` }, dids: true, noun: 'going', max: 6 }),
       ],
     },
   ],
 };
 
 export const eventsTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Events',
     description: 'Events with RSVPs, built from involvements, event blocks and the calendar.',
     icon: 'calendar',
     // Retro's warmer primary hue suits an invitation better than the neutral default.
     themeId: 'retro',
-    requires: { contracts: ['identity', 'space-settings', 'vocabulary'], functions: ['involvements'] },
+    requires: {
+      catalogs: { core: '^1' },
+      contracts: { identity: '^0.5', 'space-settings': '^0.5', vocabulary: '^0.2' },
+      functions: { involvements: '^0.1' },
+    },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', minHeight: '100%', ax: 'center' },
@@ -154,7 +158,7 @@ export const eventsTemplate: TemplateSchema = {
 
         collectionFeed({
           kind: KIND.event,
-          as: 'event',
+          as: 'meetup',
           // Ascending: an events list is a schedule, and a schedule reads forwards. (Sorting by the
           // event's own start date rather than when it was posted wants an `EventBlock` child's
           // field, which is relation-property ordering — available, but it needs the block

@@ -31,8 +31,8 @@ function walk(node: unknown, out: Node[] = []): Node[] {
   return out;
 }
 
-const CORE_HINTS = "filter(shapeStore.hintEntities, { source: 'core' })";
-const DNA_PAGE = "count(filter(templateStore.currentTemplate.routes, { path: '/dna' }))";
+const CORE_HINTS = "filter(weApp.recordTypes.hintableTypes, { source: 'core' })";
+const DNA_PAGE = "count(filter(weApp.templates.currentTemplate.routes, { path: '/dna' }))";
 
 const lists = (node: unknown) =>
   walk(node).filter(

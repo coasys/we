@@ -31,7 +31,7 @@ export interface EditorStore {
   startFork: () => void;
   startFresh: () => void;
   /**
-   * Name a new view for a view slot — a row of `spaceStore.viewSlots` — which is then made drawing what
+   * Name a new view for a view slot — a row of `spaceSettings.viewSlots` — which is then made drawing what
    * the slot hands over, shown in the slot for this reader, and edited there.
    */
   startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;

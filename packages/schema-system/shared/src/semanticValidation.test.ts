@@ -285,7 +285,7 @@ describe('BlockComposer save handshake', () => {
           type: 'BlockComposer',
           props: {
             onReady: { $setLocal: 'savePost', value: { $: 'event.save' } },
-            onSave: { $invoke: 'recordStore.createCardOnCanvas', args: [{ $: 'arg' }, { canvas: 'c1' }] },
+            onSave: { $invoke: 'weApp.content.createCardOnCanvas', args: [{ $: 'arg' }, { canvas: 'c1' }] },
           },
         },
       ],
@@ -631,7 +631,7 @@ describe('a dialog asking about what the host asks about anyway', () => {
     ({ type: '$if', props: { condition: { $: 'true' }, then: { type: 'we-modal', children } } }) as SchemaNode;
   const deleteButton = {
     type: 'we-button',
-    props: { onClick: { $invoke: 'spaceStore.removeSpace', args: ['s1'] } },
+    props: { onClick: { $invoke: 'weApp.spaces.removeSpace', args: ['s1'] } },
   };
 
   it('warns about a confirmation in front of a delete', () => {
@@ -1102,5 +1102,23 @@ describe('leaveGuard', () => {
   it('refuses a guard with no `when`, and a message that is not text', () => {
     expect(messages(form({ message: 'Unsaved' }), 'error').join(' ')).toMatch(/leaveGuard is/);
     expect(messages(form({ when: true, message: 3 }), 'error').join(' ')).toMatch(/leaveGuard.message is text/);
+  });
+});
+
+describe('the current dataset', () => {
+  it("rejects a field read off currentDataset, the backend's own handle", () => {
+    const node: SchemaNode = {
+      type: '$if',
+      props: { condition: { $: 'space.id == currentDataset.id' }, then: { type: 'we-text', children: ['x'] } },
+    };
+    expect(messages(node, 'error').some((m) => m.startsWith('currentDataset.id:'))).toBe(true);
+  });
+
+  it('accepts currentDataset as a value', () => {
+    const node: SchemaNode = {
+      type: '$if',
+      props: { condition: { $: 'currentDataset' }, then: { type: 'we-text', children: ['x'] } },
+    };
+    expect(messages(node, 'error').filter((m) => m.startsWith('currentDataset'))).toEqual([]);
   });
 });

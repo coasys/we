@@ -26,12 +26,12 @@
 import type { SchemaNode } from '@we/schema-shared';
 
 /** Answer with nothing — the cancellation every exit shares. */
-const cancel = { $invoke: 'shellStore.chooseScreenSource', args: [''] };
+const cancel = { $invoke: 'weApp.chrome.chooseScreenSource', args: [''] };
 
 export const screenSourcePrompt: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(shellStore.pendingScreenSources)' },
+    condition: { $: 'count(weApp.chrome.pendingScreenSources)' },
     then: {
       type: 'we-modal',
       props: { size: 'lg', close: cancel },
@@ -55,7 +55,7 @@ export const screenSourcePrompt: SchemaNode = {
           children: [
             {
               type: '$each',
-              props: { items: { $: 'shellStore.pendingScreenSources' }, as: 'source' },
+              props: { items: { $: 'weApp.chrome.pendingScreenSources' }, as: 'source' },
               children: [
                 {
                   type: 'we-button',
@@ -66,7 +66,7 @@ export const screenSourcePrompt: SchemaNode = {
                     p: '200',
                     hoverProps: { bg: 'surface-hover' },
                     focusProps: { bg: 'surface-hover' },
-                    onClick: { $invoke: 'shellStore.chooseScreenSource', args: [{ $: 'source.id' }] },
+                    onClick: { $invoke: 'weApp.chrome.chooseScreenSource', args: [{ $: 'source.id' }] },
                   },
                   children: [
                     {

@@ -27,9 +27,9 @@ import type { EntityManifest } from '@we/backend-shared';
  *
  * ## The predicate namespace
  *
- * `we://module/notes/<property>` (snake-cased), minted by the compiler from the names below — the
- * convention this module set when it was the first to own an entity. Predicates are how existing data
- * is found; they are identifiers, never edited in place.
+ * `we://module/notes/<property>`, minted by the compiler from the names below by the Records spec's
+ * rule: the module's namespace and the field's name. Predicates are how existing data is found; they
+ * are identifiers, never edited in place.
  */
 export const NOTES_MANIFEST: EntityManifest = {
   version: '1',
@@ -52,10 +52,10 @@ export const NOTES_MANIFEST: EntityManifest = {
 
 /** The predicates this module owns — named so the scheme stays greppable and testable. */
 export const NOTE_PREDICATES = {
-  noteId: 'we://module/notes/note_id',
+  noteId: 'we://module/notes/noteId',
   ref: 'we://module/notes/ref',
-  spaceName: 'we://module/notes/space_name',
-  sharedAt: 'we://module/notes/shared_at',
+  spaceName: 'we://module/notes/spaceName',
+  sharedAt: 'we://module/notes/sharedAt',
 } as const;
 
 /** The kind a note is written as — a post's. See the header. */

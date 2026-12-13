@@ -166,6 +166,99 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.credentialEntered()).toBe(false);
   });
 
+  describe('answering a step (session.submitSignIn)', () => {
+    it('refuses an action the current step does not offer', async () => {
+      const { store } = mount(agentSession({ hasAgent: true, unlocked: false }).port);
+      await flush();
+      expect(store.signIn().actions.map((a) => a.id)).toEqual(['unlock']);
+      expect(await store.submitSignIn('create', { name: 'Ada' })).toMatchObject({
+        status: 'refused',
+        why: 'no-step',
+      });
+    });
+
+    it('unlocks with the host field, and says an empty field or a wrong password is invalid', async () => {
+      const session = agentSession({ hasAgent: true, unlocked: false });
+      const { store } = mount(session.port);
+      await flush();
+      expect(await store.submitSignIn('unlock')).toMatchObject({ status: 'refused', why: 'invalid' });
+      expect(session.asked).toEqual([]);
+
+      session.state.refuse = new Error('Incorrect password');
+      credential.set('nope');
+      expect(await store.submitSignIn('unlock')).toMatchObject({ status: 'refused', why: 'invalid' });
+      expect(store.signIn().error).not.toBe('');
+
+      session.state.refuse = null;
+      credential.set('hunter2');
+      expect(await store.submitSignIn('unlock', { password: 'ignored' })).toMatchObject({ status: 'done' });
+      await flush();
+      // The password came from the host field, never from the values.
+      expect(session.asked).toEqual(['signIn:nope', 'signIn:hunter2']);
+      expect(store.bootState()).toBe('ready');
+    });
+
+    it('says a sign-in that timed out failed, in the words the screen shows', async () => {
+      const session = agentSession({ hasAgent: true, unlocked: false });
+      const { store } = mount(session.port);
+      await flush();
+      session.state.refuse = new SessionTimeoutError();
+      credential.set('right');
+      const outcome = await store.submitSignIn('unlock');
+      expect(outcome).toMatchObject({ status: 'refused', why: 'failed' });
+      expect(JSON.stringify(outcome)).toContain('taking longer than usual');
+    });
+
+    it('creates an account through the lent steps, picture first, and refuses a missing name', async () => {
+      const { store } = mount(agentSession({ hasAgent: false, unlocked: false }).port);
+      await flush();
+      const calls: string[] = [];
+      expect(await store.submitSignIn('create', { name: 'Ada' })).toMatchObject({ why: 'failed' });
+      store.provideSignInSteps({
+        completeAccountSetup: async (name) => void calls.push(`setup:${name}`),
+        choosePicture: async (picked) => void calls.push(`picture:${String(picked)}`),
+        skipAiSetup: () => void calls.push('skip'),
+      });
+      expect(await store.submitSignIn('create', { name: '  ' })).toMatchObject({ why: 'invalid' });
+      expect(calls).toEqual([]);
+      expect(await store.submitSignIn('create', { name: ' Ada ', picture: 'file:1' })).toMatchObject({
+        status: 'done',
+      });
+      expect(calls).toEqual(['picture:file:1', 'setup:Ada']);
+    });
+
+    it('reports a setup that throws as failed, with its message', async () => {
+      const { store } = mount(agentSession({ hasAgent: false, unlocked: false }).port);
+      await flush();
+      store.provideSignInSteps({
+        completeAccountSetup: () => Promise.reject(new Error('Disk full')),
+        choosePicture: async () => {},
+        skipAiSetup: () => {},
+      });
+      expect(await store.submitSignIn('create', { name: 'Ada' })).toMatchObject({
+        status: 'refused',
+        why: 'failed',
+      });
+    });
+
+    it('skips the AI step through the lent steps', async () => {
+      const session = agentSession({ hasAgent: false, unlocked: false });
+      const { store } = mount(session.port);
+      await flush();
+      const calls: string[] = [];
+      store.provideSignInSteps({
+        completeAccountSetup: async () => {},
+        choosePicture: async () => {},
+        skipAiSetup: () => void calls.push('skip'),
+      });
+      await store.createAgent('pw');
+      store.holdForAiSetup();
+      expect(store.signIn().part).toBe('host.signIn.form');
+      expect(await store.submitSignIn('skip')).toMatchObject({ status: 'done' });
+      expect(calls).toEqual(['skip']);
+    });
+  });
+
   it('says a refused password is wrong, and stops saying so once the field is edited', async () => {
     const session = agentSession({ hasAgent: true, unlocked: false });
     const { store } = mount(session.port);

@@ -1,3 +1,6 @@
+import { existsSync, readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+
 import { describe, expect, it } from 'vitest';
 
 import {
@@ -5,23 +8,25 @@ import {
   CONTRACT_NAMESPACES,
   contractMemberNamed,
   HOST_CONTRACTS,
-  HOST_ONLY_EQUIVALENTS,
-  hostOnlyUses,
   NEUTRAL_NAMESPACES,
+  READ_STATUS_SUFFIX,
+  statusName,
+  weAppUses,
 } from '../src/contracts';
 
 describe('host contracts', () => {
-  it('are the twelve, each versioned', () => {
+  it('are the thirteen, each versioned', () => {
     expect(HOST_CONTRACTS.map((p) => p.id)).toEqual([
       'navigation',
       'view-state',
+      'session',
       'layout',
       'presence',
       'identity',
       'space-settings',
       'appearance',
       'vocabulary',
-      'entities',
+      'record-types',
       'workflows',
       'history',
       'shell',
@@ -39,13 +44,14 @@ describe('host contracts', () => {
     expect(HOST_CONTRACTS.map((p) => p.namespace)).toEqual([
       'navigation',
       'viewState',
+      'session',
       'layout',
       'presence',
       'identity',
       'spaceSettings',
       'appearance',
       'vocabulary',
-      'entities',
+      'recordTypes',
       'workflows',
       'history',
       'shell',
@@ -120,31 +126,91 @@ describe('host contracts', () => {
       }
     }
   });
+});
 
-  it('never offer a neutral equivalent for a member a contract holds', () => {
-    for (const member of Object.keys(HOST_ONLY_EQUIVALENTS)) expect(CONTRACT_MEMBERS.has(member), member).toBe(false);
+describe('one read status', () => {
+  const members = [...CONTRACT_MEMBERS.values()].map(({ member }) => member);
+  const names = new Set(members.map((member) => member.path));
+
+  it('has no member whose only job is to say another has answered', () => {
+    for (const member of members) {
+      expect(member.path.endsWith('Loaded'), member.path).toBe(false);
+      // A name ending in `Status` is the read status of the member before it, never a member.
+      expect(member.path.endsWith(READ_STATUS_SUFFIX), member.path).toBe(false);
+    }
+  });
+
+  it('gives every state member a status name no member holds', () => {
+    for (const member of members.filter((m) => m.kind === 'state'))
+      expect(names.has(statusName(member.path)), statusName(member.path)).toBe(false);
+  });
+
+  it('says only of state that it loads', () => {
+    for (const member of members.filter((m) => m.loads)) expect(member.kind, member.path).toBe('state');
   });
 });
 
-describe('measuring WE-host-only uses', () => {
-  const members = new Map([['spaceStore', new Set(['firstScreenOpen', 'myMentions'])]]);
-  const section = { type: 'we-text', children: [{ $: 'spaceStore.firstScreenOpen.length' }] };
-  const page = { type: 'Column', children: [section, { type: 'we-text', children: [{ $: 'spaceStore.myMentions' }] }] };
+describe("measuring uses of WE's own app contracts", () => {
+  const section = { type: 'we-text', children: [{ $: 'weApp.spaces.firstScreenOpen.length' }] };
+  const page = {
+    type: 'Column',
+    children: [
+      section,
+      { type: 'we-button', props: { onClick: { $invoke: 'weApp.chrome.setCreateSpaceOpen' } } },
+      { type: 'we-text', children: [{ $: 'navigation.currentPath' }, { $: 'weApp.nowhere.thing' }] },
+    ],
+  };
 
-  it('counts every use in one schema', () => {
-    expect(hostOnlyUses(page, members)).toEqual([
-      { member: 'spaceStore.firstScreenOpen', count: 1 },
-      { member: 'spaceStore.myMentions', count: 1 },
+  it('counts every use in one schema, and nothing outside an app contract', () => {
+    expect(weAppUses(page)).toEqual([
+      { member: 'weApp.chrome.setCreateSpaceOpen', count: 1 },
+      { member: 'weApp.spaces.firstScreenOpen', count: 1 },
     ]);
   });
 
   it('counts a section two schemas hold once, where it is first met, given one seen set', () => {
     const seen = new WeakSet<object>();
-    expect(hostOnlyUses(page, members, { seen }).map((use) => use.member)).toEqual([
-      'spaceStore.firstScreenOpen',
-      'spaceStore.myMentions',
-    ]);
+    expect(weAppUses(page, { seen })).toHaveLength(2);
     // The section on its own, after the page that embeds it: nothing new.
-    expect(hostOnlyUses(section, members, { seen })).toEqual([]);
+    expect(weAppUses(section, { seen })).toEqual([]);
+  });
+});
+
+describe('a contract over data another spec defines', () => {
+  const specRoot = resolve(import.meta.dirname, '../../../../docs/spec');
+  /** The anchors a Markdown file's headings give, as GitHub spells them. */
+  const anchors = (file: string) =>
+    new Set(
+      [...readFileSync(file, 'utf8').matchAll(/^#+ (.+)$/gm)].map(([, heading]) =>
+        heading
+          .toLowerCase()
+          .replace(/[^\p{L}\p{N} _-]/gu, '')
+          .replace(/ /g, '-'),
+      ),
+    );
+  const resolves = (link: string) => {
+    const [path, anchor] = link.split('#');
+    const file = resolve(specRoot, path);
+    return existsSync(file) && (!anchor || anchors(file).has(anchor));
+  };
+
+  it('names its spec, and every member names the section that defines it', () => {
+    const defined = HOST_CONTRACTS.filter((contract) => contract.definedBy);
+    expect(defined.map((contract) => contract.id).sort()).toEqual([
+      'record-types',
+      'session',
+      'vocabulary',
+      'workflows',
+    ]);
+    for (const contract of defined)
+      for (const member of contract.members) expect(member.definedBy, member.path).toBeTruthy();
+  });
+
+  it('links only to sections that exist', () => {
+    for (const contract of HOST_CONTRACTS) {
+      if (contract.definedBy) expect(resolves(contract.definedBy), contract.definedBy).toBe(true);
+      for (const member of contract.members)
+        if (member.definedBy) expect(resolves(member.definedBy), `${member.path} → ${member.definedBy}`).toBe(true);
+    }
   });
 });

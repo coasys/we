@@ -61,6 +61,9 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       owned?: (id: string) => boolean;
       /** An agent on the backend, recording what it is handed. */
       agentRuns?: unknown[];
+      /** The node's model, in place of one that answers nothing. */
+      converse?: (request: { tools?: { name: string }[]; turns: unknown[] }) => Promise<unknown>;
+      library?: EditorSessionHost['library'];
     } = {},
   ) {
     const { signal, untrack } = reactivity;
@@ -88,7 +91,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     let nextThemeId = 0;
 
     const languageModel = {
-      converse: async () => ({ text: '' }),
+      converse: options.converse ?? (async () => ({ text: '' })),
       available: async () => (asked.push('available'), true),
       status: async () => ({ state: 'ready' as const, name: 'small', model: 'small', detail: '' }),
     };
@@ -186,6 +189,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       models: () => [],
       currentSpace: () => null,
       showInSlot: (slot, viewId) => void shown.push(`${slot}:${viewId}`),
+      ...(options.library ? { library: options.library } : {}),
       platform: { listen: () => () => {}, now: () => options.now ?? 0, randomId: () => 'abcdefgh' },
       toasts: {
         info: (m) => told.push(m),
@@ -273,6 +277,41 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     await session.sendMessage('Change the heading');
     // Not handed over: a backend's released tools can be older than view slots.
     expect(agentRuns).toHaveLength(1);
+  });
+
+  it('offers the chat the person’s library beside the template, and keeps a part of it', async () => {
+    const kept: TemplateSchema[] = [];
+    const offered: string[][] = [];
+    let call = 0;
+    const { session } = mount({
+      converse: async (request) => {
+        offered.push((request.tools ?? []).map((t) => t.name));
+        call++;
+        // n2: the model's name for the text under the root.
+        if (call === 1)
+          return {
+            text: '',
+            calls: [{ id: 'k', name: 'keep_part', arguments: { node: 'n2', name: 'Greeting' } }],
+            finish: 'tool_calls',
+          };
+        return { text: 'Kept it.', calls: [], finish: 'done' };
+      },
+      library: () => ({
+        keepPart: (part) => (kept.push(part), Promise.resolve('part-1')),
+        find: () => Promise.resolve([]),
+        readPart: () => Promise.resolve(undefined),
+      }),
+    });
+    session.enterTemplateEditing();
+    await session.sendMessage('Keep the greeting so I can use it elsewhere');
+    await flush();
+    // The part tools only: what is kept of a space is the space assistant's.
+    expect(offered[0]).toEqual(expect.arrayContaining(['keep_part', 'use_part', 'find_building_blocks']));
+    expect(offered[0]).not.toContain('keep_in_library');
+    expect(offered[0]).not.toContain('use_kept');
+    expect(kept).toHaveLength(1);
+    expect(kept[0]!.meta).toMatchObject({ name: 'Greeting', role: 'part' });
+    expect(kept[0]!.type).toBe('we-text');
   });
 
   it('opens a session on the template on screen and docks the chat; a built-in offers its fork instead', () => {

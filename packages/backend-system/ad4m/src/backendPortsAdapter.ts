@@ -69,6 +69,7 @@ import {
   SPACE_MODELS,
 } from './sdnaEntities';
 import { installSideBySideAuthor } from './sideBySideAuthor';
+import { createAd4mSignerPort } from './signerPort';
 import { installStagedRecords } from './stagedRecords';
 import { installToOneValues } from './toOneValues';
 import { runAd4mTransaction } from './transactions';
@@ -319,6 +320,8 @@ export function createAd4mBackendPorts(
     identity: createAd4mIdentityPort(options.identityClient ?? backendClient, options.custody, options.serving),
     // Who each device key speaks for: a person's posts from every computer they use are one author.
     persons: createAd4mPersonPort(backendClient),
+    // The agent's own key, so what this person exports is signed and checks on any host.
+    signer: createAd4mSignerPort(backendClient as Ad4mClient),
     // Per-dataset like interpretation: every operation names the space the call is in.
     call: createAd4mCallPort(),
     ephemeral,

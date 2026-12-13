@@ -15,17 +15,17 @@ import { confirmModal } from '@we/template-kit';
  * consequence of getting it wrong, are the same shape.
  */
 export const consentPrompt: SchemaNode = confirmModal({
-  open: { $: 'runtimeStore.pendingConsent' },
+  open: { $: 'weApp.runtime.pendingConsent' },
   /*
     Dismissing is denying, which is the safe direction — the app asks again, and nothing was
     granted by a click that missed. Worth stating because the hand-rolled scrim this replaced had
     no dismissal at all: no backdrop handler and no Escape, so the only way out of a consent
     request was the two buttons, and a keyboard user who could not reach them was simply stuck.
   */
-  close: { $invoke: 'runtimeStore.denyConsent' },
+  close: { $invoke: 'weApp.runtime.denyConsent' },
   // The backend's own title, so a request type we don't specifically recognise still says
   // something true rather than nothing.
-  title: { $: 'runtimeStore.pendingConsent.title' },
+  title: { $: 'weApp.runtime.pendingConsent.title' },
   tone: 'accent',
   icon: 'shield-check',
   children: [
@@ -33,7 +33,7 @@ export const consentPrompt: SchemaNode = confirmModal({
     {
       type: '$if',
       props: {
-        condition: { $: "runtimeStore.pendingConsent.kind == 'capability'" },
+        condition: { $: "weApp.runtime.pendingConsent.kind == 'capability'" },
         then: {
           type: 'Column',
           props: { gap: '400' },
@@ -44,7 +44,7 @@ export const consentPrompt: SchemaNode = confirmModal({
               children: [
                 {
                   type: 'we-avatar',
-                  props: { image: { $: 'runtimeStore.pendingConsent.app.iconUrl' }, size: 'md' },
+                  props: { image: { $: 'weApp.runtime.pendingConsent.app.iconUrl' }, size: 'md' },
                 },
                 {
                   type: 'Column',
@@ -53,12 +53,12 @@ export const consentPrompt: SchemaNode = confirmModal({
                     {
                       type: 'we-text',
                       props: { variant: 'label' },
-                      children: [{ $: 'runtimeStore.pendingConsent.app.name' }],
+                      children: [{ $: 'weApp.runtime.pendingConsent.app.name' }],
                     },
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', color: 'text-muted' },
-                      children: [{ $: 'runtimeStore.pendingConsent.app.url' }],
+                      children: [{ $: 'weApp.runtime.pendingConsent.app.url' }],
                     },
                   ],
                 },
@@ -75,7 +75,7 @@ export const consentPrompt: SchemaNode = confirmModal({
               children: [
                 {
                   type: '$each',
-                  props: { items: { $: 'runtimeStore.pendingConsent.app.capabilities' }, as: 'cap' },
+                  props: { items: { $: 'weApp.runtime.pendingConsent.app.capabilities' }, as: 'cap' },
                   children: [
                     {
                       type: 'Row',
@@ -99,7 +99,7 @@ export const consentPrompt: SchemaNode = confirmModal({
     {
       type: '$if',
       props: {
-        condition: { $: "runtimeStore.pendingConsent.kind == 'trust'" },
+        condition: { $: "weApp.runtime.pendingConsent.kind == 'trust'" },
         then: {
           type: 'Column',
           props: { gap: '300' },
@@ -107,12 +107,12 @@ export const consentPrompt: SchemaNode = confirmModal({
             {
               type: 'we-text',
               props: { variant: 'body' },
-              children: [{ $: 'runtimeStore.pendingConsent.message' }],
+              children: [{ $: 'weApp.runtime.pendingConsent.message' }],
             },
             {
               type: 'we-text',
               props: { variant: 'footnote', color: 'text-muted' },
-              children: [{ $: 'runtimeStore.pendingConsent.peerId' }],
+              children: [{ $: 'weApp.runtime.pendingConsent.peerId' }],
             },
           ],
         },
@@ -121,8 +121,8 @@ export const consentPrompt: SchemaNode = confirmModal({
   ],
   cancelLabel: 'Deny',
   confirmLabel: 'Approve',
-  busy: { $: "'approveConsent' in runtimeStore.pending" },
-  confirm: { $invoke: 'runtimeStore.approveConsent' },
+  busy: { $: "'approveConsent' in weApp.runtime.pending" },
+  confirm: { $invoke: 'weApp.runtime.approveConsent' },
 });
 
 /**
@@ -135,7 +135,7 @@ export const consentPrompt: SchemaNode = confirmModal({
 export const consentSecret: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'runtimeStore.consentSecret' },
+    condition: { $: 'weApp.runtime.consentSecret' },
     then: {
       /*
         Hand-written rather than a fragment: it has one button and nothing to confirm, so it is
@@ -145,7 +145,7 @@ export const consentSecret: SchemaNode = {
         read outside the top layer and out of reach of the keyboard.
       */
       type: 'we-modal',
-      props: { size: 'sm', ax: 'center', close: { $invoke: 'runtimeStore.dismissConsentSecret' } },
+      props: { size: 'sm', ax: 'center', close: { $invoke: 'weApp.runtime.dismissConsentSecret' } },
       children: [
         { type: 'we-icon', props: { name: 'key', color: 'accent-text', size: 'lg' } },
         { type: 'we-text', props: { variant: 'heading-sm' }, children: ['Confirmation code'] },
@@ -162,11 +162,11 @@ export const consentSecret: SchemaNode = {
             letterSpacing: 'wider',
             styles: { 'user-select': 'all' },
           },
-          children: [{ $: 'runtimeStore.consentSecret' }],
+          children: [{ $: 'weApp.runtime.consentSecret' }],
         },
         {
           type: 'we-button',
-          props: { variant: 'solid', onClick: { $invoke: 'runtimeStore.dismissConsentSecret' } },
+          props: { variant: 'solid', onClick: { $invoke: 'weApp.runtime.dismissConsentSecret' } },
           children: ['Done'],
         },
       ],

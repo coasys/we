@@ -62,6 +62,8 @@ import {
  */
 const CURSOR_CHANNEL = 'live';
 const VIEW_CHANNEL = 'live-view';
+/** The id of the mark for this agent's own pointer, which no peer's did can be. */
+export const OWN_MARK_ID = 'own-pointer';
 
 /** A face on a cursor, looked up by did rather than baked into the mark — see `cursorMark`. */
 export interface LiveFace {
@@ -79,12 +81,25 @@ export function createLiveStore(deps: ModuleStoreDeps) {
   /** This agent's own switch, per session. Never persisted — see `toggleCursors`. */
   const [cursorsOn, setCursorsOn] = signal(false);
   /**
+   * The person switched cursors off this session. Cursors start on in each space they arrive in (see
+   * `startCursors`) unless they have said "not now", which then holds until they switch them back on.
+   */
+  let offByHand = false;
+  /** Whether cursors are on because arriving turned them on, rather than the person. */
+  let byArrival = false;
+  /**
    * Bumped whenever a peer's cursor moves or expires, so the marks are re-read.
    *
    * `deps.signal`'s setter takes a **value**, not an updater — it is the smallest shape every framework
    * can supply, so there is no `set(n => n + 1)` to reach for. Read-then-write, in one helper.
    */
   const [cursorVersion, setCursorVersion] = signal(0);
+  /**
+   * Where this agent's own pointer is, while it is being shared: the trail behind it is drawn here,
+   * so the person sees the line their peers see. Only written while sharing, so a session that never
+   * switches cursors on re-reads nothing as the pointer moves.
+   */
+  const [ownAt, setOwnAt] = signal<LiveAnchor | null>(null);
   /**
    * A counter kept outside the signal, so bumping never *reads* it.
    *
@@ -165,6 +180,14 @@ export function createLiveStore(deps: ModuleStoreDeps) {
    * declaration. What is resolved here is only *permission*; the switch below is this agent's own.
    */
   const cursorsAllowed = () => settings?.().cursors !== false;
+  /**
+   * Whether cursors start on when somebody arrives, with their switch on the rail. A deployment that
+   * says no keeps them as they were: off until switched on from the call's More menu, and off again
+   * when the call ends, since that menu goes with it.
+   */
+  const onArrival = () => settings?.().cursorsOnArrival !== false;
+  /** Whether a cursor leaves a fading trail. A deployment may turn them off. */
+  const trails = () => settings?.().trails !== false;
   const drivingAllowed = () => settings?.().driving !== false;
 
   // ── Who is here, and who is listening ──────────────────────────────────────
@@ -346,6 +369,24 @@ export function createLiveStore(deps: ModuleStoreDeps) {
       stopResults();
       scope.dispose();
     };
+    startCursors();
+  }
+
+  /**
+   * Cursors on, on arriving in a space: who is here already shows in the space's people, so a pointer
+   * tells them little more, and a feature nobody knows to switch on is never seen. The rail's switch
+   * says that it is on and turns it off. Not where the space or the person has switched cursors off,
+   * and not after the person turned them off this session.
+   */
+  function startCursors(): void {
+    if (offByHand || !cursorsAllowed() || !onArrival()) return;
+    if (!cursorsOn()) {
+      setCursorsOn(true);
+      byArrival = true;
+    }
+    // Announced in each space arrived in, even where they were already on in the last one: it is what
+    // tells the people here to start publishing theirs.
+    setActivity({ type: 'live', cursors: true });
   }
 
   /**
@@ -526,11 +567,20 @@ export function createLiveStore(deps: ModuleStoreDeps) {
         added to remove. Clamped at both ends — see `easeMsFor`.
       */
       easeMs: easeMsFor(cursor.gap_ms),
+      trail: trails(),
       node: {
         type: 'we-live-cursor',
         props: { hash: did, name: face('name'), image: face('image') },
       },
     };
+  }
+
+  /**
+   * The trail behind this agent's own pointer, while it is shared: only the trail, since the pointer
+   * itself is drawn by the system. Not eased: the pointer is where it is, with no gap to cover.
+   */
+  function ownMark(at: LiveAnchor): LiveDecoration {
+    return { id: OWN_MARK_ID, at, ease: true, easeMs: 0, trail: true, trailOnly: true, node: { type: 'Box' } };
   }
 
   const marks = (): LiveDecoration[] => {
@@ -545,7 +595,9 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     */
     const fakes = fakeMarks();
     if (!cursorsOn() || !cursorsAllowed()) return fakes;
-    return [...[...held].map(([did, cursor]) => cursorMark(did, cursor)), ...fakes];
+    // Nothing but a trail, so nothing at all where trails are off.
+    const own = trails() ? ownAt() : null;
+    return [...[...held].map(([did, cursor]) => cursorMark(did, cursor)), ...(own ? [ownMark(own)] : []), ...fakes];
   };
 
   /**
@@ -575,6 +627,7 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     // The tick, not the clock — see `devCursorAnchors` for why a recompute must not move anything.
     return devCursorMarks(
       devCursorAnchors(count, surface, surface.startsWith('canvas:') ? 'world' : 'viewport', fakeTick()),
+      trails(),
     );
   }
 
@@ -684,6 +737,8 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     }
     ensureAttached();
     const next = !cursorsOn();
+    offByHand = !next;
+    byArrival = false;
     setCursorsOn(next);
     setProblem('');
     if (next) {
@@ -693,7 +748,7 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     }
   };
 
-  /** The off half of `toggleCursors`, also taken when the call ends. */
+  /** The off half of `toggleCursors`, also taken when the space switches cursors off. */
   function stopCursors(): void {
     setCursorsOn(false);
     presence?.clearActivity('live');
@@ -778,6 +833,8 @@ export function createLiveStore(deps: ModuleStoreDeps) {
 
   const stopPointer = view?.onPointer((at) => {
     pendingAt = at ? trimAnchor(at) : null;
+    if (cursorsOn() && cursorsAllowed()) setOwnAt(at);
+    else if (ownAt()) setOwnAt(null);
     // Published from the move rather than from a clock — see `schedulePublish`.
     schedulePublish();
   });
@@ -868,10 +925,10 @@ export function createLiveStore(deps: ModuleStoreDeps) {
   });
 
   /*
-    The call ends, and sharing the pointer and holding the wheel end with it. Both switches live in the
-    call's More menu, which goes with the call — left on, nothing on screen could turn them off again.
-    Only on the way out of a call: a store that never saw one leaves them as they are. Following is
-    untouched, since the rail still offers it.
+    The call ends, and holding the wheel ends with it: its switch lives in the call's More menu, which
+    goes with the call — left on, nothing on screen could release it. Only on the way out of a call: a
+    store that never saw one leaves it as it is. Cursors are untouched, since they are not the call's
+    (their switch is on the rail), and so is following, which the rail offers too.
   */
   let wasInCall = false;
   effect?.(() => {
@@ -879,8 +936,30 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     const ended = wasInCall && !inCallNow;
     wasInCall = inCallNow;
     if (!ended) return;
-    if (cursorsOn()) stopCursors();
     if (driving()) releaseWheel();
+    // Where the switch is the call's (cursors not on from arrival), they end with it too.
+    if (!onArrival() && cursorsOn()) stopCursors();
+  });
+
+  /*
+    A deployment that does not start cursors on arrival may say so after they started: settings are
+    read after the space is. Cursors arriving turned on are turned off again; ones the person turned
+    on stay on.
+  */
+  effect?.(() => {
+    if (!onArrival() && byArrival && cursorsOn()) {
+      byArrival = false;
+      stopCursors();
+    }
+  });
+
+  /*
+    A space or a person that switches cursors off is obeyed at once, including when the setting arrives
+    after cursors started on: settings are read after the space is, so "allowed until told otherwise"
+    is the order things happen in, and this is what makes it safe.
+  */
+  effect?.(() => {
+    if (!cursorsAllowed() && cursorsOn()) stopCursors();
   });
 
   onDispose?.(() => {
@@ -903,6 +982,11 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     canShareCursors: state(
       () => cursorsAllowed() && shared() && Boolean(view),
       'Whether live cursors are possible here — false in a space with no transport, or where they are switched off.',
+    ),
+    /** Whether the cursor switch is the rail's: cursors are possible here and start on arrival. */
+    cursorsOnRail: state(
+      () => cursorsAllowed() && shared() && Boolean(view) && onArrival(),
+      'Whether the cursor switch belongs on the rail — cursors start on arrival here — rather than in the call’s More menu.',
     ),
     /** How many peers have their cursors on. What a readout counts. */
     watching: state(() => watchers().length, 'How many other people here have live cursors on.'),

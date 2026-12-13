@@ -885,7 +885,7 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
                   props: {
                     // Only once the records are read: before then the count is 0 for every workflow,
                     // and Delete showed for a moment on one that had records.
-                    condition: { $: `${shown(f)}.recordsLoaded && !count(${shown(f)}.records)` },
+                    condition: { $: `answered(${shown(f)}.recordsStatus) && !count(${shown(f)}.records)` },
                     then: {
                       type: 'we-button',
                       props: {
@@ -1447,7 +1447,7 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
     {
       type: '$if',
       props: {
-        condition: { $: 'workflows.listLoaded' },
+        condition: { $: 'answered(workflows.listStatus)' },
         then: {
           type: '$if',
           props: {

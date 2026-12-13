@@ -1390,7 +1390,7 @@ const controls: SchemaNode = {
               {
                 type: '$if',
                 props: {
-                  condition: { $: 'sessionStore.testPeople' },
+                  condition: { $: 'weApp.session.testPeople' },
                   then: {
                     type: 'Row',
                     /*
@@ -1451,7 +1451,7 @@ const controls: SchemaNode = {
  * What a call with nobody else in it says, and the one thing to do about it.
  *
  * A call that has just started shows one picture of yourself and nothing to say why it is quiet. The
- * hint names that and offers the space's own invite — `spaceStore.copyShareLink`, the action the
+ * hint names that and offers the space's own invite — `weApp.spaces.copyShareLink`, the action the
  * space's settings use, so there is one way to invite and one place it is defined. The button is
  * offered only where there is a link to copy (`spaceInvites[id].shareLink`): a personal space, or a
  * space still being shared, has none, and a button that cannot work is worse than no button.
@@ -1466,7 +1466,7 @@ const controls: SchemaNode = {
  */
 export const SOLO_HINT_WHEN =
   'modules.call.active && !modules.call.elsewhere && count(modules.call.tiles) == 1 && !modules.call.media.videoEnabled && !modules.call.media.screenShareEnabled';
-export const INVITE_LINK = 'spaceStore.spaceInvites[datasetStore.currentDataset.id].shareLink';
+export const INVITE_LINK = 'weApp.spaces.spaceInvites[weApp.spaces.currentDataset.id].shareLink';
 
 export const soloHint: SchemaNode = {
   type: 'Column',
@@ -1486,7 +1486,7 @@ export const soloHint: SchemaNode = {
           props: {
             size: 'sm',
             variant: 'soft',
-            onClick: { $invoke: 'spaceStore.copyShareLink', args: [{ $: 'datasetStore.currentDataset.id' }] },
+            onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'weApp.spaces.currentDataset.id' }] },
           },
           children: [{ type: 'we-icon', props: { name: 'user-plus', slot: 'start' } }, 'Copy invite link'],
         },
@@ -2178,6 +2178,7 @@ export const callModule = defineModule({
         action: 'goToCall',
         activeWhen: 'active',
         availableWhen: 'canCall',
+        starts: 'a call in this space, with your microphone on',
       },
     ],
 

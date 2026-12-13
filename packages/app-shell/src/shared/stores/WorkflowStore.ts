@@ -41,6 +41,7 @@ import { nameFromProperties, namePropertyOf, validateWorkflowDefinition } from '
 import { getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
+import { type ActionOutcome, done, LOADING, pending, type ReadStatus, READY, refused } from '@we/schema-shared';
 
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
@@ -108,10 +109,11 @@ export interface WorkflowDetailView extends Omit<WorkflowEditorView, 'fits' | 'l
   /** Newest first. */
   records: RecordView[];
   /**
-   * The records have been read. Until they have, an empty `records` is not yet an answer — so Delete,
-   * which is offered only for a workflow nothing is going through, waits for it rather than flashing.
+   * The records' read status. Until they have answered, an empty `records` is not yet an answer — so
+   * Delete, which is offered only for a workflow nothing is going through, waits for it rather than
+   * flashing.
    */
-  recordsLoaded: boolean;
+  recordsStatus: ReadStatus;
 }
 
 /** One workflow a record is going through, as a chip on its card says it. */
@@ -188,7 +190,13 @@ export interface WorkflowStore {
    * workflow it is the one way a task's state changes: the move is asked for, and once it has happened
    * the task's state is written.
    */
-  move: (workflow: string, record: string, to: string, note?: string) => Promise<MoveOutcome>;
+  /**
+   * Ask for a move, ending as an outcome: done once the record has moved (or already stood there),
+   * pending while the ask waits for agreement (`approvals`), for the engine to answer (`unconfirmed`)
+   * or for one of two agreed moves to be withdrawn (`stalled`), refused when nothing was written
+   * (`not-allowed`, `unmet`). The detail is `outcome`, as the engine said it.
+   */
+  move: (workflow: string, record: string, to: string, note?: string) => Promise<ActionOutcome>;
   withdraw: (workflow: string, record: string) => Promise<void>;
 
   /**
@@ -257,7 +265,7 @@ export interface WorkflowStoreDeps {
   /** Who may edit the space's workflows: whoever administers it. */
   policyStore: Pick<PolicyStore, 'canAdministerCurrentSpace'>;
   /** The models the space adopted, which name a record. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined'>;
   parts: WorkflowStoreParts;
 }
 
@@ -488,7 +496,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     for (const entry of datasetStore.currentDatasetEntities()) {
       out.set(entry.name, nameFromProperties(entry.properties.filter((p) => !p.isCollection)));
     }
-    for (const shape of shapeStore.spaceShapes()) {
+    for (const shape of shapeStore.spaceDefined()) {
       const schema = shape.manifest?.entities[shape.name];
       if (schema) out.set(shape.name, namePropertyOf(schema));
       else if (!out.has(shape.name)) out.set(shape.name, '');
@@ -512,7 +520,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     const defs = definitions();
     // Tracked so a record whose model was not registered yet is looked for again once it is. The
     // foreign snapshot is read on navigation; a model adopted since is only in the shape store's list.
-    const spaceModels = [...nameProperties().keys()];
+    const spaceDefined = [...nameProperties().keys()];
     if (!h) return;
     const known = untrack(subjects);
     const byModels = new Map<string, { models: { entity: string; Model: Finder }[]; missing: Set<string> }>();
@@ -521,7 +529,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       const definition = defs[name];
       const candidates = definition?.entities.length
         ? definition.entities
-        : [...new Set([...ANY_RECORD, ...spaceModels])];
+        : [...new Set([...ANY_RECORD, ...spaceDefined])];
       const models = candidates.flatMap((entity) => {
         const Model = getEntityForDataset(entity, h) as Finder | undefined;
         return Model ? [{ entity, Model }] : [];
@@ -598,7 +606,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
         records: [...(all[name] ?? [])]
           .sort((a, b) => (b.since ?? 0) - (a.since ?? 0))
           .map((item) => recordView(definition, model, item, named[item.record] ?? NO_SUBJECT, me(), labels)),
-        recordsLoaded: name in all,
+        recordsStatus: name in all ? READY : LOADING,
       };
     }
     return out;
@@ -706,10 +714,11 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     }
   }
 
-  async function move(workflow: string, recordId: string, to: string, note?: string): Promise<MoveOutcome> {
+  async function move(workflow: string, recordId: string, to: string, note?: string): Promise<ActionOutcome> {
     if (!to) throw new Error('A move says where to');
     // The task workflow's own: asked, then written as it happened — see `workflow/taskStateWorkflow.ts`.
-    if (workflow === TASK_WORKFLOW) return taskWorkflow.moveTask(recordId, { to, ...(note ? { note } : {}) });
+    if (workflow === TASK_WORKFLOW)
+      return asOutcome(await taskWorkflow.moveTask(recordId, { to, ...(note ? { note } : {}) }));
     let outcome: MoveOutcome;
     try {
       const { p, h } = writable(workflow);
@@ -725,7 +734,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     else if (outcome === 'not-allowed') toasts.error(why ?? 'It cannot move there from where it is');
     else if (outcome === 'stalled') toasts.error('Stuck between two agreed moves — one of them has to be withdrawn');
     else if (outcome === 'slow') toasts.info('Still being counted — it will move when it has');
-    return outcome;
+    return asOutcome(outcome, why ?? undefined);
   }
 
   async function withdraw(workflow: string, recordId: string): Promise<void> {
@@ -840,4 +849,26 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   };
 
   return store;
+}
+
+/**
+ * What asking for a move came to, as the one outcome every action ends in. `outcome` keeps the
+ * engine's own word, for a template that says more than done, pending or refused.
+ */
+function asOutcome(outcome: MoveOutcome, message?: string): ActionOutcome {
+  switch (outcome) {
+    case 'moved':
+    case 'already-there':
+      return done({ outcome });
+    case 'waiting':
+    case 'already-approved':
+      return pending('approvals', { outcome });
+    case 'slow':
+      return pending('unconfirmed', { outcome });
+    case 'stalled':
+      return pending('stalled', { outcome });
+    case 'not-allowed':
+    case 'unmet':
+      return refused(outcome, message, { outcome });
+  }
 }

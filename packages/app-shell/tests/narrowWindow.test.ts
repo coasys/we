@@ -14,7 +14,7 @@ import { APP_TIER, TEMPLATE_SURFACE } from '../src/shared/registries/templateSur
 import { reactivityPorts } from './support/engines';
 import { buildParts } from './support/shellPorts';
 
-describe.each(reactivityPorts)('layoutStore.narrowWindow under %s', (_name, makePort) => {
+describe.each(reactivityPorts)('weApp.layout.narrowWindow under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   afterEach(() => disposers.splice(0).forEach((dispose) => dispose()));
 

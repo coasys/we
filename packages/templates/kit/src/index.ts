@@ -163,6 +163,10 @@ export { peopleFilter } from './we/peopleFilter.ts';
 export type { PeopleFilterOptions } from './we/peopleFilter.ts';
 export { peopleAtPath } from './we/peopleAtPath.ts';
 export { peopleRow } from './we/peopleRow.ts';
+export { GUEST_LOGOUT_FLAG, railAccount, railAddSpace } from './we/accountRail.ts';
+export { spaceFace, spaceFaceEdit } from './we/spaceFace.ts';
+export type { SpaceFaceOptions } from './we/spaceFace.ts';
+export type { RailAccountOptions } from './we/accountRail.ts';
 export { typePicker, typePickerLists } from './we/typePicker.ts';
 export type { TypePickerOptions } from './we/typePicker.ts';
 export {
@@ -200,4 +204,5 @@ export { linkedRecords } from './we/linkedRecords.ts';
 export type { LinkedRecordsOptions } from './we/linkedRecords.ts';
 export { cancelRecordForm, heldRecordForm, openRecordForm, recordFormLocals } from './we/heldRecordForm.ts';
 export type { HeldRecordFormOptions, RecordFormTarget } from './we/heldRecordForm.ts';
+export { signInStepLocals, signInSteps, type SignInStepsOptions } from './we/signInSteps.ts';
 export { viewSwitcher } from './we/viewSwitcher.ts';
