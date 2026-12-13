@@ -337,21 +337,21 @@ describe('the bar below the narrow breakpoint', () => {
     expect(JSON.stringify(props(back).label)).toContain('Back to the call');
   });
 
-  it('holds the Direct | Relay row in the More menu at every width, ungated', () => {
+  it('holds the relay line in the More menu at every width, ungated', () => {
     const menu = walk(chrome()).find((node) => node.type === 'we-menu') as SchemaNode;
-    const direct = walk(menu).find(
-      (node) => node.type === 'we-button' && (node.children ?? []).includes('Direct'),
+    const relay = walk(menu).find(
+      (node) => node.type === 'we-menu-item' && JSON.stringify(props(node).onSelect).includes('switchTopology'),
     ) as SchemaNode;
-    expect(direct, 'no Direct button in the menu').toBeDefined();
-    // Not behind a tier or any other gate: the same row below and above `base`.
-    expect(lineage(menu, direct)?.some((node) => node.type === '$if')).toBe(false);
+    expect(relay, 'no relay line in the menu').toBeDefined();
+    // Not behind a tier or any other gate: the same line below and above `base`.
+    expect(lineage(menu, relay)?.some((node) => node.type === '$if')).toBe(false);
   });
 });
 
 /**
  * The readouts the bar dropped.
  *
- * Two icons duplicated what the menu's Direct | Relay row already says in words: a broadcast/graph glyph for
+ * Two icons duplicated what the menu's relay line already says in words: a broadcast/graph glyph for
  * the route, and a signal-strength glyph for the quality preference. A glyph with a tooltip is a
  * sentence hiding behind a hover, and these were the bar's only controls that were never pressed —
  * removing them loses nothing a reader could act on, which is the whole reason they could go.
@@ -368,8 +368,8 @@ describe('the readouts the bar dropped', () => {
     ) as SchemaNode;
 
   it('shows no topology or quality control in the row', () => {
-    // The More menu is the one row child allowed to mention either path — the Direct | Relay row
-    // lives in it. Everything else in the row stays silent on the subject.
+    // The More menu is the one row child allowed to mention either path — the relay line lives in
+    // it. Everything else in the row stays silent on the subject.
     const children = ((row().children ?? []) as SchemaNode[]).filter(
       (child) => !JSON.stringify(child).includes('"we-menu"'),
     );
@@ -381,12 +381,11 @@ describe('the readouts the bar dropped', () => {
     }
   });
 
-  /** The Direct | Relay row inside the More menu. */
+  /** The relay line inside the More menu. */
   const routeRow = (): SchemaNode => {
     const menu = walk(chrome()).find((node) => node.type === 'we-menu') as SchemaNode;
     return walk(menu).find(
-      (node) =>
-        node.type === 'Row' && ((node.children ?? []) as SchemaNode[]).some((child) => child?.type === 'we-button'),
+      (node) => node.type === 'we-menu-item' && JSON.stringify(props(node).onSelect).includes('switchTopology'),
     ) as SchemaNode;
   };
 
@@ -397,34 +396,23 @@ describe('the readouts the bar dropped', () => {
     for (const gone of ['In this call', 'participant', 'tiles.length']) expect(json).not.toContain(gone);
   });
 
-  it('is one Direct | Relay switch and nothing else, shown to everyone', () => {
-    const buttons = walk(routeRow()).filter((node) => node.type === 'we-button');
-    expect(buttons.map((node) => (node.children ?? []).at(-1))).toEqual(['Direct', 'Relay']);
-    for (const [button, topology] of [
-      [buttons[0], 'mesh'],
-      [buttons[1], 'sfu'],
-    ] as const) {
-      // The side that is on is filled; a press asks the store for that side.
-      expect(JSON.stringify(props(button).variant)).toContain(`modules.call.topology == '${topology}'`);
-      expect(props(button).onClick).toEqual({ $invoke: 'modules.call.switchTopology', args: [topology] });
-      // Disabled, not hidden, when switching is unsupported or under way.
-      expect(JSON.stringify(props(button).disabled)).toContain('callConfigSupported');
-      expect(JSON.stringify(props(button).disabled)).toContain('switchingTopology');
-    }
-    // No heading or sentence beside it: no footnote, note, warning or confirmation.
-    expect(walk(routeRow()).filter((node) => node.type === 'we-text')).toEqual([]);
-    expect(JSON.stringify(routeRow())).not.toContain('sessionStore.devTools');
-  });
-
-  it('names no technical term anywhere a person reads in the route row', () => {
-    // What is written on screen: each node's text children and its label.
-    const read = walk(routeRow())
-      .flatMap((node) => [...(node.children ?? []), props(node).label])
-      .filter((text): text is string => typeof text === 'string')
-      .join(' ')
-      .toLowerCase();
-    expect(read).toContain('relay');
-    for (const word of ['sfu', 'mesh', 'peer-to-peer', 'topology']) expect(read, word).not.toContain(word);
+  it('is one menu line that turns the relay on or off, shown to everyone', () => {
+    const item = routeRow();
+    // Drawn like the menu's other lines: the same metrics, and done once chosen.
+    expect(props(item)).toMatchObject({ dismiss: true, px: '300', py: '100', gap: '200', fontSize: '200' });
+    // Choosing it asks the store for the other route.
+    expect(props(item).onSelect).toEqual({
+      $invoke: 'modules.call.switchTopology',
+      args: [{ $: "modules.call.topology == 'sfu' ? 'mesh' : 'sfu'" }],
+    });
+    // The label says what choosing it does, in plain words: no "SFU", "mesh" or "topology".
+    const label = walk(item).find((node) => node.type === 'we-text') as SchemaNode;
+    expect(label.children).toEqual([{ $: "modules.call.topology == 'sfu' ? 'Turn off relay' : 'Turn on relay'" }]);
+    // Disabled, not hidden, when switching is unsupported or under way.
+    expect(JSON.stringify(props(item).disabled)).toContain('callConfigSupported');
+    expect(JSON.stringify(props(item).disabled)).toContain('switchingTopology');
+    expect(walk(item).filter((node) => node.type === 'we-text')).toHaveLength(1);
+    expect(JSON.stringify(item)).not.toContain('sessionStore.devTools');
   });
 
   it('has no gear, no settings sheet and no "Call settings" anywhere in the call', () => {

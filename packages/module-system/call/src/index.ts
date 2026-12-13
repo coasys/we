@@ -1111,32 +1111,36 @@ function menuAction(opts: { icon: string; label: string; action: string; args?: 
 }
 
 /**
- * Direct or Relay: how this call is carried, for everyone in it, for this call only. Two sides of one
- * switch, drawn like the bar's Page and Canvas (`modeSwitch` in the Coasys cartridge); pressing the
- * other side switches the call (`switchTopology`) and everyone reconnects. Disabled where the backend
- * cannot switch, and while a switch is under way. It is the one row in {@link moreMenu} that is not a
- * `we-menu-item`: a menu line carries one action and this carries two. Pressing a side does not
- * dismiss the menu, so the switch stays reachable until the person has chosen.
+ * Relay on or off: how this call is carried, for everyone in it, for this call only. One line of
+ * {@link moreMenu}, drawn like {@link menuAction}; its label names what choosing it does ("Turn on
+ * relay" on a direct call, "Turn off relay" on a relayed one), and choosing it switches the call
+ * (`switchTopology`) so everyone reconnects. Disabled where the backend cannot switch, and while a
+ * switch is under way.
  */
-const topologySection: SchemaNode = {
-  type: 'Row',
-  props: { gap: '100', p: '100', r: 'control', bg: 'surface-sunken', width: '100%' },
-  children: [
-    { icon: 'graph', label: 'Direct', topology: 'mesh' },
-    { icon: 'broadcast', label: 'Relay', topology: 'sfu' },
-  ].map(({ icon, label, topology }) => ({
-    type: 'we-button',
-    props: {
-      flex: '1',
-      variant: { $: `modules.call.topology == '${topology}' ? 'soft' : 'ghost'` },
-      disabled: {
-        $: '!(modules.call.hasSessionBackend && modules.call.callConfigSupported) || modules.call.switchingTopology',
-      },
-      // The store ignores a press on the side that is already on.
-      onClick: { $invoke: 'modules.call.switchTopology', args: [topology] },
+const topologyItem: SchemaNode = {
+  type: 'we-menu-item',
+  props: {
+    dismiss: true,
+    disabled: {
+      $: '!(modules.call.hasSessionBackend && modules.call.callConfigSupported) || modules.call.switchingTopology',
     },
-    children: [{ type: 'we-icon', props: { name: icon } }, label],
-  })),
+    onSelect: {
+      $invoke: 'modules.call.switchTopology',
+      args: [{ $: "modules.call.topology == 'sfu' ? 'mesh' : 'sfu'" }],
+    },
+    px: '300',
+    py: '100',
+    gap: '200',
+    fontSize: '200',
+  },
+  children: [
+    { type: 'we-icon', props: { name: 'broadcast', size: 'sm' } },
+    {
+      type: 'we-text',
+      props: { fontSize: '200' },
+      children: [{ $: "modules.call.topology == 'sfu' ? 'Turn off relay' : 'Turn on relay'" }],
+    },
+  ],
 };
 
 /**
@@ -1155,7 +1159,7 @@ const topologySection: SchemaNode = {
  * lines that never had a square: choosing a device, and starting a second call from inside one.
  * Mute, camera and hang-up are not here: they are the call, and a menu between a person and their
  * microphone is a step too many at the moment they need it. Screen share is here only below `base`,
- * because its square would cost Leave at 390px. The Direct | Relay switch is one row of its own.
+ * because its square would cost Leave at 390px. The relay line turns the relay on or off.
  *
  * The menu is a popover (`popover="auto"`), so it is drawn in the top layer and the small call
  * window's `overflow: hidden` does not cut it off.
@@ -1191,8 +1195,8 @@ const moreMenu: SchemaNode = {
         // module's toggles and its actions, inside the same `we-menu` they are written for.
         { type: '$slot', props: { anchor: CALL_MENU_ANCHOR } },
         { type: 'we-divider' },
-        // How the call is carried: Direct or Relay, one row, no heading. See `topologySection`.
-        { type: 'Row', props: { px: '300', py: '100', width: '100%' }, children: [topologySection] },
+        // How the call is carried: one line that turns the relay on or off. See `topologyItem`.
+        topologyItem,
         /*
           Which microphone and camera this agent is sending.
 

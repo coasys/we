@@ -6,7 +6,7 @@
  * - **Sharing your pointer and taking the wheel** are lines in the call bar's More menu, which the
  *   live module reaches through the call's `call-menu` anchor. Nowhere else — not the bar's row, not
  *   another anchor, not the module rail.
- * - **The route a call takes** is the Direct | Relay switch, one row of the call bar's More menu (quality
+ * - **The route a call takes** is the relay line, one line of the call bar's More menu (quality
  *   is automatic and has no control). The bar once carried a broadcast glyph and a quality toggle, and
  *   later a settings gear and sheet; nothing outside that menu row may again.
  * - **Fake participants** exist only behind the Test people switch: with it off the section is
@@ -92,7 +92,7 @@ describe('sharing your pointer and taking the wheel', () => {
 
 describe('the route a call takes', () => {
   const ROUTE_OR_QUALITY = /modules\.call\.(topology|switchTopology)/;
-  /** The route's one home is the More menu: the `we-menu` that holds the switch. */
+  /** The route's one home is the More menu: the `we-menu` that holds the relay line. */
   const isRouteMenu = (record: Record<string, unknown>): boolean =>
     record.type === 'we-menu' && ROUTE_OR_QUALITY.test(JSON.stringify(record));
   const outsideMenu = (tree: unknown): string => JSON.stringify(without(tree, isRouteMenu));
@@ -128,10 +128,10 @@ describe('the route a call takes', () => {
     );
     expect(menus).toHaveLength(1);
     const json = JSON.stringify(menus[0]);
-    // Quality is automatic, so the menu offers none; the route is one Direct | Relay switch.
+    // Quality is automatic, so the menu offers none; the route is one line that turns the relay on or off.
     expect(json).not.toContain('Video quality');
-    expect(json).toContain('"Direct"');
-    expect(json).toContain('"Relay"');
+    expect(json).toContain('Turn on relay');
+    expect(json).toContain('Turn off relay');
   });
 
   it('is placed by no template, view or bundle', () => {

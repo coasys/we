@@ -309,11 +309,11 @@ scrolls on its own for the same reason.
 
 Three rules about the call keep its chrome from covering or clipping anything.
 
-**The route is one row of the More menu.** The call has no settings gear and no settings sheet. The
-bar's More menu (`moreMenu`) holds one row with a switch of two sides, Direct and Relay, drawn like
-the bar's Page and Canvas, with no heading or sentence. Pressing the other side switches the call for
-everyone in it and leaves the menu open; the switch is disabled, not hidden, where switching is not
-supported. The menu is a `we-popover`, drawn in the top layer, so a small floating call window's
+**The route is one line of the More menu.** The call has no settings gear and no settings sheet. The
+bar's More menu (`moreMenu`) holds one line, `topologyItem`, drawn like the menu's other lines. It
+reads "Turn on relay" on a direct call and "Turn off relay" on a relayed one. Choosing it switches
+the call for everyone in it and closes the menu; the line is disabled, not hidden, where switching is
+not supported. The menu is a `we-popover`, drawn in the top layer, so a small floating call window's
 `overflow: hidden` does not clip it. Video quality is automatic and has no control; the number of
 people in the call is read from the stage's tiles (`data-call-tile`).
 
