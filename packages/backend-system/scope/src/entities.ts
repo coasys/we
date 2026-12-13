@@ -31,7 +31,14 @@ import {
 import { checkEntityWrite, getFileStore } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { LivePage as Page, LiveQuery } from '@we/query';
-import { compileQuery, createLiveQuery, executeQueryIR, type InMemoryDataset } from '@we/query';
+import {
+  compileQuery,
+  createLiveQuery,
+  executeQueryIR,
+  type Filter,
+  type InMemoryDataset,
+  type QueryIR,
+} from '@we/query';
 
 import {
   type AnyRow,
@@ -41,9 +48,13 @@ import {
   emitOps,
   encodeField,
   engineRelations,
+  type EntitySpec,
   fieldStmt,
   findRow,
   manyForeignKey,
+  pushedPatternFor,
+  pushedRows,
+  type PushedTest,
   resolvedEntity,
   reversesOf,
   type ScopeDataset,
@@ -67,6 +78,42 @@ export interface EntityRuntime {
   readGate?(): Promise<void> | undefined;
   /** The backend's declared entity specs — everything a read may hydrate. */
   registry: SpecRegistry;
+  /** Hand a read's value test to the scope (default on). Off: every read hydrates whole tables. */
+  pushDown?: boolean;
+}
+
+/**
+ * A read the scope can narrow: one entity, no include/aggregate/scope walk, no relation test, a
+ * table whose rows owe nothing to other tables (it declares no reverse view) — and a top-level
+ * `eq`/`in` on a string or number property. The engine still runs the whole query over what the
+ * scope answers, so a pushed test only has to keep every row the query would keep. (A reverse view
+ * is only ever a field of the entity declaring it — see `hydrateTables`.)
+ */
+function pushableTest(ir: QueryIR, spec: EntitySpec): PushedTest | undefined {
+  if (spec.abstract || ir.include || ir.aggregate?.length || ir.scope) return undefined;
+  if (spec.relations.some((r) => r.reverseOf)) return undefined;
+  const hasRel = (f: Filter): boolean =>
+    'rel' in f
+      ? true
+      : 'and' in f
+        ? f.and.some(hasRel)
+        : 'or' in f
+          ? f.or.some(hasRel)
+          : 'not' in f
+            ? hasRel(f.not)
+            : false;
+  if (!ir.filter || hasRel(ir.filter)) return undefined;
+  const conjuncts = 'and' in ir.filter ? ir.filter.and : [ir.filter];
+  for (const c of conjuncts) {
+    if (!('field' in c) || (c.op !== 'eq' && c.op !== 'in')) continue;
+    const prop = spec.props.find((p) => p.name === c.field);
+    if (!prop || prop.file || (prop.type !== 'string' && prop.type !== 'number')) continue;
+    const want = prop.type === 'string' ? 'string' : 'number';
+    const values = (Array.isArray(c.value) ? c.value : [c.value]) as unknown[];
+    if (!values.length || !values.every((v) => typeof v === want)) continue;
+    return { field: c.field, values: values as (string | number)[] };
+  }
+  return undefined;
 }
 
 /** Compiled relation shape, resolved once per manifest rather than per query. */
@@ -734,6 +781,14 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
             `${name}: query uses ${unsupported.join(', ')}, which the neutral query IR does not carry. ` +
               'Surfacing it beats answering a different question than the one asked.',
           );
+        }
+        const spec = registry.get(name);
+        const test = runtime.pushDown !== false && spec ? pushableTest(ir, spec) : undefined;
+        const pattern = test && spec ? pushedPatternFor(spec, test) : undefined;
+        if (spec && pattern) {
+          // The scope narrows the table; the engine answers the whole query over it (see pushableTest).
+          const rows = await pushedRows(dataset, spec, pattern);
+          return executeQueryIR(ir, { tables: { [name]: rows }, relations: relationsFor() });
         }
         const data: InMemoryDataset = {
           tables: await tablesNow(dataset, registry),

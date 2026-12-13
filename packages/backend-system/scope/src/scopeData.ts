@@ -203,6 +203,99 @@ export function patternFor(spec: EntitySpec): string {
   return `/${spec.sym}(${[...captures, '.'].join('|')})*`;
 }
 
+// ─── Push-down: a filter the scope runs ───────────────────────────────────────
+
+/**
+ * The one filter a read hands the scope: a value test on a scalar property, captured so the row
+ * still carries the field. `eq` → `<f:F="v">`, `in` → `<f:F={"a","b"}>`.
+ */
+export interface PushedTest {
+  field: string;
+  values: (string | number)[];
+}
+
+/**
+ * The hydration pattern narrowed by one value test, `/E(<all>*, <f:F="v">, <all>*)`. Both scopes
+ * run it: memory-scope as a Semtrex sequence (the test child between two star groups), the AD4M
+ * adapter as `where.F` in its `modelQuery`. Only `=` and `{…}` are pushed — a range or `~` inside
+ * a capture is refused by the adapter, and outside one the memory scope consumes the child
+ * uncaptured.
+ */
+export function pushedPatternFor(spec: EntitySpec, test: PushedTest): string | undefined {
+  const field = spec.props.find((p) => p.name === test.field);
+  if (!field || !test.values.length) return undefined;
+  const captures = [
+    ...spec.props.map((p) => `<${p.name}:${p.sym}>`),
+    ...spec.relations.filter((r) => !r.reverseOf).map((r) => `<${r.name}:${r.sym}>`),
+  ];
+  const star = `(${[...captures, '.'].join('|')})*`;
+  const lit = (v: string | number) => (typeof v === 'number' ? String(v) : JSON.stringify(v));
+  const value = test.values.length === 1 ? lit(test.values[0]) : `{${test.values.map(lit).join(',')}}`;
+  return `/${spec.sym}(${star},<${field.name}:${field.sym}=${value}>,${star})`;
+}
+
+/**
+ * One MATCH whose captures may repeat (two star groups, or an adapter that reports a capture per
+ * group): every label's statements concatenated in order, an identical statement kept once.
+ */
+export function mergeCaptures(match: Tree): Tree {
+  const order: string[] = [];
+  const merged = new Map<string, Tree[]>();
+  const seen = new Map<string, Set<string>>();
+  const rest: Tree[] = [];
+  for (const c of match.children ?? []) {
+    if (c.symbol === 'INSTANCE' || c.symbol === 'SHAPE' || !c.children) {
+      rest.push(c);
+      continue;
+    }
+    if (!merged.has(c.symbol)) {
+      order.push(c.symbol);
+      merged.set(c.symbol, []);
+      seen.set(c.symbol, new Set());
+    }
+    for (const stmt of c.children) {
+      const key = JSON.stringify([stmt.symbol, stmt.value, stmt.provenance?.author, stmt.provenance?.time]);
+      if (seen.get(c.symbol)!.has(key)) continue;
+      seen.get(c.symbol)!.add(key);
+      merged.get(c.symbol)!.push(stmt);
+    }
+  }
+  return { ...match, children: [...rest, ...order.map((sym) => t(sym, undefined, ...merged.get(sym)!))] };
+}
+
+/** File-format fields: the stored address back as the data URI a read hands out. */
+export async function resolveFiles(dataset: ScopeDataset, spec: EntitySpec, rows: AnyRow[]): Promise<void> {
+  const files = getFileStore();
+  if (!files) return;
+  await Promise.all(
+    spec.props
+      .filter((p) => p.file)
+      .flatMap((p) =>
+        rows.map(async (row) => {
+          const v = row[p.name];
+          if (typeof v !== 'string' || !v || v.startsWith('data:')) return;
+          const file = await files.fetch(dataset, v).catch(() => null);
+          if (file) row[p.name] = `data:${file.file_type};base64,${file.data_base64}`;
+        }),
+      ),
+  );
+}
+
+/** The rows a pushed pattern answers, decoded as a hydrated table's are. */
+export async function pushedRows(dataset: ScopeDataset, spec: EntitySpec, pattern: string): Promise<AnyRow[]> {
+  const answer = await dataset.scope.send(t('ASK', undefined, t('PATTERN', pattern)));
+  if (isRefusal(answer)) {
+    throw new Error(
+      `push-down ${spec.name}: ${refusalKind(answer)} ${refusalWhat(answer)} ${refusalMessage(answer) ?? ''}`,
+    );
+  }
+  const rows = matchList(answer)
+    .map((m) => decodeMatch(spec, mergeCaptures(m)))
+    .filter((r): r is AnyRow => r !== undefined);
+  await resolveFiles(dataset, spec, rows);
+  return rows;
+}
+
 const isProp = (f: PropSpec | RelSpec): f is PropSpec => (f as PropSpec).type !== undefined;
 
 const timeOf = (prov: { time?: string } | undefined): string => prov?.time ?? '';
@@ -319,23 +412,7 @@ export async function hydrateTables(dataset: ScopeDataset, registry: SpecRegistr
 
   // File fields hold an address (`RESOLVE PUT`'s receipt); a read hands back the content as a data
   // URI, as the AD4M backend's file properties read. Inline data URIs are already content.
-  const files = getFileStore();
-  if (files) {
-    await Promise.all(
-      specs.flatMap((spec) =>
-        spec.props
-          .filter((p) => p.file)
-          .flatMap((p) =>
-            (tables[spec.name] ?? []).map(async (row) => {
-              const v = row[p.name];
-              if (typeof v !== 'string' || !v || v.startsWith('data:')) return;
-              const file = await files.fetch(dataset, v).catch(() => null);
-              if (file) row[p.name] = `data:${file.file_type};base64,${file.data_base64}`;
-            }),
-          ),
-      ),
-    );
-  }
+  await Promise.all(specs.map((spec) => resolveFiles(dataset, spec, tables[spec.name] ?? [])));
 
   // A to-many statement's member carries the holder under the relation's foreign key — the second
   // half of the membership the engine reads — and each declared reverse view (`partOf`, `respondsTo`,
@@ -363,7 +440,9 @@ export async function hydrateTables(dataset: ScopeDataset, registry: SpecRegistr
               ? [forward]
               : [];
           for (const id of ids) {
-            const member = findRow(tables, undefined, id);
+            // A view is a field of the entity that declares it (as a SHACL getter is on AD4M): only
+            // that entity's rows carry it.
+            const member = findRow(tables, spec.name, id);
             if (!member) continue;
             if (rel.many) member[manyForeignKey(spec.name, rel.name)] = row.id;
             else member[rel.name] = row.id;

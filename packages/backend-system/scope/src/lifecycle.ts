@@ -49,6 +49,8 @@ export interface ScopeBackendOptions {
   fileLanguage?: string;
   /** Extra entities to declare beside the core manifest at connect. */
   entities?: EntityManifest | null;
+  /** Hand reads' value tests to the scope (default true). */
+  pushDown?: boolean;
 }
 
 /** One `/SCOPE` instance, read. */
@@ -275,7 +277,13 @@ export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecycl
 export function createScopeBackendPorts(
   ctx: BackendPortsContext,
   opts: ScopeBackendOptions,
-): BackendPorts & { lifecycle: DatasetLifecyclePort; registry: SpecRegistry; holdReads: () => () => void } {
+): BackendPorts & {
+  lifecycle: DatasetLifecyclePort;
+  registry: SpecRegistry;
+  holdReads: () => () => void;
+  /** Turn read push-down on or off (tests compare the two answers). */
+  setPushDown: (on: boolean) => void;
+} {
   const lifecycle = createScopeLifecycle(opts);
   const registry: SpecRegistry = new Map();
 
@@ -290,7 +298,12 @@ export function createScopeBackendPorts(
     };
   };
 
-  const runtime: EntityRuntime = { selfId: () => ctx.selfId(), readGate: () => held, registry };
+  const runtime: EntityRuntime = {
+    selfId: () => ctx.selfId(),
+    readGate: () => held,
+    registry,
+    pushDown: opts.pushDown !== false,
+  };
   const schemas = createScopeSchemaPort(runtime);
 
   const manifest = opts.entities === undefined ? CORE_MANIFEST : opts.entities;
@@ -342,6 +355,9 @@ export function createScopeBackendPorts(
     livePool,
     holdReads,
     registry,
+    setPushDown: (on) => {
+      runtime.pushDown = on;
+    },
     agentSession: createScopeAgentSession(opts.home),
     lifecycle,
     schemas,
