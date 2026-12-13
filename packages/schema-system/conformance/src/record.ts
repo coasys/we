@@ -254,12 +254,20 @@ export function recordFunctionCatalogs() {
   return {
     version: 1,
     cases: FUNCTION_CATALOG_CASES.map((c) => {
-      const persons = c.host?.persons;
-      const bag = persons ? hostSourceBag({ personOf: (did) => persons[did] ?? did }) : plain;
+      const { persons, languages, messages } = c.host ?? {};
+      const bag =
+        persons || languages
+          ? hostSourceBag({
+              personOf: (did) => persons?.[did] ?? did,
+              ...(languages ? { languages: () => languages } : {}),
+            })
+          : plain;
       const fn = bag[c.name];
+      // The tables come from the place of the call, as a renderer lends them, not from the host.
+      const site = messages ? { messages: messages as never } : undefined;
       let result: unknown;
       try {
-        result = fn ? atInstant(c.now, () => fn(decodeValue(c.options))) : undefined;
+        result = fn ? atInstant(c.now, () => fn(decodeValue(c.options), site)) : undefined;
       } catch (error) {
         result = { $error: String((error as Error).message) };
       }

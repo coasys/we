@@ -1,6 +1,7 @@
 import { PALETTE_HUES, role, SURFACE_IMAGE_ROLES, TYPE_ROLES } from '@we/tokens';
 import { z } from 'zod';
 
+import { isMessageKey } from './messages';
 import type {
   ExpressionToken,
   RouteSchema,
@@ -554,6 +555,30 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     segment: z.string().optional(),
     /** Address parameters kept across navigation inside the space. See `TemplateMeta.keepParams`. */
     keepParams: z.array(z.string()).optional(),
+    /** The language the template's own text is written in. See `TemplateMeta.language`. */
+    language: z.string().min(1).optional(),
+    /** The template's words per language. See `TemplateMeta.messages` and `messagesProblems`. */
+    messages: z
+      .record(
+        z.string().min(1),
+        z.record(
+          z.string().refine(isMessageKey, 'A message key starts with a letter and holds letters, digits, . and _'),
+          z.union([
+            z.string(),
+            z
+              .object({
+                zero: z.string().optional(),
+                one: z.string().optional(),
+                two: z.string().optional(),
+                few: z.string().optional(),
+                many: z.string().optional(),
+                other: z.string(),
+              })
+              .strict(),
+          ]),
+        ),
+      )
+      .optional(),
     /** A view that stays mounted across sibling navigation. See `TemplateMeta.keepAlive`. */
     keepAlive: z.boolean().optional(),
     /** The contracts and modules (required and optional), and the function catalogs this interface names. See `TemplateMeta.requires`. */

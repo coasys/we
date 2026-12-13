@@ -12,7 +12,16 @@ export const fieldGuideSpace: TemplateSchema & { id: string } = {
     name: 'Field Guide',
     description: 'A naturalist group’s species and sightings',
     icon: 'binoculars',
-    requires: { contracts: { navigation: '^0.5', 'space-settings': '^0.5' } },
+    requires: {
+      contracts: { navigation: '^0.5', 'space-settings': '^0.5' },
+      functions: { messages: '^0.1' },
+    },
+    // Its own words, in English and Welsh: the Levels group writes in both.
+    language: 'en',
+    messages: {
+      en: { opening: 'Opening the field guide…' },
+      cy: { opening: 'Yn agor y canllaw maes…' },
+    },
   },
   type: 'Column',
   props: { bg: 'page', minHeight: '100%' },
@@ -90,6 +99,12 @@ export const fieldGuideSpace: TemplateSchema & { id: string } = {
                   children: [{ type: '$routes' }],
                 },
               ],
+            },
+            // While the space's records are still being found.
+            else: {
+              type: 'we-text',
+              props: { color: 'text-muted', p: '600' },
+              children: [{ $: "t({ key: 'opening' })" }],
             },
           },
         },

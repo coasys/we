@@ -33,11 +33,13 @@ import {
 import { ENABLED_VIEWS, notHereNode, noViewsNode } from '@shared/registries/viewGate';
 import { viewRegistry } from '@shared/registries/viewRegistry';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
-import { hostSourceBag } from '@shared/sources';
+import { hostSourceBag, withSite } from '@shared/sources';
+import { viewerLanguages } from '@shared/sources/t';
 import { spaceRootIn } from '@shared/spaceSync';
 import { landsOnRoot } from '@shared/templateLanding';
 import { withInterpretationDefaults } from '@we/entities';
 import { completeResponse, respondsThrough, threadSubject } from '@we/entities';
+import type { CallSite, FunctionHost } from '@we/module-shared';
 
 import { installWindowCover } from '../windowCover';
 
@@ -661,9 +663,14 @@ export default function TemplateProvider() {
   */
   // Who each DID speaks for, and the space's policy, which every function is lent: `can()` and `why()`
   // judge under the policy of the space on screen when a template names none.
-  const functionHost = { personOf: profileStore.personOf, policy: () => policyStore.policy() };
+  // And the viewer's languages, which `t()` picks a template's table by.
+  const functionHost: FunctionHost = {
+    personOf: profileStore.personOf,
+    policy: () => policyStore.policy(),
+    languages: viewerLanguages,
+  };
   const hostSources = hostSourceBag(functionHost);
-  const moduleSources: Record<string, (options: unknown) => unknown> = {};
+  const moduleSources: Record<string, (options: unknown, site?: CallSite) => unknown> = {};
   for (const fn of moduleRegistry.functions()) {
     if (fn.name in hostSources || fn.name in moduleSources) {
       console.warn(
@@ -671,8 +678,8 @@ export default function TemplateProvider() {
       );
       continue;
     }
-    const call = fn.fn as (options: unknown, host: typeof functionHost) => unknown;
-    moduleSources[fn.name] = (options: unknown) => call(options, functionHost);
+    const call = fn.fn as (options: unknown, host: FunctionHost) => unknown;
+    moduleSources[fn.name] = (options: unknown, site?: CallSite) => call(options, withSite(functionHost, site));
   }
   stores.$sources = { ...hostSources, ...moduleSources };
 
@@ -919,7 +926,18 @@ export default function TemplateProvider() {
   */
   const appSchema: TemplateSchema = {
     schemaVersion: TEMPLATE_SCHEMA_VERSION,
-    meta: { name: 'App', description: 'The app around every space', icon: '' },
+    meta: {
+      name: 'App',
+      description: 'The app around every space',
+      icon: '',
+      // The app's own tables, for `t()` in the nodes drawn here: read by the pass at its root.
+      get messages() {
+        return templateStore.appTemplate().meta?.messages;
+      },
+      get language() {
+        return templateStore.appTemplate().meta?.language;
+      },
+    },
     type: 'Column',
     props: { styles: { display: 'contents' } },
     get children() {

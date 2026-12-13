@@ -2117,7 +2117,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "functions"],
-          "message": "\"weather\" is not a function catalog. The catalogs are: calendar, reactions, involvements, boards, requirements, permissions, records."
+          "message": "\"weather\" is not a function catalog. The catalogs are: calendar, reactions, involvements, boards, requirements, permissions, records, messages."
         }
       ]
     },

@@ -50,6 +50,14 @@ The ROOT node carries two more, and both are required:
   template was designed with, panels for the surfaces the interface has (see Panels), and
   chromeReserve for a band the space template pins over the content. A root node without meta is refused.
 
+- meta.messages and meta.language: a template's own words in more than one language. messages maps a
+  language tag to a table of key to message ({ "en": { "opening": "Opening…" }, "cy": { "opening":
+  "Yn agor…" } }); a message is text with {name} placeholders, or plural forms ({ "one": "{count} entry",
+  "other": "{count} entries" }, other required). Draw one with t({ key: 'opening', args: { name: … } })
+  from the messages catalog (list it in meta.requires.functions). The host picks the viewer's language,
+  falling back to meta.language. Write text inline unless the template is meant to be read in more
+  than one language.
+
 - meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules?, parts?, optionalParts?,
   catalogs?, models?, workflows?, operations? } — what the template needs of a host. Each of the first eight
   is a map of id to the version range it works with: { "contracts": { "navigation": "^0.5" }, "modules":
@@ -381,6 +389,8 @@ registers (listed last). Wrong-typed input answers with the empty value of its k
     recordFormChanged(options) — Whether anything differs from how the form opened: a value other than its row’s `initial` (text compared trimmed), or a relation holding a record. For a discard question, or a guard on leaving. Answers boolean. Options: form (RecordForm) — What `recordForm` answered; values (Record<string, unknown>) — Each field row’s value, by name; entries? (Record<string, unknown[]>) — Each relation row’s records  e.g. recordFormChanged({ form: local.recordFormModel, values: local.recordValues, entries: local.recordEntries })
     placedValues(options) — The values with a picked place written in: whichever of latitude, longitude, address, city, country and countryCode the form has rows for, and `name`, where it is a row nobody filled, from the city or else the address. The values as they were when `detail` is not a place. Answers Record<string, unknown>. Options: form (RecordForm) — What `recordForm` answered; values (Record<string, unknown>) — The form’s values; detail (Place) — What a location picker reported: { latitude, longitude, … }  e.g. placedValues({ form: local.recordFormModel, values: local.recordValues, detail: event.detail })
     placeEntry(options) — A picked place as the fields of a record still to be made for a relation, and its chip’s label: the place fields the target declares, over `existing`, and its name from the city or address where it has none. The label is the name, else the coordinate to four places. Null when `detail` is not a place. Answers { fields, label } | null. Options: declaration (DeclaredClass) — The relation target’s row of `entities.declared`; existing? (Record<string, unknown>) — The fields of the entry being moved, so a name typed for it survives; detail (Place) — What a location picker reported  e.g. placeEntry({ declaration: find(entities.declared, { name: 'LocationBlock' }), detail: event.detail })
+  Catalog messages, version 0.1.0 — A template’s own words in the viewer’s language, from the tables in its `meta.messages`. The host binds the tables of the template a call is written in and the viewer’s languages; see `docs/spec/template/messages.md`.
+    t(options) — The message in the first of the viewer’s languages whose table holds it (then its base language, then `meta.language`), its plural form chosen by `args.count`, its placeholders filled. The key itself when no table holds it, and empty text for a key that is not text. Answers string. Options: key (string) — The message to draw: a key of the template’s `meta.messages` tables; args? (Record<string, unknown>) — Values for its `{name}` placeholders; a numeric `count` picks a plural form  e.g. t({ key: 'welcome', args: { name: identity.ownProfile.name } })
 
 The where-object — one grammar shared by filter(), find(), and $query's where. Keys are field names;
 values may be expressions (in an expression) or tokens (in a $query):

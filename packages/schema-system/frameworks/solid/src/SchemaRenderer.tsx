@@ -780,7 +780,18 @@ export interface PassScope {
 }
 
 /** The context keys local state lives under. Everything else in a context is the pass's own. */
-const LEXICAL_KEYS = ['$local', '$localSetters', '$localMeta', '$localScopeFields'] as const;
+const LEXICAL_KEYS = ['$local', '$localSetters', '$localMeta', '$localScopeFields', '$messages'] as const;
+
+/**
+ * A template root's tables for `t()` (`meta.messages`, `meta.language`), as the context carries
+ * them: lexical like local state, so a route body or a panel drawn elsewhere reads its template's
+ * words, and a pass with another author's bag does not.
+ */
+function messagesOf(node: SchemaNode | null | undefined): Record<string, unknown> | undefined {
+  const meta = (node as { meta?: { messages?: unknown; language?: unknown } } | null | undefined)?.meta;
+  if (!meta?.messages || typeof meta.messages !== 'object') return undefined;
+  return { messages: meta.messages, language: typeof meta.language === 'string' ? meta.language : undefined };
+}
 
 /**
  * The scope the enclosing pass published, found through the render tree: a route body is mounted
@@ -823,6 +834,14 @@ function expandInPass(node: SchemaNode, defs: Record<string, SchemaNode> | undef
   // Wrapped, so a pass whose node is itself a `$ref` is expanded too.
   const wrapped = expandDefinitions({ children: [node], $defs: defs });
   return (wrapped.children as SchemaNode[])[0];
+}
+
+/** The context with a template root's tables in place of any it inherited. */
+function withMessages(
+  context: Record<string, unknown>,
+  messages: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  return messages ? { ...context, $messages: messages } : context;
 }
 
 /** The pass's own context, with the enclosing scope's locals under it. */
@@ -902,7 +921,7 @@ export function RenderSchema(
             node,
             stores: props.stores,
             registry: props.registry,
-            context: withScope(props.context ?? {}, scope),
+            context: withMessages(withScope(props.context ?? {}, scope), messagesOf(given)),
             publishScope: publish,
             get children() {
               if (!built) {

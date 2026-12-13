@@ -35,7 +35,7 @@
  */
 import type { DatasetHandle, EntityManifest } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
-import type { CatalogFunction, SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { CatalogFunction, MessageScope, SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import type { KernelName, ModuleKernels } from './kernels';
 import type { ModuleStore } from './store';
@@ -472,6 +472,21 @@ export interface FunctionHost {
    * judge under it when a template names no policy. Absent where the host has none to lend.
    */
   policy?: () => unknown;
+  /**
+   * The viewer's languages, most wanted first, as BCP 47 tags: what `t()` picks a table by. Absent
+   * where the host knows none, and `t()` reads the template's own language.
+   */
+  languages?: () => readonly string[];
+  /**
+   * The tables of the template the call is written in (`meta.messages` and `meta.language`), lent per
+   * call by the place it is made rather than once: two templates on one screen each read their own.
+   */
+  messages?: MessageScope;
+}
+
+/** What the place a function is called from lends it: the tables of the template it is written in. */
+export interface CallSite {
+  messages?: MessageScope;
 }
 
 /** The host a function is given when nobody lends one: every DID its own person. */

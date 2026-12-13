@@ -13594,6 +13594,683 @@
           "title": ""
         }
       }
+    },
+    {
+      "id": "messages.t.1",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": ["cy", "en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Croeso nôl, Ada"
+    },
+    {
+      "id": "messages.t.2",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": ["fr", "cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Croeso nôl, Ada"
+    },
+    {
+      "id": "messages.t.3",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": ["cy-GB"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Croeso nôl, Ada"
+    },
+    {
+      "id": "messages.t.4",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "colour"
+      },
+      "host": {
+        "languages": ["EN-gb"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Colour"
+    },
+    {
+      "id": "messages.t.5",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "onlyEn"
+      },
+      "host": {
+        "languages": ["cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Only in English"
+    },
+    {
+      "id": "messages.t.6",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome",
+        "args": {
+          "name": "Ada"
+        }
+      },
+      "host": {
+        "languages": [],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Welcome back, Ada"
+    },
+    {
+      "id": "messages.t.7",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 1
+        }
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "1 entry"
+    },
+    {
+      "id": "messages.t.8",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 1200
+        }
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "1,200 entries"
+    },
+    {
+      "id": "messages.t.9",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 2
+        }
+      },
+      "host": {
+        "languages": ["cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "2 gofnod"
+    },
+    {
+      "id": "messages.t.10",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries",
+        "args": {
+          "count": 0
+        }
+      },
+      "host": {
+        "languages": ["cy"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "0 cofnod"
+    },
+    {
+      "id": "messages.t.11",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "entries"
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "{count} entries"
+    },
+    {
+      "id": "messages.t.12",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "braces",
+        "args": {
+          "name": "x"
+        }
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Write {name} for x"
+    },
+    {
+      "id": "messages.t.13",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome"
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "Welcome back, {name}"
+    },
+    {
+      "id": "messages.t.14",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "missing"
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": "missing"
+    },
+    {
+      "id": "messages.t.15",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": 3
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": ""
+    },
+    {
+      "id": "messages.t.16",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "$undefined": true
+      },
+      "host": {
+        "languages": ["en"],
+        "messages": {
+          "language": "en",
+          "messages": {
+            "en": {
+              "welcome": "Welcome back, {name}",
+              "entries": {
+                "one": "{count} entry",
+                "other": "{count} entries"
+              },
+              "braces": "Write {{name}} for {name}",
+              "onlyEn": "Only in English",
+              "colour": "Color"
+            },
+            "en-GB": {
+              "colour": "Colour"
+            },
+            "cy": {
+              "welcome": "Croeso nôl, {name}",
+              "entries": {
+                "zero": "{count} cofnod",
+                "one": "{count} cofnod",
+                "two": "{count} gofnod",
+                "other": "{count} cofnod"
+              }
+            }
+          }
+        }
+      },
+      "result": ""
+    },
+    {
+      "id": "messages.t.17",
+      "note": "t, from the messages catalog",
+      "catalog": "messages",
+      "fn": "t",
+      "options": {
+        "key": "welcome"
+      },
+      "result": "welcome"
     }
   ]
 }

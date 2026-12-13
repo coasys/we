@@ -40,6 +40,7 @@ named and versioned on their own.
 | [Catalogs](catalogs.md)                                     | The core catalog and extension catalogs, `meta.requires`.                                                                                       |
 | [Drawing a record](record-display.md)                       | The display a host derives for any record type, under `entities.displays`, and the annotations a type decides it by.                            |
 | [Authorship](authorship.md)                                 | A work's verifiable authorship: content hash, `did:key` signature, the three levels, the install lock.                                          |
+| [Messages](messages.md)                                     | `meta.messages` and `meta.language`: a template's own words in more than one language, and how `t()` picks and fills them.                      |
 | [Conformance](conformance.md)                               | The vector families: their files, how another renderer runs them, how outputs are compared, which are core.                                     |
 | [RDF reading](rdf.md)                                       | The `we:` vocabulary, the JSON-LD context, which triples a template denotes, and the way back.                                                  |
 
@@ -70,6 +71,7 @@ A reader MUST check `schemaVersion` before anything else
 | `draws`, `recordViews`            | For a record's own page: the entity (and kind) a view draws, and how this template draws one record by type.                                                                                                |
 | `chromeReserve`, `frame`, `edges` | Room a shell's or an app's own chrome holds, for panels to keep clear of.                                                                                                                                   |
 | `settings`, `offersAssistant`     | For an `app`: the module settings it ships with, read while it is the app in use, and whether it offers the host's assistant.                                                                               |
+| `language`, `messages`            | The language the template's own text is written in, and its words in other languages ([Messages](messages.md)).                                                                                             |
 | `stores`, `components`            | Informative lists of what the template names. A host MUST NOT grant anything because of them.                                                                                                               |
 
 `meta` is closed: a key not listed here makes the template invalid. The meaning of `role`, `draws`,

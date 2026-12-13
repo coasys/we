@@ -30,7 +30,13 @@
         "name": "Field Guide",
         "description": "A naturalist group’s species and sightings",
         "icon": "binoculars",
-        "requires": { "contracts": { "navigation": "^0.5", "space-settings": "^0.5" }, "modules": { "globe": "*" } },
+        "requires": {
+          "contracts": { "navigation": "^0.5", "space-settings": "^0.5" },
+          "functions": { "messages": "^0.1" },
+          "modules": { "globe": "*" }
+        },
+        "language": "en",
+        "messages": { "en": { "opening": "Opening the field guide…" }, "cy": { "opening": "Yn agor y canllaw maes…" } },
         "themeId": "moss"
       },
       "type": "Column",
@@ -117,6 +123,11 @@
                       "children": [{ "type": "$routes" }]
                     }
                   ]
+                },
+                "else": {
+                  "type": "we-text",
+                  "props": { "color": "text-muted", "p": "600" },
+                  "children": [{ "$": "t({ key: 'opening' })" }]
                 }
               }
             }

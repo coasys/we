@@ -1,5 +1,7 @@
 import type { RendererStores } from '@we/backend-shared';
 
+import type { TemplateMessages } from './messages';
+
 // Pure framework-agnostic schema types
 export type SchemaProp = string | number | boolean | Record<string, unknown> | SchemaProp[] | undefined;
 export type StoreDeclaration = Record<string, true | { actions?: string[]; state?: string[] }>;
@@ -205,6 +207,18 @@ export type TemplateMeta = {
   name: string;
   description: string;
   icon: string;
+  /**
+   * The language the template's own text is written in, as a BCP 47 tag: the table `t()` falls back
+   * to, and the language of every literal not moved into `messages`. See
+   * `docs/spec/template/messages.md`.
+   */
+  language?: string;
+  /**
+   * The template's own words in more than one language: BCP 47 tag to a table of key to message,
+   * drawn with `t({ key, args })`. Travels with the template, so a community translates it without
+   * the author. See `messages.ts`.
+   */
+  messages?: TemplateMessages;
   /**
    * A theme this template is designed to be seen in — a **suggestion**, never a setting.
    *

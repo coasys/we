@@ -594,6 +594,30 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
       },
     ],
   },
+  {
+    id: 'messages',
+    version: '0.1.0',
+    title: 'Messages',
+    description:
+      'A template’s own words in the viewer’s language, from the tables in its `meta.messages`. The host binds the tables of the template a call is written in and the viewer’s languages; see `docs/spec/template/messages.md`.',
+    functions: [
+      {
+        name: 't',
+        options: [
+          { name: 'key', type: 'string', doc: 'The message to draw: a key of the template’s `meta.messages` tables.' },
+          {
+            name: 'args',
+            type: 'Record<string, unknown>',
+            optional: true,
+            doc: 'Values for its `{name}` placeholders; a numeric `count` picks a plural form.',
+          },
+        ],
+        answers: 'string',
+        doc: 'The message in the first of the viewer’s languages whose table holds it (then its base language, then `meta.language`), its plural form chosen by `args.count`, its placeholders filled. The key itself when no table holds it, and empty text for a key that is not text.',
+        example: "t({ key: 'welcome', args: { name: identity.ownProfile.name } })",
+      },
+    ],
+  },
 ];
 
 /** Each catalog by its id. */

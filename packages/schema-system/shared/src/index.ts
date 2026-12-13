@@ -159,6 +159,19 @@ export {
   runWithGesture,
 } from './gesture';
 export type { GestureOwner, GestureToken } from './gesture';
+// A template's own words in more than one language — see `messages.ts`.
+export {
+  isMessageKey,
+  type Message,
+  type MessageScope,
+  messageKeysCalled,
+  type MessageTable,
+  messagesProblems,
+  PLURAL_FORMS,
+  type PluralForm,
+  type TemplateMessages,
+  translate,
+} from './messages';
 // How every action ends — see `outcome.ts`.
 export { type ActionOutcome, done, fromError, isOutcome, pending, refused, toOutcome } from './outcome';
 export {

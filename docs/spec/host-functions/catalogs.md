@@ -19,6 +19,7 @@ policy as [Policy](../policy/README.md) does.
 | [Requirements and workflows](#requirements) `requirements` | 0.3.0 | `requirementLabel`, `workflowDraftOpen`, `workflowDraftApply`, `workflowDraftView`, `workflowDefinition`, `workflowLanes` |
 | [Permissions](#permissions) `permissions` | 0.2.0 | `can`, `why` |
 | [Records](#records) `records` | 0.1.0 | `recordForm`, `recordFormArgs`, `recordFormChanged`, `placedValues`, `placeEntry` |
+| [Messages](#messages) `messages` | 0.1.0 | `t` |
 
 ## calendar
 
@@ -371,6 +372,21 @@ Answers `{ fields, label } \| null`. For example, `placeEntry({ declaration: fin
 | `declaration` | `DeclaredClass` | no | The relation target’s row of `entities.declared`. |
 | `existing` | `Record<string, unknown>` | yes | The fields of the entry being moved, so a name typed for it survives. |
 | `detail` | `Place` | no | What a location picker reported. |
+
+## messages
+
+**Messages, version 0.1.0.** A template’s own words in the viewer’s language, from the tables in its `meta.messages`. The host binds the tables of the template a call is written in and the viewer’s languages; see `docs/spec/template/messages.md`.
+
+### t
+
+The message in the first of the viewer’s languages whose table holds it (then its base language, then `meta.language`), its plural form chosen by `args.count`, its placeholders filled. The key itself when no table holds it, and empty text for a key that is not text.
+
+Answers `string`. For example, `t({ key: 'welcome', args: { name: identity.ownProfile.name } })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `key` | `string` | no | The message to draw: a key of the template’s `meta.messages` tables. |
+| `args` | `Record<string, unknown>` | yes | Values for its `{name}` placeholders; a numeric `count` picks a plural form. |
 
 ---
 

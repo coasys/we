@@ -34,6 +34,7 @@ import {
 import { READ_STATUS_PROPERTIES, statusName } from './contracts/readStatus';
 import { expandDefinitions, REF_TYPE, type RefProps, unresolvedRef } from './definitions';
 import { HOST_PART_IDS, HOST_PARTS, type HostPartId, isHostPartId } from './hostPartIds';
+import { messageKeysCalled } from './messages';
 import { isRelativePath } from './navigationPaths';
 import { parseRecordViewKey } from './recordViews';
 import { defineRendererFunctions } from './rendererFunctions';
@@ -3375,6 +3376,7 @@ export function requiresIssues(schema: unknown, context: ValidationContext): Val
     });
 
   checkRequires(schema, context, errors);
+  checkMessages(schema, errors);
   checkRequiredNames(schema, context, errors);
   return errors;
 }
@@ -3492,6 +3494,31 @@ function checkRequiredNames(schema: unknown, context: ValidationContext, errors:
           severity: 'error',
         });
     }
+}
+
+/**
+ * A key t() names that the template's own table does not hold draws as the key itself: a warning,
+ * since the template still draws, but the person reads an identifier. See `messages.ts`.
+ */
+function checkMessages(schema: unknown, errors: ValidationError[]): void {
+  const ownMeta = (schema as { meta?: { messages?: Record<string, Record<string, unknown>>; language?: string } }).meta;
+  if (ownMeta?.messages && typeof ownMeta.messages === 'object') {
+    const tag = ownMeta.language;
+    const own = tag
+      ? Object.entries(ownMeta.messages).find(([lang]) => lang.toLowerCase() === tag.toLowerCase())?.[1]
+      : undefined;
+    for (const [key, path] of messageKeysCalled(schema)) {
+      const held = own ? key in own : Object.values(ownMeta.messages).some((table) => table && key in table);
+      if (!held)
+        errors.push({
+          path: path || 'meta.messages',
+          message: tag
+            ? `t() names the message "${key}", which the "${tag}" table (meta.language) does not hold, so it draws as the key.`
+            : `t() names the message "${key}", which no table in meta.messages holds, so it draws as the key.`,
+          severity: 'warning',
+        });
+    }
+  }
 }
 
 /**

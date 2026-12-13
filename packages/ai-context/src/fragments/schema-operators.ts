@@ -97,6 +97,14 @@ The ROOT node carries two more, and both are required:
   template was designed with, panels for the surfaces the interface has (see Panels), and
   chromeReserve for a band the space template pins over the content. A root node without meta is refused.
 
+- meta.messages and meta.language: a template's own words in more than one language. messages maps a
+  language tag to a table of key to message ({ "en": { "opening": "Opening…" }, "cy": { "opening":
+  "Yn agor…" } }); a message is text with {name} placeholders, or plural forms ({ "one": "{count} entry",
+  "other": "{count} entries" }, other required). Draw one with t({ key: 'opening', args: { name: … } })
+  from the messages catalog (list it in meta.requires.functions). The host picks the viewer's language,
+  falling back to meta.language. Write text inline unless the template is meant to be read in more
+  than one language.
+
 - meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules?, parts?, optionalParts?,
   catalogs?, models?, workflows?, operations? } — what the template needs of a host. Each of the first eight
   is a map of id to the version range it works with: { "contracts": { "navigation": "^0.5" }, "modules":
