@@ -66,6 +66,47 @@ describe('TimeIndex', () => {
   });
 });
 
+describe('TimeIndex in view', () => {
+  const view = (from: number, to: number) => [at(from), at(to)] as const;
+
+  it('ignores the view unless the layer follows it', () => {
+    const index = new TimeIndex(rows, { time: 'when' });
+    expect(index.slice(null, view(4, 6))).toBeNull();
+    expect(index.signature(null, view(4, 6))).toBe('all');
+    expect(index.slice(at(6), view(1, 2))!.rows.map((row) => row.id)).toEqual(['d', 'a', 'b']);
+  });
+
+  it('draws only rows in view, the untimed throughout, with no moment set', () => {
+    const index = new TimeIndex(rows, { time: 'when', inView: true });
+    expect(index.slice(null, null)).toBeNull();
+    expect(index.slice(null, view(4, 11))!.rows.map((row) => row.id)).toEqual(['d', 'b', 'c']);
+    // Both ends included.
+    expect(index.slice(null, view(5, 10))!.rows.map((row) => row.id)).toEqual(['d', 'b', 'c']);
+    expect(index.slice(null, view(6, 9))!.rows.map((row) => row.id)).toEqual(['d']);
+  });
+
+  it('cuts by the view as well as the moment and the window, not instead', () => {
+    const index = new TimeIndex(rows, { time: 'when', inView: true });
+    // Up to the moment, and in view.
+    expect(index.slice(at(6), view(4, 11))!.rows.map((row) => row.id)).toEqual(['d', 'b']);
+    const windowed = new TimeIndex(rows, { time: 'when', window: '3d', inView: true });
+    expect(windowed.slice(at(11), view(0, 20))!.rows.map((row) => row.id)).toEqual(['d', 'c']);
+    expect(windowed.slice(at(11), view(0, 6))!.rows.map((row) => row.id)).toEqual(['d']);
+  });
+
+  it('changes its signature when the view crosses a row, and only then', () => {
+    const index = new TimeIndex(rows, { time: 'when', inView: true });
+    expect(index.signature(null, view(2, 4))).toBe(index.signature(null, view(3, 4)));
+    expect(index.signature(null, view(2, 4))).not.toBe(index.signature(null, view(2, 6)));
+  });
+
+  it('counts age back from the end of the view when no moment is set', () => {
+    const slice = new TimeIndex(rows, { time: 'when', inView: true }).slice(null, view(1, 11))!;
+    expect(slice.age(rows[2])).toBe(1);
+    expect(slice.fade(rows[0])).toBe(1);
+  });
+});
+
 describe('ClockLink', () => {
   it('reads null with no clock, and the clock once attached', () => {
     const link = new ClockLink();
@@ -99,5 +140,20 @@ describe('ClockLink', () => {
     link.attach(clock);
     clock.seek(3);
     expect(heard).toBe(2);
+  });
+
+  it('reads the clock’s range in view, and tells layers when it moves', () => {
+    const link = new ClockLink();
+    const layer = link.forLayer('pins');
+    expect(layer.view()).toBeNull();
+    const clock = new Clock();
+    link.attach(clock);
+    let heard = 0;
+    layer.subscribe(() => heard++);
+    clock.setView(10, 20);
+    expect(layer.view()).toEqual([10, 20]);
+    expect(heard).toBe(1);
+    clock.setView(null, null);
+    expect(layer.view()).toBeNull();
   });
 });

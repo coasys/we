@@ -15,6 +15,13 @@
  * second while it plays, and at once on everything else — play, pause, a seek, a new range — so a
  * button never lags a press.
  *
+ * ## The range in view
+ *
+ * Apart from the range a clock plays over, it may hold a range in view (`viewFrom`/`viewTo`): what a
+ * timeline is scrolled to, which layers that follow the view draw. A template sets it with `setView`,
+ * or zooms and pans what is there (`zoomView`, `panView`); whatever else follows the clock moves with
+ * it. Published at the same pace as a playing clock, since a drag moves it every frame.
+ *
  * ## Presentation lives here
  *
  * `atIso`, `fromIso`, `toIso`, `atLabel` and `ticks` exist because a schema has no dates: a
@@ -28,6 +35,7 @@ import {
   type ClockTick,
   clockTicks,
   momentLabel,
+  parseDuration,
   throttle,
   toIso,
   toTime,
@@ -61,6 +69,14 @@ export interface ClockView {
   loop: boolean;
   /** Whether play would do anything: it has a range to cross or a pace of its own. */
   canPlay: boolean;
+  /** The start of the range in view, or `null` when nothing has narrowed it: followers show everything. */
+  viewFrom: number | null;
+  viewFromIso: string;
+  /** The end of the range in view; set exactly when `viewFrom` is. */
+  viewTo: number | null;
+  viewToIso: string;
+  /** Marks along the range in view, as `ticks` are along the playing range. Empty with no view. */
+  viewTicks: ClockTick[];
 }
 
 export interface ClockStore {
@@ -75,8 +91,17 @@ export interface ClockStore {
   seekProgress: (id: string, progress: number) => void;
   setSpeed: (id: string, speed: number) => void;
   setLoop: (id: string, loop: boolean) => void;
-  /** Change several settings at once: from, to, speed, duration ("30s"), rate, loop. */
+  /** Change several settings at once: from, to, speed, duration ("30s"), rate, loop, viewFrom, viewTo. */
   configure: (id: string, settings: ClockSettings) => void;
+  /** Show this range: milliseconds or ISO dates, in either order. `null` for either clears it. */
+  setView: (id: string, from: number | string | null, to: number | string | null) => void;
+  /**
+   * Zoom the range in view by `factor` (2 shows twice as long), keeping `around` in place — by
+   * default the moment, else the middle. With no view yet it zooms the playing range.
+   */
+  zoomView: (id: string, factor: number, around?: number | string | null) => void;
+  /** Move the range in view later by `by` — milliseconds, or a span such as `"7d"`; negative is earlier. */
+  panView: (id: string, by: number | string) => void;
 }
 
 /** How often a playing clock is published to templates. */
@@ -84,22 +109,41 @@ const PUBLISH_INTERVAL = 200;
 
 /** The marks for a range, kept until the range changes: they are worked out with the locale's dates. */
 const tickCache = new WeakMap<Clock, { key: string; ticks: ClockTick[] }>();
+const viewTickCache = new WeakMap<Clock, { key: string; ticks: ClockTick[] }>();
 
-function ticksOf(clock: Clock, state: ClockState): ClockTick[] {
-  const key = `${state.from}:${state.to}`;
-  const cached = tickCache.get(clock);
+function ticksOf(
+  cache: WeakMap<Clock, { key: string; ticks: ClockTick[] }>,
+  clock: Clock,
+  from: number | null,
+  to: number | null,
+): ClockTick[] {
+  const key = `${from}:${to}`;
+  const cached = cache.get(clock);
   if (cached?.key === key) return cached.ticks;
-  const ticks = state.from !== null && state.to !== null ? clockTicks(state.from, state.to) : [];
-  tickCache.set(clock, { key, ticks });
+  const ticks = from !== null && to !== null ? clockTicks(from, to) : [];
+  cache.set(clock, { key, ticks });
   return ticks;
 }
+
+/** Settings as a template wrote them, the moments among them read from ISO dates as well as milliseconds. */
+function momentsIn(settings: ClockSettings): ClockSettings {
+  const read = { ...settings };
+  for (const key of ['from', 'to', 'viewFrom', 'viewTo'] as const) {
+    if (key in read) read[key] = momentOf(read[key] as number | string | null | undefined);
+  }
+  return read;
+}
+
+/** A moment a template wrote: milliseconds or an ISO date; null when it is neither. */
+const momentOf = (value: number | string | null | undefined): number | null =>
+  value === null || value === undefined || value === '' ? null : (toTime(value) ?? null);
 
 function view(clock: Clock, state: ClockState): ClockView {
   return {
     at: state.at,
     atIso: toIso(state.at),
     atLabel: momentLabel(state.at, state.from, state.to),
-    ticks: ticksOf(clock, state),
+    ticks: ticksOf(tickCache, clock, state.from, state.to),
     from: state.from,
     fromIso: toIso(state.from),
     to: state.to,
@@ -109,6 +153,11 @@ function view(clock: Clock, state: ClockState): ClockView {
     speed: state.speed,
     loop: state.loop,
     canPlay: state.rate !== null || (state.from !== null && state.to !== null && state.to > state.from),
+    viewFrom: state.viewFrom,
+    viewFromIso: toIso(state.viewFrom),
+    viewTo: state.viewTo,
+    viewToIso: toIso(state.viewTo),
+    viewTicks: ticksOf(viewTickCache, clock, state.viewFrom, state.viewTo),
   };
 }
 
@@ -159,7 +208,15 @@ export function createClockStore({
     },
     setSpeed: (id, speed) => clock(id).configure({ speed: Number(speed) }),
     setLoop: (id, loop) => clock(id).configure({ loop: loop === true }),
-    configure: (id, settings) => clock(id).configure(settings ?? {}),
+    configure: (id, settings) => clock(id).configure(momentsIn(settings ?? {})),
+    setView: (id, from, to) => clock(id).setView(momentOf(from), momentOf(to)),
+    zoomView: (id, factor, around) => clock(id).zoomView(Number(factor), momentOf(around)),
+    panView: (id, by) => {
+      if (typeof by !== 'string') return clock(id).panView(Number(by));
+      const earlier = by.trim().startsWith('-');
+      const span = parseDuration(by.trim().replace(/^-/, ''));
+      if (span !== undefined) clock(id).panView(earlier ? -span : span);
+    },
   };
 
   return store;

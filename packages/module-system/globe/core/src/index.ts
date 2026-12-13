@@ -80,4 +80,4 @@ export {
 } from './overlay';
 export { flattenRow, readNumber, readPath, readText, rowId, subjectOf, type Row } from './rows';
 export { computeMetrics, StyleResolver } from './style';
-export { followTime, TimeIndex, type TimeOptions, type TimeSlice } from './time';
+export { followTime, TimeIndex, type TimeOptions, type TimeSlice, type TimeView } from './time';

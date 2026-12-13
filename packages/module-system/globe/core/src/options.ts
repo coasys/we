@@ -18,7 +18,7 @@ export interface PositionPaths {
 }
 
 /**
- * Options every data kind takes. The time ones (`time`, `window`, `fade`) apply when the globe
+ * Options every data kind takes. The time ones (`time`, `window`, `fade`, `inView`) apply when the globe
  * follows a clock: see `./time`.
  */
 export interface DataLayerOptions<TStyle> extends TimeOptions {

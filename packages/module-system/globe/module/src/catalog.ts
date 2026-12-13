@@ -35,6 +35,12 @@ const TIME_OPTIONS: NonNullable<PluginEntry['options']> = [
     type: 'boolean',
     description: 'With window: rows fade out over the last quarter of the window rather than vanishing. Default true.',
   },
+  {
+    name: 'inView',
+    type: 'boolean',
+    description:
+      "With time: draw only rows whose moment lies within the clock's range in view (viewState.clocks.<name>.viewFrom/viewTo, set with viewState.setView, zoomView or panView), so a timeline scrolled beside the globe scrolls it too. Cuts as well as the moment, not instead of it: window is relative and moves with the moment, the view is absolute and moves when somebody scrolls. With no view set, nothing changes. Default false.",
+  },
 ];
 
 export const GLOBE_LAYER_CATALOG: PluginCatalog = {

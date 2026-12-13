@@ -11,7 +11,7 @@ tooling, is [`contracts.json`](contracts.json).
 | Contract | Namespace | Version | Members |
 | --- | --- | --- | --- |
 | [Navigation](#navigation) | `navigation` | 0.5.0 | 12 |
-| [View state](#view-state) | `viewState` | 0.2.0 | 17 |
+| [View state](#view-state) | `viewState` | 0.3.0 | 20 |
 | [Session](#session) | `session` | 0.2.0 | 3 |
 | [Layout](#layout) | `layout` | 0.2.0 | 6 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
@@ -59,14 +59,14 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## view-state
 
-**View state, version 0.2.0, written under `viewState`.** What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.
+**View state, version 0.3.0, written under `viewState`.** What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.
 
 ### State
 
 | Member | Shape | Group | Events | Own | Peers | Loads | Holds |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 | `viewState.panelInstances` | `{ id: string, panel: string, inputs: object, title?: string }[]` | `view-state` | `panels` | — | — | — | The panel instances open on screen: which declared panel each is of, and what it was opened with. |
-| `viewState.clocks` | `Record<string, { at: number \| null, atIso: string, atLabel: string, from: number \| null, to: number \| null, progress: number, playing: boolean, speed: number, loop: boolean, canPlay: boolean }>` | `view-state` | `clock` | — | — | — | Named clocks: a moment being looked at and the playback that moves it. Everything naming a clock follows the same one. `at` is milliseconds since 1970, or null for "show everything". |
+| `viewState.clocks` | `Record<string, { at: number \| null, atIso: string, atLabel: string, from: number \| null, to: number \| null, progress: number, playing: boolean, speed: number, loop: boolean, canPlay: boolean, viewFrom: number \| null, viewFromIso: string, viewTo: number \| null, viewToIso: string, viewTicks: { at: number, fraction: number, label: string }[] }>` | `view-state` | `clock` | — | — | — | Named clocks: a moment being looked at and the playback that moves it. Everything naming a clock follows the same one. `at` is milliseconds since 1970, or null for "show everything". `viewFrom`/`viewTo` are the range in view — what a timeline is scrolled to, and what layers following the view draw — or null when nothing has narrowed it; `viewTicks` mark it as `ticks` mark the playing range. |
 | `viewState.reactionOrders` | `Record<string, string[]>` | `view-state` | `reactionOrders` | `held` | `on-visit` | — | By record id, the order its reaction types were settled into on a press, as type ids: what a template passes to `signalTypesByUse` as `order`, so the row the person pressed does not move under them. Emptied whenever the address changes or another space is on screen, so a record looked at again is drawn by use. |
 
 ### Actions
@@ -85,7 +85,10 @@ tooling, is [`contracts.json`](contracts.json).
 | `viewState.seekProgress` | `name: string`, `fraction: number` | `view-state` | yes | `clock` | Shows the moment that far through the clock’s range, from 0 to 1. |
 | `viewState.setSpeed` | `name: string`, `speed: number` | `view-state` | yes | `clock` | Plays faster or slower; 2 is twice as fast, and 1 the default. |
 | `viewState.setLoop` | `name: string`, `loop: boolean` | `view-state` | yes | `clock` | Starts again at the end rather than stopping. |
-| `viewState.configure` | `name: string`, `settings: { from?: number \| string, to?: number \| string, speed?: number, duration?: number \| string, rate?: number, loop?: boolean }` | `view-state` | yes | `clock` | Sets several things at once: a fixed range, how long the whole range takes to play, or a fixed pace (`rate` 1 is real time). |
+| `viewState.configure` | `name: string`, `settings: { from?: number \| string, to?: number \| string, speed?: number, duration?: number \| string, rate?: number, loop?: boolean, viewFrom?: number \| string \| null, viewTo?: number \| string \| null }` | `view-state` | yes | `clock` | Sets several things at once: a fixed range, how long the whole range takes to play, a fixed pace (`rate` 1 is real time), or the range in view. |
+| `viewState.setView` | `name: string`, `from: number \| string \| null`, `to: number \| string \| null` | `view-state` | yes | `clock` | Shows that range — milliseconds or ISO dates, either order — on everything following the clock; null for either clears it, and followers show everything again. Not kept inside the playing range, and the moment does not move. |
+| `viewState.zoomView` | `name: string`, `factor: number`, `around?: number \| string \| null` | `view-state` | yes | `clock` | Zooms the range in view: 2 shows twice as long, 0.5 half as long, keeping `around` in place (by default the moment, else the middle). With no view yet it zooms the playing range; never narrower than a second. |
+| `viewState.panView` | `name: string`, `by: number \| string` | `view-state` | yes | `clock` | Moves the range in view later by milliseconds or a span (`"7d"`), earlier when negative (`"-7d"`). Does nothing with no view. |
 | `viewState.holdReactionOrder` | `record: string`, `ids: string[]` | `view-state` | yes | `reactionOrders` | Holds the order a record’s reaction types are drawn in now, as type ids, until the address changes. Called by a reaction’s own press, before the reaction is written. |
 
 ### Events

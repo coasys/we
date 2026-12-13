@@ -211,7 +211,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'view-state',
     namespace: 'viewState',
-    version: '0.2.0',
+    version: '0.3.0',
     title: 'View state',
     description:
       'What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.',
@@ -282,9 +282,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         kind: 'state',
         group: 'view-state',
         shape:
-          'Record<string, { at: number | null, atIso: string, atLabel: string, from: number | null, to: number | null, progress: number, playing: boolean, speed: number, loop: boolean, canPlay: boolean }>',
+          'Record<string, { at: number | null, atIso: string, atLabel: string, from: number | null, to: number | null, progress: number, playing: boolean, speed: number, loop: boolean, canPlay: boolean, viewFrom: number | null, viewFromIso: string, viewTo: number | null, viewToIso: string, viewTicks: { at: number, fraction: number, label: string }[] }>',
         description:
-          'Named clocks: a moment being looked at and the playback that moves it. Everything naming a clock follows the same one. `at` is milliseconds since 1970, or null for "show everything".',
+          'Named clocks: a moment being looked at and the playback that moves it. Everything naming a clock follows the same one. `at` is milliseconds since 1970, or null for "show everything". `viewFrom`/`viewTo` are the range in view — what a timeline is scrolled to, and what layers following the view draw — or null when nothing has narrowed it; `viewTicks` mark it as `ticks` mark the playing range.',
         events: ['clock'],
       },
       {
@@ -370,11 +370,52 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           { name: 'name', type: 'string' },
           {
             name: 'settings',
-            type: '{ from?: number | string, to?: number | string, speed?: number, duration?: number | string, rate?: number, loop?: boolean }',
+            type: '{ from?: number | string, to?: number | string, speed?: number, duration?: number | string, rate?: number, loop?: boolean, viewFrom?: number | string | null, viewTo?: number | string | null }',
           },
         ],
         description:
-          'Sets several things at once: a fixed range, how long the whole range takes to play, or a fixed pace (`rate` 1 is real time).',
+          'Sets several things at once: a fixed range, how long the whole range takes to play, a fixed pace (`rate` 1 is real time), or the range in view.',
+        ambient: true,
+        events: ['clock'],
+      },
+      {
+        path: 'viewState.setView',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          { name: 'name', type: 'string' },
+          { name: 'from', type: 'number | string | null' },
+          { name: 'to', type: 'number | string | null' },
+        ],
+        description:
+          'Shows that range — milliseconds or ISO dates, either order — on everything following the clock; null for either clears it, and followers show everything again. Not kept inside the playing range, and the moment does not move.',
+        ambient: true,
+        events: ['clock'],
+      },
+      {
+        path: 'viewState.zoomView',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          { name: 'name', type: 'string' },
+          { name: 'factor', type: 'number' },
+          { name: 'around', type: 'number | string | null', optional: true },
+        ],
+        description:
+          'Zooms the range in view: 2 shows twice as long, 0.5 half as long, keeping `around` in place (by default the moment, else the middle). With no view yet it zooms the playing range; never narrower than a second.',
+        ambient: true,
+        events: ['clock'],
+      },
+      {
+        path: 'viewState.panView',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          { name: 'name', type: 'string' },
+          { name: 'by', type: 'number | string' },
+        ],
+        description:
+          'Moves the range in view later by milliseconds or a span (`"7d"`), earlier when negative (`"-7d"`). Does nothing with no view.',
         ambient: true,
         events: ['clock'],
       },

@@ -43,10 +43,17 @@ export class ClockLink {
     return this.clock?.get().at ?? null;
   }
 
+  /** The range in view, or `null`. */
+  view(): readonly [number, number] | null {
+    const state = this.clock?.get();
+    return state && state.viewFrom !== null && state.viewTo !== null ? [state.viewFrom, state.viewTo] : null;
+  }
+
   /** The clock as one layer sees it, its contribution keyed by the layer's own key. */
   forLayer(layer: string): LayerClock {
     return {
       at: () => this.at(),
+      view: () => this.view(),
       subscribe: (listener) => {
         this.listeners.add(listener);
         return () => this.listeners.delete(listener);
@@ -85,6 +92,7 @@ export class ClockLink {
 /** A clock that never moves, for a layer set nobody gave a link — a test, a globe with no clock. */
 export const NO_CLOCK: LayerClock = {
   at: () => null,
+  view: () => null,
   subscribe: () => () => {},
   extent: () => {},
 };

@@ -116,6 +116,36 @@ describe.each(reactivityPorts)('clockStore, under %s', (_name, makePort) => {
     store.pause(id);
   });
 
+  it('sets, zooms and pans the range in view, and publishes it', () => {
+    vi.useFakeTimers();
+    const id = fresh('view');
+    const store = mountStore();
+    store.configure(id, { from: 0, to: 100 * DAY });
+    expect(store.clocks()[id]).toMatchObject({ viewFrom: null, viewTo: null, viewFromIso: '', viewTicks: [] });
+
+    // A view change is paced like a tick: published once the interval is up.
+    store.setView(id, '1970-01-11T00:00:00.000Z', 30 * DAY);
+    vi.advanceTimersByTime(500);
+    expect(store.clocks()[id]).toMatchObject({
+      viewFrom: 10 * DAY,
+      viewTo: 30 * DAY,
+      viewFromIso: '1970-01-11T00:00:00.000Z',
+    });
+    expect(store.clocks()[id].viewTicks.length).toBeGreaterThan(0);
+
+    store.zoomView(id, 2, 20 * DAY);
+    vi.advanceTimersByTime(500);
+    expect(store.clocks()[id]).toMatchObject({ viewFrom: 0, viewTo: 40 * DAY });
+    store.panView(id, '-7d');
+    vi.advanceTimersByTime(500);
+    expect(store.clocks()[id]).toMatchObject({ viewFrom: -7 * DAY, viewTo: 33 * DAY });
+    store.panView(id, 'soon');
+    store.setView(id, null, null);
+    vi.advanceTimersByTime(500);
+    expect(store.clocks()[id]).toMatchObject({ viewFrom: null, viewTo: null });
+    vi.useRealTimers();
+  });
+
   it('hears nothing from the clocks once its owner is disposed', () => {
     const id = fresh('gone');
     clockRegistry.get(id).configure({ from: 0, to: DAY });

@@ -12,6 +12,17 @@
  * A layer with no `time`, or a globe following no clock, or a clock nobody has set, draws every row,
  * exactly as it would have before any of this existed.
  *
+ * ## Following the range in view
+ *
+ * A clock can also hold a range in view — what a timeline beside the globe is scrolled to. A layer
+ * that says `inView` draws only rows whose moment lies within it, so scrolling the timeline scrolls
+ * the map. That is a cut of its own, made with the moment's and not instead of it: with a moment set
+ * the layer still draws only rows up to it (and, with `window`, only the recent ones), and of those
+ * only the ones in view. The two answer different questions. `window` is relative and moves with the
+ * moment — "the last week, wherever playback is" — while the view is absolute and moves when somebody
+ * scrolls — "September, whatever is playing". With no view set an `inView` layer behaves as any other,
+ * and a layer without `inView` ignores the view entirely.
+ *
  * A row whose field holds no readable moment is drawn throughout: it can be placed, and nothing says
  * when it stops being true.
  *
@@ -41,7 +52,12 @@ export interface TimeOptions {
   window?: string | number;
   /** Whether rows leaving the window fade out over its last quarter. Default true. */
   fade?: boolean;
+  /** Draw only rows whose moment is within the clock's range in view, when one is set. Default false. */
+  inView?: boolean;
 }
+
+/** A range in view, `[from, to]`, or null for none. */
+export type TimeView = readonly [number, number] | null;
 
 /** What a layer draws at one moment. */
 export interface TimeSlice {
@@ -117,22 +133,39 @@ export class TimeIndex {
     return [this.timed[0].time, this.timed[this.timed.length - 1].time];
   }
 
-  /** The range of sorted rows showing at `at`: those from `start` up to (not including) `end`. */
-  private range(at: number): [number, number] {
-    const end = lowerBound(this.timed, at, false);
-    const start = this.window === undefined ? 0 : lowerBound(this.timed, at - this.window, false);
-    return [start, end];
+  /** The view this layer cuts by: the one given when it follows the view, else none. */
+  private viewOf(view: TimeView | undefined): TimeView {
+    return this.options.inView && view ? view : null;
   }
 
   /**
-   * A string that changes exactly when what is drawn at `at` changes. Unset moments, and layers
-   * without time, always give the same one.
+   * The range of sorted rows showing at `at` within `view`: those from `start` up to (not including)
+   * `end`. Null for either leaves its cut unmade.
    */
-  signature(at: number | null): string {
-    if (!this.timedLayer || at === null) return 'all';
-    const [start, end] = this.range(at);
+  private range(at: number | null, view: TimeView): [number, number] {
+    let start = 0;
+    let end = this.timed.length;
+    if (at !== null) {
+      end = lowerBound(this.timed, at, false);
+      if (this.window !== undefined) start = lowerBound(this.timed, at - this.window, false);
+    }
+    if (view) {
+      start = Math.max(start, lowerBound(this.timed, view[0], true));
+      end = Math.min(end, lowerBound(this.timed, view[1], false));
+    }
+    return [start, Math.max(start, end)];
+  }
+
+  /**
+   * A string that changes exactly when what is drawn at `at` (within `view`, for a layer that follows
+   * it) changes. Unset moments with no view, and layers without time, always give the same one.
+   */
+  signature(at: number | null, view?: TimeView): string {
+    const cut = this.viewOf(view);
+    if (!this.timedLayer || (at === null && cut === null)) return 'all';
+    const [start, end] = this.range(at, cut);
     let step = '';
-    if (this.fadeSpan > 0 && this.window !== undefined && start < end) {
+    if (at !== null && this.fadeSpan > 0 && this.window !== undefined && start < end) {
       // Rows fade once older than this; the step only moves while one of them is showing.
       const fadingFrom = at - this.window + this.fadeSpan;
       if (this.timed[start].time <= fadingFrom) step = `:${Math.floor(at / (this.fadeSpan / FADE_STEPS))}`;
@@ -140,10 +173,16 @@ export class TimeIndex {
     return `${start}-${end}${step}`;
   }
 
-  /** What shows at `at`, or null when every row does: no time on this layer, or no moment set. */
-  slice(at: number | null): TimeSlice | null {
-    if (!this.timedLayer || at === null) return null;
-    const [start, end] = this.range(at);
+  /**
+   * What shows at `at` within `view`, or null when every row does: no time on this layer, or no moment
+   * set and no view it follows.
+   */
+  slice(at: number | null, view?: TimeView): TimeSlice | null {
+    const cut = this.viewOf(view);
+    if (!this.timedLayer || (at === null && cut === null)) return null;
+    const [start, end] = this.range(at, cut);
+    // Age is counted back from the moment, or with none from the end of the view.
+    const now = at ?? cut![1];
     const rows = [...this.untimed, ...this.timed.slice(start, end).map((entry) => entry.row)];
     const window = this.window;
     const fadeSpan = this.fadeSpan;
@@ -151,11 +190,11 @@ export class TimeIndex {
       rows,
       age: (row) => {
         const time = this.times.get(row);
-        return time === undefined ? undefined : Math.max(0, at - time) / DAY;
+        return time === undefined ? undefined : Math.max(0, now - time) / DAY;
       },
       fade: (row) => {
         const time = this.times.get(row);
-        if (time === undefined || window === undefined || fadeSpan <= 0) return 1;
+        if (at === null || time === undefined || window === undefined || fadeSpan <= 0) return 1;
         const left = window - (at - time);
         if (left >= fadeSpan) return 1;
         // Stepped as the signature is, so what is drawn matches what was asked to be redrawn.
@@ -171,7 +210,8 @@ export class TimeIndex {
  * than `minInterval` milliseconds for a layer whose redraw is expensive (one that regroups rows, or
  * rebuilds a batch of shapes).
  *
- * With no clock, or no moment set, it never calls `redraw`: the layer draws its rows as they are.
+ * With no clock, or no moment set and no view the layer follows, it never calls `redraw`: the layer
+ * draws its rows as they are.
  */
 export function followTime(
   context: { clock: LayerClock; onCleanup(cleanup: () => void): void },
@@ -189,7 +229,7 @@ export function followTime(
     frame = null;
     timer = null;
     if (!index) return;
-    const next = index.signature(context.clock.at());
+    const next = index.signature(context.clock.at(), context.clock.view());
     if (next === drawn) return;
     drawn = next;
     last = performance.now();
@@ -204,7 +244,7 @@ export function followTime(
   };
 
   const unsubscribe = context.clock.subscribe(() => {
-    if (!index || index.signature(context.clock.at()) === drawn) return;
+    if (!index || index.signature(context.clock.at(), context.clock.view()) === drawn) return;
     schedule();
   });
 
@@ -227,14 +267,16 @@ export function followTime(
         index.rows !== list ||
         index.options.time !== time.time ||
         index.options.window !== time.window ||
-        index.options.fade !== time.fade
+        index.options.fade !== time.fade ||
+        index.options.inView !== time.inView
       ) {
-        index = new TimeIndex(list, { time: time.time, window: time.window, fade: time.fade });
+        index = new TimeIndex(list, { time: time.time, window: time.window, fade: time.fade, inView: time.inView });
         context.clock.extent(index.extent());
       }
       const at = context.clock.at();
-      drawn = index.signature(at);
-      return index.slice(at);
+      const view = context.clock.view();
+      drawn = index.signature(at, view);
+      return index.slice(at, view);
     },
   };
 }
