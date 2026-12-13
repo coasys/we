@@ -99,7 +99,12 @@ export function adapterPorts(agent: string, shared?: SharedFake, lane: LaneOptio
 /** The real lane: the app's own wiring (`scopeOptionsForAd4mClient`) over a real executor's client. */
 export async function realOptions(lane: LaneOptions = {}): Promise<{ options: ScopeBackendOptions; did: string }> {
   const { client, did } = await realClient();
-  const options = scopeOptionsForAd4mClient(client, { prefer: 'peer-to-peer' });
+  // The lane's executor runs without network: the file-storage language cannot be installed, so
+  // files go to the built-in literal language (AD4M_FILE_LANGUAGE overrides).
+  const options = scopeOptionsForAd4mClient(client, {
+    prefer: 'peer-to-peer',
+    fileLanguage: process.env.AD4M_FILE_LANGUAGE ?? 'literal',
+  });
   return {
     did,
     options: {

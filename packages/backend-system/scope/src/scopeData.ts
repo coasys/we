@@ -273,6 +273,17 @@ export async function resolveFiles(dataset: ScopeDataset, spec: EntitySpec, rows
       .flatMap((p) =>
         rows.map(async (row) => {
           const v = row[p.name];
+          // A `literal:` address is its own content: AD4M reads it back already decoded, as the
+          // signed expression `{author, timestamp, data}` with the file JSON in `data`.
+          if (v && typeof v === 'object' && typeof (v as { data?: unknown }).data === 'string') {
+            try {
+              const file = JSON.parse((v as { data: string }).data) as { file_type?: string; data_base64?: string };
+              if (file.data_base64) row[p.name] = `data:${file.file_type ?? ''};base64,${file.data_base64}`;
+            } catch {
+              /* not a file: left as read */
+            }
+            return;
+          }
           if (typeof v !== 'string' || !v || v.startsWith('data:')) return;
           const file = await files.fetch(dataset, v).catch(() => null);
           if (file) row[p.name] = `data:${file.file_type};base64,${file.data_base64}`;

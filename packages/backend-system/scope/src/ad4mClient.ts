@@ -26,6 +26,9 @@ export interface ScopeAd4mOptions {
   linkServerUrl?: string;
   /** Which kind of template a new shared space gets first. Default `server`, as the AD4M backend. */
   prefer?: 'server' | 'peer-to-peer';
+  /** The language files are stored in. Default the file-storage language, as the AD4M backend;
+   *  `literal` (built into every executor) where that language cannot be installed. */
+  fileLanguage?: string;
 }
 
 /** The home + `scopeFor` over a client — what `createScopeBackendPorts` takes. */
@@ -95,7 +98,7 @@ export function scopeOptionsForAd4mClient(
   return {
     home,
     did,
-    fileLanguage: FILE_STORAGE_LANGUAGE,
+    fileLanguage: opts.fileLanguage ?? FILE_STORAGE_LANGUAGE,
     async scopeFor(address) {
       const all = (await client.perspective.all()) as any[];
       const p = all.find((x) => `ad4m://perspective/${x.uuid}` === address || x.sharedUrl === address);

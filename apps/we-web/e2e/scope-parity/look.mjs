@@ -31,7 +31,8 @@ try {
         : a.css
           ? page.locator(a.css).nth(a.nth ?? 0)
           : null;
-    if (a.do === 'click') await loc.click({ timeout: a.timeout ?? 20000 });
+    if (a.do === 'click') await loc.click({ timeout: a.timeout ?? 20000, ...(a.button ? { button: a.button } : {}) });
+    else if (a.do === 'hover') await loc.hover({ timeout: a.timeout ?? 20000 });
     else if (a.do === 'fill') await loc.fill(a.value, { timeout: a.timeout ?? 20000 });
     else if (a.do === 'type') await loc.pressSequentially(a.value, { timeout: a.timeout ?? 20000, delay: 30 });
     else if (a.do === 'press') await page.keyboard.press(a.key);

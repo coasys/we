@@ -85,7 +85,7 @@ export function createScopeEphemeralPort(): EphemeralPort {
                     ? {
                         ok: false,
                         ms: Date.now() - t0,
-                        error: `SIGNAL refused: ${JSON.stringify(get(answer, 'KIND') ?? '')}`,
+                        error: `SIGNAL refused: ${JSON.stringify(get(answer, 'KIND') ?? '')} ${JSON.stringify(get(answer, 'WHAT') ?? '')} ${JSON.stringify(get(answer, 'MESSAGE') ?? '')}`,
                       }
                     : { ok: true, ms: Date.now() - t0 },
                 );
