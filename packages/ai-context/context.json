@@ -7168,6 +7168,21 @@
           "type": "array",
           "properties": ["id", "kind", "label", "detail", "icon", "chosen"]
         },
+        "canAddHosts": {
+          "type": "boolean"
+        },
+        "hosts": {
+          "type": "array"
+        },
+        "hostAddress": {
+          "type": "string"
+        },
+        "hostError": {
+          "type": "string"
+        },
+        "hostBusy": {
+          "type": "boolean"
+        },
         "busy": {
           "type": "boolean"
         },
@@ -7182,6 +7197,9 @@
         }
       },
       "actions": [
+        "setHostAddress",
+        "addHost",
+        "removeHost",
         "makeIdentity",
         "linkIdentity",
         "useWords",
@@ -7209,6 +7227,14 @@
         "doors": "baseStore",
         "signInFirst": "baseStore",
         "connections": "baseStore",
+        "canAddHosts": "baseStore",
+        "hosts": "baseStore",
+        "hostAddress": "baseStore",
+        "hostError": "baseStore",
+        "hostBusy": "baseStore",
+        "setHostAddress": "baseStore",
+        "addHost": "baseStore",
+        "removeHost": "baseStore",
         "busy": "baseStore",
         "lastOutcome": "baseStore",
         "error": "baseStore",
@@ -7225,9 +7251,11 @@
         "closePage": "baseStore"
       },
       "groups": {
+        "addHost": "session",
         "blocked": "keys",
         "brand": "session",
         "busy": "session",
+        "canAddHosts": "session",
         "choose": "session",
         "closePage": "session",
         "connections": "session",
@@ -7237,7 +7265,11 @@
         "error": "session",
         "executorReason": "session",
         "executorStopped": "session",
+        "hostAddress": "session",
+        "hostBusy": "session",
+        "hostError": "session",
         "hostKind": "session",
+        "hosts": "session",
         "identityKnown": "keys",
         "keepsLine": "keys",
         "lastOutcome": "keys",
@@ -7246,7 +7278,9 @@
         "offlineReason": "session",
         "openPage": "session",
         "page": "session",
+        "removeHost": "session",
         "retry": "session",
+        "setHostAddress": "session",
         "showConnections": "session",
         "signIn": "session",
         "signInFirst": "keys",
@@ -7255,7 +7289,7 @@
         "unpublished": "keys",
         "useWords": "keys"
       },
-      "ambient": ["showConnections", "openPage", "closePage"]
+      "ambient": ["setHostAddress", "showConnections", "openPage", "closePage"]
     },
     {
       "name": "weApp.session",

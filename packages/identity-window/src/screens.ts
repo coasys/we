@@ -40,8 +40,8 @@ export type Screen =
   | {
       screen: 'enter-offer';
       error: string | null;
-      /** Present when the device also asks which node it signs in to: the address so far. */
-      host?: string;
+      /** The link the person gave, when the screen is shown again with an error. */
+      link?: string;
     }
   | { screen: 'code-sent'; expires: number }
   | { screen: 'device-code'; code: string; qrSvg: string; expires: number }
@@ -182,7 +182,7 @@ export type StepInput =
   | { kind: 'code'; code: string }
   /** The offer link or `coasys:offer:1:` string `enter-offer` was given. Not a custody step: only
    *  the phone shows `enter-offer`. */
-  | { kind: 'offer'; link: string; host?: string }
+  | { kind: 'offer'; link: string }
   | { kind: 'wait-link' }
   | { kind: 'wait-join' }
   | { kind: 'accept' }

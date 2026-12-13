@@ -11,6 +11,9 @@ const entry = vi.hoisted(() => ({
   plugin: null as object | null,
   reserve: vi.fn(),
   render: vi.fn(),
+  connectorLoaded: vi.fn(),
+  // What `chooseHost` was given to load the browser's connector with.
+  webConnector: null as null | (() => Promise<unknown>),
 }));
 
 vi.mock('solid-js/web', () => ({ render: entry.render, createComponent: () => null }));
@@ -23,8 +26,16 @@ vi.mock('@we/app-shell/solid', () => ({
   registerHostChromeReserve: entry.reserve,
 }));
 vi.mock('./platform/randomUuidPolyfill', () => ({}));
-vi.mock('./platform/ad4mConnector', () => ({ ad4mConnector: {} }));
-vi.mock('./platform/chooseBaseHost', () => ({ chooseHost: () => ({}) }));
+vi.mock('./platform/ad4mConnector', () => {
+  entry.connectorLoaded();
+  return { ad4mConnector: {} };
+});
+vi.mock('./platform/chooseBaseHost', () => ({
+  chooseHost: async (parts: { plugin: object | null; webConnector: () => Promise<unknown> }) => {
+    entry.webConnector = parts.webConnector;
+    return {};
+  },
+}));
 vi.mock('./platform/deviceKey', () => ({ deviceKeyPlugin: () => entry.plugin }));
 vi.mock('./platform/guestConnector', () => ({
   createGuestConnector: vi.fn(),
@@ -36,12 +47,16 @@ vi.mock('./platform/webPlatform', () => ({ webPlatform: {} }));
 async function boot() {
   vi.resetModules();
   await import('./index');
+  // The host is chosen asynchronously, and the page drawn after it.
+  await new Promise((resolve) => setTimeout(resolve, 0));
 }
 
 describe('the web entry', () => {
   beforeEach(() => {
     entry.reserve.mockClear();
     entry.render.mockClear();
+    entry.connectorLoaded.mockClear();
+    entry.webConnector = null;
     vi.stubGlobal('document', { getElementById: () => null });
     vi.stubGlobal('HTMLElement', class {});
   });
@@ -58,5 +73,16 @@ describe('the web entry', () => {
     await boot();
     expect(entry.reserve).not.toHaveBeenCalled();
     expect(entry.render).toHaveBeenCalledTimes(1);
+  });
+
+  it('loads AD4M Connect for a browser only, when its host asks for the connector', async () => {
+    entry.plugin = {};
+    await boot();
+    expect(entry.connectorLoaded).not.toHaveBeenCalled();
+    entry.plugin = null;
+    await boot();
+    expect(entry.connectorLoaded).not.toHaveBeenCalled();
+    await entry.webConnector!();
+    expect(entry.connectorLoaded).toHaveBeenCalledTimes(1);
   });
 });

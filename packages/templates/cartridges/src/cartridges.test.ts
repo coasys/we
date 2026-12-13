@@ -2293,6 +2293,26 @@ describe('the Coasys first run on a phone', () => {
     expect(json).toContain('Enter the code from a computer that has your master key.');
     expect(json).not.toContain('Enter the code from a device');
   });
+
+  // A phone with no identity signs in to no host, so a skip would strand it: only a host that adds
+  // no hosts (a computer) is offered "Skip for now".
+  it('offers "Skip for now" only where hosts are not added', () => {
+    const skip = findNode(coasysBase, (n) => {
+      const node = n as { type?: string; props?: { condition?: { $?: string }; then?: unknown } };
+      return (
+        node.type === '$if' &&
+        node.props?.condition?.$ === '!weApp.start.canAddHosts' &&
+        JSON.stringify(node.props.then ?? '').includes('Skip for now')
+      );
+    });
+    expect(skip).toBeDefined();
+    // The one place the title appears, so no unguarded copy exists.
+    expect(JSON.stringify(coasysBase).match(/Skip for now/g)).toHaveLength(1);
+  });
+
+  it('uses only variants the design system has', () => {
+    expect(JSON.stringify(coasysBase)).not.toContain('"variant":"primary"');
+  });
 });
 
 describe('the Coasys space’s inspector', () => {
@@ -2311,5 +2331,90 @@ describe('the Coasys space’s inspector', () => {
     const inspector = slot?.props?.default;
     expect(inspector?.$queries).toHaveProperty('spaceLandmarks');
     expect(JSON.stringify(inspector)).toContain('ops.core.deleteRecords');
+  });
+});
+
+describe('the Coasys base: Settings before a session', () => {
+  const pageNamed = (name: string) =>
+    findNode(coasysBase, (n) => (n as { id?: string }).id === `base__${name}`) as { children: unknown[] };
+  /** The rows of a page, by their title: the press-able button around each. */
+  const rowTitled = (page: unknown, title: string) =>
+    findNode(page, (n) => {
+      const node = n as { type?: string; props?: { variant?: string }; children?: unknown[] };
+      return node.type === 'we-button' && node.props?.variant === 'bare' && JSON.stringify(node).includes(`"${title}"`);
+    }) as { props: { disabled: { $: string } } };
+
+  it('opens from a header button that only a device with a host list shows', () => {
+    const button = findNode(
+      coasysBase,
+      (n) =>
+        (n as { props?: { onClick?: { $invoke?: string; args?: unknown[] } } }).props?.onClick?.args?.[0] ===
+        'settings',
+    );
+    expect(button).toBeDefined();
+    const gate = findNode(
+      coasysBase,
+      (n) => (n as { props?: { condition?: { $: string } } }).props?.condition?.$ === 'weApp.start.canAddHosts',
+    );
+    expect(gate).toBeDefined();
+  });
+
+  it('keeps the header to Settings where Settings is offered: Devices and Security are in it', () => {
+    const identityButtons = findNode(
+      coasysBase,
+      (n) =>
+        (n as { props?: { condition?: { $: string } } }).props?.condition?.$ ===
+        "!weApp.start.canAddHosts && weApp.start.identityKnown && weApp.start.did != ''",
+    );
+    expect(JSON.stringify(identityButtons)).toContain('"security"');
+  });
+
+  it('keeps what needs a host in the list, drawn but not pressable, and what does not working', () => {
+    const settings = pageNamed('settings');
+    for (const title of ['Profile', 'Spaces', 'Appearance', 'Apps and templates']) {
+      expect(rowTitled(settings, title).props.disabled.$).toMatch(/\|\| true$/);
+      expect(JSON.stringify(rowTitled(settings, title))).toContain('Connect to a host first.');
+    }
+    // Devices (where hosts are added) always works; Security waits for an identity, which needs no host.
+    expect(rowTitled(settings, 'Devices').props.disabled.$).toBe('weApp.start.busy');
+    expect(rowTitled(settings, 'Security').props.disabled.$).toContain("weApp.start.did == ''");
+  });
+
+  it('adds a host on Devices, with the input and button bound to weApp.start, only where hosts can be added', () => {
+    const devices = pageNamed('devices');
+    const section = findNode(
+      devices,
+      (n) => (n as { props?: { condition?: { $: string } } }).props?.condition?.$ === 'weApp.start.canAddHosts',
+    );
+    const json = JSON.stringify(section);
+    for (const name of ['hostAddress', 'setHostAddress', 'addHost', 'removeHost', 'hostError', 'hosts']) {
+      expect(json).toContain(`weApp.start.${name}`);
+    }
+    expect(JSON.stringify(devices)).toContain('weApp.start.devices');
+  });
+
+  it('sends a phone with no host to Devices, in one button, and never offers AD4M Connect', () => {
+    const json = JSON.stringify(coasysBase);
+    expect(json).toContain('weApp.start.canAddHosts && weApp.start.connections.length == 0');
+    const add = findNode(
+      coasysBase,
+      (n) => JSON.stringify((n as { children?: unknown }).children) === '["Add a host"]',
+    ) as {
+      props: { onClick: { args: unknown[] } };
+    };
+    expect(add.props.onClick.args).toEqual(['devices']);
+    expect(json).not.toMatch(/ad4m-connect|AD4M Connect/i);
+  });
+
+  it('titles the phone connect screen by what it needs: a host to add, or one to choose', () => {
+    const phone = findNode(coasysBase, (n) => (n as { id?: string }).id === 'base__connect-title') as {
+      props: { then: unknown; else: unknown };
+    };
+    const then = JSON.stringify(phone.props.then);
+    expect(then).toContain('weApp.start.connections.length == 0');
+    expect(then).toContain('"Connect to a host"');
+    expect(then).toContain('"Choose a host"');
+    expect(then).toContain('This phone opens your spaces from a host, a computer that stays online.');
+    expect(JSON.stringify(phone.props.else)).toContain('Where to keep your spaces');
   });
 });
