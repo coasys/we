@@ -14,7 +14,7 @@ file in Settings.
 | `themes.ts`                             | Coasys, Josh's theme, with a light and a dark side; Coasys Glow, Nico's, dark only                            |
 | `assets/BricolageGrotesque-latin.woff2` | Glow's typeface (SIL OFL 1.1), carried in its `fontFaces` as a `data:` URL                                    |
 | `app.ts`                                | The chrome around every space: one rail, no module rail                                                       |
-| `firstRun.ts`                           | "Welcome to Coasys": make your identity here, or start without one                                            |
+| `firstRun.ts`                           | "Set up Coasys": create, link or restore an identity, or start without one                                    |
 | `base.ts`                               | Before a session: the first run's three doors, where to connect, offline, Devices and Security                |
 | `space/template.ts`                     | A space as one tree and one view, on a home lane                                                              |
 | `space/tree.ts`                         | The tree: the Feed, calls, running flows, people, Social DNA, themes                                          |
@@ -98,5 +98,7 @@ keeps the master key — Link a device and Remove, which open the shell's identi
 
 Two screens come before a space. WE's sign-in form, which `boot.ts` places, gets a session. Then,
 once the session is ready, the first run (`firstRun.ts`) sits over the rail while
-`identityStore.needsFirstRun`. Its other doors (log in with a Coasys account, link to an identity,
-the 12 words) are drawn "Coming soon" until the flows behind them are added.
+`identityStore.needsFirstRun`. Its doors are "Create new identity", "Link to another device" (the
+identity window on `show-code`) and "Restore with recovery phrase" (on `restore`), each opening that
+window through `identityStore`; the last two are drawn off where `identityCapabilities` says the
+backend cannot. There is no Coasys-account login row: no flow exists for it.
