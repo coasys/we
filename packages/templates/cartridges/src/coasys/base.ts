@@ -69,11 +69,12 @@ const header: SchemaNode = {
             },
           },
         },
-        // The identity's pages, once there is an identity to show.
+        // The identity's pages, once there is an identity to show. Where Settings is offered (the
+        // phone) they are in it: three buttons do not fit a phone's header beside the brand.
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+            condition: { $: "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''" },
             then: {
               type: 'Row',
               props: { gap: '200' },

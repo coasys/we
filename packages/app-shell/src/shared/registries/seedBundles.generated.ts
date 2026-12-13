@@ -43698,7 +43698,9 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                            condition: {
+                              $: "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''",
+                            },
                             then: {
                               type: 'Row',
                               props: { gap: '200' },
@@ -43884,7 +43886,9 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                            condition: {
+                              $: "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''",
+                            },
                             then: {
                               type: 'Row',
                               props: { gap: '200' },
@@ -44357,7 +44361,9 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                            condition: {
+                              $: "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''",
+                            },
                             then: {
                               type: 'Row',
                               props: { gap: '200' },
@@ -44646,7 +44652,9 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
+                            condition: {
+                              $: "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''",
+                            },
                             then: {
                               type: 'Row',
                               props: { gap: '200' },

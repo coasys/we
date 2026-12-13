@@ -2364,6 +2364,16 @@ describe('the Coasys base: Settings before a session', () => {
     expect(gate).toBeDefined();
   });
 
+  it('keeps the header to Settings where Settings is offered: Devices and Security are in it', () => {
+    const identityButtons = findNode(
+      coasysBase,
+      (n) =>
+        (n as { props?: { condition?: { $: string } } }).props?.condition?.$ ===
+        "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''",
+    );
+    expect(JSON.stringify(identityButtons)).toContain('"security"');
+  });
+
   it('keeps what needs a host in the list, drawn but not pressable, and what does not working', () => {
     const settings = pageNamed('settings');
     for (const title of ['Profile', 'Spaces', 'Appearance', 'Apps and templates']) {
