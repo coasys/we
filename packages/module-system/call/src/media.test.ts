@@ -1342,6 +1342,21 @@ describe('a chosen device that is not connected', () => {
     expect(controller.state().audioEnabled).toBe(false);
   });
 
+  it('does not retry on the default after a leave overtook the turn-on', async () => {
+    let reject: (error: Error) => void = () => {};
+    const getUserMedia = vi.fn(() => new Promise<MediaStream>((_, fail) => (reject = fail)));
+    const { controller, fellBack } = setup({ getUserMedia });
+    await controller.setDevice('audio', 'mic-gone');
+    const unmute = controller.setAudioEnabled(true);
+    await Promise.resolve();
+    controller.stop();
+    reject(missing('OverconstrainedError'));
+    await unmute;
+
+    expect(getUserMedia, 'no second capture request after the leave').toHaveBeenCalledTimes(1);
+    expect(fellBack).toEqual([]);
+  });
+
   it('does not retry a refused permission', async () => {
     const { controller, fellBack } = setup({
       getUserMedia: vi.fn(async () => {

@@ -2838,7 +2838,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
       writeChosenDevice(kind, deviceId);
       if (kind === 'audio') setAudioDeviceId(deviceId);
       else setVideoDeviceId(deviceId);
-      await controller?.setDevice(kind, deviceId);
+      const switched = await controller?.setDevice(kind, deviceId);
+      // A choice that took effect answers the fallback notice: the call no longer uses the default
+      // in place of a missing device.
+      if (switched && problem() === (kind === 'audio' ? MIC_FELL_BACK : CAMERA_FELL_BACK)) setProblem(null);
       // Names may have arrived with the first grant this switch triggered.
       void refreshDevices();
     }, 'Use a different microphone or camera; an empty id means whatever the system offers.'),

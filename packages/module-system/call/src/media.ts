@@ -206,16 +206,20 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
    * person asked for sound or picture, and a chosen device that is unplugged, or came back under
    * another id, would otherwise leave them unable to unmute with no way out but the settings. Only
    * the two errors that mean "that device is not there" retry, and only when a device is pinned, so a
-   * refused permission still fails as itself. The stored choice is left alone.
+   * refused permission still fails as itself. The stored choice is left alone. A turn-on that a leave
+   * overtook (`isMine` false) does not retry: that retry would open a device after the call ended.
    */
-  async function openForTurnOn(kind: 'audio' | 'video'): Promise<{ acquired: MediaStream; fellBack: boolean }> {
+  async function openForTurnOn(
+    kind: 'audio' | 'video',
+    isMine: () => boolean,
+  ): Promise<{ acquired: MediaStream; fellBack: boolean }> {
     const request = (constraint: MediaTrackConstraints | boolean): MediaStreamConstraints =>
       kind === 'audio' ? { audio: constraint } : { video: constraint };
     try {
       return { acquired: await devices.getUserMedia(request(constraintsFor(kind))), fellBack: false };
     } catch (error) {
       const name = (error as { name?: string } | null)?.name;
-      if (!chosen[kind] || (name !== 'OverconstrainedError' && name !== 'NotFoundError')) throw error;
+      if (!isMine() || !chosen[kind] || (name !== 'OverconstrainedError' && name !== 'NotFoundError')) throw error;
       options.onError?.(`opening the chosen ${kind === 'audio' ? 'microphone' : 'camera'}`, error);
       const base = (kind === 'audio' ? asked.audio : asked.video) ?? true;
       return { acquired: await devices.getUserMedia(request(base)), fellBack: true };
@@ -334,7 +338,7 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
     let acquired: MediaStream;
     let fellBack = false;
     try {
-      ({ acquired, fellBack } = await openForTurnOn('audio'));
+      ({ acquired, fellBack } = await openForTurnOn('audio', isMine));
     } catch (error) {
       options.onError?.('turning the microphone on', error);
       // Only the latest ask may write the state back — a later `setAudioEnabled` owns it now.
@@ -378,7 +382,7 @@ export function createMediaController(options: MediaControllerOptions = {}): Med
     try {
       // What was asked for at `start`, with whatever camera has been chosen since — not
       // `DEFAULT_CONSTRAINTS`, which would revert a chosen camera to the system default.
-      ({ acquired, fellBack } = await openForTurnOn('video'));
+      ({ acquired, fellBack } = await openForTurnOn('video', isMine));
     } catch (error) {
       // Still refused. The flag goes back off rather than staying true with nothing behind it,
       // which is the state that could not be recovered from.
