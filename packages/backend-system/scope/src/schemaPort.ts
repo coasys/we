@@ -37,7 +37,7 @@ import type {
   SchemaPort,
 } from '@we/backend-shared';
 import { CONTAINMENT_PREDICATE, manifestEntries, ModuleSchemasRefused } from '@we/backend-shared';
-import { createJsonShapeStore, registerDynamicEntities, registerEntity } from '@we/entities';
+import { createJsonShapeStore, getEntityForDataset, mergeDynamicEntities, registerEntity } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 
 import { compileEntities, type EntityRuntime } from './entities';
@@ -171,13 +171,20 @@ export function defTree(manifest: EntityManifest, name: string, opts?: DefOpts):
 }
 
 /** `DESCRIBE` → the SHAPE def trees a dataset's social DNA carries. */
-export async function describeDefs(scope: Scope): Promise<Tree[]> {
+/**
+ * The backend's own bookkeeping shapes (hint customisations, workflows): instance data the port
+ * keeps, never a record type of the space — so not in what the space's social DNA reads as.
+ */
+export const INTERNAL_SHAPES = new Set(['WeHints', 'WeWorkflow', 'WeWorkflowItem']);
+
+export async function describeDefs(scope: Scope, withInternal = false): Promise<Tree[]> {
   const answer = await scope.send(t('DESCRIBE'));
   if (isRefusal(answer)) {
     throw new Error(`DESCRIBE refused: ${refusalKind(answer)} ${refusalWhat(answer)} ${refusalMessage(answer) ?? ''}`);
   }
   const dna = child(answer, 'SOCIAL_DNA');
-  return dna ? children(dna, 'SHAPE') : [];
+  const defs = dna ? children(dna, 'SHAPE') : [];
+  return withInternal ? defs : defs.filter((d) => !INTERNAL_SHAPES.has(get(d, 'NAME') as string));
 }
 
 /** The shape names a dataset already carries — `NAME` child of each described def. */
@@ -189,7 +196,7 @@ const namesOf = (defs: Tree[]): Set<string> =>
  * Returns the entity names newly installed.
  */
 export async function installMissingDefs(dataset: ScopeDataset, defs: ShapePayload[]): Promise<string[]> {
-  const existing = namesOf(await describeDefs(dataset.scope));
+  const existing = namesOf(await describeDefs(dataset.scope, true));
   const ops = defs.filter((d) => !existing.has(d.entity)).map((d) => t('CREATE', undefined, d.def));
   if (!ops.length) return [];
   await emitOps(dataset, ops);
@@ -283,6 +290,8 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
 
   // Declared hint defaults by entity, captured at declare time (they are the manifest's); a
   // dataset's customizations are `WeHints` instances in it (see `readHints`).
+  /** The manifest each declared entity came from — `ensure` builds a class's def from it. */
+  const manifestOf = new Map<string, EntityManifest>();
   const declaredHints = new Map<string, { classHint?: string; propHints: Record<string, string> }>();
 
   const seedDeclaredHints = (manifest: Parameters<SchemaPort['declare']>[0]) => {
@@ -311,9 +320,10 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
 
   const compileAndRegister = (manifest: EntityManifest, dataset?: ScopeDataset) => {
     registerSpecs(manifest, registry);
+    for (const name of Object.keys(manifest.entities)) manifestOf.set(name, manifest);
     const compiled = compileEntities(manifest, runtime);
     if (dataset) {
-      registerDynamicEntities(dataset.uuid, compiled);
+      mergeDynamicEntities(dataset.uuid, compiled);
     } else {
       for (const [name, cls] of Object.entries(compiled)) registerEntity(name, cls as never);
     }
@@ -346,8 +356,23 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
      */
     refreshSpace: (dataset) => installMissingDefs(datasetOf(dataset), payloadsOf(CORE_MANIFEST)),
 
+    /**
+     * `schema` is what `declare` handed back (a ShapePayload) — or, as the shell passes it, the
+     * registered entity class itself: its def is built from the manifest that declared it.
+     */
     ensure: async (dataset, schema) => {
-      await installMissingDefs(datasetOf(dataset), [schema as ShapePayload]);
+      const payload = schema as Partial<ShapePayload> & { entityName?: string; name?: string };
+      if (payload.def && payload.entity) {
+        await installMissingDefs(datasetOf(dataset), [payload as ShapePayload]);
+        return;
+      }
+      const name = payload.entityName ?? (typeof schema === 'function' ? payload.name : undefined);
+      const manifest = name
+        ? (manifestOf.get(name) ?? (CORE_MANIFEST.entities[name] ? CORE_MANIFEST : undefined))
+        : undefined;
+      const resolved = name && manifest ? payloadOf(manifest, name) : null;
+      if (!resolved) throw new Error(`ensure: no shape for ${name ?? 'this schema'}`);
+      await installMissingDefs(datasetOf(dataset), [resolved]);
     },
 
     // Shape docs persist as `Shape` records through the entities themselves — the store's file
@@ -365,7 +390,16 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
 
     foreignSchemas: async (dataset) => {
       const ds = datasetOf(dataset);
-      const entries = foreignEntriesFromDefs(await describeDefs(ds.scope), declaredNames());
+      const defs = await describeDefs(ds.scope);
+      // A shape declared for another dataset (a module's, through declareInDataset) and held here
+      // too: this dataset gets its class as well, from the manifest that declared it.
+      const manifests = new Set<EntityManifest>();
+      for (const name of namesOf(defs)) {
+        const manifest = manifestOf.get(name);
+        if (manifest && !getEntityForDataset(name) && !getEntityForDataset(name, ds)) manifests.add(manifest);
+      }
+      for (const manifest of manifests) mergeDynamicEntities(ds.uuid, compileEntities(manifest, runtime));
+      const entries = foreignEntriesFromDefs(defs, declaredNames());
       // Adopt them: each foreign shape becomes a synthesised entity in this dataset's registry.
       for (const entry of entries) {
         const manifest: EntityManifest = {
@@ -394,7 +428,7 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
         };
         registerSpecs(manifest, registry);
         const compiled = compileEntities(manifest, runtime);
-        registerDynamicEntities(ds.uuid, compiled);
+        mergeDynamicEntities(ds.uuid, compiled);
       }
       return entries;
     },
@@ -404,6 +438,7 @@ export function createScopeSchemaPort(runtime: EntityRuntime): SchemaPort {
 
     declare: (manifest, opts) => {
       seedDeclaredHints(manifest);
+      for (const name of Object.keys(manifest.entities)) manifestOf.set(name, manifest);
       compileAndRegister(manifest);
       return Object.fromEntries(
         Object.keys(manifest.entities)

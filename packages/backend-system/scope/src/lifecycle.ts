@@ -4,7 +4,9 @@
  * A dataset is a scope the agent holds. The home says everything the lifecycle needs:
  *
  * - `ASK /SCOPE` lists every scope as `SCOPE(ADDRESS, LOCAL, ?SHARED, ?NAME, ?STATE)`. A dataset's
- *   id is its `LOCAL` address, which never changes — publishing does not rename a space.
+ *   id is the last path segment of its `LOCAL` address (on AD4M the perspective uuid, as the AD4M
+ *   backend's ids): it never changes — publishing does not rename a space — and it is safe in a
+ *   route (`/space/<id>`), which the full address is not.
  * - `create` = `EMIT CREATE(SCOPE(NAME, LOCAL))` — a scope on this node only, as the AD4M backend's
  *   `perspective.add`.
  * - `publish` = `EMIT PUBLISH(ADDRESS, ?LANGUAGE)` → the shared address.
@@ -105,6 +107,9 @@ function syncStateOf(state: string | undefined, shared: boolean): DatasetRef['sy
  * The executor's own bookkeeping perspectives ("Agent perspective …") are not user datasets — the
  * AD4M backend hides them by the same rule.
  */
+/** The dataset id for a LOCAL address: its last path segment. */
+const idOf = (local: string) => local.slice(local.lastIndexOf('/') + 1) || local;
+
 const isBookkeeping = (name: string | undefined) => !!name?.toLowerCase().startsWith('agent perspective');
 
 const refusalText = (answer: Tree) => JSON.stringify(answer.children);
@@ -123,20 +128,21 @@ export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecycl
   };
 
   const toRef = async (entry: HomeScopeEntry): Promise<DatasetRef | undefined> => {
-    let handle = handles.get(entry.local);
+    const id = idOf(entry.local);
+    let handle = handles.get(id);
     if (!handle) {
       const scope = await opts.scopeFor(entry.local);
       if (!scope) return undefined;
-      handle = { id: entry.local, uuid: entry.local, scope, cache: { epoch: 0 }, listeners: new Set() };
-      handles.set(entry.local, handle);
+      handle = { id, uuid: id, scope, cache: { epoch: 0 }, listeners: new Set() };
+      handles.set(id, handle);
     }
     // The handle is the dataset's identity for the entity layer; its name and shared address follow the home.
     if (entry.name !== undefined) handle.name = entry.name;
     if (entry.shared) handle.sharedUri = entry.address;
     const syncState = syncStateOf(entry.state, entry.shared);
     return {
-      id: entry.local,
-      name: entry.name ?? entry.local,
+      id,
+      name: entry.name ?? id,
       ...(entry.shared ? { sharedUri: entry.address, sharedId: entry.address.replace(/^[a-z0-9+.-]+:\/\//, '') } : {}),
       ...(syncState ? { syncState } : {}),
       handle,
@@ -146,8 +152,11 @@ export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecycl
   const refsOf = async (entries: HomeScopeEntry[]) =>
     (await Promise.all(entries.map(toRef))).filter((r): r is DatasetRef => r !== undefined);
 
+  /** The scope a dataset id, a LOCAL or a shared address names. */
   const byAddress = async (address: string) =>
-    (await askScopes()).find((e) => e.local === address || e.address === address);
+    (await askScopes()).find((e) => idOf(e.local) === address || e.local === address || e.address === address);
+  /** The home's address for a dataset id (LEAVE/PUBLISH take addresses). */
+  const addressOf = async (id: string) => (await byAddress(id))?.local ?? id;
 
   return {
     sharedIdOf: (uri) => uri.replace(/^[a-z0-9+.-]+:\/\//, ''),
@@ -174,7 +183,7 @@ export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecycl
     },
 
     async remove(id) {
-      const answer = await home.send(t('EMIT', undefined, t('LEAVE', undefined, t('ADDRESS', id))));
+      const answer = await home.send(t('EMIT', undefined, t('LEAVE', undefined, t('ADDRESS', await addressOf(id)))));
       if (isRefusal(answer)) throw new Error(`remove: the home refused — ${refusalText(answer)}`);
       handles.delete(id);
     },
@@ -188,7 +197,7 @@ export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecycl
           t(
             'PUBLISH',
             undefined,
-            t('ADDRESS', id),
+            t('ADDRESS', await addressOf(id)),
             ...(publishOptions?.sharing ? [t('LANGUAGE', publishOptions.sharing)] : []),
           ),
         ),
@@ -216,7 +225,7 @@ export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecycl
       if (isRefusal(answer)) throw new Error(`members: ${refusalText(answer)}`);
       return matchList(answer)
         .map(readScopeMatch)
-        .filter((e) => e?.local === id || e?.address === id)
+        .filter((e) => !!e && (idOf(e.local) === id || e.local === id || e.address === id))
         .flatMap((e) => e?.members ?? []);
     },
 

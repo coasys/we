@@ -281,9 +281,20 @@ export async function resolveFiles(dataset: ScopeDataset, spec: EntitySpec, rows
   );
 }
 
+/** Whether the scope's DESCRIBE carries a SHAPE of this name. */
+export async function hasShape(dataset: ScopeDataset, name: string): Promise<boolean> {
+  const answer = await dataset.scope.send(t('DESCRIBE'));
+  if (isRefusal(answer)) return true;
+  const dna = answer.children?.find((c) => c.symbol === 'SOCIAL_DNA');
+  return (dna?.children ?? []).some(
+    (c) => c.symbol === 'SHAPE' && c.children?.some((k) => k.symbol === 'NAME' && k.value === name),
+  );
+}
+
 /** The rows a pushed pattern answers, decoded as a hydrated table's are. */
 export async function pushedRows(dataset: ScopeDataset, spec: EntitySpec, pattern: string): Promise<AnyRow[]> {
   const answer = await dataset.scope.send(t('ASK', undefined, t('PATTERN', pattern)));
+  if (isRefusal(answer) && !(await hasShape(dataset, spec.name))) return [];
   if (isRefusal(answer)) {
     throw new Error(
       `push-down ${spec.name}: ${refusalKind(answer)} ${refusalWhat(answer)} ${refusalMessage(answer) ?? ''}`,
@@ -398,8 +409,26 @@ export async function hydrateTables(dataset: ScopeDataset, registry: SpecRegistr
     specs.map((spec) => dataset.scope.send(t('ASK', undefined, t('PATTERN', patternFor(spec))))),
   );
   const tables: Tables = {};
+  // An entity the scope has no shape for holds no records: its ask is refused (the symbol is not in
+  // the scope's table), and the AD4M backend reads such a class as empty too. Anything else refused
+  // is an error. DESCRIBE says which, once, only when something was refused.
+  let described: Set<string> | undefined;
+  if (answers.some(isRefusal)) {
+    const answer = await dataset.scope.send(t('DESCRIBE'));
+    const dna = isRefusal(answer) ? undefined : answer.children?.find((c) => c.symbol === 'SOCIAL_DNA');
+    described = new Set(
+      (dna?.children ?? [])
+        .filter((c) => c.symbol === 'SHAPE')
+        .map((c) => c.children?.find((k) => k.symbol === 'NAME')?.value)
+        .filter((n): n is string => typeof n === 'string'),
+    );
+  }
   answers.forEach((answer, i) => {
     const spec = specs[i];
+    if (isRefusal(answer) && described && !described.has(spec.name)) {
+      tables[spec.name] = [];
+      return;
+    }
     if (isRefusal(answer)) {
       throw new Error(
         `hydrate ${spec.name}: ${refusalKind(answer)} ${refusalWhat(answer)} ${refusalMessage(answer) ?? ''}`,
