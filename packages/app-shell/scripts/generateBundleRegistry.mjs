@@ -13,10 +13,16 @@
  * The seed's `examples` go the same way, into two files: the summaries every library card needs, read
  * at start, and the examples whole, imported only when someone opens the Examples shelf.
  *
+ * An example's files — the pictures, recordings and faces it refers to by hash, and its screens — are
+ * not written into either. They are listed in a third, `seedAssets.generated.json`, by the name each
+ * is served under and where it is in the repository, and the seed's Vite plugin serves exactly those
+ * (`weSeed` in scripts/seed-vite.mjs). A file an example refers to that is not there fails the build.
+ *
  * Run: `pnpm --filter @we/app-shell generate-bundles`
  */
-import { readFile, writeFile } from 'node:fs/promises';
-import { dirname, resolve } from 'node:path';
+import { createHash } from 'node:crypto';
+import { readdir, readFile, writeFile } from 'node:fs/promises';
+import { dirname, relative, resolve } from 'node:path';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 
@@ -44,9 +50,9 @@ for (const id of ids) {
     console.error(`${seedFile.seedLabel()} names the bundle "${id}", and ${file} could not be read: ${error.message}`);
     process.exit(1);
   }
-  // The formats this build reads: 2 is 1 plus declared operations. See `BUNDLE_FORMAT_VERSIONS`.
-  if (bundle.format !== 'we-bundle' || ![1, 2].includes(bundle.formatVersion)) {
-    console.error(`bundles/${id}.bundle.json is not a bundle of format we-bundle 1 or 2`);
+  // The formats this build reads: 2 is 1 plus declared operations, 3 adds files. See `BUNDLE_FORMAT_VERSIONS`.
+  if (bundle.format !== 'we-bundle' || ![1, 2, 3].includes(bundle.formatVersion)) {
+    console.error(`bundles/${id}.bundle.json is not a bundle of format we-bundle 1, 2 or 3`);
     process.exit(1);
   }
   if (bundle.id !== id) {
@@ -69,6 +75,10 @@ export const seedBundles: Bundle[] = ${JSON.stringify(bundles)} as unknown as Bu
 
 const exampleIds = seed.examples ?? [];
 const examples = [];
+/** Every file the examples refer to, by the name it is served under, and where it is. */
+const served = new Map();
+const assetsDir = resolve(repoRoot, 'bundles', 'assets');
+const assetNames = await readdir(assetsDir).catch(() => []);
 for (const id of exampleIds) {
   const file = resolve(repoRoot, 'bundles', 'examples', `${id}.example.json`);
   let example;
@@ -82,13 +92,29 @@ for (const id of exampleIds) {
     console.error(`bundles/examples/${id}.example.json is not the example "${id}"`);
     process.exit(1);
   }
-  examples.push({ ...example, screens: await screensOf(id) });
+  const screens = await screensOf(id);
+  const entry = {
+    ...example,
+    screens: screens.map(({ screen }) => screen),
+    assets: { ...example.assets, ...Object.fromEntries(screens.map(({ hash, asset }) => [hash, asset])) },
+  };
+  for (const { hash, name, path } of screens) served.set(name, { hash, path });
+  for (const hash of Object.keys({ ...example.bundle.assets, ...example.assets })) {
+    const name = assetNames.find((file) => file.startsWith(`${hash}.`));
+    if (!name) {
+      console.error(`bundles/examples/${id}.example.json refers to the file ${hash}, which is not in bundles/assets/`);
+      process.exit(1);
+    }
+    served.set(name, { hash, path: resolve(assetsDir, name) });
+  }
+  examples.push(entry);
 }
 
 /**
  * An example's pictures: `bundles/examples/<id>/screens.json` lists them — route, page, device,
- * theme, width, height and the file beside it — and each file goes in as a data URL. None is fine:
- * a card without a picture draws the example's first theme instead.
+ * theme, width, height and the file beside it — and each is served as a file named by its hash, as an
+ * example's other files are. None is fine: a card without a picture draws the example's first theme
+ * instead.
  */
 async function screensOf(id) {
   const dir = resolve(repoRoot, 'bundles', 'examples', id);
@@ -101,8 +127,19 @@ async function screensOf(id) {
   const screens = [];
   for (const { file, ...screen } of listed) {
     const bytes = await readFile(resolve(dir, file));
-    const type = file.endsWith('.png') ? 'image/png' : file.endsWith('.jpg') ? 'image/jpeg' : 'image/webp';
-    screens.push({ ...screen, src: `data:${type};base64,${bytes.toString('base64')}` });
+    const [type, ext] = file.endsWith('.png')
+      ? ['image/png', 'png']
+      : /\.jpe?g$/.test(file)
+        ? ['image/jpeg', 'jpg']
+        : ['image/webp', 'webp'];
+    const hash = createHash('sha256').update(bytes).digest('hex');
+    screens.push({
+      hash,
+      name: `${hash}.${ext}`,
+      path: resolve(dir, file),
+      asset: { type, size: bytes.length },
+      screen: { ...screen, src: `asset:sha256-${hash}` },
+    });
   }
   return screens;
 }
@@ -140,6 +177,18 @@ import type { ExampleEntry } from '@we/schema-shared';
 export const seedExampleData: ExampleEntry[] = ${JSON.stringify(examples)} as unknown as ExampleEntry[];
 `;
 
+/*
+  What the seed's Vite plugin serves, under `we-assets/<name>`: repository-relative, so a checkout
+  anywhere reads the same list.
+*/
+const assetsOutput = `${JSON.stringify(
+  Object.fromEntries(
+    [...served].sort(([a], [b]) => a.localeCompare(b)).map(([name, { path }]) => [name, relative(repoRoot, path)]),
+  ),
+  null,
+  2,
+)}\n`;
+
 const registries = resolve(here, '../src/shared/registries');
 const prettierConfig = await resolveConfig(outPath);
 await writeIfChanged(outPath, output);
@@ -164,6 +213,11 @@ async function writeIfChanged(path, text, pretty = true) {
   const current = await readFile(path, 'utf8').catch(() => '');
   if (current !== formatted) await writeFile(path, formatted, 'utf8');
 }
+await writeIfChanged(
+  seedFile.generatedPath(resolve(registries, 'seedAssets.generated.json'), resolve(here, '..')),
+  assetsOutput,
+  false,
+);
 console.log(`seedBundles.generated.ts — ${bundles.length} bundle(s)${bundles.length ? `: ${ids.join(', ')}` : ''}`);
 console.log(
   `seedExamples.generated.ts — ${examples.length} example(s)${examples.length ? `: ${exampleIds.join(', ')}` : ''}`,

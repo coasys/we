@@ -51,6 +51,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   let toasts: string[];
   let written: string[];
+  let writtenTemplates: TemplateSchema[];
   let settingsWrites: unknown[];
   let platform: TestPlatform;
   let files: FileTable;
@@ -102,6 +103,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             allTemplates: library,
             async writeLibraryTemplates(templates) {
               written.push(...templates.map((t) => `template:${t.id}`));
+              writtenTemplates.push(...templates);
               writeLibrary([...reactivity.untrack(library), ...templates]);
             },
             writeSpaceTemplates: async () => {},
@@ -142,6 +144,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     reactivity = makePort();
     toasts = [];
     written = [];
+    writtenTemplates = [];
     settingsWrites = [];
     platform = createTestPlatform();
     files = createFileTable(platform);
@@ -203,6 +206,32 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(written).toContain('delete:garden--garden-shell');
     expect(fromFiles()).toEqual([]);
     expect(toasts.at(-1)).toBe('“Garden” removed');
+  });
+
+  it('installs the files a bundle carries as their bytes, and refuses one that leaves them out', async () => {
+    const picture = new TextEncoder().encode('a picture, or near enough');
+    const hash = [...new Uint8Array(await crypto.subtle.digest('SHA-256', picture))]
+      .map((b) => b.toString(16).padStart(2, '0'))
+      .join('');
+    const data = btoa(String.fromCharCode(...picture));
+    const withPicture = {
+      ...GARDEN,
+      formatVersion: 3,
+      templates: [{ ...shell('garden-shell', 'Garden shell'), props: { src: `asset:sha256-${hash}` } }],
+      assets: { [hash]: { type: 'image/png', size: picture.length, data } },
+    };
+    const store = mount();
+    await store.installFromFile(fileOf(withPicture));
+    await store.confirmInstall();
+    expect(toasts).toEqual(['“Garden” installed']);
+    // Kept as the bytes, as a picture always was: no reference, no URL of this deployment's.
+    expect((writtenTemplates[0] as { props?: unknown }).props).toEqual({ src: `data:image/png;base64,${data}` });
+
+    // A file somebody shares cannot lean on a deployment's copy of its files.
+    const { data: _left, ...withoutBytes } = withPicture.assets[hash];
+    await store.installFromFile(fileOf({ ...withPicture, assets: { [hash]: withoutBytes } }));
+    expect(store.pendingInstall()).toBeNull();
+    expect(toasts.at(-1)).toContain('This file does not carry its bytes');
   });
 
   it('says an unsigned file runs with only what any space template gets', async () => {

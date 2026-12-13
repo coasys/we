@@ -15,7 +15,7 @@ data the host already understands.
 
 | Field                                   | What it is                                                                                                  |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `format`, `formatVersion`               | `we-bundle`, `1` or `2`. Checked before anything else. See "Format versions".                               |
+| `format`, `formatVersion`               | `we-bundle`, `1`, `2` or `3`. Checked before anything else. See "Format versions".                          |
 | `id`, `version`                         | The app's own. Lowercase with single dashes; an install is recognised by the id.                            |
 | `name`, `description`, `icon`, `author` | `author` is a claim — a file attests nothing.                                                               |
 | `app`                                   | A template with `meta.role: 'app'`: the chrome around every space (see `chrome-and-panels.md`).             |
@@ -32,6 +32,7 @@ data the host already understands.
 | `workflows`                             | `WorkflowDefinition`s, as `WorkflowPort.install` takes them: what the app's records move through.           |
 | `display`                               | `{ spaces: 'ours' \| 'theirs', template? }` — see "How an app shows spaces".                                |
 | `starters`                              | Space starters, as a seed's `spaceStarters` are: what a space made in the app begins with. See below.       |
+| `assets`                                | The files the rest refers to by hash, by that hash: `{ type, size, data? }`. Format 3 only. See "Files".    |
 
 **Format versions.** A reader refuses a `formatVersion` it does not know rather than reading the
 parts it recognises, so a host that predates a field refuses a bundle using it instead of installing
@@ -39,6 +40,35 @@ the app without it. Format 2 is format 1 plus `operations`: a host that reads on
 that brings its own compound writes, and this build reads both. A writer stamps the lowest format that
 holds what it carries (`bundleFormatVersionFor`), so a bundle without operations stays a format-1 file
 and the older host still reads it; a file claiming format 1 and carrying operations is refused.
+Format 3 adds `assets`, the files below; a bundle with any is format 3 whatever else it carries.
+
+**Files.** A picture, a recording, a film or a type face may sit anywhere a bundle would hold a
+`data:` URL (a template's image, a theme's font, a record's picture) as a reference instead:
+`asset:sha256-<64 hex digits>`, the SHA-256 of the file's bytes. The file's type and size are listed
+once in `assets`, keyed by the same hash, and its bytes are either there too (`data`, base64) or
+served beside the JSON. `assets.ts` in `@we/schema-shared` holds the helpers and the checks:
+
+- Only `image/*`, `audio/*`, `video/*` and `font/*` files. Each is drawn as what it is, so nothing in
+  one runs; an SVG's script included.
+- At most 25 MiB a file and 100 MiB in all (`MAX_ASSET_BYTES`, `MAX_ASSETS_BYTES`).
+- A reference to a file the table does not list is refused, as is a listed size the bytes do not
+  match. A bundle read from a file must carry every file's bytes: one somebody shares cannot lean on
+  a deployment's copy. Only the deployment's own examples may leave them out (`readBundle(input,
+{ servedAssets: true })`).
+- A reference is never a URL, so nothing a bundle says points outside it. Where the bytes come from
+  is the reader's to settle.
+
+WE's examples ship this way. `pnpm --filter @we/template-cartridges bundle` takes every file of 4 KB
+or more out of an example (a whole `data:` URL, or one inside CSS) and writes it to `bundles/assets/`
+as `<hash>.<ext>`, one folder for every example so a file two use is kept once. A theme's own faces
+and texture stay inline: a theme takes those only as bytes (`fontFaces.ts`, `texture.ts` in
+`@we/themes`), so it never draws something it would have to fetch. The app's seed plugin
+(`scripts/seed-vite.mjs`) serves the files the examples refer to under `<base>we-assets/` and copies
+them into the build; the catalog stays small, and a picture is fetched when something draws it
+(`servedExample`, `app-shell/src/shared/registries/examples.ts`). Whatever keeps a piece of one (an
+example installed, a part added to the library) puts every file back in as its `data:` URL first
+(`inlineAssets`, `app-shell/src/shared/bundles/assets.ts`): a URL of one deployment's draws nothing
+for a member whose app is served from another.
 
 **What a bundle needs and what it can do are not in it.** `judgeBundle`
 (`app-shell/src/shared/bundles/judgeBundle.ts`) works both out from its templates — the app and its pages at the app tier, its sign-in screen at the
