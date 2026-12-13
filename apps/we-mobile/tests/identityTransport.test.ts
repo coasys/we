@@ -26,6 +26,7 @@ import {
   phoneTransport,
   revokeTargets,
   ROTATE_AFTER,
+  STORE_UNREACHABLE,
 } from '../src/identity/transport';
 import transportSource from '../src/identity/transport.ts?raw';
 
@@ -314,6 +315,77 @@ describe('joining an identity on the phone', () => {
       },
     );
     expect(await joined.start()).toMatchObject({ screen: 'failed' });
+  });
+
+  it('drops the pending claim on Cancel, so the next start asks for an offer again', async () => {
+    const calls: Calls = [];
+    const { outcomes, leave } = left();
+    let pending: unknown = null;
+    const answers = {
+      status: () => ({ ...emptyStatus, keys: { sign: 'a', enc: 'b', didKey: 'c' }, pending }),
+      join: () => {
+        pending = { did: 'did:scid:coasys:1:abc', offerId: 'o', store: 's', matchCode: 'R7K Q2M' };
+        return { did: 'did:scid:coasys:1:abc', matchCode: 'R7K Q2M', progress: { state: 'waiting', detail: 'open' } };
+      },
+      cancelJoin: () => {
+        pending = null;
+        return {};
+      },
+    };
+    const first = phoneTransport({ kind: 'join' }, { plugin: plugin(answers, calls), leave });
+    await first.start();
+    expect(await first.step({ kind: 'offer', link: 'coasys:offer:1:x' })).toMatchObject({ screen: 'device-match' });
+    await first.cancel(Promise.resolve());
+    expect(calls.filter(([m]) => m === 'cancelJoin')).toHaveLength(1);
+    expect(outcomes).toEqual(['cancelled']);
+    // A wait that was running when Cancel came ends as cancelled, not by asking the store again.
+    expect(await first.step({ kind: 'wait-join' })).toEqual({ screen: 'failed', message: 'Cancelled.' });
+
+    const second = phoneTransport({ kind: 'join' }, { plugin: plugin(answers, calls), leave });
+    expect(await second.start()).toEqual({ screen: 'enter-offer', error: null });
+  });
+
+  it('still leaves when the plugin cannot drop the claim', async () => {
+    const { outcomes, leave } = left();
+    const transport = phoneTransport(
+      { kind: 'join' },
+      { plugin: plugin({ cancelJoin: refusal('NoKeys', 'no keys') }), leave },
+    );
+    await transport.cancel(Promise.resolve());
+    expect(outcomes).toEqual(['cancelled']);
+  });
+
+  it('tells the person when the store cannot be reached, and takes the notice back when it can', async () => {
+    const transport = phoneTransport(
+      { kind: 'join' },
+      {
+        plugin: plugin({
+          status: { ...emptyStatus, keys: { sign: 'a', enc: 'b', didKey: 'c' } },
+          join: {
+            did: 'did:scid:coasys:1:abc',
+            matchCode: 'R7K Q2M',
+            progress: { state: 'waiting', detail: 'unreachable' },
+          },
+          waitJoined: [
+            { progress: { state: 'waiting', detail: 'unreachable' } },
+            { progress: { state: 'waiting', detail: 'open' } },
+            { progress: { state: 'ended', reason: 'expired' } },
+          ],
+        }),
+        leave: () => {},
+      },
+    );
+    await transport.start();
+    const shown = await transport.step({ kind: 'offer', link: 'coasys:offer:1:x' });
+    expect(shown).toMatchObject({ screen: 'device-match', code: 'R7K Q2M', notice: STORE_UNREACHABLE });
+    expect(STORE_UNREACHABLE).toBe("Can't reach the store. Check your connection, or cancel and scan a new code.");
+    // Still unreachable after a wait: the same screen again, so the window waits again.
+    expect(await transport.step({ kind: 'wait-join' })).toMatchObject({ code: 'R7K Q2M', notice: STORE_UNREACHABLE });
+    // The store answers: the notice goes, and the wait goes on.
+    const back = await transport.step({ kind: 'wait-join' });
+    expect(back).toMatchObject({ screen: 'device-match', code: 'R7K Q2M' });
+    expect(back).not.toHaveProperty('notice');
+    expect(await transport.step({ kind: 'wait-join' })).toEqual({ screen: 'failed', message: 'expired' });
   });
 
   it('says why a claim ended, and leaves as cancelled on Not now', async () => {

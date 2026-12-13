@@ -110,6 +110,12 @@ export function backPath(search: string, origin: string): string {
 export const NO_HARDWARE_PROTECTION =
   'This phone keeps your sign-in key without hardware protection. Anyone who can read the phone’s files could use it.';
 
+/**
+ * Said on the match screen while the store of the offer does not answer: the claim may not have
+ * arrived, so the code will not either.
+ */
+export const STORE_UNREACHABLE = "Can't reach the store. Check your connection, or cancel and scan a new code.";
+
 /** What the code of a device to add starts with: the one code the phone reads without handing it to the page. */
 const DEVICE_CODE_PREFIX = 'coasys:device:1:';
 
@@ -210,6 +216,8 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
   let cancelled = false;
   /** The phone keeps the device key without hardware protection: the join says so. */
   let unprotected = false;
+  /** The code card shown for a join, and whether the store last failed to answer for it. */
+  let match: { code: string; did: string; unreachable: boolean } | null = null;
   /** The last screen's name only: a screen of the words is never held here. */
   let last: Screen['screen'] | null = null;
   /** The request `answer-request` shows, and the device `revoke` and `rename` act on. */
@@ -336,7 +344,9 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
   }
 
   /** The code card. A phone joins with its own key, never as a desktop's first run: nothing to accept here. */
-  function matching(code: string, did: string): Screen {
+  function matching(code: string, did: string, unreachable = false): Screen {
+    match = { code, did, unreachable };
+    const notices = [...(unreachable ? [STORE_UNREACHABLE] : []), ...(unprotected ? [NO_HARDWARE_PROTECTION] : [])];
     return {
       screen: 'device-match',
       code,
@@ -344,7 +354,7 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
       needsAccept: false,
       accepted: false,
       confirmed: false,
-      ...(unprotected ? { notice: NO_HARDWARE_PROTECTION } : {}),
+      ...(notices.length ? { notice: notices.join(' ') } : {}),
     };
   }
 
@@ -366,6 +376,12 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
     for (;;) {
       if (cancelled) return failed('Cancelled.');
       const { progress } = await plugin.waitJoined({ seconds: JOIN_WAIT_SECONDS });
+      // The window waits again on the screen it is given. The plugin keeps asking while the store
+      // answers, so a screen comes back when the notice has to appear or go.
+      if (progress.state === 'waiting' && match) {
+        const unreachable = progress.detail === 'unreachable';
+        if (unreachable || match.unreachable) return matching(match.code, match.did, unreachable);
+      }
       if (progress.state === 'joined') {
         const keyId = await plugin.identityStatus().then(
           (view) => view.keyId,
@@ -475,7 +491,11 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
       case 'offer': {
         try {
           const joined = await plugin.join({ link: input.link, ...(deps.hint ? { hint: deps.hint } : {}) });
-          return matching(joined.matchCode, joined.did);
+          return matching(
+            joined.matchCode,
+            joined.did,
+            joined.progress.state === 'waiting' && joined.progress.detail === 'unreachable',
+          );
         } catch (error) {
           return offerScreen(reason(error), input.link);
         }
@@ -584,8 +604,12 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
     step: (input) => guarded(() => advance(input)),
     async cancel(drawn) {
       await endLink();
+      // A join's claim stays in the key file until the store ends it, so Cancel drops it: or the
+      // next join would open the same old code. No pending claim is no error, and a joined
+      // identity is never touched; the other flows have no claim to drop.
+      if (start.kind === 'join') await plugin.cancelJoin().catch(() => undefined);
       await leaving('cancelled', drawn);
-      // A phone joins with its own key and claims nothing: its cancel always ends the step.
+      // A phone's cancel always ends the step.
       return null;
     },
     finish(drawn) {

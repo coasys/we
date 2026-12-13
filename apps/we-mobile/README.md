@@ -72,7 +72,7 @@ built for Android with uniffi bindings:
   `strongbox` or `tee`. The join screen also says so to the person when it is `software` or
   `unknown` ("This phone keeps your sign-in key without hardware protection"). The sealed seeds are
   in `no_backup/device-keys/device-keys.json`, which no backup or transfer includes. Only public
-  keys and signatures cross into JS. The bridge is `status`, `create`, `join`, `waitJoined` and
+  keys and signatures cross into JS. The bridge is `status`, `create`, `join`, `waitJoined`, `cancelJoin` and
   `signSession`. `signSession` signs a login or renewal statement, and each call raises a prompt
   that shows the whole canonical address it signs for ("Sign in to https://host.example"; never
   cut, and a destination that cannot be shown in full is refused), which the person
@@ -81,7 +81,12 @@ built for Android with uniffi bindings:
   cannot get one the person does not see and allow. See "Who may call the plugin" below.
 - **Joining an identity.** `join({link})` claims an offer a computer holding the identity's master
   key opened (`https://coasys.id/o#coasys:offer:1:…`); both sides show the same match code, the
-  computer signs an `add` listing the phone's keys, and `waitJoined()` sees it land.
+  computer signs an `add` listing the phone's keys, and `waitJoined()` sees it land. The claim stays
+  pending in the key file until the store ends it, so the match screen's Cancel calls `cancelJoin()`,
+  which drops it (no pending claim is no error; a joined identity is never touched), and the next
+  join asks for an offer again. When the store cannot be reached (`join` or `waitJoined` answer
+  `waiting` with the detail `unreachable`) the match screen says so, with the same notice field the
+  no-hardware warning uses.
 - **Key login.** Once the phone has joined and has an executor to log in to, the connection choice
   offers it, and WE logs in there with the device key (`user.sessionChallenge` → a signed statement →
   `user.loginWithKey`), and renews the session five minutes before

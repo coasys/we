@@ -56,6 +56,7 @@ import uniffi.ad4m_phone_custody.StoreConfig
  *   create()                        → {sign, enc, didKey, protection}
  *   join({link, hint?})             → {did, matchCode, progress}
  *   waitJoined({seconds?})          → {progress}
+ *   cancelJoin()                    → {}   (drops the pending claim; none pending is fine)
  *   signSession({purpose, executor, url, challenge, grant?}) → {statement, sig}   (one prompt, naming the address)
  *
  * The identity through the store (every call needs a joined phone):
@@ -227,6 +228,12 @@ class DeviceKeyPlugin : Plugin() {
       }
     } while (progress is ClaimProgress.Waiting && System.nanoTime() < deadline)
     JSObject().put("progress", progressJson(progress))
+  }
+
+  @PluginMethod
+  fun cancelJoin(call: PluginCall) = run(call, Caller.IDENTITY_PAGE) {
+    keys().cancelClaim()
+    JSObject()
   }
 
   /**
