@@ -3,7 +3,7 @@
   "contracts": {
     "navigation": "0.5.0",
     "view-state": "0.2.0",
-    "session": "0.1.0",
+    "session": "0.2.0",
     "layout": "0.2.0",
     "presence": "0.1.0",
     "identity": "0.5.0",

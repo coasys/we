@@ -4,7 +4,7 @@ import { CATALOG_OF_FUNCTION } from '../catalogs/functions';
 import { normalizeRequires } from '../requiresShape';
 import { forEachChild } from '../treeUtils';
 import type { SchemaNode } from '../types';
-import { CONTRACT_NAMESPACES } from './lookup';
+import { CONTRACT_ELEMENTS, CONTRACT_NAMESPACES } from './lookup';
 import { WE_APP_NAMESPACES, WE_APP_ROOT } from './weApp';
 
 /**
@@ -12,7 +12,7 @@ import { WE_APP_NAMESPACES, WE_APP_ROOT } from './weApp';
  * reached it — what `meta.requires` is checked against.
  *
  * A contract is named by writing a member under its namespace (`viewState.openPanel` names
- * `view-state`). A function catalog is named by calling one of its functions, as `f(…)` or `x.f(…)`;
+ * `view-state`), or by placing an element the contract brings (`CredentialField` names `session`). A function catalog is named by calling one of its functions, as `f(…)` or `x.f(…)`;
  * a core function or a renderer's own names nothing. A module is named by its store
  * (`modules.call.inCall`), a part of its (`{ type: '$part', props: { id: 'call.controls' } }`), a
  * panel placing it (`meta.panels` with `module`) or a call of a function it lends. The walk reads the
@@ -83,6 +83,9 @@ export function catalogsNamedBy(schema: unknown, moduleFunctions?: ReadonlyMap<s
       }
     }
     if (typeof node.entity === 'string' && typeof node.dataset === 'string') note(node.dataset);
+    const brought = typeof node.type === 'string' ? CONTRACT_ELEMENTS.get(node.type) : undefined;
+    if (brought && !contracts.has(brought.contract.id))
+      contracts.set(brought.contract.id, `the ${brought.element.type} element`);
     if (node.type === '$part') {
       const id = (node.props as { id?: unknown } | undefined)?.id;
       // A host part (`host.sidebar`) is the host's own, never a module's.
@@ -126,7 +129,7 @@ export function declaredModules(schema: unknown): { required: string[]; optional
 /**
  * The element catalogs a template names, each with the first node that names it: `core` for a `we-`
  * element or a component, and an extension catalog for any other custom element, named by its
- * author's prefix (`sl-button` names `sl`). Native elements are the format's own, and `$`-types are
+ * author's prefix (`sl-button` names `sl`). An element a contract brings names that contract instead. Native elements are the format's own, and `$`-types are
  * blocks, so neither names a catalog.
  */
 export function elementCatalogsNamedBy(schema: unknown): Map<string, string> {
@@ -135,7 +138,8 @@ export function elementCatalogsNamedBy(schema: unknown): Map<string, string> {
   // `drag-node`) is not read as an element.
   const visit = (node: SchemaNode): void => {
     const type = node.type;
-    if (typeof type === 'string' && !type.startsWith('$')) {
+    // An element a contract brings names the contract (`catalogsNamedBy`), not a catalog.
+    if (typeof type === 'string' && !type.startsWith('$') && !CONTRACT_ELEMENTS.has(type)) {
       const catalog =
         type.startsWith('we-') || /^[A-Z]/.test(type) ? 'core' : type.includes('-') ? type.split('-')[0] : null;
       if (catalog && !named.has(catalog)) named.set(catalog, type);

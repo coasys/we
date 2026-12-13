@@ -62,13 +62,27 @@ A **form row** is a record form's row ([`recordForm`](../host-functions/catalogs
 that draws record forms draws sign-in with the same fragment: `id`, `name`, `label`, `control`,
 `required`, `rules`, `options`, `placeholder`, `accept`, `initial`. Two controls are sign-in's own:
 
-| `control`    | Drawn as                                                                                                                     |
-| ------------ | ---------------------------------------------------------------------------------------------------------------------------- |
-| `credential` | The host's credential field, placed with `purpose` (`current` to prove, `new` to set). Its value never reaches the template. |
-| `image`      | A picture chosen by the person, held by the host as a file token, as a `file` control with `accept: 'image/*'`.              |
+| `control`    | Drawn as                                                                                                                                                                                 |
+| ------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `credential` | The host's credential field, the element `CredentialField` this contract brings (below), placed with `purpose` (`current` to prove, `new` to set). Its value never reaches the template. |
+| `image`      | A picture chosen by the person, held by the host as a file token, as a `file` control with `accept: 'image/*'`.                                                                          |
 
 A step with no fields and no actions is a wait (`starting`, `settingUp`, `switching`): a template
 shows `title` and `message` and that something is happening.
+
+## The credential field
+
+The contract brings one element, so that a credential is typed where only the host can read it:
+
+| Prop       | Meaning                                                                                     |
+| ---------- | ------------------------------------------------------------------------------------------- |
+| `purpose`  | `current` to prove who the person is, `new` to set a credential.                            |
+| `onSubmit` | Fired when the person finishes typing (Enter), with nothing: the value stays with the host. |
+
+`{ type: 'CredentialField', props: { purpose: { $: 'row.purpose' } } }` draws it. Placing it names
+this contract as writing one of its members does: a template that says what it needs of a host
+lists `session` in `requires.contracts`, and a host without the contract refuses the template rather
+than drawing a field nobody reads. It is not an element of the core catalog.
 
 ## Answering a step
 
@@ -87,7 +101,7 @@ next. The credential is read by the host from its own field, never from `values`
 | `session.signIn`                       | state  | `session` |       | The current step, described. |
 | `session.submitSignIn(action, values)` | action | `session` |       | Answer the current step.     |
 
-Contract id `we://contract/session`, version `0.1.0`. A host's own sign-in members (accounts on this
+Contract id `we://contract/session`, version `0.2.0`. A host's own sign-in members (accounts on this
 device, switching, the AI step's choices) stay in its own namespace (`weApp.session` in WE).
 
 ---

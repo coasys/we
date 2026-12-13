@@ -173,7 +173,7 @@ naming another space, and a host MUST NOT let one reach another.
 ## Providing a contract
 
 A host that **provides** a contract at a version MUST provide every member that version lists, with
-the shapes, arguments and events it gives. A host MAY provide several contracts, all twelve, or none. A
+the shapes, arguments and events it gives. A host MAY provide several contracts, all of them, or none. A
 host that does not provide a contract answers its members as it answers any name outside the bag: no
 value, and an action that does nothing ([Degradation](../template/degradation-and-versioning.md#degradation)).
 Reading a contract's namespace whole, `{ "$": "shell" }`, says which: `true` where the host provides
@@ -184,6 +184,12 @@ lists a contract in `meta.requires.optionalContracts` gates the parts it draws f
 draws them inside chrome that is not a template's, does not provide it.
 
 A host SHOULD say which contracts, at which versions, it provides.
+
+A contract MAY bring **elements**: node types a template places for what only the host can draw,
+such as sign-in's credential field, whose value must never reach the template. A host providing the
+contract draws each of its elements with the props it lists ([`members.md`](members.md), "Elements").
+Placing one names the contract as writing a member does, and an element a contract brings belongs
+to no element catalog.
 
 A host that provides `layout` provides `view-state` too: the panels a layout arranges are the ones
 `view-state` declares and opens. The other way round does not hold. A host that shows one panel at a

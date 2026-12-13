@@ -86,6 +86,22 @@ export interface ContractEvent {
   description: string;
 }
 
+/**
+ * An element a contract brings: one a template places by its type, drawn by the host, for what the
+ * contract asks of a template that only the host can hold (sign-in's credential field, whose value
+ * must never reach the template). Placing it names the contract, as writing one of its members does,
+ * so a host without the contract refuses the template before drawing instead of drawing a gap.
+ */
+export interface ContractElement {
+  /** The node `type` a template writes: `CredentialField`. */
+  type: string;
+  /** The props it reads, handlers included. */
+  props: { name: string; description: string }[];
+  description: string;
+  /** The section of the contract's spec defining it, as a path under `docs/spec`. */
+  definedBy?: string;
+}
+
 export interface HostContract {
   /** `navigation`, `view-state`, … — stable, and what `meta.requires` will name. */
   id: string;
@@ -112,4 +128,6 @@ export interface HostContract {
   definedBy?: string;
   members: ContractMember[];
   events: ContractEvent[];
+  /** The elements it brings, if any. Adding one is a minor version, as adding a member is. */
+  elements?: ContractElement[];
 }

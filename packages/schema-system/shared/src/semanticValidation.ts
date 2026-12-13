@@ -3704,7 +3704,7 @@ function checkRequires(schema: unknown, context: ValidationContext, errors: Vali
     if (!contracts.has(id) && !optionalContracts.has(id))
       errors.push({
         path: 'meta.requires.contracts',
-        message: `Names ${via}, a member of the "${id}" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add "${id}" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: '${([...CONTRACT_NAMESPACES.values()].find((c) => c.id === id) ?? WE_APP_CONTRACT_OF.get(id))?.namespace ?? id}' }.`,
+        message: `Names ${via}, ${via.endsWith(' element') ? 'brought by' : 'a member of'} the "${id}" contract, which neither meta.requires.contracts nor meta.requires.optionalContracts lists. Add "${id}" to contracts if the template cannot work without it, or to optionalContracts if it does without, gating those parts on { $: '${([...CONTRACT_NAMESPACES.values()].find((c) => c.id === id) ?? WE_APP_CONTRACT_OF.get(id))?.namespace ?? id}' }.`,
         severity: 'error',
       });
 }

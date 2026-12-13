@@ -120,6 +120,19 @@ function renderMarkdown(contracts: readonly HostContract[]): string {
         contract.events.map((e) => [code(e.name), e.changes.map(code).join(', '), cell(e.description)]),
       ),
     );
+    if (contract.elements?.length) {
+      lines.push('', '### Elements', '');
+      lines.push(
+        ...table(
+          ['Element', 'Props', 'Is'],
+          contract.elements.map((e) => [
+            code(e.type),
+            e.props.map((p) => `${code(p.name)}: ${cell(p.description)}`).join(' '),
+            cell(e.description),
+          ]),
+        ),
+      );
+    }
   }
 
   lines.push(

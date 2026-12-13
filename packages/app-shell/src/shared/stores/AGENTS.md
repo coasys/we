@@ -27,7 +27,7 @@ Host contracts come first. A contract's members are written under its namespace 
 Every state member has its read status beside it, by its name with Status after it: entities.declaredStatus, workflows.listStatus, weApp.devices.devicesStatus. It is { state, why? }, state being 'loading' (no answer yet), 'ready', 'stale' (an earlier answer) or 'error'. Gate an empty state on answered(status), true for any state but 'loading': { "$": "answered(workflows.listStatus) && !count(workflows.list)" }. A status is not listed under its member; there is no other "has it loaded" member.
 - navigation (navigation 0.5.0): currentPath, segments, templateSegments, params, navigate, setParam, back, spacePath, viewNav, navigateToSpace, openRecordRef, joinSpace
 - viewState (view-state 0.2.0): panelInstances, openTemplatePanel, closeTemplatePanel, openPanel, closePanel, scrollToId, clocks, play, pause, toggle, seek, seekProgress, setSpeed, setLoop, configure, reactionOrders, holdReactionOrder
-- session (session 0.1.0): signInStep, signIn, submitSignIn
+- session (session 0.2.0): signInStep, signIn, submitSignIn
 - layout (layout 0.2.0): layoutDirty, collapsedLanes, toggleLane, setLaneCollapsed, focusInLane, resetTemplateLayout
 - presence (presence 0.1.0): available, peers, online, onlineHere, setAvailability, setActivity, clearActivity
 - identity (identity 0.5.0): ownProfile, profiles, memberDids, ownDids, mutedDids, readMarkers, markRead, updateOwnProfile, setOwnProfileImage, updateOwnLocation
@@ -76,7 +76,7 @@ viewState (the view-state contract, 0.2.0):
   - configure(name: string, settings: { from?, to?, speed?, duration?, rate?, loop? }): several at once. `duration` is how long the whole range takes to play at speed 1 — seconds or a span ("45s", "2m"), default 30s; `rate` instead runs at a fixed pace (1 is real time, for a countdown); from/to fix the range rather than taking it from the data
   - holdReactionOrder(record: string, ids: string[]): holds the order a record's reaction types are drawn in now. Call it on the press, before ops.core.upsertSignal, with the same signalTypesByUse call the row draws, mapped to ids
 
-session (the session contract, 0.1.0):
+session (the session contract, 0.2.0):
 - State:
   - signInStep: string — which step of signing in the screen is on: 'switching' | 'setUpAi' | 'settingUp' | 'starting' | 'preparing' | 'unlock' | 'create' | 'failed' | 'ready'. One answer, in that order of precedence — a sign-in screen draws the step this names rather than working it out from bootState and the account flags
   - signIn: { step, title, message, fields, actions, error, busy, part } — the current sign-in step described as data, for a sign-in screen drawn in the template's own style: fields are record form rows (control 'text', 'image', or 'credential' — the host's password field, placed with its purpose 'current' or 'new' as { type: 'CredentialField', props: { purpose: field.purpose } }), actions are { id, label, primary }, error says why the last attempt failed, part names a host part to place for what is not fields. Answer it with session.submitSignIn(action.id, values)

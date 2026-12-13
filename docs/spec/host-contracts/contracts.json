@@ -523,7 +523,7 @@
     {
       "id": "session",
       "namespace": "session",
-      "version": "0.1.0",
+      "version": "0.2.0",
       "title": "Session",
       "description": "Signing in, met at the depth a template chooses: the whole of it as the host’s part, the current step described as data for the template to draw in its own style, or the step alone for a template redrawing each state. Never a secret: a password is the host’s own field, placed by the template and read by the host.",
       "definedBy": "host-contracts/session.md",
@@ -580,6 +580,23 @@
             "session.signIn"
           ],
           "description": "Signing in moved to another step, or the step it is on changed: an answer is being acted on, or why the last one failed."
+        }
+      ],
+      "elements": [
+        {
+          "type": "CredentialField",
+          "props": [
+            {
+              "name": "purpose",
+              "description": "`current` to prove who the person is, `new` to set a credential."
+            },
+            {
+              "name": "onSubmit",
+              "description": "Fired when the person finishes typing (Enter), with nothing: the value stays with the host."
+            }
+          ],
+          "description": "The host’s credential field, placed for a `credential` row. What is typed reaches the host and never the template; `session.submitSignIn` reads it from here.",
+          "definedBy": "host-contracts/session.md#the-described-step"
         }
       ]
     },

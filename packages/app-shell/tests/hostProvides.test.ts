@@ -14,7 +14,7 @@ describe('hostProvides', () => {
 
   it('meets session at every depth, and other contracts only by their members', () => {
     expect(
-      requiresProblems(requiring({ contracts: { session: { version: '^0.1', depth: ['steps'] } } }), provides),
+      requiresProblems(requiring({ contracts: { session: { version: '^0.2', depth: ['steps'] } } }), provides),
     ).toEqual([]);
     expect(
       requiresProblems(requiring({ contracts: { navigation: { version: '*', depth: ['steps'] } } }), provides),

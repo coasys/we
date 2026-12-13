@@ -12,7 +12,7 @@ tooling, is [`contracts.json`](contracts.json).
 | --- | --- | --- | --- |
 | [Navigation](#navigation) | `navigation` | 0.5.0 | 12 |
 | [View state](#view-state) | `viewState` | 0.2.0 | 17 |
-| [Session](#session) | `session` | 0.1.0 | 3 |
+| [Session](#session) | `session` | 0.2.0 | 3 |
 | [Layout](#layout) | `layout` | 0.2.0 | 6 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
 | [Identity](#identity) | `identity` | 0.5.0 | 10 |
@@ -98,7 +98,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## session
 
-**Session, version 0.1.0, written under `session`.** Signing in, met at the depth a template chooses: the whole of it as the host’s part, the current step described as data for the template to draw in its own style, or the step alone for a template redrawing each state. Never a secret: a password is the host’s own field, placed by the template and read by the host.
+**Session, version 0.2.0, written under `session`.** Signing in, met at the depth a template chooses: the whole of it as the host’s part, the current step described as data for the template to draw in its own style, or the step alone for a template redrawing each state. Never a secret: a password is the host’s own field, placed by the template and read by the host.
 
 Defined by [host-contracts/session.md](../host-contracts/session.md): each member names its section.
 
@@ -120,6 +120,12 @@ Defined by [host-contracts/session.md](../host-contracts/session.md): each membe
 | Event | Changes | When |
 | --- | --- | --- |
 | `signIn` | `session.signInStep`, `session.signIn` | Signing in moved to another step, or the step it is on changed: an answer is being acted on, or why the last one failed. |
+
+### Elements
+
+| Element | Props | Is |
+| --- | --- | --- |
+| `CredentialField` | `purpose`: `current` to prove who the person is, `new` to set a credential. `onSubmit`: Fired when the person finishes typing (Enter), with nothing: the value stays with the host. | The host’s credential field, placed for a `credential` row. What is typed reaches the host and never the template; `session.submitSignIn` reads it from here. |
 
 ## layout
 

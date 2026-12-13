@@ -50,6 +50,18 @@ describe('requires.catalogs', () => {
     expect(issues(template({ catalogs: { core: '^1', sl: '^2' }, contracts: {} }, tree))).toEqual([]);
   });
 
+  it('reads an element a contract brings as naming that contract, not a catalog', () => {
+    const tree = [{ type: 'CredentialField', props: { purpose: 'current' } }];
+    const all = (requires: object) =>
+      validateSemantic(template(requires, tree) as never, ctx)
+        .errors.filter((e) => e.path.startsWith('meta.requires'))
+        .map((e) => e.message);
+    expect(all({ catalogs: { core: '^1' }, contracts: {} })).toEqual([
+      expect.stringContaining('Names the CredentialField element, brought by the "session" contract'),
+    ]);
+    expect(all({ catalogs: { core: '^1' }, contracts: { session: '^0.2' } })).toEqual([]);
+  });
+
   it('refuses a catalog id that is neither core nor a prefix in use or known', () => {
     expect(issues(template({ catalogs: { core: '^1', widgets: '*' }, contracts: {} }))).toEqual([
       'error: "widgets" is not an element catalog this template uses or this host knows. Catalogs are "core" and an extension\'s element prefix.',
