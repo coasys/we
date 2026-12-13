@@ -1104,3 +1104,21 @@ describe('leaveGuard', () => {
     expect(messages(form({ when: true, message: 3 }), 'error').join(' ')).toMatch(/leaveGuard.message is text/);
   });
 });
+
+describe('the current dataset', () => {
+  it("rejects a field read off currentDataset, the backend's own handle", () => {
+    const node: SchemaNode = {
+      type: '$if',
+      props: { condition: { $: 'space.id == currentDataset.id' }, then: { type: 'we-text', children: ['x'] } },
+    };
+    expect(messages(node, 'error').some((m) => m.startsWith('currentDataset.id:'))).toBe(true);
+  });
+
+  it('accepts currentDataset as a value', () => {
+    const node: SchemaNode = {
+      type: '$if',
+      props: { condition: { $: 'currentDataset' }, then: { type: 'we-text', children: ['x'] } },
+    };
+    expect(messages(node, 'error').filter((m) => m.startsWith('currentDataset'))).toEqual([]);
+  });
+});

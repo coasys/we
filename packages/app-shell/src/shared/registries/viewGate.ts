@@ -61,7 +61,7 @@ export const noViewsNode: SchemaNode = {
             // neighbourhood CID, and the settings page keys off the dataset id.
             onClick: {
               $invoke: 'shell.openView',
-              args: ['settings', { $: "'/spaces/space?id=' + currentDataset.id" }],
+              args: ['settings', { $: "'/spaces/space?id=' + weApp.spaces.currentDataset.id" }],
             },
           },
           children: [

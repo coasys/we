@@ -9334,6 +9334,10 @@
           "type": "array",
           "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
         },
+        "currentDataset": {
+          "type": "object",
+          "properties": ["id", "name", "sharedUri", "sharedId", "handle"]
+        },
         "currentDatasetEntities": {
           "type": "array"
         },
@@ -9454,6 +9458,7 @@
       ],
       "homes": {
         "datasets": "datasetStore",
+        "currentDataset": "datasetStore",
         "currentDatasetEntities": "datasetStore",
         "systemDatasetUuids": "datasetStore",
         "globalSpaceConfigured": "datasetStore",
@@ -9506,6 +9511,7 @@
         "copyShareLink": "chrome-only",
         "copySpaceLog": "chrome-only",
         "createSpace": "space-admin",
+        "currentDataset": "content",
         "currentDatasetEntities": "content",
         "datasets": "spaces",
         "defaultSharing": "space-admin",

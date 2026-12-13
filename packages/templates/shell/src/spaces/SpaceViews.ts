@@ -316,7 +316,7 @@ const slotsCard: SchemaNode = {
   type: '$if',
   props: {
     condition: {
-      $: 'space.id == currentDataset.id && count(spaceSettings.viewSlots.filter(s, count(s.options) > 0))',
+      $: 'space.id == weApp.spaces.currentDataset.id && count(spaceSettings.viewSlots.filter(s, count(s.options) > 0))',
     },
     then: {
       type: 'Column',

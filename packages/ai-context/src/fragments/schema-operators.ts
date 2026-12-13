@@ -536,10 +536,11 @@ To read the distinct kinds out of it, or merge them with kinds from another list
 { "$": "distinct(local.produced.map(r, r.__subjectClass), local.placements.map(p, p.nodeType))" }
 
 Backend-neutral identity & dataset refs — prefer these over backend-store paths inside $query and conditions:
-- currentDataset — the currently active dataset. Use as a dataset value.
+- currentDataset — the currently active dataset: the backend's own handle. Use it only as a value — a dataset, a
+  component prop that takes one ({ "dataset": { "$": "currentDataset" } }), or a condition. Never read a field off it
+  (currentDataset.id): what fields a handle has differs by backend, and the validator rejects it. The space on screen
+  is spaceSettings.currentSpace.
   A host store's dataset accessor (e.g. \`dataset: 'weApp.spaces.marketplaceDataset'\`) works as a dataset value too.
-  When passing a dataset to a *component prop* rather than a query, append \`.handle\` — component props take the
-  backend's own dataset handle: { "dataset": { "$": "currentDataset.handle" } }.
 - me — the current agent's identity object, as this device: me.did is the DID this device writes under, what a record it makes carries as author; me.handle / me.avatar for profile fields once loaded. A person may write from several devices, so ownership checks never compare with me.did: "is this mine" is { "$": "post.author in identity.ownDids" }, and an author filter for "my posts" is { "author": { "$": "identity.ownDids" } }.
 
 Eager-loading relations with include (most common relational pattern):

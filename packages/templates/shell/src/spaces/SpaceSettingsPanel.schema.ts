@@ -93,7 +93,7 @@ export const spaceSettingsPanel: SchemaNode = {
           what lets it survive walking between spaces: the `$each` re-points at the new row and the
           controls beneath it rewrite themselves, where the overlay it replaces simply closed.
         */
-        then: spaceSettingsBody({ $: 'currentDataset.id' }, [spaceIdentity], true),
+        then: spaceSettingsBody({ $: 'weApp.spaces.currentDataset.id' }, [spaceIdentity], true),
         else: noSpaceOpen,
       },
     },

@@ -742,6 +742,7 @@ weApp.chrome (WE's own we://app/chrome contract, 0.1.0; needs WE):
 weApp.spaces (WE's own we://app/spaces contract, 0.1.0; needs WE):
 - State:
   - datasets: array of dataset handles (all joined datasets)
+  - currentDataset: the shell's row for the dataset on screen, or null: its id is what shell.spaces rows are keyed by. Not the bare currentDataset, the backend's own handle, which has no fields to read
   - currentDatasetEntities: EntityManifestEntry[] (non-WE SHACL models from the current dataset, by name; injected as externalEntities into AI messages)
   - systemDatasetUuids: string[] — uuids of the system datasets (we-root, we-personal, we-test)
   - globalSpaceConfigured: boolean — the seed declares a global space

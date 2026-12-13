@@ -1233,7 +1233,7 @@ describe("WE's own app contracts", () => {
   describe('in a template that says what it requires', () => {
     const uses = [
       { type: 'we-text', children: [{ $: 'weApp.session.bootState' }] },
-      { type: 'we-text', children: [{ $: 'currentDataset.id' }] },
+      { type: 'we-text', children: [{ $: "currentDataset ? 'in a space' : ''" }] },
     ];
 
     it('must list each app contract it names, as it lists any contract', () => {

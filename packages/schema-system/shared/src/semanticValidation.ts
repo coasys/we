@@ -1346,6 +1346,20 @@ function checkExpressionToken(
   for (const message of includedRelationComparisons(ast, state.queryIncludes)) {
     errors.push({ path: `${path}.$`, message, severity: 'warning' });
   }
+  /*
+    `currentDataset` is the backend's own handle, so its fields are that backend's: an in-memory one
+    has an `id` where another has none, and a read that works in one host is empty in the next. Only
+    its presence, and passing it on as a dataset, mean the same everywhere.
+  */
+  for (const { root, path: read } of referencedPaths(ast)) {
+    if (root !== 'currentDataset' || !read.length) continue;
+    errors.push({
+      path: `${path}.$`,
+      message: `currentDataset.${read.join('.')}: currentDataset is the backend's own dataset handle, and what fields it has differs by backend. Use it only as a value (a condition, a dataset). The space on screen is spaceSettings.currentSpace.`,
+      severity: 'error',
+    });
+    break;
+  }
   if (state.unseenLocals?.size) {
     const warned = new Set<string>();
     for (const { root, path: read } of referencedPaths(ast)) {

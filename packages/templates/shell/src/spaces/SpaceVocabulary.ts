@@ -99,7 +99,7 @@ export const spaceVocabularySection: SchemaNode = {
   props: {
     // The row being configured is the dataset currently open. Anything else cannot be queried from
     // here — see the docblock.
-    condition: { $: 'space.id == currentDataset.id' },
+    condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: {
       type: 'Column',
       props: { gap: '400' },

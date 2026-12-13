@@ -4531,6 +4531,7 @@ export const contextData: ContextData = {
       name: 'weApp.spaces',
       state: {
         datasets: { type: 'array', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
+        currentDataset: { type: 'object', properties: ['id', 'name', 'sharedUri', 'sharedId', 'handle'] },
         currentDatasetEntities: { type: 'array' },
         systemDatasetUuids: { type: 'array' },
         globalSpaceConfigured: { type: 'boolean' },
@@ -4583,6 +4584,7 @@ export const contextData: ContextData = {
       ],
       homes: {
         datasets: 'datasetStore',
+        currentDataset: 'datasetStore',
         currentDatasetEntities: 'datasetStore',
         systemDatasetUuids: 'datasetStore',
         globalSpaceConfigured: 'datasetStore',
@@ -4635,6 +4637,7 @@ export const contextData: ContextData = {
         copyShareLink: 'chrome-only',
         copySpaceLog: 'chrome-only',
         createSpace: 'space-admin',
+        currentDataset: 'content',
         currentDatasetEntities: 'content',
         datasets: 'spaces',
         defaultSharing: 'space-admin',

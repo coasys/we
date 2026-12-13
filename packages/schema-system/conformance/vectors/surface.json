@@ -804,7 +804,8 @@
       "wiring": true
     },
     "datasetStore.currentDataset": {
-      "wiring": true
+      "group": "content",
+      "kind": "state"
     },
     "datasetStore.currentDatasetUri": {
       "wiring": true

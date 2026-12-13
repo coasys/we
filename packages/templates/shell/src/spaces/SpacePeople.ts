@@ -406,7 +406,7 @@ export const spacePeopleSection: SchemaNode = {
   type: '$if',
   props: {
     // The row being configured is the dataset currently open — see the docblock.
-    condition: { $: 'space.id == currentDataset.id' },
+    condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: {
       type: 'Column',
       props: { gap: '400' },

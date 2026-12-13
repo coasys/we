@@ -22,8 +22,9 @@ function renderSettings(options: { narrow: boolean; openedOn: string; surface?: 
   const watched: [string, string][] = [];
   const stores = {
     shell: { spaces: [{ id: 'space-1', name: 'Allotment', kind: 'shared', canAdminister: true, isWeSpace: true }] },
-    currentDataset: { id: 'space-1' },
-    $currentDataset: () => ({ id: 'space-1' }),
+    // The backend's own handle, opaque: the space's id is read off the shell's row instead.
+    currentDataset: { handle: true },
+    $currentDataset: () => ({ handle: true }),
     navigation: { params: { id: 'space-1' } },
     weApp: {
       chrome: { spaceSettingsTab: options.openedOn, spaceSettingsFocus: '' },
@@ -33,6 +34,7 @@ function renderSettings(options: { narrow: boolean; openedOn: string; surface?: 
         },
       },
       spaces: {
+        currentDataset: { id: 'space-1' },
         watchSpaceStatus: (id: string, surface: string) => watched.push([id, surface]),
         unwatchSpaceStatus: (id: string, surface: string) => {
           const at = watched.findIndex(([space, on]) => space === id && on === surface);

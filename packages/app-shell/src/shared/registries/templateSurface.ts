@@ -550,8 +550,12 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Every dataset held, so every space: `spaces`, as `shell.spaces` is.
     datasets: state('spaces'),
     orderedDatasets: WIRING,
-    // What a template reads as the host value `currentDataset`, every template having it.
-    currentDataset: WIRING,
+    /*
+      The shell's own row for the space on screen, with its `id`: `weApp.spaces.currentDataset`. Not
+      the host value `currentDataset` every template has, which is the backend's own handle and opaque
+      (only its presence means anything), so a template never reads a field off that.
+    */
+    currentDataset: state('content'),
     currentDatasetUri: WIRING,
     currentDatasetEntities: state('content'),
     currentDatasetEntitiesLoaded: WIRING,
@@ -2557,6 +2561,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.spaces': {
     datasetStore: [
       'datasets',
+      'currentDataset',
       'currentDatasetEntities',
       'systemDatasetUuids',
       'globalSpaceConfigured',
@@ -2801,16 +2806,15 @@ export function contractHome(namespace: string, member: string): string | undefi
  *
  * A contract member named under its store (`spaceStore.currentSpace.name`) is the same member under
  * its namespace (`spaceSettings.currentSpace.name`), and a member of WE's own is the same under its
- * app contract (`sessionStore.logout` → `weApp.session.logout`); the current dataset is the host
- * value `currentDataset`. Anything below the member travels with it, as it does in the bag.
+ * app contract (`sessionStore.logout` → `weApp.session.logout`). Anything below the member travels
+ * with it, as it does in the bag.
  */
 export function templateApiEquivalent(path: string): string | undefined {
   const [store, member, ...rest] = path.split('.');
   if (!store || !member) return undefined;
   const tail = rest.length ? `.${rest.join('.')}` : '';
   const namespace = NAMESPACE_OF.get(store)?.get(member);
-  if (namespace) return `${namespace}.${member}${tail}`;
-  return store === 'datasetStore' && member === 'currentDataset' ? `currentDataset${tail}` : undefined;
+  return namespace ? `${namespace}.${member}${tail}` : undefined;
 }
 
 /**
