@@ -6,9 +6,12 @@
  * so it reports every one of those queries as an unknown entity. This test says what is left once
  * the cartridge's own shapes are counted as known: the errors that are really the template's.
  */
+import { createHash } from 'node:crypto';
 
 import { resolveStyle } from '@we/graph-core';
 import {
+  assetProblems,
+  assetRefsIn,
   buildValidationContext,
   bundleThemes,
   contextData,
@@ -35,6 +38,7 @@ import {
 } from '@we/template-kit';
 import { describe, expect, it } from 'vitest';
 
+import { type AssetFile, INLINE_BELOW, takeOutAssets } from './assetFiles.ts';
 import { coasysApp } from './coasys/app.ts';
 import { coasysBase } from './coasys/base.ts';
 import { coasysFirstRun } from './coasys/firstRun.ts';
@@ -53,7 +57,7 @@ import { coasysSpace } from './coasys/space/template.ts';
 import { treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
-import { examples, toExampleEntry } from './examples/index.ts';
+import { examples, toExampleFile } from './examples/index.ts';
 import { type Cartridge, cartridgeBundles, coasys, fieldGuide, toolLibrary } from './index.ts';
 
 function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
@@ -1900,12 +1904,63 @@ describe('the lookup that read every tool as available', () => {
 });
 
 describe('the cartridges as bundles', () => {
-  it.each(examples.map((example) => [example.cartridge.id, toExampleEntry(example)] as const))(
-    'the design of the example %s reads as a bundle',
-    (_id, entry) => {
-      expect(readBundle(JSON.parse(JSON.stringify(entry.bundle))).problems).toEqual([]);
+  // Each example as the build writes it, with the files it takes out beside it.
+  const written = examples.map((example) => {
+    const files = new Map<string, AssetFile>();
+    return [example.cartridge.id, toExampleFile(example, files), files] as const;
+  });
+
+  it.each(written)('the design of the example %s reads as a bundle, its files served beside it', (_id, entry) => {
+    // The deployment serves its examples' files, so the bundle need not carry their bytes.
+    expect(readBundle(JSON.parse(JSON.stringify(entry.bundle)), { servedAssets: true }).problems).toEqual([]);
+    const { bundle: _bundle, ...rest } = entry;
+    expect(assetProblems(rest)).toEqual([]);
+  });
+
+  it.each(written)(
+    'every file the example %s refers to is written beside it, holding what its name says',
+    (_id, entry, files) => {
+      const listed = { ...entry.bundle.assets, ...entry.assets };
+      expect(new Set(assetRefsIn(entry))).toEqual(new Set(Object.keys(listed)));
+      for (const [hash, { type, size }] of Object.entries(listed)) {
+        const file = files.get(hash);
+        expect(file, hash).toBeDefined();
+        expect(file!.type).toBe(type);
+        expect(file!.bytes.length).toBe(size);
+        expect(createHash('sha256').update(file!.bytes).digest('hex')).toBe(hash);
+      }
     },
   );
+
+  it('takes out the larger pictures, sounds, films and faces, and leaves the rest and a theme’s own inline', () => {
+    const big = Buffer.alloc(INLINE_BELOW, 7).toString('base64');
+    const face = Buffer.alloc(INLINE_BELOW, 9).toString('base64');
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg">${'<g/>'.repeat(INLINE_BELOW / 4)}</svg>`;
+    const { value, assets, files } = takeOutAssets({
+      photo: `data:image/jpeg;base64,${big}`,
+      drawing: `data:image/svg+xml,${encodeURIComponent(svg)}`,
+      css: `url(data:font/woff2;base64,${face}) format('woff2')`,
+      icon: 'data:image/png;base64,iVBORw0KGgo=',
+      page: `data:text/html;base64,${big}`,
+      theme: {
+        overrides: {
+          fontFaces: [{ family: 'Face', src: `data:font/woff2;base64,${big}` }],
+          texture: { image: `data:image/png;base64,${big}` },
+        },
+      },
+    });
+    const hashes = Object.keys(assets);
+    expect(hashes).toHaveLength(3);
+    expect(value.photo).toMatch(/^asset:sha256-[0-9a-f]{64}$/);
+    expect(files.get(value.drawing.slice('asset:sha256-'.length))?.bytes.toString('utf8')).toBe(svg);
+    expect(value.css).toMatch(/^url\(asset:sha256-[0-9a-f]{64}\) format\('woff2'\)$/);
+    expect(value.icon).toBe('data:image/png;base64,iVBORw0KGgo=');
+    expect(value.page.startsWith('data:text/html')).toBe(true);
+    // A theme takes its faces and texture only as bytes.
+    expect(value.theme.overrides.fontFaces[0].src).toBe(`data:font/woff2;base64,${big}`);
+    expect(value.theme.overrides.texture.image).toBe(`data:image/png;base64,${big}`);
+    expect(assets[value.photo.slice('asset:sha256-'.length)]).toEqual({ type: 'image/jpeg', size: INLINE_BELOW });
+  });
 
   it.each(cartridgeBundles().map((bundle) => [bundle.id, bundle] as const))('%s reads as a bundle', (_id, bundle) => {
     expect(readBundle(JSON.parse(JSON.stringify(bundle))).problems).toEqual([]);

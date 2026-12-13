@@ -39,6 +39,8 @@ bundles/tool-library.bundle.json
 bundles/examples/field-notes.example.json
 bundles/examples/hollyhock.example.json
 bundles/examples/shared-ground.example.json
+# The examples' larger files, which the same build writes beside them by hash.
+bundles/assets/
 
 # Written by `@we/ai-context`'s build (`src/generate.ts`): the in-app AI prompt and its structured
 # form. Not among them, and checked in: `conformance/catalog/core.json`, because the generator steps

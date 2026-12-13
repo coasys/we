@@ -2,8 +2,9 @@
  * The examples WE ships: whole designs, each a cartridge with the labels, note and parts that make it
  * an example. Written out under `bundles/examples/` by the bundle script; read by the app on demand.
  */
-import { EXAMPLE_FORMAT, type ExampleEntry, summariseExample } from '@we/schema-shared';
+import { bundleFormatVersionFor, EXAMPLE_FORMAT, type ExampleEntry, summariseExample } from '@we/schema-shared';
 
+import { type AssetFile, takeOutAssets } from '../assetFiles.ts';
 import { toBundle } from '../cartridge.ts';
 import type { Example } from './example.ts';
 import { fieldNotes } from './field-notes/index.ts';
@@ -35,6 +36,28 @@ export function toExampleEntry(example: Example): ExampleEntry {
     },
   };
   return { ...entry, contents: summariseExample(entry).contents };
+}
+
+/**
+ * An example as its file is written: {@link toExampleEntry} with its larger files taken out, into
+ * `files` (see `assetFiles.ts`). The bundle lists its own files, so it reads as a bundle alone; the
+ * entry lists the ones its parts and sample refer to.
+ */
+export function toExampleFile(example: Example, files: Map<string, AssetFile> = new Map()): ExampleEntry {
+  const { bundle, parts, sample, contents, ...rest } = toExampleEntry(example);
+  const fromBundle = takeOutAssets(bundle, files);
+  const fromRest = takeOutAssets({ parts, sample }, files);
+  const withAssets = Object.keys(fromBundle.assets).length
+    ? { ...fromBundle.value, assets: fromBundle.assets }
+    : fromBundle.value;
+  return {
+    ...rest,
+    parts: fromRest.value.parts,
+    bundle: { ...withAssets, formatVersion: bundleFormatVersionFor(withAssets) },
+    sample: fromRest.value.sample,
+    ...(Object.keys(fromRest.assets).length ? { assets: fromRest.assets } : {}),
+    contents,
+  };
 }
 
 export const exampleFileName = (id: string) => `${id}.example.json`;
