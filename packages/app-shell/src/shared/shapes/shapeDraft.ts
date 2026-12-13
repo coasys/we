@@ -241,14 +241,6 @@ export const parseOptions = (raw: string): string[] =>
     .map((o) => o.trim())
     .filter(Boolean);
 
-/** camelCase / PascalCase → snake_case, matching WE's predicate style (mirrors the compiler's rule). */
-export function snakeCase(name: string): string {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
-    .toLowerCase();
-}
-
 const IDENTIFIER = /^[A-Za-z][A-Za-z0-9]*$/;
 
 /**
@@ -415,7 +407,9 @@ export function draftToManifest(draft: ShapeDraft, shapeUuid: string): DraftLowe
       continue;
     }
     seen.add(lower);
-    const predicate = row.predicate ?? `${prefix}${snakeCase(memberName)}`;
+    // A new field's IRI by the Records spec's rule (the model's namespace and the field's name),
+    // written out so a later rename keeps the IRI its data is stored under.
+    const predicate = row.predicate ?? `${prefix}${memberName}`;
 
     if (row.kind === 'relationship') {
       if (!row.target) {
@@ -496,7 +490,8 @@ export function draftToManifest(draft: ShapeDraft, shapeUuid: string): DraftLowe
     extends: 'WeNode',
     properties,
     relations,
-    flag: { predicate: 'we://flag', value: `${prefix}${snakeCase(name)}` },
+    // The type marker is the class's own IRI, `<namespace><Name>`.
+    flag: { predicate: 'we://flag', value: `${prefix}${name}` },
     ...(draft.classHint.trim() ? { interpretationHint: draft.classHint.trim() } : {}),
     // `display.title` is the declared half of `namePropertyOf`, and the only key of `display` the
     // wizard authors: what a card *lists* is a surface's business, and a shape says nothing about

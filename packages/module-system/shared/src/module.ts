@@ -952,17 +952,21 @@ export function modulePredicatePrefix(moduleId: string): string {
 /**
  * Predicates a module declares that it is not entitled to mint.
  *
- * The rule: **mint only under `we://module/<id>/`, but reuse the core vocabulary freely.** A module's
- * entity using `we://name` is shared vocabulary working as intended. Minting a *new* flat `we://<word>`
- * has no adjudicator, and a flat namespace with no adjudicator becomes a squatting machine the moment
- * modules install from anywhere. This checks the tractable half: anything under `we://module/` must be
- * under *this* module's subtree, and any other scheme is refused outright.
+ * The rule: **mint only under `we://module/<id>/`, but reuse existing vocabulary freely.** A module's
+ * entity using `we://name`, or `https://schema.org/name`, is shared vocabulary working as intended:
+ * two authors' types that use the same field IRI fit each other, which is how a template written for
+ * one can run on the other. Minting a *new* flat `we://<word>` has no adjudicator, and a flat namespace
+ * with no adjudicator becomes a squatting machine the moment modules install from anywhere. This checks
+ * the tractable half: anything under `we://module/` must be under *this* module's subtree, and anything
+ * outside `we://` must be a web IRI or a URN, whose namespaces have owners (a domain, a registry). A
+ * scheme the module made up (`notes://`) has none, so it is refused.
  */
 export function modulePredicateViolations(moduleId: string, predicates: readonly string[]): string[] {
   const mine = modulePredicatePrefix(moduleId);
   return predicates.filter((p) => {
     if (p.startsWith(mine)) return false;
     if (p.startsWith('we://module/')) return true; // another module's subtree
-    return !p.startsWith('we://'); // a scheme of its own
+    if (p.startsWith('we://')) return false; // the core vocabulary
+    return !/^(https?:\/\/[^\s/]+\/\S*|urn:[a-z0-9][a-z0-9-]*:\S+)$/i.test(p); // a scheme of its own
   });
 }

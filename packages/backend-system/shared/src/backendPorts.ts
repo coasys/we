@@ -125,7 +125,13 @@ export interface SchemaPort {
    */
   declare(
     manifest: EntityManifest,
-    opts: { moduleId: string; predicates?: Record<string, string>; resolveExternal?: (name: string) => unknown },
+    opts: {
+      moduleId: string;
+      /** The author's namespace, where it is not the module subtree. See `recordIris.ts`. */
+      namespace?: string;
+      predicates?: Record<string, string>;
+      resolveExternal?: (name: string) => unknown;
+    },
   ): Record<string, unknown>;
   /**
    * The same manifest, projected onto neutral entries — every property and relation with the
@@ -137,13 +143,13 @@ export interface SchemaPort {
    * list, so the drill-down failed with "no such relation in the current dataset's model
    * manifest" — which is a true statement about a list the entity was never added to.
    *
-   * A port rather than a rule the host reapplies, because *this backend* decides what a declared
-   * property is called on the wire — override, then core vocabulary, then minted under the module's
-   * subtree — and a second implementation of that ordering is a second chance to disagree with it.
+   * A port rather than a rule the host reapplies, because an override can still rename a predicate
+   * on the wire. Without one, every backend gives the IRI the Records spec derives (`recordIris.ts`):
+   * a declared predicate, else the declaring type's namespace and the field's name.
    */
   entries(
     manifest: EntityManifest,
-    opts: { moduleId: string; predicates?: Record<string, string> },
+    opts: { moduleId: string; namespace?: string; predicates?: Record<string, string> },
   ): EntityManifestEntry[];
   /**
    * Compile a declared manifest and register its entities for name-based query resolution *in one
@@ -155,7 +161,7 @@ export interface SchemaPort {
   declareInDataset(
     dataset: DatasetHandle,
     manifest: EntityManifest,
-    opts: { moduleId: string },
+    opts: { moduleId: string; namespace?: string },
   ): Record<string, unknown>;
   /**
    * The interpretation hints a dataset currently stores for one entity, or null when the entity

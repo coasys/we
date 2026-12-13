@@ -30,6 +30,7 @@ import {
   type DatasetHandle,
   ModuleSchemasRefused,
   type ShapeInput,
+  shapeNamespace,
   type ShapeStore as ShapeStorage,
   trace,
   validateManifest,
@@ -496,7 +497,10 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     const view = { name: shape.name, shapeId: shape.shapeId.replace('we://shapes/', '') };
     const manifest = shape.manifest;
     const started = platform.elapsed();
-    const classes = ports.declareInDataset(dataset, manifest, { moduleId: `shape/${view.shapeId}` });
+    const classes = ports.declareInDataset(dataset, manifest, {
+      moduleId: `shape/${view.shapeId}`,
+      namespace: shapeNamespace(shape.shapeId),
+    });
     const declared = platform.elapsed();
     try {
       if (install) await ports.installModules(dataset, Object.values(classes));
