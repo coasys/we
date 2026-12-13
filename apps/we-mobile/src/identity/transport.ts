@@ -57,21 +57,6 @@ export interface PhoneTransportDeps {
   leave(outcome: PhoneOutcome): void;
   /** The name the phone suggests for itself when it joins. */
   hint?: string;
-  /**
-   * The executor the phone logs in to with its device key (WE's `we-phone/key-host`). Given, the
-   * join screen asks for it beside the offer, and it is kept once the offer is claimed.
-   */
-  keyHost?: { read(): string | null; remember(url: string): void };
-}
-
-/** The executor's address, when it is an http(s) URL. */
-export function executorUrl(text: string): string | null {
-  try {
-    const url = new URL(text.trim());
-    return url.protocol === 'https:' || url.protocol === 'http:' ? url.href.replace(/\/+$/, '') : null;
-  } catch {
-    return null;
-  }
 }
 
 /**
@@ -369,11 +354,12 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
     const protection = status.keys ? status.protection : (await plugin.create()).protection;
     unprotected = protection === 'software' || protection === 'unknown';
     if (status.pending) return matching(status.pending.matchCode, status.pending.did);
-    return offerScreen(null, deps.keyHost?.read() ?? '');
+    return offerScreen(null);
   }
 
-  function offerScreen(error: string | null, host: string): Screen {
-    return deps.keyHost ? { screen: 'enter-offer', error, host } : { screen: 'enter-offer', error };
+  /** The offer screen. Shown again with an error, it keeps the link the person gave. */
+  function offerScreen(error: string | null, link?: string): Screen {
+    return link ? { screen: 'enter-offer', error, link } : { screen: 'enter-offer', error };
   }
 
   async function waitJoined(): Promise<Screen> {
@@ -487,17 +473,11 @@ export function phoneTransport(start: PhoneStart, deps: PhoneTransportDeps): Pho
   async function advance(input: StepInput): Promise<Screen> {
     switch (input.kind) {
       case 'offer': {
-        const typedHost = input.host ?? '';
-        const host = deps.keyHost ? executorUrl(typedHost) : null;
-        if (deps.keyHost && !host) {
-          return offerScreen('Enter the host’s full address, starting with https://.', typedHost);
-        }
         try {
           const joined = await plugin.join({ link: input.link, ...(deps.hint ? { hint: deps.hint } : {}) });
-          if (host) deps.keyHost?.remember(host);
           return matching(joined.matchCode, joined.did);
         } catch (error) {
-          return offerScreen(reason(error), typedHost);
+          return offerScreen(reason(error), input.link);
         }
       }
       case 'wait-join':

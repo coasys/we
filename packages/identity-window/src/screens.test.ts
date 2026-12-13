@@ -699,7 +699,7 @@ describe('the identity window', () => {
         .map((m) => m[1])
         .filter((kind) => kind !== 'button' && kind !== 'checkbox'),
     );
-    expect([...kinds].sort()).toEqual(['datetime-local', 'password', 'text', 'url']);
+    expect([...kinds].sort()).toEqual(['datetime-local', 'password', 'text']);
     for (const kind of kinds)
       expect(css).toMatch(new RegExp(`input\\[type='${kind}'\\][,\\s][^{]*\\{[^}]*background: var\\(--sunken\\)`));
   });

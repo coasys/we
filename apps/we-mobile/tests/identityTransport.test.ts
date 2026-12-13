@@ -17,7 +17,6 @@ import mainSource from '../src/identity/main.ts?raw';
 import {
   ANSWER_ON_A_COMPUTER,
   backPath,
-  executorUrl,
   NO_HARDWARE_PROTECTION,
   NOT_SECURE,
   ON_A_COMPUTER,
@@ -153,9 +152,8 @@ describe('before the phone lets the identity page use the device key', () => {
 });
 
 describe('joining an identity on the phone', () => {
-  it('makes the keys, asks for the offer and the executor, keeps the executor, and waits to be added', async () => {
+  it('makes the keys, asks for the offer alone (no host), and waits to be added', async () => {
     const calls: Calls = [];
-    const kept: string[] = [];
     const { outcomes, leave } = left();
     const transport = phoneTransport(
       { kind: 'join' },
@@ -179,26 +177,16 @@ describe('joining an identity on the phone', () => {
         ),
         leave,
         hint: 'Phone',
-        keyHost: { read: () => null, remember: (url) => kept.push(url) },
       },
     );
 
-    expect(await transport.start()).toEqual({ screen: 'enter-offer', error: null, host: '' });
+    expect(await transport.start()).toEqual({ screen: 'enter-offer', error: null });
     expect(calls.map(([m]) => m)).toEqual(['pageReady', 'status', 'create']);
 
-    const noHost = await transport.step({
-      kind: 'offer',
-      link: 'https://coasys.id/o#coasys:offer:1:x',
-      host: 'executor',
-    });
-    expect(noHost).toMatchObject({ screen: 'enter-offer', host: 'executor' });
-    expect((noHost as { error: string }).error).toContain('https://');
-    expect(calls.map(([m]) => m)).not.toContain('join');
-
+    // An offer with no host joins: hosts are added in Settings > Devices, not here.
     const match = await transport.step({
       kind: 'offer',
       link: 'https://coasys.id/o#coasys:offer:1:x',
-      host: 'https://executor.example/',
     });
     expect(match).toEqual({
       screen: 'device-match',
@@ -212,7 +200,6 @@ describe('joining an identity on the phone', () => {
       link: 'https://coasys.id/o#coasys:offer:1:x',
       hint: 'Phone',
     });
-    expect(kept).toEqual(['https://executor.example']);
 
     expect(await transport.step({ kind: 'wait-join' })).toEqual({
       screen: 'joined',
@@ -273,8 +260,7 @@ describe('joining an identity on the phone', () => {
     expect(await hard.start()).not.toHaveProperty('notice');
   });
 
-  it('shows a refused offer on the offer screen, and keeps no executor for it', async () => {
-    const kept: string[] = [];
+  it('shows a refused offer on the offer screen with the link the person gave still in it', async () => {
     const transport = phoneTransport(
       { kind: 'join' },
       {
@@ -283,16 +269,14 @@ describe('joining an identity on the phone', () => {
           join: refusal('Invalid', 'that offer has expired'),
         }),
         leave: () => {},
-        keyHost: { read: () => 'https://kept.example', remember: (url) => kept.push(url) },
       },
     );
-    expect(await transport.start()).toEqual({ screen: 'enter-offer', error: null, host: 'https://kept.example' });
-    expect(await transport.step({ kind: 'offer', link: 'coasys:offer:1:x', host: 'https://kept.example' })).toEqual({
+    expect(await transport.start()).toEqual({ screen: 'enter-offer', error: null });
+    expect(await transport.step({ kind: 'offer', link: 'coasys:offer:1:x' })).toEqual({
       screen: 'enter-offer',
       error: 'that offer has expired',
-      host: 'https://kept.example',
+      link: 'coasys:offer:1:x',
     });
-    expect(kept).toEqual([]);
   });
 
   it('goes back to the code it showed when a claim is pending, and refuses a phone that joined already', async () => {
@@ -1371,13 +1355,6 @@ describe('the page’s address', () => {
     expect(backPath(`?back=${encodeURIComponent('https://localhost/settings/identity')}`, origin)).toBe(
       '/settings/identity',
     );
-  });
-
-  it('takes an executor only as an http(s) address', () => {
-    expect(executorUrl(' https://executor.example/ ')).toBe('https://executor.example');
-    expect(executorUrl('http://127.0.0.1:12000')).toBe('http://127.0.0.1:12000');
-    expect(executorUrl('executor.example')).toBeNull();
-    expect(executorUrl('javascript:alert(1)')).toBeNull();
   });
 
   it('imports only the shared window and the plugin bridge, which import nothing', () => {

@@ -2,8 +2,9 @@
  * The executor this phone logs in to with its device key: a URL, kept in the app's localStorage.
  *
  * Under its own key, apart from ad4m-connect's: the connect UI's choice of node is about a
- * password session, and a key login must never be confused with it, or replace it. The phone's
- * join screen (`apps/we-mobile/src/identity`) asks for it beside the offer.
+ * password session, and a key login must never be confused with it, or replace it. Only read now:
+ * the phone's join screen no longer writes it (hosts are added in Settings > Devices), but an older
+ * install may hold one, and it still counts as a host.
  */
 export const KEY_HOST_KEY = 'we-phone/key-host';
 
@@ -74,15 +75,15 @@ function safeLocalStorage(): Storage | undefined {
 }
 
 /**
- * The hosts the person added in Settings, as a JSON list of origins. The host the join page remembers
- * ({@link KEY_HOST_KEY}) is one of them whether or not it was added here, so a phone that joined
- * before this list existed keeps its host.
+ * The hosts the person added in Settings, as a JSON list of origins. The host an older install
+ * kept under {@link KEY_HOST_KEY} is one of them whether or not it was added here, so a phone that
+ * joined before this list existed keeps its host.
  */
 export const HOSTS_KEY = 'we-phone/hosts';
 
 type HostStorage = Pick<Storage, 'getItem' | 'setItem' | 'removeItem'>;
 
-/** The hosts, in the order they were added; the join page's host, when it is none of them, last. */
+/** The hosts, in the order they were added; the legacy key host, when it is none of them, last. */
 export function readHosts(storage: HostStorage | undefined = safeLocalStorage()): string[] {
   const hosts: string[] = [];
   try {
@@ -94,7 +95,7 @@ export function readHosts(storage: HostStorage | undefined = safeLocalStorage())
       }
     }
   } catch {
-    // A list that cannot be read is no list: the join page's host below is still there.
+    // A list that cannot be read is no list: the legacy key host below is still there.
   }
   const joined = normaliseHost(readKeyHost(storage) ?? '');
   if (joined) hosts.push(joined);
@@ -104,7 +105,7 @@ export function readHosts(storage: HostStorage | undefined = safeLocalStorage())
 /**
  * The one form a host is kept and compared in: origin and path, without a trailing slash, query or
  * fragment. The path stays because the key login uses the address whole (a host behind a reverse
- * proxy lives under one) and the join page keeps the full address it was given, so both sources name
+ * proxy lives under one) and the legacy key host kept the full address it was given, so both sources name
  * the same host the same way. `null` when it is not an http(s) address.
  */
 export function normaliseHost(value: string): string | null {
@@ -147,7 +148,7 @@ export function addHostAddress(input: string, storage: HostStorage | undefined =
   return origin;
 }
 
-/** Forgets the host at `address`, including as the join page's host. */
+/** Forgets the host at `address`, including as the legacy key host. */
 export function removeHostAddress(address: string, storage: HostStorage | undefined = safeLocalStorage()): void {
   if (!storage) return;
   const target = normaliseHost(address) ?? address;

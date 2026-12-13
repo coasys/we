@@ -9,8 +9,8 @@ is replaced or patched in.
 The Coasys app boots before any session (`apps/we-web/README.md`). On the phone it finds the
 `DeviceKey` plugin and uses the phone's host: the first run asks how the phone comes in (make an
 identity here, link to one, or use the 12 words), and the connection choice lists the hosts the person added
-in Settings (and the one the join page was given, `we-phone/key-host`; both are kept as `https://` origin and
-path, so one host is listed once). The first run has no "Skip for now" on the phone: with no identity it
+in Settings → Devices (and a `we-phone/key-host` an older install kept; both are kept as `https://` origin and
+path, so one host is listed once). The join page asks for no host. The first run has no "Skip for now" on the phone: with no identity it
 could sign in to no host. A host address is `https://` only, as the release build allows no cleartext.
 AD4M Connect is not on the phone. With no network it shows the offline screen
 rather than a connect screen that cannot answer. WE's app mounts in the same page once a connection
@@ -194,14 +194,15 @@ record key is unwrapped in Rust with the phone's own enc seed, and never sent to
   - for each change Settings asks for (`?change=<json>`), through the phone's custody host
     (`apps/we-web/src/platform/phoneCustody.ts`).
 
-  It goes back (`?back=`) when the change ends. The join screen asks for the offer link and for the
-  executor the phone signs in to (`we-phone/key-host`). The page is held to WE's WebView floor, not
+  It goes back (`?back=`) when the change ends. The join screen asks for the offer link only; a
+  failed join shows its reason with the link still in the field. The person adds a host afterwards in
+  Settings → Devices. The page is held to WE's WebView floor, not
   the error page's: only WE opens it. Its script runs before its load has finished, so it asks
   `pageReady` until the plugin will take its calls (see below), for ten seconds at most.
 
-  Logging out keeps `we-phone/key-host`: only a join writes it, and a joined phone cannot join
-  again. The next boot asks for the key sign-in's confirmation, and Cancel there leads to the
-  connection choice, which offers that executor again.
+  Logging out keeps the hosts the person added (`we-phone/hosts`, and an older install's
+  `we-phone/key-host`). The next boot asks for the key sign-in's confirmation, and Cancel there leads
+  to the connection choice, which offers those hosts again.
 
 - **What the phone can do.**
   - Join by an offer link, scanned or pasted.
