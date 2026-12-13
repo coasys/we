@@ -412,23 +412,66 @@ describe('the Coasys cartridge', () => {
     expect(glow.css ?? '').not.toMatch(/url\(/);
   });
 
-  it('draws "Make my identity here" disabled, with the reason, on a build that cannot make one', () => {
-    const doors: SchemaNode[] = [];
-    const walk = (node: unknown): void => {
-      if (!node || typeof node !== 'object') return;
-      if (Array.isArray(node)) return node.forEach(walk);
-      const n = node as SchemaNode;
-      if (n.type === 'we-button' && JSON.stringify(n.children ?? []).includes('identityStore.custody.unlock')) {
-        doors.push(n);
-      }
-      Object.values(n).forEach(walk);
+  describe('the first run', () => {
+    /** The doors of the card, by the store method a press invokes. */
+    const doorsByInvoke = () => {
+      const doors = new Map<string, SchemaNode>();
+      const walk = (node: unknown): void => {
+        if (!node || typeof node !== 'object') return;
+        if (Array.isArray(node)) return node.forEach(walk);
+        const n = node as SchemaNode;
+        const invoke = (n.props?.onClick as { $invoke?: string } | undefined)?.$invoke;
+        if (n.type === 'we-button' && invoke) doors.set(invoke, n);
+        Object.values(n).forEach(walk);
+      };
+      walk(coasysFirstRun);
+      return doors;
     };
-    walk(coasysFirstRun);
-    expect(doors).toHaveLength(1);
-    const [makeHere] = doors;
-    expect((makeHere.props?.disabled as { $: string }).$).toContain("identityStore.changeBlocked != ''");
-    // The detail line reads the reason first.
-    expect(JSON.stringify(makeHere.children)).toContain('identityStore.changeBlocked ? identityStore.changeBlocked');
+
+    it('is titled "Set up Coasys" and offers the three identity doors, then "Start now"', () => {
+      const json = JSON.stringify(coasysFirstRun);
+      expect(json).toContain('Set up Coasys');
+      expect([...doorsByInvoke().keys()]).toEqual([
+        'identityStore.makeIdentity',
+        'identityStore.linkToDevice',
+        'identityStore.restoreIdentity',
+        'identityStore.startWithoutIdentity',
+      ]);
+      for (const text of [
+        'Create new identity',
+        'Link to another device',
+        'Restore with recovery phrase',
+        'Start now',
+      ]) {
+        expect(json).toContain(text);
+      }
+    });
+
+    it('draws no "Coming soon" row and no Coasys account login', () => {
+      const json = JSON.stringify(coasysFirstRun);
+      expect(json).not.toContain('Coming soon');
+      expect(json).not.toContain('Log in with');
+      expect(json).not.toContain('Make my identity here');
+    });
+
+    it('draws the identity doors disabled, with the reason, on a build that cannot make one', () => {
+      const make = doorsByInvoke().get('identityStore.makeIdentity')!;
+      expect((make.props?.disabled as { $: string }).$).toContain("identityStore.changeBlocked != ''");
+      // The detail line reads the reason first.
+      expect(JSON.stringify(make.children)).toContain('identityStore.changeBlocked ? identityStore.changeBlocked');
+    });
+
+    it('turns the link and restore doors off by the existing capability flags, on a platform without them', () => {
+      const doors = doorsByInvoke();
+      const link = (doors.get('identityStore.linkToDevice')!.props?.disabled as { $: string }).$;
+      const restore = (doors.get('identityStore.restoreIdentity')!.props?.disabled as { $: string }).$;
+      expect(link).toContain('!sessionStore.identityCapabilities.linkDevice');
+      expect(restore).toContain('!sessionStore.identityCapabilities.recoveryWords');
+      // "Start now" never waits on a capability.
+      expect(JSON.stringify(doors.get('identityStore.startWithoutIdentity')!.props?.disabled)).not.toContain(
+        'identityCapabilities',
+      );
+    });
   });
 
   /*

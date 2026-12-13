@@ -1,6 +1,6 @@
 /**
  * The AI step of a first run: after a new account's identity is made, before the app appears, the
- * person chooses where its models run — this device, a model server, or nothing for now.
+ * person chooses where its models run — local, an external endpoint, or nothing for now.
  *
  * Asked once per node, on the first account made against it, and only where there is something to
  * choose. A node that already has a model (the launcher's own onboarding set one up, or the operator
@@ -25,7 +25,7 @@ export interface AiSetupAbilities {
 }
 
 /**
- * What can be chosen. "This device" needs local AI it may install; "a model server" needs both the
+ * What can be chosen. "Local" needs local AI it may install; "external endpoint" needs both the
  * servers and the right to add models to them. Skip is always there.
  */
 export function aiSetupOptions(abilities: AiSetupAbilities): AiSetupOption[] {
