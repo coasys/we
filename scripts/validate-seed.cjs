@@ -554,8 +554,8 @@ function validateBundles(seed) {
       error(`bundles/${id}.bundle.json is not valid JSON: ${err.message}`);
       continue;
     }
-    if (bundle.format !== 'we-bundle' || ![1, 2].includes(bundle.formatVersion))
-      error(`bundles/${id}.bundle.json is not a we-bundle 1 or 2`);
+    if (bundle.format !== 'we-bundle' || ![1, 2, 3].includes(bundle.formatVersion))
+      error(`bundles/${id}.bundle.json is not a we-bundle 1, 2 or 3`);
     else if (bundle.id !== id) error(`bundles/${id}.bundle.json says its id is "${bundle.id}"`);
     else success(`bundle ${id} ${bundle.version}`);
   }

@@ -9,6 +9,7 @@
  * A catalog entry, not a record: examples are read from files the deployment ships, never stored in
  * anybody's dataset until somebody keeps or installs one.
  */
+import type { BundleAssets } from './assets';
 import type { Bundle } from './bundle';
 import type { TemplateSchema } from './types';
 
@@ -53,9 +54,15 @@ export interface ExampleEntry extends ExampleSummary {
    * Pictures of it drawn with its sample, page by page, at a desktop and a phone's width and in each
    * of its themes: what a composition's card and page show, since a whole space cannot be drawn
    * without a space to read. Not in the checked-in file: the app's build reads them from
-   * `bundles/examples/<id>/` and adds them, as data URLs.
+   * `bundles/examples/<id>/` and adds them, as files (`assets`).
    */
   screens?: ExampleScreen[];
+  /**
+   * The files its parts, sample and screens refer to (`asset:sha256-…`), by hash, with each one's
+   * type and size. The bundle lists its own. The bytes are served beside the example by the
+   * deployment that ships it; see `assets.ts`.
+   */
+  assets?: BundleAssets;
 }
 
 /** One picture of an example. */
@@ -67,7 +74,7 @@ export interface ExampleScreen {
   device: 'desktop' | 'mobile';
   /** The theme it is drawn in, by its id in the bundle. Absent: the first. */
   theme?: string;
-  /** The picture, as a data URL (WebP). */
+  /** The picture: a file reference (`asset:sha256-…`) in the catalog, a URL once the app has read it. */
   src: string;
   /** Its size in pixels, so a card can hold its place before it arrives. */
   width: number;

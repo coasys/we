@@ -34,7 +34,7 @@ describe('reading a bundle', () => {
 
   it('stops at once on a file that is not a bundle, or a format this build cannot read', () => {
     expect(paths({ format: 'something-else' })).toEqual(['format']);
-    expect(paths({ ...minimal(), formatVersion: 3 })).toEqual(['formatVersion']);
+    expect(paths({ ...minimal(), formatVersion: 4 })).toEqual(['formatVersion']);
     expect(paths(null)).toEqual(['']);
   });
 

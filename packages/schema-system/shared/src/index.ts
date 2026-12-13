@@ -306,6 +306,22 @@ export {
 export { templateThemeId, templateThemeIds } from './templateTheme';
 export { parseRecordViewKey, type RecordViewCandidate, recordRouteBody, recordViewCandidates } from './recordViews';
 export {
+  ASSET_REF_PREFIX,
+  assetFileName,
+  assetProblems,
+  assetRef,
+  assetRefsIn,
+  assetTypeOfExtension,
+  base64Bytes,
+  type BundleAsset,
+  type BundleAssets,
+  isAssetRef,
+  isAssetType,
+  MAX_ASSET_BYTES,
+  MAX_ASSETS_BYTES,
+  replaceAssetRefs,
+} from './assets';
+export {
   type Bundle,
   type BundleBrand,
   BUNDLE_FORMAT,
