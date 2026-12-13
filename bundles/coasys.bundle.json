@@ -37,6 +37,8 @@
           "open": false
         }
       ],
+      "offersAssistant": false,
+      "settings": { "live": { "cursorsOnArrival": false, "trails": false } },
       "themeId": "glow",
       "themeIds": ["glow", "theme"]
     },
@@ -571,7 +573,8 @@
                                           }
                                         }
                                       }
-                                    ]
+                                    ],
+                                    "key": "create-space"
                                   },
                                   {
                                     "type": "we-button",
@@ -641,7 +644,8 @@
                                           }
                                         }
                                       }
-                                    ]
+                                    ],
+                                    "key": "join-space"
                                   }
                                 ]
                               }
@@ -831,6 +835,7 @@
                                               "then": { "$setLocal": "expanded", "value": false }
                                             }
                                           },
+                                          { "$invoke": "appStore.deactivateApp" },
                                           { "$invoke": "shell.openView", "args": ["profile"] }
                                         ]
                                       }
@@ -1384,7 +1389,8 @@
                         "r": "600",
                         "image": { "$": "spaceSettings.currentSpace.avatar" },
                         "initials": { "$": "spaceSettings.currentSpace.name" },
-                        "hash": { "$": "spaceSettings.currentSpace.uuid" }
+                        "hash": { "$": "spaceSettings.currentSpace.uuid" },
+                        "flexShrink": "0"
                       }
                     },
                     {

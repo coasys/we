@@ -252,6 +252,7 @@ Needs: kernels presence, ephemeral, view.
   - canShareCursors — Whether live cursors are possible here — false in a space with no transport, or where they are switched off.
   - canTakeWheel — Whether the wheel is free to take, or already this agent’s.
   - cursorsOn — Whether this agent’s pointer is shared, and other people’s shown.
+  - cursorsOnRail — Whether the cursor switch belongs on the rail — cursors start on arrival here — rather than in the call’s More menu.
   - driverName — The name of whoever is driving, or empty when nobody is.
   - driving — Whether this agent has the wheel.
   - faces — One entry per cursor on screen — { did, name, image }.
@@ -269,7 +270,7 @@ Needs: kernels presence, ephemeral, view.
   - toggleWheel — Take the wheel, or give it up — whichever this press means.
   - unfollow — Stop following.
 - Parts: `live.cursorToggle`, `live.wheelButton`, `live.driverStrip`
-- Settings: `cursors` (boolean; deployment, space, agent-in-space) — Live cursors; `driving` (boolean; deployment, space) — Driving
+- Settings: `cursors` (boolean; deployment, agent, space, agent-in-space) — Live cursors; `driving` (boolean; deployment, space) — Driving; `cursorsOnArrival` (boolean; deployment) — Cursors on arrival; `trails` (boolean; deployment) — Cursor trails
 - Presence activities: `live` { cursors: boolean }; `driving` { since: number }; `following` { id: string }
 
 ### Pocket (`pocket`) — the agent’s, not a space’s

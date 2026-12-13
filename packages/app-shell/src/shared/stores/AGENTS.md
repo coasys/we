@@ -35,7 +35,7 @@ Host contracts come first. A contract's members are written under its namespace 
 - entities (entities 0.4.0): displays, kinds, creatable, declared, spaceModels, hintable, interpretable, entitiesLoaded
 - workflows (workflows 0.2.0): workflowsAvailable, capabilities, list, listLoaded, runs, byRecord, details, active, moves, start, move, withdraw, loadMoves, save, remove
 - history (history 0.1.0): of, undo, redo
-- shell (shell 0.5.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, openCreateSpace, openJoinSpace, openModelEditor, openModelHints, deleteModel, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
+- shell (shell 0.6.0): spaces, activeView, openView, closeView, spaceSettingsOpen, openSpaceSettings, closeSpaceSettings, assistantOpen, assistantNotice, assistantNotices, openAssistant, closeAssistant, toggleAssistant, openCreateSpace, openJoinSpace, openModelEditor, openModelHints, deleteModel, reorderSpaces, openChat, startFork, startFresh, startView, editView, enterTemplateEditing, enterThemeEditing, startThemeFork, moduleLaunchers, launchModule
 
 navigation (the navigation contract, 0.5.0):
 - State:
@@ -193,17 +193,23 @@ history (the history contract, 0.1.0):
   - undo(key: string): puts back the latest act recorded under key, whole; where it no longer applies (somebody changed what it would put back) it is dropped, the person is told, and nothing older is undone on that press. An act is recorded by invoking an operation with { history: key, label } as its second argument. Needs a press
   - redo(key: string): does again the latest act undone under key, whole, or drops it as undo does. Needs a press
 
-shell (the shell contract, 0.5.0):
+shell (the shell contract, 0.6.0):
 - State:
   - spaces: { id, spaceId, recordId, name, description, avatar, kind: 'personal' | 'shared' | 'foreign' | 'joinable', loading, canAdminister, discovery, location, defaultTemplateId, defaultThemeId }[] — the person's spaces in the order they keep them: what a sidebar, a home page or a list of spaces draws. A row for joining a space everybody may join comes first while the person has not (kind 'joinable', known by its spaceId, no recordId). Filter it by kind — { $: "filter(shell.spaces, { kind: ['personal', 'shared'] })" } for the spaces themselves — or sort it again; never rebuild the order. kind 'foreign' is something held that is not a space yet, or one whose record is still `loading`. navigation.navigateToSpace takes a row's id or spaceId. No row carries a link into its space
   - activeView: string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'
   - spaceSettingsOpen: boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it
+  - assistantOpen: boolean — the assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app. Bind a launcher's active state to it
+  - assistantNotice: 'unread' | 'waiting' | null — one of the assistant's conversations has a reply the person has not seen (unread), or waits on them (waiting, mark it more strongly). For a dot on the way into the assistant
+  - assistantNotices: Record<string, 'unread' | 'waiting'> — the same by place: a space's dataset id (shell.spaces row id) or 'personal'. For a dot on a space's face: shell.assistantNotices[space.id]
   - moduleLaunchers: { id, icon, label, active, busy, concealed }[] — a launcher per panel a module available here asks a button for, then each module's own launchers: what a module rail draws. Pass a row's id to shell.launchModule. `active` lights the button, `busy` says the module is working in the background, `concealed` that its panel is open where nobody can see it
 - Actions:
   - openView(view: string): opens a view above everything — 'settings', 'profile', 'about' (the app's own About page where it has one) or one of the app's own pages by id. Any other id opens nothing. Needs a press
   - closeView(): closes the view above everything
   - openSpaceSettings(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press
   - closeSpaceSettings(): closes the space's settings
+  - openAssistant(): opens the assistant. Asks it nothing: what it is asked is the person's to say
+  - closeAssistant(): closes the assistant; a reply it is writing carries on
+  - toggleAssistant(): opens the assistant where it is closed, closes it where it is open — for a launcher
   - openCreateSpace(): opens the host's dialog for making a space; the person fills it in. Needs a press
   - openJoinSpace(link?: string): opens the host's dialog for joining a space, holding the address given; the person presses Join. Needs a press
   - openModelEditor(id?: string): opens the host's model wizard — empty for a new model of this space, or holding the stored one named (an entities.spaceModels id) to edit it. The person saves it there. Needs a press
@@ -293,6 +299,9 @@ bundleStore (WE-host-only):
   - busy: boolean — an install, a set-up or a removal is in flight
   - spaceChoices: { id, name, avatar, chosen, done, here }[] — the spaces this agent runs, for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up and has nothing to tick, `here` is the space on screen — ticked to start with, since that is where somebody asked from
   - setUpPicker: { id, name, icon } | null — the app the set-up picker is open for. Its non-nullness is what mounts the picker
+  - marketplaceLoading: string | null — what a marketplace action is doing: 'publish-marketplace', 'marketplace-install:<listing id>' for the row whose install prompt is being raised, or 'example-install:<example id>'. Compare to the row's own key so one spinner does not appear on every card
+  - examples: { id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], kinds[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and kinds of record) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails
+  - exampleDetails: { id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(bundleStore.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)
 - Actions:
   - installFromFile(file): reads an app from a file — pass a we-file-upload’s change event detail, the token it reports for the picked file — and raises the install prompt, or a toast saying why it cannot be installed. Writes nothing
   - confirmInstall(): installs what the prompt is showing — its app, templates and theme into this agent’s library, the modules it needs turned on, its record types and sections into every space ticked in spaceChoices — and makes its app the one in use. The prompt stays up until it is done, so give its button `loading: bundleStore.busy`. Host chrome only
@@ -302,6 +311,10 @@ bundleStore (WE-host-only):
   - closeSetUp(): closes the set-up picker without setting anything up
   - confirmSetUp(): adds the picker’s app’s record types to every ticked space, copies its views in and switches them on — for everybody in each. Only spaces this agent runs are ever offered
   - removeBundle(bundleId: string): removes an installed app: its app, templates and theme. Never its record types, which hold the records people made with it
+  - exportSpace(): saves the space on screen as an app file someone else can install: its own template and sections, its theme, its record types, its flows, and a starter for a space like it. Not its records, members or rules of its own (a preset travels). A toast says what was left out
+  - publishSpace(options?: { name?, description? }): publishes the space on screen to the marketplace as an app — what exportSpace saves to a file — under the id its name gives it, updating this agent’s own listing there. Lists as BundleListing records in the marketplace dataset. Resolves to whether it was published
+  - installFromMarketplace(listingId: string): reads an app out of a BundleListing in the marketplace and raises the install prompt for it, exactly as installFromFile does for a file. Writes nothing
+  - installExample(exampleId: string): raises the install prompt for an example’s design — its space template, views, themes, kinds of record and flows — exactly as installFromFile does for a file. Its sample content does not come with it. Writes nothing
 
 datasetStore (WE-host-only):
 - State:
@@ -530,6 +543,8 @@ policyStore (WE-host-only):
   - grantRole(slug: string, agent: string): gives a member the role. Holding it already changes nothing. Only whoever administers the space; rejects otherwise
   - revokeRole(slug: string, agent: string): takes the role from a member. The last admin cannot lose `admin` — somebody else has to be made one first — and is told so in a toast. Only whoever administers the space
   - setPolicyPreset(preset: 'open' | 'community'): replaces the space's policy with a preset — a new version of it, judged like any change to the rules by the version in force, so it rejects for anybody that version does not let change them. Choosing the preset already in force changes nothing
+  - setPolicyRule({ what, verb, who }): sets who alone may take one action, as a new version of the rules. what is an entity name or '*' for anything; verb is 'create', 'edit' or 'delete'; who is 'member', 'author', 'anyone' or a role's slug. Replaces the permission naming exactly that action, or adds one: permissions on one action add up, so 'only admins may delete' takes the members' away. Judged like setPolicyPreset, and refused when the rules would lock everybody out of changing them
+  - removePolicyRule(index: number): takes out the permission at that place in policy.rules, as a new version of the rules. Judged like setPolicyPreset
 
 profileStore (WE-host-only):
 - State:

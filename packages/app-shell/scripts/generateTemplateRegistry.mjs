@@ -49,6 +49,7 @@ const outPath = seedFile.generatedPath(
  */
 const CATALOGUE = {
   default: { module: '@we/template-default', export: 'defaultTemplate' },
+  'blank-slate': { module: '@we/template-default', export: 'blankSlateTemplate' },
   discord: { module: '@we/template-showcase', export: 'discordTemplate', dev: true },
   twitter: { module: '@we/template-showcase', export: 'twitterTemplate', dev: true },
   instagram: { module: '@we/template-showcase', export: 'instagramTemplate', dev: true },

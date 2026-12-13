@@ -1,13 +1,24 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
-import { closeWhenCompact, confirmModal, railGroup, railItem, railShell } from '@we/template-kit';
+import {
+  closeWhenCompact,
+  GUEST_LOGOUT_FLAG,
+  railAccount,
+  railAddSpace,
+  railGroup,
+  railItem,
+  railShell,
+} from '@we/template-kit';
 
 import { brandMark } from './brandMark';
 
 /**
  * Shell Sidebar
  *
- * Persistent app chrome sidebar that wraps around the active template.
- * Provides: template/theme switching, current space info, installed apps, logout.
+ * Persistent app chrome sidebar that wraps around the active template: the assistant, the marketplace, the spaces
+ * with the ways to create or join one beneath them (and each space's settings, a cog beside it while
+ * the rail is open), installed apps, and at its foot Settings and the person, a menu behind their own
+ * face. The foot and the ways to a new space are the Coasys rail's too, drawn from the same fragments
+ * (`railAccount`, `railAddSpace`).
  *
  * Registered in slotRegistry as `core:sidebar` (anchor: dock-left), alongside the boot screen and
  * template editor.
@@ -104,7 +115,7 @@ const rail: SchemaNode = railShell({
   collapsedWidth: COLLAPSED_WIDTH,
   // Declared here because the *button* that sets it is a rail item, and a flag declared only above
   // the dialog would leave that button clicking into nothing. See the logout control below.
-  localState: { confirmGuestLogout: { type: 'boolean', initial: false } },
+  localState: { [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false } },
   position: 'fixed',
   /*
     Above a docked module panel, which is what `chrome` means — see the z-index tokens.
@@ -186,69 +197,70 @@ const rail: SchemaNode = railShell({
           }),
         },
       },
+      {
+        ...railItem({
+          icon: 'gear',
+          label: 'Settings',
+          active: { $: "shell.activeView == 'settings'" },
+          onClick: andClose([{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['settings'] }]),
+        }),
+        // What the space's assistant points at it by (`point_at`'s `my_settings_button`).
+        key: 'app-settings',
+      },
       /*
-        Logging out is one-way for a guest, so a guest is told before it happens.
-
-        A guest identity was minted by the link they clicked and exists on the inviter's node with
-        credentials this app holds and shows nowhere. `logout` forgets them; the reload lands on a
-        connect screen pointing at that host, and there is no password, no recovery phrase and no
-        second device to get back in with — the account and everything posted from it are simply
-        gone. For an ordinary member the same button is "sign in again", which is why the control
-        carried no warning: it is the right control with two very different consequences.
-
-        Not hidden. A guest may genuinely want to leave, and a missing exit is its own trap; what
-        was missing is the sentence saying what leaving costs.
+        The person, a menu behind their own face: their profile and logging out, with the question
+        a guest is asked first, since logging out ends a guest's account for good. No About in it:
+        the mark at the top of the rail is the way to About.
       */
-      railItem({
-        icon: 'sign-out',
-        label: 'Logout',
-        onClick: {
-          $if: {
-            condition: { $: 'sessionStore.isGuest' },
-            then: { $setLocal: 'confirmGuestLogout', value: true },
-            else: { $invoke: 'sessionStore.logout' },
-          },
-        },
-      }),
-      confirmModal({
-        open: { $: 'local.confirmGuestLogout' },
-        close: { $setLocal: 'confirmGuestLogout', value: false },
-        title: 'Sign out of this guest account?',
-        body: 'This identity was created by the invite link you followed. It has no password and no other way back in, so signing out ends it for good — along with anything you have posted from it.',
-        detail: 'To keep it, stay signed in on this browser.',
-        confirmLabel: 'Sign out anyway',
-        cancelLabel: 'Stay signed in',
-        confirm: { $invoke: 'sessionStore.logout' },
+      ...railAccount({
+        onChoose: closeOnPhone,
+        // Above the person on a phone, where the rail is the window's width and there is no right of it.
+        placement: { $: "layoutStore.narrowWindow ? 'top-start' : 'right-end'" },
       }),
     ],
   },
   children: [
-    railItem({
-      icon: 'user',
-      label: 'Profile',
-      active: { $: "shell.activeView == 'profile'" },
-      onClick: andClose([{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['profile'] }]),
-    }),
-    railItem({
-      icon: 'gear',
-      label: 'Settings',
-      active: { $: "shell.activeView == 'settings'" },
-      onClick: andClose([{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['settings'] }]),
-    }),
-    // Only where the seed names a marketplace: without one the overlay is a dead end saying so.
+    /*
+      The assistant, first: one conversation panel for the whole app, opened from here wherever the
+      person is, as the Coasys rail opens it. A dot on it says a reply came back somewhere the person
+      was not looking — the warning colour when one waits on them — and the space it came back in
+      carries the same dot on its face below.
+    */
+    {
+      ...railItem({
+        icon: 'sparkle',
+        label: 'Assistant',
+        active: { $: 'shell.assistantOpen' },
+        onClick: andClose({ $invoke: 'shell.toggleAssistant' }),
+        notice: { when: { $: 'shell.assistantNotice' }, urgent: { $: "shell.assistantNotice == 'waiting'" } },
+      }),
+      // What the assistant points at it by (`point_at`'s `assistant_button`).
+      key: 'assistant',
+    },
+    /*
+      The library: the marketplace where the seed names one, the person's own things, and the
+      examples the app ships. Where there is neither a marketplace nor an example, the overlay is a
+      dead end saying so, and it is not offered. Without a marketplace it opens on the examples.
+    */
     {
       type: '$if',
       props: {
-        condition: { $: 'datasetStore.marketplaceConfigured' },
-        then: railItem({
-          icon: 'storefront',
-          label: 'Marketplace',
-          active: { $: "shell.activeView == 'marketplace'" },
-          onClick: andClose([
-            { $invoke: 'appStore.deactivateApp' },
-            { $invoke: 'shell.openView', args: ['marketplace'] },
-          ]),
-        }),
+        condition: { $: 'datasetStore.marketplaceConfigured || count(bundleStore.examples) > 0' },
+        then: {
+          ...railItem({
+            icon: 'book-open',
+            label: 'Library',
+            active: { $: "shell.activeView == 'marketplace'" },
+            onClick: andClose([
+              { $invoke: 'appStore.deactivateApp' },
+              {
+                $invoke: 'shell.openView',
+                args: ['marketplace', { $: "datasetStore.marketplaceConfigured ? '/templates' : '/examples'" }],
+              },
+            ]),
+          }),
+          key: 'marketplace',
+        },
       },
     },
 
@@ -260,57 +272,16 @@ const rail: SchemaNode = railShell({
       // Solid reaches from `onReorder` by lowercasing — a listener named `we-reorder` never fires.
       onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
       /*
-        The two ways a space gets into this list, behind one `+`.
+        The two ways a space gets into this list, as rows beneath it.
 
         Creating one used to mean going to Settings first, which is a long way round for the thing
-        this group is a list of. Joining one was worse: on the web a share link is self-executing —
-        the URL *is* the invitation — but a desktop build has no address bar and registers no
-        protocol handler, so an address somebody was sent could only be used by knowing to look in
-        Settings → Spaces & data. Both dialogs are shell chrome, so opening them from here and from
-        Settings reaches the same one.
-
-        A menu rather than two icons: this heading is narrow, a second glyph crowds the label, and
-        "add something to this group" is one idea with two answers. It costs creating a space a
-        second click, which is the right trade for making joining discoverable at all — both are
-        rare, and one of them was previously unreachable from here.
+        this group is a list of. Joining one was worse: on the web a share link is self-executing (the
+        URL *is* the invitation), but a desktop build has no address bar and registers no protocol
+        handler, so an address somebody was sent could only be used by knowing to look in Settings.
+        Rows rather than a + on the heading, which is only there while the rail is open; see
+        `railAddSpace`.
       */
-      action: {
-        type: 'DropdownMenu',
-        props: {
-          triggerIcon: 'plus',
-          triggerVariant: 'ghost',
-          triggerTitle: 'Add a space',
-          // Matching what the object form of `action` draws, so this heading stays the same height
-          // as every other group's — see `railGroup`.
-          size: 'sm',
-          itemSize: 'sm',
-          placement: 'right-start',
-          items: [
-            { id: 'create', label: 'Create a space', icon: 'plus' },
-            { id: 'join', label: 'Join a space', icon: 'link' },
-          ],
-          /*
-            One handler over `arg.id`, rather than a handler per item: `DropdownMenu` reports which
-            entry was chosen, and two `$if`s reading that is the shape every other menu in the app
-            uses. Flat, so each condition is one sentence.
-          */
-          onSelect: [
-            {
-              $if: {
-                condition: { $: "arg.id == 'create'" },
-                then: { $invoke: 'shell.openCreateSpace' },
-              },
-            },
-            {
-              $if: {
-                condition: { $: "arg.id == 'join'" },
-                then: { $invoke: 'shell.openJoinSpace' },
-              },
-            },
-            closeOnPhone,
-          ],
-        },
-      },
+      after: railAddSpace({ onChoose: closeOnPhone }),
       children: [
         {
           type: '$each',
@@ -324,6 +295,19 @@ const rail: SchemaNode = railShell({
               label: { $: 'space.name' },
               active: { $: 'space.spaceId == navigation.segments[1]' },
               onClick: andClose({ $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] }),
+              /*
+                The space's settings, from beside it rather than from inside it. They are the
+                settings of the space on screen, so another space's cog goes to that space first;
+                nothing closes the panel on the way, so it opens there.
+              */
+              action: {
+                icon: 'gear',
+                label: 'Space settings',
+                onClick: andClose([
+                  { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.spaceId' }] },
+                  { $invoke: 'shell.openSpaceSettings' },
+                ]),
+              },
               /*
                 Which space the call is in — now that a call outlives leaving its space, that is a
                 question the rail has to be able to answer.
@@ -340,6 +324,11 @@ const rail: SchemaNode = railShell({
               live: {
                 when: { $: 'modules.call.active && `neighbourhood://${space.spaceId}` == modules.call.callSpace.uri' },
                 icon: 'phone-call',
+              },
+              // The assistant's news in this space: a reply that came back, or one waiting on the person.
+              notice: {
+                when: { $: 'shell.assistantNotices[space.id]' },
+                urgent: { $: "shell.assistantNotices[space.id] == 'waiting'" },
               },
             }),
           ],

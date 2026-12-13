@@ -27,6 +27,7 @@ import { VideoBlock } from './VideoBlock';
 export * from './types';
 import { AgentSettings } from './AgentSettings';
 import { Amendment } from './Amendment';
+import { BundleListing } from './BundleListing';
 import { EdgeRoute } from './EdgeRoute';
 import { ModelRun } from './ModelRun';
 import { MutedAgent } from './MutedAgent';
@@ -60,6 +61,7 @@ export { WE_NODE_ENTITY, WE_NODE_RELATIONS };
 export const CORE_DEFS: Record<string, CoreEntityDef> = {
   AgentSettings,
   AudioBlock,
+  BundleListing,
   CalloutBlock,
   CodeBlock,
   CollectionBlock,

@@ -516,9 +516,12 @@ export const storeEntries: StoreEntry[] = [
     name: 'policyStore',
     state: {
       canAdministerCurrentSpace: { type: 'boolean' },
-      policy: { type: 'object', properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences'] },
+      policy: {
+        type: 'object',
+        properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
+      },
     },
-    actions: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset'],
+    actions: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
   },
   {
     name: 'shapeStore',
@@ -1111,6 +1114,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "string — the view open above everything: 'settings', 'profile', 'about', one of the app's own pages by its id, or another of the host's own; '' while none is. Light a rail item with shell.activeView == 'settings'",
       spaceSettingsOpen:
         "boolean — the panel of the space's settings is open. It is about the space on screen, so it needs no id; bind a gear's active state to it",
+      assistantOpen:
+        "boolean — the assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app. Bind a launcher's active state to it",
+      assistantNotice:
+        "'unread' | 'waiting' | null — one of the assistant's conversations has a reply the person has not seen (unread), or waits on them (waiting, mark it more strongly). For a dot on the way into the assistant",
+      assistantNotices:
+        "Record<string, 'unread' | 'waiting'> — the same by place: a space's dataset id (shell.spaces row id) or 'personal'. For a dot on a space's face: shell.assistantNotices[space.id]",
       moduleLaunchers:
         "{ id, icon, label, active, busy, concealed }[] — a launcher per panel a module available here asks a button for, then each module's own launchers: what a module rail draws. Pass a row's id to shell.launchModule. `active` lights the button, `busy` says the module is working in the background, `concealed` that its panel is open where nobody can see it",
     },
@@ -1121,6 +1130,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       openSpaceSettings:
         "(section?: string, focus?: string): opens the space's settings at a section ('about' | 'people' | 'vocabulary' | 'features' | 'workflows'; another opens the top one), about one thing in it where given — a vocabulary row's id, a workflow's name. For a toggle, a handler $if on shell.spaceSettingsOpen calls this or closeSpaceSettings. Needs a press",
       closeSpaceSettings: "(): closes the space's settings",
+      openAssistant: "(): opens the assistant. Asks it nothing: what it is asked is the person's to say",
+      closeAssistant: '(): closes the assistant; a reply it is writing carries on',
+      toggleAssistant: '(): opens the assistant where it is closed, closes it where it is open — for a launcher',
       openModelEditor:
         "(id?: string): opens the host's model wizard — empty for a new model of this space, or holding the stored one named (an entities.spaceModels id) to edit it. The person saves it there. Needs a press",
       openModelHints:
@@ -1149,6 +1161,22 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "(themeId?: string): opens the host's dialog for naming a new theme, a copy of the one named or of the theme on screen. Needs a press",
       launchModule:
         "(id: string): presses a launcher by its row's id — opens its panel, closes it if it is in sight, brings it into sight if it is hidden, or does what the module's launcher does. Needs a press",
+    },
+  },
+  assistantStore: {
+    state: {
+      assistantOpen: 'boolean — the assistant is open. A template reads it as shell.assistantOpen',
+      assistantNotice:
+        "'unread' | 'waiting' | null — something unseen in any conversation. Read as shell.assistantNotice",
+      assistantNotices: "Record<string, 'unread' | 'waiting'> — the same by place. Read as shell.assistantNotices",
+      assistantCentred:
+        'boolean — the assistant covers the whole space: the space is new and nothing has been built. It moves into a panel at the right edge once something is',
+      assistantAvailable: 'boolean — the node has a language model the assistant can hold a conversation through',
+    },
+    actions: {
+      openAssistant: '(): opens the assistant',
+      closeAssistant: '(): closes the assistant',
+      toggleAssistant: '(): opens or closes the assistant',
     },
   },
   chatStore: {
@@ -1711,7 +1739,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   policyStore: {
     state: {
       policy:
-        "{ loaded, preset, permissions, frozen, me, roles, sentences } — the space's policy in force: who may do what to its records. Pass it whole to can() to decide whether to offer a control: { $: \"can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })\" }. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onError receives the reason as result.message",
+        "{ loaded, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. Pass it whole to can() to decide whether to offer a control: { $: \"can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })\" }. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onError receives the reason as result.message",
     },
     actions: {
       createRole:
@@ -1722,6 +1750,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(slug: string, agent: string): takes the role from a member. The last admin cannot lose `admin` — somebody else has to be made one first — and is told so in a toast. Only whoever administers the space',
       setPolicyPreset:
         "(preset: 'open' | 'community'): replaces the space's policy with a preset — a new version of it, judged like any change to the rules by the version in force, so it rejects for anybody that version does not let change them. Choosing the preset already in force changes nothing",
+      setPolicyRule:
+        "({ what, verb, who }): sets who alone may take one action, as a new version of the rules. what is an entity name or '*' for anything; verb is 'create', 'edit' or 'delete'; who is 'member', 'author', 'anyone' or a role's slug. Replaces the permission naming exactly that action, or adds one: permissions on one action add up, so 'only admins may delete' takes the members' away. Judged like setPolicyPreset, and refused when the rules would lock everybody out of changing them",
+      removePolicyRule:
+        '(index: number): takes out the permission at that place in policy.rules, as a new version of the rules. Judged like setPolicyPreset',
     },
   },
   recordStore: {
@@ -2274,6 +2306,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '{ id, name, avatar, chosen, done, here }[] — the spaces this agent runs, for the app the install prompt or the set-up picker is about; empty with neither open. A checklist: `chosen` is ticked (toggleSpace), `done` is already set up and has nothing to tick, `here` is the space on screen — ticked to start with, since that is where somebody asked from',
       setUpPicker:
         '{ id, name, icon } | null — the app the set-up picker is open for. Its non-nullness is what mounts the picker',
+      marketplaceLoading:
+        "string | null — what a marketplace action is doing: 'publish-marketplace', 'marketplace-install:<listing id>' for the row whose install prompt is being raised, or 'example-install:<example id>'. Compare to the row's own key so one spinner does not appear on every card",
+      examples:
+        "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], kinds[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and kinds of record) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
+      exampleDetails:
+        "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(bundleStore.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
     },
     actions: {
       installFromFile:
@@ -2289,6 +2327,14 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): adds the picker’s app’s record types to every ticked space, copies its views in and switches them on — for everybody in each. Only spaces this agent runs are ever offered',
       removeBundle:
         '(bundleId: string): removes an installed app: its app, templates and theme. Never its record types, which hold the records people made with it',
+      publishSpace:
+        '(options?: { name?, description? }): publishes the space on screen to the marketplace as an app — what exportSpace saves to a file — under the id its name gives it, updating this agent’s own listing there. Lists as BundleListing records in the marketplace dataset. Resolves to whether it was published',
+      installFromMarketplace:
+        '(listingId: string): reads an app out of a BundleListing in the marketplace and raises the install prompt for it, exactly as installFromFile does for a file. Writes nothing',
+      installExample:
+        '(exampleId: string): raises the install prompt for an example’s design — its space template, views, themes, kinds of record and flows — exactly as installFromFile does for a file. Its sample content does not come with it. Writes nothing',
+      exportSpace:
+        '(): saves the space on screen as an app file someone else can install: its own template and sections, its theme, its record types, its flows, and a starter for a space like it. Not its records, members or rules of its own (a preset travels). A toast says what was left out',
     },
   },
   interpretationStore: {

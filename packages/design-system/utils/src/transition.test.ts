@@ -53,6 +53,16 @@ describe('parseTransition', () => {
     );
   });
 
+  it('leaves the arguments of a timing function alone', () => {
+    // A bare `0` among them is not the `0` duration token, and resolving it made the value invalid.
+    expect(parseTransition('width 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity 200 ease')).toBe(
+      'width 300ms cubic-bezier(0.4, 0, 0.2, 1), opacity var(--we-transition-200) ease',
+    );
+    expect(parseTransition('transform 100 steps(4, end) 0')).toBe(
+      'transform var(--we-transition-100) steps(4, end) var(--we-transition-0)',
+    );
+  });
+
   it('returns undefined for an absent value', () => {
     expect(parseTransition(undefined)).toBeUndefined();
     expect(parseTransition('')).toBeUndefined();

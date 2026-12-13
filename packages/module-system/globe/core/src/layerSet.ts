@@ -31,6 +31,7 @@ import type {
 } from '@we/globe-protocol';
 
 import { type ClockLink, NO_CLOCK } from './clockLink';
+import { type FrameLink, NO_FRAME } from './frame';
 
 export interface LayerSetOptions<TContext extends RendererContext> {
   engine: GlobeEngine;
@@ -43,6 +44,8 @@ export interface LayerSetOptions<TContext extends RendererContext> {
   available?: (kind: LayerKind) => boolean;
   /** The clock the globe follows, which each layer reads through `context.clock`. Absent: none. */
   clock?: ClockLink;
+  /** Where the layers' data is, which a globe that fits reads. Absent: what layers say is not heard. */
+  frame?: FrameLink;
 }
 
 interface Mounted {
@@ -150,11 +153,14 @@ export class LayerSet<TContext extends RendererContext> {
     const clock = this.config.clock?.forLayer(key) ?? NO_CLOCK;
     // A layer that goes takes its span out of the clock's range with it.
     entry.cleanups.push(() => clock.extent(null));
+    const frame = this.config.frame?.forLayer(key) ?? NO_FRAME;
+    entry.cleanups.push(() => frame.extent(null));
     const context = this.config.context({
       id: key,
       zIndex: config.zIndex,
       events: this.config.events,
       clock,
+      frame,
       // A renderer that finishes mounting after it was unmounted still cleans up after itself.
       onCleanup: (cleanup) => (entry.disposed ? safely(cleanup) : entry.cleanups.push(cleanup)),
     });

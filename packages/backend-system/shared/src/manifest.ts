@@ -15,6 +15,8 @@
  */
 import { z } from 'zod';
 
+import { RECORD_BASE_FIELDS } from './recordContract';
+
 // Zod's JIT probe trips Electron's production CSP — see the note in queryIR.ts. Repeated per
 // module because the probe fires on the first `z.object()`, and nothing orders these two.
 z.config({ jitless: true });
@@ -1024,6 +1026,18 @@ export function validateManifest(
         message:
           'a blockable entity needs a `version` property — it is what resolves concurrent edits inside a document',
       });
+    }
+    for (const propName of Object.keys(entity.properties)) {
+      /*
+        Every record already carries these, whatever its kind (`RECORD_BASE_FIELDS`). A property
+        of the same name would be shadowed by the record's own, or would shadow it, depending on the
+        backend — so it is refused here, once, rather than by whichever backend notices.
+      */
+      if ((RECORD_BASE_FIELDS as readonly string[]).includes(propName))
+        errors.push({
+          path: `entities.${entityName}.properties.${propName}`,
+          message: `"${propName}" is a field every record already has (${RECORD_BASE_FIELDS.join(', ')}) — pick another name`,
+        });
     }
     for (const [propName, spec] of Object.entries(entity.properties)) {
       // A `json` property holds a structured value and a default here is a scalar, so the two

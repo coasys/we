@@ -209,6 +209,8 @@ export type LauncherRow = {
   active: boolean;
   busy: boolean;
   concealed: boolean;
+  /** What a press would begin, that a press on the person's behalf asks about first. See `ModuleLauncher.starts`. */
+  starts?: string;
 };
 
 /**

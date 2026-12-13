@@ -114,6 +114,19 @@ export interface AppBrand {
   aboutPage: string;
 }
 
+/** A space's dataset as a write into it needs it: its id, and the handle its records are written through. */
+export type SpaceDataset = Pick<AppDataset, 'id' | 'handle'>;
+
+/** Where a template is stored, and what its record says of it. See {@link TemplateStore.storedAt}. */
+export interface StoredTemplate {
+  dataset: unknown;
+  recordId: string;
+  /** The record's version: 1 until it is first changed. */
+  version: number;
+  /** Where the record says it came from — `starter` for a space's copy a starter gave it. */
+  origin: string;
+}
+
 export interface TemplateStore {
   /** Options for the per-space template override picker, including a "follow the space" entry. */
   templateOverrideOptions: Accessor<{ label: string; value: string }[]>;
@@ -156,6 +169,13 @@ export interface TemplateStore {
    * fails. Wiring, not template API.
    */
   writeSpaceTemplates: (templates: TemplateSchema[], origin: string, datasetId?: string) => Promise<void>;
+  /**
+   * Give a space its own copy of a template the app has, answering the copy's id — how a starter that
+   * names a `template` starts a space on one it may change. Undefined when there is no such template.
+   * The dataset is given, not looked up, so a space being made can have its copy before it is listed.
+   * Wiring, not template API.
+   */
+  forkIntoSpace: (templateId: string, dataset: SpaceDataset) => Promise<string | undefined>;
   deleteRefusedTemplate: (recordId: string) => Promise<void>;
   installTemplate: (templateId: string) => Promise<void>;
   uninstallTemplate: (templateId: string) => Promise<void>;
@@ -232,7 +252,7 @@ export interface TemplateStore {
    * Where a template is stored: the dataset holding its record and the record's id. Undefined for one
    * with no record of its own — a built-in, or a copy not yet saved.
    */
-  storedAt: (template: TemplateSchema) => { dataset: unknown; recordId: string } | undefined;
+  storedAt: (template: TemplateSchema) => StoredTemplate | undefined;
   /**
    * Run something that writes a template's record from outside this store — an agent on the
    * backend — and read the record back afterwards. While it runs, the watch leaves that record alone,

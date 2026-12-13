@@ -80,6 +80,10 @@ A schema is a tree of nodes. Each node can have:
 - slot: The name of the slot this node should be rendered into (optional)
 - routes: For routing components, an array of nestable route objects (optional)
 - $localState / $queries: ephemeral state and hoisted subscriptions declared on the node (optional; see Dynamic Logic)
+- theme: draws the node's subtree in another theme — a theme's parameter object (what a theme's
+  \`overrides\` hold), or an expression answering one: { "theme": { "$": "theme.overrides" } } on a
+  card inside an $each over themes draws each card in the theme it shows. An expression answering
+  nothing draws the subtree in the theme around it.
 - styles: Raw CSS escape hatch — Record<string, string | number> applied as inline styles on a **wrapper div** that surrounds the component. Use only for CSS that must live on a wrapper: filter, clip-path, backdrop-filter, mix-blend-mode. When present the wrapper participates in layout (no display:contents), so CSS effects apply correctly. **Important:** this is NOT the same as props.styles. If you want to apply custom CSS to a Column, Row, or Grid's own element (e.g. a background image), put it in props.styles instead — node-level styles go on a wrapper div around the component and will be hidden behind the component's own background.
 
 The ROOT node carries two more, and both are required:
@@ -1027,6 +1031,17 @@ Place a sentinel at the bottom of the header, reference it in the sticky nav:
   ]}]
 }
 
+Following the reader: onInView / onOutOfView, on any node.
+They fire when the node reaches the reading line (two-fifths down the viewport) and when it leaves it,
+so of a run of stacked sections exactly one is in view at a time. Handlers like any other:
+  { "type": "Column",
+    "props": { "id": "networks", "onInView": { "$setLocal": "chapter", "value": "networks" } }, "children": [...] }
+and an index that lights the one being read:
+  { "type": "we-text", "props": { "fontWeight": { "$": "local.chapter == 'networks' ? '700' : '400'" },
+    "onClick": { "$invoke": "viewState.scrollToId", "args": ["networks"] } }, "children": ["Grow in networks"] }
+On transitions only (a node already on the line when it appears is told once). The address is never touched.
+For something to appear as it scrolls in, use $animate's scrollReveal instead.
+
 Single model item (load one record, render children with it in context):
 {
   "type": "$single",
@@ -1038,6 +1053,12 @@ Single model item (load one record, render children with it in context):
 }
 Renders nothing until a matching record is found. Like $each but for a single result.
 query options (entity, params, include, dataset, subscribe) work identically to $query.
+
+item may instead be an expression, for one value the page already has — the record its address
+names, out of a store's list — so the children read it by name rather than repeating the lookup:
+{ "type": "$single", "props": { "item": { "$": "find(bundleStore.exampleDetails, { id: navigation.params.id })" }, "as": "example" },
+  "children": [{ "type": "we-text", "children": [{ "$": "example.name" }] }] }
+Nothing is drawn while it answers no object; the children keep their state as it changes.
 
 Route outlet:
 { "type": "$routes" }

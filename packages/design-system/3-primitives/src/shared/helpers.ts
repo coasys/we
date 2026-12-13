@@ -6,6 +6,7 @@ import {
   BASE_TYPOGRAPHY_SPECS as BASE_TYPOGRAPHY,
   BASE_VISUAL_SPECS as BASE_VISUAL,
   bgImageLayer,
+  BLEND_MODES,
   borderParts,
   composeTransform,
   computeBgImageComposite,
@@ -25,6 +26,8 @@ import {
   resolveFontFamily,
   resolveFontWeight,
   resolveLineHeight,
+  safeClip,
+  safeFilter,
   TIER_PROP_KEYS,
   tierBagOf,
   tierQuery,
@@ -801,6 +804,14 @@ function updateCustomVars(
   // `BASE_VISUAL_SPECS`, so every prefix this function writes under already declares it.
   setProperty(el, `${prefix}transform`, composeTransform(props));
   setProperty(el, `${prefix}transition`, parseTransition(props.transition));
+  // Checked as the Solid path checks them (`computeStyles`): a value that could fetch is dropped.
+  setProperty(el, `${prefix}filter`, safeFilter(props.filter));
+  setProperty(
+    el,
+    `${prefix}blend`,
+    props.blend && (BLEND_MODES as readonly string[]).includes(props.blend) ? props.blend : undefined,
+  );
+  setProperty(el, `${prefix}clip`, safeClip(props.clip));
   setProperty(el, `${prefix}cursor`, props.cursor);
   setProperty(el, `${prefix}pointer-events`, props.pointerEvents);
   setProperty(el, `${prefix}visibility`, props.visibility);

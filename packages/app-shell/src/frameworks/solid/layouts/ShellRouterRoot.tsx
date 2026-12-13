@@ -37,6 +37,12 @@ export function ShellRouterRoot(
     before any effect exists is what makes the restore survive its own bookkeeping.
   */
   const restoreTo = shell.takePendingPath();
+  /*
+    Its query too, before the pages under it are set up: a page's `syncParam` state reads the address
+    once, as it mounts, and the router only moves there in `onMount`, after them. Opened at
+    `/parts?shelf=mine`, the shelf was read from `/` and opened on the marketplace's.
+  */
+  if (restoreTo?.includes('?')) store.setSearch(restoreTo.slice(restoreTo.indexOf('?')));
 
   // The overlay's own router, taken back when the overlay closes — see `RouteStore`, which had the
   // same slot and the same missing half.

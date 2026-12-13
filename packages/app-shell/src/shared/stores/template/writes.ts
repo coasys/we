@@ -25,10 +25,10 @@ import {
 } from '../../templateAcceptance';
 import type { HostPrompts } from '../prompts';
 import type { RouteStore } from '../RouteStore';
-import type { PendingInstall, TemplateStore } from '../TemplateStore';
+import type { PendingInstall, SpaceDataset, StoredTemplate, TemplateStore } from '../TemplateStore';
 import type { TemplateApp } from './app';
 import type { TemplateContext } from './context';
-import { emptyTemplate, savedOrigin, type TemplateLibrary } from './library';
+import { emptyTemplate, savedOrigin, STARTER_ORIGIN, type TemplateLibrary } from './library';
 import type { TemplateScreen } from './screen';
 
 /**
@@ -38,7 +38,8 @@ import type { TemplateScreen } from './screen';
  * written before the field existed — which is what lets the marketplace's template list ask for
  * `not: 'view'` and get both.
  */
-const roleOf = (schema: { meta?: { role?: string } }): string => (schema.meta?.role === 'view' ? 'view' : '');
+const roleOf = (schema: { meta?: { role?: string } }): string =>
+  schema.meta?.role === 'view' || schema.meta?.role === 'part' ? schema.meta.role : '';
 
 export interface TemplateWritesDeps extends TemplateContext {
   routeStore: Pick<RouteStore, 'navigate' | 'segments'>;
@@ -261,7 +262,13 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     const current = datasetStore.currentDataset();
     const dataset = datasetId ? datasetStore.datasets().find((d) => d.id === datasetId) : current;
     if (!dataset) throw new Error(datasetId ? 'That space is not joined here' : 'There is no space open');
-    const onScreen = dataset.id === current?.id;
+    await writeTemplatesInto(templates, origin, dataset);
+  }
+
+  /** {@link writeSpaceTemplates} into a dataset given rather than found: one not on the list yet too. */
+  async function writeTemplatesInto(templates: TemplateSchema[], origin: string, dataset: SpaceDataset): Promise<void> {
+    const current = datasetStore.currentDataset();
+    const onScreen = !!current && dataset.id === current.id;
     // A space not on screen has nothing in the map, so its own records are read to update in place.
     const records = onScreen
       ? spaceTemplateMap
@@ -296,7 +303,22 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     }
     // The next visit to another space reads it afresh rather than from what was cached before.
     spaceTemplateCache.delete(dataset.id);
-    if (onScreen) await loadSpaceTemplates(dataset);
+    if (onScreen) await loadSpaceTemplates(current);
+  }
+
+  /**
+   * Give a space its own copy of a template the app has — what a starter naming a `template` does —
+   * and answer the copy's id. The copy is the space's to change: it keeps nothing that would make it
+   * read as the original (`source`, or where it was read from), and its record says a starter wrote
+   * it (`origin: 'starter'`), which with its first version is how "nothing built yet" is told.
+   */
+  async function forkIntoSpace(templateId: string, dataset: SpaceDataset): Promise<string | undefined> {
+    const original = library.allTemplates().find((t) => t.id === templateId && !t._fromSpace);
+    if (!original) return undefined;
+    const { source: _source, _fromSpace: _space, _fromStranger: _stranger, ...rest } = original;
+    const copy = { ...deepClone(rest), id: `${templateId}-${platform.randomId().slice(0, 8)}` } as TemplateSchema;
+    await writeTemplatesInto([copy], STARTER_ORIGIN, dataset);
+    return copy.id;
   }
 
   /**
@@ -715,10 +737,12 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
   }
 
   /** See the interface. The same record and dataset `persistTemplate` writes. */
-  function storedAt(template: TemplateSchema): { dataset: unknown; recordId: string } | undefined {
+  function storedAt(template: TemplateSchema): StoredTemplate | undefined {
     const record = recordOfTemplate(template);
     const dataset = (template._fromSpace ? datasetStore.currentDataset() : datasetStore.rootDataset())?.handle;
-    return record && dataset ? { dataset, recordId: record.id } : undefined;
+    return record && dataset
+      ? { dataset, recordId: record.id, version: record.version || 1, origin: record.origin ?? '' }
+      : undefined;
   }
 
   /** See the interface. */
@@ -796,6 +820,7 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
     deleteTemplate,
     writeLibraryTemplates,
     writeSpaceTemplates,
+    forkIntoSpace,
     deleteRefusedTemplate,
     installTemplate,
     uninstallTemplate,

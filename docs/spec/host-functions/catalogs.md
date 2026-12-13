@@ -12,7 +12,7 @@ policy as [Policy](../policy/README.md) does.
 
 | Catalog | Version | Functions |
 | --- | --- | --- |
-| [Calendar](#calendar) `calendar` | 0.1.0 | `calendarMonth`, `calendarMonths`, `monthLabel`, `yearLabel` |
+| [Calendar](#calendar) `calendar` | 0.2.0 | `calendarMonth`, `calendarMonths`, `monthLabel`, `yearLabel`, `calendarFile` |
 | [Reactions](#reactions) `reactions` | 0.1.0 | `signalTally`, `reactors`, `signalTypesByUse` |
 | [Involvements](#involvements) `involvements` | 0.1.0 | `involvement`, `involvementMenu` |
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
@@ -22,7 +22,7 @@ policy as [Policy](../policy/README.md) does.
 
 ## calendar
 
-**Calendar, version 0.1.0.** A month as rows a template draws, and its labels.
+**Calendar, version 0.2.0.** A month as rows a template draws, and its labels.
 
 ### calendarMonth
 
@@ -75,6 +75,21 @@ Answers `string`. For example, `yearLabel({ offset: local.monthOffset })`.
 | `offset` | `number` | yes | Months to step from `month`, or from today: negative for back. |
 | `weekStartsOn` | `number` | yes | The weekday a row starts on, 0 Sunday to 6 Saturday. Defaults to 0. |
 | `fixedWeeks` | `boolean` | yes | Six rows whatever the month, so the grid does not change height. Defaults to true. |
+
+### calendarFile
+
+An event as an iCalendar file, a `data:` URL for a link with `download` set, so a person can add it to their own calendar. '' when the start is not a date.
+
+Answers `string`. For example, `calendarFile({ title: event.title, start: when.startDate, end: when.endDate, uid: event.id })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `title` | `string` | yes | What the event is called. |
+| `start` | `string` | no | When it starts, as an ISO date and time. |
+| `end` | `string` | yes | When it ends. Defaults to the start. |
+| `location` | `string` | yes | Where, in words. |
+| `description` | `string` | yes | The words about it. |
+| `uid` | `string` | yes | A stable id — the record’s — so importing twice keeps one copy. |
 
 ## reactions
 

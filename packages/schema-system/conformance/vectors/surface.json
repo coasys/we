@@ -1307,6 +1307,9 @@
     "policyStore.governance": {
       "wiring": true
     },
+    "policyStore.may": {
+      "wiring": true
+    },
     "policyStore.roles": {
       "wiring": true
     },
@@ -1336,6 +1339,17 @@
       "kind": "action"
     },
     "policyStore.setPolicyPreset": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.setPolicy": {
+      "wiring": true
+    },
+    "policyStore.setPolicyRule": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.removePolicyRule": {
       "group": "space-settings",
       "kind": "action"
     },
@@ -1528,6 +1542,9 @@
       "kind": "action"
     },
     "shapeStore.addRecordTypes": {
+      "wiring": true
+    },
+    "shapeStore.defineModel": {
       "wiring": true
     },
     "shapeStore.deleteModel": {
@@ -1955,6 +1972,9 @@
       "wiring": true
     },
     "templateStore.writeSpaceTemplates": {
+      "wiring": true
+    },
+    "templateStore.forkIntoSpace": {
       "wiring": true
     },
     "templateStore.deleteRefusedTemplate": {
@@ -2708,6 +2728,34 @@
       "kind": "action",
       "destructive": true
     },
+    "bundleStore.exportSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.publishSpace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.installFromMarketplace": {
+      "group": "library",
+      "kind": "action"
+    },
+    "bundleStore.marketplaceLoading": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.examples": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.exampleDetails": {
+      "group": "library",
+      "kind": "state"
+    },
+    "bundleStore.installExample": {
+      "group": "library",
+      "kind": "action"
+    },
     "interpretationStore.capable": {
       "wiring": true
     },
@@ -3447,6 +3495,129 @@
       "kind": "action",
       "ambient": true
     },
+    "assistantStore.assistantOpen": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "assistantStore.assistantNotice": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "assistantStore.assistantNotices": {
+      "group": "navigation",
+      "kind": "state"
+    },
+    "assistantStore.assistantCentred": {
+      "wiring": true
+    },
+    "assistantStore.assistantEdge": {
+      "wiring": true
+    },
+    "assistantStore.openingQuestion": {
+      "wiring": true
+    },
+    "assistantStore.trace": {
+      "wiring": true
+    },
+    "assistantStore.layoutEditing": {
+      "wiring": true
+    },
+    "assistantStore.openAssistant": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "assistantStore.closeAssistant": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "assistantStore.toggleAssistant": {
+      "group": "navigation",
+      "kind": "action",
+      "ambient": true
+    },
+    "assistantStore.assistantAvailable": {
+      "wiring": true
+    },
+    "assistantStore.conversations": {
+      "wiring": true
+    },
+    "assistantStore.place": {
+      "wiring": true
+    },
+    "assistantStore.places": {
+      "wiring": true
+    },
+    "assistantStore.choosePlace": {
+      "wiring": true
+    },
+    "assistantStore.chats": {
+      "wiring": true
+    },
+    "assistantStore.chatInView": {
+      "wiring": true
+    },
+    "assistantStore.chooseChat": {
+      "wiring": true
+    },
+    "assistantStore.pendingConfirm": {
+      "wiring": true
+    },
+    "assistantStore.answerConfirm": {
+      "wiring": true
+    },
+    "assistantStore.actionsOf": {
+      "wiring": true
+    },
+    "assistantStore.runAction": {
+      "wiring": true
+    },
+    "assistantStore.pointing": {
+      "wiring": true
+    },
+    "assistantStore.pointingFound": {
+      "wiring": true
+    },
+    "assistantStore.dismissPointing": {
+      "wiring": true
+    },
+    "assistantStore.pendingChoice": {
+      "wiring": true
+    },
+    "assistantStore.previewChoice": {
+      "wiring": true
+    },
+    "assistantStore.pickChoice": {
+      "wiring": true
+    },
+    "assistantStore.undoState": {
+      "wiring": true
+    },
+    "assistantStore.undoReply": {
+      "wiring": true
+    },
+    "assistantStore.canListen": {
+      "wiring": true
+    },
+    "assistantStore.listening": {
+      "wiring": true
+    },
+    "assistantStore.listenLevel": {
+      "wiring": true
+    },
+    "assistantStore.heard": {
+      "wiring": true
+    },
+    "assistantStore.listenError": {
+      "wiring": true
+    },
+    "assistantStore.startListening": {
+      "wiring": true
+    },
+    "assistantStore.stopListening": {
+      "wiring": true
+    },
     "chatStore.sheet": {
       "wiring": true
     },
@@ -3618,6 +3789,14 @@
       "spaceStore": ["spaces", "reorderSpaces", "moduleLaunchers", "launchModule"],
       "shapeStore": ["openModelEditor", "openModelHints", "deleteModel"],
       "chatStore": ["openChat"],
+      "assistantStore": [
+        "assistantOpen",
+        "assistantNotice",
+        "assistantNotices",
+        "toggleAssistant",
+        "openAssistant",
+        "closeAssistant"
+      ],
       "editorStore": ["startFork", "startFresh", "startView", "editView", "enterTemplateEditing", "enterThemeEditing"],
       "themeStore": ["startThemeFork"]
     }
@@ -3710,6 +3889,10 @@
       "chosen": []
     },
     "core.editRecord": {
+      "group": "content",
+      "chosen": ["any"]
+    },
+    "core.editRecords": {
       "group": "content",
       "chosen": ["any"]
     },

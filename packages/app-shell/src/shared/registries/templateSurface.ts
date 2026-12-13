@@ -886,6 +886,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     canAdministerSpace: WIRING,
     canAdministerCurrentSpace: state('navigation'),
     governance: WIRING,
+    // Asked for a space by its id, which a template could aim anywhere; templates have `can()`.
+    may: WIRING,
     // The host's own view of the roles; a template queries the `Role` and `RoleGrant` records.
     roles: WIRING,
     myRoles: WIRING,
@@ -897,6 +899,10 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     grantRole: action('space-settings'),
     revokeRole: action('space-settings'),
     setPolicyPreset: action('space-settings'),
+    // Whole rules, written by the assistant through the host. A template sets one rule at a time.
+    setPolicy: WIRING,
+    setPolicyRule: action('space-settings'),
+    removePolicyRule: action('space-settings'),
   },
 
   shapeStore: {
@@ -949,6 +955,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     cancelReplaceFields: ambient('space-settings'),
     saveShapeDraft: action('space-settings'),
     addRecordTypes: WIRING,
+    // The assistant's `define_model`: an agent's call, made through the host, never a template's.
+    defineModel: WIRING,
     // Destructive in the "expensive to reverse" sense: the record goes, and although data and SDNA
     // remain, re-creating the model needs its definition re-authored.
     deleteModel: destructive('space-settings'),
@@ -1148,6 +1156,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     deleteTemplate: destructive('library'),
     writeLibraryTemplates: WIRING,
     writeSpaceTemplates: WIRING,
+    forkIntoSpace: WIRING,
     deleteRefusedTemplate: destructive('library'),
     installTemplate: WIRING,
     uninstallTemplate: WIRING,
@@ -1594,6 +1603,13 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     closeSetUp: ambient('library'),
     confirmSetUp: action('library'),
     removeBundle: destructive('library'),
+    exportSpace: action('library'),
+    publishSpace: action('library'),
+    installFromMarketplace: action('library'),
+    marketplaceLoading: state('library'),
+    examples: state('library'),
+    exampleDetails: state('library'),
+    installExample: action('library'),
   },
 
   interpretationStore: {
@@ -1874,6 +1890,58 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     would have an AI acting with nobody involved, which is what the gesture rule exists for. The
     space tier holds it because the ask lives in the space's own template ("Find or ask").
   */
+  /*
+    The space's assistant. Whether its panel is open, and opening or closing it, are a template's to
+    read and press (a rail button, an "Ask the assistant" link) — the same as the chat's. Everything
+    about the conversation itself is the panel's: a template that could send to it could make the
+    assistant act as whoever is looking, and one that could answer its questions could say yes for
+    them. The same goes for its spotlight, its choices and its undo: a pick or an undo is the
+    person's answer, and a template that could give it could choose for them.
+  */
+  assistantStore: {
+    assistantOpen: state('navigation'),
+    // Whether something waits unseen, and where: for a dot, never what it is.
+    assistantNotice: state('navigation'),
+    assistantNotices: state('navigation'),
+    assistantCentred: WIRING,
+    assistantEdge: WIRING,
+    openingQuestion: WIRING,
+    // A developer's, and the panel's: copying what a reply did, in full.
+    trace: WIRING,
+    // The panel's switch into the layout editor: a template reaches the editor by its own members.
+    layoutEditing: WIRING,
+    openAssistant: ambient('navigation'),
+    closeAssistant: ambient('navigation'),
+    toggleAssistant: ambient('navigation'),
+    assistantAvailable: WIRING,
+    conversations: WIRING,
+    // Which place and conversation the panel shows: the panel's own tabs.
+    place: WIRING,
+    places: WIRING,
+    choosePlace: WIRING,
+    chats: WIRING,
+    chatInView: WIRING,
+    chooseChat: WIRING,
+    pendingConfirm: WIRING,
+    answerConfirm: WIRING,
+    actionsOf: WIRING,
+    runAction: WIRING,
+    pointing: WIRING,
+    pointingFound: WIRING,
+    dismissPointing: WIRING,
+    pendingChoice: WIRING,
+    previewChoice: WIRING,
+    pickChoice: WIRING,
+    undoState: WIRING,
+    undoReply: WIRING,
+    canListen: WIRING,
+    listening: WIRING,
+    listenLevel: WIRING,
+    heard: WIRING,
+    listenError: WIRING,
+    startListening: WIRING,
+    stopListening: WIRING,
+  },
   chatStore: {
     sheet: WIRING,
     /*
@@ -2058,6 +2126,14 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     spaceStore: ['spaces', 'reorderSpaces', 'moduleLaunchers', 'launchModule'],
     shapeStore: ['openModelEditor', 'openModelHints', 'deleteModel'],
     chatStore: ['openChat'],
+    assistantStore: [
+      'assistantOpen',
+      'assistantNotice',
+      'assistantNotices',
+      'toggleAssistant',
+      'openAssistant',
+      'closeAssistant',
+    ],
     editorStore: ['startFork', 'startFresh', 'startView', 'editView', 'enterTemplateEditing', 'enterThemeEditing'],
     themeStore: ['startThemeFork'],
   },

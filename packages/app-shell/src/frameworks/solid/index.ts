@@ -19,6 +19,8 @@ export type { WeSeedFile } from '../../types/seed';
 
 // Stores: the neutral stores and their types, and Solid's way of reaching them
 export * from '../../shared/stores';
+// The modules this build activated: a host writing records before boot reads their kinds here.
+export { moduleRegistry } from '../../shared/registries/moduleRegistry';
 export { useStore } from './stores/useStore';
 export { ShellRouterRoot } from './layouts/ShellRouterRoot';
 
