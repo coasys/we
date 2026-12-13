@@ -111,3 +111,40 @@ for (const [lane, make] of lanes) {
     });
   });
 }
+
+describe('workflows across two agents', () => {
+  for (const [lane, make] of lanes) {
+    it(`two agents agree a move; each sees the other's ask — ${lane}`, async () => {
+      const { alice, bob } = make([]);
+      const local = await alice.lifecycle.create('flow');
+      const { uri } = await alice.lifecycle.publish!(local.id);
+      const a = (await alice.lifecycle.get(local.id))!.handle;
+      const b = (await bob.lifecycle.join!(uri)).handle;
+      const def = {
+        name: 'Review',
+        entities: [],
+        states: [{ name: 'todo' }, { name: 'done', requires: [{ kind: 'approvals' as const, count: 2 }] }],
+        transitions: [{ from: 'todo', to: 'done' }],
+      };
+      await alice.workflows!.install(a, def);
+      expect((await bob.workflows!.read(b, 'Review'))?.states.map((s) => s.name)).toEqual(['todo', 'done']);
+
+      const seen: string[][] = [];
+      const stop = await bob.workflows!.watch(b, 'Review', (v) =>
+        seen.push(v.items.flatMap((i) => i.waiting?.flatMap((w) => w.approvers) ?? [])),
+      );
+      expect(await alice.workflows!.move(a, 'Review', 'rec-1', 'done')).toMatchObject({
+        outcome: 'waiting',
+        approvers: [ALICE],
+      });
+      await new Promise((r) => setTimeout(r, 30));
+      expect(seen.at(-1)).toEqual([ALICE]);
+      expect(await bob.workflows!.move(b, 'Review', 'rec-1', 'done')).toMatchObject({
+        outcome: 'moved',
+        state: 'done',
+      });
+      expect((await alice.workflows!.history(a, 'Review', 'rec-1')).map((m) => m.approvers)).toEqual([[ALICE, BOB]]);
+      stop();
+    });
+  }
+});

@@ -15,7 +15,6 @@
  * Nothing is kept here but the handles (each dataset's scope + read cache) — the list is the home's.
  */
 import { handleOf, isRefusal, matchList, receiptIds, type Scope, t, type Tree } from '@ad4m-spec/core';
-import { createInMemoryWorkflowPort } from '@we/backend-inmemory';
 import type {
   BackendPorts,
   BackendPortsContext,
@@ -39,6 +38,7 @@ import { scopeQueryAdapter } from './queryAdapter';
 import { createScopeReferencePort } from './references';
 import { createScopeSchemaPort } from './schemaPort';
 import { makeScopeTransactionRunner, type ScopeDataset, type SpecRegistry } from './scopeData';
+import { createScopeWorkflowPort } from './workflows';
 
 export interface ScopeBackendOptions {
   /** The agent's home scope: /ME, /SCOPE, /PROFILE, CREATE(SCOPE), PUBLISH, JOIN, LEAVE, RESOLVE. */
@@ -85,21 +85,20 @@ function readScopeMatch(match: Tree): HomeScopeEntry | undefined {
   };
 }
 
-/** AD4M sync states as the shell's — the same table as the AD4M backend's `syncStateOf`. */
-function syncStateOf(state: string | undefined, shared: boolean): DatasetRef['syncState'] | undefined {
-  switch (state) {
-    case 'Private':
-      return 'local';
-    case 'Synced':
-      return 'synced';
-    case 'NeighbourhoodCreationInitiated':
-    case 'NeighbourhoodJoinInitiated':
-    case 'LinkLanguageInstalledButNotSynced':
-    case 'LinkLanguageFailedToInstall':
-      return 'syncing';
-    default:
-      return state === undefined ? (shared ? 'synced' : 'local') : undefined;
-  }
+/** A scope's sync STATE as the shell's — the AD4M backend's table (`lifecycleAdapter.ts`). */
+const SYNC_STATE: Record<string, NonNullable<DatasetRef['syncState']>> = {
+  PRIVATE: 'local',
+  NEIGHBOURHOOD_CREATION_INITIATED: 'creating',
+  NEIGHBOURHOOD_JOIN_INITIATED: 'joining',
+  LINK_LANGUAGE_FAILED_TO_INSTALL: 'failed',
+  LINK_LANGUAGE_INSTALLED_BUT_NOT_SYNCED: 'syncing',
+  SYNCED: 'synced',
+};
+
+/** No STATE (memory-scope): a local scope is local, a shared one synced. Unknown: still syncing. */
+function syncStateOf(state: string | undefined, shared: boolean): DatasetRef['syncState'] {
+  if (state === undefined) return shared ? 'synced' : 'local';
+  return SYNC_STATE[state] ?? 'syncing';
 }
 
 /**
@@ -362,7 +361,7 @@ export function createScopeBackendPorts(
     lifecycle,
     schemas,
     profiles: createScopeProfileDirectory(opts.home, { fileLanguage }),
-    workflows: createInMemoryWorkflowPort(ctx.selfId),
+    workflows: createScopeWorkflowPort(() => ctx.selfId()),
     references: createScopeReferencePort(CORE_MANIFEST, registry),
     ephemeral,
     dataBindings: (deps) => ({
