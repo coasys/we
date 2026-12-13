@@ -41,6 +41,7 @@ export const VECTOR_FILES = [
   'safety.json',
   'rdf.json',
   'surface.json',
+  'authorship.json',
 ] as const;
 
 export const TOKEN_THEMES = ['light', 'dark', 'black', 'retro', 'cyberpunk', 'glow'] as const;

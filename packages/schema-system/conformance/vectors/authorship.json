@@ -1,0 +1,396 @@
+{
+  "version": 1,
+  "cases": [
+    {
+      "id": "authorship.signed",
+      "note": "Signed by its key, unchanged since: signed, by that key.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+          "signature": "Do54Hl6HDI8W_ZZo6OH-erv0x1td4x3-7ekOEsTeHJUOogzj0S4AkwGL-nuW_NjP9PNRriHC-KHwrav69oKQCA"
+        }
+      },
+      "expect": {
+        "level": "signed",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+        "problem": false
+      }
+    },
+    {
+      "id": "authorship.signed.key-order",
+      "note": "The same content with its keys in another order hashes the same, so the signature still checks.",
+      "work": {
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+          "signature": "Do54Hl6HDI8W_ZZo6OH-erv0x1td4x3-7ekOEsTeHJUOogzj0S4AkwGL-nuW_NjP9PNRriHC-KHwrav69oKQCA"
+        },
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "name": "Field guide",
+        "version": "1.0.0",
+        "id": "field-guide",
+        "formatVersion": 1,
+        "format": "we-bundle"
+      },
+      "expect": {
+        "level": "signed",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+        "problem": false
+      }
+    },
+    {
+      "id": "authorship.signed.other-author",
+      "note": "Another key signing the same content: signed, by that other key.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkvRvHstMZAA4MkB7VBqtuJ73x1xSwiCDd2gevBreEZ6mR",
+          "signature": "0PURlwmKOIXOx4dX1IiDJVAX9-hfcZFrV4DDQJ373kHYB3gpWvOgLUnOCOOTlNOed3ChKm4wZYnpyeFXiuTfDQ"
+        }
+      },
+      "expect": {
+        "level": "signed",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "key": "did:key:z6MkvRvHstMZAA4MkB7VBqtuJ73x1xSwiCDd2gevBreEZ6mR",
+        "problem": false
+      }
+    },
+    {
+      "id": "authorship.changed",
+      "note": "Changed after it was signed: the hash no longer matches, so unverified.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.1",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+          "signature": "Do54Hl6HDI8W_ZZo6OH-erv0x1td4x3-7ekOEsTeHJUOogzj0S4AkwGL-nuW_NjP9PNRriHC-KHwrav69oKQCA"
+        }
+      },
+      "expect": {
+        "level": "unverified",
+        "hash": "1b40f41376699432a7810e5875487ec2bbea06e280e7a025bfa2445db9123678",
+        "problem": true
+      }
+    },
+    {
+      "id": "authorship.wrong-key",
+      "note": "A signature presented under a key that did not make it: unverified.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkvRvHstMZAA4MkB7VBqtuJ73x1xSwiCDd2gevBreEZ6mR",
+          "signature": "Do54Hl6HDI8W_ZZo6OH-erv0x1td4x3-7ekOEsTeHJUOogzj0S4AkwGL-nuW_NjP9PNRriHC-KHwrav69oKQCA"
+        }
+      },
+      "expect": {
+        "level": "unverified",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "problem": true
+      }
+    },
+    {
+      "id": "authorship.bad-signature",
+      "note": "A signature that is not 64 bytes: unverified.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+          "signature": "AAAA"
+        }
+      },
+      "expect": {
+        "level": "unverified",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "problem": true
+      }
+    },
+    {
+      "id": "authorship.unknown-key-kind",
+      "note": "A key this format does not read (not an Ed25519 did:key): unverified.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:web:example.org",
+          "signature": "Do54Hl6HDI8W_ZZo6OH-erv0x1td4x3-7ekOEsTeHJUOogzj0S4AkwGL-nuW_NjP9PNRriHC-KHwrav69oKQCA"
+        }
+      },
+      "expect": {
+        "level": "unverified",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "problem": true
+      }
+    },
+    {
+      "id": "authorship.unknown-version",
+      "note": "An authorship in a format this build does not read: unverified, never guessed at.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 2,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+          "signature": "Do54Hl6HDI8W_ZZo6OH-erv0x1td4x3-7ekOEsTeHJUOogzj0S4AkwGL-nuW_NjP9PNRriHC-KHwrav69oKQCA"
+        }
+      },
+      "expect": {
+        "level": "unverified",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "problem": true
+      }
+    },
+    {
+      "id": "authorship.unsigned",
+      "note": "No authorship at all, from outside: unverified, with no problem to report.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ]
+      },
+      "expect": {
+        "level": "unverified",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "problem": false
+      }
+    },
+    {
+      "id": "authorship.attested",
+      "note": "Unsigned, made here and vouched for by the backend: backend-attested.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ]
+      },
+      "attested": true,
+      "expect": {
+        "level": "backend-attested",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "problem": false
+      }
+    },
+    {
+      "id": "authorship.attested.signed",
+      "note": "Signed and made here: the signature decides, so signed.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+          "signature": "Do54Hl6HDI8W_ZZo6OH-erv0x1td4x3-7ekOEsTeHJUOogzj0S4AkwGL-nuW_NjP9PNRriHC-KHwrav69oKQCA"
+        }
+      },
+      "attested": true,
+      "expect": {
+        "level": "signed",
+        "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+        "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+        "problem": false
+      }
+    },
+    {
+      "id": "authorship.attested.broken",
+      "note": "A host's word never lifts a signature that fails: unverified.",
+      "work": {
+        "format": "we-bundle",
+        "formatVersion": 1,
+        "id": "field-guide",
+        "version": "1.0.0",
+        "name": "Field guide (changed)",
+        "templates": [
+          {
+            "id": "home",
+            "schemaVersion": 2,
+            "meta": {
+              "name": "Home"
+            },
+            "type": "Column",
+            "children": ["Hello"]
+          }
+        ],
+        "authorship": {
+          "v": 1,
+          "hash": "09ce4ed32dc4040c25d33c05b51ac7bfeab8ae869ed4d25a271d8508f9966c38",
+          "key": "did:key:z6MkuoKgo7fLusrzHKPgn7WKFauxQJjRhzsXkUWndXECW2gX",
+          "signature": "Do54Hl6HDI8W_ZZo6OH-erv0x1td4x3-7ekOEsTeHJUOogzj0S4AkwGL-nuW_NjP9PNRriHC-KHwrav69oKQCA"
+        }
+      },
+      "attested": true,
+      "expect": {
+        "level": "unverified",
+        "hash": "5748504b6f7074b08806ecee456859b2a69d24c16d63249d0e780b554d06b168",
+        "problem": true
+      }
+    }
+  ]
+}

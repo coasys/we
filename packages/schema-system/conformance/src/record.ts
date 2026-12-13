@@ -47,6 +47,7 @@ import {
   scopeIsAnchored,
   validateSchema,
 } from '../../shared/src/index.ts';
+import { recordAuthorship } from './authorship';
 import { EXPRESSION_CASES, EXPRESSION_ENVS } from './cases/expressions';
 import { FUNCTION_CATALOG_CASES } from './cases/functionCatalogs';
 import { FUNCTION_CASES } from './cases/functions';
@@ -404,4 +405,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   write('panels.json', recordPanels());
   write('surface.json', recordSurface());
   write('rdf.json', await recordRdf());
+  write('authorship.json', await recordAuthorship());
 }

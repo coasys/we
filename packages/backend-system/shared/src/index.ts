@@ -188,6 +188,7 @@ export type {
   ReferencePort,
   Referrer,
   SchemaPort,
+  SignerPort,
   UploadFile,
 } from './backendPorts';
 export type {
@@ -378,3 +379,4 @@ export {
 export type { InterpretationActivity, InterpretationLlmExchange, InterpretationPhase } from './interpretationActivity';
 export { createInterpretationRelay, INTERPRETATION_ACTIVITY_CHANNEL } from './interpretationRelay';
 export type { InterpretationRelay, RelayOptions } from './interpretationRelay';
+export { didKeyFromPublicKey, publicKeyFromDidKey } from './didKey';

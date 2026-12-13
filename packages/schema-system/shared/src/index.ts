@@ -162,6 +162,24 @@ export type { GestureOwner, GestureToken } from './gesture';
 // How every action ends — see `outcome.ts`.
 export { type ActionOutcome, done, fromError, isOutcome, pending, refused, toOutcome } from './outcome';
 export {
+  type Authorship,
+  type AuthorshipCheck,
+  AUTHORSHIP_FIELD,
+  type AuthorshipLevel,
+  canonicalJson,
+  checkAuthorship,
+  contentHash,
+  contentOf,
+  didKeyFromPublicKey,
+  newSigner,
+  publicKeyFromDidKey,
+  signedBytes,
+  type Signer,
+  signerFromKeyPair,
+  signerFromSeed,
+  signWork,
+} from './authorship';
+export {
   CHILD_POSITIONS,
   type ChildPosition,
   type ChildPositionKind,

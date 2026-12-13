@@ -332,6 +332,25 @@ export interface BackendPorts {
    * {@link PersonPort} and `SELF_PERSONS`.
    */
   persons?: PersonPort;
+  /**
+   * A key that signs work this person publishes, so another host can check who made it. Optional:
+   * absent, what this person exports goes unsigned and installs elsewhere as unverified. See
+   * {@link SignerPort}.
+   */
+  signer?: SignerPort;
+}
+
+/**
+ * Signs bytes with a key the backend holds for the person: Ed25519, named as a `did:key`, so a host
+ * on any backend can check the signature with no more than the bytes, the key and Web Crypto.
+ *
+ * A port of its own rather than a member of {@link IdentityPort}: signing needs a key, not an
+ * identity a person manages, and a backend that holds a key but manages no accounts should not have
+ * to stand up the identity screens' port to lend it. The key need not be the one records carry as
+ * their `author`; who a signing key speaks for is the person port's question.
+ */
+export interface SignerPort {
+  sign(bytes: Uint8Array): Promise<{ key: string; signature: Uint8Array }>;
 }
 
 /**
