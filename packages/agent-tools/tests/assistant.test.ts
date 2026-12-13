@@ -174,6 +174,21 @@ describe('its instructions', () => {
     expect(prompt).not.toContain('may not change its layout');
     expect(prompt).toContain('Never make a broader change in its place');
   });
+  it('say whose conversation it is: the person’s own goes with them to the space they are in', () => {
+    const space = { name: 'Allotment', may: all };
+    expect(assistantSystemPrompt(space)).toContain('You are the assistant of "Allotment"');
+    const own = assistantSystemPrompt(space, { personal: true });
+    expect(own).toContain('This conversation is theirs');
+    expect(own).toContain('They are in "Allotment" now');
+  });
+
+  it('outside any space, offer the way to one rather than a space’s tools', () => {
+    const prompt = assistantSystemPrompt(undefined);
+    expect(prompt).toContain('They are not in a space right now');
+    expect(prompt).not.toContain('## The space');
+    const offered = assistantToolsets({ records: host, may: none }).flatMap((t) => t.tools.map((tool) => tool.name));
+    expect(offered).toEqual([]);
+  });
 });
 
 describe('the conversation itself', () => {

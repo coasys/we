@@ -10,16 +10,16 @@ tooling, is [`contracts.json`](contracts.json).
 | --- | --- | --- | --- |
 | [Navigation](#navigation) | `navigation` | 0.5.0 | 12 |
 | [View state](#view-state) | `viewState` | 0.2.0 | 17 |
-| [Layout](#layout) | `layout` | 0.1.0 | 5 |
+| [Layout](#layout) | `layout` | 0.2.0 | 6 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
 | [Identity](#identity) | `identity` | 0.4.0 | 11 |
 | [Space settings](#space-settings) | `spaceSettings` | 0.3.0 | 10 |
-| [Appearance](#appearance) | `appearance` | 0.3.0 | 17 |
+| [Appearance](#appearance) | `appearance` | 0.4.0 | 17 |
 | [Vocabulary](#vocabulary) | `vocabulary` | 0.1.0 | 6 |
-| [Entities](#entities) | `entities` | 0.3.0 | 6 |
+| [Entities](#entities) | `entities` | 0.4.0 | 8 |
 | [Workflows](#workflows) | `workflows` | 0.2.0 | 15 |
 | [History](#history) | `history` | 0.1.0 | 3 |
-| [Shell](#shell) | `shell` | 0.4.0 | 24 |
+| [Shell](#shell) | `shell` | 0.6.0 | 29 |
 
 ## navigation
 
@@ -95,7 +95,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## layout
 
-**Layout, version 0.1.0, written under `layout`.** How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.
+**Layout, version 0.2.0, written under `layout`.** How the panels a template declared are arranged on a screen that docks them in lanes: which lanes are folded away, whether the person has moved anything from where the template put it, and putting it all back. A host that draws panels one at a time, or not at all, leaves this contract out and still provides view-state.
 
 ### State
 
@@ -110,6 +110,7 @@ tooling, is [`contracts.json`](contracts.json).
 | --- | --- | --- | --- | --- | --- |
 | `layout.toggleLane` | `lane: string` | `view-state` | yes | `layout` | Folds a lane away, or brings it back. Its contents stay mounted while folded. |
 | `layout.setLaneCollapsed` | `lane: string`, `collapsed: boolean` | `view-state` | yes | `layout` | Folds a lane away or brings it back, as said rather than flipped. |
+| `layout.focusInLane` | `lane: string` | `view-state` | yes | — | Moves focus into a lane just brought back: its selected row, else its first control. What the way back from a view covering the lane calls after `setLaneCollapsed`, so the keyboard is left on screen. Nothing a contract reads changes. |
 | `layout.resetTemplateLayout` | none | `view-state` | yes | `layout` | Puts every declared panel back as the template declared it, reopening the closed ones and unfolding every lane. |
 
 ### Events
@@ -214,13 +215,13 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## appearance
 
-**Appearance, version 0.3.0, written under `appearance`.** Which template and theme this person is looking at, and what they may choose between: the templates and themes on offer here, the ones on screen, switching between them, and this person’s own choice for the space on screen. Choosing is always this person’s own — it changes what they see and nothing anybody else does. A space’s defaults are its record’s, and change through operations.
+**Appearance, version 0.4.0, written under `appearance`.** Which template and theme this person is looking at, and what they may choose between: the templates and themes on offer here, the ones on screen, switching between them, and this person’s own choice for the space on screen. Choosing is always this person’s own — it changes what they see and nothing anybody else does. A space’s defaults are its record’s, and change through operations.
 
 ### State
 
 | Member | Shape | Group | Events | Own | Peers | Holds |
 | --- | --- | --- | --- | --- | --- | --- |
-| `appearance.switcherGroups` | `{ label: string, items: { id: string, name: string, icon: string, editable: boolean }[] }[]` | `appearance` | `templates` | — | — | The templates this person may switch to here, grouped as a switcher lists them: the space’s own, this person’s, and those the host brings. A row’s `id` is the host’s key for that choice — what `switchTemplate` takes and `currentSwitcherId` names — and `editable` says whether it can be changed in place rather than copied first. |
+| `appearance.switcherGroups` | `{ label: string, items: { id: string, name: string, icon: string, editable: boolean, renders: string[] }[] }[]` | `appearance` | `templates` | — | — | The templates this person may switch to here, grouped as a switcher lists them: the space’s own, this person’s, and those the host brings. A row’s `id` is the host’s key for that choice — what `switchTemplate` takes and `currentSwitcherId` names — and `editable` says whether it can be changed in place rather than copied first. `renders` names the record types the template declares it draws (its `recordViews` and `draws`), usually none. |
 | `appearance.currentSwitcherId` | `string` | `appearance` | `template` | — | — | The id of the switcher row for the template on screen. |
 | `appearance.templateOverrideOptions` | `{ label: string, value: string }[]` | `appearance` | `templates` | — | — | What this person may choose to see in the space on screen instead of its default template, as a picker lists it: following the space, following their own default, then every template they have. A `value` is what `setSpaceTemplateOverride` takes. |
 | `appearance.builtInThemes` | `Theme[]` | `appearance` | `themes` | — | — | The themes the host brings itself. A Theme is { id, name, … }. |
@@ -277,7 +278,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## entities
 
-**Entities, version 0.3.0, written under `entities`.** The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.
+**Entities, version 0.4.0, written under `entities`.** The kinds of record the space on screen knows of, and how each is drawn, made and named: WE’s own and the modules’, the models the community defined (which win over a built-in of the same name), and the classes the space already held that nothing here declares. What lets a template draw a record of a type it was not written for — a model a community defined this morning is drawn at once. Read-only: a community defines a model in its settings, and records are written through `record.*` and operations. Derived from the declarations by rules its vectors record (`vectors/recordCatalog.json` in the reference host), so two hosts draw a record the same way; labels sort by code point.
 
 ### State
 
@@ -287,6 +288,8 @@ tooling, is [`contracts.json`](contracts.json).
 | `entities.kinds` | `{ label: string, value: string, icon: string, hue: string, group: string }[]` | `content` | `entities` | `landed` | `on-visit` | Every kind that can be shown, each with its name, glyph and the palette hue it is drawn in where the community chose no colour: what can be made, then what can only be shown (a drawn connection, the space’s vocabulary, every built-in block). |
 | `entities.creatable` | `{ label: string, value: string, icon: string, hue: string, group: string, description: string, via: 'form' \| 'composer' }[]` | `content` | `entities` | `landed` | `on-visit` | What a person can make here, the community’s own models first, then the built-ins, each group by label. `via` says how one is made: a surface that can only host a form lists the `form` ones. |
 | `entities.declared` | `{ name: string, source: 'core' \| 'module' \| 'space' \| 'foreign', plumbing: boolean, properties: string[], nameProperty?: string, interpretationHint?: string, label: string, icon: string, authorable: boolean, blockable: boolean, composed: boolean, authoring: string[] \| null, fields: Record<string, { type: string, required?: boolean, default?: string \| number \| boolean \| null, options?: (string \| number)[], format?: 'file', control?: string }>, relations: Record<string, { target: string, many: boolean }>, shapeId?: string, targetClass?: string }[]` | `content` | `entities` | `landed` | `on-visit` | Every class the space knows of, each once, from where its name resolves: the community’s models, the built-ins, the modules’, then the classes the space holds that none of those names (`foreign`), each group by name. `plumbing` marks the host’s own structural classes — the space, its settings, its vocabularies — which a map of what the space has defined leaves out; `nameProperty` is the property naming an instance. Each row also carries what a form for one reads (the `records` catalog’s `recordForm` takes this list): its `label` and `icon`; `authorable`, true for a model the community defined, every field of which is the author’s; `blockable` and `composed`, whether it is content and whether it is written in the composer; `authoring`, the fields a person fills in for a built-in kind, in order, or null; and each field and relation as declared. A model the community defined carries `shapeId`, its own record, which the space’s settings open it by; a class another app wrote carries `targetClass`, the class it is stored as, where the backend says. |
+| `entities.spaceModels` | `{ id: string, name: string, icon: string, description: string, version: number, problems: string[] }[]` | `content` | `entities` | `landed` | `on-visit` | The community’s own models as the space keeps them, one that cannot be adopted included: `problems` says why, and is empty for a healthy one, whose fields and relations are its row of `declared`. `id` is the model’s own record, what `shell.openModelEditor` and `shell.deleteModel` take; `version` is raised by every accepted edit. |
+| `entities.hintable` | `string[]` | `content` | `entities` | `landed` | `on-visit` | The built-in kinds whose declaration says how a pass reading a conversation is to understand them, so a space may tune those words (`shell.openModelHints`). A community’s own model may always be tuned, and is not listed. |
 | `entities.interpretable` | `string[]` | `content` | `entities` | `landed` | `on-visit` | The kinds a pass reading a conversation may write here: the built-ins that say they can be, the community’s models that say so, then the classes the space already held, those saying how to be read first. A held class named like one of the others is left out, since the name means the other. |
 | `entities.entitiesLoaded` | `boolean` | `content` | `entities` | — | — | The space’s own models and the classes it holds have answered, so a kind missing from these lists is missing rather than not yet arrived. |
 
@@ -294,7 +297,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 | Event | Changes | When |
 | --- | --- | --- |
-| `entities` | `entities.displays`, `entities.kinds`, `entities.creatable`, `entities.declared`, `entities.interpretable`, `entities.entitiesLoaded` | A model was defined, changed or removed, the space’s key changed how a kind is drawn, or the space’s vocabulary changed (a field drawing from it offers its words); or a different space is on screen. |
+| `entities` | `entities.displays`, `entities.kinds`, `entities.creatable`, `entities.declared`, `entities.spaceModels`, `entities.hintable`, `entities.interpretable`, `entities.entitiesLoaded` | A model was defined, changed or removed, the space’s key changed how a kind is drawn, or the space’s vocabulary changed (a field drawing from it offers its words); or a different space is on screen. |
 
 ## workflows
 
@@ -358,7 +361,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## shell
 
-**Shell, version 0.4.0, written under `shell`.** The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
+**Shell, version 0.6.0, written under `shell`.** The app’s own chrome, for an app that draws it: the person’s spaces in their order, the host’s conversation with the assistant and its editor’s ways in, the views the host opens above everything (its settings, the person’s profile, its About, and the app’s own pages), the panel of the space’s settings, the host’s dialogs for making and joining a space and for editing a model, and the launchers of the modules available here. A host that draws no app chrome — one that only draws spaces — does not provide it, so a template drawing a button from here gates it on `{ $: "shell" }`, which reads true only where the host provides the contract. Opening anything needs somebody asking; closing does not, since it takes nothing away.
 
 ### State
 
@@ -367,7 +370,9 @@ tooling, is [`contracts.json`](contracts.json).
 | `shell.spaces` | `{ id: string, spaceId: string, recordId: string, name: string, description: string, avatar: string, kind: 'personal' \| 'shared' \| 'foreign' \| 'joinable', loading: boolean, canAdminister: boolean \| null, discovery: 'listed' \| 'hidden', location: { latitude?: number, longitude?: number, city?: string, country?: string, countryCode?: string } \| null, defaultTemplateId: string, defaultThemeId: string }[]` | `spaces` | `spaces` | `landed` | `on-visit` | The person’s spaces, in the order they keep them: every space they hold, a row each, then the ones their order does not name yet in the order the host came to hold them. Where the host offers a space everybody may join and the person has not, a row for joining it comes first (`kind` `joinable`, known by its `spaceId`, with no `recordId`). `id` is the person’s own id for the space, `spaceId` the one it is reached at — `navigation.navigateToSpace` takes either. `kind` is `shared` or `personal` for a space, and `foreign` for something held that is not one yet, which includes a space whose own record has not been read, while `loading` says so. `canAdminister` says the person administers the space, as `spaceSettings.canAdministerCurrentSpace` defines it, and is `null` while the host has not yet read that space’s rules; a host reads them when something offers that space’s settings, never all at once. A row carries no link for reaching the space from outside. A template filters the rows (by `kind`) or sorts them again; the order itself is the host’s to keep. Which spaces there are, and this person’s own changes to one, arrive live; a change somebody else makes to a space arrives at the latest when that space is next on screen. Granted as `spaces`, apart from the rest of `shell`: a space template sees only the space it is in, so it is held by the app’s own chrome, and by an app or a built-in that the person or the host let see which spaces they are in. |
 | `shell.activeView` | `string` | `navigation` | `view` | `held` | `on-visit` | The view open above everything: `settings`, `profile`, `about`, one of the app’s own pages by its id, or another view of the host’s own. Empty while none is. |
 | `shell.spaceSettingsOpen` | `boolean` | `navigation` | `spaceSettings` | `held` | `on-visit` | The panel of the space’s settings is open. |
-| `shell.assistantOpen` | `boolean` | `navigation` | `assistant` | `held` | `on-visit` | The space’s assistant is open: the agent that builds the space while somebody talks to it. It opens by itself on a space that is new and nothing has been built in, unless the person closed it there. |
+| `shell.assistantOpen` | `boolean` | `navigation` | `assistant` | `held` | `on-visit` | The assistant is open: the agent that builds a space while somebody talks to it, one panel for the whole app holding the person’s own conversations and each space’s. It opens by itself on a space that is new and nothing has been built in, unless the person closed it there. |
+| `shell.assistantNotice` | `"unread" \| "waiting" \| null` | `navigation` | `assistant` | `held` | `on-visit` | Whether any of the assistant’s conversations has something the person has not seen: `unread` for a reply that came back while they were elsewhere, `waiting` for a question or options it waits on them for, which wants a stronger mark. Null for nothing. For a dot on the way into the assistant. |
+| `shell.assistantNotices` | `Record<string, "unread" \| "waiting">` | `navigation` | `assistant` | `held` | `on-visit` | The same, by place: a space’s dataset id (a row of `shell.spaces` by its `id`), or `personal` for the person’s own conversations. A place with nothing unseen is absent. For a dot on a space’s face: `shell.assistantNotices[space.id]`. |
 | `shell.moduleLaunchers` | `{ id: string, icon: string, label: string, active: boolean, busy: boolean, concealed: boolean }[]` | `navigation` | `modules` | `held` | `on-visit` | A launcher for each panel a module available here asks a button for, then each launcher a module declares beside its panels, in the order the modules are listed. `active` says its panel is open (or the module says it is doing what the launcher starts), `busy` that the module is working in the background, `concealed` that its panel is open where nobody can see it. Ordering or grouping them further is the template’s. |
 
 ### Actions
@@ -378,11 +383,14 @@ tooling, is [`contracts.json`](contracts.json).
 | `shell.closeView` | none | `navigation` | yes | `view` | Closes the view open above everything, if one is. |
 | `shell.openSpaceSettings` | `section?: string`, `focus?: string` | `navigation` | no | `spaceSettings` | Opens the panel of the space’s settings at a section — `about`, `people`, `vocabulary`, `features` or `workflows` — and, where given, at one thing in it: a word of the vocabulary by its id, a workflow by its name. A section the host does not have opens the top one. What the panel then lets the person change is decided inside it, not by whoever opened it. |
 | `shell.closeSpaceSettings` | none | `navigation` | yes | `spaceSettings` | Closes the panel of the space’s settings. |
-| `shell.openAssistant` | none | `navigation` | yes | `assistant` | Opens the space’s assistant. Opening it asks it nothing: what it is asked is the person’s to type or say. |
-| `shell.closeAssistant` | none | `navigation` | yes | `assistant` | Closes the space’s assistant. A reply it is writing carries on. |
-| `shell.toggleAssistant` | none | `navigation` | yes | `assistant` | Opens the space’s assistant where it is closed, and closes it where it is open. |
+| `shell.openAssistant` | none | `navigation` | yes | `assistant` | Opens the assistant. Opening it asks it nothing: what it is asked is the person’s to type or say. |
+| `shell.closeAssistant` | none | `navigation` | yes | `assistant` | Closes the assistant. A reply it is writing carries on. |
+| `shell.toggleAssistant` | none | `navigation` | yes | `assistant` | Opens the assistant where it is closed, and closes it where it is open. |
 | `shell.openCreateSpace` | none | `navigation` | no | — | Opens the host’s own dialog for making a space. Opening it makes nothing: the person fills it in and presses its button. |
 | `shell.openJoinSpace` | `link?: string` | `navigation` | no | — | Opens the host’s own dialog for joining a space, holding `link` where one is given. Opening it joins nothing: the person presses its button. |
+| `shell.openModelEditor` | `id?: string` | `space-settings` | yes | — | Opens the host’s own dialog for a model of the space: a new one, or the one `id` names (a row of `entities.spaceModels`). Opening it changes nothing: the person fills it in and presses its button, and the space’s rules decide whether the write is allowed. |
+| `shell.openModelHints` | `entity: string` | `space-settings` | yes | — | Opens the host’s own dialog for the words that tell a pass reading a conversation how to understand a kind, in this space: a community’s own model, or a built-in of `entities.hintable`. Opening it changes nothing. |
+| `shell.deleteModel` | `id: string` | `space-settings` | no | — | Removes a model of the space, by its `id` in `entities.spaceModels`. Records of it keep their data; the space no longer lists the model, and nothing new can be made from it. A host asks the person before it runs it for a template. |
 | `shell.reorderSpaces` | `ids: string[]` | `spaces` | no | `spaces` | Keeps the person’s spaces in a new order, by row `id`: the order `spaces` lists them in from then on. Ids it does not hold are left out, and spaces it holds that the list does not name keep their place after the ones it does. Private to the person: nobody else’s list changes. |
 | `shell.openChat` | `request?: { datasetId?: string, spaceName?: string, draft?: string, prefill?: string }` | `view-state` | no | — | Opens the host’s conversation with the assistant: the one about the space on screen, or the app’s own with no space named. Words a template gives (`draft` or `prefill`) are put in the composer for the person to read and send, never sent: a template asks, a person sends. From a space’s template the conversation is always the space on screen’s, whatever `datasetId` says or leaves out, so such a template names none; a host drawing app chrome may name another space, or none for the app’s own. |
 | `shell.startFork` | none | `appearance` | yes | — | Opens the host’s own dialog for naming a copy of the template on screen. Opening it copies nothing: the person names the copy and presses its button. |
@@ -401,7 +409,7 @@ tooling, is [`contracts.json`](contracts.json).
 | `spaces` | `shell.spaces` | A space was made, joined, left or put in another place in the person’s order, what a space says of itself was read or changed, or whether the person administers it was read. |
 | `view` | `shell.activeView` | A view above everything was opened or closed. |
 | `spaceSettings` | `shell.spaceSettingsOpen` | The panel of the space’s settings was opened or closed. |
-| `assistant` | `shell.assistantOpen` | The space’s assistant was opened or closed. |
+| `assistant` | `shell.assistantOpen`, `shell.assistantNotice`, `shell.assistantNotices` | The assistant was opened or closed, or one of its conversations came to have, or stopped having, something the person has not seen. |
 | `modules` | `shell.moduleLaunchers` | A module became available or stopped being, a panel opened or closed, or a module changed what a launcher says; or a different space is on screen. |
 
 ---

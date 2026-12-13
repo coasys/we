@@ -129,7 +129,7 @@ async function build(options: { beforeEntering?: (h: SpaceHarness) => void; made
           toggleModulePanel: () => {},
         },
         templateStore: {
-          appTemplate: () => null,
+          appTemplate: () => ({ type: 'Column' }),
           preloadSpaceTemplates: () => Promise.resolve(),
           currentTemplate: { type: 'Column' },
           allTemplates: () => [],

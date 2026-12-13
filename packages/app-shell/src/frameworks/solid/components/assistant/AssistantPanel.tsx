@@ -1,11 +1,11 @@
 /**
- * The space's assistant — its conversation and the field to talk to it in, over a moving field.
+ * The assistant — a conversation and the field to talk to it in, over a moving field.
  *
  * Drawn in two places by the same body, and looking the same in both: over the whole of a new space,
- * where the conversation is all there is (`AssistantCentred`), and as a panel at the right edge once
- * the space has a layout of its own to look at. The store decides which (`assistantCentred`); this
- * draws either. Its top (the space's name, who is here, the call) is the schema it is given as
- * children, so it moves with the conversation rather than staying behind in the template.
+ * where the conversation is all there is (`AssistantCentred`), and as a panel at the right edge
+ * everywhere else. The store decides which (`assistantCentred`); this draws either. Over a new space
+ * its top is the space's (its name, who is here, the call), the schema it is given as children; in
+ * the panel its top is where it is and which conversation (`AssistantTabs`).
  *
  * Reads the conversation through `assistantStore.conversations`, the port the AI chat reads a
  * node's conversations through, and draws a reply the way the chat does: its steps as they happen,
@@ -14,9 +14,11 @@
  * In the field, a mic: what is said shows under it as it is heard, and goes after a pause.
  */
 import { allMarks, currentPointer, liveView, onLiveViewChanged } from '@shared/liveView';
+import type { Choice } from '@we/agent-tools';
 import type { AgentConversationMessage, AgentConversationRef } from '@we/backend-shared';
 import { AgentSteps, Column, Row } from '@we/components/solid';
 import { tokenVar } from '@we/design-utils';
+import type { SchemaNode } from '@we/schema-shared';
 import type { JSX } from 'solid-js';
 import { createEffect, createMemo, createSignal, For, Index, on, onCleanup, onMount, Show, untrack } from 'solid-js';
 import { Portal } from 'solid-js/web';
@@ -25,6 +27,8 @@ import type { LayoutEditing } from '../../../../shared/assistant/screenActions';
 import { useStore } from '../../stores/useStore';
 import { askBefore, type ReplyPiece, replyPieces, replyRunning, unfinishedWords } from '../chat/chatState';
 import { CursorTrails, type TrailMark } from '../CursorTrails';
+import { TemplatePreview } from '../TemplatePreview';
+import { AssistantTabs } from './AssistantTabs';
 
 /*
   The hand-over from the centred assistant to its panel, shared by the two places one body is drawn.
@@ -36,12 +40,11 @@ import { CursorTrails, type TrailMark } from '../CursorTrails';
 const [moving, setMoving] = createSignal(false);
 const [docked, setDocked] = createSignal<HTMLElement>();
 /**
- * The last conversation shown in each space, so a body mounted afresh — the cover remounted with
- * the layout, the panel opening as the cover leaves — starts with it rather than empty for a moment.
- * By space: the store's conversations port is one object for every space, and kept by it, a new
- * space opened on the last one's conversation, and sent to it.
+ * Each conversation as last shown, so a body mounted afresh — the cover remounted with the layout,
+ * the panel opening as the cover leaves, a tab pressed again — starts with it rather than empty for
+ * a moment.
  */
-const lastSeen = new Map<string, { ref: AgentConversationRef; messages: AgentConversationMessage[] }>();
+const lastSeen = new Map<string, AgentConversationMessage[]>();
 /*
   The cover's box while it is up, and the space it is up in. Kept here rather than in the cover,
   because the change that ends a new space's centred assistant — its template's first edit — also
@@ -103,20 +106,20 @@ const stepsOf = (piece: ReplyPiece) => ('steps' in piece ? piece.steps : undefin
 const textOf = (piece: ReplyPiece) => ('text' in piece ? piece.text : '');
 
 /**
- * The assistant, for the space on screen: a body of its own for each space, made afresh when another
- * space is opened under it. A body reads its space's conversation as it is made, and the docked panel
- * stays mounted from one space to the next, so a body kept across the move went on showing, and
- * sending to, the last space's conversation.
+ * The assistant, for the conversation on screen: a body of its own for each, made afresh when another
+ * is shown — another tab, another place, another space opened under the panel. A body reads its
+ * conversation as it is made, and the docked panel stays mounted throughout, so a body kept across a
+ * switch went on showing, and sending to, the last one.
  */
 export function AssistantPanel(props: { centred?: boolean; children?: JSX.Element }) {
-  const datasetStore = useStore('datasetStore');
-  const spaceId = createMemo(() => datasetStore.currentDataset()?.id ?? '');
-  // An object, so the body is made again for each space, and only then — `''` included.
-  const at = createMemo(() => ({ space: spaceId() }));
+  const assistant = useStore('assistantStore');
+  // By id, so a new body is made only when the conversation is another: `null` is a new one, per place.
+  const key = createMemo(() => `${assistant.place()}:${assistant.chatInView()?.id ?? ''}`);
+  const at = createMemo(() => ({ key: key(), chat: untrack(assistant.chatInView) }));
   return (
     <Show when={at()} keyed>
       {(here) => (
-        <AssistantPanelBody space={here.space} centred={props.centred}>
+        <AssistantPanelBody chat={here.chat} centred={props.centred}>
           {props.children}
         </AssistantPanelBody>
       )}
@@ -124,18 +127,15 @@ export function AssistantPanel(props: { centred?: boolean; children?: JSX.Elemen
   );
 }
 
-function AssistantPanelBody(props: { space: string; centred?: boolean; children?: JSX.Element }) {
+function AssistantPanelBody(props: { chat: AgentConversationRef | null; centred?: boolean; children?: JSX.Element }) {
   const assistant = useStore('assistantStore');
+  const templateStore = useStore('templateStore');
   /** Laid out over the whole space, unless it is on its way into the panel. */
   const centred = () => !!props.centred && !moving();
   const port = assistant.conversations;
-  // The space this body was made for: what it shows belongs to that space alone.
-  // Read once: a body is made again for another space (`AssistantPanel`), never moved to it.
-  const space = untrack(() => props.space);
-
-  const seen = lastSeen.get(space);
-  const [ref, setRef] = createSignal<AgentConversationRef | null>(seen?.ref ?? null);
-  const [messages, setMessages] = createSignal<AgentConversationMessage[]>(seen?.messages ?? []);
+  // Read once: a body is made again for another conversation (`AssistantPanel`), never moved to it.
+  const ref = untrack(() => props.chat);
+  const [messages, setMessages] = createSignal<AgentConversationMessage[]>((ref && lastSeen.get(ref.id)) ?? []);
   const [draft, setDraft] = createSignal('');
   const [failed, setFailed] = createSignal<string | null>(null);
   let stop: (() => void) | undefined;
@@ -143,26 +143,12 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
   let disposed = false;
   let sending = false;
 
-  function follow(next: AgentConversationRef) {
-    stop?.();
-    setRef(next);
-    stop = port.follow(next, (latest) => {
-      setMessages(latest);
-      lastSeen.set(space, { ref: next, messages: latest });
-      requestAnimationFrame(() => end?.scrollIntoView({ block: 'end' }));
-    });
-  }
-
   onMount(() => {
-    void port.list().then((found) => {
-      if (disposed) return;
-      if (found[0]) follow(found[0].ref);
-      else {
-        // None here (or no longer: started over elsewhere). Nothing kept from before stands for it.
-        lastSeen.delete(space);
-        setRef(null);
-        setMessages([]);
-      }
+    if (!ref) return;
+    stop = port.follow(ref, (latest) => {
+      setMessages(latest);
+      lastSeen.set(ref.id, latest);
+      requestAnimationFrame(() => end?.scrollIntoView({ block: 'end' }));
     });
   });
   onCleanup(() => {
@@ -185,15 +171,12 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
     setFailed(null);
     setDraft('');
     try {
-      let current = ref();
-      // A conversation starting (or starting over) is titled with the question it answers, which it
-      // then shows as its first line — see `ensureConversation`.
-      if (!current || messages().length === 0) {
-        const started = await port.create({ title: assistant.openingQuestion() });
-        if (disposed) return;
-        if (!current) follow(started);
-        current = started;
-      }
+      /*
+        A new conversation is made with the first thing asked in it, titled with the question it
+        answers, which it then shows as its first line (`createConversation`). Made, it is the one on
+        screen, so the panel makes a body for it, which follows the reply sent here.
+      */
+      const current = ref ?? (await port.create({ title: assistant.openingQuestion() }));
       await port.send(current, text);
     } catch (cause) {
       setFailed(cause instanceof Error ? cause.message : String(cause));
@@ -210,12 +193,6 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
     if (!(await copying) || disposed) return;
     setCopiedNow(what);
     setTimeout(() => copiedNow() === what && setCopiedNow(null), 1500);
-  }
-
-  async function startOver() {
-    const current = ref();
-    if (!current || running()) return;
-    await port.delete(current);
   }
 
   /* ── Pieces ────────────────────────────────────────────────────────────── */
@@ -343,12 +320,35 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
     </>
   );
 
+  /*
+    What a card draws above its words: a layout as it would look, or the page as it is in a theme. A
+    card with neither is words on a button.
+  */
+  const pictureOf = (choice: Choice): Picture | undefined => {
+    if (choice.layout) return { template: choice.layout.template, node: choice.layout.node };
+    const page = choice.theme ? pageOf(templateStore.currentTemplate) : undefined;
+    return page && choice.theme
+      ? { template: templateStore.currentTemplate, node: page, theme: choice.theme }
+      : undefined;
+  };
+
   const choicesCard = () => (
     <>
       {/* Options the running reply waits on: hovering one shows it, a press picks it. */}
       <Show when={assistant.pendingChoice()}>
         {(offer) => (
-          <Column gap="200" p="300" m="300" r="400" bg="surface-raised" flexShrink="0" data-testid="assistant-choices">
+          <Column
+            gap="200"
+            p="300"
+            my="300"
+            r="400"
+            bg="surface-raised"
+            flexShrink="0"
+            // As wide as the conversation: cards of short words would otherwise shrink round them,
+            // and a drawing in a narrow card is too small to read.
+            width="100%"
+            data-testid="assistant-choices"
+          >
             <we-text fontSize="200" fontWeight="600">
               {offer().question}
             </we-text>
@@ -362,27 +362,24 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
                     onFocusIn={() => assistant.previewChoice(index())}
                     onFocusOut={() => assistant.previewChoice(null)}
                   >
-                    <we-button
-                      variant="soft"
-                      data-testid="assistant-choice"
-                      onClick={() => assistant.pickChoice(index())}
+                    <Show
+                      when={pictureOf(choice)}
+                      fallback={
+                        <we-button
+                          variant="soft"
+                          data-testid="assistant-choice"
+                          onClick={() => assistant.pickChoice(index())}
+                        >
+                          <ChoiceWords choice={choice} />
+                        </we-button>
+                      }
                     >
-                      <Column gap="100" ax="start" py="100" width="100%">
-                        <Row gap="200" ay="center">
-                          <Show when={choice.theme}>
-                            <we-icon name="palette" size="sm" />
-                          </Show>
-                          <we-text fontSize="200" fontWeight="600">
-                            {choice.label}
-                          </we-text>
-                        </Row>
-                        <Show when={choice.description}>
-                          <we-text fontSize="100" color="text-muted" textAlign="left">
-                            {choice.description}
-                          </we-text>
-                        </Show>
-                      </Column>
-                    </we-button>
+                      {(picture) => (
+                        <PictureCard picture={picture()} onPick={() => assistant.pickChoice(index())}>
+                          <ChoiceWords choice={choice} />
+                        </PictureCard>
+                      )}
+                    </Show>
                   </div>
                 )}
               </For>
@@ -415,8 +412,7 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
   );
 
   const stopReply = () => {
-    const current = ref();
-    if (current) void port.cancel(current);
+    if (ref) void port.cancel(ref);
   };
   const toggleListening = () =>
     void (assistant.listening() === 'off' ? assistant.startListening() : assistant.stopListening());
@@ -471,17 +467,45 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
         ay="center"
         gap="200"
         pl="400"
-        // Over the whole space, the chrome rail floats over its right edge; in the panel, beside it.
-        pr={centred() ? 'calc(var(--we-space-400) + var(--we-chrome-rail-width, 0px))' : '400'}
+        // Over the whole space, a rail the app holds at the right edge floats over it; in the panel, beside it.
+        pr={centred() ? 'calc(var(--we-space-400) + var(--we-chrome-rail-width, 0px))' : '300'}
         py="300"
         flexShrink="0"
         pointerEvents="auto"
         data-testid="assistant-top"
       >
-        <Row flex="1" minWidth="0">
-          {props.children}
-        </Row>
-        <Show when={layoutSwitch()}>{(layout) => <LayoutSwitch layout={layout()} />}</Show>
+        {/* Over a new space, the space's own top; in the panel, where the assistant is and which conversation. */}
+        <Show
+          when={!centred()}
+          fallback={
+            <>
+              <Row flex="1" minWidth="0">
+                {props.children}
+              </Row>
+              <Show when={layoutSwitch()}>{(layout) => <LayoutSwitch layout={layout()} />}</Show>
+            </>
+          }
+        >
+          <AssistantTabs
+            end={
+              <>
+                <Show when={layoutSwitch()}>{(layout) => <LayoutSwitch layout={layout()} />}</Show>
+                <we-tooltip content="Close" placement="bottom">
+                  <we-button
+                    variant="bare"
+                    size="sm"
+                    square
+                    aria-label="Close the assistant"
+                    data-testid="assistant-close"
+                    onClick={() => assistant.closeAssistant()}
+                  >
+                    <we-icon name="x" size="sm" />
+                  </we-button>
+                </we-tooltip>
+              </>
+            }
+          />
+        </Show>
       </Row>
       <Column
         position="relative"
@@ -503,27 +527,22 @@ function AssistantPanelBody(props: { space: string; centred?: boolean; children?
           gap={centred() ? '400' : '300'}
           pointerEvents="auto"
         >
-          <Show when={messages().length > 0}>
-            <Row width="100%" ax="end" gap="100" flexShrink="0">
-              <Show when={assistant.trace?.shown() && ref()}>
+          <Show when={messages().length > 0 && assistant.trace?.shown() && ref}>
+            {(traced) => (
+              <Row width="100%" ax="end" gap="100" flexShrink="0">
                 <we-tooltip content="Copy every reply's trace" placement="bottom">
                   <we-button
                     variant="bare"
                     size="sm"
                     aria-label="Copy every reply's trace"
                     data-testid="assistant-copy-traces"
-                    onClick={() => void copied(assistant.trace!.copyConversation(ref()!.id), 'all')}
+                    onClick={() => void copied(assistant.trace!.copyConversation(traced().id), 'all')}
                   >
                     <we-icon name={copiedNow() === 'all' ? 'check' : 'bug'} size="sm" />
                   </we-button>
                 </we-tooltip>
-              </Show>
-              <we-tooltip content="Start the conversation over" placement="bottom">
-                <we-button variant="bare" size="sm" aria-label="Start over" onClick={() => void startOver()}>
-                  <we-icon name="arrow-counter-clockwise" size="sm" />
-                </we-button>
-              </we-tooltip>
-            </Row>
+              </Row>
+            )}
           </Show>
           <Show when={!assistant.assistantAvailable()}>
             <we-text fontSize="200" color="text-muted" textAlign="center">
@@ -877,5 +896,84 @@ function LayoutSwitch(props: { layout: LayoutEditing }) {
         </we-button>
       </we-tooltip>
     </Row>
+  );
+}
+
+/** What a picture card draws: a node of a template, in a theme or the one on screen. */
+interface Picture {
+  template: SchemaNode;
+  node: string;
+  theme?: string;
+}
+
+/** The page a theme card draws: the template's first route, which is what a space opens on. */
+function pageOf(template: SchemaNode): string | undefined {
+  const routes = (template as { routes?: { id?: string }[] }).routes;
+  return routes?.[0]?.id;
+}
+
+/** A card's label and sentence, with a palette beside a theme's. */
+function ChoiceWords(props: { choice: Choice }) {
+  return (
+    <Column gap="100" ax="start" py="100" width="100%">
+      <Row gap="200" ay="center">
+        <Show when={props.choice.theme}>
+          <we-icon name="palette" size="sm" />
+        </Show>
+        <we-text fontSize="200" fontWeight="600">
+          {props.choice.label}
+        </we-text>
+        {/* Something found, not made: whose it is, so theirs is told apart from a stranger's. */}
+        <Show when={props.choice.from}>
+          <we-badge size="xs" tone={props.choice.from === 'mine' ? 'accent' : 'neutral'}>
+            {props.choice.from === 'mine' ? 'Yours' : props.choice.from === 'examples' ? 'Example' : 'Marketplace'}
+          </we-badge>
+        </Show>
+      </Row>
+      <Show when={props.choice.description}>
+        <we-text fontSize="100" color="text-muted" textAlign="left">
+          {props.choice.description}
+        </we-text>
+      </Show>
+    </Column>
+  );
+}
+
+/**
+ * A card that shows what it is: the drawing on the page's ground, its words under it. Pressed like a
+ * button, by pointer or key; the drawing itself is inert, so the card is the one control.
+ */
+function PictureCard(props: { picture: Picture; onPick: () => void; children: JSX.Element }) {
+  const [hover, setHover] = createSignal(false);
+  return (
+    <Column
+      role="button"
+      tabIndex={0}
+      data-testid="assistant-choice"
+      gap="100"
+      p="200"
+      r="400"
+      cursor="pointer"
+      bg={hover() ? 'surface-raised' : 'surface'}
+      border={`1px solid ${tokenVar('color', hover() ? 'border-strong' : 'border')}`}
+      onMouseEnter={() => setHover(true)}
+      onMouseLeave={() => setHover(false)}
+      onClick={() => props.onPick()}
+      onKeyDown={(e: KeyboardEvent) => {
+        if (e.key !== 'Enter' && e.key !== ' ') return;
+        e.preventDefault();
+        props.onPick();
+      }}
+    >
+      <Column width="100%" bg="page" r="300" overflow="hidden" border={`1px solid ${tokenVar('color', 'border')}`}>
+        <TemplatePreview
+          template={props.picture.template}
+          node={props.picture.node}
+          {...(props.picture.theme ? { theme: props.picture.theme } : {})}
+          maxHeight={160}
+        />
+      </Column>
+      <Column px="100">{props.children}</Column>
+    </Column>
   );
 }

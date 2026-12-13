@@ -36,7 +36,7 @@ export interface IdentityCapabilities {
   password: boolean;
   /** Sign in with a passkey. */
   passkey: boolean;
-  /** A master key the person holds, which can be added to another device or replaced. */
+  /** A master key the person holds, which can be added to another device or rotated. */
   masterKey: boolean;
   /** Twelve recovery words, shown once and asked for to recover. */
   recoveryWords: boolean;
@@ -54,8 +54,6 @@ export interface IdentityCapabilities {
   linkDevice: boolean;
   /** Choose which device serves this session. */
   switchDevice: boolean;
-  /** Bots with keys of their own, acting for the person within what they were granted. */
-  bots: boolean;
   /** What the person's plan includes and how much of it is used. */
   plan: boolean;
   /** Paying for a plan. */
@@ -74,7 +72,6 @@ export const NO_IDENTITY_CAPABILITIES: IdentityCapabilities = {
   devices: false,
   linkDevice: false,
   switchDevice: false,
-  bots: false,
   plan: false,
   billing: false,
 };
@@ -211,11 +208,13 @@ export interface ServingSessionEnded {
  * - `rename`: name a device, in the private record only its devices read.
  * - `unlink`: retire a device key: it signs nothing new, and what it signed before stays valid.
  * - `revoke`: revoke a device that was lost or stolen; the time it stops being trusted from is asked
- *   where the master key is kept. The person may replace the master key in the same step.
- * - `replace-master`: replace the master key from the 12 words, so every copy kept until now stops.
+ *   where the master key is kept. The person may rotate the master key in the same step.
+ * - `rotate-master`: rotate the master key from the 12 words, so every copy kept until now stops.
  * - `restore`: on a computer of no identity yet, bring the identity back from the 12 words, locking
  *   out the devices the person picks.
  * - `remove-master`: stop keeping the master key on this computer; refused for the only copy.
+ * - `add-bot`: `add-device` for a bot, which claims the offer itself. Its key joins the log with the
+ *   bot mark.
  */
 export type IdentityChange =
   | { kind: 'create' }
@@ -229,9 +228,10 @@ export type IdentityChange =
   | { kind: 'rename'; keyId: string }
   | { kind: 'unlink'; keyId: string }
   | { kind: 'revoke'; keyId: string }
-  | { kind: 'replace-master' }
+  | { kind: 'rotate-master' }
   | { kind: 'restore' }
-  | { kind: 'remove-master' };
+  | { kind: 'remove-master' }
+  | { kind: 'add-bot' };
 
 /** `IdentityPort.unlinkSelf` could not tell whether the unlink happened: ask the status again. */
 export class UnlinkUncertainError extends Error {
@@ -269,15 +269,25 @@ export interface IdentityCustodyView {
   devices: DeviceNameView[];
   /**
    * The revoked or unlinked keys that may still hold a valid master key, as the key log says: it let
-   * them keep the master key, and none has replaced it since. A revoke or an unlink leaves a copy of
+   * them keep the master key, and none has rotated it since. A revoke or an unlink leaves a copy of
    * the master key valid, and the private record drops an ended key's entry, so only the log keeps
    * this.
    */
   endedHolders: string[];
   /** What other devices asked and is waiting for an answer from a device that keeps the master key. */
   requests: DeviceRequestView[];
-  /** A master key another device sent waits for this computer to take it. */
+  /**
+   * "Take the master key" has something to do here: a master key another device sent waits for
+   * this device to take it, or the private record is still owed this device's mark for the key it
+   * keeps (a take whose record write was cancelled or failed), which the take makes.
+   */
   masterWaiting: boolean;
+  /**
+   * The device the custody service answers for, where it is not the backend's own: a phone that
+   * reaches a computer's node keeps its own key, so that key, not the node's, is this device. `null` where
+   * the custody service runs beside the backend (the desktop), whose own key `IdentityStatusView.keyId` and `DeviceKeyView.thisDevice` already name.
+   */
+  thisDevice?: CustodyDeviceView | null;
   /**
    * Another active device provably holds the current master key: the private record says so, that
    * device's own signed holder fact says so, and the key log let it keep the key. The record's
@@ -304,6 +314,16 @@ export interface IdentityCustodyView {
    * {@link IdentityPort.forgetUnlinked} deletes it.
    */
   masterLeft: boolean;
+}
+
+/** The device a custody service answers for, set apart from the backend it reaches. */
+export interface CustodyDeviceView {
+  /** Its id in the key log (`d3`); `null` before the log lists it. */
+  keyId: string | null;
+  /** `phone-app`, … as the private record's kinds go. */
+  kind: string;
+  /** What sort of device it is, for the words about it: "No master key on this phone". */
+  form: 'phone' | 'computer';
 }
 
 /** A device as the private record names it. */
@@ -406,7 +426,7 @@ export interface KeyLogView {
   fork: KeyLogFork | null;
 }
 
-/** One device key of the person. */
+/** One key of the person's key log: a device's, or a bot's (`bot` set). */
 export interface DeviceKeyView {
   keyId: string;
   /** The key, a multikey. */
@@ -424,4 +444,9 @@ export interface DeviceKeyView {
   unlinkedSeq: number | null;
   /** The seq of the event that revoked it, or `null` while it is valid. */
   revokedSeq: number | null;
+  /**
+   * The key log's bot mark: the key is a bot's. This is the one trusted source for that; the private
+   * record's `kind` is the person's own label and never decides it.
+   */
+  bot?: boolean;
 }

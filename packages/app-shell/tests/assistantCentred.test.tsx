@@ -2,7 +2,7 @@
  * The assistant over a new space: the space's top, the question and a field to answer in, over a
  * moving field that carries waves while a reply runs, saying under the field what it is doing — and,
  * when the space has a layout and the assistant docks, closing into its panel rather than vanishing.
- * The panel is the same screen: the same top, field and question.
+ * The panel is the same screen, with where it is and which conversation as its top.
  */
 import { cleanup, render } from '@solidjs/testing-library';
 import type { AgentConversationMessage } from '@we/backend-shared';
@@ -34,7 +34,13 @@ type Conversations = Record<string, (...args: never[]) => unknown> & {
 
 function mount(
   where: 'centred' | 'docked' = 'centred',
-  options: { trace?: Trace; centred?: boolean; space?: string; conversations?: Conversations } = {},
+  options: {
+    trace?: Trace;
+    centred?: boolean;
+    chat?: { id: string } | null;
+    conversations?: Conversations;
+    notices?: Record<string, 'unread' | 'waiting'>;
+  } = {},
 ) {
   const [centred, setCentred] = createSignal(options.centred ?? true);
   const [listening, setListening] = createSignal<'off' | 'starting' | 'on'>('off');
@@ -51,8 +57,34 @@ function mount(
     cancel: async () => true,
     delete: async () => {},
   };
+  // The conversation on screen, as the store says: given, to show another under the panel.
+  const [chat, setChat] = createSignal<{ id: string } | null>(options.chat === undefined ? { id: 'c1' } : options.chat);
+  const notices = options.notices ?? {};
   const assistantStore = {
     conversations,
+    place: () => 'space-1',
+    places: () => [
+      { id: 'personal', name: 'Personal', here: false, busy: false },
+      {
+        id: 'space-1',
+        name: 'Book club',
+        here: true,
+        busy: false,
+        ...(notices['space-1'] ? { notice: notices['space-1'] } : {}),
+      },
+      { id: 'garden', name: 'Garden', here: false, busy: true, ...(notices.garden ? { notice: notices.garden } : {}) },
+    ],
+    choosePlace: vi.fn(),
+    chats: () =>
+      ['c1', 'c2'].map((id, i) => ({
+        ref: { id },
+        label: i === 0 ? 'A book club' : '',
+        createdAt: i,
+        busy: false,
+        ...(notices[id] ? { notice: notices[id] } : {}),
+      })),
+    chatInView: chat,
+    chooseChat: vi.fn(),
     assistantCentred: centred,
     openingQuestion: () => (centred() ? "What's this space for?" : 'What would you like to change?'),
     ...(options.trace ? { trace: options.trace } : {}),
@@ -68,11 +100,14 @@ function mount(
     undoState: () => undefined,
     closeAssistant: vi.fn(),
   };
-  // A signal, as the store's is: the panel can stay mounted while another space is opened under it.
-  const [space, setSpace] = createSignal(options.space ?? 'space-1');
-  const datasetStore = { currentDataset: () => ({ id: space() }) };
+  // The space the cover is up in.
+  const datasetStore = { currentDataset: () => ({ id: 'space-1' }) };
+  // What a layout card draws on: none of these offers one.
+  const templateStore = { currentTemplate: undefined };
   const view = render(() => (
-    <StoreRegistryContext.Provider value={{ assistantStore, datasetStore } as unknown as Partial<StoreRegistry>}>
+    <StoreRegistryContext.Provider
+      value={{ assistantStore, datasetStore, templateStore } as unknown as Partial<StoreRegistry>}
+    >
       {where === 'centred' ? (
         <AssistantCentred>
           <AssistantPanel centred>{top()}</AssistantPanel>
@@ -87,7 +122,7 @@ function mount(
       { id: 'u', role: 'user', text: 'A book club', createdAt: 0 },
       { id: 'a', role: 'assistant', text: '', createdAt: 1, status },
     ]);
-  return { ...view, setCentred, setListening, setSpace, reply, conversations };
+  return { ...view, setCentred, setListening, setChat, reply, conversations, assistantStore };
 }
 
 /** What the host gives the panel as its top: the space's name, its people and the call. */
@@ -130,13 +165,37 @@ describe('the centred assistant', () => {
     expect(drawn?.textContent).toBe('Book club');
   });
 
-  it('is the same screen in its panel: the top, the field and the field to answer in', async () => {
-    const { container } = mount('docked');
+  it('is the same screen in its panel, with where it is and which conversation as its top', async () => {
+    const { container, assistantStore } = mount('docked');
     await settle();
-    expect(container.querySelector('[data-testid="space-top"]')?.textContent).toBe('Book club');
+    expect(container.querySelector('[data-testid="space-top"]')).toBeNull();
+    const places = [...container.querySelectorAll('[data-testid="assistant-place"]')];
+    expect(places.map((p) => p.textContent?.trim())).toEqual(['Personal', 'Book club', 'Garden']);
+    expect(
+      [...container.querySelectorAll('[data-testid="assistant-chat"] we-text')].map((t) => t.textContent?.trim()),
+    ).toEqual(['A book club', 'New conversation']);
     expect(field(container)).not.toBeNull();
     expect(container.querySelector('[data-testid="assistant-mic"]')).not.toBeNull();
     expect(container.querySelector('[data-testid="assistant-centred"]')).toBeNull();
+
+    (places[2] as HTMLElement).click();
+    expect(assistantStore.choosePlace).toHaveBeenCalledWith('garden');
+    (container.querySelector('[data-testid="assistant-new-chat"]') as HTMLElement).click();
+    expect(assistantStore.chooseChat).toHaveBeenCalledWith(null);
+    (container.querySelector('[data-testid="assistant-close"]') as HTMLElement).click();
+    expect(assistantStore.closeAssistant).toHaveBeenCalled();
+  });
+
+  it('marks a conversation and a place with news, more strongly where it waits on the person', async () => {
+    const { container } = mount('docked', { notices: { c2: 'unread', garden: 'waiting' } });
+    await settle();
+    const marks = (selector: string) =>
+      [...container.querySelectorAll(`${selector} [data-testid="assistant-notice"]`)].map((m) =>
+        m.getAttribute('data-notice'),
+      );
+    expect(marks('[data-testid="assistant-chat"]')).toEqual(['unread']);
+    expect(marks('[data-testid="assistant-place"][data-place="garden"]')).toEqual(['waiting']);
+    expect(marks('[data-testid="assistant-place"][data-place="space-1"]')).toEqual([]);
   });
 
   it('says when it is listening', async () => {
@@ -196,41 +255,38 @@ describe('the centred assistant', () => {
   });
 });
 
-describe('a conversation belongs to its space', () => {
+describe('a body for each conversation', () => {
   // What the conversation says: each line is markdown, which keeps its text in its own shadow root.
   const said = (container: HTMLElement) =>
     [...container.querySelectorAll('we-markdown')].map((el) => (el as HTMLElement & { content: string }).content);
 
-  it('does not carry one space’s conversation into a new space', async () => {
-    const first = mount('docked', { space: 'book-club' });
+  it('starts a new conversation with nothing from the last one', async () => {
+    const first = mount('docked');
     await settle();
     first.reply('done');
     expect(said(first.container)).toContain('A book club');
     first.unmount();
 
-    // A new space has no conversation: it asks its own question, with nothing from the last one.
-    first.conversations.list = async () => [];
-    const fresh = mount('centred', { space: 'garden', conversations: first.conversations });
+    // A new one: its own question, with nothing from the last.
+    const fresh = mount('centred', { chat: null, conversations: first.conversations });
     await settle();
     expect(said(fresh.container)).toEqual([]);
     expect(fresh.container.textContent).toContain("What's this space for?");
   });
 
-  it('shows the conversation of the space it is in when another space is opened under it', async () => {
-    const docked = mount('docked', { space: 'book-club' });
+  it('shows the conversation on screen when another is shown under it: another tab, place or space', async () => {
+    const docked = mount('docked');
     await settle();
     docked.reply('done');
     expect(said(docked.container)).toContain('A book club');
 
-    // The garden has a conversation of its own; the panel stays open as the person moves to it.
     let asked = '';
-    docked.conversations.list = async () => [{ ref: { id: 'garden-1' } }];
     docked.conversations.follow = (ref: { id: string }, cb: (next: AgentConversationMessage[]) => void) => {
       asked = ref.id;
       cb([{ id: 'g', role: 'user', text: 'A community garden', createdAt: 0 }]);
       return () => {};
     };
-    docked.setSpace('garden');
+    docked.setChat({ id: 'garden-1' });
     await settle();
     expect(asked).toBe('garden-1');
     expect(said(docked.container)).toEqual(['A community garden']);

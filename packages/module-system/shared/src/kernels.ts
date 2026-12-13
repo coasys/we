@@ -434,7 +434,16 @@ export interface LiveDecoration {
    */
   easeMs?: number;
   /**
-   * Draw only the trail behind this mark, not its `node`. Default false.
+   * Draw a fading trail where the mark has just been. Default false.
+   *
+   * The producer's to say, since it is a choice about how its marks look rather than something the
+   * host can infer: a cursor may have one, a pin on a record has nowhere it came from. The live
+   * module says so from its `trails` setting, which a deployment can turn off.
+   */
+  trail?: boolean;
+  /**
+   * Draw only the trail behind this mark, not its `node`. Default false. Meaningless without
+   * {@link trail}.
    *
    * For this agent's own pointer: the system already draws the pointer itself, so a mark there would
    * be a second cursor under the first, and only the fading line where it has just been is new. A

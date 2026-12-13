@@ -27,7 +27,7 @@ function setUp(opts: { available?: boolean; editing?: boolean } = {}) {
     shellStore: { openSpaceSettings: vi.fn(), openView: vi.fn(), openCreateSpace: vi.fn(), openJoinSpace: vi.fn() },
     editorStore: { enterThemeEditing: vi.fn() },
     spaceStore: {
-      moduleLaunchers: () => launchers,
+      moduleLaunchers: vi.fn(() => launchers),
       launchModule: vi.fn(),
       spaces: () => [
         { id: 'd1', spaceId: 's1', recordId: 'r1', name: 'Book Club', kind: 'shared' },
@@ -121,23 +121,22 @@ describe('the assistant on the person’s screen', () => {
 });
 
 describe('what the assistant may point at', () => {
-  it('names every rail button, saying which one starts something', () => {
-    const targets = assistantPointTargets(launchers);
-    expect(targets.map((t) => t.name)).toEqual(
-      expect.arrayContaining([
-        'space_settings_button',
-        'edit_toggle_button',
-        'my_settings_button',
-        'panel:notes:panel',
-        'panel:call',
-      ]),
-    );
-    expect(targets.find((t) => t.name === 'panel:call')?.description).toContain('pressing it starts a call');
+  it('names the chrome it can light up, with no rail to point into', () => {
+    const names = assistantPointTargets().map((t) => t.name);
+    expect(names).toEqual(expect.arrayContaining(['assistant_button', 'edit_toggle_button', 'my_settings_button']));
+    expect(names.some((name) => name.startsWith('panel:') || name === 'space_settings_button')).toBe(false);
   });
 
-  it('finds a rail button by its place among the module buttons', () => {
-    expect(pointSelector('panel:call', launchers)).toEqual({ selector: '[data-we-key="module-launcher"]', nth: 1 });
-    expect(pointSelector('my_settings_button', launchers)).toEqual({ selector: '[data-we-key="app-settings"]' });
-    expect(pointSelector('panel:gone', launchers)).toBeUndefined();
+  it('finds a piece of chrome by its key', () => {
+    expect(pointSelector('my_settings_button')).toEqual({ selector: '[data-we-key="app-settings"]' });
+    expect(pointSelector('panel:call')).toBeUndefined();
+  });
+
+  it('offers the panels there are to open, as they are at each reply', () => {
+    const { deps, ui } = setUp();
+    const panel = () => ui.actions.find((a) => a.name === 'open_panel')?.arg?.options;
+    expect(panel()).toEqual(launchers.map((l) => l.id));
+    vi.mocked(deps.spaceStore.moduleLaunchers).mockReturnValue([]);
+    expect(panel()).toEqual([]);
   });
 });
