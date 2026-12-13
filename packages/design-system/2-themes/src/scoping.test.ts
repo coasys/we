@@ -66,6 +66,7 @@ const SAMPLE: Required<Omit<ThemeOverrides, 'schemaVersion' | 'light' | 'dark' |
   shadowIntensity: 'dramatic',
   glowIntensity: 'strong',
   surfaceImages: { page: 'radial-gradient(circle, red, transparent)' },
+  texture: { grain: 0.4 },
   surfaceOpacity: 0.8,
   surfaceBlur: 6,
   animationSpeed: 'slow',

@@ -343,6 +343,8 @@ export interface EdgeVisual {
   scaleWithZoom: boolean;
   label?: string;
   labelColor?: string;
+  /** See `EdgeStyle.labelPlate`. */
+  labelPlate?: boolean;
 }
 
 export function edgeVisual(edge: GraphEdge, style: EdgeStyle, metrics: MetricValues): EdgeVisual {
@@ -360,6 +362,7 @@ export function edgeVisual(edge: GraphEdge, style: EdgeStyle, metrics: MetricVal
   if (style.dashed !== undefined) visual.dashed = style.dashed;
   if (style.showLabel) visual.label = edge.label ?? edge.type;
   if (style.labelColor !== undefined) visual.labelColor = style.labelColor;
+  if (style.labelPlate) visual.labelPlate = true;
   return visual;
 }
 

@@ -12,6 +12,54 @@ function cssAttr(value) {
   return String(value).replace(/\\/g, '\\\\').replace(/"/g, '\\"');
 }
 
+/** A call's node on the canvas: it stands for what was interpreted from the call. */
+export const CALL_NODE = '.we-graph__node[data-type="origin"] .we-graph__card';
+
+/** The graph of the call whose view is open, framed over the Feed canvas: the second graph. */
+export const callView = (page) => page.locator('.we-graph').nth(1);
+
+/**
+ * Opens a call's graph by the button in the corner of its node, as a person does, unless its view is
+ * open already. What a call found is drawn only there. The view is fitted before the press: a press on
+ * something outside the canvas would scroll it out from under the pointer. A pointer press on "Fit to
+ * view" while a parked call stage covers it would miss, so that button is sent its click directly.
+ */
+export async function openCall(page) {
+  const node = page.locator('.we-graph__node[data-type="origin"]').first();
+  await node.locator('.we-graph__card').waitFor({ timeout: SLOW });
+  const view = callView(page);
+  // A view left open is mounted once the call has been read, a moment after the canvas.
+  const open = await view.waitFor({ timeout: 5_000 }).then(
+    () => true,
+    () => false,
+  );
+  if (open) return view;
+  await page.locator('.we-graph we-button[title="Fit to view"]').first().dispatchEvent('click');
+  // The camera travels to the fit.
+  await page.waitForTimeout(1_000);
+  await node.getByRole('button', { name: 'Show what it found', exact: true }).click();
+  await view.waitFor({ timeout: 30_000 });
+  return view;
+}
+
+/**
+ * Where each card of the Feed canvas is, in the graph's own coordinates, which the camera does not
+ * change: node id to its transform.
+ */
+export async function feedPositions(page) {
+  const nodes = await page
+    .locator('.we-graph')
+    .first()
+    .locator('.we-graph__node')
+    .evaluateAll((drawn) => drawn.map((node) => [node.dataset.id, node.style.transform]));
+  const positions = Object.fromEntries(nodes.filter(([id]) => id));
+  // Fewer entries than nodes would compare equal while a node nobody recorded moved.
+  if (Object.keys(positions).length !== nodes.length) {
+    throw new Error(`The Feed canvas has ${nodes.length} nodes, not all of them told apart by data-id.`);
+  }
+  return positions;
+}
+
 /**
  * Opens a record into the inspector by pressing its card on the canvas. Found inside the canvas's own
  * element: the Interpretation panel lists the same title, earlier in the page. The canvas names no role
@@ -29,7 +77,8 @@ function cssAttr(value) {
  * `type` is the record's class, `data-type` on the node (`node.type`). The words in the header are
  * the kind, and `modelLabel` draws both `Task` and `TaskBlock` as "Task", so the header cannot tell
  * them apart. `carrying` is text only the wanted card has, when two cards of one class share a title.
- * `timeout` is the wait for the card; the suite's own test passes a short one.
+ * `timeout` is the wait for the card; the suite's own test passes a short one. A record a call found is
+ * in that call's own view, which is opened when the card is not on the Feed canvas.
  */
 export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW } = {}) {
   await page.getByRole('button', { name: 'Canvas', exact: true }).click();
@@ -40,6 +89,8 @@ export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW
   if (carrying) nodes = nodes.filter({ hasText: carrying });
   const card = nodes.first().locator('.we-graph__card');
   try {
+    await card.or(page.locator(CALL_NODE)).first().waitFor({ timeout });
+    if (!(await card.count())) await openCall(page);
     await card.waitFor({ timeout });
   } catch (error) {
     const titles = await page
@@ -158,6 +209,61 @@ export async function pointOnCard(page, card, title = 'the card') {
   }
   const covered = read.point.name === 'centre' ? '' : `; the centre is under ${read.centreCover}`;
   console.log(`[coasys-spaces] drag "${title}" from its ${read.point.name}${covered}`);
+  return read.point;
+}
+
+/**
+ * Where a drag of `card`, pressed at `from`, is released so that it ends on the canvas it started on.
+ *
+ * A release over anything that is not that graph's own surface is not a move. The call's view is
+ * framed over the Feed canvas, and the Feed canvas is a drop zone: a card let go over the view's
+ * title bar is carried to the Feed, `GraphView.solid.tsx` `endCarry` puts it back and `nodeDragEnd`
+ * is not reported, so no Placement is written (nightly coasys-spaces 2026-12-12: a card near the top
+ * of the view, a fixed 100 px upward drag, a release at y 117 on the title bar).
+ *
+ * The wish is `from` moved by (`dx`, `dy`). It is clamped into the surface's box, inset by `margin`.
+ * A point must be the surface itself under `elementFromPoint` (not the parked stage, not a panel)
+ * and at least `least` px from `from`; the wish is tried first, then the same move mirrored
+ * vertically, then the surface's centre. None fits: this throws and names what covers the wish.
+ *
+ * @returns {Promise<{ x: number, y: number }>} viewport coordinates for `page.mouse`
+ */
+export async function dropPointOnCanvas(page, card, from, { dx = 40, dy = -100, margin = 24, least = 30 } = {}) {
+  const read = await card.evaluate(
+    (el, args) => {
+      const surface = el.closest('.we-graph')?.querySelector('.we-graph__surface') ?? null;
+      if (!surface) return { error: 'the card is not inside a graph with a surface' };
+      const box = surface.getBoundingClientRect();
+      const clamp = (value, low, high) => Math.min(Math.max(value, low), Math.max(low, high));
+      const inside = (x, y) => ({
+        x: clamp(x, box.left + args.margin, box.right - args.margin),
+        y: clamp(y, box.top + args.margin, box.bottom - args.margin),
+      });
+      const candidates = [
+        inside(args.from.x + args.dx, args.from.y + args.dy),
+        inside(args.from.x + args.dx, args.from.y - args.dy),
+        { x: box.left + box.width / 2, y: box.top + box.height / 2 },
+      ];
+      const hit = (point) => {
+        const found = document.elementFromPoint(point.x, point.y);
+        if (found === surface) return '';
+        const cls = typeof found?.className === 'string' ? found.className.trim().split(/\s+/)[0] : '';
+        return found ? `${found.tagName.toLowerCase()}${cls ? `.${cls}` : ''}` : 'nothing';
+      };
+      const covers = [];
+      for (const point of candidates) {
+        const cover = hit(point);
+        const far = Math.hypot(point.x - args.from.x, point.y - args.from.y) >= args.least;
+        if (!cover && far) return { point };
+        covers.push(cover || 'too near the press');
+      }
+      return {
+        error: `no free point on the canvas surface (${Math.round(box.left)},${Math.round(box.top)} ${Math.round(box.width)}x${Math.round(box.height)}) to drop at; tried ${covers.join(', ')}`,
+      };
+    },
+    { from, dx, dy, margin, least },
+  );
+  if (read.error) throw new Error(read.error);
   return read.point;
 }
 

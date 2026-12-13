@@ -220,6 +220,44 @@ describe('judging a bundle', () => {
     );
   });
 
+  const baseScreen = (reads: string[]) => ({
+    id: 'base',
+    type: 'Column',
+    meta: meta('Before sign-in', 'base'),
+    children: reads.map(($) => ({ type: 'we-text', children: [{ $ }] })),
+  });
+
+  it('judges the screens before a session at their own fixed tier, and says it brings them', () => {
+    const base = baseScreen(['baseStore.stage', 'baseStore.did', 'baseStore.devices']);
+    const result = judgeBundle({ ...bundle(), base } as unknown as Bundle, deps);
+    expect(result.refusals).toEqual([]);
+    expect(result.adds.base).toBe(true);
+    // Where it connects, the identity's custody and its devices: the three kinds of read it is for.
+    for (const read of ['baseStore.stage', 'baseStore.did', 'baseStore.devices']) {
+      expect(result.blocked).not.toContain(read);
+    }
+    expect(result.groups).toEqual(expect.arrayContaining(['session', 'keys', 'devices']));
+    // The same read from a space template is past its tier.
+    const asShell = { ...base, id: 'shell2', meta: meta('Shell 2') };
+    const shells = judgeBundle({ ...bundle(), templates: [asShell] } as unknown as Bundle, deps);
+    expect(shells.blocked).toContain('baseStore.stage');
+    expect(shells.adds.base).toBeUndefined();
+  });
+
+  it('grants the screens before a session nothing an app has only because somebody signed in', () => {
+    // A space's administration and the library: the app's tier holds them, a base's does not.
+    const reads = ['templateStore.appTemplateId', 'spaceStore.spaceGate'];
+    const { app: _app, templates: _templates, display: _display, ...rest } = bundle();
+    const result = judgeBundle({ ...rest, base: baseScreen(reads) } as unknown as Bundle, deps);
+    expect(result.blocked).toEqual(expect.arrayContaining(reads));
+    expect(result.groups).not.toContain('library');
+    expect(result.groups).not.toContain('space-admin');
+    // The same two reads in the app itself are granted.
+    const asApp = { ...baseScreen(reads), id: 'app', meta: meta('Guide', 'app') };
+    const app = judgeBundle({ ...rest, app: asApp } as unknown as Bundle, deps);
+    for (const read of reads) expect(app.blocked).not.toContain(read);
+  });
+
   it('splits modules into those to turn on and those this build does not have', () => {
     expect(judged.modulesToTurnOn).toEqual([{ id: 'polls', name: 'Polls' }]);
     expect(judged.modulesNotInBuild).toEqual(['globe']);

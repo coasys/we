@@ -11,7 +11,12 @@ export const Space: CoreEntityDef = {
       uuid: { type: 'string', predicate: 'we://uuid', default: '' },
       url: { type: 'string', predicate: 'we://url' },
       name: { type: 'string', predicate: 'we://name', required: true, default: '' },
-      description: { type: 'string', predicate: 'we://description', required: true, default: '' },
+      /**
+       * Not `required`, deliberately. Required would mean the constructor writing the literal
+       * `uninitialized` for every space made without a description, and that text then shows under the
+       * space's name and in its settings. Left unset, nothing is written and the space reads empty.
+       */
+      description: { type: 'string', predicate: 'we://description', default: '' },
       discovery: { type: 'string', predicate: 'we://discovery', default: 'hidden' },
       avatar: { type: 'string', predicate: 'we://image', format: 'file', readAs: 'dataUri' },
       coverImage: { type: 'string', predicate: 'we://thumbnail', format: 'file', readAs: 'dataUri' },

@@ -233,7 +233,7 @@ for (const model of models) {
             ui: screen,
             // No screen: whatever is pointed at counts as found, and the first card is picked.
             point: {
-              targets: assistantPointTargets(LAUNCHERS),
+              targets: assistantPointTargets(),
               template: { recordId: space.templateRecordId, records: space.records },
               point: () => Promise.resolve('It is lit up on their screen.'),
             },

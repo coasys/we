@@ -1366,6 +1366,34 @@
       "permission": { "group": "content", "chosen": ["any"], "destructive": false, "writes": true }
     },
     {
+      "id": "effects.core-editRecords",
+      "note": "WE’s core.editRecords",
+      "operation": {
+        "description": "Change the named fields of several records of any type as one act — marking a list read, archiving a selection — each { entity, id, fields }, leaving the rest of each record.",
+        "params": { "records": { "type": "list", "required": true, "description": "Each { entity, id, fields }." } },
+        "steps": [
+          {
+            "forEach": {
+              "in": { "$": "records" },
+              "as": "record",
+              "steps": [
+                {
+                  "update": {
+                    "entity": { "$": "record.entity" },
+                    "oneOf": [{ "category": "any" }],
+                    "id": { "$": "record.id" },
+                    "fields": { "$": "record.fields" }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "summary": { "entities": {}, "categories": { "any": ["edit"] }, "bulk": true, "destructive": false },
+      "permission": { "group": "content", "chosen": ["any"], "destructive": false, "writes": true }
+    },
+    {
       "id": "effects.core-ensureBoardFor",
       "note": "WE’s core.ensureBoardFor",
       "operation": {

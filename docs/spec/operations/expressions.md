@@ -232,6 +232,7 @@ set says "clear this field" (as `''` is), so it is kept, listed and returned lik
 | `find(items, where?)`               | The first entry matching `where`, or no value. A `where` that is absent or not an object gives the first entry.                                                                                                                        |
 | `distinct(...lists)`                | The entries of every list, in order, each identity kept once (the first seen).                                                                                                                                                         |
 | `concat(...lists)`                  | The entries of every list, in order, duplicates kept.                                                                                                                                                                                  |
+| `flat(items)`                       | `concat` of the entries of `items`: the entries of each one that is a list, in order, one level deep. Not a list: `[]`.                                                                                                                |
 | `without(items, ...values)`         | The entries whose identity is not that of any of `values`.                                                                                                                                                                             |
 | `indexOf(items, value)`             | The position of the first entry with `value`'s identity, from 0, or `-1`.                                                                                                                                                              |
 | `insertAt(items, index, value)`     | A new list with `value` at `index`: `index` converted to a number, truncated toward zero, and held between `0` and the length (so a negative index puts it first). `value` no value or `null`: the list unchanged.                     |
@@ -272,11 +273,12 @@ white space; trim it as `trim` does; replace each run of white space with one `-
 
 ### Numbers
 
-| Signature               | Result                                                                                                                                                                                                                                              |
-| ----------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `round(value, digits?)` | `value` (converted to a number) rounded to `digits` decimal places: `d` = `digits` converted to a number, floored, at least 0; the result is `roundHalfUp(value × 10^d) / 10^d` in doubles, where halves round toward +∞ (`round(-2.5)` is `-2`).   |
-| `min(...values)`        | The smallest of the values converted to numbers. A single argument that is a list stands for its entries (`min([3, 1, 2])` is `1`); a list among several arguments is a value that reads as no number, so `0`. `0` with no values or an empty list. |
-| `max(...values)`        | The largest, by the same rules.                                                                                                                                                                                                                     |
+| Signature               | Result                                                                                                                                                                                                                                                                                                                                                                               |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `round(value, digits?)` | `value` (converted to a number) rounded to `digits` decimal places: `d` = `digits` converted to a number, floored, at least 0; the result is `roundHalfUp(value × 10^d) / 10^d` in doubles, where halves round toward +∞ (`round(-2.5)` is `-2`).                                                                                                                                    |
+| `min(...values)`        | The smallest of the values converted to numbers. A single argument that is a list stands for its entries (`min([3, 1, 2])` is `1`); a list among several arguments is a value that reads as no number, so `0`. `0` with no values or an empty list.                                                                                                                                  |
+| `hash(value, n?)`       | A whole number from `value`, the same on every host: take the value's text (a record — an object with `id` — by its `id`; missing as `''`; anything else converted to text), and run 32-bit FNV-1a over its UTF-16 code units (`h = 2166136261`; for each unit `h = (h XOR unit) × 16777619 mod 2³²`). With `n` converted to a number and floored above 0, `h mod n`; otherwise `h`. |
+| `max(...values)`        | The largest, by the same rules.                                                                                                                                                                                                                                                                                                                                                      |
 
 ### Objects
 
@@ -348,7 +350,7 @@ the ones that hold.
   and `endsWith`, and `size` where this subset has `count` and `.length`. The rest (`concat`,
   `distinct`, `first`, `last`, `indexOf`, `insertAfter`, `insertAt`, `join`, `reverse`, `slice`,
   `sortBy`, `split`, `sum`, `without`, `lower`, `upper`, `plural`, `slug`, `trim`, `min`, `max`,
-  `round`, `keys`, `values`, `merge`, `pick`, `put`) are not in it. Some have counterparts in CEL
+  `round`, `hash`, `keys`, `values`, `merge`, `pick`, `put`) are not in it. Some have counterparts in CEL
   implementations' extension libraries, with CEL's error rules rather than these, and with their own
   names and argument orders; `sortBy`, `keys` and `values` here fix their order by code point so a
   stored order is the same on every host ([Code point order](#core-functions)).

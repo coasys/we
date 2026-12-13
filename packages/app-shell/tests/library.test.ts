@@ -6,7 +6,7 @@
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
 import { BundleListing, decodeTemplateFile } from '@we/entities';
-import type { BundleRecordType, TemplateSchema } from '@we/schema-shared';
+import type { BundleRecordType, ExampleEntry, TemplateSchema } from '@we/schema-shared';
 import { beforeEach, describe, expect, it } from 'vitest';
 
 import { createLibrary, type LibraryDeps } from '../src/shared/library/library';
@@ -134,5 +134,40 @@ describe('the library', () => {
     expect(rows).toHaveLength(1);
     expect(decodeTemplateFile<TemplateSchema>(rows[0]!.schema)?.meta?.name).toBe('Book list');
     expect(await lib.sample({ entity: 'Template', where: { name: 'Nothing' } }, 6)).toEqual([]);
+  });
+
+  it('lists the pieces of the examples and reads a part and a kind back from one', async () => {
+    const example = {
+      format: 'we-example',
+      id: 'journal',
+      name: 'Journal',
+      description: '',
+      icon: 'book-open',
+      labels: { archetype: ['journal'], community: [], mood: [], density: 'airy' },
+      contents: { views: ['Issue'], themes: ['Paper'], parts: ['Book list'], kinds: ['Book'] },
+      note: '',
+      parts: [{ ...part, id: 'book-list' }],
+      bundle: {
+        id: 'journal',
+        templates: [{ id: 'issue', meta: { name: 'Issue', role: 'view' } }],
+        themes: [{ id: 'paper', name: 'Paper', overrides: {} }],
+        recordTypes: [book],
+      },
+      sample: { route: '/', agents: [], records: [] },
+    } as unknown as ExampleEntry;
+    const lib = make({
+      examples: { summaries: () => [example], load: () => Promise.resolve([example]) },
+    });
+    expect((await lib.find(['examples'])).map((b) => `${b.kind} ${b.id}`)).toEqual([
+      'view journal/issue',
+      'part journal/book-list',
+      'theme journal/theme:paper',
+      'kind journal/kind:Book',
+    ]);
+    expect((await lib.readPart('journal/book-list', 'examples'))?.meta?.name).toBe('Book list');
+    expect(await lib.readKept('journal/kind:Book', 'examples')).toMatchObject({ id: 'journal', recordTypes: [book] });
+    expect(await lib.readKept('journal/book-list', 'examples')).toBeUndefined();
+    // Not a dataset: nothing of the examples is looked for in one.
+    expect(await lib.find(['mine'])).toEqual([]);
   });
 });

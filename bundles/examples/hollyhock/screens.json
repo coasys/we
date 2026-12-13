@@ -1,0 +1,326 @@
+[
+  {
+    "file": "home-desktop-garden.webp",
+    "route": "/home",
+    "page": "Home",
+    "device": "desktop",
+    "theme": "garden",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "home-mobile-garden.webp",
+    "route": "/home",
+    "page": "Home",
+    "device": "mobile",
+    "theme": "garden",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "chat-desktop-garden.webp",
+    "route": "/chat?id=hh-channel-plot-swaps",
+    "page": "A channel",
+    "device": "desktop",
+    "theme": "garden",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "chat-mobile-garden.webp",
+    "route": "/chat?id=hh-channel-plot-swaps",
+    "page": "A channel",
+    "device": "mobile",
+    "theme": "garden",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "events-desktop-garden.webp",
+    "route": "/events",
+    "page": "Events",
+    "device": "desktop",
+    "theme": "garden",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "events-mobile-garden.webp",
+    "route": "/events",
+    "page": "Events",
+    "device": "mobile",
+    "theme": "garden",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "event-desktop-garden.webp",
+    "route": "/events?id=hh-e4",
+    "page": "An event",
+    "device": "desktop",
+    "theme": "garden",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "event-mobile-garden.webp",
+    "route": "/events?id=hh-e4",
+    "page": "An event",
+    "device": "mobile",
+    "theme": "garden",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "members-desktop-garden.webp",
+    "route": "/members",
+    "page": "Members",
+    "device": "desktop",
+    "theme": "garden",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "members-mobile-garden.webp",
+    "route": "/members",
+    "page": "Members",
+    "device": "mobile",
+    "theme": "garden",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "profile-desktop-garden.webp",
+    "route": "/profile?id=did:hollyhock:rosa",
+    "page": "A profile",
+    "device": "desktop",
+    "theme": "garden",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "profile-mobile-garden.webp",
+    "route": "/profile?id=did:hollyhock:rosa",
+    "page": "A profile",
+    "device": "mobile",
+    "theme": "garden",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "home-desktop-paper.webp",
+    "route": "/home",
+    "page": "Home",
+    "device": "desktop",
+    "theme": "paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "home-mobile-paper.webp",
+    "route": "/home",
+    "page": "Home",
+    "device": "mobile",
+    "theme": "paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "chat-desktop-paper.webp",
+    "route": "/chat?id=hh-channel-plot-swaps",
+    "page": "A channel",
+    "device": "desktop",
+    "theme": "paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "chat-mobile-paper.webp",
+    "route": "/chat?id=hh-channel-plot-swaps",
+    "page": "A channel",
+    "device": "mobile",
+    "theme": "paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "events-desktop-paper.webp",
+    "route": "/events",
+    "page": "Events",
+    "device": "desktop",
+    "theme": "paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "events-mobile-paper.webp",
+    "route": "/events",
+    "page": "Events",
+    "device": "mobile",
+    "theme": "paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "event-desktop-paper.webp",
+    "route": "/events?id=hh-e4",
+    "page": "An event",
+    "device": "desktop",
+    "theme": "paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "event-mobile-paper.webp",
+    "route": "/events?id=hh-e4",
+    "page": "An event",
+    "device": "mobile",
+    "theme": "paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "members-desktop-paper.webp",
+    "route": "/members",
+    "page": "Members",
+    "device": "desktop",
+    "theme": "paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "members-mobile-paper.webp",
+    "route": "/members",
+    "page": "Members",
+    "device": "mobile",
+    "theme": "paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "profile-desktop-paper.webp",
+    "route": "/profile?id=did:hollyhock:rosa",
+    "page": "A profile",
+    "device": "desktop",
+    "theme": "paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "profile-mobile-paper.webp",
+    "route": "/profile?id=did:hollyhock:rosa",
+    "page": "A profile",
+    "device": "mobile",
+    "theme": "paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "home-desktop-dusk.webp",
+    "route": "/home",
+    "page": "Home",
+    "device": "desktop",
+    "theme": "dusk",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "home-mobile-dusk.webp",
+    "route": "/home",
+    "page": "Home",
+    "device": "mobile",
+    "theme": "dusk",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "chat-desktop-dusk.webp",
+    "route": "/chat?id=hh-channel-plot-swaps",
+    "page": "A channel",
+    "device": "desktop",
+    "theme": "dusk",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "chat-mobile-dusk.webp",
+    "route": "/chat?id=hh-channel-plot-swaps",
+    "page": "A channel",
+    "device": "mobile",
+    "theme": "dusk",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "events-desktop-dusk.webp",
+    "route": "/events",
+    "page": "Events",
+    "device": "desktop",
+    "theme": "dusk",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "events-mobile-dusk.webp",
+    "route": "/events",
+    "page": "Events",
+    "device": "mobile",
+    "theme": "dusk",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "event-desktop-dusk.webp",
+    "route": "/events?id=hh-e4",
+    "page": "An event",
+    "device": "desktop",
+    "theme": "dusk",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "event-mobile-dusk.webp",
+    "route": "/events?id=hh-e4",
+    "page": "An event",
+    "device": "mobile",
+    "theme": "dusk",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "members-desktop-dusk.webp",
+    "route": "/members",
+    "page": "Members",
+    "device": "desktop",
+    "theme": "dusk",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "members-mobile-dusk.webp",
+    "route": "/members",
+    "page": "Members",
+    "device": "mobile",
+    "theme": "dusk",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "profile-desktop-dusk.webp",
+    "route": "/profile?id=did:hollyhock:rosa",
+    "page": "A profile",
+    "device": "desktop",
+    "theme": "dusk",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "profile-mobile-dusk.webp",
+    "route": "/profile?id=did:hollyhock:rosa",
+    "page": "A profile",
+    "device": "mobile",
+    "theme": "dusk",
+    "width": 390,
+    "height": 844
+  }
+]

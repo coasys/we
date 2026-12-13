@@ -135,7 +135,12 @@ export interface WorldModule {
 
 /** The app the host draws around its spaces: its own pages, by the id each opens at. */
 export interface WorldApp {
-  pages: string[];
+  pages?: string[];
+  /**
+   * The app offers the space's assistant. Without it a host may draw an app that declines it (Coasys's
+   * does), so a case about the assistant sets it.
+   */
+  offersAssistant?: boolean;
 }
 
 /** Everything a case's host starts with. */
@@ -499,7 +504,7 @@ function projected(path: string, value: unknown): unknown {
       return (value as { items: Record<string, unknown>[] }[]).map((group) => ({
         items: group.items
           .filter((item) => named(switched(item.id)) !== HOST)
-          .map((item) => ({ ...pick(item, ['name', 'icon', 'editable']), id: switched(item.id) })),
+          .map((item) => ({ ...pick(item, ['name', 'icon', 'editable', 'renders']), id: switched(item.id) })),
       }));
     case 'appearance.currentSwitcherId':
       return named(switched(value));
@@ -603,6 +608,11 @@ function projected(path: string, value: unknown): unknown {
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group', 'via']));
     case 'entities.declared':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['name', 'source', 'plumbing']));
+    case 'entities.spaceModels':
+      // A model's id is the backend's to mint; a case that needs one reads it (see `decodeArg`).
+      return (value as Record<string, unknown>[]).map((row) =>
+        pick(row, ['name', 'icon', 'description', 'version', 'problems']),
+      );
     case 'spaceSettings.policy':
       // Each rule in the host's words is the host's; the rules themselves are the contract.
       return pick(value, ['loaded', 'preset', 'format', 'permissions', 'frozen', 'me', 'roles']);
@@ -751,6 +761,7 @@ export const neutralContractHost: ContractHostKit = {
       firstScreen: createFirstScreen({ signal: reactivity.signal }),
       credential: createCredential(reactivity),
       liveTemplates: plainLiveTemplates(reactivity),
+      layoutHost: { chromeCovered: () => false },
       spaceHost: { signalOrder: createSignalOrder(reactivity) },
       close: () => {},
     };
@@ -1071,7 +1082,10 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
   provideSeed({
     ...SEED,
-    ...(input.world.followSpaceTemplates ? { host: { ui: { app: DEFAULT_APP_ID } } } : {}),
+    // WE's own app offers the assistant too, where the build's first app (Coasys's) declines it.
+    ...(input.world.followSpaceTemplates || input.world.app?.offersAssistant
+      ? { host: { ui: { app: DEFAULT_APP_ID } } }
+      : {}),
     ...(input.world.globalSpace ? { globalSpaceUrl: `inmemory://${input.world.globalSpace}` } : {}),
   } as never);
   setTemplatePanels(input.world.panels as never, input.world.panels ? `vectors:${input.id}` : '');

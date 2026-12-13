@@ -92,6 +92,8 @@ describe('call module — contributions', () => {
       icon: 'phone-call',
       label: 'Start call',
       activeLabel: 'Go to the call',
+      // What pressing it begins, which the assistant asks about before it presses it.
+      starts: 'a call in this space, with your microphone on',
       action: 'goToCall',
       activeWhen: 'active',
       availableWhen: 'canCall',
