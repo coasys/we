@@ -2465,6 +2465,10 @@
           "message": "Only a contract is met at a depth."
         },
         {
+          "at": ["meta", "requires", "functions", "calendar"],
+          "message": "Asks for \"calendar\" at ^0.2; this host provides 0.3.0, so it would refuse the template."
+        },
+        {
           "at": ["meta", "requires", "catalogs"],
           "message": "Draws Column, from the core catalog, which meta.requires.catalogs does not list. Add \"catalogs\": { \"core\": \"^1\" }."
         }

@@ -369,6 +369,37 @@ const CASES: FunctionCatalogCase[] = [
   H('calendarFile', { title: 'No start' }),
   H('calendarFile', U),
 
+  /* ---- a community's own calendars: a shipped one by id, a document, and nothing that reads ---- */
+  H('calendarPlace', { calendar: 'mementer', at: '2021-12-05T12:00:00+01:00' }),
+  H('calendarPlace', { calendar: 'mementer', at: '2021-12-31T12:00:00Z' }),
+  H('calendarPlace', { calendar: 'sprints', at: 0 }),
+  H('calendarPlace', { calendar: 'no-such', at: 0 }),
+  H('calendarPlace', U),
+  H('calendarBoundaries', {
+    calendar: 'mementer',
+    unit: 'spin',
+    from: '2026-11-01T00:00:00.000Z',
+    to: '2027-01-10T00:00:00.000Z',
+  }),
+  H('calendarBoundaries', { calendar: 'mementer', unit: 'wheel', from: '2026-06-01', to: '2027-04-01' }),
+  H('calendarBoundaries', U),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 7, spin: 10 } }),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 1, 'out-of-time': 2 } }),
+  H('calendarSpan', { calendar: 'mementer', position: { game: 2, spin: 14 } }),
+  H('calendarSpan', U),
+  H('calendarLabel', { calendar: 'mementer', at: '2021-01-01T12:00:00+01:00' }),
+  H('calendarLabel', { calendar: 'thirteen-moon', at: '2026-07-25T12:00:00Z' }),
+  H('calendarLabel', { calendar: 'mementer', at: '2021-01-01T12:00:00+01:00', units: ['spin', 'play'] }),
+  H('calendarLabel', U),
+  H('calendarGloss', { calendar: 'mementer', unit: 'play', index: 11 }),
+  H('calendarGloss', { calendar: 'mementer', unit: 'moment' }),
+  H('calendarGloss', U),
+  H('calendarProblems', { calendar: { format: 1, id: 'x', name: 'X', epoch: '2026-02-30', units: [] } }),
+  H('calendarProblems', { calendar: 'academic-terms' }),
+  H('calendarProblems', U),
+  H('calendarExamples', {}),
+  H('calendarExamples', U),
+
   /* ---- arrangedBoard: a board from its records, and the task workflow's runs ---- */
   H('arrangedBoard', {
     board: { id: 'b:1', children: ['c:1', 'c:2'], gathers: true },

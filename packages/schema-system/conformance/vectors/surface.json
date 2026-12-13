@@ -2836,6 +2836,21 @@
       "kind": "action",
       "ambient": true
     },
+    "clockStore.setView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.zoomView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
+    "clockStore.panView": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true
+    },
     "identityStore.available": {
       "wiring": true
     },
@@ -3654,7 +3669,20 @@
     "viewState": {
       "layoutStore": ["panelInstances", "openTemplatePanel", "closeTemplatePanel", "openPanel", "closePanel"],
       "shellStore": ["scrollToId"],
-      "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
+      "clockStore": [
+        "clocks",
+        "play",
+        "pause",
+        "toggle",
+        "seek",
+        "seekProgress",
+        "setSpeed",
+        "setLoop",
+        "configure",
+        "setView",
+        "zoomView",
+        "panView"
+      ],
       "spaceStore": ["reactionOrders", "holdReactionOrder"]
     },
     "session": {
@@ -3983,6 +4011,10 @@
       "chosen": []
     },
     "core.setSlotView": {
+      "group": "space-settings",
+      "chosen": []
+    },
+    "core.setSpaceCalendar": {
       "group": "space-settings",
       "chosen": []
     },

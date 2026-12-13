@@ -2982,6 +2982,1103 @@
       "result": ""
     },
     {
+      "id": "calendar.calendarPlace.1",
+      "note": "calendarPlace, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarPlace",
+      "options": {
+        "calendar": "mementer",
+        "at": "2021-12-05T12:00:00+01:00"
+      },
+      "result": {
+        "before": false,
+        "units": {
+          "game": {
+            "id": "game",
+            "index": 2,
+            "name": "Game 2",
+            "start": 1609455600000,
+            "end": 1640991600000,
+            "startIso": "2020-12-31T23:00:00.000Z",
+            "endIso": "2021-12-31T23:00:00.000Z"
+          },
+          "spin": {
+            "id": "spin",
+            "index": 13,
+            "name": "Festival Spin",
+            "start": 1638486000000,
+            "end": 1640905200000,
+            "startIso": "2021-12-02T23:00:00.000Z",
+            "endIso": "2021-12-30T23:00:00.000Z"
+          },
+          "play": {
+            "id": "play",
+            "index": 3,
+            "name": "Play 3",
+            "start": 1638658800000,
+            "end": 1638745200000,
+            "startIso": "2021-12-04T23:00:00.000Z",
+            "endIso": "2021-12-05T23:00:00.000Z"
+          },
+          "movement": {
+            "id": "movement",
+            "index": 3,
+            "name": "Movement 3",
+            "start": 1638702000000,
+            "end": 1638723600000,
+            "startIso": "2021-12-05T11:00:00.000Z",
+            "endIso": "2021-12-05T17:00:00.000Z"
+          },
+          "move": {
+            "id": "move",
+            "index": 9,
+            "name": "Move 9",
+            "start": 1638702000000,
+            "end": 1638707400000,
+            "startIso": "2021-12-05T11:00:00.000Z",
+            "endIso": "2021-12-05T12:30:00.000Z"
+          },
+          "point": {
+            "id": "point",
+            "index": 1,
+            "name": "Point 1",
+            "start": 1638702000000,
+            "end": 1638703800000,
+            "startIso": "2021-12-05T11:00:00.000Z",
+            "endIso": "2021-12-05T11:30:00.000Z"
+          },
+          "moment": {
+            "id": "moment",
+            "index": 1,
+            "name": "moment 1",
+            "start": 1638702000000,
+            "end": 1638702090000,
+            "startIso": "2021-12-05T11:00:00.000Z",
+            "endIso": "2021-12-05T11:01:30.000Z"
+          }
+        },
+        "groups": {
+          "monument": {
+            "id": "monument",
+            "index": 1,
+            "name": "Monument 1",
+            "start": 1577833200000,
+            "end": 2145913200000,
+            "startIso": "2019-12-31T23:00:00.000Z",
+            "endIso": "2037-12-31T23:00:00.000Z"
+          }
+        },
+        "rest": null,
+        "spans": [],
+        "label": "Game 2, Festival Spin, Play 3"
+      }
+    },
+    {
+      "id": "calendar.calendarPlace.2",
+      "note": "calendarPlace, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarPlace",
+      "options": {
+        "calendar": "mementer",
+        "at": "2021-12-31T12:00:00Z"
+      },
+      "result": {
+        "before": false,
+        "units": {
+          "game": {
+            "id": "game",
+            "index": 2,
+            "name": "Game 2",
+            "start": 1609455600000,
+            "end": 1640991600000,
+            "startIso": "2020-12-31T23:00:00.000Z",
+            "endIso": "2021-12-31T23:00:00.000Z"
+          },
+          "play": {
+            "id": "play",
+            "index": 1,
+            "name": "Play 1",
+            "start": 1640905200000,
+            "end": 1640991600000,
+            "startIso": "2021-12-30T23:00:00.000Z",
+            "endIso": "2021-12-31T23:00:00.000Z"
+          },
+          "movement": {
+            "id": "movement",
+            "index": 3,
+            "name": "Movement 3",
+            "start": 1640948400000,
+            "end": 1640970000000,
+            "startIso": "2021-12-31T11:00:00.000Z",
+            "endIso": "2021-12-31T17:00:00.000Z"
+          },
+          "move": {
+            "id": "move",
+            "index": 9,
+            "name": "Move 9",
+            "start": 1640948400000,
+            "end": 1640953800000,
+            "startIso": "2021-12-31T11:00:00.000Z",
+            "endIso": "2021-12-31T12:30:00.000Z"
+          },
+          "point": {
+            "id": "point",
+            "index": 3,
+            "name": "Point 3",
+            "start": 1640952000000,
+            "end": 1640953800000,
+            "startIso": "2021-12-31T12:00:00.000Z",
+            "endIso": "2021-12-31T12:30:00.000Z"
+          },
+          "moment": {
+            "id": "moment",
+            "index": 1,
+            "name": "moment 1",
+            "start": 1640952000000,
+            "end": 1640952090000,
+            "startIso": "2021-12-31T12:00:00.000Z",
+            "endIso": "2021-12-31T12:01:30.000Z"
+          }
+        },
+        "groups": {
+          "monument": {
+            "id": "monument",
+            "index": 1,
+            "name": "Monument 1",
+            "start": 1577833200000,
+            "end": 2145913200000,
+            "startIso": "2019-12-31T23:00:00.000Z",
+            "endIso": "2037-12-31T23:00:00.000Z"
+          }
+        },
+        "rest": {
+          "id": "out-of-time",
+          "index": 1,
+          "name": "day out of time 1",
+          "start": 1640905200000,
+          "end": 1640991600000,
+          "startIso": "2021-12-30T23:00:00.000Z",
+          "endIso": "2021-12-31T23:00:00.000Z"
+        },
+        "spans": [],
+        "label": "Game 2, day out of time 1"
+      }
+    },
+    {
+      "id": "calendar.calendarPlace.3",
+      "note": "calendarPlace, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarPlace",
+      "options": {
+        "calendar": "sprints",
+        "at": 0
+      },
+      "result": {
+        "before": true,
+        "units": {},
+        "groups": {},
+        "rest": null,
+        "spans": [],
+        "label": "Before the epoch"
+      }
+    },
+    {
+      "id": "calendar.calendarPlace.4",
+      "note": "calendarPlace, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarPlace",
+      "options": {
+        "calendar": "no-such",
+        "at": 0
+      },
+      "result": null
+    },
+    {
+      "id": "calendar.calendarPlace.5",
+      "note": "calendarPlace, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarPlace",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
+      "id": "calendar.calendarBoundaries.1",
+      "note": "calendarBoundaries, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarBoundaries",
+      "options": {
+        "calendar": "mementer",
+        "unit": "spin",
+        "from": "2026-11-01T00:00:00.000Z",
+        "to": "2027-01-10T00:00:00.000Z"
+      },
+      "result": [
+        {
+          "id": "spin",
+          "index": 11,
+          "name": "Spin 11",
+          "start": 1791414000000,
+          "end": 1793833200000,
+          "rest": false,
+          "startIso": "2026-10-07T23:00:00.000Z",
+          "endIso": "2026-11-04T23:00:00.000Z",
+          "startFraction": 0,
+          "endFraction": 0.05654761904761905
+        },
+        {
+          "id": "spin",
+          "index": 12,
+          "name": "Spin 12",
+          "start": 1793833200000,
+          "end": 1796252400000,
+          "rest": false,
+          "startIso": "2026-11-04T23:00:00.000Z",
+          "endIso": "2026-12-02T23:00:00.000Z",
+          "startFraction": 0.05654761904761905,
+          "endFraction": 0.45654761904761904
+        },
+        {
+          "id": "spin",
+          "index": 13,
+          "name": "Festival Spin",
+          "start": 1796252400000,
+          "end": 1798671600000,
+          "rest": false,
+          "startIso": "2026-12-02T23:00:00.000Z",
+          "endIso": "2026-12-30T23:00:00.000Z",
+          "startFraction": 0.45654761904761904,
+          "endFraction": 0.856547619047619
+        },
+        {
+          "id": "out-of-time",
+          "index": 1,
+          "name": "day out of time 1",
+          "start": 1798671600000,
+          "end": 1798758000000,
+          "rest": true,
+          "startIso": "2026-12-30T23:00:00.000Z",
+          "endIso": "2026-12-31T23:00:00.000Z",
+          "startFraction": 0.856547619047619,
+          "endFraction": 0.8708333333333333
+        },
+        {
+          "id": "spin",
+          "index": 1,
+          "name": "Spin 1",
+          "start": 1798758000000,
+          "end": 1801177200000,
+          "rest": false,
+          "startIso": "2026-12-31T23:00:00.000Z",
+          "endIso": "2027-01-28T23:00:00.000Z",
+          "startFraction": 0.8708333333333333,
+          "endFraction": 1
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarBoundaries.2",
+      "note": "calendarBoundaries, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarBoundaries",
+      "options": {
+        "calendar": "mementer",
+        "unit": "wheel",
+        "from": "2026-06-01",
+        "to": "2027-04-01"
+      },
+      "result": [
+        {
+          "id": "wheel",
+          "index": 2,
+          "name": "Wheel 2",
+          "start": 1774479600000,
+          "end": 1781737200000,
+          "rest": false,
+          "startIso": "2026-03-25T23:00:00.000Z",
+          "endIso": "2026-06-17T23:00:00.000Z",
+          "startFraction": 0,
+          "endFraction": 0.05578399122807018
+        },
+        {
+          "id": "wheel",
+          "index": 3,
+          "name": "Wheel 3",
+          "start": 1781737200000,
+          "end": 1788994800000,
+          "rest": false,
+          "startIso": "2026-06-17T23:00:00.000Z",
+          "endIso": "2026-09-09T23:00:00.000Z",
+          "startFraction": 0.05578399122807018,
+          "endFraction": 0.3320997807017544
+        },
+        {
+          "id": "wheel",
+          "index": 4,
+          "name": "Wheel 4",
+          "start": 1788994800000,
+          "end": 1796252400000,
+          "rest": false,
+          "startIso": "2026-09-09T23:00:00.000Z",
+          "endIso": "2026-12-02T23:00:00.000Z",
+          "startFraction": 0.3320997807017544,
+          "endFraction": 0.6084155701754386
+        },
+        {
+          "id": "wheel",
+          "index": 1,
+          "name": "Wheel 1",
+          "start": 1798758000000,
+          "end": 1806015600000,
+          "rest": false,
+          "startIso": "2026-12-31T23:00:00.000Z",
+          "endIso": "2027-03-25T23:00:00.000Z",
+          "startFraction": 0.7038103070175439,
+          "endFraction": 0.9801260964912281
+        },
+        {
+          "id": "wheel",
+          "index": 2,
+          "name": "Wheel 2",
+          "start": 1806015600000,
+          "end": 1813273200000,
+          "rest": false,
+          "startIso": "2027-03-25T23:00:00.000Z",
+          "endIso": "2027-06-17T23:00:00.000Z",
+          "startFraction": 0.9801260964912281,
+          "endFraction": 1
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarBoundaries.3",
+      "note": "calendarBoundaries, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarBoundaries",
+      "options": {
+        "$undefined": true
+      },
+      "result": []
+    },
+    {
+      "id": "calendar.calendarSpan.1",
+      "note": "calendarSpan, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarSpan",
+      "options": {
+        "calendar": "mementer",
+        "position": {
+          "game": 7,
+          "spin": 10
+        }
+      },
+      "result": {
+        "start": 1788994800000,
+        "end": 1791414000000,
+        "startIso": "2026-09-09T23:00:00.000Z",
+        "endIso": "2026-10-07T23:00:00.000Z"
+      }
+    },
+    {
+      "id": "calendar.calendarSpan.2",
+      "note": "calendarSpan, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarSpan",
+      "options": {
+        "calendar": "mementer",
+        "position": {
+          "game": 1,
+          "out-of-time": 2
+        }
+      },
+      "result": {
+        "start": 1609369200000,
+        "end": 1609455600000,
+        "startIso": "2020-12-30T23:00:00.000Z",
+        "endIso": "2020-12-31T23:00:00.000Z"
+      }
+    },
+    {
+      "id": "calendar.calendarSpan.3",
+      "note": "calendarSpan, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarSpan",
+      "options": {
+        "calendar": "mementer",
+        "position": {
+          "game": 2,
+          "spin": 14
+        }
+      },
+      "result": null
+    },
+    {
+      "id": "calendar.calendarSpan.4",
+      "note": "calendarSpan, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarSpan",
+      "options": {
+        "$undefined": true
+      },
+      "result": null
+    },
+    {
+      "id": "calendar.calendarLabel.1",
+      "note": "calendarLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarLabel",
+      "options": {
+        "calendar": "mementer",
+        "at": "2021-01-01T12:00:00+01:00"
+      },
+      "result": "Game 2, Wheel 1, Spin 1, Play 1"
+    },
+    {
+      "id": "calendar.calendarLabel.2",
+      "note": "calendarLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarLabel",
+      "options": {
+        "calendar": "thirteen-moon",
+        "at": "2026-07-25T12:00:00Z"
+      },
+      "result": "Year 1, Day out of time 1"
+    },
+    {
+      "id": "calendar.calendarLabel.3",
+      "note": "calendarLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarLabel",
+      "options": {
+        "calendar": "mementer",
+        "at": "2021-01-01T12:00:00+01:00",
+        "units": ["spin", "play"]
+      },
+      "result": "Spin 1, Play 1"
+    },
+    {
+      "id": "calendar.calendarLabel.4",
+      "note": "calendarLabel, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarLabel",
+      "options": {
+        "$undefined": true
+      },
+      "result": ""
+    },
+    {
+      "id": "calendar.calendarGloss.1",
+      "note": "calendarGloss, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarGloss",
+      "options": {
+        "calendar": "mementer",
+        "unit": "play",
+        "index": 11
+      },
+      "result": "Play 11 is the eleventh day of this Spin."
+    },
+    {
+      "id": "calendar.calendarGloss.2",
+      "note": "calendarGloss, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarGloss",
+      "options": {
+        "calendar": "mementer",
+        "unit": "moment"
+      },
+      "result": "A moment is ninety seconds."
+    },
+    {
+      "id": "calendar.calendarGloss.3",
+      "note": "calendarGloss, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarGloss",
+      "options": {
+        "$undefined": true
+      },
+      "result": ""
+    },
+    {
+      "id": "calendar.calendarProblems.1",
+      "note": "calendarProblems, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarProblems",
+      "options": {
+        "calendar": {
+          "format": 1,
+          "id": "x",
+          "name": "X",
+          "epoch": "2026-02-30",
+          "units": []
+        }
+      },
+      "result": ["`epoch` is a real day, written YYYY-MM-DD.", "A calendar has at least one unit in `units`."]
+    },
+    {
+      "id": "calendar.calendarProblems.2",
+      "note": "calendarProblems, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarProblems",
+      "options": {
+        "calendar": "academic-terms"
+      },
+      "result": []
+    },
+    {
+      "id": "calendar.calendarProblems.3",
+      "note": "calendarProblems, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarProblems",
+      "options": {
+        "$undefined": true
+      },
+      "result": ["A calendar is an object."]
+    },
+    {
+      "id": "calendar.calendarExamples.1",
+      "note": "calendarExamples, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarExamples",
+      "options": {},
+      "result": [
+        {
+          "id": "mementer",
+          "name": "Mementer time",
+          "description": "A solar year of thirteen lunar Spins of 28 days, then the days out of time.",
+          "calendar": {
+            "format": 1,
+            "id": "mementer",
+            "name": "Mementer time",
+            "description": "A solar year of thirteen lunar Spins of 28 days, then the days out of time.",
+            "epoch": "2020-01-01",
+            "zone": 60,
+            "whole": "the tale",
+            "before": "Before genesis",
+            "units": [
+              {
+                "id": "game",
+                "one": "Game",
+                "many": "Games",
+                "plain": "a year of the tale",
+                "noun": "year",
+                "length": {
+                  "years": 1
+                },
+                "count": 13,
+                "rest": {
+                  "id": "out-of-time",
+                  "one": "day out of time",
+                  "many": "Days out of time",
+                  "in": "play"
+                }
+              },
+              {
+                "id": "spin",
+                "one": "Spin",
+                "many": "Spins",
+                "plain": "a month of 28 days",
+                "noun": "month",
+                "count": 28,
+                "names": {
+                  "13": "Festival Spin"
+                }
+              },
+              {
+                "id": "play",
+                "one": "Play",
+                "many": "Plays",
+                "plain": "a day",
+                "noun": "day",
+                "count": 4
+              },
+              {
+                "id": "movement",
+                "one": "Movement",
+                "many": "Movements",
+                "plain": "six hours",
+                "noun": "quarter",
+                "count": 4
+              },
+              {
+                "id": "move",
+                "one": "Move",
+                "many": "Moves",
+                "plain": "an hour and a half",
+                "noun": "stretch",
+                "count": 3,
+                "numberedWithin": "play"
+              },
+              {
+                "id": "point",
+                "one": "Point",
+                "many": "Points",
+                "plain": "half an hour",
+                "count": 20
+              },
+              {
+                "id": "moment",
+                "one": "moment",
+                "many": "moments",
+                "plain": "ninety seconds",
+                "length": {
+                  "ms": 90000
+                }
+              }
+            ],
+            "groups": [
+              {
+                "id": "wheel",
+                "one": "Wheel",
+                "many": "Wheels",
+                "plain": "three Spins",
+                "of": "spin",
+                "size": 3,
+                "count": 4
+              },
+              {
+                "id": "monument",
+                "one": "Monument",
+                "many": "Monuments",
+                "plain": "eighteen Games",
+                "of": "game",
+                "size": 18
+              }
+            ],
+            "label": ["game", "wheel", "spin", "play"]
+          }
+        },
+        {
+          "id": "thirteen-moon",
+          "name": "Thirteen moons",
+          "description": "Thirteen moons of 28 days from 26 July, then the day out of time.",
+          "calendar": {
+            "format": 1,
+            "id": "thirteen-moon",
+            "name": "Thirteen moons",
+            "description": "Thirteen moons of 28 days from 26 July, then the day out of time.",
+            "epoch": "2025-07-26",
+            "units": [
+              {
+                "id": "year",
+                "one": "Year",
+                "many": "Years",
+                "length": {
+                  "years": 1
+                },
+                "count": 13,
+                "rest": {
+                  "id": "day-out-of-time",
+                  "one": "Day out of time",
+                  "many": "Days out of time",
+                  "in": "day"
+                }
+              },
+              {
+                "id": "moon",
+                "one": "Moon",
+                "many": "Moons",
+                "plain": "twenty-eight days",
+                "count": 4
+              },
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                },
+                "numberedWithin": "moon"
+              }
+            ],
+            "label": ["year", "moon", "day"]
+          }
+        },
+        {
+          "id": "sprints",
+          "name": "Two-week sprints",
+          "description": "Sprints of two weeks, counted from the first.",
+          "calendar": {
+            "format": 1,
+            "id": "sprints",
+            "name": "Two-week sprints",
+            "description": "Sprints of two weeks, counted from the first.",
+            "epoch": "2026-01-05",
+            "units": [
+              {
+                "id": "sprint",
+                "one": "Sprint",
+                "many": "Sprints",
+                "plain": "two weeks",
+                "count": 2
+              },
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                },
+                "numberedWithin": "sprint"
+              }
+            ],
+            "label": ["sprint", "week"]
+          }
+        },
+        {
+          "id": "academic-terms",
+          "name": "Academic year 2026–27",
+          "description": "Three terms, dated, over weeks counted from the start of the year.",
+          "calendar": {
+            "format": 1,
+            "id": "academic-terms",
+            "name": "Academic year 2026–27",
+            "description": "Three terms, dated, over weeks counted from the start of the year.",
+            "epoch": "2026-09-07",
+            "units": [
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                }
+              }
+            ],
+            "spans": [
+              {
+                "id": "autumn",
+                "name": "Autumn term",
+                "from": "2026-09-07",
+                "to": "2026-12-18",
+                "kind": "term"
+              },
+              {
+                "id": "winter-break",
+                "name": "Winter break",
+                "from": "2026-12-19",
+                "to": "2027-01-04",
+                "kind": "break"
+              },
+              {
+                "id": "spring",
+                "name": "Spring term",
+                "from": "2027-01-05",
+                "to": "2027-03-26",
+                "kind": "term"
+              },
+              {
+                "id": "spring-break",
+                "name": "Spring break",
+                "from": "2027-03-27",
+                "to": "2027-04-11",
+                "kind": "break"
+              },
+              {
+                "id": "summer",
+                "name": "Summer term",
+                "from": "2027-04-12",
+                "to": "2027-07-16",
+                "kind": "term"
+              }
+            ],
+            "label": ["week", "day"]
+          }
+        }
+      ]
+    },
+    {
+      "id": "calendar.calendarExamples.2",
+      "note": "calendarExamples, from the calendar catalog",
+      "catalog": "calendar",
+      "fn": "calendarExamples",
+      "options": {
+        "$undefined": true
+      },
+      "result": [
+        {
+          "id": "mementer",
+          "name": "Mementer time",
+          "description": "A solar year of thirteen lunar Spins of 28 days, then the days out of time.",
+          "calendar": {
+            "format": 1,
+            "id": "mementer",
+            "name": "Mementer time",
+            "description": "A solar year of thirteen lunar Spins of 28 days, then the days out of time.",
+            "epoch": "2020-01-01",
+            "zone": 60,
+            "whole": "the tale",
+            "before": "Before genesis",
+            "units": [
+              {
+                "id": "game",
+                "one": "Game",
+                "many": "Games",
+                "plain": "a year of the tale",
+                "noun": "year",
+                "length": {
+                  "years": 1
+                },
+                "count": 13,
+                "rest": {
+                  "id": "out-of-time",
+                  "one": "day out of time",
+                  "many": "Days out of time",
+                  "in": "play"
+                }
+              },
+              {
+                "id": "spin",
+                "one": "Spin",
+                "many": "Spins",
+                "plain": "a month of 28 days",
+                "noun": "month",
+                "count": 28,
+                "names": {
+                  "13": "Festival Spin"
+                }
+              },
+              {
+                "id": "play",
+                "one": "Play",
+                "many": "Plays",
+                "plain": "a day",
+                "noun": "day",
+                "count": 4
+              },
+              {
+                "id": "movement",
+                "one": "Movement",
+                "many": "Movements",
+                "plain": "six hours",
+                "noun": "quarter",
+                "count": 4
+              },
+              {
+                "id": "move",
+                "one": "Move",
+                "many": "Moves",
+                "plain": "an hour and a half",
+                "noun": "stretch",
+                "count": 3,
+                "numberedWithin": "play"
+              },
+              {
+                "id": "point",
+                "one": "Point",
+                "many": "Points",
+                "plain": "half an hour",
+                "count": 20
+              },
+              {
+                "id": "moment",
+                "one": "moment",
+                "many": "moments",
+                "plain": "ninety seconds",
+                "length": {
+                  "ms": 90000
+                }
+              }
+            ],
+            "groups": [
+              {
+                "id": "wheel",
+                "one": "Wheel",
+                "many": "Wheels",
+                "plain": "three Spins",
+                "of": "spin",
+                "size": 3,
+                "count": 4
+              },
+              {
+                "id": "monument",
+                "one": "Monument",
+                "many": "Monuments",
+                "plain": "eighteen Games",
+                "of": "game",
+                "size": 18
+              }
+            ],
+            "label": ["game", "wheel", "spin", "play"]
+          }
+        },
+        {
+          "id": "thirteen-moon",
+          "name": "Thirteen moons",
+          "description": "Thirteen moons of 28 days from 26 July, then the day out of time.",
+          "calendar": {
+            "format": 1,
+            "id": "thirteen-moon",
+            "name": "Thirteen moons",
+            "description": "Thirteen moons of 28 days from 26 July, then the day out of time.",
+            "epoch": "2025-07-26",
+            "units": [
+              {
+                "id": "year",
+                "one": "Year",
+                "many": "Years",
+                "length": {
+                  "years": 1
+                },
+                "count": 13,
+                "rest": {
+                  "id": "day-out-of-time",
+                  "one": "Day out of time",
+                  "many": "Days out of time",
+                  "in": "day"
+                }
+              },
+              {
+                "id": "moon",
+                "one": "Moon",
+                "many": "Moons",
+                "plain": "twenty-eight days",
+                "count": 4
+              },
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                },
+                "numberedWithin": "moon"
+              }
+            ],
+            "label": ["year", "moon", "day"]
+          }
+        },
+        {
+          "id": "sprints",
+          "name": "Two-week sprints",
+          "description": "Sprints of two weeks, counted from the first.",
+          "calendar": {
+            "format": 1,
+            "id": "sprints",
+            "name": "Two-week sprints",
+            "description": "Sprints of two weeks, counted from the first.",
+            "epoch": "2026-01-05",
+            "units": [
+              {
+                "id": "sprint",
+                "one": "Sprint",
+                "many": "Sprints",
+                "plain": "two weeks",
+                "count": 2
+              },
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                },
+                "numberedWithin": "sprint"
+              }
+            ],
+            "label": ["sprint", "week"]
+          }
+        },
+        {
+          "id": "academic-terms",
+          "name": "Academic year 2026–27",
+          "description": "Three terms, dated, over weeks counted from the start of the year.",
+          "calendar": {
+            "format": 1,
+            "id": "academic-terms",
+            "name": "Academic year 2026–27",
+            "description": "Three terms, dated, over weeks counted from the start of the year.",
+            "epoch": "2026-09-07",
+            "units": [
+              {
+                "id": "week",
+                "one": "Week",
+                "many": "Weeks",
+                "count": 7
+              },
+              {
+                "id": "day",
+                "one": "Day",
+                "many": "Days",
+                "length": {
+                  "days": 1
+                }
+              }
+            ],
+            "spans": [
+              {
+                "id": "autumn",
+                "name": "Autumn term",
+                "from": "2026-09-07",
+                "to": "2026-12-18",
+                "kind": "term"
+              },
+              {
+                "id": "winter-break",
+                "name": "Winter break",
+                "from": "2026-12-19",
+                "to": "2027-01-04",
+                "kind": "break"
+              },
+              {
+                "id": "spring",
+                "name": "Spring term",
+                "from": "2027-01-05",
+                "to": "2027-03-26",
+                "kind": "term"
+              },
+              {
+                "id": "spring-break",
+                "name": "Spring break",
+                "from": "2027-03-27",
+                "to": "2027-04-11",
+                "kind": "break"
+              },
+              {
+                "id": "summer",
+                "name": "Summer term",
+                "from": "2027-04-12",
+                "to": "2027-07-16",
+                "kind": "term"
+              }
+            ],
+            "label": ["week", "day"]
+          }
+        }
+      ]
+    },
+    {
       "id": "boards.arrangedBoard.1",
       "note": "arrangedBoard, from the boards catalog",
       "catalog": "boards",
