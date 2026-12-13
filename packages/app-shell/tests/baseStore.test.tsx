@@ -346,6 +346,19 @@ describe('baseStore, the first run', () => {
     store.openPage('settings');
     expect(store.page()).toBe('settings');
   });
+
+  it('sends "Choose a host to connect to" back to the first run while the identity is not set up', async () => {
+    const hosts = fakeHosts(['https://a.example']);
+    const { store } = make(
+      host({ kind: 'phone', identity: fakeIdentity(view()).source, hosts: hosts.list, connections: hosts.connections }),
+    );
+    await until(() => store.stage() === 'first-run');
+    store.openPage('settings');
+    store.openPage('devices');
+    await store.showConnections();
+    expect(store.page()).toBe('');
+    expect(store.stage()).toBe('first-run');
+  });
 });
 
 describe('baseStore, the connection', () => {

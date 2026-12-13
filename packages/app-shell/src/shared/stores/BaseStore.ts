@@ -667,6 +667,13 @@ export function createBaseStore(host: BaseHost, options: BaseStoreDeps): BaseSto
     showConnections: async () => {
       auto = false;
       clearPages();
+      // The same guard as a start: a device that must set up its identity first goes there, not to a
+      // choice whose every place would refuse it.
+      if (firstRunDue()) {
+        generation++;
+        setStage('first-run');
+        return;
+      }
       const asked = ++generation;
       const list = await loadConnections(() => asked === generation);
       if (list) setStage('connect');
