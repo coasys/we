@@ -28,7 +28,8 @@ export interface ShellStoreDeps {
    * the host offers it — which a host need not: the web, and every desktop whose OS draws its own
    * picker, have none, and a missing `screenSources` reads as "no capability".
    */
-  platform: Pick<PlatformAdapter, 'screenSources'> & Pick<PlatformPort, 'location' | 'document' | 'timers'>;
+  platform: Pick<PlatformAdapter, 'screenSources' | 'executor'> &
+    Pick<PlatformPort, 'location' | 'document' | 'timers'>;
   /** The host's safety prompts, where the screen picker's and the delete prompt's state is held. */
   prompts: Pick<HostPrompts, 'cell'>;
 }
@@ -240,13 +241,25 @@ export interface ShellStore {
   scrollToId: (id: string) => void;
 }
 
+/** Settings' page for this device: the executor that serves it, and its settings under Advanced. */
+const EXECUTOR_SETTINGS_PATH = '/devices/this';
+
 /**
  * The shell store, composed of its two parts: the views and the overlays' paths, and the host's
  * prompts.
  */
+
 export function createShellStore(deps: ShellStoreDeps): ShellStore {
   const { reactivity, platform } = deps;
   const views = createShellViews({ reactivity, platform });
+  /*
+    The host asks for the executor's settings from outside the window (Electron's tray menu). They
+    are on this device's Settings page, which holds them under Advanced.
+  */
+  const stopExecutorSettings = platform.executor?.onOpenSettings?.(() =>
+    views.members.openView('settings', EXECUTOR_SETTINGS_PATH),
+  );
+  if (stopExecutorSettings) reactivity.onCleanup(stopExecutorSettings);
   const prompts = createShellPrompts({ reactivity, platform, prompts: deps.prompts });
   return { ...views.members, ...prompts.members };
 }

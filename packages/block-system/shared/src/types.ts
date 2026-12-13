@@ -90,6 +90,13 @@ export type BlockComposerProps = Omit<DesignSystemProps, 'direction'> & {
    */
   autoFocus?: boolean;
   /**
+   * Asks a mounted composer to take focus: each time this changes to a truthy value, the caret goes
+   * into the box. For a page that invites somebody to write after the composer is already on screen —
+   * pressing Reply on a line — where `autoFocus` (mount only) cannot help. Falsy values do nothing,
+   * so a caller can hold it at `0` until asked.
+   */
+  focusToken?: unknown;
+  /**
    * The gutter beside each block — its settings button and its dragger. On by default.
    *
    * Turn it off where the composer is a LINE rather than a document: a reply at the foot of a

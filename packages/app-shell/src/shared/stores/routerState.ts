@@ -87,13 +87,16 @@ export function navigationTarget(
   options: NavigateOptions | undefined,
   here: string,
   root: number,
-): { path: string; fresh: boolean; routerOptions: Record<string, unknown> | undefined } {
+): { path: string; fresh: boolean; stated: boolean; routerOptions: Record<string, unknown> | undefined } {
   const { query, base, fresh, keep: _keep, ...routerOptions } = options ?? {};
   const resolved = resolveNavigation(to, here, root, base);
   const written = query && typeof query === 'object' ? queryString(query) : '';
   return {
     path: written ? `${resolved}${resolved.includes('?') ? '&' : '?'}${written}` : resolved,
     fresh: Boolean(fresh),
+    // A `query` passed at all states the query, even one whose values are all empty: `{ q: '' }`
+    // clears `q`, and must not read as a bare path that brings back the query last seen there.
+    stated: Boolean(query && typeof query === 'object') || resolved.includes('?'),
     routerOptions: Object.keys(routerOptions).length ? routerOptions : undefined,
   };
 }

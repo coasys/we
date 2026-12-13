@@ -9,6 +9,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import {
   clearSetting,
+  deploymentSettings,
   type LevelValues,
   resolveGroup,
   resolveSetting,
@@ -252,5 +253,37 @@ describe('what a module is handed', () => {
     const levels: LevelValues = { space: { transcribe: { language: 'no' } } };
 
     expect(resolveGroup(group, levels)).toEqual({ recordCalls: true, language: 'no' });
+  });
+});
+
+describe('the deployment’s level, with the app in use laid over the seed', () => {
+  const live: SettingGroup = {
+    id: 'live',
+    label: 'Live',
+    settings: [
+      { key: 'trails', label: 'Trails', type: 'boolean', default: true, levels: ['deployment'] },
+      { key: 'cursors', label: 'Cursors', type: 'boolean', default: true, levels: ['deployment', 'space'] },
+    ],
+  };
+
+  it('takes the app’s value over the seed’s, key by key, and keeps the seed’s other keys and groups', () => {
+    const merged = deploymentSettings(
+      { live: { trails: true, cursors: false }, globe: { imagery: 'esri' } },
+      { live: { trails: false } },
+    );
+    expect(merged).toEqual({ live: { trails: false, cursors: false }, globe: { imagery: 'esri' } });
+  });
+
+  it('is the seed’s alone where the app says nothing', () => {
+    expect(deploymentSettings({ live: { trails: true } }, undefined)).toEqual({ live: { trails: true } });
+    expect(deploymentSettings(undefined, undefined)).toEqual({});
+  });
+
+  it('still lets a more specific level decide what the deployment may not hold on to', () => {
+    const deployment = deploymentSettings(undefined, { live: { trails: false, cursors: false } });
+    expect(resolveGroup(live, { deployment, space: { live: { cursors: true } } })).toEqual({
+      trails: false,
+      cursors: true,
+    });
   });
 });

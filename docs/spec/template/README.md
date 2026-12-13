@@ -67,10 +67,11 @@ A reader MUST check `schemaVersion` before anything else
 | `themeId`, `themeIds`             | A theme the template is designed to be seen in, or several with the default first. A suggestion, never a setting.                                                                                           |
 | `draws`, `recordViews`            | For a record's own page: the entity (and kind) a view draws, and how this template draws one record by type.                                                                                                |
 | `chromeReserve`, `frame`, `edges` | Room a shell's or an app's own chrome holds, for panels to keep clear of.                                                                                                                                   |
+| `settings`, `offersAssistant`     | For an `app`: the module settings it ships with, read while it is the app in use, and whether it offers the host's assistant.                                                                               |
 | `stores`, `components`            | Informative lists of what the template names. A host MUST NOT grant anything because of them.                                                                                                               |
 
 `meta` is closed: a key not listed here makes the template invalid. The meaning of `role`, `draws`,
-`recordViews`, `chromeReserve`, `frame` and `edges` beyond this table is the host's: they say where a
+`recordViews`, `chromeReserve`, `frame`, `edges`, `settings` and `offersAssistant` beyond this table is the host's: they say where a
 template sits among a host's surfaces, which is not something another host has to share.
 
 > **Planned.** A host-neutral description of `app`, `page` and record views, the three roles that

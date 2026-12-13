@@ -14,6 +14,8 @@ const DEFAULT_PROPS: Partial<DesignSystemProps> = {
   ax: 'center',
   gap: '300',
   p: '700',
+  // A prop rather than a rule in the sheet below, so a control drawn as a small button can say so.
+  minHeight: '120px',
   r: '500',
   border: '2px dashed var(--we-role-border)',
   color: 'text-muted',
@@ -26,7 +28,6 @@ const styles = css`
     transition:
       border-color var(--we-transition-200, 150ms) ease,
       background var(--we-transition-200, 150ms) ease;
-    min-height: 120px;
   }
 
   :host([dragover]) [part='base'] {
@@ -92,6 +93,8 @@ const styles = css`
  * reports the picked `File`s themselves: `raw` is for code on this page that reads the bytes itself,
  * such as an editor inserting an image it draws at once.
  *
+ * With `forget`, `change` reports each pick alone and the control keeps nothing.
+ *
  * @fires change - detail: the held file (or a list of them; `File`s under `raw`), or null when none is
  */
 @customElement('we-file-upload')
@@ -104,6 +107,12 @@ export default class FileUpload extends DesignSystemElement {
   @property({ type: String }) name = '';
   /** Report the picked `File`s themselves rather than handing them to the host. */
   @property({ type: Boolean }) raw = false;
+  /**
+   * Report each pick and keep nothing: no list of what was picked, and the next pick starts empty.
+   * For a control that is only a way in — the picture button in a composer — where the page holds
+   * the files it was given (and draws them, and lets them go) itself.
+   */
+  @property({ type: Boolean }) forget = false;
   @property({ type: Object }) styles?: Record<string, string | number | undefined>;
 
   @state() private _files: File[] = [];
@@ -152,6 +161,14 @@ export default class FileUpload extends DesignSystemElement {
     if (pick !== this._pick) return;
     const kept = answers.filter((answer): answer is { file: File; value: FileToken | File } => 'value' in answer);
     this._error = answers.flatMap((answer) => ('error' in answer && answer.error ? [answer.error] : [])).join(' ');
+    if (this.forget) {
+      if (!kept.length) return;
+      const values = kept.map((k) => k.value);
+      this.dispatchEvent(
+        new CustomEvent('change', { detail: this.multiple ? values : values[0], bubbles: true, composed: true }),
+      );
+      return;
+    }
     // A single file control keeps what it had when the new pick was refused outright.
     if (!this.multiple && !kept.length) return;
     this._files = this.multiple ? [...this._files, ...kept.map((k) => k.file)] : kept.map((k) => k.file);

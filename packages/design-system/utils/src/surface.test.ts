@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { INTERACTIVE_SPECS, tierDeclCSS, tierRulesCSS } from './index';
+import { declCSS, INTERACTIVE_SPECS, restPrefix, tierDeclCSS, tierRulesCSS } from './index';
 import {
   generateTierCSS,
   readTier,
@@ -79,20 +79,23 @@ describe('surface', () => {
   describe('tier declarations', () => {
     const spec: [string, string] = ['gap', 'gap'];
 
-    it('falls back down through the tiers beneath it', () => {
+    it('sets the resting value, falling back down through the tiers beneath it', () => {
       // This chain is what makes a tier *cascade through* rather than replace: something set only
       // in smUpProps still applies at lg, because lg falls back through md and sm on the way down.
       expect(tierDeclCSS('lg', '--we-ds-', spec)).toBe(
-        'gap: var(--we-ds-lg-gap, var(--we-ds-md-gap, var(--we-ds-sm-gap, var(--we-ds-gap))));',
+        '--we-ds-at-gap: var(--we-ds-lg-gap, var(--we-ds-md-gap, var(--we-ds-sm-gap, var(--we-ds-gap))));',
       );
-      expect(tierDeclCSS('sm', '--we-ds-', spec)).toBe('gap: var(--we-ds-sm-gap, var(--we-ds-gap));');
+      expect(tierDeclCSS('sm', '--we-ds-', spec)).toBe('--we-ds-at-gap: var(--we-ds-sm-gap, var(--we-ds-gap));');
     });
 
-    it('keeps the spec fallback at the base of the chain', () => {
-      // Otherwise a mdUpProps mentioning only `gap` would blank out the component's token default
-      // for everything else it did not mention.
+    it('leaves the spec fallback to where the resting value is read', () => {
+      // A mdUpProps mentioning only `gap` must not blank out the token default of anything else: the
+      // declaration reading the resting value keeps it.
       const withFallback: [string, string, string] = ['border-radius', 'radius', 'var(--we-radius-400)'];
-      expect(tierDeclCSS('md', '--we-btn-', withFallback)).toContain('var(--we-btn-radius, var(--we-radius-400))');
+      expect(tierDeclCSS('md', '--we-btn-', withFallback)).not.toContain('--we-radius-400');
+      expect(declCSS(restPrefix('--we-btn-'), withFallback)).toBe(
+        'border-radius: var(--we-btn-at-radius, var(--we-radius-400));',
+      );
     });
 
     it('emits one rule per tier, ascending, against the given target', () => {

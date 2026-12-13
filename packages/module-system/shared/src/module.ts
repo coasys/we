@@ -344,6 +344,12 @@ export interface ModuleLauncher {
   busyWhen?: string;
   /** A store key: whether to offer the launcher at all here. */
   availableWhen?: string;
+  /**
+   * What a press begins, while the launcher is not active, that nobody should have begun for them
+   * without being asked: `'a call, with your microphone on'`. Absent: a press only shows something.
+   * Read by anything that presses the launcher on the person's behalf, which asks first.
+   */
+  starts?: string;
 }
 
 /** Where a settings value may be decided, least to most specific — the order they resolve in. */

@@ -1,0 +1,74 @@
+[
+  {
+    "file": "declaration-desktop-paper.webp",
+    "route": "/declaration",
+    "page": "The declaration",
+    "device": "desktop",
+    "theme": "paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "stories-desktop-paper.webp",
+    "route": "/stories",
+    "page": "About",
+    "device": "desktop",
+    "theme": "paper",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "declaration-mobile-paper.webp",
+    "route": "/declaration",
+    "page": "The declaration",
+    "device": "mobile",
+    "theme": "paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "stories-mobile-paper.webp",
+    "route": "/stories",
+    "page": "About",
+    "device": "mobile",
+    "theme": "paper",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "declaration-desktop-grove.webp",
+    "route": "/declaration",
+    "page": "The declaration",
+    "device": "desktop",
+    "theme": "grove",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "stories-desktop-grove.webp",
+    "route": "/stories",
+    "page": "About",
+    "device": "desktop",
+    "theme": "grove",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "declaration-mobile-grove.webp",
+    "route": "/declaration",
+    "page": "The declaration",
+    "device": "mobile",
+    "theme": "grove",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "stories-mobile-grove.webp",
+    "route": "/stories",
+    "page": "About",
+    "device": "mobile",
+    "theme": "grove",
+    "width": 390,
+    "height": 844
+  }
+]

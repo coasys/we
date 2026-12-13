@@ -7,10 +7,12 @@ import type {
   LocalFieldMeta,
   QueryDescriptor,
   RouteParamsBinding,
+  ThemeOverrides,
   ValidationRule,
 } from '@we/schema-shared';
 import {
   applyThemeVars,
+  clearThemeVars,
   deepUnwrap,
   expandDefinitions,
   forEachChild,
@@ -62,7 +64,8 @@ import { Dynamic } from 'solid-js/web';
 
 import { AnimateRenderer } from './AnimateRenderer';
 import { ConditionalRenderer } from './ConditionalRenderer';
-import { keepRows } from './keptRows';
+import { copyPlain, keepRows } from './keptRows';
+import { READING_LINE_EVENTS, watchesReadingLine, watchReadingLine } from './readingLine';
 import { SurfaceRenderer } from './SurfaceRenderer';
 import type { RendererOutput, RenderProps, SchemaNode } from './types';
 import { useVisualEditor } from './VisualEditorContext';
@@ -103,6 +106,39 @@ function permitted(key: string, value: unknown, native: boolean): unknown {
 /** The name a scope node binds its value under — its `as`, which is a name only when it is text. */
 function scopeName(as: unknown, fallback: string): string {
   return typeof as === 'string' ? as : fallback;
+}
+
+/** The value an expression answers now: read through, where it resolved to a reactive accessor. */
+function readResolved(resolved: unknown): unknown {
+  return typeof resolved === 'function' && REACTIVE_ACCESSOR in resolved
+    ? (resolved as unknown as () => unknown)()
+    : resolved;
+}
+
+/**
+ * The theme a node draws its subtree in: `theme` written out, or an expression answering one — a
+ * card drawn in the theme of the record it shows. Read inside a computation, so it follows the
+ * expression. Anything that is not a theme's parameter object is no theme, and the subtree is drawn
+ * in the one around it.
+ */
+function themeAccessor(
+  raw: unknown,
+  stores: RendererStores,
+  context: Record<string, unknown>,
+): () => ThemeOverrides | undefined {
+  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return () => undefined;
+  if (!('$' in raw)) return () => raw;
+  const resolved = resolveProp(raw, stores, context, solidReactivity.memo);
+  return () => {
+    const value = deepUnwrap(readResolved(resolved));
+    return value && typeof value === 'object' && !Array.isArray(value) ? value : undefined;
+  };
+}
+
+/** Apply a node's theme to the element carrying it, or take an earlier one off when it has none now. */
+function applyNodeTheme(el: HTMLElement, theme: ThemeOverrides | undefined): void {
+  if (theme) applyThemeVars(el, theme);
+  else clearThemeVars(el);
 }
 
 function assignToHost(host: HTMLElement & Record<string, unknown>, key: string, value: unknown): void {
@@ -965,7 +1001,8 @@ function RenderNode(
       const routeParams = stores.$routeParams as RouteParamsBinding | undefined;
 
       // Precedence: URL param > persisted value > declared initial.
-      const initialValue = resolveLocalInitial(field, resolveInitial(rawInitial), {
+      const atMount = resolveInitial(rawInitial);
+      const initialValue = resolveLocalInitial(field, atMount, {
         routeParams,
         storage: persistKey ? localStorage : undefined,
       });
@@ -995,6 +1032,27 @@ function RenderNode(
             }
           : baseSetter;
       scopeFields.push(name);
+
+      // The field follows its parameter when the address changes it — a link, Back or Forward —
+      // under the same precedence as at mount, so the address always describes what is on screen.
+      // A node that stays mounted across navigation (a template's root) otherwise kept the value it
+      // mounted with: the Library's "Mine", a link to `?shelf=mine`, drew the marketplace shelf.
+      // Only a change of the parameter's text is followed; a write's own mirror reads back as the
+      // value just written.
+      if (syncSpec && routeParams) {
+        let seen = untrack(() => routeParams.get(syncSpec.name));
+        createEffect(() => {
+          const text = routeParams.get(syncSpec.name);
+          if (text === seen) return;
+          seen = text;
+          baseSetter(
+            resolveLocalInitial(field, declaredInitial, {
+              routeParams,
+              storage: persistKey ? localStorage : undefined,
+            }),
+          );
+        });
+      }
 
       const [touched, setTouched] = createSignal(false);
       const rules: ValidationRule[] = field.validate ?? [];
@@ -1035,11 +1093,20 @@ function RenderNode(
         Object.keys(rawInitial).some((k) => k.startsWith('$'))
       ) {
         const reactiveVal = resolveProp(rawInitial, stores, context, solidReactivity.memo);
+        const current = () =>
+          typeof reactiveVal === 'function' && REACTIVE_ACCESSOR in (reactiveVal as object)
+            ? (reactiveVal as () => unknown)()
+            : reactiveVal;
+        // A value restored from the URL or the device stands until the initial changes: the first
+        // run only subscribes, unless the initial moved while it was waiting to run.
+        let restored = initialValue !== atMount;
+        const waitingOn = restored ? untrack(current) : undefined;
         createEffect(() => {
-          const next =
-            typeof reactiveVal === 'function' && REACTIVE_ACCESSOR in (reactiveVal as object)
-              ? (reactiveVal as () => unknown)()
-              : reactiveVal;
+          const next = current();
+          if (restored) {
+            restored = false;
+            if (Object.is(next, waitingOn)) return;
+          }
           set(next as never);
           setTouched(false);
         });
@@ -1216,16 +1283,17 @@ function RenderNode(
         `display: contents` still generates no box, so this changes nothing about layout — the
         element exists to carry variables and to be something the derivation can measure against.
       */
-      const themed = node.theme;
+      const themed = themeAccessor(node.theme, stores, effectiveContext);
       let themeEl: HTMLDivElement | undefined;
       createEffect(() => {
-        if (themeEl) applyThemeVars(themeEl, themed);
+        const theme = themed();
+        if (themeEl) applyNodeTheme(themeEl, theme);
       });
       return (
         <div
           ref={(el: HTMLDivElement) => (themeEl = el)}
           style={{ display: 'contents' }}
-          data-we-theme={themed.themeName}
+          data-we-theme={themed()?.themeName}
         >
           {fragment}
         </div>
@@ -1435,7 +1503,8 @@ function RenderNode(
               } else {
                 // Rows arrive with `id` already copied off the prototype, so the store proxy has a
                 // stable id for $profile.id action args.
-                setItem(reconcile(rows[0], { merge: true }));
+                // Copied first, as everywhere a store is reconciled — see `copyPlain`.
+                setItem(reconcile(copyPlain(rows[0]), { merge: true }));
                 setHasItem(true);
               }
             },
@@ -1447,6 +1516,28 @@ function RenderNode(
           if (!started) setHasItem(false);
         });
       }
+    } else if (rawItems && typeof rawItems === 'object' && !Array.isArray(rawItems) && '$' in rawItems) {
+      /*
+        One value the page already has, under a name: `find(…)` of a store's list, say. The same
+        shape a query's row takes, so its children read it the same way and keep their state while
+        it changes; nothing is drawn while it answers nothing, as nothing is while a query finds none.
+      */
+      const resolved = resolveProp(rawItems, stores, effectiveContext, solidReactivity.memo);
+      createEffect(() => {
+        const value = readResolved(resolved);
+        if (value && typeof value === 'object' && !Array.isArray(value)) {
+          /*
+            Copied first. `reconcile` writes into the objects the store already holds, and the store
+            took the first value's nested objects as they were: moving from one value to the next
+            wrote the second into the first's own lists. The Library's featured composition did
+            that to the composition it opened on, so the grid below showed the featured one twice.
+          */
+          setItem(reconcile(copyPlain(value as Record<string, unknown>), { merge: true }));
+          setHasItem(true);
+        } else {
+          setHasItem(false);
+        }
+      });
     }
 
     const childContext = { ...effectiveContext, [asKey]: item };
@@ -1477,7 +1568,9 @@ function RenderNode(
       // `get` reads reactively, so this effect re-runs once a `fetch` lands and the profile appears.
       const cached = identities.get(did);
       if (cached) {
-        setAgentStore(reconcile(cached, { merge: true }));
+        // Copied first: reconciled as it is, moving to another person wrote them into the first
+        // person's cached profile. See `copyPlain`.
+        setAgentStore(reconcile(copyPlain(cached), { merge: true }));
         setHasAgent(true);
       } else {
         identities.fetch(did);
@@ -1706,7 +1799,8 @@ function RenderNode(
     if (ns) return node.theme ? { display: 'contents' as const, ...ns } : ns;
     return { display: 'contents' as const };
   });
-  const themeAttr = createMemo(() => node.theme?.themeName);
+  const themed = themeAccessor(node.theme, stores, effectiveContext);
+  const themeAttr = createMemo(() => themed()?.themeName);
   const isWebComponent = node.type?.includes('-') ?? false;
 
   // Register this wrapper div in the visual editor node registry.
@@ -1754,10 +1848,29 @@ function RenderNode(
     through the *ambient* theme's measurements. A green theme inside a violet app was drawn with a
     violet's chroma ceilings.
   */
-  createEffect(() => {
-    const themed = node.theme;
-    if (themed && wrapperRef) applyThemeVars(wrapperRef, themed);
-  });
+  if (node.theme) {
+    createEffect(() => {
+      const theme = themed();
+      if (wrapperRef) applyNodeTheme(wrapperRef, theme);
+    });
+  }
+
+  // Arriving on the reading line and leaving it — see `readingLine.ts`. The handlers are this node's
+  // own, resolved as its other events are, and called with an event naming which it was.
+  if (watchesReadingLine(node.props)) {
+    createEffect(() => {
+      const target = wrapperRef?.firstElementChild ?? wrapperRef;
+      if (!target) return;
+      onCleanup(
+        watchReadingLine(target, (inView) => {
+          const handler = propMemos[inView ? 'onInView' : 'onOutOfView']?.();
+          const run = asThisNode(Array.isArray(handler) ? composeHandlers(handler) : handler);
+          if (typeof run === 'function')
+            untrack(() => (run as (event: Event) => unknown)(new CustomEvent(inView ? 'inview' : 'outofview')));
+        }),
+      );
+    });
+  }
 
   /**
    * Build this node's children ONCE and reuse the result.
@@ -1831,6 +1944,7 @@ function RenderNode(
       const attrs: Record<string, unknown> = {};
       for (const [key, memo] of Object.entries(propMemos)) {
         if (isEventProp(key)) {
+          if ((READING_LINE_EVENTS as readonly string[]).includes(key)) continue;
           const val = memo();
           attrs[key] = asThisNode(Array.isArray(val) ? composeHandlers(val) : val);
         }
@@ -1868,6 +1982,7 @@ function RenderNode(
   const reactiveAttrs = createMemo(() => {
     const attrs: Record<string, unknown> = {};
     for (const [key, memo] of Object.entries(propMemos)) {
+      if ((READING_LINE_EVENTS as readonly string[]).includes(key)) continue;
       const val = memo();
       if (isEventProp(key)) attrs[key] = asThisNode(Array.isArray(val) ? composeHandlers(val) : val);
       else attrs[key] = permitted(key, val, native);

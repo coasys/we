@@ -11,7 +11,7 @@
  * names every app's chrome is drawn with.
  */
 import { confirmModal, railItem } from '@we/schema-kit';
-import type { SchemaNode } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 /**
  * The flag the guest's question opens on. Declare it in the rail's `localState`: the menu sets it and
@@ -29,17 +29,45 @@ export const GUEST_LOGOUT_FLAG = 'confirmGuestLogout';
   click to choose between options there is room to show. Joining is the one that most needs showing:
   a desktop build has no address bar, so an address somebody was sent needs a visible place to go.
 */
+/** What a row does once chosen, after whatever the rail asks to happen first. */
+const chosen = (first: SchemaProp | undefined, action: SchemaProp): SchemaProp => (first ? [first, action] : action);
+
+export interface RailRowOptions {
+  /**
+   * An action run before each row's own whenever one is chosen: on a phone, where the rail covers the
+   * window, shutting it, so what was chosen is what shows (`closeWhenCompact`).
+   */
+  onChoose?: SchemaProp;
+}
+
 /** The ways to a new space: a group's `after`, under the spaces. */
-export function railAddSpace(): SchemaNode[] {
+export function railAddSpace(opts: RailRowOptions = {}): SchemaNode[] {
   return [
-    railItem({ icon: 'plus', label: 'Create a space', onClick: { $invoke: 'shell.openCreateSpace' } }),
-    railItem({ icon: 'link', label: 'Join a space', onClick: { $invoke: 'shell.openJoinSpace' } }),
+    // Keyed: a space's assistant points at them by these.
+    {
+      ...railItem({
+        icon: 'plus',
+        label: 'Create a space',
+        onClick: chosen(opts.onChoose, { $invoke: 'shell.openCreateSpace' }),
+      }),
+      key: 'create-space',
+    },
+    {
+      ...railItem({
+        icon: 'link',
+        label: 'Join a space',
+        onClick: chosen(opts.onChoose, { $invoke: 'shell.openJoinSpace' }),
+      }),
+      key: 'join-space',
+    },
   ];
 }
 
-export interface RailAccountOptions {
+export interface RailAccountOptions extends RailRowOptions {
   /** The About entry's label, `'About Coasys'`. Leave it out where the app's mark already opens About. */
   about?: string;
+  /** Where the menu opens: `'right-end'`, beside the rail, unless the rail can be the window's width. */
+  placement?: SchemaProp;
 }
 
 /** The person at the foot of the rail, and the question a guest is asked before logging out. */
@@ -47,7 +75,7 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
   const menu: SchemaNode = {
     type: 'DropdownMenu',
     props: {
-      placement: 'right-end',
+      placement: opts.placement ?? 'right-end',
       items: [
         { id: 'profile', label: 'Profile', icon: 'user' },
         ...(opts.about ? [{ id: 'about', label: opts.about, icon: 'info' }] : []),
@@ -57,13 +85,17 @@ export function railAccount(opts: RailAccountOptions = {}): SchemaNode[] {
         {
           $if: {
             condition: { $: "arg.id == 'profile'" },
-            then: [{ $invoke: 'appStore.deactivateApp' }, { $invoke: 'shell.openView', args: ['profile'] }],
+            then: [
+              ...(opts.onChoose ? [opts.onChoose] : []),
+              { $invoke: 'appStore.deactivateApp' },
+              { $invoke: 'shell.openView', args: ['profile'] },
+            ],
           },
         },
         {
           $if: {
             condition: { $: "arg.id == 'about'" },
-            then: { $invoke: 'shell.openView', args: ['about'] },
+            then: chosen(opts.onChoose, { $invoke: 'shell.openView', args: ['about'] }),
           },
         },
         /*

@@ -1,4 +1,4 @@
-import { BASE_CLASS_LAYERS, getKeysForLayers } from '@we/design-utils';
+import { BASE_CLASS_LAYERS, BLEND_MODES, getKeysForLayers } from '@we/design-utils';
 import { RAMP_FAMILIES, TONES } from '@we/tokens';
 
 import type { ContextData, PropEntry } from './contextTypes';
@@ -116,6 +116,7 @@ const DS_PROP_OPTIONS: Record<string, string[]> = {
   ax: ['start', 'center', 'end', 'between', 'around', 'even', 'stretch'],
   ay: ['start', 'center', 'end', 'between', 'around', 'even', 'stretch'],
   bgFit: ['cover', 'contain'],
+  blend: [...BLEND_MODES],
   scrollbarWidth: ['auto', 'thin', 'none'],
   scrollbarGutter: ['auto', 'stable', 'stable both-edges'],
 };
@@ -242,6 +243,9 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   pointerEvents: 'visual',
   visibility: 'visual',
   transform: 'visual',
+  filter: 'visual',
+  blend: 'visual',
+  clip: 'visual',
   transition: 'visual',
   border: 'visual',
   borderColor: 'visual',

@@ -45,6 +45,13 @@ export class BundleListing extends WeNode {
   @Property({ through: 'we://bundle_id' })
   bundleId: string = '';
 
+  /**
+   * What the bundle brings, for a shelf to list it under: `''` for an app, or the one thing kept from
+   * a space — `recordType`, `workflow` or `policy` — when it brings only that.
+   */
+  @Property({ through: 'we://bundle_kind' })
+  kind: string = '';
+
   /** The bundle file, as JSON — what `readBundle` reads when it is installed. */
   @Property({ through: 'we://bundle_file', resolveLanguage: FILE_STORAGE_LANGUAGE })
   bundle: string | null = null;

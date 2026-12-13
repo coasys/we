@@ -26,6 +26,7 @@ import type {
   SchemaPort,
 } from '@we/backend-shared';
 import {
+  AgentExistsError,
   createInMemoryEphemeralPort,
   createLivePool,
   frozenInDev,
@@ -54,6 +55,8 @@ export interface InMemoryDatasetSeed {
   id: string;
   name: string;
   sharedUri?: string;
+  /** Other agents holding it, by DID: what `members` answers for it. Absent, nobody else. */
+  members?: string[];
 }
 
 export interface InMemoryLifecycle extends DatasetLifecyclePort {
@@ -77,6 +80,7 @@ export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): In
     uuid: string;
     name: string;
     sharedUri?: string;
+    members?: string[];
     tables: Record<string, unknown[]>;
   };
   const datasets = new Map<string, Entry>();
@@ -153,8 +157,8 @@ export function createInMemoryLifecycle(initial: InMemoryDatasetSeed[] = []): In
       return toRef(e);
     },
 
-    members() {
-      return Promise.resolve([]);
+    members(id) {
+      return Promise.resolve([...(datasets.get(id)?.members ?? [])]);
     },
 
     subscribe(handlers) {
@@ -202,7 +206,7 @@ export function createInMemoryAgentSession(opts: InMemoryAgentOptions = {}): Age
      * rather than a silent key replacement.
      */
     signUp(credentials) {
-      if (hasAgent) return Promise.reject(new Error('an agent already exists'));
+      if (hasAgent) return Promise.reject(new AgentExistsError());
       password = credentials.password;
       hasAgent = true;
       unlocked = true;

@@ -30,7 +30,7 @@ import type { ReactivityPort } from '@we/reactivity';
 import { sameTemplateContent } from '@we/schema-shared';
 
 import { assistantTraceAvailable, createAssistantTrace } from './assistant/assistantTrace';
-import { ASSISTANT_POINT_TARGETS, assistantScreenActions } from './assistant/screenActions';
+import { assistantPointTargets, assistantScreenActions, type LayoutEditing } from './assistant/screenActions';
 import type { BackendConnector } from './backend/types';
 import { spaceFactsOf } from './bundles/spaceFacts';
 import { createAppClocks, provideAppClocks } from './clocks';
@@ -41,14 +41,17 @@ import type { FirstScreen } from './firstScreen';
 import { consumeGuestBootTarget } from './guestLink';
 import { createOperations } from './invokeOperation';
 import { createLeaveGuards } from './leaveGuards';
+import { createLibrary } from './library/library';
 import type { LiveTemplates } from './liveTemplate';
 import type { PlatformPort } from './platform/port';
 import type { PlatformAdapter } from './platform/types';
+import { exampleSummaries, loadExamples } from './registries/examples';
 import { decideSafeMode } from './safeMode';
+import { getSeed } from './seedRegistry';
 import { createAccountStore } from './stores/AccountStore';
 import { createAppearance } from './stores/appearance';
 import { createAppStore } from './stores/AppStore';
-import { createAssistantStore } from './stores/AssistantStore';
+import { assistantOffered, createAssistantStore } from './stores/AssistantStore';
 import { createBundleStore } from './stores/BundleStore';
 import { createChatStore } from './stores/ChatStore';
 import { createClockStore } from './stores/ClockStore';
@@ -59,7 +62,7 @@ import { createEditTarget } from './stores/editTarget';
 import { createHistoryStore } from './stores/HistoryStore';
 import { createIdentityStore } from './stores/IdentityStore';
 import { createInterpretationStore } from './stores/InterpretationStore';
-import { createLayoutStore } from './stores/LayoutStore';
+import { createLayoutStore, type LayoutHostState } from './stores/LayoutStore';
 import { createModelAdminStore } from './stores/ModelAdminStore';
 import { createPolicyStore, type SpaceAdministration } from './stores/PolicyStore';
 import { createPresenceStore } from './stores/PresenceStore';
@@ -93,6 +96,8 @@ export interface StoreCompositionDeps {
   credential: Credential;
   /** How the host holds a live template document — see `shared/liveTemplate.ts`. */
   liveTemplates: LiveTemplates;
+  /** What the layout store reads of the page: whether a cover asks for the whole window. */
+  layoutHost: LayoutHostState;
   /** The signal order and task workflow the space store writes. */
   spaceHost: SpaceHostState;
 }
@@ -163,7 +168,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     the app and its lanes declare, the outlets a template draws into, and the window they are laid out
     against — this composition's own, so a second one in the page draws none of them.
   */
-  const layoutStore = createLayoutStore({ reactivity, platform, shellStore });
+  const layoutStore = createLayoutStore({ reactivity, platform, shellStore, host: deps.layoutHost });
   // It routes a chat open to a panel (or the sheet on a narrow window) and needs nothing else.
   const chatStore = createChatStore({ reactivity, platform, layoutStore });
   // Before the session: accounts are directories on disk, readable with no executor running. The
@@ -283,6 +288,8 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       editTarget,
       // Built below, after the space store it reads; only asked once a person sends a request.
       policy: () => policyStore,
+      // Built below, beside the assistant that shares it; only asked once a person sends a request.
+      library: () => library,
     }),
     reactivity,
   );
@@ -359,8 +366,69 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     );
   }
 
+  // The space's own copy only: a built-in or library template is not the space's to change.
+  const spaceTemplateRecordId = () => {
+    const at = templateStore.storedAt(templateStore.currentTemplate);
+    return at && at.dataset === datasetStore.currentDataset()?.handle ? at.recordId : undefined;
+  };
+  /*
+    The space's layout in the editor, for the assistant panel's switch and the assistant: the session
+    the rail's layout button opens. Back to preview keeps the session, as its own eye does; only
+    `stop` closes it.
+  */
+  const layoutEditing: LayoutEditing = {
+    available: () => !!spaceTemplateRecordId(),
+    visual: () => editorSession.isEditingTemplate() && editorSession.contentMode() === 'visual',
+    set: (visual) => {
+      if (!visual) {
+        if (reactivity.untrack(editorSession.isEditingTemplate)) editorSession.setContentMode('preview');
+        return true;
+      }
+      if (!reactivity.untrack(editorSession.isEditingTemplate) && !editorSession.enterTemplateEditing('edit'))
+        return false;
+      editorSession.setContentMode('visual');
+      return true;
+    },
+    stop: () => editorSession.exitTemplateEditing(),
+  };
+  // The person's library as the assistants reach it; the workflow store is made below, read only in a reply.
+  const library = createLibrary({
+    library: () => datasetStore.rootDataset()?.handle ?? null,
+    marketplace: () => datasetStore.marketplaceDataset()?.handle ?? null,
+    here: () => datasetStore.currentDataset()?.handle ?? null,
+    space: () => {
+      const facts = spaceFactsOf({
+        sessionStore,
+        datasetStore,
+        spaceStore,
+        templateStore,
+        themeStore,
+        shapeStore,
+        workflowStore,
+        policyStore,
+      });
+      if (!facts) return null;
+      const view = policyStore.policy();
+      return {
+        name: facts.name,
+        recordTypes: facts.recordTypes,
+        workflows: facts.workflows,
+        policy: { format: view.format, permissions: view.permissions },
+      };
+    },
+    addRecordTypes: (bundleId, types) => shapeStore.addRecordTypes(bundleId, types),
+    keepTheme: async () => {
+      const worn = spaceStore.spaceDefaultThemeId() || themeStore.currentThemeId();
+      const name = themeStore.allThemes().find((t) => t.id === worn)?.name || 'Kept look';
+      return themeStore.createTheme(name, 'paint-bucket', worn, 'personal');
+    },
+    now: () => Date.now(),
+    examples: { summaries: () => [...exampleSummaries], load: loadExamples },
+  });
   const assistantStore = createAssistantStore({
     reactivity,
+    // The app in use decides first (Coasys's says no), then the deployment; WE's says nothing, and so offers it.
+    offered: () => assistantOffered(templateStore.appTemplate().meta, getSeed().host?.ui?.assistant),
     timers: platform.timers,
     space: {
       dataset: () => {
@@ -381,11 +449,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         const names = new Set(defined.map((entry) => entry.name));
         return [...defined, ...datasetStore.currentDatasetEntities().filter((entry) => !names.has(entry.name))];
       },
-      // The space's own copy only: a built-in or library template is not the space's to change.
-      templateRecordId: () => {
-        const at = templateStore.storedAt(templateStore.currentTemplate);
-        return at && at.dataset === datasetStore.currentDataset()?.handle ? at.recordId : undefined;
-      },
+      templateRecordId: spaceTemplateRecordId,
       // The space's own theme, where its default is one kept in the space.
       themeRecordId: () => {
         const id = spaceStore.spaceDefaultThemeId();
@@ -413,6 +477,18 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
         return result;
       },
     },
+    // Another space's place is named from the person's spaces and shown by going there.
+    spaces: () =>
+      spaceStore
+        .spaces()
+        .filter((row) => row.kind !== 'joinable' && row.id)
+        .map((row) => ({ id: row.id, name: row.name, ...(row.avatar ? { avatar: row.avatar } : {}) })),
+    goToSpace: (id) => {
+      const row = spaceStore.spaces().find((r) => r.id === id);
+      if (row) void spaceStore.navigateToSpace(row.spaceId);
+    },
+    storage: platform.storage,
+    now: () => platform.now(),
     me: () => sessionStore.me()?.did,
     converse: () => {
       const model = sessionStore.backendPorts()?.languageModel;
@@ -468,8 +544,10 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       if (id) await setSpaceTheme(id);
       return id;
     },
-    ui: assistantScreenActions({ shellStore, editorStore, spaceStore }),
-    pointTargets: ASSISTANT_POINT_TARGETS,
+    ui: assistantScreenActions({ shellStore, editorStore, spaceStore, layout: layoutEditing }),
+    pointTargets: () => assistantPointTargets(),
+    layoutEditing,
+    library,
     // The ones a person picks from in the rail's picker, and the space's own: what a card can be.
     themes: () => {
       const seen = new Set<string>();
