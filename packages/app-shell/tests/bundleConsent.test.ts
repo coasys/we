@@ -63,6 +63,7 @@ describe('the agreement on the install record', () => {
     pages: [],
     themes: [],
     recordTypes: [],
+    requiredModels: {},
     workflows: [],
     operations: {},
   } as never;

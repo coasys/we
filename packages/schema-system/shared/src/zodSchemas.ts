@@ -547,6 +547,9 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
         functions: z.array(z.string()).optional(),
         modules: z.array(z.string()).optional(),
         optionalModules: z.array(z.string()).optional(),
+        models: z.record(z.string(), z.string()).optional(),
+        workflows: z.record(z.string(), z.string()).optional(),
+        operations: z.record(z.string(), z.string()).optional(),
       })
       .strict()
       .optional(),

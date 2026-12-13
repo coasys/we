@@ -76,8 +76,15 @@ export {
   CONTRACT_NAMESPACES,
   contractMemberNamed,
   contractOf,
+  modelNeeds,
+  modelsNamedBy,
+  requiredNames,
 } from './contracts';
 export type {
+  ModelNeed,
+  ModelSources,
+  NamedModels,
+  RequiredNames,
   HostContract,
   HostOnlyUse,
   NamedCatalogs,

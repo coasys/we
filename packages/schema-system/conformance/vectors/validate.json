@@ -2125,6 +2125,172 @@
       ]
     },
     {
+      "id": "validate.requires.models.listed",
+      "note": "a record type the space provides is named once its IRI is listed in requires.models",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "models": {
+              "Sighting": "https://birds.example/#Sighting"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
+      "id": "validate.requires.models.unlisted",
+      "note": "a record type that is neither built in nor listed resolves to nothing: an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["$queries", "q", "entity"],
+          "message": "Unknown model \"Sighting\" in $query."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.models.name-not-iri-tail",
+      "note": "a model entry whose name is not its IRI's last segment names a type no space holds under that name",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "models": {
+              "Sighting": "https://birds.example/#Observation"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": "Sighting"
+          }
+        }
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "models", "Sighting"],
+          "message": "Lists \"Sighting\" as https://birds.example/#Observation, but a space holds that type under the name \"Observation\": a type's IRI ends with its name. Use \"Observation\" in the body and here."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.models.not-an-iri",
+      "note": "an alias list entry that is not an absolute IRI is an error",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": [],
+            "workflows": {
+              "tasks": "tasks"
+            }
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ]
+      },
+      "valid": false,
+      "errors": [
+        {
+          "at": ["meta", "requires", "workflows", "tasks"],
+          "message": "\"tasks\" is not an IRI. List each workflow by the IRI it means."
+        }
+      ]
+    },
+    {
+      "id": "validate.requires.models.computed",
+      "note": "a type chosen at run time is generic over the space and needs no entry",
+      "document": {
+        "schemaVersion": 1,
+        "meta": {
+          "name": "Case",
+          "description": "A validator case",
+          "icon": "check",
+          "requires": {
+            "contracts": []
+          }
+        },
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-text",
+            "children": ["x"]
+          }
+        ],
+        "$queries": {
+          "q": {
+            "entity": {
+              "$": "'Post'"
+            }
+          }
+        }
+      },
+      "valid": true,
+      "errors": []
+    },
+    {
       "id": "validate.module-function.clash",
       "note": "a function two modules both lend is an error where it is called: which one answers is not known",
       "document": {

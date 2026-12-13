@@ -50,8 +50,14 @@ const template = (children: unknown[], extra: Record<string, unknown> = {}): unk
   ...extra,
 });
 
+/** A template reading one query, `q`, declared on its root. */
+const querying = (document: unknown, entity: unknown): unknown => ({
+  ...(document as object),
+  $queries: { q: { entity } },
+});
+
 /** A template declaring `requires`, around `children`. */
-const requiring = (requires: Record<string, string[]>, children: unknown[]): unknown => ({
+const requiring = (requires: Record<string, string[] | Record<string, string>>, children: unknown[]): unknown => ({
   ...(template(children) as object),
   meta: { ...meta, requires },
 });
@@ -510,6 +516,38 @@ export const VALIDATE_CASES: ValidateCase[] = [
     "a module's function names its module, which requires.modules must list; it names no catalog",
     requiring({ functions: [], modules: [] }, [text({ $: "count(votesTally({ options: 'a, b' }))" })]),
     { modules: [{ id: 'votes', functions: ['votesTally'] }] },
+  ),
+  /* ── meta.requires: names by IRI ───────────────────────────────────────────────────────── */
+  C(
+    'validate.requires.models.listed',
+    'a record type the space provides is named once its IRI is listed in requires.models',
+    querying(
+      requiring({ contracts: [], models: { Sighting: 'https://birds.example/#Sighting' } }, [text('x')]),
+      'Sighting',
+    ),
+  ),
+  C(
+    'validate.requires.models.unlisted',
+    'a record type that is neither built in nor listed resolves to nothing: an error',
+    querying(requiring({ contracts: [] }, [text('x')]), 'Sighting'),
+  ),
+  C(
+    'validate.requires.models.name-not-iri-tail',
+    "a model entry whose name is not its IRI's last segment names a type no space holds under that name",
+    querying(
+      requiring({ contracts: [], models: { Sighting: 'https://birds.example/#Observation' } }, [text('x')]),
+      'Sighting',
+    ),
+  ),
+  C(
+    'validate.requires.models.not-an-iri',
+    'an alias list entry that is not an absolute IRI is an error',
+    requiring({ contracts: [], workflows: { tasks: 'tasks' } }, [text('x')]),
+  ),
+  C(
+    'validate.requires.models.computed',
+    'a type chosen at run time is generic over the space and needs no entry',
+    querying(requiring({ contracts: [] }, [text('x')]), { $: "'Post'" }),
   ),
   C(
     'validate.module-function.clash',

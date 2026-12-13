@@ -78,7 +78,7 @@ A template MAY declare in `meta.requires` what it needs of a host beyond the cor
 and operations:
 
 ```json
-"requires": { "contracts": ["navigation", "view-state"], "optionalContracts": ["shell"], "functions": ["calendar"], "modules": ["call"], "optionalModules": ["flux"] }
+"requires": { "contracts": ["navigation", "view-state"], "optionalContracts": ["shell"], "functions": ["calendar"], "modules": ["call"], "optionalModules": ["flux"], "models": { "Sighting": "https://birds.example/#Sighting" } }
 ```
 
 | Key                 | Value                                                                                                                                                            |
@@ -88,9 +88,32 @@ and operations:
 | `functions`         | The [function catalogs](../host-functions/catalogs.md) whose functions it calls, by id (`calendar`, `reactions`). A catalog id is written here and nowhere else. |
 | `modules`           | The modules whose store (`modules.<id>.<member>`), parts (`$part`), panels (`meta.panels` naming `module`) or functions it names and cannot work without.        |
 | `optionalModules`   | The modules it names in the same ways and does without where they are absent: what reads them draws no value, and the rest of the template works.                |
+| `models`            | The record types it names that the space or another bundle provides: the name the body uses, to the type's IRI ([Names by IRI](#names-by-iri)).                  |
+| `workflows`         | The workflows it names that something else provides: name to IRI.                                                                                                |
+| `operations`        | The declared operations it calls that something else provides: path (`<namespace>.<name>`) to IRI.                                                               |
 
-`requires` holds these five keys only; any other is an error, since a host cannot tell an extension
+`requires` holds these eight keys only; any other is an error, since a host cannot tell an extension
 it may skip from one the template cannot work without. A module in both lists is required.
+
+### Names by IRI
+
+A template's body names record types, workflows and operations by short name, as people and language
+models write them. What a name means is an IRI ([Records: IRIs](../records/rdf.md#iris)), so the same
+template means the same thing in every space it is installed in.
+
+- **WE's built-in record types** and **whatever the template's own bundle declares** resolve by name
+  with no entry: their manifests give them IRIs.
+- **Anything else** is listed in `models`, `workflows` or `operations`, name to IRI:
+  `"models": { "Sighting": "https://birds.example/#Sighting" }`. A record type's IRI ends with its
+  name, so a model entry's name MUST be its IRI's last segment, and an entry MUST NOT give one of the
+  built-in types another IRI.
+- **A name computed at run time** (a query whose `entity` is an expression) is generic over the
+  space's types, as an operation's `{ "category": "any" }` is, and needs no entry.
+
+A validator MUST report as an error a record type the body names that resolves through none of these,
+and an entry that is not an absolute IRI. A host setting a bundle up in a space MUST refuse it, saying
+which type, where the space holds no type of a listed IRI under its name, or holds a different type
+under that name. Two bundles whose types have the same IRI bring one type, whoever brought it first.
 
 **Absent, nothing is promised.** A template with no `requires` is written for one host (in WE, WE's
 own), may name whatever that host offers, and is checked as before.

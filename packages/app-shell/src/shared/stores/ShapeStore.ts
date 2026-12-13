@@ -27,7 +27,9 @@
  */
 import type { ModelDefinition } from '@we/agent-tools';
 import {
+  CORE_RECORD_NAMESPACE,
   type DatasetHandle,
+  type EntityManifest,
   ModuleSchemasRefused,
   type ShapeInput,
   shapeNamespace,
@@ -36,11 +38,13 @@ import {
   validateManifest,
 } from '@we/backend-shared';
 import { createJsonShapeStore, getRegisteredEntityNames, Shape } from '@we/entities';
+import { CORE_MANIFEST } from '@we/entities/manifest';
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { BundleRecordType } from '@we/schema-shared';
 
 import { generateShapeDraft as runShapeGeneration, type ShapeGenerationTransport } from '../ai/shapeGeneration';
+import { bundleTypeIri, requiredModelProblems, storedTypeIri } from '../bundles/requiredModels';
 import { distinctSignal } from '../distinctSignal';
 import { hostSlot } from '../hostSlot';
 import { interpretationCandidatesOf } from '../kernels/recordCatalog';
@@ -269,11 +273,18 @@ export interface ShapeStore {
   defineModel: (definition: ModelDefinition) => Promise<string>;
   /**
    * Write record types a bundle brings into a space — the one on screen, or the joined dataset
-   * `datasetId` names — and adopt them, skipping any the space already has from the same bundle.
-   * Resolves with why each could not be added (empty when all were). The caller decides who may: this
-   * is wiring, not template API.
+   * `datasetId` names — and adopt them, skipping any the space already has under the same IRI.
+   * `required` is what the bundle's templates name by IRI and do not bring (`meta.requires.models`):
+   * a space that does not hold each under its name is refused before anything is written. Resolves
+   * with why each could not be added (empty when all were). The caller decides who may: this is
+   * wiring, not template API.
    */
-  addRecordTypes: (bundleId: string, types: readonly BundleRecordType[], datasetId?: string) => Promise<string[]>;
+  addRecordTypes: (
+    bundleId: string,
+    types: readonly BundleRecordType[],
+    datasetId?: string,
+    required?: Readonly<Record<string, string>>,
+  ) => Promise<string[]>;
   /** Delete a shape record. Its installed shape and data remain in the space (uninstall semantics are deliberate). */
   deleteModel: (shapeRecordId: string) => Promise<void>;
 
@@ -1005,6 +1016,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     bundleId: string,
     types: readonly BundleRecordType[],
     datasetId?: string,
+    required: Readonly<Record<string, string>> = {},
   ): Promise<string[]> {
     const current = untrack(datasetStore.currentDataset);
     const target = datasetId ? untrack(datasetStore.datasets).find((d) => d.id === datasetId) : current;
@@ -1019,9 +1031,9 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       reads as empty until its read lands, which would save a second record of a type it holds.
     */
     const loaded = onScreen && untrack(shapesLoaded);
-    let present: Map<string, { shapeId?: string }>;
-    // With nothing to add there is nothing to compare, and no read to make.
-    if (!types.length) {
+    let present: Map<string, { name: string; shapeId?: string; manifest?: EntityManifest | null }>;
+    // With nothing to add or check there is nothing to compare, and no read to make.
+    if (!types.length && !Object.keys(required).length) {
       present = new Map();
     } else if (loaded) {
       present = new Map(untrack(spaceShapes).map((shape) => [shape.name, shape]));
@@ -1036,6 +1048,17 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       the space's `Message` was refused as naming an unknown class.
     */
     const ownClasses = loaded || !types.length ? [] : ((await ports.foreignEntries(dataset).catch(() => [])) ?? []);
+    /*
+      What the app's templates name by IRI and do not bring (`meta.requires.models`): the space must
+      hold each under its name, or the app's sections would read another kind of record. Checked
+      before anything is adopted, so a space that cannot hold the app is left exactly as it was.
+    */
+    const missing = requiredModelProblems(required, {
+      core: new Map(Object.keys(CORE_MANIFEST.entities).map((name) => [name, `${CORE_RECORD_NAMESPACE}${name}`])),
+      space: new Map([...present.values()].map((shape) => [shape.name, storedTypeIri(shape)])),
+      bundle: new Map(types.map((type) => [type.name, bundleTypeIri(bundleId, type)])),
+    });
+    if (missing.length) return missing;
     const adopted: ShapeInput[] = [];
     let refused = false;
     for (const type of types) {
@@ -1043,7 +1066,8 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       const shapeId = `we://shapes/bundle/${bundleId}/${type.name}`;
       const already = present.get(type.name);
       if (already) {
-        if (already.shapeId !== shapeId)
+        // One type when the IRIs agree, whoever brought it: two apps using one vocabulary share it.
+        if (already.shapeId !== shapeId && storedTypeIri(already) !== bundleTypeIri(bundleId, type))
           problems.push(`it already has a kind of record called "${type.name}" that this app did not bring`);
         continue;
       }

@@ -1,3 +1,4 @@
+import { CORE_RECORD_NAMESPACE } from '@we/backend-shared';
 import {
   BASE_CLASS_LAYERS,
   CSS_PROP_TO_VAR_SUFFIX,
@@ -21,7 +22,7 @@ import { radius, role, semanticValues, space, TONES } from '@we/tokens';
 
 import { FUNCTION_CATALOG_OF, FUNCTION_CATALOGS } from './catalogs';
 import type { ContextData, OperationEntry, StateMemberMeta } from './contextTypes';
-import { catalogsNamedBy, CONTRACT_NAMESPACES, describeHostOnly, hostOnlyUses } from './contracts';
+import { catalogsNamedBy, CONTRACT_NAMESPACES, describeHostOnly, hostOnlyUses, requiredNames } from './contracts';
 import { expandDefinitions, REF_TYPE, type RefProps, unresolvedRef } from './definitions';
 import { HOST_PART_IDS, isHostPartId } from './hostPartIds';
 import { isRelativePath } from './navigationPaths';
@@ -80,6 +81,11 @@ export type ValidationContext = {
    */
   movedMembers: Map<string, string>;
   entityNames: Set<string>;
+  /**
+   * WE's built-in record types, by name, to their class IRI. A template may name them without
+   * listing them in `meta.requires.models`, and may not list one under another IRI.
+   */
+  coreEntityIris?: Map<string, string>;
   dsPropToLayer: Map<string, string>;
   /**
    * Functions the host lends to expressions beyond the core library and the renderer's own: every
@@ -503,8 +509,10 @@ export function buildValidationContext(data: ContextData): ValidationContext {
 
   // Models
   const entityNames = new Set<string>();
+  const coreEntityIris = new Map<string, string>();
   for (const model of data.models) {
     entityNames.add(model.name);
+    coreEntityIris.set(model.name, `${CORE_RECORD_NAMESPACE}${model.name}`);
   }
 
   for (const name of data.shellComponents ?? []) {
@@ -597,6 +605,7 @@ export function buildValidationContext(data: ContextData): ValidationContext {
     storeMemberMeta,
     movedMembers,
     entityNames,
+    coreEntityIris,
     dsPropToLayer,
     hostFunctions,
     ...(modules ? { modules } : {}),
@@ -3158,6 +3167,8 @@ export function validateSemantic(schema: unknown, context: ValidationContext): V
   // stores and modules are added below.
   const declared = context;
   context = withAbsentOptional(schema, context);
+  // The types it lists in `meta.requires.models` are types it may name: the space provides them.
+  context = withEntities(context, Object.keys(requiredNames(schema).models));
   // If the schema declares custom stores/components in meta, extend the known sets for this validation
   // meta.stores supports two formats:
   //   string[]  — just declares store names exist (original behavior)
@@ -3396,7 +3407,53 @@ export function requiresIssues(schema: unknown, context: ValidationContext): Val
     });
 
   checkRequires(schema, context, errors);
+  checkRequiredNames(schema, context, errors);
   return errors;
+}
+
+/** The last segment of an IRI: what follows its namespace, after the last "/", "#" or "://". */
+function iriTail(iri: string): string {
+  const at = Math.max(iri.lastIndexOf('/'), iri.lastIndexOf('#'));
+  return at === -1 ? '' : iri.slice(at + 1);
+}
+
+/**
+ * `meta.requires.models`, `workflows` and `operations`: each entry an absolute IRI.
+ *
+ * A record type's IRI is its namespace followed by its name, so the type a space holds under a model
+ * entry's IRI is called by the IRI's last segment: an entry whose name differs from it names a type no
+ * space can hold under that name. An entry naming one of WE's built-in types must give that type's
+ * own IRI, or the body's name would mean two things.
+ */
+function checkRequiredNames(schema: unknown, context: ValidationContext, errors: ValidationError[]): void {
+  const lists = requiredNames(schema);
+  const absolute = /^[a-z][a-z0-9+.-]*:\S+$/i;
+  for (const [kind, list] of Object.entries(lists) as [keyof typeof lists, Record<string, string>][])
+    for (const [name, iri] of Object.entries(list)) {
+      const path = `meta.requires.${kind}.${name}`;
+      if (!absolute.test(iri)) {
+        errors.push({
+          path,
+          message: `"${iri}" is not an IRI. List each ${kind.slice(0, -1)} by the IRI it means.`,
+          severity: 'error',
+        });
+        continue;
+      }
+      if (kind !== 'models') continue;
+      if (iriTail(iri) !== name)
+        errors.push({
+          path,
+          message: `Lists "${name}" as ${iri}, but a space holds that type under the name "${iriTail(iri)}": a type's IRI ends with its name. Use "${iriTail(iri)}" in the body and here.`,
+          severity: 'error',
+        });
+      const builtIn = context.coreEntityIris?.get(name);
+      if (builtIn !== undefined && builtIn !== iri)
+        errors.push({
+          path,
+          message: `"${name}" is WE's built-in type ${builtIn}; listing it as ${iri} would make the name mean two things. Leave built-in types out of the list.`,
+          severity: 'error',
+        });
+    }
 }
 
 /**

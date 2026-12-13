@@ -182,6 +182,7 @@ describe('deploymentBase', () => {
     pages: [],
     themes: [],
     recordTypes: [],
+    requiredModels: {},
     workflows: [],
     starters: [],
     operations: {},

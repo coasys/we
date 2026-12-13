@@ -413,6 +413,14 @@ export type TemplateMeta = {
    * is written here and nowhere else: a function is called by its own name. Wherever `contracts` or
    * `functions` is written, the validator errs on a catalog called and not listed and on an id that
    * is not a catalog; `functions` alone does not declare the template portable.
+   *
+   * `models`, `workflows` and `operations` are alias lists: the name the body uses, to the IRI it
+   * means. They list only what the template expects the space or another bundle to provide. WE's
+   * built-in types and whatever the template's own bundle declares resolve by name already, because
+   * their manifests give them IRIs (`recordIris.ts`). A type the body names that resolves through
+   * none of these is an error, and an install into a space without a type of that IRI, under that
+   * name, is refused (`modelNeeds`). A name computed at run time is generic over the space's types and
+   * needs no entry.
    */
   requires?: {
     contracts?: string[];
@@ -420,6 +428,12 @@ export type TemplateMeta = {
     functions?: string[];
     modules?: string[];
     optionalModules?: string[];
+    /** Record type name in the body → its class IRI (`{ "Sighting": "https://birds.example/#Sighting" }`). */
+    models?: Record<string, string>;
+    /** Workflow name in the body → its IRI. */
+    workflows?: Record<string, string>;
+    /** Operation path in the body (`<namespace>.<name>`) → its IRI. */
+    operations?: Record<string, string>;
   };
   stores?: string[] | StoreDeclaration;
   components?: string[];

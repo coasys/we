@@ -33,6 +33,8 @@ export interface InstalledBundle {
   views: string[];
   /** Kept whole: a space set up later needs the definitions, and the file is gone by then. */
   recordTypes: BundleRecordType[];
+  /** What its templates name by IRI and do not bring, checked against a space as it is set up. */
+  requiredModels?: Record<string, string>;
   /** Kept whole for the same reason. Absent on an install from before a bundle could bring them. */
   workflows?: WorkflowDefinition[];
   /** Its declared operations, kept whole as judged at install, registered under its id while it is here. */
@@ -90,6 +92,7 @@ export function installedEntry(
     ...(pieces.themes.length ? { themes: pieces.themes.map((theme) => theme.id) } : {}),
     views: pieces.views.map((view) => view.id),
     recordTypes: pieces.recordTypes,
+    ...(Object.keys(pieces.requiredModels).length ? { requiredModels: pieces.requiredModels } : {}),
     ...(pieces.workflows.length ? { workflows: pieces.workflows } : {}),
     ...(Object.keys(pieces.operations).length ? { operations: pieces.operations } : {}),
     ...(pieces.display ? { display: pieces.display } : {}),
