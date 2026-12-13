@@ -1209,139 +1209,30 @@ const moreMenu: SchemaNode = {
 };
 
 /**
- * Switch this call between Direct and Relay — for everyone in it, for this call only.
- *
- * A switch drops every participant's audio and video until the new connections come up, so it is
- * never automatic and never one click: flipping the Relay toggle opens this confirmation, which says
- * what happens before anyone is disconnected. Uses the sheet's `confirmSwitch` local state.
- */
-const topologySwitch: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: {
-      $: 'local.confirmSwitch && modules.call.hasSessionBackend && modules.call.callConfigSupported && !modules.call.switchingTopology',
-    },
-    then: {
-      type: 'Column',
-      props: { gap: '200', p: '300', bg: 'surface', r: '200', border: '1px solid border' },
-      children: [
-        {
-          type: 'we-text',
-          props: { variant: 'body' },
-          children: [
-            {
-              $: "modules.call.topology == 'sfu' ? 'Turn off Relay for this call?' : 'Turn on Relay for this call?'",
-            },
-          ],
-        },
-        {
-          type: 'we-text',
-          props: { variant: 'footnote', color: 'text-faint' },
-          children: ['Everyone reconnects now. Audio and video stop for a few seconds. Only this call changes.'],
-        },
-        {
-          type: 'Row',
-          props: { gap: '200', ax: 'end' },
-          children: [
-            {
-              type: 'we-button',
-              props: { size: 'sm', variant: 'ghost', onClick: { $setLocal: 'confirmSwitch', value: false } },
-              children: ['Cancel'],
-            },
-            {
-              type: 'we-button',
-              props: {
-                size: 'sm',
-                variant: 'solid',
-                onClick: [
-                  { $setLocal: 'confirmSwitch', value: false },
-                  {
-                    $invoke: 'modules.call.switchTopology',
-                    args: [{ $: "modules.call.topology == 'sfu' ? 'mesh' : 'sfu'" }],
-                  },
-                ],
-              },
-              children: ['Reconnect everyone'],
-            },
-          ],
-        },
-      ],
-    },
-  },
-};
-
-/** The Relay switch's props: it shows the real topology and only asks; the confirmation does the switching. */
-const relaySwitchProps = {
-  size: 'sm',
-  label: 'Relay',
-  checked: { $: "modules.call.topology == 'sfu'" },
-  disabled: {
-    $: '!(modules.call.hasSessionBackend && modules.call.callConfigSupported) || modules.call.switchingTopology',
-  },
-  onChange: { $setLocal: 'confirmSwitch', value: true },
-};
-
-/**
- * The call's transport, as the call settings sheet shows it: one Relay toggle (off is Direct), a
- * footnote saying the current mode, the mesh limit warning, and the confirmation
- * ({@link topologySwitch}). See {@link callSettingsModal}.
- *
- * `we-switch` flips itself when clicked, but the toggle must show the real topology until the switch
- * happens. Opening the confirmation swaps the switch for a fresh one (the `$if` branches), which
- * drops that self-flip; Cancel swaps it back, again showing the real mode.
+ * Direct or Relay: how this call is carried, for everyone in it, for this call only. Two sides of one
+ * switch, drawn like the bar's Page and Canvas (`modeSwitch` in the Coasys cartridge); pressing the
+ * other side switches the call (`switchTopology`) and everyone reconnects. Disabled where the backend cannot switch,
+ * and while a switch is under way. See {@link callSettingsModal}.
  */
 const topologySection: SchemaNode = {
-  type: 'Column',
-  props: { gap: '100' },
+  type: 'Row',
+  props: { gap: '100', p: '100', r: 'control', bg: 'surface-sunken', width: '100%' },
   children: [
-    {
-      type: 'Row',
-      props: { gap: '200', ay: 'center', ax: 'between', width: '100%' },
-      children: [
-        { type: 'we-text', props: { variant: 'body' }, children: ['Relay'] },
-        {
-          type: '$if',
-          props: {
-            condition: { $: 'local.confirmSwitch' },
-            then: { type: 'we-switch', props: relaySwitchProps },
-            else: { type: 'we-switch', props: relaySwitchProps },
-          },
-        },
-      ],
-    },
-    {
-      type: 'we-text',
-      props: { variant: 'footnote', color: 'text-faint' },
-      children: [
-        {
-          $: "modules.call.switchingTopology ? 'Reconnecting everyone…' : modules.call.topology == 'sfu' ? 'Relay: the call goes through a server.' : 'Direct: everyone connects to each other.'",
-        },
-      ],
-    },
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'modules.call.topologySwitchedBy && !modules.call.switchingTopology' },
-        then: {
-          type: 'we-text',
-          props: { variant: 'footnote', color: 'text-faint' },
-          children: ["Switched for this call only. The space's setting is unchanged."],
-        },
+    { icon: 'graph', label: 'Direct', topology: 'mesh' },
+    { icon: 'broadcast', label: 'Relay', topology: 'sfu' },
+  ].map(({ icon, label, topology }) => ({
+    type: 'we-button',
+    props: {
+      flex: '1',
+      variant: { $: `modules.call.topology == '${topology}' ? 'soft' : 'ghost'` },
+      disabled: {
+        $: '!(modules.call.hasSessionBackend && modules.call.callConfigSupported) || modules.call.switchingTopology',
       },
+      // The store ignores a press on the side that is already on.
+      onClick: { $invoke: 'modules.call.switchTopology', args: [topology] },
     },
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'modules.call.connectionInfo.meshLimitReached' },
-        then: {
-          type: 'we-text',
-          props: { variant: 'footnote', color: 'warning' },
-          children: ['Too many people for a direct call. Turn on Relay to keep the call clear.'],
-        },
-      },
-    },
-    topologySwitch,
-  ],
+    children: [{ type: 'we-icon', props: { name: icon } }, label],
+  })),
 };
 
 /**
@@ -1382,54 +1273,37 @@ const callSettingsPopover: SchemaNode = {
 };
 
 /**
- * In-call settings — the Relay toggle (Direct or Relay) and its confirmation. Video quality is
- * automatic and the participant count is on the stage, so neither is here.
+ * In-call settings: the Direct or Relay switch ({@link topologySection}). Video quality is automatic
+ * and the participant count is on the stage, so neither is here.
  *
  * A modal sheet in the overlay layer, opened by the store's `settingsOpen` from the gear or from the
  * More menu's "Call settings…". Sized and centred by the host, so it is always inside the window
  * however small the call's own box is, and scrolls rather than spilling when the window is short.
- *
- * Only `confirmSwitch` is local, for {@link topologySwitch}'s confirmation. It is declared on the
- * wrapper rather than the gear, which is the reason it was never available to a menu line.
  */
 export const callSettingsModal: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: 'modules.call.active && modules.call.settingsOpen' },
     then: {
-      type: 'Column',
-      props: { styles: { display: 'contents' } },
-      $localState: { confirmSwitch: { type: 'boolean', initial: false } },
+      type: 'we-modal',
+      props: { size: 'sm', close: { $invoke: 'modules.call.closeCallSettings' } },
       children: [
         {
-          type: 'we-modal',
-          props: { size: 'sm', close: { $invoke: 'modules.call.closeCallSettings' } },
+          type: 'we-text',
+          props: { variant: 'heading-sm', tag: 'h2' },
+          slot: 'header',
+          children: ['Call settings'],
+        },
+        topologySection,
+        {
+          type: 'Row',
+          props: { ax: 'end', width: '100%' },
+          slot: 'footer',
           children: [
             {
-              type: 'we-text',
-              props: { variant: 'heading-sm', tag: 'h2' },
-              slot: 'header',
-              children: ['Call settings'],
-            },
-            {
-              type: 'Column',
-              props: { gap: '300' },
-              children: [
-                // ── Relay: how the call is carried, and the switch ──
-                topologySection,
-              ],
-            },
-            {
-              type: 'Row',
-              props: { ax: 'end', width: '100%' },
-              slot: 'footer',
-              children: [
-                {
-                  type: 'we-button',
-                  props: { variant: 'solid', onClick: { $invoke: 'modules.call.closeCallSettings' } },
-                  children: ['Done'],
-                },
-              ],
+              type: 'we-button',
+              props: { variant: 'solid', onClick: { $invoke: 'modules.call.closeCallSettings' } },
+              children: ['Done'],
             },
           ],
         },

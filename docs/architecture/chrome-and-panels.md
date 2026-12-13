@@ -312,10 +312,9 @@ Three rules about the call keep its chrome from covering or clipping anything.
 **Settings are a sheet.** Call settings are `callSettingsModal`, a modal in the overlay layer
 (slot anchor `'overlay'`, order 121 in `callModule`). The store's `settingsOpen` opens it, from the
 gear or the More menu, the way `deviceSettingsModal` opens. A small floating call window cannot
-clip it, because it is not drawn inside the window. It holds one Relay toggle (off is a direct call,
-on is a call through a server) with a sentence saying which, the "too many people for a direct call"
-warning, and a confirmation before the call reconnects. The toggle shows the call's real route until
-the switch happens, and is disabled, not hidden, where switching is not supported. Video quality is
+clip it, because it is not drawn inside the window. It holds one switch with two sides, Direct and
+Relay, drawn like the bar's Page and Canvas. Pressing the other side switches the call for everyone
+in it; the switch is disabled, not hidden, where switching is not supported. Video quality is
 automatic and the sheet has no control for it; the number of people in the call is read from the
 stage's tiles (`data-call-tile`), not from the sheet.
 
