@@ -202,7 +202,7 @@ const feed: SchemaNode = row(
     head,
     composer(),
     when(
-      'local.postsLoaded',
+      'answered(local.postsStatus)',
       when(
         `count(${FEED}) > 0`,
         each(`local.oldest ? reverse(${FEED}) : ${FEED}`, 'post', postCard('post')),
@@ -387,7 +387,7 @@ const thread: SchemaNode = col(
 );
 
 export const homeView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'hollyhock-home',
   meta: { name: 'Home', description: 'The feed', icon: 'house', role: 'view', segment: 'home' },
   type: 'Column',

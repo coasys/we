@@ -4,7 +4,7 @@ import { readTemplate, templateVersionProblem } from './templateFormat';
 import { zSchemaNode, zTemplateSchema } from './zodSchemas';
 
 /**
- * `info` is advice that is neither wrong nor risky — a WE-host-only member, say. It never makes a
+ * `info` is advice that is neither wrong nor risky. It never makes a
  * schema invalid and never refuses an edit.
  */
 export type ValidationError = { path: string; message: string; severity: 'error' | 'warning' | 'info' };

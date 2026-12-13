@@ -160,7 +160,7 @@ It returns the \`$if\` as well as the modal, and clears \`open\` from all three 
 Cancel, and the action's \`onSuccess\`.
 
 - \`open\` and \`close\` are **expressions**, so a dialog gated on a store flag
-  (\`{ $: 'shapeStore.confirmDiscard' }\`) or on a string id works the same way.
+  (\`{ $: 'weApp.recordTypes.confirmDiscard' }\`) or on a string id works the same way.
 - \`cancel\` for a cancel button that does more than close — "Keep editing" dismisses the question
   and leaves the wizard behind it open.
 - \`tone: 'accent'\` for a question with no casualty; the default \`danger\` picks a warning icon and
@@ -218,7 +218,7 @@ person can type into must ask before throwing that away.**
 \`\`\`ts
 const guard = discardGuard({
   dirty: { $: 'local.name || local.description' },
-  close: { $invoke: 'shellStore.setCreateSpaceOpen', args: [false] },
+  close: { $invoke: 'weApp.chrome.setCreateSpaceOpen', args: [false] },
   title: 'Discard this space?',
   body: 'The name, description and images you have entered will be lost.',
 });
@@ -378,7 +378,7 @@ somebody renames the thing, which is identity art contradicting the identity.
 
 A community can define a model this morning and record one this afternoon; the feed that lists it
 was written before either. So a card cannot name the fields. It reads how the model asks to be
-shown — \`entities.displays\`, derived from the same declaration the form comes from — and draws
+shown — \`recordTypes.displays\`, derived from the same declaration the form comes from — and draws
 whatever is there:
 
 \`\`\`json
@@ -388,7 +388,7 @@ whatever is there:
   "children": [
     {
       "type": "Card",
-      "$localState": { "display": { "type": "object", "initial": { "$": "entities.displays['Sighting']" } } },
+      "$localState": { "display": { "type": "object", "initial": { "$": "recordTypes.displays['Sighting']" } } },
       "children": [
         {
           "type": "$if",
@@ -436,11 +436,11 @@ whatever is there:
 Nothing here names a property of \`Sighting\`. \`row[local.display.title]\` reads whichever property the
 declaration (or the derivation) says is the title; the detail rows switch on \`field.kind\`, which is
 resolved once in the store so a template switches on one word. Add branches for \`image\`, \`url\`,
-\`color\` and \`longText\` as a layout needs them — the kinds are listed under \`entities.displays\`.
+\`color\` and \`longText\` as a layout needs them — the kinds are listed under \`recordTypes.displays\`.
 
-The \`$localState\` holding the display is a convenience: \`entities.displays['Sighting']\` could be
+The \`$localState\` holding the display is a convenience: \`recordTypes.displays['Sighting']\` could be
 read in place each time. For a feed of *mixed* types, index by the row instead —
-\`entities.displays[row.type]\` — and the same card draws every kind of record the space holds.
+\`recordTypes.displays[row.type]\` — and the same card draws every kind of record the space holds.
 
 **A picture held by relation.** A community model carries its photo as a relation to an
 \`ImageBlock\` rather than as a string, so \`display.media\` is empty and \`display.mediaRelation\`
@@ -719,10 +719,10 @@ there is no room for it, and a hidden-but-present label is still in the accessib
 found by find-in-page.
 
 On a phone there is no hover: a tap reports the pointer arriving and nothing reports it leaving.
-Below \`sm\` (\`layoutStore.narrowWindow\`) WE's rail is a bar across the top instead — the kit's
+Below \`sm\` (\`weApp.layout.narrowWindow\`) WE's rail is a bar across the top instead — the kit's
 \`railShell({ compact })\` draws it — whose mark is a \`we-button\` labelled "Menu"
 (\`{ "$toggleLocal": "expanded" }\`, \`expanded\` bound to \`local.expanded\`) that opens the rail over
-the whole window. \`onMouseEnter\` is gated on \`!layoutStore.narrowWindow\`, and every row that goes
+the whole window. \`onMouseEnter\` is gated on \`!weApp.layout.narrowWindow\`, and every row that goes
 somewhere also shuts the rail (\`closeWhenCompact\`), so the place chosen is what shows. The app's
 \`meta.frame.narrow\` gives the page the band under the bar rather than the column beside it.
 

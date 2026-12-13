@@ -21,13 +21,14 @@ export interface ContractCase extends Omit<ContractCaseInput, 'world'> {
   contract:
     | 'navigation'
     | 'view-state'
+    | 'session'
     | 'layout'
     | 'presence'
     | 'identity'
     | 'space-settings'
     | 'appearance'
     | 'vocabulary'
-    | 'entities'
+    | 'record-types'
     | 'workflows'
     | 'shell'
     | 'history';
@@ -251,12 +252,7 @@ const SPACE = ['navigation.spacePath', 'navigation.viewNav'];
 const PANELS = ['viewState.panelInstances'];
 const LAYOUT = ['layout.layoutDirty', 'layout.collapsedLanes'];
 const ROSTER = ['presence.available', 'presence.peers', 'presence.online', 'presence.onlineHere'];
-const SETTINGS = [
-  'spaceSettings.currentSpace',
-  'spaceSettings.canAdministerCurrentSpace',
-  'spaceSettings.spaceDefaultTemplateId',
-  'spaceSettings.spaceDefaultThemeId',
-];
+const SETTINGS = ['spaceSettings.currentSpace', 'spaceSettings.canAdministerCurrentSpace', 'spaceSettings.viewSlots'];
 const CLOCKS = ['viewState.clocks'];
 const TEMPLATES = ['appearance.switcherGroups', 'appearance.currentSwitcherId', 'appearance.templateOverrideOptions'];
 const THEMES = [
@@ -271,14 +267,14 @@ const RANGE = { action: 'viewState.configure', args: ['main', { from: 0, to: 600
 const STATES = ['vocabulary.taskStates', 'vocabulary.offeredTaskStates'];
 const KINDS = ['vocabulary.involvementKinds', 'vocabulary.offeredInvolvementKinds'];
 const ENTITIES = [
-  'entities.displays',
-  'entities.kinds',
-  'entities.creatable',
-  'entities.declared',
-  'entities.spaceModels',
-  'entities.hintable',
-  'entities.interpretable',
-  'entities.entitiesLoaded',
+  'recordTypes.displays',
+  'recordTypes.kinds',
+  'recordTypes.creatable',
+  'recordTypes.declared',
+  'recordTypes.spaceDefined',
+  'recordTypes.hintable',
+  'recordTypes.interpretable',
+  'recordTypes.declaredStatus',
 ];
 
 const task = (id: string, title: string, status: string): WorldRecord => ({
@@ -1139,6 +1135,24 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: ['~/about'],
   }),
 
+  // ── session ───────────────────────────────────────────────────────────────
+  c({
+    id: 'session.read-signed-in',
+    contract: 'session',
+    note: 'Signed in, the sign-in step is past every screen, and the described step asks for nothing and offers nothing.',
+    address: '/space/garden',
+    observe: ['session.signInStep', 'session.signIn'],
+  }),
+  c({
+    id: 'session.answer-a-step-that-moved-on',
+    contract: 'session',
+    note: 'Answering a step with an action it no longer offers is refused as no-step, and changes nothing.',
+    address: '/space/garden',
+    observe: ['session.signInStep'],
+    action: 'session.submitSignIn',
+    args: ['unlock', {}],
+  }),
+
   // ── identity ──────────────────────────────────────────────────────────────
   c({
     id: 'identity.read',
@@ -1147,7 +1161,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     address: '/space/garden',
     observe: [
       'identity.ownProfile',
-      'identity.ownProfileLoaded',
+      'identity.ownProfileStatus',
       'identity.profiles',
       'identity.memberDids',
       'identity.ownDids',
@@ -1161,7 +1175,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Somebody who published no name is still named: the name is assembled and never empty.',
     world: 'unnamed',
     address: '/space/notebook',
-    observe: ['identity.ownProfile', 'identity.ownProfileLoaded', 'identity.memberDids'],
+    observe: ['identity.ownProfile', 'identity.ownProfileStatus', 'identity.memberDids'],
   }),
   c({
     id: 'identity.devices-are-their-person',
@@ -1198,7 +1212,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: ['identity.readMarkers'],
     backend: 'held',
     action: 'ops.core.markRead',
-    args: [{ node: 'urn:example:garden-plan', space: 'garden' }, { dataset: 'datasetStore.rootDataset' }],
+    args: [{ node: 'urn:example:garden-plan', space: 'garden' }, { dataset: 'weApp.spaces.rootDataset' }],
   }),
 
   // ── space-settings ────────────────────────────────────────────────────────
@@ -1421,7 +1435,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'The states the community arranged come first, in its order; the rest follow by what each counts as, a withdrawn one listed but not offered.',
     world: 'vocabulary',
     address: '/space/garden',
-    observe: [...STATES, 'vocabulary.vocabularyLoaded'],
+    observe: [...STATES, 'vocabulary.taskStatesStatus'],
   }),
   c({
     id: 'vocabulary.ties-by-slug',
@@ -1498,27 +1512,27 @@ export const CONTRACT_CASES: ContractCase[] = [
 
   // ── entities ──────────────────────────────────────────────────────────────
   c({
-    id: 'entities.as-declared',
-    contract: 'entities',
+    id: 'record-types.as-declared',
+    contract: 'record-types',
     note: 'A space that defined nothing: the built-in kinds, every class from where it is declared, and what a pass may write.',
     address: '/space/garden',
     observe: ENTITIES,
   }),
   c({
-    id: 'entities.model-defined',
-    contract: 'entities',
+    id: 'record-types.model-defined',
+    contract: 'record-types',
     note: 'A kind the community defined is made first, drawn from its own declaration, and offered to a pass reading a conversation.',
     world: 'modelled',
     address: '/space/garden',
     observe: ENTITIES,
   }),
   c({
-    id: 'entities.vocabulary-change-redraws-status',
-    contract: 'entities',
+    id: 'record-types.vocabulary-change-redraws-status',
+    contract: 'record-types',
     note: 'A state the community names is one a task’s status offers at once.',
     world: 'vocabulary',
     address: '/space/garden',
-    observe: ['entities.displays'],
+    observe: ['recordTypes.displays'],
     action: 'ops.core.createTaskState',
     args: [{ space: GARDEN, name: 'Shipped', semantic: 'done' }],
   }),
@@ -1533,7 +1547,7 @@ export const CONTRACT_CASES: ContractCase[] = [
     observe: [
       'workflows.workflowsAvailable',
       'workflows.list',
-      'workflows.listLoaded',
+      'workflows.listStatus',
       'workflows.runs',
       'workflows.byRecord',
       'workflows.details',
@@ -1808,9 +1822,9 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Asking for the host’s model editor makes, changes and removes no model.',
     world: 'modelled',
     address: '/space/garden',
-    observe: ['shell.activeView', 'entities.spaceModels'],
-    action: 'shell.openModelEditor',
-    args: [{ $read: ['entities.spaceModels', 0, 'id'] }],
+    observe: ['shell.activeView', 'recordTypes.spaceDefined'],
+    action: 'shell.openRecordTypeEditor',
+    args: [{ $read: ['recordTypes.spaceDefined', 0, 'id'] }],
   }),
   c({
     id: 'shell.open-model-hints',
@@ -1818,8 +1832,8 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'Asking for the host’s AI hints dialog changes no model.',
     world: 'modelled',
     address: '/space/garden',
-    observe: ['shell.activeView', 'entities.spaceModels', 'entities.hintable'],
-    action: 'shell.openModelHints',
+    observe: ['shell.activeView', 'recordTypes.spaceDefined', 'recordTypes.hintable'],
+    action: 'shell.openRecordTypeHints',
     args: ['TaskBlock'],
   }),
   c({
@@ -1828,9 +1842,9 @@ export const CONTRACT_CASES: ContractCase[] = [
     note: 'A model the person agrees to delete leaves the community’s own.',
     world: 'prunes',
     address: '/space/garden',
-    observe: ['entities.spaceModels'],
-    action: 'shell.deleteModel',
-    args: [{ $read: ['entities.spaceModels', 0, 'id'] }],
+    observe: ['recordTypes.spaceDefined'],
+    action: 'shell.deleteRecordType',
+    args: [{ $read: ['recordTypes.spaceDefined', 0, 'id'] }],
   }),
   c({
     id: 'shell.launchers-as-joined',

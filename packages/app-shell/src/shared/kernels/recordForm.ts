@@ -10,7 +10,7 @@
  * every surface making a record derives the same one: the host's `we-record-form`, a template holding
  * a custom form in its own local state, and another host implementing either.
  *
- * Pure, and a function of its arguments only: the declarations are passed in (`entities.declared`),
+ * Pure, and a function of its arguments only: the declarations are passed in (`recordTypes.declared`),
  * so a template calling these through the `records` catalog reads nothing behind its own back. The
  * rules are pinned by the catalog's vectors (`function-catalogs.json`, the `records` cases).
  *
@@ -56,7 +56,7 @@ export interface DeclaredRelation {
 }
 
 /**
- * What a form reads of a kind's declaration — the members of an `entities.declared` row it needs.
+ * What a form reads of a kind's declaration — the members of a `recordTypes.declared` row it needs.
  *
  * `authorable` marks a model the community defined: every property of it is the author's, so all of
  * them are offered. A built-in kind instead names the fields a person fills in (`authoring`); the

@@ -98,7 +98,7 @@ keeps the master key — Link a device and Remove, which open the shell's identi
 
 Two screens come before a space. WE's sign-in form, which `boot.ts` places, gets a session. Then,
 once the session is ready, the first run (`firstRun.ts`) sits over the rail while
-`identityStore.needsFirstRun`. Its doors are "Create new identity", "Link to another device" (the
+`weApp.keys.needsFirstRun`. Its doors are "Create new identity", "Link to another device" (the
 identity window on `show-code`) and "Restore with recovery phrase" (on `restore`), each opening that
 window through `identityStore`; the last two are drawn off where `identityCapabilities` says the
 backend cannot. There is no Coasys-account login row: no flow exists for it.

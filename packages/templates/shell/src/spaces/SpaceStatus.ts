@@ -25,13 +25,13 @@ const lightBadge = (light: string, text: string): SchemaNode => ({
 export const syncBadge: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'spaceStore.spaceSync[space.id]' },
-    then: lightBadge('spaceStore.spaceSync[space.id].light', 'spaceStore.spaceSync[space.id].label'),
+    condition: { $: 'weApp.spaces.spaceSync[space.id]' },
+    then: lightBadge('weApp.spaces.spaceSync[space.id].light', 'weApp.spaces.spaceSync[space.id].label'),
   },
 };
 
-const STATUS = 'spaceStore.spaceStatus';
-const LOG = 'spaceStore.spaceLog';
+const STATUS = 'weApp.spaces.spaceStatus';
+const LOG = 'weApp.spaces.spaceLog';
 
 const card = (children: SchemaNode[]): SchemaNode => ({
   type: 'Column',
@@ -102,7 +102,7 @@ const logCard: SchemaNode = card([
               label: 'Level',
               value: { $: `${LOG}.level` },
               options: LEVELS,
-              onChange: { $invoke: 'spaceStore.setSpaceLogLevel', args: [{ $: 'event.detail' }] },
+              onChange: { $invoke: 'weApp.spaces.setSpaceLogLevel', args: [{ $: 'event.detail' }] },
             },
           },
           {
@@ -111,7 +111,7 @@ const logCard: SchemaNode = card([
               size: 'sm',
               variant: 'soft',
               text: { $: `${LOG}.following ? 'Pause' : 'Resume'` },
-              onClick: { $invoke: 'spaceStore.followSpaceLog', args: [{ $: `!${LOG}.following` }] },
+              onClick: { $invoke: 'weApp.spaces.followSpaceLog', args: [{ $: `!${LOG}.following` }] },
             },
           },
           {
@@ -121,7 +121,7 @@ const logCard: SchemaNode = card([
               variant: 'soft',
               text: 'Copy',
               disabled: { $: `!${LOG}.text` },
-              onClick: { $invoke: 'spaceStore.copySpaceLog' },
+              onClick: { $invoke: 'weApp.spaces.copySpaceLog' },
             },
           },
         ],

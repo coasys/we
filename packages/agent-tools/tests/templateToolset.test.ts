@@ -263,7 +263,7 @@ describe('the template documentation', () => {
         'template/core/expressions',
         'template/core/design-props',
         'template/components/we-button',
-        'template/stores/spaceStore',
+        'template/stores/weApp.spaces',
         'template/sections/patterns',
       ]),
     );
@@ -294,7 +294,9 @@ describe('the template documentation', () => {
 
   it('answers a topic with its text, and a path that is not one with nothing', async () => {
     expect(await templateToolset.docs.read('template/components/we-button')).toMatch(/- we-button/);
-    expect(await templateToolset.docs.read('template/stores/spaceStore')).toContain('spaceStore (WE-host-only):');
+    expect(await templateToolset.docs.read('template/stores/weApp.spaces')).toContain(
+      "weApp.spaces (WE's own we://app/spaces contract, 0.1.0; needs WE):",
+    );
     expect(await templateToolset.docs.read('template/nothing')).toBeUndefined();
   });
 });

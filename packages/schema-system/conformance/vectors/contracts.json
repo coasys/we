@@ -3,16 +3,17 @@
   "contracts": {
     "navigation": "0.5.0",
     "view-state": "0.2.0",
+    "session": "0.2.0",
     "layout": "0.2.0",
     "presence": "0.1.0",
-    "identity": "0.4.0",
-    "space-settings": "0.3.0",
+    "identity": "0.5.0",
+    "space-settings": "0.5.0",
     "appearance": "0.4.0",
-    "vocabulary": "0.1.0",
-    "entities": "0.4.0",
-    "workflows": "0.2.0",
+    "vocabulary": "0.2.0",
+    "record-types": "0.6.0",
+    "workflows": "0.3.0",
     "history": "0.1.0",
-    "shell": "0.6.0"
+    "shell": "0.7.0"
   },
   "worlds": {
     "community": {
@@ -7522,9 +7523,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -7593,9 +7591,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -7664,9 +7659,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -7745,10 +7737,7 @@
         "presence": ["roster"],
         "identity": ["members"],
         "space-settings": ["space", "policy"],
-        "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"]
+        "appearance": ["templates", "themes"]
       }
     },
     {
@@ -7977,9 +7966,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -8048,9 +8034,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -10750,6 +10733,49 @@
       }
     },
     {
+      "id": "session.read-signed-in",
+      "contract": "session",
+      "note": "Signed in, the sign-in step is past every screen, and the described step asks for nothing and offers nothing.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["session.signInStep", "session.signIn"],
+      "state": {
+        "session.signInStep": "ready",
+        "session.signIn": {
+          "actions": [],
+          "busy": false,
+          "error": "",
+          "fields": [],
+          "message": "",
+          "part": "",
+          "step": "ready",
+          "title": ""
+        }
+      }
+    },
+    {
+      "id": "session.answer-a-step-that-moved-on",
+      "contract": "session",
+      "note": "Answering a step with an action it no longer offers is refused as no-step, and changes nothing.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["session.signInStep"],
+      "action": "session.submitSignIn",
+      "args": ["unlock", {}],
+      "before": {
+        "session.signInStep": "ready"
+      },
+      "after": {
+        "session.signInStep": "ready"
+      },
+      "answer": {
+        "message": "That is not something this step offers any more.",
+        "status": "refused",
+        "why": "no-step"
+      },
+      "events": {}
+    },
+    {
       "id": "identity.read",
       "contract": "identity",
       "note": "Profiles as people published them, who is in the space, whom this person muted and what they read.",
@@ -10757,7 +10783,7 @@
       "address": "/space/garden",
       "observe": [
         "identity.ownProfile",
-        "identity.ownProfileLoaded",
+        "identity.ownProfileStatus",
         "identity.profiles",
         "identity.memberDids",
         "identity.ownDids",
@@ -10773,7 +10799,9 @@
           "lastName": "Rivers",
           "name": "Mae Rivers"
         },
-        "identity.ownProfileLoaded": true,
+        "identity.ownProfileStatus": {
+          "state": "ready"
+        },
         "identity.profiles": [
           {
             "bio": "Grows beans.",
@@ -10817,7 +10845,7 @@
       "note": "Somebody who published no name is still named: the name is assembled and never empty.",
       "world": "unnamed",
       "address": "/space/notebook",
-      "observe": ["identity.ownProfile", "identity.ownProfileLoaded", "identity.memberDids"],
+      "observe": ["identity.ownProfile", "identity.ownProfileStatus", "identity.memberDids"],
       "state": {
         "identity.ownProfile": {
           "bio": "",
@@ -10827,7 +10855,9 @@
           "lastName": "",
           "name": "Anonymous"
         },
-        "identity.ownProfileLoaded": true,
+        "identity.ownProfileStatus": {
+          "state": "ready"
+        },
         "identity.memberDids": ["did:example:me"]
       }
     },
@@ -10929,9 +10959,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -10966,9 +10993,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -10987,7 +11011,7 @@
           "space": "garden"
         },
         {
-          "dataset": "datasetStore.rootDataset"
+          "dataset": "weApp.spaces.rootDataset"
         }
       ],
       "before": {
@@ -11039,8 +11063,7 @@
       "observe": [
         "spaceSettings.currentSpace",
         "spaceSettings.canAdministerCurrentSpace",
-        "spaceSettings.spaceDefaultTemplateId",
-        "spaceSettings.spaceDefaultThemeId",
+        "spaceSettings.viewSlots",
         "spaceSettings.myModuleSettings"
       ],
       "state": {
@@ -11058,8 +11081,93 @@
           "name": "Garden"
         },
         "spaceSettings.canAdministerCurrentSpace": true,
-        "spaceSettings.spaceDefaultTemplateId": "",
-        "spaceSettings.spaceDefaultThemeId": "urn:example:theme-moss",
+        "spaceSettings.viewSlots": [
+          {
+            "accepts": {
+              "subject": "record"
+            },
+            "chosen": "",
+            "id": "inspector",
+            "label": "Inspector",
+            "options": []
+          },
+          {
+            "accepts": {
+              "entity": "CollectionBlock",
+              "kind": "canvas",
+              "subject": "record"
+            },
+            "chosen": "",
+            "id": "canvas",
+            "label": "Canvas",
+            "options": []
+          },
+          {
+            "accepts": {
+              "entity": "CollectionBlock",
+              "kind": "channel",
+              "subject": "record"
+            },
+            "chosen": "",
+            "id": "channel",
+            "label": "Channel",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "flows",
+            "label": "Flows",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "channels",
+            "label": "Channels",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "calls",
+            "label": "Calls",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "people",
+            "label": "People",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "dna",
+            "label": "Social DNA",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "agent"
+            },
+            "chosen": "",
+            "id": "person",
+            "label": "Person",
+            "options": []
+          }
+        ],
         "spaceSettings.myModuleSettings": [
           {
             "group": "reader",
@@ -11145,9 +11253,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -11157,17 +11262,11 @@
       "note": "Outside a space there is no space, and nothing to administer.",
       "world": "community",
       "address": "/settings",
-      "observe": [
-        "spaceSettings.currentSpace",
-        "spaceSettings.canAdministerCurrentSpace",
-        "spaceSettings.spaceDefaultTemplateId",
-        "spaceSettings.spaceDefaultThemeId"
-      ],
+      "observe": ["spaceSettings.currentSpace", "spaceSettings.canAdministerCurrentSpace", "spaceSettings.viewSlots"],
       "state": {
         "spaceSettings.currentSpace": null,
         "spaceSettings.canAdministerCurrentSpace": false,
-        "spaceSettings.spaceDefaultTemplateId": "",
-        "spaceSettings.spaceDefaultThemeId": ""
+        "spaceSettings.viewSlots": []
       }
     },
     {
@@ -11839,6 +11938,7 @@
         "appearance.currentSwitcherId": "plots"
       },
       "events": {
+        "space-settings": ["space"],
         "appearance": ["template", "theme"]
       }
     },
@@ -11872,6 +11972,7 @@
         ]
       },
       "events": {
+        "space-settings": ["space"],
         "appearance": ["template", "theme"]
       }
     },
@@ -11903,6 +12004,7 @@
         "appearance.currentThemeId": "urn:example:theme-moss"
       },
       "events": {
+        "space-settings": ["space"],
         "appearance": ["theme"]
       }
     },
@@ -12037,7 +12139,7 @@
       "note": "The states the community arranged come first, in its order; the rest follow by what each counts as, a withdrawn one listed but not offered.",
       "world": "vocabulary",
       "address": "/space/garden",
-      "observe": ["vocabulary.taskStates", "vocabulary.offeredTaskStates", "vocabulary.vocabularyLoaded"],
+      "observe": ["vocabulary.taskStates", "vocabulary.offeredTaskStates", "vocabulary.taskStatesStatus"],
       "state": {
         "vocabulary.taskStates": [
           {
@@ -12175,7 +12277,9 @@
             "slug": "waiting"
           }
         ],
-        "vocabulary.vocabularyLoaded": true
+        "vocabulary.taskStatesStatus": {
+          "state": "ready"
+        }
       }
     },
     {
@@ -12542,7 +12646,7 @@
       },
       "events": {
         "vocabulary": ["taskStates"],
-        "entities": ["entities"]
+        "record-types": ["recordTypes"]
       }
     },
     {
@@ -13193,7 +13297,7 @@
       },
       "events": {
         "vocabulary": ["taskStates"],
-        "entities": ["entities"]
+        "record-types": ["recordTypes"]
       }
     },
     {
@@ -13378,23 +13482,23 @@
       }
     },
     {
-      "id": "entities.as-declared",
-      "contract": "entities",
+      "id": "record-types.as-declared",
+      "contract": "record-types",
       "note": "A space that defined nothing: the built-in kinds, every class from where it is declared, and what a pass may write.",
       "world": "community",
       "address": "/space/garden",
       "observe": [
-        "entities.displays",
-        "entities.kinds",
-        "entities.creatable",
-        "entities.declared",
-        "entities.spaceModels",
-        "entities.hintable",
-        "entities.interpretable",
-        "entities.entitiesLoaded"
+        "recordTypes.displays",
+        "recordTypes.kinds",
+        "recordTypes.creatable",
+        "recordTypes.declared",
+        "recordTypes.spaceDefined",
+        "recordTypes.hintable",
+        "recordTypes.interpretable",
+        "recordTypes.declaredStatus"
       ],
       "state": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "TaskBlock": {
             "entity": "TaskBlock",
             "fields": [
@@ -13440,7 +13544,7 @@
             "title": "title"
           }
         },
-        "entities.kinds": [
+        "recordTypes.kinds": [
           {
             "group": "Built in",
             "value": "AudioBlock"
@@ -13526,7 +13630,7 @@
             "value": "DividerBlock"
           }
         ],
-        "entities.creatable": [
+        "recordTypes.creatable": [
           {
             "group": "Built in",
             "value": "AudioBlock",
@@ -13598,7 +13702,7 @@
             "via": "form"
           }
         ],
-        "entities.declared": [
+        "recordTypes.declared": [
           {
             "name": "AgentSettings",
             "plumbing": true,
@@ -13815,30 +13919,32 @@
             "source": "core"
           }
         ],
-        "entities.spaceModels": [],
-        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
-        "entities.interpretable": ["EventBlock", "Relationship", "TaskBlock"],
-        "entities.entitiesLoaded": true
+        "recordTypes.spaceDefined": [],
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
+        "recordTypes.interpretable": ["EventBlock", "Relationship", "TaskBlock"],
+        "recordTypes.declaredStatus": {
+          "state": "ready"
+        }
       }
     },
     {
-      "id": "entities.model-defined",
-      "contract": "entities",
+      "id": "record-types.model-defined",
+      "contract": "record-types",
       "note": "A kind the community defined is made first, drawn from its own declaration, and offered to a pass reading a conversation.",
       "world": "modelled",
       "address": "/space/garden",
       "observe": [
-        "entities.displays",
-        "entities.kinds",
-        "entities.creatable",
-        "entities.declared",
-        "entities.spaceModels",
-        "entities.hintable",
-        "entities.interpretable",
-        "entities.entitiesLoaded"
+        "recordTypes.displays",
+        "recordTypes.kinds",
+        "recordTypes.creatable",
+        "recordTypes.declared",
+        "recordTypes.spaceDefined",
+        "recordTypes.hintable",
+        "recordTypes.interpretable",
+        "recordTypes.declaredStatus"
       ],
       "state": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "Sighting": {
             "entity": "Sighting",
             "fields": [
@@ -13904,7 +14010,7 @@
             "title": "title"
           }
         },
-        "entities.kinds": [
+        "recordTypes.kinds": [
           {
             "group": "This space",
             "value": "Sighting"
@@ -13994,7 +14100,7 @@
             "value": "DividerBlock"
           }
         ],
-        "entities.creatable": [
+        "recordTypes.creatable": [
           {
             "group": "This space",
             "value": "Sighting",
@@ -14071,7 +14177,7 @@
             "via": "form"
           }
         ],
-        "entities.declared": [
+        "recordTypes.declared": [
           {
             "name": "Sighting",
             "plumbing": false,
@@ -14293,7 +14399,7 @@
             "source": "core"
           }
         ],
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -14302,18 +14408,20 @@
             "version": 1
           }
         ],
-        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
-        "entities.interpretable": ["EventBlock", "Relationship", "TaskBlock", "Sighting"],
-        "entities.entitiesLoaded": true
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"],
+        "recordTypes.interpretable": ["EventBlock", "Relationship", "TaskBlock", "Sighting"],
+        "recordTypes.declaredStatus": {
+          "state": "ready"
+        }
       }
     },
     {
-      "id": "entities.vocabulary-change-redraws-status",
-      "contract": "entities",
+      "id": "record-types.vocabulary-change-redraws-status",
+      "contract": "record-types",
       "note": "A state the community names is one a task’s status offers at once.",
       "world": "vocabulary",
       "address": "/space/garden",
-      "observe": ["entities.displays"],
+      "observe": ["recordTypes.displays"],
       "action": "ops.core.createTaskState",
       "args": [
         {
@@ -14323,7 +14431,7 @@
         }
       ],
       "before": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "TaskBlock": {
             "entity": "TaskBlock",
             "fields": [
@@ -14371,7 +14479,7 @@
         }
       },
       "after": {
-        "entities.displays": {
+        "recordTypes.displays": {
           "TaskBlock": {
             "entity": "TaskBlock",
             "fields": [
@@ -14420,7 +14528,7 @@
       },
       "events": {
         "vocabulary": ["taskStates"],
-        "entities": ["entities"]
+        "record-types": ["recordTypes"]
       }
     },
     {
@@ -14432,7 +14540,7 @@
       "observe": [
         "workflows.workflowsAvailable",
         "workflows.list",
-        "workflows.listLoaded",
+        "workflows.listStatus",
         "workflows.runs",
         "workflows.byRecord",
         "workflows.details"
@@ -14513,7 +14621,9 @@
             ]
           }
         ],
-        "workflows.listLoaded": true,
+        "workflows.listStatus": {
+          "state": "ready"
+        },
         "workflows.runs": {
           "review": [
             {
@@ -14668,7 +14778,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -14770,7 +14882,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -15240,7 +15354,12 @@
           ]
         }
       },
-      "answer": "moved",
+      "answer": {
+        "status": "done",
+        "value": {
+          "outcome": "moved"
+        }
+      },
       "events": {
         "workflows": ["workflows", "runs"]
       }
@@ -15477,7 +15596,11 @@
           ]
         }
       },
-      "answer": "waiting",
+      "answer": {
+        "outcome": "waiting",
+        "status": "pending",
+        "why": "approvals"
+      },
       "events": {
         "workflows": ["workflows", "runs"]
       }
@@ -15674,7 +15797,12 @@
           ]
         }
       },
-      "answer": "moved",
+      "answer": {
+        "status": "done",
+        "value": {
+          "outcome": "moved"
+        }
+      },
       "events": {
         "workflows": ["workflows", "runs"]
       }
@@ -16119,7 +16247,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -16221,7 +16351,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -16368,7 +16500,9 @@
             "editable": true,
             "entities": ["TaskBlock"],
             "records": [],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -16448,7 +16582,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -16550,7 +16686,9 @@
                 ]
               }
             ],
-            "recordsLoaded": true,
+            "recordsStatus": {
+              "state": "ready"
+            },
             "rule": "next",
             "steps": [
               {
@@ -17037,7 +17175,11 @@
           ]
         }
       },
-      "answer": "waiting",
+      "answer": {
+        "outcome": "waiting",
+        "status": "pending",
+        "why": "approvals"
+      },
       "events": {
         "workflows": ["workflows", "runs"]
       }
@@ -17497,16 +17639,16 @@
       "note": "Asking for the host’s model editor makes, changes and removes no model.",
       "world": "modelled",
       "address": "/space/garden",
-      "observe": ["shell.activeView", "entities.spaceModels"],
-      "action": "shell.openModelEditor",
+      "observe": ["shell.activeView", "recordTypes.spaceDefined"],
+      "action": "shell.openRecordTypeEditor",
       "args": [
         {
-          "$read": ["entities.spaceModels", 0, "id"]
+          "$read": ["recordTypes.spaceDefined", 0, "id"]
         }
       ],
       "before": {
         "shell.activeView": "",
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -17518,7 +17660,7 @@
       },
       "after": {
         "shell.activeView": "",
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -17536,12 +17678,12 @@
       "note": "Asking for the host’s AI hints dialog changes no model.",
       "world": "modelled",
       "address": "/space/garden",
-      "observe": ["shell.activeView", "entities.spaceModels", "entities.hintable"],
-      "action": "shell.openModelHints",
+      "observe": ["shell.activeView", "recordTypes.spaceDefined", "recordTypes.hintable"],
+      "action": "shell.openRecordTypeHints",
       "args": ["TaskBlock"],
       "before": {
         "shell.activeView": "",
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -17550,11 +17692,11 @@
             "version": 1
           }
         ],
-        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
       },
       "after": {
         "shell.activeView": "",
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -17563,7 +17705,7 @@
             "version": 1
           }
         ],
-        "entities.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
+        "recordTypes.hintable": ["EventBlock", "LocationBlock", "Relationship", "TaskBlock", "TextBlock"]
       },
       "events": {}
     },
@@ -17573,15 +17715,15 @@
       "note": "A model the person agrees to delete leaves the community’s own.",
       "world": "prunes",
       "address": "/space/garden",
-      "observe": ["entities.spaceModels"],
-      "action": "shell.deleteModel",
+      "observe": ["recordTypes.spaceDefined"],
+      "action": "shell.deleteRecordType",
       "args": [
         {
-          "$read": ["entities.spaceModels", 0, "id"]
+          "$read": ["recordTypes.spaceDefined", 0, "id"]
         }
       ],
       "before": {
-        "entities.spaceModels": [
+        "recordTypes.spaceDefined": [
           {
             "description": "Something seen in the garden",
             "icon": "binoculars",
@@ -17592,10 +17734,10 @@
         ]
       },
       "after": {
-        "entities.spaceModels": []
+        "recordTypes.spaceDefined": []
       },
       "events": {
-        "entities": ["entities"]
+        "record-types": ["recordTypes"]
       }
     },
     {
@@ -18138,9 +18280,6 @@
         "identity": ["members", "read"],
         "space-settings": ["space", "settings", "policy"],
         "appearance": ["templates", "themes"],
-        "vocabulary": ["taskStates", "involvementKinds"],
-        "entities": ["entities"],
-        "workflows": ["workflows"],
         "shell": ["spaces"]
       }
     },
@@ -19234,6 +19373,7 @@
         "history.of": {}
       },
       "events": {
+        "space-settings": ["space"],
         "appearance": ["template", "theme"],
         "history": ["history"]
       }

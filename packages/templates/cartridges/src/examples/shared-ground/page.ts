@@ -296,7 +296,7 @@ const declaration: SchemaNode = {
 };
 
 export const declarationView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'shared-ground-declaration',
   meta: {
     name: 'Declaration',
@@ -304,7 +304,16 @@ export const declarationView: TemplateSchema & { id: string } = {
     icon: 'scroll',
     role: 'view',
     segment: 'declaration',
-    requires: { contracts: ['entities', 'identity', 'navigation', 'space-settings', 'view-state'] },
+    requires: {
+      catalogs: { core: '^1' },
+      contracts: {
+        'record-types': '^0.6',
+        identity: '^0.5',
+        navigation: '^0.5',
+        'space-settings': '^0.5',
+        'view-state': '^0.2',
+      },
+    },
   },
   // A wrapping row: the rail takes the whole width on a phone, so the page wraps under it; beside
   // it on a wide page. (`direction` does not tier, so this is how a stack becomes two columns.)

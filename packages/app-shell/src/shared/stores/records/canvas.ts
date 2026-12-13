@@ -1,6 +1,6 @@
 /**
  * What is left of the record store's canvas: a card composed onto a canvas, a connection's route on
- * one canvas and its ends, a kind's colour, records deleted, and the writes a tree drop makes.
+ * one canvas and its ends, and the writes a tree drop makes.
  *
  * **Placement is membership.** A record is on a canvas because a `Placement` parented to the canvas
  * names it, with its coordinate and its presentation beside it — facts about the pair, not the record,
@@ -13,11 +13,9 @@
  * the tree part records into it until its drops are operations too. */
 import { type ContentInput, planPost } from '@we/block-shared';
 import { COMPOSE_CARD_POST, EdgeRoute, Placement, type PreviewLayer } from '@we/entities';
-import { PLACEMENT_UNSET } from '@we/graph-expanders';
 import { createHistory, type History } from '@we/history';
 
 import {
-  colorValue,
   drawnAmong,
   type PlacementRow,
   sameSpot,
@@ -41,14 +39,12 @@ export interface RecordCanvasDeps extends RecordContext {
 export interface RecordCanvas extends Pick<
   RecordStore,
   | 'createCardOnCanvas'
-  | 'deleteRecords'
   | 'canvasHistory'
   | 'undoCanvas'
   | 'redoCanvas'
   | 'anchorOnCanvas'
   | 'rerouteOnCanvas'
   | 'retargetOnCanvas'
-  | 'setTypeColor'
 > {
   /** What this agent has done to the canvas on screen — for a part whose gestures are undoable too. */
   history: History;
@@ -111,7 +107,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
    * scalar upserts on a `Placement`, which the write path already reads before it writes, so the
    * value an undo needs is in hand for nothing. Deleting a *record* is not here and will not be —
    * a delete drops the record's links, a re-create earns a new id, and everything pointing at the old
-   * one breaks silently. `deleteRecords` says as much in the host's own confirmation.
+   * one breaks silently; the host forgets this history after any delete (`core.deleteRecords`).
    */
   const history = createHistory(reactivity.signal);
 
@@ -457,77 +453,8 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
     ];
   }
 
-  async function setTypeColor(canvas: string, nodeType: string, color: unknown): Promise<void> {
-    const dataset = datasetStore.currentDataset();
-    if (!dataset || !canvas || !nodeType) return;
-    // The same sentinel a card's own colour uses, and for the same reason: `''` cannot be stored, so
-    // without it a type could be given a colour and never have it taken away.
-    const value = colorValue(color);
-
-    try {
-      // An upsert against the canvas's own children, exactly as a placement is: the parent link is
-      // what makes a style belong to a canvas, and colouring a type twice must not leave two records
-      // disagreeing about it. Nothing to clear that was never set, so a clear makes no style where
-      // there is none.
-      await runOp(
-        'core.colorCanvasType',
-        { canvas, nodeType, color: value, create: value !== PLACEMENT_UNSET },
-        dataset.handle,
-      );
-    } catch (error) {
-      console.error('RecordStore: colouring a type on a canvas failed', error);
-      toasts.error('Could not save that colour.');
-    }
-  }
-
-  /**
-   * Delete several records, for everyone, as one act.
-   *
-   * The whole reason this exists rather than a template looping `record.delete`: the host's
-   * confirmation is modal and phrased per record, so a loop stacks one dialog per card. This is
-   * marked `destructive` like any other delete, so the host raises **one** question — and
-   * `describeDestructive` counts what is in the list, which is the number somebody about to answer
-   * it actually needs.
-   *
-   * **Not undoable, and deliberately outside the history.** A delete removes the record's links; a
-   * re-create earns a new id, so every relation pointing at the old record breaks with nothing to
-   * say it did. Taking a card *off a canvas* is the reversible neighbour of this and is what the
-   * Delete key does; this is the one a person has to ask for.
-   *
-   * One write (`core.deleteRecords`), so a canvas of peers sees the set go at once rather than
-   * thinning out over a second — and so a failure part-way leaves nothing half-done.
-   */
-  async function deleteRecords(records: { recordId?: string; recordType?: string }[] | undefined): Promise<void> {
-    const dataset = datasetStore.currentDataset();
-    const rows = (records ?? []).filter((row) => row?.recordId && row.recordType);
-    if (!dataset || !rows.length) return;
-
-    // Drawn gone at once, connections among them included: the host draws an invoked operation's
-    // deletes before they land. What stays here is the undo history, which only this store holds.
-    try {
-      await runOp(
-        'core.deleteRecords',
-        { records: rows.map((row) => ({ entity: row.recordType, id: row.recordId })) },
-        dataset.handle,
-      );
-      /*
-        Anything undone-able that mentioned these is now a lie.
-
-        A move entry naming a record that no longer exists would replay into nothing — or worse,
-        write a placement for a deleted record and put a card nobody can open back on the canvas. The
-        cheap, correct answer is to forget the arrangement history rather than to filter it: a delete
-        is rare, and a lost undo stack is a smaller surprise than an undo that resurrects a ghost.
-      */
-      history.clear();
-    } catch (error) {
-      console.error('RecordStore: deleting records failed', error);
-      toasts.error('Could not delete those.');
-    }
-  }
-
   return {
     createCardOnCanvas,
-    deleteRecords,
     canvasHistory: () => history.state(),
     /*
       Scoped on the way in, every time.
@@ -547,7 +474,6 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
     anchorOnCanvas,
     rerouteOnCanvas,
     retargetOnCanvas,
-    setTypeColor,
     history,
     canvasPreviews,
     writePlacement,

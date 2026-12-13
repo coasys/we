@@ -21,7 +21,7 @@ const part = (
   sample: Record<string, Array<Record<string, unknown>>>,
   node: SchemaNode,
 ): TemplateSchema & { id: string } => ({
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: `shared-ground-${id}`,
   meta: { name, description, icon, role: 'part', kinds, sample },
   ...node,

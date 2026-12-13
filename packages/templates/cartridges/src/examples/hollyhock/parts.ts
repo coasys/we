@@ -1332,7 +1332,7 @@ const part = (
   extra: Record<string, unknown> = {},
 ): TemplateSchema & { id: string } =>
   ({
-    schemaVersion: 1,
+    schemaVersion: 2,
     id: `hollyhock-${id}`,
     meta: { name, description, icon: 'puzzle-piece', role: 'part', kinds, sample, ...extra },
     ...node,
@@ -1444,7 +1444,7 @@ export const parts: Array<TemplateSchema & { id: string }> = [
       votes: { entity: 'Vote' },
       posts: { entity: 'CollectionBlock', where: { kind: 'post' }, include: { children: true } },
     }),
-    { requires: { modules: ['polls'] } },
+    { requires: { modules: { polls: '*' } } },
   ),
   part(
     'composer',

@@ -21,6 +21,7 @@ import {
   isSchemaChild,
   isTemplateElement,
   isUndefinedWeElement,
+  LOADING,
   localPersistKey,
   localSyncSpec,
   localWriteMirror,
@@ -30,6 +31,8 @@ import {
   noMemo,
   pruneUnresolvedWhere,
   REACTIVE_ACCESSOR,
+  type ReadStatus,
+  READY,
   REF_TYPE,
   type RefProps,
   refusedProp,
@@ -41,6 +44,7 @@ import {
   resolveQueryProp,
   runAsOwner,
   scopeIsAnchored,
+  statusName,
   unresolvedRef,
   validateField,
 } from '@we/schema-shared';
@@ -330,7 +334,7 @@ function reportRoutingRefusal(stores: RendererStores, message: string): void {
  * Backends answer one entity at a time, so each is asked separately and the answers are combined by
  * `combineEntityRows` — tagged with the class each came from, de-duplicated, then ordered and
  * limited as a whole. Nothing is emitted until every entity has answered once: a list that filled in
- * kind by kind would flash as incomplete, and `Loaded` would turn true over a partial answer.
+ * kind by kind would flash as incomplete, and its status would read `ready` over a partial answer.
  *
  * One entity that cannot be read is reported and counts as having no rows, rather than taking the
  * others down with it — the same choice the graph's seeds make, where a canvas that cannot read one
@@ -373,7 +377,7 @@ function reportRoutingRefusal(stores: RendererStores, message: string): void {
  * instruction to fetch the lot.
  *
  * So it is treated as a falsy `when`: the query is not asked, the result stays empty, and
- * `<name>Loaded` stays false until the bound resolves. The cost of being wrong that way is one
+ * `<name>Status` reads `loading` until the bound resolves. The cost of being wrong that way is one
  * empty frame; the cost of the other way is every row in the space, which is what
  * `perf:transcript` measured when its scenario forgot to seed a window.
  *
@@ -549,12 +553,17 @@ function createQuerySignal(
   descriptor: QueryDescriptor,
   stores: RendererStores,
   context: Record<string, unknown> = {},
-): (() => unknown[]) & { loaded: () => boolean } {
+): (() => unknown[]) & { status: () => ReadStatus } {
   const [items, setItems] = createStore<unknown[]>([]);
-  // False until the first result set (or error) arrives, then true for good —
-  // a re-run (filter change, dataset switch) keeps showing the old rows until
-  // the new ones reconcile, rather than flashing a placeholder.
-  const [loaded, setLoaded] = createSignal(false);
+  /*
+    The query's read status (`ReadStatus`): `loading` until the first result set, `ready` with it,
+    `error` when the first read failed. A re-run (filter change, dataset switch) keeps showing the
+    old rows until the new ones reconcile, rather than flashing a placeholder, and reads `stale`
+    meanwhile.
+  */
+  const [status, setStatus] = createSignal<ReadStatus>(LOADING, {
+    equals: (a, b) => a.state === b.state && a.why === b.why,
+  });
   const readItems = () => items;
 
   createEffect(() => {
@@ -598,14 +607,14 @@ function createQuerySignal(
     }
 
     // A query that waits — see `QueryToken.when`. Read inside the effect, so the moment the
-    // condition turns true the query is asked; until then it has not been, which is what `Loaded`
-    // staying false says. Different from an unresolved `where` operand, which is pruned and the
+    // condition turns true the query is asked; until then it has not been, which is what its status
+    // reading `loading` says. Different from an unresolved `where` operand, which is pruned and the
     // query asked anyway: pruning widens, and a scope that is about to exist must not be widened.
     if (descriptor.when !== undefined) {
       const ready = deepResolveTokens(descriptor.when, stores, context);
       if (!ready) {
         setItems(reconcile([]));
-        setLoaded(false);
+        setStatus(LOADING);
         return;
       }
     }
@@ -625,7 +634,7 @@ function createQuerySignal(
     // A bound that has not resolved is "not ready", never "fetch everything" — see `unresolvedBound`.
     if (unresolvedBound(descriptor.params, resolvedParams)) {
       setItems(reconcile([]));
-      setLoaded(false);
+      setStatus(LOADING);
       return;
     }
     const resolvedInclude =
@@ -637,6 +646,8 @@ function createQuerySignal(
       ...(resolvedInclude !== undefined && { include: resolvedInclude }),
     };
 
+    // Asked again over an answer it already holds: those rows stand until the new ones arrive.
+    if (untrack(status).state === 'ready') setStatus({ state: 'stale' });
     const started = runQuery({
       ...entities,
       dataset: p,
@@ -648,11 +659,11 @@ function createQuerySignal(
       stores,
       onRows: (rows) => {
         setItems(reconcile(rows, { key: 'id', merge: true }));
-        setLoaded(true);
+        setStatus(READY);
       },
       onError: (entity, err) => {
         setItems(reconcile([]));
-        setLoaded(true);
+        setStatus({ state: 'error', why: err instanceof Error ? err.message : String(err) });
         reportQueryError(stores, entity, err);
       },
     });
@@ -670,7 +681,7 @@ function createQuerySignal(
     function, `Array.isArray` said no, and the count came back 0 — the same value a genuinely empty
     query returns, which is why it read as "this call has no utterances".
   */
-  return markReactive(Object.assign(readItems, { loaded }));
+  return markReactive(Object.assign(readItems, { status }));
 }
 
 /** Detect values with no schema tokens — can be passed through without reactive tracking. */
@@ -769,7 +780,18 @@ export interface PassScope {
 }
 
 /** The context keys local state lives under. Everything else in a context is the pass's own. */
-const LEXICAL_KEYS = ['$local', '$localSetters', '$localMeta', '$localScopeFields'] as const;
+const LEXICAL_KEYS = ['$local', '$localSetters', '$localMeta', '$localScopeFields', '$messages'] as const;
+
+/**
+ * A template root's tables for `t()` (`meta.messages`, `meta.language`), as the context carries
+ * them: lexical like local state, so a route body or a panel drawn elsewhere reads its template's
+ * words, and a pass with another author's bag does not.
+ */
+function messagesOf(node: SchemaNode | null | undefined): Record<string, unknown> | undefined {
+  const meta = (node as { meta?: { messages?: unknown; language?: unknown } } | null | undefined)?.meta;
+  if (!meta?.messages || typeof meta.messages !== 'object') return undefined;
+  return { messages: meta.messages, language: typeof meta.language === 'string' ? meta.language : undefined };
+}
 
 /**
  * The scope the enclosing pass published, found through the render tree: a route body is mounted
@@ -812,6 +834,14 @@ function expandInPass(node: SchemaNode, defs: Record<string, SchemaNode> | undef
   // Wrapped, so a pass whose node is itself a `$ref` is expanded too.
   const wrapped = expandDefinitions({ children: [node], $defs: defs });
   return (wrapped.children as SchemaNode[])[0];
+}
+
+/** The context with a template root's tables in place of any it inherited. */
+function withMessages(
+  context: Record<string, unknown>,
+  messages: Record<string, unknown> | undefined,
+): Record<string, unknown> {
+  return messages ? { ...context, $messages: messages } : context;
 }
 
 /** The pass's own context, with the enclosing scope's locals under it. */
@@ -891,7 +921,7 @@ export function RenderSchema(
             node,
             stores: props.stores,
             registry: props.registry,
-            context: withScope(props.context ?? {}, scope),
+            context: withMessages(withScope(props.context ?? {}, scope), messagesOf(given)),
             publishScope: publish,
             get children() {
               if (!built) {
@@ -1130,7 +1160,7 @@ function RenderNode(
     // straight into a data route, or a presentation-only host): the accessor
     // reads $getEntity reactively inside its own effect and starts the real
     // subscription the moment the bindings arrive. Each entry also exposes
-    // `<name>Loaded` — false until the first result set (or error) — so a
+    // `<name>Status` — its read status, `loading` until the first result set — so a
     // template can hold a skeleton instead of flashing its empty state.
     const queryAccessors: Record<string, () => unknown> = {};
     /*
@@ -1152,7 +1182,7 @@ function RenderNode(
     const forward: Record<string, () => unknown> = {};
     for (const [name] of entries) {
       forward[name] = () => queryAccessors[name]?.() ?? [];
-      forward[`${name}Loaded`] = () => queryAccessors[`${name}Loaded`]?.() ?? false;
+      forward[statusName(name)] = () => queryAccessors[statusName(name)]?.() ?? LOADING;
     }
     const queryContext = {
       ...effectiveContext,
@@ -1162,7 +1192,7 @@ function RenderNode(
       const descriptor = resolveQueryProp({ $query: field });
       const accessor = createQuerySignal(descriptor, stores, queryContext);
       queryAccessors[name] = accessor;
-      queryAccessors[`${name}Loaded`] = accessor.loaded;
+      queryAccessors[statusName(name)] = accessor.status;
     }
     effectiveContext = {
       ...effectiveContext,

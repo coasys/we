@@ -382,13 +382,13 @@ const footer: SchemaNode = {
 };
 
 export const fieldNotesSpace: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'field-notes',
   meta: {
     name: 'Field Notes',
     description: 'A community journal laid out like a printed one: an issue of slots, an archive, a reader',
     icon: 'newspaper',
-    requires: { contracts: ['navigation', 'view-state'] },
+    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.2' } },
   },
   type: 'Column',
   props: { bg: 'page', minHeight: '100%', width: '100%' },

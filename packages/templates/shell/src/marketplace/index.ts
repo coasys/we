@@ -10,7 +10,7 @@ import { SHELF_STATE, SOURCE_SHELVES, sourceBrowseRoute } from './sources';
  * and one address per shelf (`/parts?shelf=mine`); the Examples have theirs.
  */
 export const marketplaceTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: { name: 'Module Marketplace', description: 'Browse and install community modules', icon: 'storefront' },
   type: 'Column',
   props: { width: '100%', minHeight: '100%', bg: 'chrome' },

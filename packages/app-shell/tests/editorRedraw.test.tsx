@@ -90,7 +90,7 @@ describe('an edit in the editor, drawn by Solid', () => {
             rootDataset: () => null,
             datasets: () => [],
           },
-          shapeStore: { spaceShapes: () => [] },
+          shapeStore: { spaceDefined: () => [] },
           templateStore: templateStore as unknown as SessionTemplates,
           themes: {
             allThemes: () => [],

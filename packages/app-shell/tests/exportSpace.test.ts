@@ -87,6 +87,17 @@ describe('a space saved as an app', () => {
     expect(exported.notes).toEqual([]);
   });
 
+  it('saves a template that reaches it as a reactive store, a proxy no structured clone can copy', () => {
+    const proxied = <T extends object>(value: T): T => new Proxy(value, {});
+    const template = facts.template!;
+    const exported = spaceToBundle({
+      ...facts,
+      template: proxied(template),
+      sections: facts.sections.map((section) => proxied(section)),
+    });
+    expect(exported.bundle?.templates?.[0]).toMatchObject({ id: 'space', type: template.type });
+  });
+
   it('is read by the installer, and lands its starter on the installed pieces', () => {
     const exported = spaceToBundle(facts);
     const read = readBundle(JSON.parse(JSON.stringify(exported.bundle)));

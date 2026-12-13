@@ -6,6 +6,7 @@ import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shar
 import { withPredictedReads } from '@shared/predictedBindings';
 import { findEntityRows, moduleQueryAsOrm, subscribeEntityRows } from '@shared/recordsRead';
 import { BUILT_IN_EXTRA_GROUPS, builtInTemplateGrants, builtInViewGrants } from '@shared/registries/builtInGrants';
+import { moduleCardGrants } from '@shared/registries/grants';
 import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
@@ -15,6 +16,7 @@ import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegi
 import {
   provideBuiltInBag,
   provideChromeBag,
+  provideModuleCardBags,
   provideSignInBag,
   provideTemplateBag,
 } from '@shared/registries/templateBag';
@@ -22,6 +24,7 @@ import {
   buildTemplateBag,
   type CapabilityGroup,
   CHROME_TIER,
+  DATASET_NAMES,
   dropPreviews,
   type OperationHost,
   PRE_SIGN_IN_TIER,
@@ -30,11 +33,13 @@ import {
 import { ENABLED_VIEWS, notHereNode, noViewsNode } from '@shared/registries/viewGate';
 import { viewRegistry } from '@shared/registries/viewRegistry';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
-import { hostSourceBag } from '@shared/sources';
+import { hostSourceBag, withSite } from '@shared/sources';
+import { viewerLanguages } from '@shared/sources/t';
 import { spaceRootIn } from '@shared/spaceSync';
 import { landsOnRoot } from '@shared/templateLanding';
 import { withInterpretationDefaults } from '@we/entities';
 import { completeResponse, respondsThrough, threadSubject } from '@we/entities';
+import type { CallSite, FunctionHost } from '@we/module-shared';
 
 import { installWindowCover } from '../windowCover';
 
@@ -656,10 +661,16 @@ export default function TemplateProvider() {
     its id (`lintModule`), so this is a backstop; reported, since a silently ignored contribution is
     the failure this codebase most often meets.
   */
-  // Who each DID speaks for, which every function is lent: a template has no value that says it.
-  const functionHost = { personOf: profileStore.personOf };
+  // Who each DID speaks for, and the space's policy, which every function is lent: `can()` and `why()`
+  // judge under the policy of the space on screen when a template names none.
+  // And the viewer's languages, which `t()` picks a template's table by.
+  const functionHost: FunctionHost = {
+    personOf: profileStore.personOf,
+    policy: () => policyStore.policy(),
+    languages: viewerLanguages,
+  };
   const hostSources = hostSourceBag(functionHost);
-  const moduleSources: Record<string, (options: unknown) => unknown> = {};
+  const moduleSources: Record<string, (options: unknown, site?: CallSite) => unknown> = {};
   for (const fn of moduleRegistry.functions()) {
     if (fn.name in hostSources || fn.name in moduleSources) {
       console.warn(
@@ -667,8 +678,8 @@ export default function TemplateProvider() {
       );
       continue;
     }
-    const call = fn.fn as (options: unknown, host: typeof functionHost) => unknown;
-    moduleSources[fn.name] = (options: unknown) => call(options, functionHost);
+    const call = fn.fn as (options: unknown, host: FunctionHost) => unknown;
+    moduleSources[fn.name] = (options: unknown, site?: CallSite) => call(options, withSite(functionHost, site));
   }
   stores.$sources = { ...hostSources, ...moduleSources };
 
@@ -710,29 +721,23 @@ export default function TemplateProvider() {
    * arbitrary path". So this is the whole vocabulary, and anything else resolves to null — which
    * falls through to the current dataset, exactly as an omitted option does.
    *
-   * Adding a dataset accessor to `DatasetStore` means adding it here. That is the point: a new one
+   * Adding a dataset accessor to `DatasetStore` means adding it to `DATASET_NAMES`. That is the point: a new one
    * is a deliberate widening of what a template may write into, not something that arrives by
    * being reachable.
    */
-  const DATASET_PATHS = new Set([
-    'datasetStore.currentDataset',
-    'datasetStore.rootDataset',
-    'datasetStore.personalDataset',
-    'datasetStore.globalDataset',
-    'datasetStore.marketplaceDataset',
-  ]);
+  const DATASET_PATHS = DATASET_NAMES;
 
-  // Resolves one of the named dataset accessors above. Only called at action-dispatch time, so
-  // `stores` is always fully initialized.
+  // Resolves one of the named dataset accessors above, by the name a template writes, to the
+  // `DatasetStore` accessor behind it. Only called at action-dispatch time, so `stores` is always
+  // fully initialized.
 
   function resolveDataset(path?: string): DatasetProxy | null {
-    if (!path || !DATASET_PATHS.has(path)) {
+    const member = path ? DATASET_PATHS.get(path) : undefined;
+    if (!member) {
       if (path) console.warn(`dataset: "${path}" is not a dataset accessor; using the current one`);
       return null;
     }
-    const [storeName, member] = path.split('.');
-    const store = (stores as Record<string, Record<string, unknown>>)[storeName];
-    const accessor = store?.[member];
+    const accessor = (datasetStore as unknown as Record<string, unknown>)[member];
     // Every entry above is a dataset accessor, so it is a function; guarded anyway rather than
     // assumed, since the assertion this list makes is about *names*, not about shapes.
     let val: unknown = typeof accessor === 'function' ? (accessor as () => unknown)() : accessor;
@@ -845,8 +850,27 @@ export default function TemplateProvider() {
 
   onCleanup(provideTemplateBag(templateBag));
   onCleanup(provideBuiltInBag(builtInBag));
-  // And the chrome bag, for a module's declared card drawn inside a template's post. See `templateBag.ts`.
+  // And the chrome bag, for WE's own parts an app places. See `templateBag.ts`.
   onCleanup(provideChromeBag(chromeBag));
+  /*
+    A module's declared card, drawn inside a template's post: the template's grants ∩ what the module
+    asks for (`grants.ts`). One bag per module, built the first time a card of it is drawn.
+  */
+  const cardBags = new Map<string, ReturnType<typeof strangerBag>>();
+  onCleanup(
+    provideModuleCardBags((moduleId) => {
+      const held = cardBags.get(moduleId);
+      if (held) return held;
+      const asked = moduleRegistry.get(moduleId)?.definition.manifest.requires?.groups;
+      const bag = strangerBag(moduleCardGrants(asked), templateOwner);
+      cardBags.set(moduleId, bag);
+      return bag;
+    }),
+  );
+  // Built where a card is first drawn, under that card's owner, so let go of here, with the provider.
+  onCleanup(() => {
+    for (const bag of cardBags.values()) dropPreviews(bag);
+  });
 
   /*
     What a drag looks like. Registered from here because it is the same kind of knowledge as
@@ -902,7 +926,18 @@ export default function TemplateProvider() {
   */
   const appSchema: TemplateSchema = {
     schemaVersion: TEMPLATE_SCHEMA_VERSION,
-    meta: { name: 'App', description: 'The app around every space', icon: '' },
+    meta: {
+      name: 'App',
+      description: 'The app around every space',
+      icon: '',
+      // The app's own tables, for `t()` in the nodes drawn here: read by the pass at its root.
+      get messages() {
+        return templateStore.appTemplate().meta?.messages;
+      },
+      get language() {
+        return templateStore.appTemplate().meta?.language;
+      },
+    },
     type: 'Column',
     props: { styles: { display: 'contents' } },
     get children() {

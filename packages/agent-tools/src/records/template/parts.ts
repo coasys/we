@@ -159,7 +159,7 @@ export function partTemplate(
 ): TemplateSchema {
   return {
     ...(lifted.node as object),
-    schemaVersion: 1,
+    schemaVersion: 2,
     meta: {
       name: meta.name,
       description: meta.description ?? '',

@@ -35,7 +35,7 @@
  */
 import type { DatasetHandle, EntityManifest } from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
-import type { CatalogFunction, SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { CatalogFunction, MessageScope, SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import type { KernelName, ModuleKernels } from './kernels';
 import type { ModuleStore } from './store';
@@ -241,6 +241,15 @@ export interface ModuleRequirements {
   kernels?: KernelName[];
   /** Browser and network capabilities, for the install screen. */
   permissions?: ModulePermission[];
+  /**
+   * The host's capability groups this module's parts are drawn with where they are embedded in
+   * somebody else's work — its declared card inside a template's post. What it reaches there is the
+   * template's grants ∩ these, so it never reaches further than the template around it, nor further
+   * than it asked. Omit for none: the card then reaches only its own module's store
+   * (`modules.<id>.*`) and what it is handed (`block`). A name the host does not know refuses the
+   * module at registration, so a typo never silently narrows a card to nothing.
+   */
+  groups?: string[];
 }
 
 /**
@@ -458,6 +467,26 @@ export interface FunctionHost {
    * reactions) counts each once. A host that has no persons answers every DID as itself.
    */
   personOf: (did: string) => string;
+  /**
+   * The policy of the space on screen as the host reads it for the viewer, so `can()` and `why()`
+   * judge under it when a template names no policy. Absent where the host has none to lend.
+   */
+  policy?: () => unknown;
+  /**
+   * The viewer's languages, most wanted first, as BCP 47 tags: what `t()` picks a table by. Absent
+   * where the host knows none, and `t()` reads the template's own language.
+   */
+  languages?: () => readonly string[];
+  /**
+   * The tables of the template the call is written in (`meta.messages` and `meta.language`), lent per
+   * call by the place it is made rather than once: two templates on one screen each read their own.
+   */
+  messages?: MessageScope;
+}
+
+/** What the place a function is called from lends it: the tables of the template it is written in. */
+export interface CallSite {
+  messages?: MessageScope;
 }
 
 /** The host a function is given when nobody lends one: every DID its own person. */
@@ -952,17 +981,21 @@ export function modulePredicatePrefix(moduleId: string): string {
 /**
  * Predicates a module declares that it is not entitled to mint.
  *
- * The rule: **mint only under `we://module/<id>/`, but reuse the core vocabulary freely.** A module's
- * entity using `we://name` is shared vocabulary working as intended. Minting a *new* flat `we://<word>`
- * has no adjudicator, and a flat namespace with no adjudicator becomes a squatting machine the moment
- * modules install from anywhere. This checks the tractable half: anything under `we://module/` must be
- * under *this* module's subtree, and any other scheme is refused outright.
+ * The rule: **mint only under `we://module/<id>/`, but reuse existing vocabulary freely.** A module's
+ * entity using `we://name`, or `https://schema.org/name`, is shared vocabulary working as intended:
+ * two authors' types that use the same field IRI fit each other, which is how a template written for
+ * one can run on the other. Minting a *new* flat `we://<word>` has no adjudicator, and a flat namespace
+ * with no adjudicator becomes a squatting machine the moment modules install from anywhere. This checks
+ * the tractable half: anything under `we://module/` must be under *this* module's subtree, and anything
+ * outside `we://` must be a web IRI or a URN, whose namespaces have owners (a domain, a registry). A
+ * scheme the module made up (`notes://`) has none, so it is refused.
  */
 export function modulePredicateViolations(moduleId: string, predicates: readonly string[]): string[] {
   const mine = modulePredicatePrefix(moduleId);
   return predicates.filter((p) => {
     if (p.startsWith(mine)) return false;
     if (p.startsWith('we://module/')) return true; // another module's subtree
-    return !p.startsWith('we://'); // a scheme of its own
+    if (p.startsWith('we://')) return false; // the core vocabulary
+    return !/^(https?:\/\/[^\s/]+\/\S*|urn:[a-z0-9][a-z0-9-]*:\S+)$/i.test(p); // a scheme of its own
   });
 }

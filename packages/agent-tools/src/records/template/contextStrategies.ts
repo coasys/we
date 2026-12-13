@@ -222,9 +222,9 @@ interface Entries {
 const COMPONENT_ENTRY = /^- ([A-Za-z][\w-]*)(?: \(| —|$)/;
 /**
  * Entries start with the name a template writes and what it is — `navigation (the navigation contract,
- * 1.0.0):`, `spaceStore (WE-host-only):` — and are asked for by that name.
+ * 1.0.0):`, `weApp.session (WE's own we://app/session contract, 0.1.0; needs WE):` — and are asked for by that name.
  */
-const STORE_ENTRY = /^([a-z]\w*)(?: \([^)]*\))?:$/;
+const STORE_ENTRY = /^([a-z][\w.]*)(?: \([^)]*\))?:$/;
 
 function parseEntries(text: string, start: RegExp, key: (match: RegExpMatchArray) => string): Entries {
   const intro: string[] = [];
@@ -339,14 +339,15 @@ function componentsIn(node: unknown, found = new Set<string>()): Set<string> {
 }
 
 /**
- * Contract namespaces and stores named anywhere in the template or the request, as written — a store
- * by its name alone (`spaceStore`), a namespace by a member read off it (`navigation.params`), since
- * a namespace is often an ordinary word.
+ * Contract namespaces named anywhere in the template or the request, as written: a neutral one by a
+ * member read off it (`navigation.params`), since a namespace is often an ordinary word, and one of
+ * WE's own by its area (`weApp.spaces`, or `weApp.spaces.members`).
  */
 function storesIn(known: ReadonlySet<string>, ...texts: string[]): Set<string> {
   const found = new Set<string>();
   for (const text of texts) {
-    for (const match of text.matchAll(/\b([a-z]\w*Store)\b/g)) found.add(match[1]);
+    for (const match of text.matchAll(/\bweApp\.(\w+)\b/g))
+      if (known.has(`weApp.${match[1]}`)) found.add(`weApp.${match[1]}`);
     for (const match of text.matchAll(/\b([a-z]\w*)\.\w/g)) if (known.has(match[1])) found.add(match[1]);
   }
   return found;

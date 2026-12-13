@@ -36,7 +36,7 @@ import { spaceFactsOf } from './bundles/spaceFacts';
 import { createAppClocks, provideAppClocks } from './clocks';
 import type { Credential } from './credential';
 import { editorSessionHost } from './editorSessionHost';
-import { createFileTable } from './fileTable';
+import { createFileTable, isFileToken } from './fileTable';
 import type { FirstScreen } from './firstScreen';
 import { consumeGuestBootTarget } from './guestLink';
 import { createOperations } from './invokeOperation';
@@ -225,6 +225,17 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     modelAdminStore,
     accountStore,
     platform,
+  });
+  // Answering a described sign-in step needs the account setup and the AI step, which come after the session.
+  sessionStore.provideSignInSteps({
+    completeAccountSetup: profileStore.completeAccountSetup,
+    async choosePicture(picked) {
+      // As a we-file-upload answers: a token, or a list of one.
+      const token = Array.isArray(picked) ? (picked as unknown[])[0] : picked;
+      const file = isFileToken(token) ? files.take(token) : undefined;
+      if (file) await profileStore.setPendingAvatar(file as File);
+    },
+    skipAiSetup: modelAdminStore.skipAiSetup,
   });
   /*
     The template and theme stores read each other, so they are built in three steps rather than two.
@@ -444,7 +455,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
       */
       models: () => {
         const defined = shapeStore
-          .spaceShapes()
+          .spaceDefined()
           .flatMap((shape) => (shape.manifest ? manifestEntries(shape.manifest, { parents: CORE_MANIFEST }) : []));
         const names = new Set(defined.map((entry) => entry.name));
         return [...defined, ...datasetStore.currentDatasetEntities().filter((entry) => !names.has(entry.name))];

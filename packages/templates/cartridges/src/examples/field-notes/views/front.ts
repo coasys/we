@@ -1074,7 +1074,7 @@ const radarBand: SchemaNode = {
 };
 
 export const frontView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'field-notes-issue',
   meta: {
     name: 'Issue',
@@ -1082,7 +1082,7 @@ export const frontView: TemplateSchema & { id: string } = {
     icon: 'newspaper',
     role: 'view',
     segment: 'issue',
-    requires: { contracts: ['navigation', 'view-state'] },
+    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.2' } },
   },
   type: 'Column',
   props: { width: '100%', gap: G },

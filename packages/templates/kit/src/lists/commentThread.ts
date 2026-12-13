@@ -265,8 +265,8 @@ function truncationNote(opts: CommentThreadOptions, level: number, itemsExpr: st
 
     Pressing this raises the top level's limit, which changes the walk and re-runs the query; the
     rows arrive whenever they arrive, and on a slow space that is long enough for the press to look
-    ignored. There is no "the query is running" signal to read: `local.<name>Loaded` latches true
-    after the first answer and never goes back.
+    ignored. Its status reads `stale` while the new answer is coming, but the inference below came
+    first and answers the same question without a read.
 
     So it is inferred from the two numbers already on screen. Inside this note `hidden > 0`, which
     means the level is full — so what has arrived is exactly the limit that was asked for, and the
@@ -332,8 +332,8 @@ function truncationNote(opts: CommentThreadOptions, level: number, itemsExpr: st
  *
  * An empty `$each` and an unanswered one look identical, so without this a thread that is still
  * loading asserts "No replies yet" and then contradicts itself. Only at the top level, and only
- * before the first answer: `local.<name>Loaded` goes true and stays true, so this never returns
- * once the thread is live.
+ * before the first answer: `answered(local.<name>Status)` goes true and stays true, so this never
+ * returns once the thread is live.
  *
  * Shaped like what is coming — a face, a byline, a line of words — rather than a spinner, so the
  * column does not jump when the replies land.
@@ -634,14 +634,14 @@ export function commentThread(opts: CommentThreadOptions): SchemaNode {
 
             Two ways to be not-ready. The first is the obvious one: nothing has answered yet.
             The second is that something has, but for a different question — re-rooting the thread
-            re-anchors the query, and `Loaded` is true for good once the first answer lands, so it
-            cannot say that the rows in hand are the previous anchor's. Rows that exist and belong
+            re-anchors the query, and `answered()` is true for good once the first answer lands, so
+            it cannot say that the rows in hand are the previous anchor's. Rows that exist and belong
             to nobody on screen are exactly that, and it is the only moment they can occur.
           */
           condition: {
             $:
               level === 1
-                ? `local.${WHOLE_THREAD}Loaded && (count(${itemsExpr}) || !count(local.${WHOLE_THREAD}))`
+                ? `answered(local.${WHOLE_THREAD}Status) && (count(${itemsExpr}) || !count(local.${WHOLE_THREAD}))`
                 : 'true',
           },
           else: threadSkeleton(opts),

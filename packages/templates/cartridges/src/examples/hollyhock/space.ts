@@ -311,13 +311,16 @@ const phoneHead: SchemaNode = row(
 );
 
 export const hollyhockSpace: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'hollyhock',
   meta: {
     name: 'Hollyhock Commons',
     description: 'A community garden’s social space: a feed, chat, events and the people in it.',
     icon: 'flower',
-    requires: { contracts: ['navigation', 'identity', 'presence', 'space-settings'] },
+    requires: {
+      catalogs: { core: '^1' },
+      contracts: { navigation: '^0.5', identity: '^0.5', presence: '^0.1', 'space-settings': '^0.5' },
+    },
   },
   type: 'Column',
   props: { bg: 'page', width: '100%', height: '100dvh' },

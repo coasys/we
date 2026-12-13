@@ -6,6 +6,7 @@
  * the assertions live beside the cases, so one scenario can be measured several ways.
  */
 import { resolveParts } from '@shared/registries/moduleParts';
+import { provenanceOf } from '@shared/stores/BundleStore';
 import { feedView } from '@we/module-feed';
 import { transcriptLines } from '@we/module-transcribe';
 import {
@@ -1840,12 +1841,20 @@ const bundleInstallPrompt = (): Scenario => ({
         author: 'Levels Naturalists',
         fileName: 'field-guide.bundle.json',
         updates: '',
+        // The host's own sentence, as the store writes it for an unsigned file.
+        provenance: provenanceOf({
+          fileName: 'field-guide.bundle.json',
+          author: 'Levels Naturalists',
+          updates: '',
+          check: { level: 'unverified' } as never,
+          newAuthor: false,
+        }),
         adds: [
           'Its own app, “Field Guide” — the chrome around every space',
           '3 sections: “Species”, “Sightings”, “Map”',
         ],
         capabilities: ['Read and write the content of this space'],
-        blocked: ['runtimeStore.trustAgent'],
+        blocked: ['weApp.runtime.trustAgent'],
         modulesToTurnOn: ['Polls'],
         modulesNotInBuild: ['globe'],
         recordTypes: ['Species', 'Sighting'],
@@ -2700,7 +2709,7 @@ const coasysSpecMap = (): Scenario => {
  */
 function hostStandIns(): Record<string, unknown> {
   // What answers a list or a map answers an empty one; anything else answers nothing.
-  const lists = ['currentDatasetEntities', 'datasets', 'taskStates', 'profiles', 'testPeople', 'spaceShapes'];
+  const lists = ['currentDatasetEntities', 'datasets', 'taskStates', 'profiles', 'testPeople', 'spaceDefined'];
   const maps = ['byRecord', 'displays', 'coveredInset'];
   const store = (): unknown =>
     new Proxy(
@@ -2790,7 +2799,7 @@ const coasysFlowsPage = (): Scenario => {
             hint: '',
             lanes: [],
             exceptions: [],
-            recordsLoaded: true,
+            recordsStatus: { state: 'ready' },
             records: [
               record('r1', 'Fix the roof', 'Checking'),
               record('r2', 'Paint the gate', 'Draft'),
@@ -2876,7 +2885,7 @@ const coasysLockup = (): Scenario => {
     // A desktop's rail: on a phone the mark is the Menu button in a bar, which signing in does not
     // fade onto from the sign-in screen's corner.
     const props = n.props as { condition?: unknown; else?: unknown } | undefined;
-    if (n.type === '$if' && JSON.stringify(props?.condition) === JSON.stringify({ $: 'layoutStore.narrowWindow' }))
+    if (n.type === '$if' && JSON.stringify(props?.condition) === JSON.stringify({ $: 'weApp.layout.narrowWindow' }))
       return band(props?.else);
     if (Array.isArray(n.children) && n.children.some(isMark)) return structuredClone(n) as SchemaNode;
     for (const v of Object.values(n)) {
@@ -3000,9 +3009,8 @@ const coasysTreeDna = (): Scenario => {
         ],
       },
       spaceStore: {
-        currentSpace: { id: 'space-1', root: 'root' },
+        currentSpace: { id: 'space-1', root: 'root', defaultTemplateId: 'coasys-space' },
         members: [],
-        spaceDefaultTemplateId: 'coasys-space',
         taskStates: [
           {
             id: 'st-todo',
@@ -3041,7 +3049,7 @@ const coasysTreeDna = (): Scenario => {
           sentences: ['Members can make anything.', 'People can change and delete what they made.'],
         },
       },
-      shapeStore: { spaceShapes: [{ id: 'shape-hive', name: 'Hive', icon: 'hexagon' }] },
+      shapeStore: { spaceDefined: [{ id: 'shape-hive', name: 'Hive', icon: 'hexagon' }] },
       // Another app's class, and WE's plumbing an older version wrote under another IRI.
       datasetStore: {
         currentDatasetEntities: [
@@ -3255,7 +3263,7 @@ const holderOf = (value: unknown, match: (node: SchemaNode) => boolean): SchemaN
 const devicesEncMismatch = (): Scenario => {
   const page = holderOf(
     settingsTemplate,
-    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'weApp.devices.encMismatch',
   );
   if (!page) throw new Error('Settings has no Devices page with the enc-key warning');
   const row = (keyId: string, thisDevice: boolean, addedSeq: number) => ({
@@ -3306,7 +3314,7 @@ const devicesEncMismatch = (): Scenario => {
 const devicesEndedHolders = (): Scenario => {
   const page = holderOf(
     settingsTemplate,
-    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'weApp.devices.encMismatch',
   );
   if (!page) throw new Error('Settings has no Devices page');
   const row = (keyId: string, ended: 'active' | 'unlinked' | 'revoked', master: string) => ({

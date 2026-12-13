@@ -91,7 +91,7 @@ describe('WE’s chrome as host parts', () => {
     missing from an app that leaves that part out — so it has to be drawn by the host, beside them.
   */
   it('draws the dialog the editor names a fork in outside every piece an app places', () => {
-    const opensPicker = (node: unknown) => JSON.stringify(node ?? null).includes('editorStore.pickerOpen');
+    const opensPicker = (node: unknown) => JSON.stringify(node ?? null).includes('weApp.editor.pickerOpen');
     for (const slot of HOST_PART_SLOTS) expect(opensPicker(slotRegistry.nodeOf(slot))).toBe(false);
     expect(slotRegistry.nodes({ except: HOST_PART_SLOTS }).some(opensPicker)).toBe(true);
   });

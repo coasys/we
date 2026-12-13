@@ -123,7 +123,7 @@ const story: SchemaNode = {
 };
 
 export const aboutView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'shared-ground-about',
   meta: {
     name: 'About',
@@ -133,7 +133,10 @@ export const aboutView: TemplateSchema & { id: string } = {
     // Not `about`: the built-in About section holds that segment, and a second view asking for it is
     // given its id instead.
     segment: 'stories',
-    requires: { contracts: ['entities', 'navigation', 'space-settings', 'view-state'] },
+    requires: {
+      catalogs: { core: '^1' },
+      contracts: { 'record-types': '^0.6', navigation: '^0.5', 'space-settings': '^0.5', 'view-state': '^0.2' },
+    },
   },
   // A wrapping row, as on the declaration: the rail above the page on a phone, beside it from md.
   type: 'Row',

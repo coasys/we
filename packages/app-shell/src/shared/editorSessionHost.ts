@@ -65,7 +65,7 @@ export interface EditorSessionHostDeps {
    * this host, so it is reached through a function rather than held.
    */
   policy?: () => { may(datasetId: string, action: string, record?: Record<string, unknown> | null): Promise<boolean> };
-  shapeStore: Pick<ShapeStore, 'spaceShapes'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined'>;
   templateStore: SessionTemplates;
   /** Where a view made for a slot is shown, for the reader who made it. */
   routeStore?: Pick<RouteStore, 'setParam'>;
@@ -102,7 +102,7 @@ export function editorSessionHost(deps: EditorSessionHostDeps): EditorSessionHos
   */
   const validation = reactivity.memo(() => {
     const foreign = datasetStore.currentDatasetEntities().map((m) => m.name);
-    const shapes = shapeStore.spaceShapes().map((s) => s.name);
+    const shapes = shapeStore.spaceDefined().map((s) => s.name);
     // And the operations registered since the context was generated — an installed app's own.
     return withOperations(withEntities(baseValidationCtx, [...foreign, ...shapes]), operationCatalog());
   });

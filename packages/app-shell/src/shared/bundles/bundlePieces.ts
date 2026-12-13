@@ -22,6 +22,8 @@ import {
   type TemplateSchema,
 } from '@we/schema-shared';
 
+import { requiredRecordTypesOf } from './requiredRecordTypes';
+
 export interface BundlePieces {
   bundleId: string;
   version: string;
@@ -37,6 +39,8 @@ export interface BundlePieces {
   /** The themes it offers, its default first, each under the bundle's id. */
   themes: BundleTheme[];
   recordTypes: BundleRecordType[];
+  /** What its templates name by IRI and do not bring (`meta.requires.recordTypes`), name to IRI. */
+  requiredRecordTypes: Record<string, string>;
   /** The workflows its records move through, installed when a space is set up for it. */
   workflows: WorkflowDefinition[];
   /** Its declared operations, by bare name — registered under its id while it is here. */
@@ -94,6 +98,12 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
     pages: (bundle.pages ?? []).map(land),
     themes: themes.map((theme) => ({ ...theme, id: id(theme.id) })),
     recordTypes: bundle.recordTypes ?? [],
+    requiredRecordTypes: requiredRecordTypesOf([
+      bundle.app,
+      ...(bundle.templates ?? []),
+      ...(bundle.pages ?? []),
+      bundle.base,
+    ]),
     workflows: bundle.workflows ?? [],
     operations: bundle.operations ?? {},
     ...(bundle.display

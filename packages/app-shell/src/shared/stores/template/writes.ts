@@ -15,6 +15,7 @@ import { asFileField, decodeTemplateFile, encodeTemplateFile, runEntityTransacti
 import type { TemplateSchema } from '@we/schema-shared';
 import { ensureNodeIds } from '@we/schema-shared';
 
+import { hostProvides } from '../../hostProvides';
 import { SPACE_TIER } from '../../registries/templateSurface';
 import {
   acceptTemplate,
@@ -418,6 +419,9 @@ export function createTemplateWrites(deps: TemplateWritesDeps) {
       origin: 'the marketplace',
       grants: SPACE_TIER,
       hasModule: (id) => moduleRegistry.has(id),
+      provides: hostProvides(
+        moduleRegistry.all().map((m) => ({ id: m.definition.manifest.id, version: m.definition.manifest.version })),
+      ),
     });
     if (!accepted.schema) {
       console.warn(

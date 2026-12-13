@@ -577,7 +577,7 @@ const room: SchemaNode = each(
 );
 
 export const chatView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'hollyhock-chat',
   meta: { name: 'Chat', description: 'Channels and conversations', icon: 'chat-circle', role: 'view', segment: 'chat' },
   type: 'Column',

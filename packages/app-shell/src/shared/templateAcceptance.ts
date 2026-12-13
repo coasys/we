@@ -40,8 +40,14 @@
  * failure mode is mild — an unknown component renders nothing rather than taking the tree down.
  * The editor runs it where it belongs, against the template being written.
  */
-import type { TemplateSchema } from '@we/schema-shared';
-import { declaredModules, isTemplateElement, readTemplate, validateStructure } from '@we/schema-shared';
+import type { HostProvides, TemplateSchema } from '@we/schema-shared';
+import {
+  declaredModules,
+  isTemplateElement,
+  readTemplate,
+  requiresProblems,
+  validateStructure,
+} from '@we/schema-shared';
 
 import type { CapabilityGroup, SurfaceReference } from './registries/templateSurface';
 import {
@@ -90,6 +96,12 @@ export interface AcceptTemplateOptions {
    * in `optionalModules` is not.
    */
   hasModule?: (id: string) => boolean;
+  /**
+   * What this host provides, passed where a template is being installed: a template whose versioned
+   * `meta.requires` asks for something missing, or at a version outside its range, or holds a key
+   * this host does not know, is refused, each reason said.
+   */
+  provides?: HostProvides;
 }
 
 /**
@@ -137,6 +149,22 @@ export function acceptTemplate(decoded: unknown, options: AcceptTemplateOptions)
         `${name ? `"${name}"` : 'It'} needs the ${modules} module${missing.length === 1 ? '' : 's'}, which this deployment does not have`,
       ],
       refusedAs: 'needs what this deployment does not have',
+      blocked: [],
+      groups: [],
+      refusedElements: [],
+    };
+  }
+
+  const unmet = options.provides ? requiresProblems(decoded, options.provides) : [];
+  if (unmet.length) {
+    const name = (decoded as TemplateSchema).meta?.name;
+    return {
+      schema: null,
+      refusals: [
+        `${templateLabel(options.origin, templateIdentityOf(decoded))} needs what this host does not provide`,
+        ...unmet.map((problem) => `${name ? `"${name}"` : 'It'}: ${problem}`),
+      ],
+      refusedAs: 'needs what this host does not provide',
       blocked: [],
       groups: [],
       refusedElements: [],

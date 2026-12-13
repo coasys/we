@@ -9,13 +9,13 @@
   "author": { "name": "WE" },
   "templates": [
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "shell",
       "meta": {
         "name": "Tool Library",
         "description": "A neighbourhood lending library",
         "icon": "wrench",
-        "requires": { "contracts": ["navigation", "space-settings"], "modules": [] },
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "navigation": "^0.5", "space-settings": "^0.5" } },
         "themeId": "workshop"
       },
       "type": "Column",
@@ -109,7 +109,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "catalogue",
       "meta": {
         "name": "Catalogue",
@@ -117,7 +117,7 @@
         "icon": "squares-four",
         "role": "view",
         "segment": "catalogue",
-        "requires": { "contracts": ["entities"] }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "record-types": "^0.6" } }
       },
       "type": "Column",
       "props": { "width": "100%" },
@@ -198,7 +198,7 @@
               "type": "$if",
               "props": {
                 "condition": {
-                  "$": "local.itemsLoaded && !count(local.items.filter(i, local.category == '' || i.category == local.category))"
+                  "$": "answered(local.itemsStatus) && !count(local.items.filter(i, local.category == '' || i.category == local.category))"
                 },
                 "then": {
                   "type": "$animate",
@@ -351,7 +351,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "desk",
       "meta": {
         "name": "Lending desk",
@@ -359,7 +359,7 @@
         "icon": "clipboard-text",
         "role": "view",
         "segment": "desk",
-        "requires": { "contracts": [] }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": {} }
       },
       "type": "Column",
       "props": { "width": "100%" },
@@ -418,7 +418,9 @@
                     {
                       "type": "$if",
                       "props": {
-                        "condition": { "$": "local.loansLoaded && !count(local.loans.filter(l, l.status == col.key))" },
+                        "condition": {
+                          "$": "answered(local.loansStatus) && !count(local.loans.filter(l, l.status == col.key))"
+                        },
                         "then": {
                           "type": "we-text",
                           "props": { "variant": "footnote", "color": "text-muted", "italic": true },
@@ -529,7 +531,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "mine",
       "meta": {
         "name": "My loans",
@@ -537,7 +539,7 @@
         "icon": "user",
         "role": "view",
         "segment": "mine",
-        "requires": { "contracts": ["identity"] }
+        "requires": { "catalogs": { "core": "^1" }, "contracts": { "identity": "^0.5" } }
       },
       "type": "Column",
       "props": { "width": "100%" },

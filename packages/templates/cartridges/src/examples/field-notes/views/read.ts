@@ -346,7 +346,7 @@ const tailLink = (label: string, onClick: SchemaProp): SchemaNode => ({
 });
 
 export const readView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'field-notes-read',
   meta: {
     name: 'Read',
@@ -354,7 +354,7 @@ export const readView: TemplateSchema & { id: string } = {
     icon: 'book-open-text',
     role: 'view',
     segment: 'read',
-    requires: { contracts: ['navigation', 'view-state'] },
+    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.2' } },
   },
   type: 'Column',
   props: { width: '100%' },

@@ -1672,7 +1672,7 @@ const controls: SchemaNode = {
               {
                 type: '$if',
                 props: {
-                  condition: { $: 'sessionStore.testPeople' },
+                  condition: { $: 'weApp.session.testPeople' },
                   then: {
                     type: 'Row',
                     /*

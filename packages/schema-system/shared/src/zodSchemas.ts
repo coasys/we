@@ -1,6 +1,7 @@
 import { PALETTE_HUES, role, SURFACE_IMAGE_ROLES, TYPE_ROLES } from '@we/tokens';
 import { z } from 'zod';
 
+import { isMessageKey } from './messages';
 import type {
   ExpressionToken,
   RouteSchema,
@@ -32,6 +33,7 @@ const lazyRouteSchema = z.lazy(() => zRouteSchema);
   template saved before then is not newly refused.
 */
 type LegacyThemeKey = 'multiplier' | 'subtractor' | 'primaryHue';
+const LEGACY_THEME_KEYS: ReadonlySet<string> = new Set<LegacyThemeKey>(['multiplier', 'subtractor', 'primaryHue']);
 
 const zTypeRole = z.enum(TYPE_ROLES);
 const zTypeStyle = z
@@ -190,6 +192,11 @@ const themeOverridesShape = {
 
 const zThemeOverrides = z.object(themeOverridesShape).strict();
 
+/** What a node's `theme` and a theme may set, by name: the core catalog's theme parameters. */
+export const THEME_PARAMETER_NAMES: readonly string[] = Object.keys(themeOverridesShape)
+  .filter((key) => !LEGACY_THEME_KEYS.has(key))
+  .sort();
+
 // `satisfies` checks each schema is no wider than its key's type. This checks the reverse, so a value
 // added to a union there (a fifth `shadowIntensity`) is a type error here rather than a refused theme.
 type _EveryThemeParses = Accepts<z.input<typeof zThemeOverrides>, ThemeOverrides>;
@@ -226,7 +233,8 @@ const zActionToken = z
     $invoke: z.string().min(1),
     args: z.array(z.unknown()).optional(),
     onSuccess: z.array(lazyToken).optional(),
-    onError: z.array(lazyToken).optional(),
+    onPending: z.array(lazyToken).optional(),
+    onRefused: z.array(lazyToken).optional(),
     onFinally: z.array(lazyToken).optional(),
   })
   .strict();
@@ -403,6 +411,22 @@ const zChildren = z.array(z.custom<SchemaNode | string | ExpressionToken>()).sup
 });
 
 /** Known node-level operator types */
+
+/**
+ * One versioned key of `meta.requires`: format 1's list of ids, or format 2's map of id to a version
+ * range or `{ version, depth }` (`requiresShape.ts`).
+ */
+const versionedIds = z.union([
+  z.array(z.string()),
+  z.record(
+    z.string(),
+    z.union([
+      z.string(),
+      z.object({ version: z.string(), depth: z.array(z.enum(['whole', 'steps', 'redraw'])).optional() }).strict(),
+    ]),
+  ),
+]);
+
 export const NODE_OPERATORS = new Set(['$each', '$if', '$routes']);
 
 function schemaNodeShape() {
@@ -537,16 +561,46 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
     segment: z.string().optional(),
     /** Address parameters kept across navigation inside the space. See `TemplateMeta.keepParams`. */
     keepParams: z.array(z.string()).optional(),
+    /** The language the template's own text is written in. See `TemplateMeta.language`. */
+    language: z.string().min(1).optional(),
+    /** The template's words per language. See `TemplateMeta.messages` and `messagesProblems`. */
+    messages: z
+      .record(
+        z.string().min(1),
+        z.record(
+          z.string().refine(isMessageKey, 'A message key starts with a letter and holds letters, digits, . and _'),
+          z.union([
+            z.string(),
+            z
+              .object({
+                zero: z.string().optional(),
+                one: z.string().optional(),
+                two: z.string().optional(),
+                few: z.string().optional(),
+                many: z.string().optional(),
+                other: z.string(),
+              })
+              .strict(),
+          ]),
+        ),
+      )
+      .optional(),
     /** A view that stays mounted across sibling navigation. See `TemplateMeta.keepAlive`. */
     keepAlive: z.boolean().optional(),
     /** The contracts and modules (required and optional), and the function catalogs this interface names. See `TemplateMeta.requires`. */
     requires: z
       .object({
-        contracts: z.array(z.string()).optional(),
-        optionalContracts: z.array(z.string()).optional(),
-        functions: z.array(z.string()).optional(),
-        modules: z.array(z.string()).optional(),
-        optionalModules: z.array(z.string()).optional(),
+        contracts: versionedIds.optional(),
+        optionalContracts: versionedIds.optional(),
+        functions: versionedIds.optional(),
+        modules: versionedIds.optional(),
+        optionalModules: versionedIds.optional(),
+        parts: versionedIds.optional(),
+        optionalParts: versionedIds.optional(),
+        catalogs: versionedIds.optional(),
+        models: z.record(z.string(), z.string()).optional(),
+        workflows: z.record(z.string(), z.string()).optional(),
+        operations: z.record(z.string(), z.string()).optional(),
       })
       .strict()
       .optional(),
@@ -663,7 +717,16 @@ export const zTemplateSchema: z.ZodType<TemplateSchema> = z
     meta: zTemplateMeta,
     _fromSpace: z.boolean().optional(),
     _fromStranger: z.boolean().optional(),
-    source: z.object({ bundle: z.string(), version: z.string(), piece: z.string() }).strict().optional(),
+    source: z
+      .object({
+        bundle: z.string(),
+        version: z.string(),
+        piece: z.string(),
+        hash: z.string().optional(),
+        key: z.string().optional(),
+      })
+      .strict()
+      .optional(),
   })
   .strict();
 

@@ -26,11 +26,14 @@ import { asFileField, BundleListing, decodeJsonFile, encodeJsonFileData } from '
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import {
+  type AuthorshipCheck,
   type Bundle,
   type BundleRecordType,
+  checkAuthorship,
   type ExampleEntry,
   type ExampleSummary,
   readBundle,
+  signWork,
   type TemplateSchema,
 } from '@we/schema-shared';
 
@@ -38,9 +41,10 @@ import { selectBootSnapshot, writeBootSnapshot } from '../bundles/bootSnapshot';
 import { currentProductName } from '../bundles/brand';
 import { syncBundleOperations } from '../bundles/bundleOperations';
 import { bundlePieces } from '../bundles/bundlePieces';
-import { bundleDigest, type BundleGrant, grantOf, whatIsNew } from '../bundles/consent';
+import { type BundleGrant, grantOf, whatIsNew } from '../bundles/consent';
 import { bundleIdOf, type SpaceFacts, spaceToBundle } from '../bundles/exportSpace';
 import {
+  type InstalledAuthorship,
   installedEntry,
   installedThemes,
   readInstalledBundles,
@@ -78,6 +82,11 @@ export interface PendingBundleInstall {
   /** Who the file says made it, or empty. Never attested — the prompt says so. */
   author: string;
   fileName: string;
+  /**
+   * Where it came from and who can be shown to have made it, as one sentence: the file, whether it
+   * is signed and by which key, and what that earns it. See `provenanceOf`.
+   */
+  provenance: string;
   /** The version already installed, when this is an update; empty otherwise. */
   updates: string;
   /**
@@ -186,6 +195,8 @@ interface SetUpSource {
   name: string;
   views: string[];
   recordTypes: BundleRecordType[];
+  /** What its templates name by IRI and do not bring; the space must hold each. */
+  requiredRecordTypes: Record<string, string>;
   /** The workflows its records move through, installed after the record types they are about. */
   workflows: WorkflowDefinition[];
   /**
@@ -250,7 +261,7 @@ export interface BundleStoreDeps {
   templateStore: BundleTemplates;
   themeStore: BundleThemes;
   /** What it reads and writes of a space's models: which it has, and an app's record types added. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes' | 'addRecordTypes'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined' | 'addRecordTypes'>;
   spaceStore: BundleSpaces;
   /** Reads a space's rules, so a space not on screen can say whether this agent runs it. */
   policyStore: Pick<PolicyStore, 'governance'>;
@@ -272,6 +283,37 @@ export interface HeldBundleInstall {
   grant: BundleGrant;
   /** The file's digest, kept on the install record. */
   digest: string;
+  /** Who made it, as far as checking could tell: kept on the install record with the digest. */
+  authorship: InstalledAuthorship;
+}
+
+/** A key, shortened to what a person can compare by eye: its last eight characters. */
+const shortKey = (key: string) => `…${key.slice(-8)}`;
+
+/**
+ * The prompt's first sentence: where the app came from, whether anything attests to who made it, and
+ * what follows from that, in the host's words. A signature is the one thing a file can carry that a
+ * host can check; without one, nothing agreed for this file can follow it to the next, so it runs at
+ * the space tier whatever is agreed (`appTier.ts`).
+ */
+export function provenanceOf(input: {
+  fileName: string;
+  author: string;
+  updates: string;
+  check: AuthorshipCheck;
+  newAuthor: boolean;
+}): string {
+  const says = input.author ? ` It says it is by ${input.author}.` : '';
+  const had = input.updates ? ` You have version ${input.updates}.` : '';
+  const from = `From the file ${input.fileName}.`;
+  if (input.check.level === 'signed') {
+    const changed = input.newAuthor
+      ? ' The version you have was not signed by this key, so everything it asks for is listed as new.'
+      : '';
+    return `${from} Signed by the key ${shortKey(input.check.key ?? '')}.${says}${had}${changed}`;
+  }
+  const why = input.check.problem ? ` Its signature does not check: ${input.check.problem}` : ' It is not signed.';
+  return `${from}${why}${says} Nothing attests to who made it, so it runs with only what any space template gets.${had}`;
 }
 
 export function createBundleStore(deps: BundleStoreDeps): BundleStore {
@@ -334,6 +376,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       name: pieces.name,
       views: pieces.views.map((view) => view.id),
       recordTypes: pieces.recordTypes,
+      requiredRecordTypes: pieces.requiredRecordTypes,
       workflows: pieces.workflows,
       copyViews: false,
     })),
@@ -342,6 +385,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       name: entry.name,
       views: entry.views,
       recordTypes: entry.recordTypes,
+      requiredRecordTypes: entry.requiredRecordTypes ?? {},
       workflows: entry.workflows ?? [],
       copyViews: true,
     })),
@@ -379,7 +423,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
     if (!source.views.every((id) => enabled.has(id))) return false;
     if (spaceId !== datasetStore.currentDataset()?.id) return source.views.length > 0;
-    const shapes = new Set(shapeStore.spaceShapes().map((shape) => shape.name));
+    const shapes = new Set(shapeStore.spaceDefined().map((shape) => shape.name));
     return source.recordTypes.every((type) => shapes.has(type.name));
   };
 
@@ -534,18 +578,35 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
 
     const recordTypes = judged.adds.recordTypes;
     const previous = installedList().find((entry) => entry.id === bundle.id);
-    const news = previous ? whatIsNew(judged, previous.granted) : null;
-    const digest = await bundleDigest(bundle);
+    const check = await checkAuthorship(bundle);
+    const authorship: InstalledAuthorship = { level: check.level, ...(check.key ? { key: check.key } : {}) };
+    /*
+      The install lock's question: is this the same author as the version installed? Only a signature
+      by the key that signed that one says so. Anything else is a new author as far as anybody can
+      show, so nothing agreed before is taken as agreed now, and the whole list is shown as new.
+    */
+    const newAuthor = !!previous && check.level === 'signed' && previous.authorship?.key !== check.key;
+    const sameAuthor = !!previous && check.level === 'signed' && previous.authorship?.key === check.key;
+    const news = sameAuthor ? whatIsNew(judged, previous.granted) : null;
+    const digest = check.hash;
     setPending({
       bundle,
       grant: grantOf(judged),
       digest,
+      authorship,
       view: {
         name: bundle.name,
         icon: bundle.icon || 'app-window',
         version: bundle.version,
         author: bundle.author?.name ?? '',
         fileName: source,
+        provenance: provenanceOf({
+          fileName: source,
+          author: bundle.author?.name ?? '',
+          updates: previous?.version ?? '',
+          check,
+          newAuthor,
+        }),
         updates: previous?.version ?? '',
         unchanged: !!previous?.digest && previous.digest === digest,
         newInVersion: news && {
@@ -602,9 +663,24 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
               },
             }
           : template;
+      /*
+        Each piece carries the install lock — the bundle's hash and, for a signed one, its key — in its
+        `source`, so a section copied into a space records there what the space installed.
+      */
+      const locked = (template: TemplateSchema): TemplateSchema =>
+        template.source
+          ? {
+              ...template,
+              source: {
+                ...template.source,
+                hash: request.digest,
+                ...(request.authorship.key ? { key: request.authorship.key } : {}),
+              },
+            }
+          : template;
       await templateStore.writeLibraryTemplates(
         [...(pieces.app ? [pieces.app] : []), ...pieces.spaceTemplates, ...pieces.views, ...pieces.pages].map(
-          pointAtTheme,
+          (template) => locked(pointAtTheme(template)),
         ),
         'bundle',
       );
@@ -617,6 +693,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         at: new Date(platform.now()).toISOString(),
         granted: request.grant,
         digest: request.digest,
+        authorship: request.authorship,
       });
       await datasetStore.updateAgentSettings({
         installedBundles: withInstalled(installedList(), {
@@ -708,7 +785,9 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     // records as though they were this app's, so a space that refused one gets no sections either.
     const problems = await setUpForApp({
       addRecordTypes: async () =>
-        source.recordTypes.length ? shapeStore.addRecordTypes(source.id, source.recordTypes, spaceId) : [],
+        source.recordTypes.length || Object.keys(source.requiredRecordTypes).length
+          ? shapeStore.addRecordTypes(source.id, source.recordTypes, spaceId, source.requiredRecordTypes)
+          : [],
       installWorkflows: () =>
         installBundleWorkflows(
           session.backendPorts()?.workflows,
@@ -773,6 +852,23 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     }
   }
 
+  /**
+   * The bundle signed by the person's key where the backend lends one (`BackendPorts.signer`), so a
+   * host installing it can show who made it and hold later versions to the same key. Unsigned where
+   * there is none, or the signing fails: the file still installs, as unverified, which the install
+   * prompt says.
+   */
+  async function signedForExport(bundle: Bundle): Promise<Bundle> {
+    const signer = untrack(() => deps.sessionStore.backendPorts()?.signer);
+    if (!signer) return bundle;
+    try {
+      return await signWork(bundle, signer);
+    } catch (error) {
+      console.warn('The bundle could not be signed; it goes unsigned:', error);
+      return bundle;
+    }
+  }
+
   async function exportSpace(): Promise<boolean> {
     const facts = untrack(() => deps.spaceFacts?.() ?? null);
     if (!facts) {
@@ -785,10 +881,11 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       toasts.error(`“${facts.name}” could not be saved as an app — ${exported.problems[0]}`);
       return false;
     }
+    const bundle = await signedForExport(exported.bundle);
     const outcome = await saveFile({
-      name: `${exported.bundle.id}.bundle.json`,
+      name: `${bundle.id}.bundle.json`,
       type: 'application/json',
-      content: JSON.stringify(exported.bundle, null, 2),
+      content: JSON.stringify(bundle, null, 2),
     });
     if (outcome !== 'saved' && outcome !== 'downloaded') return false;
     toasts.success([`Saved “${facts.name}” as an app.`, ...exported.notes].join(' '));
@@ -841,7 +938,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       toasts.error(`“${facts.name}” could not be shared as an app — ${exported.problems[0]}`);
       return false;
     }
-    const { bundle } = exported;
+    const bundle = await signedForExport(exported.bundle);
     return flow.publish({
       name: bundle.name,
       description: bundle.description,

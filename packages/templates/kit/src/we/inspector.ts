@@ -36,18 +36,18 @@ import { workflowsSection } from './workflows.ts';
  * it is the model's own name, for a kind nothing has a display for at all.
  */
 export function kindLabel(kind: string): string {
-  return `(${kind} == 'CollectionBlock' ? 'Note' : entities.displays[${kind}].label ? entities.displays[${kind}].label : ${kind})`;
+  return `(${kind} == 'CollectionBlock' ? 'Note' : recordTypes.displays[${kind}].label ? recordTypes.displays[${kind}].label : ${kind})`;
 }
 
 export function kindIcon(kind: string): string {
-  return `(${kind} == 'CollectionBlock' ? 'note' : entities.displays[${kind}].icon)`;
+  return `(${kind} == 'CollectionBlock' ? 'note' : recordTypes.displays[${kind}].icon)`;
 }
 
 /**
  * Every field the model declares, as a control — the inspector's edit mode.
  *
  * The same walk the read mode makes over `local.display.fields`, drawing a control by `kind` where
- * that drew a value, and writing each change through `recordStore.updateRecordField` the moment
+ * that drew a value, and writing each change through `ops.core.editRecord` the moment
  * the control commits it. No Save button: a record here is a shared thing, and a form that
  * buffered its edits would be a form whose state nobody else could see. `onChange` rather than
  * `onInput` on the typed controls, so a keystroke is not a write.
@@ -69,11 +69,11 @@ export function kindIcon(kind: string): string {
  * member that does not exist — which is a template refused at install time, over a name.
  */
 export function fieldEditor(entity: SchemaProp, id: SchemaProp, fields = 'local.display.fields'): SchemaNode {
-  const write = (value: SchemaProp): SchemaProp => ({
-    $invoke: 'recordStore.updateRecordField',
-    args: [entity, id, { $: 'field.name' }, value],
-  });
-  const onChange = write({ $: 'event.detail' });
+  // The host makes the value the kind the field declares, and refreshes any key that quotes it.
+  const onChange: SchemaProp = {
+    $invoke: 'ops.core.editRecord',
+    args: [{ entity, id, fields: { $: 'put({}, field.name, event.detail)' } }],
+  };
   /*
     A task's state is not a field to write: where the space's states ask for agreement, a task enters
     one only by a move through the workflow, and a raw write of the field is refused. So the state's
@@ -288,7 +288,7 @@ const EMPTY_COUNT = `count(${EMPTY_FIELDS})`;
  * `CollectionBlock`'s manifest entry), so unlocking editing on a note produced a mode with nothing
  * in it: the same empty panel this whole piece of work started from, one press further in.
  */
-const HAS_EDITABLE_FIELDS = `count(entities.displays[${CARD_TYPE}].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json'])))`;
+const HAS_EDITABLE_FIELDS = `count(recordTypes.displays[${CARD_TYPE}].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json'])))`;
 
 /**
  * Whether the selected RECORD is a composed document — the header's reading of {@link COMPOSED}.
@@ -371,17 +371,14 @@ const relationshipKind: SchemaNode = {
                           $: 'local.relationshipKinds.map(item, { label: item.name, value: item.id, icon: item.icon })',
                         },
                         value: { $: 'row.relationshipTypeId' },
-                        // The same writer every other control in edit mode uses — one action, named
-                        // field, value coerced by the field's declared kind. `relationshipTypeId` is
-                        // a plain string property, so nothing special happens to it on the way.
+                        // The same operation every other control in edit mode writes through.
                         onChange: {
-                          $invoke: 'recordStore.updateRecordField',
+                          $invoke: 'ops.core.editRecord',
                           args: [
-                            'Relationship',
-                            { $: 'navigation.params.card' },
-                            'relationshipTypeId',
                             {
-                              $: 'event.detail',
+                              entity: 'Relationship',
+                              id: { $: 'navigation.params.card' },
+                              fields: { relationshipTypeId: { $: 'event.detail' } },
                             },
                           ],
                         },
@@ -406,8 +403,14 @@ const relationshipKind: SchemaNode = {
                                 // An empty string, which the SDK reads as "clear this
                                 // property".
                                 onClick: {
-                                  $invoke: 'recordStore.updateRecordField',
-                                  args: ['Relationship', { $: 'navigation.params.card' }, 'relationshipTypeId', ''],
+                                  $invoke: 'ops.core.editRecord',
+                                  args: [
+                                    {
+                                      entity: 'Relationship',
+                                      id: { $: 'navigation.params.card' },
+                                      fields: { relationshipTypeId: '' },
+                                    },
+                                  ],
                                 },
                               },
                               children: [{ type: 'we-icon', props: { name: 'x' } }],
@@ -477,7 +480,7 @@ const COMPOSED = 'row.editorState';
 /**
  * A note's actual content, drawn the way the cards route draws a post.
  *
- * The panel is derived from `entities.displays`, which is a list of *properties* — and a
+ * The panel is derived from `recordTypes.displays`, which is a list of *properties* — and a
  * composed document has none worth reading: its title is usually empty and its text lives in
  * `editorState`, a blob no field row can render. So the panel that had just learned to say
  * "Note" went on to say "Untitled" over nothing at all, about a sticky note with three paragraphs
@@ -584,7 +587,7 @@ const CARD_ID = 'navigation.params.card';
  * connections to "Note" would say nothing), then the kind's own name as the floor.
  */
 function endName(end: string, type: string): string {
-  const title = `${end}[entities.displays[${type}].title]`;
+  const title = `${end}[recordTypes.displays[${type}].title]`;
   return `(!${end} ? 'Removed' : ${title} ? ${title} : ${end}.textContent ? ${end}.textContent : ${kindLabel(type)})`;
 }
 
@@ -743,7 +746,7 @@ const cardConnections: SchemaNode = {
       */
           type: '$if',
           props: {
-            condition: { $: 'local.connectionsLoaded' },
+            condition: { $: 'answered(local.connectionsStatus)' },
             else: {
               type: 'Column',
               props: { gap: '200', py: '100' },
@@ -823,7 +826,7 @@ const cardConnections: SchemaNode = {
           The connect handles appear on a selected card's edges and nowhere else, so the gesture is
           easy to miss; this is the moment somebody is looking at a selected card and wondering.
 
-          No `Loaded` check of its own any more: the gate above only reaches here once the query has
+          No `answered()` check of its own any more: the gate above only reaches here once the query has
           answered, where before this was the only thing standing between a card and the claim that
           it was connected to nothing.
         */
@@ -1304,7 +1307,7 @@ const discussion: SchemaNode = {
  * ## Nothing here names a property of anything
  *
  * Which is the point, and the case that prompted it: a community defines a model, extraction writes
- * one, and it appears on the canvas as a card nobody can look inside. `entities.displays` is
+ * one, and it appears on the canvas as a card nobody can look inside. `recordTypes.displays` is
  * derived from the model's own declaration, so the fields, their labels and their kinds all arrive
  * from the same place the create form gets them. A model adopted this morning renders here with
  * nothing written for it.
@@ -1696,12 +1699,12 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                     /*
                     The model's own declaration, held for the subtree rather than read at each use.
 
-                    An object local rather than five reads of `entities.displays[…]`: the fields
+                    An object local rather than five reads of `recordTypes.displays[…]`: the fields
                     below index into it repeatedly, and one name is easier to follow than the same
                     expression written out six times.
                   */
                     $localState: {
-                      display: { type: 'object', initial: { $: `entities.displays[${CARD_TYPE}]` } },
+                      display: { type: 'object', initial: { $: `recordTypes.displays[${CARD_TYPE}]` } },
                       /*
                       Whether the empty fields are showing. Per record, because it is declared inside
                       the `$each` — selecting another card closes it again, which is right: it was

@@ -16,13 +16,13 @@ import { confirmModal } from '@we/template-kit';
  */
 
 /** True when this dataset is one the app made for itself rather than one the agent joined. */
-const isSystem = { $: 'dataset.id in datasetStore.systemDatasetUuids' };
+const isSystem = { $: 'dataset.id in weApp.spaces.systemDatasetUuids' };
 
 /** `we-root` specifically — deleting it takes settings, preferences and installed templates/themes. */
-const isRoot = { $: 'dataset.id == datasetStore.rootDataset.id' };
+const isRoot = { $: 'dataset.id == weApp.spaces.rootDataset.id' };
 
 /** `we-personal` specifically — deleting it takes every note and everything in the Pocket. */
-const isPersonal = { $: 'dataset.id == datasetStore.personalDataset.id' };
+const isPersonal = { $: 'dataset.id == weApp.spaces.personalDataset.id' };
 
 const datasetCard: SchemaNode = {
   type: 'Column',
@@ -114,7 +114,7 @@ const datasetCard: SchemaNode = {
           detail: { $: '`ID: ${dataset.id}`' },
           confirmLabel: 'Delete',
           busyLocal: 'deleting',
-          confirm: { $invoke: 'spaceStore.removeSpace', args: [{ $: 'dataset.id' }] },
+          confirm: { $invoke: 'weApp.spaces.removeSpace', args: [{ $: 'dataset.id' }] },
         }),
       ],
     },
@@ -181,7 +181,7 @@ export const advancedDatasetsSection: SchemaNode = {
             },
             {
               type: '$each',
-              props: { items: { $: 'datasetStore.datasets' }, as: 'dataset' },
+              props: { items: { $: 'weApp.spaces.datasets' }, as: 'dataset' },
               children: [datasetCard],
             },
           ],

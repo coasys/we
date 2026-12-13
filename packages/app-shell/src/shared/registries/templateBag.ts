@@ -80,11 +80,7 @@ export function templateSurface(): SurfaceState | null {
   with this one, so the sign-in form inside an installed app's screen keeps its AI setup step though
   the app could not name one member of it.
 
-  A module's declared card — the part a block contribution names — is module-authored, and a module
-  renders against the chrome bag exactly as its panels do. But the card is drawn *inside* a
-  template's post, by the block renderer, which is reached through the component registry rather
-  than as a descendant of anything the provider owns. Grants follow authorship, so the card takes
-  the chrome bag from here, the way a panel body takes the template's from above.
+  A module's declared card is not drawn with this: see `moduleCardBag` below.
 */
 let chrome: Stores | null = null;
 
@@ -141,4 +137,29 @@ export function provideBuiltInBag(bag: Stores): () => void {
 /** The built-ins' bag, or `null` before the provider has built one. */
 export function builtInBag(): Stores | null {
   return builtIn;
+}
+
+/*
+  The bag a module's declared card is drawn with — the part a block contribution names, drawn inside
+  a template's post by the block renderer, which is reached through the component registry rather
+  than as a descendant of anything the provider owns.
+
+  The card is two authors at once: the module's, drawn where a template's post put it. So it gets
+  the template's grants ∩ the groups the module asks for (`ModuleRequirements.groups`) — see
+  `grants.ts` — never the chrome bag, which a module from a stranger would otherwise reach through
+  any post that holds one of its blocks. The provider builds one per module and lends the lookup.
+*/
+let cardBags: ((moduleId: string) => Stores | null) | null = null;
+
+/** Publish the lookup of a module card's bag. Returns the take-back. */
+export function provideModuleCardBags(lookup: (moduleId: string) => Stores | null): () => void {
+  cardBags = lookup;
+  return () => {
+    if (cardBags === lookup) cardBags = null;
+  };
+}
+
+/** The bag a module's card is drawn with, or `null` before the provider has built them. */
+export function moduleCardBag(moduleId: string): Stores | null {
+  return cardBags?.(moduleId) ?? null;
 }

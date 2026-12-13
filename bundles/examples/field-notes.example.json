@@ -14,7 +14,7 @@
   "credit": "Studied from the UNK journal (unk-journal.mrdylantull.chatgpt.site), replicated with its author’s permission: wordmark replaced, content rewritten for a mapping collective, plates generated. Headline, label and mono faces are open-licence WOFF subsets carried in the theme.",
   "parts": [
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "field-notes-masthead",
       "meta": {
         "name": "Die-cut masthead",
@@ -279,7 +279,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "field-notes-recent-soundings",
       "meta": {
         "name": "Recent soundings",
@@ -486,7 +486,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "field-notes-feature-index",
       "meta": {
         "name": "Feature index",
@@ -654,7 +654,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "field-notes-plate-grid",
       "meta": {
         "name": "Plate grid",
@@ -899,7 +899,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "field-notes-radar",
       "meta": {
         "name": "On the radar",
@@ -1078,13 +1078,13 @@
     "author": { "name": "WE" },
     "templates": [
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "shell",
         "meta": {
           "name": "Field Notes",
           "description": "A community journal laid out like a printed one: an issue of slots, an archive, a reader",
           "icon": "newspaper",
-          "requires": { "contracts": ["navigation", "view-state"], "modules": [] },
+          "requires": { "catalogs": { "core": "^1" }, "contracts": { "navigation": "^0.5", "view-state": "^0.2" } },
           "themeId": "newsprint"
         },
         "type": "Column",
@@ -1514,7 +1514,7 @@
         ]
       },
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "issue",
         "meta": {
           "name": "Issue",
@@ -1522,7 +1522,7 @@
           "icon": "newspaper",
           "role": "view",
           "segment": "issue",
-          "requires": { "contracts": ["navigation", "view-state"] }
+          "requires": { "catalogs": { "core": "^1" }, "contracts": { "navigation": "^0.5", "view-state": "^0.2" } }
         },
         "type": "Column",
         "props": { "width": "100%", "gap": "clamp(12px, 1.28cqi, 25px)" },
@@ -6415,7 +6415,7 @@
         ]
       },
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "archive",
         "meta": {
           "name": "Archives",
@@ -6423,7 +6423,7 @@
           "icon": "archive",
           "role": "view",
           "segment": "archive",
-          "requires": { "contracts": ["navigation", "view-state"] }
+          "requires": { "catalogs": { "core": "^1" }, "contracts": { "navigation": "^0.5", "view-state": "^0.2" } }
         },
         "type": "Column",
         "props": { "width": "100%" },
@@ -6714,7 +6714,7 @@
             "type": "$if",
             "props": {
               "condition": {
-                "$": "count(local.dispatches.filter(a, (local.discipline == '' || a.discipline.name == local.discipline) && (local.q == '' || contains(join([a.title, a.dek, a.excerpt, a.discipline.name, a.author.name, join(a.tags, ' ')], ' '), local.q)))) == 0 && local.dispatchesLoaded"
+                "$": "count(local.dispatches.filter(a, (local.discipline == '' || a.discipline.name == local.discipline) && (local.q == '' || contains(join([a.title, a.dek, a.excerpt, a.discipline.name, a.author.name, join(a.tags, ' ')], ' '), local.q)))) == 0 && answered(local.dispatchesStatus)"
               },
               "then": {
                 "type": "Column",
@@ -7135,7 +7135,7 @@
         ]
       },
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "read",
         "meta": {
           "name": "Read",
@@ -7143,7 +7143,7 @@
           "icon": "book-open-text",
           "role": "view",
           "segment": "read",
-          "requires": { "contracts": ["navigation", "view-state"] }
+          "requires": { "catalogs": { "core": "^1" }, "contracts": { "navigation": "^0.5", "view-state": "^0.2" } }
         },
         "type": "Column",
         "props": { "width": "100%" },

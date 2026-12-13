@@ -1,5 +1,7 @@
 import type { RendererStores } from '@we/backend-shared';
 
+import type { TemplateMessages } from './messages';
+
 // Pure framework-agnostic schema types
 export type SchemaProp = string | number | boolean | Record<string, unknown> | SchemaProp[] | undefined;
 export type StoreDeclaration = Record<string, true | { actions?: string[]; state?: string[] }>;
@@ -206,6 +208,18 @@ export type TemplateMeta = {
   description: string;
   icon: string;
   /**
+   * The language the template's own text is written in, as a BCP 47 tag: the table `t()` falls back
+   * to, and the language of every literal not moved into `messages`. See
+   * `docs/spec/template/messages.md`.
+   */
+  language?: string;
+  /**
+   * The template's own words in more than one language: BCP 47 tag to a table of key to message,
+   * drawn with `t({ key, args })`. Travels with the template, so a community translates it without
+   * the author. See `messages.ts`.
+   */
+  messages?: TemplateMessages;
+  /**
    * A theme this template is designed to be seen in — a **suggestion**, never a setting.
    *
    * Resolved rather than written: it takes effect as a rung in the theme chain, so switching
@@ -398,10 +412,11 @@ export type TemplateMeta = {
    * the module off. Only `modules` does those, so a module belongs there only when the template cannot
    * work without it.
    *
-   * `contracts` names the host contracts it reaches, by id (`navigation`, `view-state`), and
-   * writing it is what declares the template portable: it runs on any host providing those contracts
-   * and modules. The validator errs on a contract namespace the template names but does not list, and
-   * warns on every WE-host-only member it uses. Absent, the template is written for WE's host.
+   * `contracts` names the host contracts it reaches, by id (`navigation`, `view-state`, and WE's own
+   * `we://app/<area>`), so a host knows before drawing whether it provides them: a template that lists
+   * only neutral contracts runs on any host providing them and its modules, and one that lists a WE app
+   * contract needs WE. The validator errs on a contract namespace the template names but does not
+   * list. Absent, the template is written for WE's host.
    *
    * `optionalContracts` names, by id, the contracts it uses where a host provides them and does
    * without elsewhere (a shared view's button that opens the host's space settings, from `shell`).
@@ -413,17 +428,45 @@ export type TemplateMeta = {
    * is written here and nowhere else: a function is called by its own name. Wherever `contracts` or
    * `functions` is written, the validator errs on a catalog called and not listed and on an id that
    * is not a catalog; `functions` alone does not declare the template portable.
+   *
+   * `models`, `workflows` and `operations` are alias lists: the name the body uses, to the IRI it
+   * means. They list only what the template expects the space or another bundle to provide. WE's
+   * built-in types and whatever the template's own bundle declares resolve by name already, because
+   * their manifests give them IRIs (`recordIris.ts`). A type the body names that resolves through
+   * none of these is an error, and an install into a space without a type of that IRI, under that
+   * name, is refused (`recordTypeNeeds`). A name computed at run time is generic over the space's types and
+   * needs no entry.
    */
   requires?: {
-    contracts?: string[];
-    optionalContracts?: string[];
-    functions?: string[];
-    modules?: string[];
-    optionalModules?: string[];
+    contracts?: VersionedIds;
+    optionalContracts?: VersionedIds;
+    functions?: VersionedIds;
+    modules?: VersionedIds;
+    optionalModules?: VersionedIds;
+    /** Host parts it places (`host.sidebar`), at a range of their requirement's version (`HOST_PARTS`). */
+    parts?: VersionedIds;
+    /** Host parts it places where the host has them and does without elsewhere. */
+    optionalParts?: VersionedIds;
+    /** Element catalogs it draws from (`core`, an extension's id), at a range of their versions. */
+    catalogs?: VersionedIds;
+    /** Record type name in the body → its class IRI (`{ "Sighting": "https://birds.example/#Sighting" }`). */
+    recordTypes?: Record<string, string>;
+    /** Workflow name in the body → its IRI. */
+    workflows?: Record<string, string>;
+    /** Operation path in the body (`<namespace>.<name>`) → its IRI. */
+    operations?: Record<string, string>;
   };
   stores?: string[] | StoreDeclaration;
   components?: string[];
 };
+/**
+ * One versioned key of `meta.requires`. Format 2 writes a map of id to a version range (`"^0.5"`), or
+ * to `{ version, depth }` for a contract met at certain depths; format 1 wrote a list of ids, read as
+ * any version. Read either through `normalizeRequires`.
+ */
+export type VersionedIds =
+  string[] | Record<string, string | { version: string; depth?: ('whole' | 'steps' | 'redraw')[] }>;
+
 export type TemplateSchema = SchemaNode & {
   id?: string;
   author?: string;
@@ -457,6 +500,14 @@ export interface TemplateSource {
   bundle: string;
   version: string;
   piece: string;
+  /**
+   * The bundle's content hash, as its install checked it: with `key`, the install lock this piece
+   * carries wherever it is copied, so a space holding it records what it installed. See
+   * `docs/spec/template/authorship.md`, "The install lock".
+   */
+  hash?: string;
+  /** The key the bundle was signed by, for a signed one. */
+  key?: string;
 }
 export type RouteSchema = SchemaNode & { path: string; redirect?: string; keepAlive?: boolean };
 
@@ -475,20 +526,27 @@ export type RouteSchema = SchemaNode & { path: string; redirect?: string; keepAl
  *   in the DS interop stylesheet). Starts once entered, stops on exit. `direction`/
  *   `distance` don't apply.
  */
+/** The transition effects, in the core catalog (`catalog/core.json`, `transitions`). */
+export const TRANSITION_TYPES = ['fade', 'slide', 'scale', 'reveal', 'pulse'] as const;
+/** The directions a `slide` takes. */
+export const TRANSITION_DIRECTIONS = ['left', 'right', 'up', 'down'] as const;
+/** The axes a `reveal` opens along. */
+export const TRANSITION_AXES = ['block', 'inline'] as const;
+
 export type TransitionEffect = {
-  type: 'fade' | 'slide' | 'scale' | 'reveal' | 'pulse';
+  type: (typeof TRANSITION_TYPES)[number];
   duration?: number; // Milliseconds (default: 300; pulse default: 1200)
   easing?: string; // CSS easing function (default: 'ease'; pulse default: 'ease-in-out')
   delay?: number; // Milliseconds (default: 0)
   // slide / scale options
-  direction?: 'left' | 'right' | 'up' | 'down'; // Slide direction (default: 'up')
+  direction?: (typeof TRANSITION_DIRECTIONS)[number]; // Slide direction (default: 'up')
   distance?: string; // Slide/scale distance (default: '40px' for slide, '0.95' for scale)
   // reveal options
   /**
    * Which way the element opens. 'block' (default) is vertical — the accordion case.
    * 'inline' is horizontal, for a label appearing beside an icon.
    */
-  axis?: 'block' | 'inline';
+  axis?: (typeof TRANSITION_AXES)[number];
 };
 
 /**
@@ -601,8 +659,13 @@ export type ExpressionToken = { $: string };
 export type InvokeToken = {
   $invoke: string;
   args?: unknown[];
+  /** When the action is done; `result` is what it answered. */
   onSuccess?: unknown[];
-  onError?: unknown[];
+  /** When it is pending (asked and recorded, happening later); `result` is the outcome, with `why`. */
+  onPending?: unknown[];
+  /** When it is refused (nothing happened); `result` is the outcome, with `why` and `message`. */
+  onRefused?: unknown[];
+  /** After any of the three; `result` is the outcome. */
   onFinally?: unknown[];
 };
 /**
@@ -698,8 +761,8 @@ export type QueryToken = {
     /** Store path to the dataset handle (e.g. '$currentDataset', 'testStore.dataset'). */
     dataset?: string;
     /**
-     * Run only while this expression is truthy. Until then the result is empty and `<name>Loaded`
-     * stays false — the query has not been asked, rather than asked and answered with nothing.
+     * Run only while this expression is truthy. Until then the result is empty and `<name>Status`
+     * reads `loading` — the query has not been asked, rather than asked and answered with nothing.
      *
      * For a query whose shape depends on another's answer. A board's pool narrows to whatever the
      * board record says it gathers; without this the pool ran once unanchored, drew the whole space,

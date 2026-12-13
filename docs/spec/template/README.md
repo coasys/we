@@ -1,6 +1,6 @@
 # The template format: stable core
 
-**Spec version 1.1.** Template format version: the root's `schemaVersion`, `1`
+**Spec version 1.2.** Template format version: the root's `schemaVersion`, `2`
 ([Degradation and versioning](degradation-and-versioning.md)).
 
 A template is a user interface written as JSON data: a tree of nodes, each naming a component to
@@ -38,6 +38,9 @@ named and versioned on their own.
 | [Degradation and versioning](degradation-and-versioning.md) | The format version, how the format and its catalogs evolve, and what a host does with each thing it does not know.                              |
 | [Safety](safety.md)                                         | Capability grants, gesture-only actions, protected pieces, host-drawn confirmation, element and URL allowlists, and the refusals that pin each. |
 | [Catalogs](catalogs.md)                                     | The core catalog and extension catalogs, `meta.requires`.                                                                                       |
+| [Drawing a record](record-display.md)                       | The display a host derives for any record type, under `recordTypes.displays`, and the annotations a type decides it by.                         |
+| [Authorship](authorship.md)                                 | A work's verifiable authorship: content hash, `did:key` signature, the three levels, the install lock.                                          |
+| [Messages](messages.md)                                     | `meta.messages` and `meta.language`: a template's own words in more than one language, and how `t()` picks and fills them.                      |
 | [Conformance](conformance.md)                               | The vector families: their files, how another renderer runs them, how outputs are compared, which are core.                                     |
 | [RDF reading](rdf.md)                                       | The `we:` vocabulary, the JSON-LD context, which triples a template denotes, and the way back.                                                  |
 
@@ -46,12 +49,12 @@ named and versioned on their own.
 A template is a JSON object: a [node](nodes.md) that also carries the root keys below. A _fragment_
 is a node meant to be composed into a template, and carries none of them.
 
-| Key                                         | Value                                                                                                                                                            |
-| ------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `schemaVersion`                             | REQUIRED. A whole number from 1: the template format the document is written in. This version of the spec defines format `1`.                                    |
-| `meta`                                      | REQUIRED. What the template is and how it is listed: below.                                                                                                      |
-| `$defs`                                     | Optional. Shapes the template uses more than once ([Shared shapes](nodes.md#shared-shapes-defs-and-ref)). Root only.                                             |
-| `id`, `author`, `templateVersion`, `source` | Optional bookkeeping: the template's own id, who wrote it, a count of its author's edits, and the bundle it was installed from. They carry no rendering meaning. |
+| Key                                         | Value                                                                                                                                                                                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `schemaVersion`                             | REQUIRED. A whole number from 1: the template format the document is written in. This version of the spec defines formats `1` and `2`.                                                                                    |
+| `meta`                                      | REQUIRED. What the template is and how it is listed: below.                                                                                                                                                               |
+| `$defs`                                     | Optional. Shapes the template uses more than once ([Shared shapes](nodes.md#shared-shapes-defs-and-ref)). Root only.                                                                                                      |
+| `id`, `author`, `templateVersion`, `source` | Optional bookkeeping: the template's own id, who wrote it, a count of its author's edits, and the bundle it was installed from, with its [install lock](authorship.md#the-install-lock). They carry no rendering meaning. |
 
 A reader MUST check `schemaVersion` before anything else
 ([The format version](degradation-and-versioning.md#the-format-version)).
@@ -68,6 +71,7 @@ A reader MUST check `schemaVersion` before anything else
 | `draws`, `recordViews`            | For a record's own page: the entity (and kind) a view draws, and how this template draws one record by type.                                                                                                |
 | `chromeReserve`, `frame`, `edges` | Room a shell's or an app's own chrome holds, for panels to keep clear of.                                                                                                                                   |
 | `settings`, `offersAssistant`     | For an `app`: the module settings it ships with, read while it is the app in use, and whether it offers the host's assistant.                                                                               |
+| `language`, `messages`            | The language the template's own text is written in, and its words in other languages ([Messages](messages.md)).                                                                                             |
 | `stores`, `components`            | Informative lists of what the template names. A host MUST NOT grant anything because of them.                                                                                                               |
 
 `meta` is closed: a key not listed here makes the template invalid. The meaning of `role`, `draws`,

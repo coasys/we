@@ -33,7 +33,7 @@ import { field, formModal, MEMBERS, sectionCard } from '@we/template-kit';
  */
 
 /** Whether the viewer may change the rules: what offers each control below. */
-const MAY_CHANGE_RULES = "can({ policy: spaceSettings.policy, action: 'Policy.edit' })";
+const MAY_CHANGE_RULES = "can({ action: 'Policy.edit' })";
 
 const openSpaceFirst: SchemaNode = {
   type: 'Column',
@@ -91,7 +91,7 @@ const createRoleModal: SchemaNode = formModal({
   discardWhen: { $: 'local.roleName || local.roleDescription' },
   submitLabel: 'Create',
   submit: {
-    $invoke: 'policyStore.createRole',
+    $invoke: 'weApp.policy.createRole',
     args: [{ name: { $: 'local.roleName' }, description: { $: 'local.roleDescription' } }],
   },
 });
@@ -191,14 +191,14 @@ const presetOption = (preset: 'community' | 'open', name: string, description: s
       type: '$if',
       props: {
         condition: {
-          $: `spaceSettings.policy.preset != '${preset}' && can({ policy: spaceSettings.policy, action: 'Policy.edit' })`,
+          $: `spaceSettings.policy.preset != '${preset}' && can({ action: 'Policy.edit' })`,
         },
         then: {
           type: 'we-button',
           props: {
             variant: 'soft',
             size: 'sm',
-            onClick: { $invoke: 'policyStore.setPolicyPreset', args: [preset] },
+            onClick: { $invoke: 'weApp.policy.setPolicyPreset', args: [preset] },
           },
           children: [{ type: 'we-text', children: ['Use these'] }],
         },
@@ -223,7 +223,7 @@ const ruleRow: SchemaNode = {
             variant: 'ghost',
             size: 'sm',
             title: 'Take this rule out',
-            onClick: { $invoke: 'policyStore.removePolicyRule', args: [{ $: 'rule.index' }] },
+            onClick: { $invoke: 'weApp.policy.removePolicyRule', args: [{ $: 'rule.index' }] },
           },
           children: [{ type: 'we-icon', props: { name: 'x' } }],
         },
@@ -275,7 +275,7 @@ const ruleSetter: SchemaNode = {
         size: 'sm',
         value: { $: 'local.ruleWhat' },
         options: {
-          $: "distinct([{ value: '*', label: 'anything' }], entities.creatable.map(k, { value: k.value, label: k.label }))",
+          $: "distinct([{ value: '*', label: 'anything' }], recordTypes.creatable.map(k, { value: k.value, label: k.label }))",
         },
         onChange: { $setLocal: 'ruleWhat', value: { $: 'event.detail' } },
       },
@@ -286,7 +286,7 @@ const ruleSetter: SchemaNode = {
         variant: 'soft',
         size: 'sm',
         onClick: {
-          $invoke: 'policyStore.setPolicyRule',
+          $invoke: 'weApp.policy.setPolicyRule',
           args: [{ $: '{ what: local.ruleWhat, verb: local.ruleVerb, who: local.ruleWho }' }],
         },
       },
@@ -372,8 +372,8 @@ const memberRoleMenu: SchemaNode = {
         onSelect: {
           $if: {
             condition: { $: 'arg.checked' },
-            then: { $invoke: 'policyStore.revokeRole', args: [{ $: 'arg.id' }, { $: 'member.did' }] },
-            else: { $invoke: 'policyStore.grantRole', args: [{ $: 'arg.id' }, { $: 'member.did' }] },
+            then: { $invoke: 'weApp.policy.revokeRole', args: [{ $: 'arg.id' }, { $: 'member.did' }] },
+            else: { $invoke: 'weApp.policy.grantRole', args: [{ $: 'arg.id' }, { $: 'member.did' }] },
           },
         },
       },
@@ -406,7 +406,7 @@ export const spacePeopleSection: SchemaNode = {
   type: '$if',
   props: {
     // The row being configured is the dataset currently open — see the docblock.
-    condition: { $: 'space.id == datasetStore.currentDataset.id' },
+    condition: { $: 'space.id == weApp.spaces.currentDataset.id' },
     then: {
       type: 'Column',
       props: { gap: '400' },

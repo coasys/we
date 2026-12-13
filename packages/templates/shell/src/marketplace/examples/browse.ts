@@ -522,8 +522,8 @@ const hero: SchemaNode = {
                           type: 'we-button',
                           props: {
                             variant: 'outline',
-                            loading: { $: "bundleStore.marketplaceLoading == 'example-install:' + featured.id" },
-                            onClick: { $invoke: 'bundleStore.installExample', args: [{ $: 'featured.id' }] },
+                            loading: { $: "weApp.bundles.marketplaceLoading == 'example-install:' + featured.id" },
+                            onClick: { $invoke: 'weApp.bundles.installExample', args: [{ $: 'featured.id' }] },
                           },
                           children: [
                             { type: 'we-icon', props: { name: 'download-simple', slot: 'start' } },
@@ -702,7 +702,7 @@ export const examplesBrowseRoute: SchemaNode = {
         {
           type: '$if',
           props: {
-            condition: { $: 'count(bundleStore.examples) == 0' },
+            condition: { $: 'count(weApp.bundles.examples) == 0' },
             then: { type: 'Column', props: { p: '700' }, children: [noExamples] },
             else: content,
           },

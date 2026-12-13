@@ -58,7 +58,7 @@ describe('a schema that would take the app down', () => {
 
 describe('a schema reaching past its tier', () => {
   const signOutButton = wellFormed([
-    { type: 'we-button', props: { onClick: { $invoke: 'sessionStore.logout' } }, children: ['Sign out'] },
+    { type: 'we-button', props: { onClick: { $invoke: 'weApp.session.logout' } }, children: ['Sign out'] },
   ]);
 
   it('admits it rather than refusing, and names what will not work', () => {
@@ -68,7 +68,7 @@ describe('a schema reaching past its tier', () => {
     const { schema, blocked } = acceptTemplate(signOutButton, { origin: 'a space', grants: SPACE_TIER });
 
     expect(schema).not.toBeNull();
-    expect(blocked.map((b) => b.path)).toEqual(['sessionStore.logout']);
+    expect(blocked.map((b) => b.path)).toEqual(['weApp.session.logout']);
     expect(blocked[0].group).toBe('session');
   });
 
@@ -96,8 +96,8 @@ describe('finding the references at all', () => {
             {
               type: 'we-button',
               props: {
-                disabled: { $: 'runtimeStore.pending ? true : null' },
-                onClick: [{ $setLocal: 'x', value: 1 }, { $invoke: 'runtimeStore.restartExecutor' }],
+                disabled: { $: 'weApp.runtime.pending ? true : null' },
+                onClick: [{ $setLocal: 'x', value: 1 }, { $invoke: 'weApp.runtime.restartExecutor' }],
               },
             },
           ],
@@ -106,12 +106,12 @@ describe('finding the references at all', () => {
     };
 
     const { blocked } = inspectTemplateSurface(schema, SPACE_TIER);
-    expect(blocked.map((b) => b.path).sort()).toEqual(['runtimeStore.pending', 'runtimeStore.restartExecutor']);
+    expect(blocked.map((b) => b.path).sort()).toEqual(['weApp.runtime.pending', 'weApp.runtime.restartExecutor']);
   });
 
   it('reports each distinct reference once however many times it appears', () => {
     const repeated = wellFormed(
-      Array.from({ length: 5 }, () => ({ type: 'we-text', props: { text: { $: 'sessionStore.bootState' } } })),
+      Array.from({ length: 5 }, () => ({ type: 'we-text', props: { text: { $: 'weApp.session.bootState' } } })),
     );
 
     expect(inspectTemplateSurface(repeated, SPACE_TIER).blocked).toHaveLength(1);
@@ -250,11 +250,11 @@ describe('the console lines a blocked template is reported with', () => {
 
   it('names the template, so the one to fix can be found', () => {
     const accepted = acceptTemplate(
-      wellFormed([{ type: 'we-button', props: { onClick: { $invoke: 'sessionStore.logout' } } }]),
+      wellFormed([{ type: 'we-button', props: { onClick: { $invoke: 'weApp.session.logout' } } }]),
       { origin: 'your library', grants: SPACE_TIER },
     );
     expect(describeAcceptance(accepted, 'your library', library)).toEqual([
-      'Template "My Coasys" (my-coasys) from your library refers to sessionStore.logout, which it is not allowed to use here.',
+      'Template "My Coasys" (my-coasys) from your library refers to weApp.session.logout, which it is not allowed to use here.',
     ]);
   });
 
@@ -319,9 +319,10 @@ describe('the console lines a blocked template is reported with', () => {
     ]);
   });
 
-  it('finds the equivalent under a contract namespace or in the neutral table', () => {
+  it("finds the equivalent under a contract namespace, WE's own or neutral, or as a host value", () => {
     expect(templateApiEquivalent('routeStore.params.view')).toBe('navigation.params.view');
-    expect(templateApiEquivalent('datasetStore.currentDataset.id')).toBe('currentDataset.id');
+    expect(templateApiEquivalent('sessionStore.bootState')).toBe('weApp.session.bootState');
+    expect(templateApiEquivalent('datasetStore.currentDataset.id')).toBe('weApp.spaces.currentDataset.id');
     expect(templateApiEquivalent('shellStore.provideAppPages')).toBeUndefined();
   });
 

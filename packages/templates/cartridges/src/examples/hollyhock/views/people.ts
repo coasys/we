@@ -78,7 +78,7 @@ const ROLES = `[
 ]`;
 
 export const membersView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'hollyhock-members',
   meta: { name: 'Members', description: 'Everyone in the garden', icon: 'users', role: 'view', segment: 'members' },
   type: 'Column',
@@ -528,7 +528,7 @@ const profileBody: SchemaNode = each(
 );
 
 export const profileView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'hollyhock-profile',
   meta: { name: 'Profile', description: 'A member', icon: 'user', role: 'view', segment: 'profile' },
   type: 'Column',
@@ -576,7 +576,7 @@ const group = (label: string, filter: string): SchemaNode =>
   );
 
 export const notificationsView: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'hollyhock-notifications',
   meta: {
     name: 'Notifications',

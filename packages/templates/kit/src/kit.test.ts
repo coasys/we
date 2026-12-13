@@ -175,7 +175,7 @@ const portable: Record<string, SchemaNode> = {
         badge: '3',
         reorderable: true,
         onReorder: { $invoke: 'shell.reorderSpaces', args: [{ $: 'arg.detail' }] },
-        action: { icon: 'plus', label: 'Create a space', onClick: { $invoke: 'shellStore.setCreateSpaceOpen' } },
+        action: { icon: 'plus', label: 'Create a space', onClick: { $invoke: 'weApp.chrome.setCreateSpaceOpen' } },
         children: [
           railItem({
             id: { $: 'space.uuid' },
@@ -239,7 +239,7 @@ const weDomain: Record<string, SchemaNode> = {
   adminSection: adminSection({
     title: 'Models',
     icon: 'sparkle',
-    refresh: 'modelAdminStore.loadAiModels',
+    refresh: 'weApp.ai.loadAiModels',
     children: [],
   }),
   marketplaceList: marketplaceList({
@@ -561,8 +561,7 @@ describe('contracts call sites depend on', () => {
 
   it('a thread that is still fetching more replies refuses a second press, and says so', () => {
     /*
-      There is no "the query is running" signal to read — `local.<name>Loaded` latches true after
-      the first answer — so the note infers it from the two numbers already on screen: the limit it
+      The note infers "the query is running" (which its status would say as `stale`) from the two numbers already on screen: the limit it
       asked for against what has arrived. Both the refusal and the wheel hang off the SAME
       expression, which is the part worth pinning: two spellings of "in flight" is how a button ends
       up spinning forever while still taking clicks.
@@ -1500,9 +1499,9 @@ describe('the vocabulary map’s uses, by class', () => {
   the tree alike — so a class something here declares is on neither.
 */
 describe('the vocabulary map’s classes from other apps', () => {
-  // `entities.declared` as the record catalog answers it: each class once, from where its name resolves.
+  // `recordTypes.declared` as the record catalog answers it: each class once, from where its name resolves.
   const roots = {
-    entities: {
+    recordTypes: {
       creatable: [{ value: 'Sighting', label: 'Sighting' }],
       declared: [
         { name: 'Sighting', source: 'space', plumbing: false, properties: [] },

@@ -286,13 +286,13 @@ the host's own field, `CredentialField`, which keeps what is typed out of
 template state, so a screen cannot keep or forward a password:
 
 ```json
-{ "type": "CredentialField", "props": { "purpose": "unlock", "onSubmit": { "$invoke": "sessionStore.unlock" } } }
+{ "type": "CredentialField", "props": { "purpose": "unlock", "onSubmit": { "$invoke": "weApp.session.unlock" } } }
 ```
 
-Gate the Sign in button on `sessionStore.credentialEntered` and call
-`sessionStore.unlock`, which takes no argument. For a new account use
+Gate the Sign in button on `weApp.session.credentialEntered` and call
+`weApp.session.unlock`, which takes no argument. For a new account use
 `"purpose": "new"`, which draws the password and its confirmation, and call
-`profileStore.completeAccountSetup` with the name alone. There is no action a
+`weApp.profile.completeAccountSetup` with the name alone. There is no action a
 template can hand a password to, so a field of the screen's own drawing signs
 nobody in.
 

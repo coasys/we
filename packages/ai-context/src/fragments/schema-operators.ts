@@ -88,8 +88,8 @@ A schema is a tree of nodes. Each node can have:
 
 The ROOT node carries two more, and both are required:
 
-- schemaVersion: 1 — the template format it is written in. A host refuses a format newer than it
-  reads, before anything else, rather than rendering part of it. Write 1.
+- schemaVersion: 2 — the template format it is written in. A host refuses a format newer than it
+  reads, before anything else, rather than rendering part of it. Write 2.
 
 - meta: { name, description, icon } — what the template is called and how it is listed. Optional
   keys: role: 'view' for a view rather than a space template (absent means a space template; 'page' is an app's own
@@ -97,27 +97,43 @@ The ROOT node carries two more, and both are required:
   template was designed with, panels for the surfaces the interface has (see Panels), and
   chromeReserve for a band the space template pins over the content. A root node without meta is refused.
 
-- meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules? } — what the template needs of
-  a host. Every module it names (modules.<id>.…, a module's $part, a panel placing one, a call of a
+- meta.messages and meta.language: a template's own words in more than one language. messages maps a
+  language tag to a table of key to message ({ "en": { "opening": "Opening…" }, "cy": { "opening":
+  "Yn agor…" } }); a message is text with {name} placeholders, or plural forms ({ "one": "{count} entry",
+  "other": "{count} entries" }, other required). Draw one with t({ key: 'opening', args: { name: … } })
+  from the messages catalog (list it in meta.requires.functions). The host picks the viewer's language,
+  falling back to meta.language. Write text inline unless the template is meant to be read in more
+  than one language.
+
+- meta.requires: { contracts?, optionalContracts?, functions?, modules?, optionalModules?, parts?, optionalParts?,
+  catalogs?, recordTypes?, workflows?, operations? } — what the template needs of a host. Each of the first eight
+  is a map of id to the version range it works with: { "contracts": { "navigation": "^0.5" }, "modules":
+  { "call": "*" } }, "^0.5" meaning 0.5.x (a 0.x minor may break), "^1" any 1.x, "*" any. A host compares
+  each with what it provides before drawing and refuses the template, saying which, where one is missing
+  or outside its range. parts lists the host parts it places ({ "host.sidebar": "^1" }). Every module it names (modules.<id>.…, a module's $part, a panel placing one, a call of a
   function it lends, such as pollsTally(…)) goes in one of the two
   module lists; once requires is written, a module in neither is an error. modules is for what it
   cannot work without: installing it where one is absent is refused, and that module cannot be
   turned off while the template is on screen. optionalModules is for a module it uses where present
   and does without elsewhere (gate that part on a bare { "$": "modules.<id>" }): it never refuses an
   install or keeps the module on.
-  contracts lists, by id, the host contracts whose members it names (navigation, view-state,
-  layout, presence, identity, space-settings, appearance, vocabulary, entities, workflows, history,
-  shell).
-  Writing contracts declares the template portable — it runs on any host with those contracts and
-  modules — so a contract it names and lists in neither contracts nor optionalContracts is an error,
-  and so is every use of a store member only WE has (spaceStore.…, recordStore.…): write the
-  contract member, a $query, record.* or an op instead. A module listed in modules must be one the
-  deployment ships, and a modules.<id>.<member> must be one the module makes public.
+  catalogs lists the element catalogs it draws from: { "core": "^1" } (every we- element and component)
+  whenever contracts or functions is written, and another custom element's prefix beside it (sl for
+  sl-button). A host with an older core catalog refuses it; a deprecated element or prop warns.
+  contracts lists, by id, the host contracts whose members it names: the neutral ones (navigation,
+  view-state, layout, presence, identity, space-settings, appearance, vocabulary, entities,
+  workflows, history, shell) and WE's own, written weApp.<area>.<member> and listed as
+  we://app/<area> ("we://app/session": "^0.1"). Once contracts is written, a contract it names and
+  lists in neither contracts nor optionalContracts is an error. Listing only neutral contracts means
+  it runs on any host with them and its modules; listing a we://app/… contract means it needs WE, so
+  reach for a neutral member, a $query, record.* or an op first. No template names a store
+  (spaceStore.…, recordStore.…). A module listed in modules must be one the deployment ships, and a
+  modules.<id>.<member> must be one the module makes public.
   optionalContracts is for a contract it uses where a host provides it and does without elsewhere —
   shell, which only a host drawing app chrome provides, is the usual one. A contract's namespace read
   whole is true where the host provides it and no value where it does not, so gate those parts on it:
   { "type": "$if", "props": { "condition": { "$": "shell" }, "then": <the button opening shell.openSpaceSettings> } }.
-  contracts: [] is a template that needs only records, $query and ops. functions lists, by id, the
+  contracts: {} is a template that needs only records, $query and ops. functions lists, by id, the
   function catalogs it calls (calendar, reactions, …; see "Host functions" below); wherever contracts
   or functions is written, a catalog it calls and does not list is an error. Leave requires out for a
   template written for WE alone.
@@ -150,7 +166,7 @@ It reads what it was handed as subject — { "$": "subject.id" } — and queries
 wants; the subject is a starting point, not a limit. A view that reads the address for what to draw
 works only under one space template's addresses, so read subject instead. To make one with the agent
 tools, give template_create role: 'view' and draws copied from the slot's accepts
-(spaceStore.viewSlots lists the slots on screen).
+(spaceSettings.viewSlots lists the slots on screen).
 
 ## Shapes the template says once: $defs and $ref
 
@@ -231,15 +247,20 @@ received, and { "$": "event.detail" } (or any path into it) a part of it:
 { "onChange": { "$invoke": "spaceStore.setViewVisible", "args": ["cards", { "$": "event.detail" }] } }
 { "onArrange": { "$invoke": "modules.call.setArrangement", "args": [{ "$": "arg" }] } }
 The validator warns about an action that needs arguments called with none.
-Supports async lifecycle callbacks — fired after the store method's Promise resolves/rejects:
-  onSuccess: [...actions]  — fired on resolve; { "$": "result" } (and result.<path>) in args refers to the resolved value
-  onError: [...actions]    — fired on reject; { "$": "result.message" } etc. refers to the error object
-  onFinally: [...actions]  — fired regardless of outcome
-Non-promise (synchronous) methods are unaffected — lifecycle keys are ignored.
+Every $invoke ends one of three ways, and each has its callback list:
+  onSuccess: [...actions]  — done: it happened; { "$": "result" } is what it answered (a new id, a record)
+  onPending: [...actions]  — pending: asked and recorded, happening later or not by itself; result is { status, why }
+                             (why: approvals — waiting for agreement; unconfirmed — the backend has not said yet; stalled)
+  onRefused: [...actions]  — refused: nothing happened; result is { status, why, message }, message said for the person
+                             (why: not-permitted — the space's rules; declined — the person said no to a confirmation;
+                             no-gesture — nobody asked; failed — it broke; or an operation's own reason such as recordExists)
+  onFinally: [...actions]  — after any of them; result is the outcome { status, why?, value? }
+A why the template does not know is handled by its status. A workflow move waiting for agreement ends pending,
+so a card placed in onSuccess is placed only once it has moved.
 Example — close modal after async submission:
-{ "$invoke": "spaceStore.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] }
+{ "$invoke": "weApp.spaces.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] }
 Example — navigate to newly created item (createSpace resolves with the new space's id):
-{ "$invoke": "spaceStore.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }, { "$invoke": "navigation.navigateToSpace", "args": [{ "$": "result" }] }] }
+{ "$invoke": "weApp.spaces.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }, { "$invoke": "navigation.navigateToSpace", "args": [{ "$": "result" }] }] }
 
 An action runs only when somebody asked for it. A press, a key, typing, a drop or a paste that reaches
 the element whose handler calls it counts as asking — and so does whatever the element does in answer,
@@ -247,7 +268,7 @@ even a moment later, once. An event that happens to the element by itself does n
 onToggle, onFocus, onMouseEnter, onAnimationEnd, a component reporting its size. Wired there, an action
 that stores something, publishes something or reaches a device is refused and does nothing; put it on
 the press instead. Navigating, opening and closing surfaces and editing an unsaved draft are exempt, so
-they work anywhere. onSuccess, onError and onFinally count as part of the press that started them, and
+they work anywhere. onSuccess, onPending, onRefused and onFinally count as part of the press that started them, and
 so does onBlur on a field somebody typed into. A declared operation (ops.<namespace>.<name>, see
 Declared Operations) that writes anything is a write here too; one that only reads runs anywhere. The
 validator warns about a write on an event nobody causes.
@@ -257,18 +278,18 @@ A RECORD is one stored thing; an ENTITY is its type. Every one of these takes th
 and acts on a record of it.
 
 record.create — creates a record in the current dataset (default) or a specified one:
-{ "$invoke": "record.create", "args": ["EntityName", { "field": "value" }, { "dataset": "datasetStore.rootDataset" }] }
+{ "$invoke": "record.create", "args": ["EntityName", { "field": "value" }, { "dataset": "weApp.spaces.rootDataset" }] }
 The third argument is an options object. Omit it to write into the space on screen.
 
 record.update — updates one record:
 { "$invoke": "record.update", "args": ["EntityName", { "$": "item.id" }, { "field": "newValue" }] }
-To target another dataset: { "$invoke": "record.update", "args": ["EntityName", { "$": "item.id" }, { "field": "value" }, { "dataset": "datasetStore.rootDataset" }] }
+To target another dataset: { "$invoke": "record.update", "args": ["EntityName", { "$": "item.id" }, { "field": "value" }, { "dataset": "weApp.spaces.rootDataset" }] }
 
 record.delete — deletes one record:
 { "$invoke": "record.delete", "args": ["EntityName", { "$": "item.id" }] }
 
-Use dataset: 'datasetStore.rootDataset' for we-root entities (AgentSettings, Template, etc.), and
-'datasetStore.personalDataset' for the agent's own content (a note, a Pocket folder). Both are chrome-tier.
+Use dataset: 'weApp.spaces.rootDataset' for we-root entities (AgentSettings, Template, etc.), and
+'weApp.spaces.personalDataset' for the agent's own content (a note, a Pocket folder). Both are chrome-tier.
 Use the default (no dataset) for space-scoped entities (Space, Signal, etc.). The same key $query
 takes, and it names the same accessors.
 
@@ -284,9 +305,10 @@ held in the template: the records function catalog (recordForm, recordFormArgs, 
 gives its rows and the operation's arguments, and error()/valid() with a key judge each row.
 
 A space's policy can refuse a write — a member deleting a post they did not write, a muted member
-posting. The refusal arrives at the handler's onError with the reason as result.message, and the person
-is told in a toast either way. To hide a control the viewer may not use, ask can():
-{ "$": "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })" }
+posting. The refusal arrives at the handler's onRefused, result.why being the rule's reason (not-permitted,
+condition, frozen…) and result.message the sentence, and the person is told in a toast either way. To
+hide a control the viewer may not use, ask the host with can(); why() says why not, or null:
+{ "$": "can({ action: 'CollectionBlock.delete', record: post })" }
 Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove".
 
 Expressions:
@@ -471,14 +493,14 @@ the template was not written for. Put the query inside an $each over a list of m
 the row:
 {
   "type": "$each",
-  "props": { "items": { "$": "entities.interpretable" }, "as": "target" },
+  "props": { "items": { "$": "recordTypes.interpretable" }, "as": "target" },
   "children": [{
     "type": "Column",
     "$queries": { "found": { "entity": { "$": "target" }, "order": { "createdAt": "asc" } } },
     "children": ["…one group per model, each with its own subscription…"]
   }]
 }
-Pair it with entities.displays[target] to draw the rows, and the group renders a model a
+Pair it with recordTypes.displays[target] to draw the rows, and the group renders a model a
 community defined this morning with no template change (see "A record of any type" in Common Patterns).
 USE A LITERAL WHEREVER THE TYPE IS KNOWN. The validator cannot check a name it only sees at
 runtime, so a typo fails as a silently empty list rather than as an error — and a name that has not
@@ -493,7 +515,7 @@ are on this canvas", or anything whose total or emptiness you need to read above
 {
   "$queries": {
     "produced": {
-      "entity": { "$": "entities.interpretable" },
+      "entity": { "$": "recordTypes.interpretable" },
       "scope": { "anchor": "CollectionBlock", "via": "children", "anchorId": { "$": "local.callId" } },
       "order": { "createdAt": "desc" },
       "limit": 50
@@ -501,12 +523,12 @@ are on this canvas", or anything whose total or emptiness you need to read above
   }
 }
 - Every row carries the entity it came from as __subjectClass — { "$": "row.__subjectClass" } — the
-  same key a polymorphic include already sets, so entities.displays[row.__subjectClass] draws it.
+  same key a polymorphic include already sets, so recordTypes.displays[row.__subjectClass] draws it.
 - order and limit apply to the WHOLE list, not to each entity. offset is refused.
 - A record two entities both answer with (an abstract model and a concrete one) is listed once, as
   the first entity in the list.
-- Nothing is shown, and local.<name>Loaded stays false, until every entity has answered once.
-- An EMPTY list is an answer: loaded, no rows. So { "$": "local.producedLoaded && !count(local.produced)" }
+- Nothing is shown, and local.<name>Status reads loading, until every entity has answered once.
+- An EMPTY list is an answer: loaded, no rows. So { "$": "answered(local.producedStatus) && !count(local.produced)" }
   is a sound empty-state condition even when the list of kinds is computed.
 - One entity that cannot be read is reported and counts as having no rows; the others still show.
 - A literal list is checked name by name, like a literal name.
@@ -514,10 +536,11 @@ To read the distinct kinds out of it, or merge them with kinds from another list
 { "$": "distinct(local.produced.map(r, r.__subjectClass), local.placements.map(p, p.nodeType))" }
 
 Backend-neutral identity & dataset refs — prefer these over backend-store paths inside $query and conditions:
-- currentDataset — the currently active dataset. Use as a dataset value.
-  A host store's dataset accessor (e.g. \`dataset: 'datasetStore.marketplaceDataset'\`) works as a dataset value too.
-  When passing a dataset to a *component prop* rather than a query, append \`.handle\` — component props take the
-  backend's own dataset handle: { "dataset": { "$": "datasetStore.currentDataset.handle" } }.
+- currentDataset — the currently active dataset: the backend's own handle. Use it only as a value — a dataset, a
+  component prop that takes one ({ "dataset": { "$": "currentDataset" } }), or a condition. Never read a field off it
+  (currentDataset.id): what fields a handle has differs by backend, and the validator rejects it. The space on screen
+  is spaceSettings.currentSpace.
+  A host store's dataset accessor (e.g. \`dataset: 'weApp.spaces.marketplaceDataset'\`) works as a dataset value too.
 - me — the current agent's identity object, as this device: me.did is the DID this device writes under, what a record it makes carries as author; me.handle / me.avatar for profile fields once loaded. A person may write from several devices, so ownership checks never compare with me.did: "is this mine" is { "$": "post.author in identity.ownDids" }, and an author filter for "my posts" is { "author": { "$": "identity.ownDids" } }.
 
 Eager-loading relations with include (most common relational pattern):
@@ -747,10 +770,13 @@ Solves two problems: avoids N duplicate subscriptions inside $each loops, and ma
 "$queries": { "signalTypes": { "entity": "SignalType", "subscribe": true } }
 Results are injected into local as read-only reactive arrays, read as { "$": "local.signalTypes" }.
 Query options are identical to $each's $query prop (entity, where, order, limit, include, dataset, subscribe).
-Each entry also exposes a read-only boolean local.<name>Loaded — false until the first result set (or
-error) arrives, then true for good. Gate a loading skeleton on it so the empty state only ever
-asserts "loaded and empty", never "not answered yet":
-{ "type": "$if", "props": { "condition": { "$": "local.signalTypesLoaded" }, "then": <list-or-empty>, "else": <skeleton> } }
+Each entry also exposes its read status, local.<name>Status: { state, why? }, where state is 'loading'
+(no answer yet), 'ready', 'stale' (asked again over the rows it holds, which stand until the new ones
+arrive) or 'error' (the first read failed; why says why). Every contract state member has one too,
+by the same rule: recordTypes.declaredStatus, workflows.listStatus. answered(status) is true for any state
+but 'loading'. Gate a loading skeleton on it so the empty state only ever asserts "answered and
+empty", never "not answered yet":
+{ "type": "$if", "props": { "condition": { "$": "answered(local.signalTypesStatus)" }, "then": <list-or-empty>, "else": <skeleton> } }
 $queries and $localState share the same local namespace — avoid duplicate names across both.
 $setLocal will warn and no-op on $queries entries (they are read-only).
 A query's where or scope may read a sibling declared on the same node — { "anchorId": { "$":
@@ -759,8 +785,8 @@ written in does not matter.
 An operand that has not resolved yet is PRUNED rather than sent, and pruning WIDENS: a where loses
 the condition, a scope is dropped and the query is space-wide. Right for an optional filter; wrong
 for a query whose scope is about to exist, which would draw everything for a frame and then narrow.
-Give such a query "when": { "$": "local.boardLoaded" } and it is not asked until the condition is
-truthy — the result stays empty and local.<name>Loaded stays false, so a loading state can hold.
+Give such a query "when": { "$": "answered(local.boardStatus)" } and it is not asked until the condition is
+truthy — the result stays empty and local.<name>Status reads loading, so a loading state can hold.
 A BOUND is the exception, and the only one: an unresolved "limit" or "offset" does NOT widen — the
 query is not asked at all, exactly as a falsy "when" leaves it unasked, and it runs once the bound
 arrives. Widening a filter answers a broader question, which is visible; widening a bound asks the
@@ -1056,7 +1082,7 @@ query options (entity, params, include, dataset, subscribe) work identically to 
 
 item may instead be an expression, for one value the page already has — the record its address
 names, out of a store's list — so the children read it by name rather than repeating the lookup:
-{ "type": "$single", "props": { "item": { "$": "find(bundleStore.exampleDetails, { id: navigation.params.id })" }, "as": "example" },
+{ "type": "$single", "props": { "item": { "$": "find(weApp.bundles.exampleDetails, { id: navigation.params.id })" }, "as": "example" },
   "children": [{ "type": "we-text", "children": [{ "$": "example.name" }] }] }
 Nothing is drawn while it answers no object; the children keep their state as it changes.
 

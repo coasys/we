@@ -6,13 +6,13 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { VIEWS_MARKER } from '@we/schema-shared';
 
 export const sharedGroundSpace: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'shared-ground',
   meta: {
     name: 'Shared Ground',
     description: 'A declaration: principles over living drawings, a sign-on form and its signatories',
     icon: 'scroll',
-    requires: { contracts: ['navigation', 'view-state'] },
+    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.2' } },
   },
   type: 'Column',
   props: { bg: 'page', minHeight: '100%', width: '100%' },

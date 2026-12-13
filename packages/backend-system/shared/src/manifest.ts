@@ -241,6 +241,14 @@ export interface RelationSchema {
  */
 export const CONTAINMENT_PREDICATE = 'we://child';
 
+/** An IRI prefix: a scheme, then nothing or a path ending in "/" or "#" ("conv://", "https://x.org/ns#"). */
+const IRI_PREFIX = /^[a-z][a-z0-9+.-]*:\/\/([^\s]*[/#])?$/i;
+
+/** Whether `value` is usable as a namespace (a type's, a document's) — see `recordIris.ts`. */
+export function isIriPrefix(value: string): boolean {
+  return IRI_PREFIX.test(value);
+}
+
 export function resolvesPolymorphically(rel: RelationSchema): boolean {
   return rel.polymorphic ?? rel.target === '';
 }
@@ -278,7 +286,8 @@ export interface EntitySchema {
 
   /**
    * The vocabulary the type's class belongs to, as an IRI prefix: `'conv://'` makes `Question` the
-   * class `conv://Question`. Absent, a backend names the class in its own way.
+   * class `conv://Question`. Absent, the document's {@link EntityManifest.namespace} applies, and
+   * failing that its author's (see `recordIris.ts`).
    *
    * For a type that is part of a vocabulary from outside WE — a cartridge bringing shapes of its own,
    * records another app already holds — whose name has to stay that vocabulary's.
@@ -447,6 +456,17 @@ export interface EntitySchema {
 
 export interface EntityManifest {
   version: string;
+  /**
+   * The IRI prefix of this document's record types and fields, as the Records spec defines it: a
+   * type `T` is the class `<namespace>T`, and a field with no `predicate` is `<namespace><field>`.
+   * A type's own {@link EntitySchema.namespace} overrides it.
+   *
+   * Absent, the host gives the document its author's namespace: `we://` for WE's built-ins, a
+   * module's `we://module/<id>/`, a shape's `we://shape/<uuid>/`, a bundle's id. Never a backend's own
+   * choice: every IRI is derived by `classIri` / `fieldIri` (`recordIris.ts`), so two backends holding
+   * one manifest name its types the same way.
+   */
+  namespace?: string;
   /** Entities keyed by name (the key IS the entity name). */
   entities: Record<string, EntitySchema>;
   /**
@@ -940,6 +960,7 @@ export const operationsSchema = z.record(name, operationDefinitionSchema);
 
 export const modelManifestSchema = z.object({
   version: z.string(),
+  namespace: z.string().optional(),
   entities: z.record(z.string(), entitySchema),
   operations: operationsSchema.optional(),
 });
@@ -978,6 +999,12 @@ export function validateManifest(
   const external = new Set(opts?.externalEntities ?? []);
   const known = (name: string) => entityNames.has(name) || external.has(name);
 
+  if (manifest.namespace !== undefined && !isIriPrefix(manifest.namespace)) {
+    errors.push({
+      path: 'namespace',
+      message: `"${manifest.namespace}" is not an IRI prefix — ending in "://", "/" or "#", as "conv://" or "https://example.org/ns#"`,
+    });
+  }
   for (const [entityName, entity] of Object.entries(manifest.entities)) {
     if (entity.extends && !known(entity.extends)) {
       errors.push({ path: `entities.${entityName}.extends`, message: `unknown entity "${entity.extends}"` });
@@ -1011,7 +1038,7 @@ export function validateManifest(
         message: 'a type with no flag needs a required property — it is how a record is known to be one',
       });
     }
-    if (entity.namespace !== undefined && !/^[a-z][a-z0-9+.-]*:\/\/([^\s]*[/#])?$/i.test(entity.namespace)) {
+    if (entity.namespace !== undefined && !isIriPrefix(entity.namespace)) {
       errors.push({
         path: `entities.${entityName}.namespace`,
         message: `"${entity.namespace}" is not an IRI prefix — ending in "://", "/" or "#", as "conv://" or "https://example.org/ns#"`,

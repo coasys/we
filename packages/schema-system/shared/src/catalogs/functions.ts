@@ -468,14 +468,14 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
   },
   {
     id: 'permissions',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Permissions',
-    description: 'Whether the viewer may take an action under the space’s policy.',
+    description:
+      'Whether the viewer may take an action under the space’s policy, and why not. The host judges, under the policy of the space on screen, so another host answers with its own evaluator; the write is judged again when it is made.',
     functions: [
       {
         name: 'can',
         options: [
-          { name: 'policy', type: 'Policy', doc: 'The space’s policy, as the host reads it for the viewer.' },
           {
             name: 'action',
             type: 'string',
@@ -487,10 +487,27 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
             optional: true,
             doc: 'The record acted on, for an edit or a delete: the answer often depends on who made it.',
           },
+          {
+            name: 'policy',
+            type: 'Policy',
+            optional: true,
+            doc: 'A policy to judge under instead of the space’s, as `spaceSettings.policy` holds one: for showing what a draft of the rules would allow.',
+          },
         ],
         answers: 'boolean',
-        doc: 'Whether the viewer may take an action under the space’s policy, for hiding what they may not do. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.',
-        example: "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })",
+        doc: 'Whether the viewer may take an action, for hiding what they may not do. False while the host cannot judge yet (the rules have not arrived): `why` says so. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one ends refused with the reason.',
+        example: "can({ action: 'CollectionBlock.delete', record: post })",
+      },
+      {
+        name: 'why',
+        options: [
+          { name: 'action', type: 'string', doc: 'As `can` takes it.' },
+          { name: 'record', type: 'Record', optional: true, doc: 'As `can` takes it.' },
+          { name: 'policy', type: 'Policy', optional: true, doc: 'As `can` takes it.' },
+        ],
+        answers: '{ why: string, message: string } | null',
+        doc: 'Why the viewer may not take an action, or null when they may. `why` is the policy’s reason (`not-permitted`, `condition`, `frozen`, …, as Policy names its refusals), or `pending` while the host cannot judge yet; `message` is the sentence for a person. Same judgement as `can`: `can` is true exactly when this is null.',
+        example: "why({ action: 'TaskBlock.edit', record: task }).message",
       },
     ],
   },
@@ -505,7 +522,7 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
         name: 'recordForm',
         options: [
           { name: 'entity', type: 'string', doc: 'The kind to make.' },
-          { name: 'declared', type: 'DeclaredClass[]', doc: 'The space’s declarations: `entities.declared`.' },
+          { name: 'declared', type: 'DeclaredClass[]', doc: 'The space’s declarations: `recordTypes.declared`.' },
           {
             name: 'nested',
             type: 'boolean',
@@ -516,7 +533,7 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
         answers:
           "{ entity, label, icon, nameProperty, path: 'form' | 'composer', place, rows: { id, name, label, control, required, rules, options, placeholder, accept, initial, relation: null | { target, targetLabel, many, canCreate, canPick, inline, imageField } }[], initial } | null",
         doc: 'The form for one kind, or null for a kind the declarations do not have (a class the space only holds included), one made only in the composer, or a built-in kind with nothing to fill in. Rows are the fields a person fills in, in order: a built-in kind’s `authoring`, or every field and then every relation of a model the community defined. `control` is text, textarea, url, number, switch, select, date, datetime, color, icon, file or relation: a closed vocabulary is a select, a file is chosen, then the declared control, then the type. `rules` are in the `$localState` vocabulary, for `error(field, key, rules)`: a required row is required, and a typed one also not only whitespace, with the message "<Label> is required.". A relation is a row only where its target can be made (it has rows of its own) or picked (it is not a block); `inline` is "location" for a place and "image" for a kind whose picture is required, and then `imageField` is the target’s field the picture goes in. `initial` holds each field row’s declared default, or false for a switch and "" otherwise. `place` is true when latitude and longitude are both rows. Rows keep their `id` (the field’s name), so a form drawn with `$each` keeps every row while values change.',
-        example: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })',
+        example: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })',
       },
       {
         name: 'recordFormArgs',
@@ -561,7 +578,7 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
       {
         name: 'placeEntry',
         options: [
-          { name: 'declaration', type: 'DeclaredClass', doc: 'The relation target’s row of `entities.declared`.' },
+          { name: 'declaration', type: 'DeclaredClass', doc: 'The relation target’s row of `recordTypes.declared`.' },
           {
             name: 'existing',
             type: 'Record<string, unknown>',
@@ -573,7 +590,31 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
         answers: '{ fields, label } | null',
         doc: 'A picked place as the fields of a record still to be made for a relation, and its chip’s label: the place fields the target declares, over `existing`, and its name from the city or address where it has none. The label is the name, else the coordinate to four places. Null when `detail` is not a place.',
         example:
-          "placeEntry({ declaration: find(entities.declared, { name: 'LocationBlock' }), detail: event.detail })",
+          "placeEntry({ declaration: find(recordTypes.declared, { name: 'LocationBlock' }), detail: event.detail })",
+      },
+    ],
+  },
+  {
+    id: 'messages',
+    version: '0.1.0',
+    title: 'Messages',
+    description:
+      'A template’s own words in the viewer’s language, from the tables in its `meta.messages`. The host binds the tables of the template a call is written in and the viewer’s languages; see `docs/spec/template/messages.md`.',
+    functions: [
+      {
+        name: 't',
+        options: [
+          { name: 'key', type: 'string', doc: 'The message to draw: a key of the template’s `meta.messages` tables.' },
+          {
+            name: 'args',
+            type: 'Record<string, unknown>',
+            optional: true,
+            doc: 'Values for its `{name}` placeholders; a numeric `count` picks a plural form.',
+          },
+        ],
+        answers: 'string',
+        doc: 'The message in the first of the viewer’s languages whose table holds it (then its base language, then `meta.language`), its plural form chosen by `args.count`, its placeholders filled. The key itself when no table holds it, and empty text for a key that is not text.',
+        example: "t({ key: 'welcome', args: { name: identity.ownProfile.name } })",
       },
     ],
   },

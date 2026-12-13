@@ -34,7 +34,7 @@ const viewing = (view: string) => ({ $: `shell.activeView == '${view}'` });
   the mark, which opens it over the whole window; every row that goes somewhere shuts it again, so
   what was chosen is what shows. See `railShell`'s `compact`.
 */
-const narrow = { $: 'layoutStore.narrowWindow' };
+const narrow = { $: 'weApp.layout.narrowWindow' };
 const shutOnPhone = closeWhenCompact(narrow);
 /** The bar's height, and so the band the app's narrow frame declares. */
 const BAR = 56;
@@ -90,7 +90,7 @@ const rail: SchemaNode = railShell({
     no bands while one holds), so the thread's own bar — leading with Back — is the only bar there
     is, and its way back is what gives the window up.
   */
-  barHidden: { $: 'layoutStore.chromeCovered' },
+  barHidden: { $: 'weApp.layout.chromeCovered' },
   localState: { [GUEST_LOGOUT_FLAG]: { type: 'boolean', initial: false } },
   // The mark where the sign-in screen draws it, and the name beside it while the rail is open.
   header: {
@@ -125,7 +125,7 @@ const rail: SchemaNode = railShell({
       {
         type: '$if',
         props: {
-          condition: { $: '!layoutStore.narrowWindow || local.expanded' },
+          condition: { $: '!weApp.layout.narrowWindow || local.expanded' },
           then: {
             type: 'Column',
             props: { px: '200', width: '100%' },
@@ -153,14 +153,14 @@ const rail: SchemaNode = railShell({
       {
         type: '$if',
         props: {
-          condition: { $: 'sessionStore.devTools' },
+          condition: { $: 'weApp.session.devTools' },
           then: railItem({
             icon: 'graph',
             label: 'Spec family',
             active: viewing('specs'),
             onClick: [
               shutOnPhone,
-              { $invoke: 'appStore.deactivateApp' },
+              { $invoke: 'weApp.apps.deactivateApp' },
               { $invoke: 'shell.openView', args: ['specs'] },
             ],
           }),
@@ -172,7 +172,7 @@ const rail: SchemaNode = railShell({
         active: viewing('settings'),
         onClick: [
           shutOnPhone,
-          { $invoke: 'appStore.deactivateApp' },
+          { $invoke: 'weApp.apps.deactivateApp' },
           { $invoke: 'shell.openView', args: ['settings'] },
         ],
       }),
@@ -181,7 +181,7 @@ const rail: SchemaNode = railShell({
         about: 'About Coasys',
         onChoose: shutOnPhone,
         // Above the person on a phone, where the rail is the window's width and there is no right of it.
-        placement: { $: "layoutStore.narrowWindow ? 'top-start' : 'right-end'" },
+        placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
       }),
     ],
   },
@@ -264,7 +264,7 @@ const chatPanels: TemplatePanel[] = [
 ];
 
 export const coasysApp: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'coasys-app',
   type: 'Column',
   meta: {
@@ -285,7 +285,7 @@ export const coasysApp: TemplateSchema & { id: string } = {
     {
       type: '$if',
       props: {
-        condition: { $: "sessionStore.bootState == 'ready'" },
+        condition: { $: "weApp.session.bootState == 'ready'" },
         then: {
           type: 'Column',
           props: { display: 'contents' },
@@ -293,7 +293,7 @@ export const coasysApp: TemplateSchema & { id: string } = {
             // Out of the way while a panel covers the window, without forgetting what it held.
             {
               type: 'Column',
-              props: { display: { $: "layoutStore.panelMaximised ? 'none' : 'flex'" } },
+              props: { display: { $: "weApp.layout.panelMaximised ? 'none' : 'flex'" } },
               children: [rail],
             },
             // Not inside the rail's column: the first run covers the whole window, a maximised panel

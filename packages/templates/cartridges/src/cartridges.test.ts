@@ -16,13 +16,12 @@ import {
   evaluateExpression,
   expandViewSlots,
   listFunctions,
+  normalizeRequires,
   parseExpression,
   readBundle,
   type SchemaNode,
   validateSemantic,
-  type ValidationContext,
   withEntities,
-  withHostOnlyBaseline,
 } from '@we/schema-shared';
 import {
   chooseTemplate,
@@ -60,24 +59,6 @@ import { bundleFileName, type Cartridge, cartridgeBundles, coasys, fieldGuide, t
 
 const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
 
-/**
- * The WE-host-only uses each of WE's own templates is held to while it converts, as the schema
- * validator holds the bundles. A cartridge's template is keyed as its bundle keys it: by the id an
- * install gives it (`species`, the shell as `shell`, Coasys's as `space`) and the bundle's file.
- */
-const portabilityBaseline = JSON.parse(
-  readFileSync(resolve(import.meta.dirname, '../../../schema-system/shared/portability-baseline.json'), 'utf-8'),
-) as { templates: Record<string, Record<string, number>> };
-
-function heldTo(cartridge: Cartridge, id: string, context: ValidationContext): ValidationContext {
-  const piece =
-    id === cartridge.id ? 'shell' : id.startsWith(`${cartridge.id}-`) ? id.slice(cartridge.id.length + 1) : id;
-  return withHostOnlyBaseline(
-    context,
-    portabilityBaseline.templates[`${piece}@bundles/${bundleFileName(cartridge.id)}`] ?? {},
-  );
-}
-
 function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
   const base = buildValidationContext(contextData);
   const context = withShapes
@@ -87,7 +68,7 @@ function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
       )
     : base;
   return [cartridge.spaceTemplate, ...cartridge.views].flatMap((template) =>
-    validateSemantic(template, heldTo(cartridge, template.id, context))
+    validateSemantic(template, context)
       .errors.filter((e) => e.severity === 'error')
       .map((e) => `${template.id}: ${e.path}: ${e.message}`),
   );
@@ -165,7 +146,7 @@ describe('the Coasys cartridge', () => {
   it('is valid as it stands', () => {
     const context = buildValidationContext(contextData);
     const errors = [coasys.app!, coasys.spaceTemplate, ...(coasys.pages ?? [])].flatMap((template) =>
-      validateSemantic(template, heldTo(coasys, template.id, context))
+      validateSemantic(template, context)
         .errors.filter((e) => e.severity === 'error')
         .map((e) => `${template.id}: ${e.path}: ${e.message}`),
     );
@@ -433,10 +414,10 @@ describe('the Coasys cartridge', () => {
       const json = JSON.stringify(coasysFirstRun);
       expect(json).toContain('Set up Coasys');
       expect([...doorsByInvoke().keys()]).toEqual([
-        'identityStore.makeIdentity',
-        'identityStore.linkToDevice',
-        'identityStore.restoreIdentity',
-        'identityStore.startWithoutIdentity',
+        'weApp.keys.makeIdentity',
+        'weApp.keys.linkToDevice',
+        'weApp.keys.restoreIdentity',
+        'weApp.keys.startWithoutIdentity',
       ]);
       for (const text of [
         'Create new identity',
@@ -456,20 +437,20 @@ describe('the Coasys cartridge', () => {
     });
 
     it('draws the identity doors disabled, with the reason, on a build that cannot make one', () => {
-      const make = doorsByInvoke().get('identityStore.makeIdentity')!;
-      expect((make.props?.disabled as { $: string }).$).toContain("identityStore.changeBlocked != ''");
+      const make = doorsByInvoke().get('weApp.keys.makeIdentity')!;
+      expect((make.props?.disabled as { $: string }).$).toContain("weApp.keys.changeBlocked != ''");
       // The detail line reads the reason first.
-      expect(JSON.stringify(make.children)).toContain('identityStore.changeBlocked ? identityStore.changeBlocked');
+      expect(JSON.stringify(make.children)).toContain('weApp.keys.changeBlocked ? weApp.keys.changeBlocked');
     });
 
     it('turns the link and restore doors off by the existing capability flags, on a platform without them', () => {
       const doors = doorsByInvoke();
-      const link = (doors.get('identityStore.linkToDevice')!.props?.disabled as { $: string }).$;
-      const restore = (doors.get('identityStore.restoreIdentity')!.props?.disabled as { $: string }).$;
-      expect(link).toContain('!sessionStore.identityCapabilities.linkDevice');
-      expect(restore).toContain('!sessionStore.identityCapabilities.recoveryWords');
+      const link = (doors.get('weApp.keys.linkToDevice')!.props?.disabled as { $: string }).$;
+      const restore = (doors.get('weApp.keys.restoreIdentity')!.props?.disabled as { $: string }).$;
+      expect(link).toContain('!weApp.session.identityCapabilities.linkDevice');
+      expect(restore).toContain('!weApp.session.identityCapabilities.recoveryWords');
       // "Start now" never waits on a capability.
-      expect(JSON.stringify(doors.get('identityStore.startWithoutIdentity')!.props?.disabled)).not.toContain(
+      expect(JSON.stringify(doors.get('weApp.keys.startWithoutIdentity')!.props?.disabled)).not.toContain(
         'identityCapabilities',
       );
     });
@@ -485,7 +466,7 @@ describe('the Coasys cartridge', () => {
     const props = graph.props as Record<string, unknown>;
     const options = (props.seeds as { options: Record<string, unknown> }).options;
     expect(JSON.stringify(options.canvas)).toContain("{ name: 'canvas' }).node");
-    expect(options.contains).toEqual({ $: 'entities.interpretable' });
+    expect(options.contains).toEqual({ $: 'recordTypes.interpretable' });
     expect(options.connections).toBe('Relationship');
     expect(options.pending).toBeTruthy();
     expect((props.nodeActions as { id: string }[]).map((a) => a.id)).toEqual(
@@ -547,7 +528,7 @@ describe('the Coasys cartridge', () => {
             { label: 'Built-in', items: [row('coasys-space'), row('workshop'), row('default')] },
           ],
         },
-        spaceSettings: { spaceDefaultTemplateId: 'coasys-space' },
+        spaceSettings: { currentSpace: { defaultTemplateId: 'coasys-space' } },
       };
       const ids = (evaluate(SPACE_TEMPLATE_CHOICES, roots) as { id: string }[]).map((t) => t.id);
       expect(ids).toEqual(['coasys-space', 'space::ours', 'mine']);
@@ -571,7 +552,7 @@ describe('the Coasys cartridge', () => {
         navigation: { templateSegments: path, params, spacePath: '/space/s1' },
         spaceStore: { policy: { sentences: [] } },
         workflows: { details: {} },
-        shapeStore: { spaceShapes: [] },
+        shapeStore: { spaceDefined: [] },
         local: { others: 'dim', spaceLandmarks: [{ id: 'l1', name: 'canvas', node: 'c1' }] },
         ...extra,
       };
@@ -753,7 +734,7 @@ describe('the Coasys cartridge', () => {
         'like',
       ]);
       // A class of the space's own or of another app is a model on the map: centred, and opened into its records.
-      const models = { entities: { creatable: [{ value: 'Sighting', group: 'This space' }] } };
+      const models = { recordTypes: { creatable: [{ value: 'Sighting', group: 'This space' }] } };
       expect(at([], { view: 'canvas', dna: 'model|Sighting' }, models)(focus)).toBe('Sighting');
       expect(at([], { view: 'canvas', dna: 'model|Sighting' }, models)(props.open)).toEqual([
         'we-graph://cluster/vocabulary/models',
@@ -1083,7 +1064,7 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          entities: {
+          recordTypes: {
             creatable: [
               { value: 'Sighting', label: 'Sighting', icon: 'binoculars', group: 'This space' },
               { value: 'TaskBlock', label: 'Task', icon: 'check', group: 'Built in' },
@@ -1259,8 +1240,8 @@ describe('the Coasys cartridge', () => {
         ],
       },
       vocabulary: { taskFlow: 'task-states' },
-      entities: {
-        spaceModels: [{ id: 'shape-1', name: 'ActionItem', icon: 'check', version: 2 }],
+      recordTypes: {
+        spaceDefined: [{ id: 'shape-1', name: 'ActionItem', icon: 'check', version: 2 }],
         creatable: [],
         declared: [
           { name: 'ActionItem', source: 'space', plumbing: false },
@@ -1277,7 +1258,7 @@ describe('the Coasys cartridge', () => {
           { label: 'My templates', items: [] },
         ],
       },
-      spaceSettings: { spaceDefaultTemplateId: 'mine', canAdministerCurrentSpace: canEdit },
+      spaceSettings: { currentSpace: { defaultTemplateId: 'mine' }, canAdministerCurrentSpace: canEdit },
     });
 
     it('draws Social DNA on its page as one graph, in bands of flows, models and templates', () => {
@@ -1308,7 +1289,7 @@ describe('the Coasys cartridge', () => {
       const each = (items: string) =>
         findNode(panel, (n) => (n.props as { items?: { $?: string } } | undefined)?.items?.$ === items)!;
       const stores = {
-        entities: {
+        recordTypes: {
           declared: [
             {
               name: 'ActionItem',
@@ -1324,7 +1305,7 @@ describe('the Coasys cartridge', () => {
         },
         local: { picked: 'dna-model|ActionItem' },
       };
-      const base = "keys(find(entities.declared, { name: split(local.picked, '|')[1], source: 'space' })";
+      const base = "keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' })";
       const read = (value: unknown, field = '') => at(['dna'], { dna: 'all' }, { ...stores, field })(value as never);
       expect(read({ $: `${base}.fields)` })).toEqual(['due', 'title']);
       expect(read({ $: `${base}.relations)` })).toEqual(['about', 'owner', 'topics']);
@@ -1343,11 +1324,15 @@ describe('the Coasys cartridge', () => {
         spaceRoutes.find((route) => route.path === '/dna'),
         (n) => n.type === '$if' && (n.props as { then?: { type?: string } }).then?.type === 'GraphView',
       )!.props as { condition: unknown };
-      const drawn = (entitiesLoaded: boolean, listLoaded: boolean) =>
+      const status = (answered: boolean) => ({ state: answered ? 'ready' : 'loading' });
+      const drawn = (entitiesAnswered: boolean, listAnswered: boolean) =>
         at(
           ['dna'],
           { dna: 'all' },
-          { entities: { entitiesLoaded }, workflows: { listLoaded } },
+          {
+            recordTypes: { declaredStatus: status(entitiesAnswered) },
+            workflows: { listStatus: status(listAnswered) },
+          },
         )(gate.condition as never);
       expect(drawn(false, true)).toBe(false);
       expect(drawn(true, false)).toBe(false);
@@ -1373,7 +1358,7 @@ describe('the Coasys cartridge', () => {
       expect(press('dna-template', 'mine')).toEqual([['picked', 'dna-template|mine']]);
       // A draft half written on another flow is dropped, and the page's flow becomes the one pressed.
       expect(press('dna-flow', 'delivery')).toEqual(['workflowEdit', 'flow', ['picked', 'dna-flow|delivery']]);
-      expect(press('dna-add', 'models')).toEqual(['shell.openModelEditor', ['picked', 'was']]);
+      expect(press('dna-add', 'models')).toEqual(['shell.openRecordTypeEditor', ['picked', 'was']]);
       // The draft opens the panel by itself, so cancelling it leaves no empty one behind.
       expect(press('dna-add', 'flows')).toEqual(['newWorkflowOpen', ['picked', 'was']]);
     });
@@ -1382,9 +1367,9 @@ describe('the Coasys cartridge', () => {
       const page = JSON.stringify(spaceRoutes.find((route) => route.path === '/dna'));
       // The model dialogs are the host's, mounted once as chrome; a flow's editor is on the page.
       for (const action of [
-        'shell.openModelEditor',
-        'shell.openModelHints',
-        'shell.deleteModel',
+        'shell.openRecordTypeEditor',
+        'shell.openRecordTypeHints',
+        'shell.deleteRecordType',
         'workflows.save',
         'workflows.remove',
         'appearance.switchTemplate',
@@ -1400,7 +1385,7 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          entities: { creatable: [], declared: [], displays: {} },
+          recordTypes: { creatable: [], declared: [], displays: {} },
         },
       );
       const groups = evaluate({ $: CLASS_GROUPS }) as { label: string; classes: unknown[]; sub: unknown[] }[];
@@ -1417,7 +1402,7 @@ describe('the Coasys cartridge', () => {
         [],
         {},
         {
-          entities: {
+          recordTypes: {
             creatable: [
               { value: 'Topic', label: 'Topic', icon: 'hash', group: 'Built in' },
               { value: 'TaskBlock', label: 'Task', icon: 'check', group: 'Built in' },
@@ -1725,7 +1710,7 @@ describe('the Coasys cartridge', () => {
         // `select` ahead of both: it does not claim the press, and needs to see it.
         expect(graphJson).toContain("'select', { type: 'arrange-nodes'");
         // A drag in the tree writes the structure the layout reads, not a position it then erases.
-        expect(graphJson).toContain('"onNodeArrange":{"$invoke":"recordStore.arrangeOnTree"');
+        expect(graphJson).toContain('"onNodeArrange":{"$invoke":"weApp.content.arrangeOnTree"');
         expect(graphJson).toContain('{"$":"graphTreeSpine({ value: local.spine })"}');
         expect(graphJson).toContain('"$invoke":"ops.core.placeCards"');
       });
@@ -1768,7 +1753,9 @@ describe('the Coasys cartridge', () => {
       it('offers the spine and the order in the strip', () => {
         expect(pane).toContain('"placeholder":"Any connection"');
         // The kinds plus the space's model relations, the same list the Workshop's strip offers.
-        expect(pane).toContain('graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes');
+        expect(pane).toContain(
+          'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined',
+        );
         expect(pane).toContain('"value":"manual"');
         expect(pane).toContain('"value":"date"');
         expect(pane).toContain('"value":"newest"');
@@ -1843,7 +1830,7 @@ describe("Social DNA's classes from other apps", () => {
   const evaluate = (source: string) => {
     const roots: Record<string, unknown> = {
       // As the record catalog answers it: each class once, from where its name resolves.
-      entities: {
+      recordTypes: {
         creatable: [
           { value: 'Sighting', label: 'Sighting', icon: 'binoculars', group: 'This space' },
           { value: 'TaskBlock', label: 'Task', icon: 'check-square', group: 'Built in' },
@@ -1942,7 +1929,7 @@ describe('the cartridges as bundles', () => {
   it('carries a cartridge’s modules where an install screen finds them, and no sample content', () => {
     const fieldGuideBundle = cartridgeBundles().find((bundle) => bundle.id === 'field-guide')!;
     const shell = fieldGuideBundle.templates!.find((template) => template.id === 'shell')!;
-    expect(shell.meta.requires?.modules).toContain('globe');
+    expect([...normalizeRequires(shell).modules.keys()]).toContain('globe');
     expect(JSON.stringify(fieldGuideBundle)).not.toContain('Levels Naturalists');
   });
 });
@@ -2083,7 +2070,7 @@ describe('the Coasys space’s lists of calls', () => {
       The Feed reads its own calls for its window; the sidebar's list and the empty-space prompt are
       not on its first page, and the executor answers one read at a time.
     */
-    expect(treeSection.$queries?.calls).toMatchObject({ when: { $: 'spaceStore.firstScreenOpen' } });
+    expect(treeSection.$queries?.calls).toMatchObject({ when: { $: 'weApp.spaces.firstScreenOpen' } });
   });
 });
 
@@ -2154,7 +2141,7 @@ describe('the Coasys space on a phone', () => {
   );
 
   // A phone is the template's own surface under `sm` — `surface.tier == 'base'` — the rule a space
-  // template answers to, `layoutStore.narrowWindow` being chrome's.
+  // template answers to, `weApp.layout.narrowWindow` being chrome's.
   const covers = (tier: string, collapsedLanes: string[]) =>
     evaluate((chatRoute.props as Record<string, { $: string }>)['data-we-covers-window'].$, {
       layout: { collapsedLanes },
@@ -2255,7 +2242,7 @@ describe('the Coasys app on a phone', () => {
     const display = (rail.props as Record<string, { $: string }>).display?.$;
     expect(display, 'the app rail carries no barHidden answer').toBeDefined();
     const at = (narrowWindow: boolean, chromeCovered: boolean, expanded: boolean) =>
-      evaluate(display, { layoutStore: { narrowWindow, chromeCovered }, local: { expanded } });
+      evaluate(display, { weApp: { layout: { narrowWindow, chromeCovered } }, local: { expanded } });
 
     // A phone, the rail shut, and the thread's cover in front: no bar.
     expect(at(true, true, false)).toBe('none');
@@ -2316,7 +2303,7 @@ describe('the Coasys first run on a phone', () => {
       const node = n as { type?: string; props?: { condition?: { $?: string }; then?: unknown } };
       return (
         node.type === '$if' &&
-        node.props?.condition?.$ === '!baseStore.canAddHosts' &&
+        node.props?.condition?.$ === '!weApp.start.canAddHosts' &&
         JSON.stringify(node.props.then ?? '').includes('Skip for now')
       );
     });
@@ -2369,7 +2356,7 @@ describe('the Coasys base: Settings before a session', () => {
     expect(button).toBeDefined();
     const gate = findNode(
       coasysBase,
-      (n) => (n as { props?: { condition?: { $: string } } }).props?.condition?.$ === 'baseStore.canAddHosts',
+      (n) => (n as { props?: { condition?: { $: string } } }).props?.condition?.$ === 'weApp.start.canAddHosts',
     );
     expect(gate).toBeDefined();
   });
@@ -2379,7 +2366,7 @@ describe('the Coasys base: Settings before a session', () => {
       coasysBase,
       (n) =>
         (n as { props?: { condition?: { $: string } } }).props?.condition?.$ ===
-        "!baseStore.canAddHosts && baseStore.identityKnown && baseStore.did != ''",
+        "!weApp.start.canAddHosts && weApp.start.identityKnown && weApp.start.did != ''",
     );
     expect(JSON.stringify(identityButtons)).toContain('"security"');
   });
@@ -2391,26 +2378,26 @@ describe('the Coasys base: Settings before a session', () => {
       expect(JSON.stringify(rowTitled(settings, title))).toContain('Connect to a host first.');
     }
     // Devices (where hosts are added) always works; Security waits for an identity, which needs no host.
-    expect(rowTitled(settings, 'Devices').props.disabled.$).toBe('baseStore.busy');
-    expect(rowTitled(settings, 'Security').props.disabled.$).toContain("baseStore.did == ''");
+    expect(rowTitled(settings, 'Devices').props.disabled.$).toBe('weApp.start.busy');
+    expect(rowTitled(settings, 'Security').props.disabled.$).toContain("weApp.start.did == ''");
   });
 
-  it('adds a host on Devices, with the input and button bound to baseStore, only where hosts can be added', () => {
+  it('adds a host on Devices, with the input and button bound to weApp.start, only where hosts can be added', () => {
     const devices = pageNamed('devices');
     const section = findNode(
       devices,
-      (n) => (n as { props?: { condition?: { $: string } } }).props?.condition?.$ === 'baseStore.canAddHosts',
+      (n) => (n as { props?: { condition?: { $: string } } }).props?.condition?.$ === 'weApp.start.canAddHosts',
     );
     const json = JSON.stringify(section);
     for (const name of ['hostAddress', 'setHostAddress', 'addHost', 'removeHost', 'hostError', 'hosts']) {
-      expect(json).toContain(`baseStore.${name}`);
+      expect(json).toContain(`weApp.start.${name}`);
     }
-    expect(JSON.stringify(devices)).toContain('baseStore.devices');
+    expect(JSON.stringify(devices)).toContain('weApp.start.devices');
   });
 
   it('sends a phone with no host to Devices, in one button, and never offers AD4M Connect', () => {
     const json = JSON.stringify(coasysBase);
-    expect(json).toContain('baseStore.canAddHosts && baseStore.connections.length == 0');
+    expect(json).toContain('weApp.start.canAddHosts && weApp.start.connections.length == 0');
     const add = findNode(
       coasysBase,
       (n) => JSON.stringify((n as { children?: unknown }).children) === '["Add a host"]',
@@ -2426,7 +2413,7 @@ describe('the Coasys base: Settings before a session', () => {
       props: { then: unknown; else: unknown };
     };
     const then = JSON.stringify(phone.props.then);
-    expect(then).toContain('baseStore.connections.length == 0');
+    expect(then).toContain('weApp.start.connections.length == 0');
     expect(then).toContain('"Connect to a host"');
     expect(then).toContain('"Choose a host"');
     expect(then).toContain('This phone opens your spaces from a host, a computer that stays online.');

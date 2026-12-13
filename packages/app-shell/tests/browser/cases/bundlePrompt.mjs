@@ -18,8 +18,8 @@ export async function check({ count, measurePart, click }) {
   };
 
   await says('Install Field Guide?', 'what is being installed');
-  await says('Nothing attests to who made a file', 'that nothing attests to a file');
-  await says('it says it is by Levels Naturalists', 'who the file claims made it');
+  await says('Nothing attests to who made it', 'that nothing attests to a file');
+  await says('It says it is by Levels Naturalists', 'who the file claims made it');
   await says('Its own app, “Field Guide”', 'what it adds');
   await says('Read and write the content of this space', 'what it will be able to do');
   await says('It turns on', 'which modules it turns on');
@@ -29,7 +29,7 @@ export async function check({ count, measurePart, click }) {
   await says('This space', 'which space is on screen');
   await says('Already set up', 'which spaces are set up already');
   await says('every space opens in its own template', 'how it shows spaces');
-  await says('runtimeStore.trustAgent', 'what will not work');
+  await says('weApp.runtime.trustAgent', 'what will not work');
 
   const modal = await measurePart('we-modal', 'base');
   if (!modal) problems.push('no prompt was drawn');

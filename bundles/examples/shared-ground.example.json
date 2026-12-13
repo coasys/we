@@ -14,7 +14,7 @@
   "credit": "Studied from the Living Web declaration site by Julian Fleck (livingweb.apps.julianfleck.net), who were glad for the design to be learned from. The words here are our own.",
   "parts": [
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "shared-ground-principle-chapter",
       "meta": {
         "name": "Principle chapter",
@@ -146,7 +146,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "shared-ground-reading-index",
       "meta": {
         "name": "Reading index",
@@ -247,7 +247,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "shared-ground-field-hero",
       "meta": {
         "name": "Living hero",
@@ -320,7 +320,7 @@
       ]
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "shared-ground-sign-on-form",
       "meta": {
         "name": "Sign-on form",
@@ -2090,7 +2090,7 @@
       }
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "shared-ground-signatories",
       "meta": {
         "name": "Signatories",
@@ -2271,7 +2271,7 @@
       }
     },
     {
-      "schemaVersion": 1,
+      "schemaVersion": 2,
       "id": "shared-ground-principle-copy",
       "meta": {
         "name": "Summary and words",
@@ -2337,13 +2337,13 @@
     "author": { "name": "WE" },
     "templates": [
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "shell",
         "meta": {
           "name": "Shared Ground",
           "description": "A declaration: principles over living drawings, a sign-on form and its signatories",
           "icon": "scroll",
-          "requires": { "contracts": ["navigation", "view-state"], "modules": [] },
+          "requires": { "catalogs": { "core": "^1" }, "contracts": { "navigation": "^0.5", "view-state": "^0.2" } },
           "themeId": "paper",
           "themeIds": ["paper", "grove"]
         },
@@ -2371,7 +2371,7 @@
         ]
       },
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "declaration",
         "meta": {
           "name": "Declaration",
@@ -2379,7 +2379,16 @@
           "icon": "scroll",
           "role": "view",
           "segment": "declaration",
-          "requires": { "contracts": ["entities", "identity", "navigation", "space-settings", "view-state"] }
+          "requires": {
+            "catalogs": { "core": "^1" },
+            "contracts": {
+              "record-types": "^0.6",
+              "identity": "^0.5",
+              "navigation": "^0.5",
+              "space-settings": "^0.5",
+              "view-state": "^0.2"
+            }
+          }
         },
         "type": "Row",
         "props": {
@@ -5319,7 +5328,7 @@
         ]
       },
       {
-        "schemaVersion": 1,
+        "schemaVersion": 2,
         "id": "about",
         "meta": {
           "name": "About",
@@ -5327,7 +5336,15 @@
           "icon": "book-open",
           "role": "view",
           "segment": "stories",
-          "requires": { "contracts": ["entities", "navigation", "space-settings", "view-state"] }
+          "requires": {
+            "catalogs": { "core": "^1" },
+            "contracts": {
+              "record-types": "^0.6",
+              "navigation": "^0.5",
+              "space-settings": "^0.5",
+              "view-state": "^0.2"
+            }
+          }
         },
         "type": "Row",
         "props": { "width": "100%", "minHeight": "100%", "wrap": true, "ay": "start", "bg": "page", "color": "text" },

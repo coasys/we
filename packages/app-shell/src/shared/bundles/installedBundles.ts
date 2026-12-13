@@ -8,7 +8,7 @@
  * and the record types it brings, so a space can be set up for it later.
  */
 import type { OperationDefinition, WorkflowDefinition } from '@we/backend-shared';
-import type { BundleBrand, BundleRecordType, SchemaNode } from '@we/schema-shared';
+import type { AuthorshipLevel, BundleBrand, BundleRecordType, SchemaNode } from '@we/schema-shared';
 
 import type { BundlePieces } from './bundlePieces';
 import type { BundleGrant } from './consent';
@@ -33,6 +33,8 @@ export interface InstalledBundle {
   views: string[];
   /** Kept whole: a space set up later needs the definitions, and the file is gone by then. */
   recordTypes: BundleRecordType[];
+  /** What its templates name by IRI and do not bring, checked against a space as it is set up. */
+  requiredRecordTypes?: Record<string, string>;
   /** Kept whole for the same reason. Absent on an install from before a bundle could bring them. */
   workflows?: WorkflowDefinition[];
   /** Its declared operations, kept whole as judged at install, registered under its id while it is here. */
@@ -42,12 +44,25 @@ export interface InstalledBundle {
   granted?: BundleGrant;
   /** The file it was installed from, as `bundleDigest` has it: the same file again changes nothing. */
   digest?: string;
+  /**
+   * Who made it, as far as the install could tell (`checkAuthorship`): the level, and the key for a
+   * signed one. With `digest`, the install lock: a later version is the same author's only when it is
+   * signed by this key, and what was agreed lifts its grants only when it is `signed`. Absent on an
+   * install from before authorship was checked, which reads as unverified.
+   */
+  authorship?: InstalledAuthorship;
   /** Kept whole, like the record types: the app names itself with it while it is in use. */
   brand?: BundleBrand;
   /** Its sign-in screen, kept whole for the same reason. */
   bootScreen?: SchemaNode;
   /** Its space gate, kept whole for the same reason. */
   spaceGate?: SchemaNode;
+}
+
+/** What an install recorded about who made it. See {@link InstalledBundle.authorship}. */
+export interface InstalledAuthorship {
+  level: AuthorshipLevel;
+  key?: string;
 }
 
 /** The themes an install wrote, whichever field it recorded them in. */
@@ -76,7 +91,14 @@ export function withoutInstalled(list: readonly InstalledBundle[], id: string): 
 /** The entry an install of these pieces writes. */
 export function installedEntry(
   pieces: BundlePieces,
-  meta: { name: string; icon: string; at: string; granted?: BundleGrant; digest?: string },
+  meta: {
+    name: string;
+    icon: string;
+    at: string;
+    granted?: BundleGrant;
+    digest?: string;
+    authorship?: InstalledAuthorship;
+  },
 ): InstalledBundle {
   return {
     id: pieces.bundleId,
@@ -90,11 +112,13 @@ export function installedEntry(
     ...(pieces.themes.length ? { themes: pieces.themes.map((theme) => theme.id) } : {}),
     views: pieces.views.map((view) => view.id),
     recordTypes: pieces.recordTypes,
+    ...(Object.keys(pieces.requiredRecordTypes).length ? { requiredRecordTypes: pieces.requiredRecordTypes } : {}),
     ...(pieces.workflows.length ? { workflows: pieces.workflows } : {}),
     ...(Object.keys(pieces.operations).length ? { operations: pieces.operations } : {}),
     ...(pieces.display ? { display: pieces.display } : {}),
     ...(meta.granted ? { granted: meta.granted } : {}),
     ...(meta.digest ? { digest: meta.digest } : {}),
+    ...(meta.authorship ? { authorship: meta.authorship } : {}),
     ...(pieces.brand ? { brand: pieces.brand } : {}),
     ...(pieces.bootScreen ? { bootScreen: pieces.bootScreen } : {}),
     ...(pieces.spaceGate ? { spaceGate: pieces.spaceGate } : {}),
