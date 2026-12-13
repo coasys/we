@@ -133,8 +133,12 @@ export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecycl
     if (!handle) {
       const scope = await opts.scopeFor(entry.local);
       if (!scope) return undefined;
-      handle = { id, uuid: id, scope, cache: { epoch: 0 }, listeners: new Set() };
-      handles.set(id, handle);
+      // A concurrent first call may have created the handle while scopeFor() was pending; keep one handle per dataset.
+      handle = handles.get(id);
+      if (!handle) {
+        handle = { id, uuid: id, scope, cache: { epoch: 0 }, listeners: new Set() };
+        handles.set(id, handle);
+      }
     }
     // The handle is the dataset's identity for the entity layer; its name and shared address follow the home.
     if (entry.name !== undefined) handle.name = entry.name;
