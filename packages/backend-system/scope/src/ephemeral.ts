@@ -1,7 +1,7 @@
 /**
  * The ephemeral port over a scope's `SIGNAL` — the one signal that exists for exactly this traffic.
  *
- * A channel is a `TAG`; `publish` is `EMIT ( SIGNAL ( TAG t, ?TO <did>, PAYLOAD ( JSON <text> ) ) )`;
+ * A channel is a `TAG`; `publish` is `SIGNAL ( TAG t, ?TO <did>, PAYLOAD ( JSON <text> ) )`;
  * `onMessage` is `scope.on('signal:<tag>')`. The payload is opaque JSON on a `JSON` carrier node —
  * the signal grammar asks for a tree, not for a specific vocabulary — and the scope stamps the push
  * with the emitter's provenance, which is what makes `from` transport-asserted rather than
@@ -14,6 +14,7 @@
  *   second client of this agent hears nothing. Channels opened with it behave as without it.
  * - A send is confirmed by the scope's RECEIPT — `send-acked`, not delivery.
  */
+import { get, isRefusal, t } from '@ad4m-spec/core';
 import type {
   DatasetHandle,
   EphemeralCapabilities,
@@ -22,7 +23,6 @@ import type {
   EphemeralScope,
   PublishResult,
 } from '@we/backend-shared';
-import { get, isRefusal, t } from '@ad4m-spec/core';
 
 import type { ScopeDataset } from './scopeData';
 
@@ -69,23 +69,33 @@ export function createScopeEphemeralPort(): EphemeralPort {
             const t0 = Date.now();
             void scope
               .send(
-                t('EMIT', undefined,
-                  t('SIGNAL', undefined,
-                    t('TAG', tag),
-                    ...(to?.agentId !== undefined ? [t('TO', to.agentId)] : []),
-                    t('PAYLOAD', undefined, encodePayload(payload)),
-                  ),
+                // SIGNAL is its own signal (spec §4, §8.15), never a statement under EMIT: it is not
+                // stored, and both scopes refuse it wrapped.
+                t(
+                  'SIGNAL',
+                  undefined,
+                  t('TAG', tag),
+                  ...(to?.agentId !== undefined ? [t('TO', to.agentId)] : []),
+                  t('PAYLOAD', undefined, encodePayload(payload)),
                 ),
               )
               .then((answer) => {
                 report(
                   isRefusal(answer)
-                    ? { ok: false, ms: Date.now() - t0, error: `SIGNAL refused: ${JSON.stringify(get(answer, 'KIND') ?? '')}` }
+                    ? {
+                        ok: false,
+                        ms: Date.now() - t0,
+                        error: `SIGNAL refused: ${JSON.stringify(get(answer, 'KIND') ?? '')}`,
+                      }
                     : { ok: true, ms: Date.now() - t0 },
                 );
               })
               .catch((error: unknown) => {
-                report({ ok: false, ms: Date.now() - t0, error: error instanceof Error ? error.message : String(error) });
+                report({
+                  ok: false,
+                  ms: Date.now() - t0,
+                  error: error instanceof Error ? error.message : String(error),
+                });
               });
           },
           onMessage(cb) {
