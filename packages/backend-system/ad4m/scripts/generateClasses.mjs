@@ -207,6 +207,13 @@ export function renderEntity(name, def) {
   L.push(`@Model({ ${modelOpts.join(', ')} })`);
   L.push(`export class ${name} extends ${parent ?? 'Ad4mModel'} {`);
 
+  if (e.appendOnly === true) {
+    // Read by `checkEntityWrite`, which refuses an edit, a delete or a relation change on one.
+    L.push('  /** Append-only: once written, a record of this type is never edited or deleted. */');
+    L.push('  static readonly appendOnly = true;');
+    L.push('');
+  }
+
   if (e.flag) {
     L.push(`  @Flag({ through: ${q(e.flag.predicate)}, value: ${q(e.flag.value)} })`);
     L.push(`  flag: string = '';`);

@@ -162,7 +162,12 @@ export type Refusal =
    * agreed to that move. The move is asked for instead, and the record follows once it happens.
    * `state` is the state's name, as the person reads it.
    */
-  | { reason: 'needs-agreement'; action: string; state: string };
+  | { reason: 'needs-agreement'; action: string; state: string }
+  /**
+   * The record's type is append-only (`EntitySchema.appendOnly`): once written it is kept as it was,
+   * whatever the policy says. A change is a new record instead.
+   */
+  | { reason: 'append-only'; action: string };
 
 /** A refusal as an error, so a write that is not allowed rejects with one. */
 export class PolicyRefusal extends Error {
@@ -197,6 +202,8 @@ export function describeRefusal(refusal: Refusal): string {
         : "This space's rules could not be loaded, so changes are paused. Try again in a moment.";
     case 'needs-agreement':
       return `Moving this to ${refusal.state} needs agreement. Ask for the move instead.`;
+    case 'append-only':
+      return `This kind of record is kept as it was written: it cannot be changed or removed (${refusal.action}).`;
   }
 }
 

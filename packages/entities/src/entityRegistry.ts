@@ -3,6 +3,8 @@
  * loose on purpose: the registry stores and returns them; the contract they satisfy is asserted
  * where they are built (each backend's own conformance), not re-checked here.
  */
+import { actionOf, PolicyRefusal } from '@we/backend-shared';
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type EntityClass = { new (...args: any[]): unknown } & Record<string, any>;
 
@@ -362,8 +364,26 @@ export function registerEntityWriteCheck(check: EntityWriteCheck): () => void {
   return pushOnto(WRITE_CHECKS_KEY, check);
 }
 
-/** What a backend calls before a write. Resolves when the write may go ahead; rejects with why not. */
+/**
+ * Whether records of `name` are append-only (`EntitySchema.appendOnly`): read from the class the
+ * backend compiled for it, which carries the declaration as a static `appendOnly`.
+ */
+export function isAppendOnlyEntity(name: string, dataset?: unknown): boolean {
+  return (getEntityForDataset(name, dataset) as { appendOnly?: unknown } | undefined)?.appendOnly === true;
+}
+
+/**
+ * What a backend calls before a write. Resolves when the write may go ahead; rejects with why not.
+ *
+ * One rule is held here rather than by the host's check, because it is a fact about the record's type
+ * and not anybody's decision: a record of an append-only type is never edited or deleted, and its
+ * relations never change. A create goes on to the host's check like any other write. Held whatever
+ * the host registered, or whether it registered anything, so it is the same in every dataset.
+ */
 export async function checkEntityWrite(write: EntityWrite): Promise<void> {
+  if (write.kind !== 'create' && isAppendOnlyEntity(write.entity, write.dataset)) {
+    throw new PolicyRefusal({ reason: 'append-only', action: actionOf(write.entity, write.kind, write.relation) });
+  }
   await newestOn<EntityWriteCheck>(WRITE_CHECKS_KEY)?.(write);
 }
 

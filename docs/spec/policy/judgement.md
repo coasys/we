@@ -56,6 +56,7 @@ implementation, and the [vectors](conformance.md) hold them to it.
 | `newer-format`    | the policy is written in a format this reader does not implement                                                                                                                                                     |
 | `unreadable`      | the dataset's policy, or what it is judged with, could not be read ([below](#when-the-rules-cannot-be-read))                                                                                                         |
 | `needs-agreement` | the write would put a record into a workflow state that asks for agreement, and nobody has agreed to that move: the move is asked for instead ([Workflows](../workflows/README.md#a-workflow-does-not-stop-a-write)) |
+| `append-only`     | the record's type is append-only, and the write would edit or delete it, or change its relations: whatever the policy says, a change to it is a new record ([Records](../records/README.md))                         |
 
 A refusal is data. A reader writes its own words for it; it carries no sentence.
 

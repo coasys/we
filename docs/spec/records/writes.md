@@ -93,19 +93,20 @@ A to-one relation is written by `update`, never by these three; naming one is re
 Before writing, an implementation checks the write against the record type, and refuses it, writing
 nothing, when:
 
-| Problem            | Refused when                                                                                               |
-| ------------------ | ---------------------------------------------------------------------------------------------------------- |
-| `unknownType`      | the dataset has no record type of the name or IRI given.                                                   |
-| `abstract`         | a create names a base type.                                                                                |
-| `unknownField`     | a field given is not a property or relation of the type.                                                   |
-| `readOnly`         | a field given is record metadata, or a reverse relation.                                                   |
-| `wrongType`        | a property's value is not of its type, read as above.                                                      |
-| `notAllowed`       | a property's value is not in its `options`.                                                                |
-| `wrongCardinality` | a to-one relation is given a list, a to-many one a single id, or a relation write names a to-one relation. |
-| `notAReference`    | a relation's value names a record held that is not of the relation's target type.                          |
-| `missingRequired`  | a create leaves a required property without a value, or a write clears one.                                |
-| `exists`           | a create gives an id a record in the dataset already has.                                                  |
-| `notFound`         | an update, delete or relation write names a record not in the dataset, or not of the type.                 |
+| Problem            | Refused when                                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------------------------------- |
+| `unknownType`      | the dataset has no record type of the name or IRI given.                                                        |
+| `abstract`         | a create names a base type.                                                                                     |
+| `appendOnly`       | an update, delete or relation write names a record of an [append-only type](record-types.md#append-only-types). |
+| `unknownField`     | a field given is not a property or relation of the type.                                                        |
+| `readOnly`         | a field given is record metadata, or a reverse relation.                                                        |
+| `wrongType`        | a property's value is not of its type, read as above.                                                           |
+| `notAllowed`       | a property's value is not in its `options`.                                                                     |
+| `wrongCardinality` | a to-one relation is given a list, a to-many one a single id, or a relation write names a to-one relation.      |
+| `notAReference`    | a relation's value names a record held that is not of the relation's target type.                               |
+| `missingRequired`  | a create leaves a required property without a value, or a write clears one.                                     |
+| `exists`           | a create gives an id a record in the dataset already has.                                                       |
+| `notFound`         | an update, delete or relation write names a record not in the dataset, or not of the type.                      |
 
 ## Write problems
 

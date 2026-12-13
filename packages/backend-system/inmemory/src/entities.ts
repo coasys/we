@@ -1299,6 +1299,8 @@ export function compileEntities(manifest: EntityManifest, runtime: EntityRuntime
       }
     }
 
+    // What `checkEntityWrite` reads to refuse a change to a record of an append-only type.
+    if (manifest.entities[name]?.appendOnly) (Entity as unknown as { appendOnly: boolean }).appendOnly = true;
     classes[name] = Entity as unknown as EntityClassLike;
   }
 

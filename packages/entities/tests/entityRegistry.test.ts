@@ -6,16 +6,20 @@
  * `uuid`-not-`id` rule for dataset handles (a handle may carry an unrelated
  * subscription `id` that must not win).
  */
+import { isPolicyRefusal, type PolicyRefusal } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
 import {
+  checkEntityWrite,
   type EntityClass,
   getEntity,
   getEntityForDataset,
   getEntityNameByTargetClass,
   getRegisteredEntityNames,
+  isAppendOnlyEntity,
   registerDynamicEntities,
   registerEntity,
+  registerEntityWriteCheck,
   unregisterEntity,
 } from '../src/entityRegistry';
 
@@ -114,5 +118,47 @@ describe('getEntityNameByTargetClass', () => {
     registerEntity('Broken', Native);
     expect(getEntityNameByTargetClass('nowhere://X')).toBeUndefined();
     unregisterEntity('Broken');
+  });
+});
+
+describe('append-only types', () => {
+  class Ledger {
+    static appendOnly = true;
+  }
+  const dataset = { uuid: 'uuid-ledger' };
+
+  it('refuses an edit, a delete and a relation change on one, whatever the host registered', async () => {
+    registerEntity('Ledger', Ledger as unknown as EntityClass);
+    const asked: string[] = [];
+    const release = registerEntityWriteCheck((write) => {
+      asked.push(write.kind);
+    });
+    try {
+      for (const [kind, relation] of [['edit'], ['delete'], ['add', 'entries'], ['remove', 'entries']] as const) {
+        const refused = await checkEntityWrite({ dataset, entity: 'Ledger', kind, id: 'urn:x', relation }).then(
+          () => null,
+          (error: unknown) => error,
+        );
+        expect(isPolicyRefusal(refused)).toBe(true);
+        expect((refused as PolicyRefusal).refusal.reason).toBe('append-only');
+      }
+      // Nothing above was handed to the host's check; a create is.
+      expect(asked).toEqual([]);
+      await checkEntityWrite({ dataset, entity: 'Ledger', kind: 'create', data: {} });
+      expect(asked).toEqual(['create']);
+    } finally {
+      release();
+      unregisterEntity('Ledger');
+    }
+  });
+
+  it('is read from the class a dataset compiled, and absent everywhere else', () => {
+    registerDynamicEntities('uuid-ledger', { Ledger: Ledger as unknown as EntityClass });
+    expect(isAppendOnlyEntity('Ledger', dataset)).toBe(true);
+    expect(isAppendOnlyEntity('Ledger', { uuid: 'uuid-other' })).toBe(false);
+    registerEntity('Plain', Native);
+    expect(isAppendOnlyEntity('Plain')).toBe(false);
+    unregisterEntity('Plain');
+    registerDynamicEntities('uuid-ledger', {});
   });
 });
