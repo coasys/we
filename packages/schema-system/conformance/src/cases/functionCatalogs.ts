@@ -231,6 +231,33 @@ const CASES: FunctionCatalogCase[] = [
   H('can', { policy: { loaded: false }, action: 'CollectionBlock.delete' }),
   H('can', { action: 'CollectionBlock.delete', record: U }),
   H('can', U),
+  /* ---- why: why not, or null — the same judgement as can ---- */
+  H('why', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: [],
+    },
+    action: 'CollectionBlock.delete',
+    record: { id: 'p:1', author: 'did:me' },
+  }),
+  H('why', {
+    policy: {
+      loaded: true,
+      format: 1,
+      frozen: true,
+      permissions: [{ action: 'CollectionBlock.delete', by: ['author', { role: 'admin' }] }],
+      me: 'did:me',
+      roles: [],
+    },
+    action: 'CollectionBlock.delete',
+    record: { author: '' },
+  }),
+  H('why', { policy: { loaded: false }, action: 'CollectionBlock.delete' }),
+  H('why', U),
   // The record was signed on another of the viewer's devices: its author is read as their person.
   H(
     'can',

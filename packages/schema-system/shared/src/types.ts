@@ -630,8 +630,13 @@ export type ExpressionToken = { $: string };
 export type InvokeToken = {
   $invoke: string;
   args?: unknown[];
+  /** When the action is done; `result` is what it answered. */
   onSuccess?: unknown[];
-  onError?: unknown[];
+  /** When it is pending (asked and recorded, happening later); `result` is the outcome, with `why`. */
+  onPending?: unknown[];
+  /** When it is refused (nothing happened); `result` is the outcome, with `why` and `message`. */
+  onRefused?: unknown[];
+  /** After any of the three; `result` is the outcome. */
   onFinally?: unknown[];
 };
 /**

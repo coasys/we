@@ -33,7 +33,7 @@ import { field, formModal, MEMBERS, sectionCard } from '@we/template-kit';
  */
 
 /** Whether the viewer may change the rules: what offers each control below. */
-const MAY_CHANGE_RULES = "can({ policy: spaceSettings.policy, action: 'Policy.edit' })";
+const MAY_CHANGE_RULES = "can({ action: 'Policy.edit' })";
 
 const openSpaceFirst: SchemaNode = {
   type: 'Column',
@@ -191,7 +191,7 @@ const presetOption = (preset: 'community' | 'open', name: string, description: s
       type: '$if',
       props: {
         condition: {
-          $: `spaceSettings.policy.preset != '${preset}' && can({ policy: spaceSettings.policy, action: 'Policy.edit' })`,
+          $: `spaceSettings.policy.preset != '${preset}' && can({ action: 'Policy.edit' })`,
         },
         then: {
           type: 'we-button',

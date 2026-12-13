@@ -2364,7 +2364,7 @@
                     ]
                   }
                 ],
-                "onError": [
+                "onRefused": [
                   {
                     "$invoke": "act.failed"
                   }
@@ -2467,8 +2467,8 @@
       ]
     },
     {
-      "id": "render.handler.on-error",
-      "note": "onError runs after a rejection, with `result` the error; onFinally runs either way",
+      "id": "render.handler.on-refused",
+      "note": "a rejection ends refused: onRefused runs with `result` the outcome (`why` failed, the message); onFinally runs either way",
       "template": {
         "type": "Column",
         "$localState": {
@@ -2489,17 +2489,22 @@
                     "$invoke": "act.after"
                   }
                 ],
-                "onError": [
+                "onRefused": [
                   {
                     "$setLocal": "error",
                     "value": {
-                      "$": "result.message"
+                      "$": "result.why + ': ' + result.message"
                     }
                   }
                 ],
                 "onFinally": [
                   {
-                    "$invoke": "act.done"
+                    "$invoke": "act.done",
+                    "args": [
+                      {
+                        "$": "result.status"
+                      }
+                    ]
                   }
                 ]
               }
@@ -2569,7 +2574,7 @@
                 },
                 {
                   "type": "we-text",
-                  "children": ["error:refused"]
+                  "children": ["error:failed: refused"]
                 }
               ]
             }
@@ -2581,15 +2586,15 @@
             },
             {
               "call": "act.done",
-              "args": []
+              "args": ["refused"]
             }
           ]
         }
       ]
     },
     {
-      "id": "render.handler.sync-lifecycle",
-      "note": "a method that returns a plain value runs no lifecycle callback",
+      "id": "render.handler.sync-done",
+      "note": "a method that returns a plain value ends done at once: onSuccess runs with it",
       "template": {
         "type": "Column",
         "children": [
@@ -2601,7 +2606,12 @@
                 "$invoke": "act.go",
                 "onSuccess": [
                   {
-                    "$invoke": "act.after"
+                    "$invoke": "act.after",
+                    "args": [
+                      {
+                        "$": "result"
+                      }
+                    ]
                   }
                 ]
               }
@@ -2661,6 +2671,336 @@
             {
               "call": "act.go",
               "args": []
+            },
+            {
+              "call": "act.after",
+              "args": [5]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "render.handler.on-pending",
+      "note": "an action asked and waiting ends pending: onPending runs with `why`, and onSuccess does not",
+      "template": {
+        "type": "Column",
+        "$localState": {
+          "said": {
+            "type": "string",
+            "initial": ""
+          }
+        },
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "data-case": "move",
+              "onClick": {
+                "$invoke": "act.move",
+                "onSuccess": [
+                  {
+                    "$invoke": "act.place"
+                  }
+                ],
+                "onPending": [
+                  {
+                    "$setLocal": "said",
+                    "value": {
+                      "$": "result.status + ': ' + result.why"
+                    }
+                  }
+                ],
+                "onRefused": [
+                  {
+                    "$invoke": "act.failed"
+                  }
+                ]
+              }
+            },
+            "children": ["move"]
+          },
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "'said:' + local.said"
+              }
+            ]
+          }
+        ]
+      },
+      "actions": {
+        "act.move": {
+          "pending": "approvals"
+        },
+        "act.place": {
+          "returns": null
+        },
+        "act.failed": {
+          "returns": null
+        }
+      },
+      "steps": [
+        {
+          "op": "click",
+          "target": "move"
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "data-case": "move"
+                  },
+                  "children": ["move"]
+                },
+                {
+                  "type": "we-text",
+                  "children": ["said:"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "data-case": "move"
+                  },
+                  "children": ["move"]
+                },
+                {
+                  "type": "we-text",
+                  "children": ["said:pending: approvals"]
+                }
+              ]
+            }
+          ],
+          "actions": [
+            {
+              "call": "act.move",
+              "args": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "render.handler.refused-typed",
+      "note": "a refusal with a reason of its own ends refused with that `why`; one a template does not know is still a refusal",
+      "template": {
+        "type": "Column",
+        "$localState": {
+          "said": {
+            "type": "string",
+            "initial": ""
+          }
+        },
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "data-case": "delete",
+              "onClick": {
+                "$invoke": "act.delete",
+                "onSuccess": [
+                  {
+                    "$invoke": "act.after"
+                  }
+                ],
+                "onRefused": [
+                  {
+                    "$setLocal": "said",
+                    "value": {
+                      "$": "result.why + ' / ' + result.message"
+                    }
+                  }
+                ]
+              }
+            },
+            "children": ["delete"]
+          },
+          {
+            "type": "we-text",
+            "children": [
+              {
+                "$": "'said:' + local.said"
+              }
+            ]
+          }
+        ]
+      },
+      "actions": {
+        "act.delete": {
+          "refuse": "not-permitted",
+          "message": "This space’s rules do not let you do that."
+        },
+        "act.after": {
+          "returns": null
+        }
+      },
+      "steps": [
+        {
+          "op": "click",
+          "target": "delete"
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "data-case": "delete"
+                  },
+                  "children": ["delete"]
+                },
+                {
+                  "type": "we-text",
+                  "children": ["said:"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "data-case": "delete"
+                  },
+                  "children": ["delete"]
+                },
+                {
+                  "type": "we-text",
+                  "children": ["said:not-permitted / This space’s rules do not let you do that."]
+                }
+              ]
+            }
+          ],
+          "actions": [
+            {
+              "call": "act.delete",
+              "args": []
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "render.handler.status-is-a-value",
+      "note": "a value that merely has a `status` key is done, with that value",
+      "template": {
+        "type": "Column",
+        "children": [
+          {
+            "type": "we-button",
+            "props": {
+              "data-case": "save",
+              "onClick": {
+                "$invoke": "act.save",
+                "onSuccess": [
+                  {
+                    "$invoke": "act.after",
+                    "args": [
+                      {
+                        "$": "result.status"
+                      }
+                    ]
+                  }
+                ],
+                "onRefused": [
+                  {
+                    "$invoke": "act.failed"
+                  }
+                ]
+              }
+            },
+            "children": ["save"]
+          }
+        ]
+      },
+      "actions": {
+        "act.save": {
+          "resolve": {
+            "id": "t1",
+            "status": "refused"
+          }
+        },
+        "act.after": {
+          "returns": null
+        },
+        "act.failed": {
+          "returns": null
+        }
+      },
+      "steps": [
+        {
+          "op": "click",
+          "target": "save"
+        }
+      ],
+      "expect": [
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "data-case": "save"
+                  },
+                  "children": ["save"]
+                }
+              ]
+            }
+          ],
+          "actions": []
+        },
+        {
+          "tree": [
+            {
+              "type": "Column",
+              "children": [
+                {
+                  "type": "we-button",
+                  "props": {
+                    "data-case": "save"
+                  },
+                  "children": ["save"]
+                }
+              ]
+            }
+          ],
+          "actions": [
+            {
+              "call": "act.save",
+              "args": []
+            },
+            {
+              "call": "act.after",
+              "args": ["refused"]
             }
           ]
         }

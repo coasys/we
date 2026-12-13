@@ -508,8 +508,8 @@ Invoke one as ops.<namespace>.<name>, with ONE argument, its params as an object
 { "$invoke": "ops.core.example", "args": [{ "title": { "$": "local.title" } }] }
 A second argument { "dataset": "weApp.spaces.rootDataset" } targets another dataset, exactly as
 record.create takes one; without it the operation runs in the space on screen, as the signed-in
-person. onSuccess reads what it returns as result. A failure reaches onError with result.message
-(said for the person) and result.code (notFound, refused, a check the operation names, …), and
+person. onSuccess reads what it returns as result. A refusal reaches onRefused with result.message
+(said for the person) and result.why (notFound, not-permitted, a check the operation names, …), and
 the person is told in a toast either way.
 
 An operation that writes is a write for the rule above: it runs only when somebody asked for it.

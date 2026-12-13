@@ -972,7 +972,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       myModuleSettings:
         'SettingRow[] — the same rows, for what THIS AGENT has decided in THIS space. Private, held in the root dataset. The most specific of the four levels',
       policy:
-        "Policy — the space on screen's policy, as read for this person: what can() decides from. Hide a control the viewer may not use with { $: \"can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })\" }; the write is judged again when it is made",
+        "Policy — the space on screen's policy, as read for this person: what can() decides from. Hide a control the viewer may not use with { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; the write is judged again when it is made",
     },
     actions: {
       prepareSpaceImage:
@@ -1723,7 +1723,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   policyStore: {
     state: {
       policy:
-        "{ loaded, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. Pass it whole to can() to decide whether to offer a control: { $: \"can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })\" }. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onError receives the reason as result.message",
+        "{ loaded, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. To decide whether to offer a control, ask can(), which judges under this policy without being passed it: { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; why() answers the reason it would be refused, or null. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onRefused receives the refusal as result, with result.why and result.message",
     },
     actions: {
       createRole:

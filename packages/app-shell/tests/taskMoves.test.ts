@@ -267,7 +267,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(move).not.toHaveBeenCalled();
       release();
       await installed(built);
-      await expect(asked).resolves.toBe('waiting');
+      await expect(asked).resolves.toMatchObject({ status: 'pending', why: 'approvals', outcome: 'waiting' });
       expect(move).toHaveBeenCalledTimes(1);
       expect(await statusOf(built)).toBe('todo');
     });
@@ -280,7 +280,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await peerAsks(built, 'review');
       const invoked = vi.spyOn(testOperations, 'invoke');
       const outcome = await built.workflows.move(TASK_WORKFLOW, 't1', 'review');
-      expect(outcome).toBe('moved');
+      expect(outcome).toMatchObject({ status: 'done', value: { outcome: 'moved' } });
       expect(invoked.mock.calls.map(([name]) => name)).toEqual(['core.setTaskState']);
       expect(await statusOf(built)).toBe('review');
       // What a board chains on `moved`: the card's place, in the state the move agreed.
@@ -305,7 +305,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await installed(built);
       const invoked = vi.spyOn(testOperations, 'invoke');
       const outcome = await built.workflows.move(TASK_WORKFLOW, 't1', 'review');
-      expect(outcome).toBe('waiting');
+      expect(outcome).toMatchObject({ status: 'pending', why: 'approvals', outcome: 'waiting' });
       expect(invoked).not.toHaveBeenCalled();
       expect(testPredictions.for(built.handle)).toEqual([]);
       expect(await statusOf(built)).toBe('todo');
@@ -316,7 +316,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const built = await build();
       await installed(built);
       const invoked = vi.spyOn(testOperations, 'invoke');
-      expect(await built.workflows.move(TASK_WORKFLOW, 't1', 'doing')).toBe('moved');
+      expect(await built.workflows.move(TASK_WORKFLOW, 't1', 'doing')).toMatchObject({
+        status: 'done',
+        value: { outcome: 'moved' },
+      });
       expect(invoked.mock.calls.map(([name]) => name)).toEqual(['core.setTaskState']);
       expect(await statusOf(built)).toBe('doing');
     });
@@ -347,7 +350,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const built = await build();
       await installed(built);
       await peerAsks(built, 'review');
-      expect(await built.workflows.move(TASK_WORKFLOW, 't1', 'review')).toBe('moved');
+      expect(await built.workflows.move(TASK_WORKFLOW, 't1', 'review')).toMatchObject({
+        status: 'done',
+        value: { outcome: 'moved' },
+      });
       expect(await statusOf(built)).toBe('review');
       // Somebody moves it on, and writes the state their move left it in.
       await built.h.as(PEER, () => built.h.ports.workflows!.move(built.handle, TASK_WORKFLOW, 't1', 'todo'));
@@ -429,7 +435,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await built.h.as(PEER, () =>
         built.h.ports.workflows!.move(built.handle, TASK_WORKFLOW, id, 'review', { from: 'todo' }),
       );
-      expect(await built.workflows.move(TASK_WORKFLOW, id, 'review')).toBe('moved');
+      expect(await built.workflows.move(TASK_WORKFLOW, id, 'review')).toMatchObject({
+        status: 'done',
+        value: { outcome: 'moved' },
+      });
       expect(((await TaskBlock.findOne(built.handle, { where: { id } })) as TaskBlock).status).toBe('review');
       expect(await arranged(built, 'col-review')).toEqual([id]);
     });

@@ -236,11 +236,16 @@ received, and { "$": "event.detail" } (or any path into it) a part of it:
 { "onChange": { "$invoke": "spaceStore.setViewVisible", "args": ["cards", { "$": "event.detail" }] } }
 { "onArrange": { "$invoke": "modules.call.setArrangement", "args": [{ "$": "arg" }] } }
 The validator warns about an action that needs arguments called with none.
-Supports async lifecycle callbacks — fired after the store method's Promise resolves/rejects:
-  onSuccess: [...actions]  — fired on resolve; { "$": "result" } (and result.<path>) in args refers to the resolved value
-  onError: [...actions]    — fired on reject; { "$": "result.message" } etc. refers to the error object
-  onFinally: [...actions]  — fired regardless of outcome
-Non-promise (synchronous) methods are unaffected — lifecycle keys are ignored.
+Every $invoke ends one of three ways, and each has its callback list:
+  onSuccess: [...actions]  — done: it happened; { "$": "result" } is what it answered (a new id, a record)
+  onPending: [...actions]  — pending: asked and recorded, happening later or not by itself; result is { status, why }
+                             (why: approvals — waiting for agreement; unconfirmed — the backend has not said yet; stalled)
+  onRefused: [...actions]  — refused: nothing happened; result is { status, why, message }, message said for the person
+                             (why: not-permitted — the space's rules; declined — the person said no to a confirmation;
+                             no-gesture — nobody asked; failed — it broke; or an operation's own reason such as recordExists)
+  onFinally: [...actions]  — after any of them; result is the outcome { status, why?, value? }
+A why the template does not know is handled by its status. A workflow move waiting for agreement ends pending,
+so a card placed in onSuccess is placed only once it has moved.
 Example — close modal after async submission:
 { "$invoke": "weApp.spaces.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] }
 Example — navigate to newly created item (createSpace resolves with the new space's id):
@@ -252,7 +257,7 @@ even a moment later, once. An event that happens to the element by itself does n
 onToggle, onFocus, onMouseEnter, onAnimationEnd, a component reporting its size. Wired there, an action
 that stores something, publishes something or reaches a device is refused and does nothing; put it on
 the press instead. Navigating, opening and closing surfaces and editing an unsaved draft are exempt, so
-they work anywhere. onSuccess, onError and onFinally count as part of the press that started them, and
+they work anywhere. onSuccess, onPending, onRefused and onFinally count as part of the press that started them, and
 so does onBlur on a field somebody typed into. A declared operation (ops.<namespace>.<name>, see
 Declared Operations) that writes anything is a write here too; one that only reads runs anywhere. The
 validator warns about a write on an event nobody causes.
@@ -289,9 +294,10 @@ held in the template: the records function catalog (recordForm, recordFormArgs, 
 gives its rows and the operation's arguments, and error()/valid() with a key judge each row.
 
 A space's policy can refuse a write — a member deleting a post they did not write, a muted member
-posting. The refusal arrives at the handler's onError with the reason as result.message, and the person
-is told in a toast either way. To hide a control the viewer may not use, ask can():
-{ "$": "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })" }
+posting. The refusal arrives at the handler's onRefused, result.why being the rule's reason (not-permitted,
+condition, frozen…) and result.message the sentence, and the person is told in a toast either way. To
+hide a control the viewer may not use, ask the host with can(); why() says why not, or null:
+{ "$": "can({ action: 'CollectionBlock.delete', record: post })" }
 Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove".
 
 Expressions:

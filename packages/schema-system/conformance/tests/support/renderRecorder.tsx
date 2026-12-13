@@ -43,7 +43,7 @@ import {
 } from '../../../../app-shell/src/shared/registries/templateSurface.ts';
 import { type PassScope, RenderSchema } from '../../../frameworks/solid/src/index.ts';
 import type { HeldLeaveGuard, RouteSchema, SchemaNode } from '../../../shared/src/index.ts';
-import { installGestureTracking, spaceGateFor } from '../../../shared/src/index.ts';
+import { installGestureTracking, pending, refused, spaceGateFor } from '../../../shared/src/index.ts';
 import { panelsOf } from '../../../shared/src/treeUtils.ts';
 import type { RenderCase, RenderStep } from '../../src/cases/render.ts';
 import { type EncodedValue, encodeValue } from '../../src/encode.ts';
@@ -242,6 +242,8 @@ export async function runRenderCase(c: RenderCase): Promise<RenderExpect[]> {
     const fn = (...args: unknown[]) => {
       calls.push({ call: path, args: args.map(encodeValue) });
       if ('reject' in outcome) return Promise.reject(new Error(outcome.reject));
+      if ('pending' in outcome) return Promise.resolve(pending(outcome.pending!));
+      if ('refuse' in outcome) return Promise.resolve(refused(outcome.refuse!, outcome.message));
       if ('resolve' in outcome) return Promise.resolve(outcome.resolve);
       return outcome.returns;
     };

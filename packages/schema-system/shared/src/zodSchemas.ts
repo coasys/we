@@ -226,7 +226,8 @@ const zActionToken = z
     $invoke: z.string().min(1),
     args: z.array(z.unknown()).optional(),
     onSuccess: z.array(lazyToken).optional(),
-    onError: z.array(lazyToken).optional(),
+    onPending: z.array(lazyToken).optional(),
+    onRefused: z.array(lazyToken).optional(),
     onFinally: z.array(lazyToken).optional(),
   })
   .strict();

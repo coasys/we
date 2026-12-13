@@ -106,7 +106,7 @@ describe('a bag', () => {
     const { ops, calls } = host();
     vi.spyOn(console, 'warn').mockImplementation(() => {});
     const bag = buildTemplateBag({ ops }, { grants: SPACE_TIER, gesture: 'enforce' }) as unknown as Bag;
-    expect(bag.ops.demo.post({ title: 'x' })).toBeUndefined();
+    expect(bag.ops.demo.post({ title: 'x' })).toMatchObject({ status: 'refused', why: 'no-gesture' });
     await bag.ops.demo.peek();
     expect(calls.map(([name]) => name)).toEqual(['demo.peek']);
     await asked(() => bag.ops.demo.post({ title: 'x' }));

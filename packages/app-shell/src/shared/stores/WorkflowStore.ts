@@ -41,7 +41,7 @@ import { nameFromProperties, namePropertyOf, validateWorkflowDefinition } from '
 import { getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import { LOADING, type ReadStatus, READY } from '@we/schema-shared';
+import { type ActionOutcome, done, LOADING, pending, type ReadStatus, READY, refused } from '@we/schema-shared';
 
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
@@ -190,7 +190,13 @@ export interface WorkflowStore {
    * workflow it is the one way a task's state changes: the move is asked for, and once it has happened
    * the task's state is written.
    */
-  move: (workflow: string, record: string, to: string, note?: string) => Promise<MoveOutcome>;
+  /**
+   * Ask for a move, ending as an outcome: done once the record has moved (or already stood there),
+   * pending while the ask waits for agreement (`approvals`), for the engine to answer (`unconfirmed`)
+   * or for one of two agreed moves to be withdrawn (`stalled`), refused when nothing was written
+   * (`not-allowed`, `unmet`). The detail is `outcome`, as the engine said it.
+   */
+  move: (workflow: string, record: string, to: string, note?: string) => Promise<ActionOutcome>;
   withdraw: (workflow: string, record: string) => Promise<void>;
 
   /**
@@ -708,10 +714,11 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     }
   }
 
-  async function move(workflow: string, recordId: string, to: string, note?: string): Promise<MoveOutcome> {
+  async function move(workflow: string, recordId: string, to: string, note?: string): Promise<ActionOutcome> {
     if (!to) throw new Error('A move says where to');
     // The task workflow's own: asked, then written as it happened — see `workflow/taskStateWorkflow.ts`.
-    if (workflow === TASK_WORKFLOW) return taskWorkflow.moveTask(recordId, { to, ...(note ? { note } : {}) });
+    if (workflow === TASK_WORKFLOW)
+      return asOutcome(await taskWorkflow.moveTask(recordId, { to, ...(note ? { note } : {}) }));
     let outcome: MoveOutcome;
     try {
       const { p, h } = writable(workflow);
@@ -727,7 +734,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     else if (outcome === 'not-allowed') toasts.error(why ?? 'It cannot move there from where it is');
     else if (outcome === 'stalled') toasts.error('Stuck between two agreed moves — one of them has to be withdrawn');
     else if (outcome === 'slow') toasts.info('Still being counted — it will move when it has');
-    return outcome;
+    return asOutcome(outcome, why ?? undefined);
   }
 
   async function withdraw(workflow: string, recordId: string): Promise<void> {
@@ -842,4 +849,26 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
   };
 
   return store;
+}
+
+/**
+ * What asking for a move came to, as the one outcome every action ends in. `outcome` keeps the
+ * engine's own word, for a template that says more than done, pending or refused.
+ */
+function asOutcome(outcome: MoveOutcome, message?: string): ActionOutcome {
+  switch (outcome) {
+    case 'moved':
+    case 'already-there':
+      return done({ outcome });
+    case 'waiting':
+    case 'already-approved':
+      return pending('approvals', { outcome });
+    case 'slow':
+      return pending('unconfirmed', { outcome });
+    case 'stalled':
+      return pending('stalled', { outcome });
+    case 'not-allowed':
+    case 'unmet':
+      return refused(outcome, message, { outcome });
+  }
 }

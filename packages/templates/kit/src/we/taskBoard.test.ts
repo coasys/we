@@ -306,13 +306,12 @@ describe('a task board in a space that asks for agreement', () => {
   });
 
   it('asks for a drop into a bound column, and places the card only once the move has happened', () => {
-    // Where the space's states ask for agreement: the task workflow is asked, and the card placed on `moved`.
+    // Where the space's states ask for agreement: the task workflow is asked, and the card placed once
+    // the move is done — a move waiting for agreement ends pending, so nothing is placed.
     expect(json).toContain(
       '"$invoke":"workflows.move","args":[{"$":"vocabulary.taskFlow"},{"$":"arg.detail.id"},{"$":"find(local.columns, { id: arg.detail.to }).slug"}]',
     );
-    expect(json).toContain(
-      '"onSuccess":[{"$if":{"condition":{"$":"result == \'moved\' || result == \'already-there\'"},"then":{"$invoke":"ops.core.moveCard"',
-    );
+    expect(json).toContain('"onSuccess":[{"$invoke":"ops.core.moveCard"');
     // Where they ask for none, and into a lane, the drop is the card's move alone.
     expect(json).toContain(
       '"condition":{"$":"find(local.columns, { id: arg.detail.to }).slug && vocabulary.taskFlow"}',

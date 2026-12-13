@@ -438,8 +438,8 @@
       ]
     },
     {
-      "id": "safety.gesture.on-error-continuation",
-      "note": "onError counts as part of the press that started it, so a write there runs",
+      "id": "safety.gesture.on-refused-continuation",
+      "note": "onRefused counts as part of the press that started it, so a write there runs",
       "template": {
         "type": "Column",
         "children": [
@@ -456,7 +456,7 @@
                     "title": "x"
                   }
                 ],
-                "onError": [
+                "onRefused": [
                   {
                     "$invoke": "record.create",
                     "args": [

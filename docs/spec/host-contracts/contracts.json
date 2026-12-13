@@ -1765,7 +1765,7 @@
               "optional": true
             }
           ],
-          "description": "Asks for a record to move to a step, and answers what the ask came to: `moved`, `already-there`, `waiting` (recorded, short of agreement), `already-approved` (this person had asked already), `not-allowed` (no move from where it stands to there), `unmet` (what the step asks to be there is not), `stalled` (stuck between two agreed moves) or `slow` (not answered in time; it usually carries on). The same call whether this person is first to ask or agreeing with somebody who did. A move through the task workflow that happens writes the task's state too; a board that also places the card chains `ops.core.moveCard` on `moved`.",
+          "description": "Asks for a record to move to a step, and ends as the ask came to: done once it has moved (or already stood there); pending with `why` `approvals` while it is recorded and short of agreement, `unconfirmed` while the engine has not answered (it usually carries on), `stalled` while two agreed moves wait for one to be withdrawn; refused with `why` `not-allowed` (no move from where it stands to there) or `unmet` (what the step asks to be there is not). Each carries `outcome`, the engine's own word (`moved`, `already-there`, `waiting`, `already-approved`, `slow`, …). The same call whether this person is first to ask or agreeing with somebody who did. A move through the task workflow that happens writes the task's state too; a board that also places the card does it in `onSuccess`.",
           "events": [
             "workflows",
             "runs"

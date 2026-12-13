@@ -449,8 +449,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
 
     it('answers what a move came to, and reads a record’s moves into its workflow’s history', async () => {
       const store = await startedOn('review', 'r1');
-      await expect(store.move('review', 'r1', 'published')).resolves.toBe('moved');
-      await expect(store.move('review', 'r1', 'draft')).resolves.toBe('not-allowed');
+      await expect(store.move('review', 'r1', 'published')).resolves.toMatchObject({
+        status: 'done',
+        value: { outcome: 'moved' },
+      });
+      await expect(store.move('review', 'r1', 'draft')).resolves.toMatchObject({
+        status: 'refused',
+        why: 'not-allowed',
+      });
       await store.loadMoves('review', 'r1');
       expect(store.moves().review?.r1?.map((step) => [step.from, step.to])).toEqual([['draft', 'published']]);
     });

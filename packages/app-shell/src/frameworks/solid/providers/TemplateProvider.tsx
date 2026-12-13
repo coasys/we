@@ -657,8 +657,9 @@ export default function TemplateProvider() {
     its id (`lintModule`), so this is a backstop; reported, since a silently ignored contribution is
     the failure this codebase most often meets.
   */
-  // Who each DID speaks for, which every function is lent: a template has no value that says it.
-  const functionHost = { personOf: profileStore.personOf };
+  // Who each DID speaks for, and the space's policy, which every function is lent: `can()` and `why()`
+  // judge under the policy of the space on screen when a template names none.
+  const functionHost = { personOf: profileStore.personOf, policy: () => policyStore.policy() };
   const hostSources = hostSourceBag(functionHost);
   const moduleSources: Record<string, (options: unknown) => unknown> = {};
   for (const fn of moduleRegistry.functions()) {

@@ -458,6 +458,11 @@ export interface FunctionHost {
    * reactions) counts each once. A host that has no persons answers every DID as itself.
    */
   personOf: (did: string) => string;
+  /**
+   * The policy of the space on screen as the host reads it for the viewer, so `can()` and `why()`
+   * judge under it when a template names no policy. Absent where the host has none to lend.
+   */
+  policy?: () => unknown;
 }
 
 /** The host a function is given when nobody lends one: every DID its own person. */

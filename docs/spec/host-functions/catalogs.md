@@ -17,7 +17,7 @@ policy as [Policy](../policy/README.md) does.
 | [Involvements](#involvements) `involvements` | 0.1.0 | `involvement`, `involvementMenu` |
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
 | [Requirements and workflows](#requirements) `requirements` | 0.3.0 | `requirementLabel`, `workflowDraftOpen`, `workflowDraftApply`, `workflowDraftView`, `workflowDefinition`, `workflowLanes` |
-| [Permissions](#permissions) `permissions` | 0.1.0 | `can` |
+| [Permissions](#permissions) `permissions` | 0.2.0 | `can`, `why` |
 | [Records](#records) `records` | 0.1.0 | `recordForm`, `recordFormArgs`, `recordFormChanged`, `placedValues`, `placeEntry` |
 
 ## calendar
@@ -282,19 +282,31 @@ Answers `{ rule, fits, lanes: { id, index, main, leaves, leavesLabel, rejoins, r
 
 ## permissions
 
-**Permissions, version 0.1.0.** Whether the viewer may take an action under the space’s policy.
+**Permissions, version 0.2.0.** Whether the viewer may take an action under the space’s policy, and why not. The host judges, under the policy of the space on screen, so another host answers with its own evaluator; the write is judged again when it is made.
 
 ### can
 
-Whether the viewer may take an action under the space’s policy, for hiding what they may not do. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.
+Whether the viewer may take an action, for hiding what they may not do. False while the host cannot judge yet (the rules have not arrived): `why` says so. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one ends refused with the reason.
 
-Answers `boolean`. For example, `can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })`.
+Answers `boolean`. For example, `can({ action: 'CollectionBlock.delete', record: post })`.
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
-| `policy` | `Policy` | no | The space’s policy, as the host reads it for the viewer. |
 | `action` | `string` | no | "Entity.create", "Entity.edit", "Entity.delete", or "Entity.relation.add" or ".remove". |
 | `record` | `Record` | yes | The record acted on, for an edit or a delete: the answer often depends on who made it. |
+| `policy` | `Policy` | yes | A policy to judge under instead of the space’s, as `spaceSettings.policy` holds one: for showing what a draft of the rules would allow. |
+
+### why
+
+Why the viewer may not take an action, or null when they may. `why` is the policy’s reason (`not-permitted`, `condition`, `frozen`, …, as Policy names its refusals), or `pending` while the host cannot judge yet; `message` is the sentence for a person. Same judgement as `can`: `can` is true exactly when this is null.
+
+Answers `{ why: string, message: string } \| null`. For example, `why({ action: 'TaskBlock.edit', record: task }).message`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `action` | `string` | no | As `can` takes it. |
+| `record` | `Record` | yes | As `can` takes it. |
+| `policy` | `Policy` | yes | As `can` takes it. |
 
 ## records
 

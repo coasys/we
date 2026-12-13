@@ -176,7 +176,8 @@ function moveIntoColumn(m: { from: string; to: string; card: string; ids?: strin
       then: {
         $invoke: 'workflows.move',
         args: [{ $: 'vocabulary.taskFlow' }, { $: m.card }, { $: slugOf(m.to) }],
-        onSuccess: [{ $if: { condition: { $: "result == 'moved' || result == 'already-there'" }, then: place } }],
+        // Placed once it has moved: a move waiting for agreement or refused ends pending or refused.
+        onSuccess: [place],
       },
       else: place,
     },

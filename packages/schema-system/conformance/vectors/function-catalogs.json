@@ -736,6 +736,101 @@
       "result": false
     },
     {
+      "id": "permissions.why.1",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": []
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "id": "p:1",
+          "author": "did:me"
+        }
+      },
+      "result": null
+    },
+    {
+      "id": "permissions.why.2",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": true,
+          "permissions": [
+            {
+              "action": "CollectionBlock.delete",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ],
+          "me": "did:me",
+          "roles": []
+        },
+        "action": "CollectionBlock.delete",
+        "record": {
+          "author": ""
+        }
+      },
+      "result": {
+        "why": "not-permitted",
+        "message": "This space's rules do not let you do that (CollectionBlock.delete)."
+      }
+    },
+    {
+      "id": "permissions.why.3",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "policy": {
+          "loaded": false
+        },
+        "action": "CollectionBlock.delete"
+      },
+      "result": {
+        "why": "pending",
+        "message": "This space's rules have not arrived yet, so this cannot be judged."
+      }
+    },
+    {
+      "id": "permissions.why.4",
+      "note": "why, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "why",
+      "options": {
+        "$undefined": true
+      },
+      "result": {
+        "why": "unknown-action",
+        "message": "No action was named to judge."
+      }
+    },
+    {
       "id": "permissions.can.7",
       "note": "can, from the permissions catalog",
       "catalog": "permissions",

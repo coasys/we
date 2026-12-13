@@ -19,7 +19,7 @@ import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
 import { arrangedBoard } from './arrangedBoard';
 import { calendarFile } from './calendarFile';
 import { calendarMonth, calendarMonths, monthLabel, yearLabel } from './calendarMonth';
-import { can } from './can';
+import { can, why } from './can';
 import { entryFor } from './entryFor';
 import { involvement } from './involvement';
 import { involvementMenu } from './involvementMenu';
@@ -70,6 +70,7 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   workflowLanes,
   // permissions
   can,
+  why,
   // records
   recordForm,
   recordFormArgs,

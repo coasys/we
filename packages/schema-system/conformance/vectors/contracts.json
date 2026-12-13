@@ -15310,7 +15310,12 @@
           ]
         }
       },
-      "answer": "moved",
+      "answer": {
+        "status": "done",
+        "value": {
+          "outcome": "moved"
+        }
+      },
       "events": {
         "workflows": ["workflows", "runs"]
       }
@@ -15547,7 +15552,11 @@
           ]
         }
       },
-      "answer": "waiting",
+      "answer": {
+        "outcome": "waiting",
+        "status": "pending",
+        "why": "approvals"
+      },
       "events": {
         "workflows": ["workflows", "runs"]
       }
@@ -15744,7 +15753,12 @@
           ]
         }
       },
-      "answer": "moved",
+      "answer": {
+        "status": "done",
+        "value": {
+          "outcome": "moved"
+        }
+      },
       "events": {
         "workflows": ["workflows", "runs"]
       }
@@ -17117,7 +17131,11 @@
           ]
         }
       },
-      "answer": "waiting",
+      "answer": {
+        "outcome": "waiting",
+        "status": "pending",
+        "why": "approvals"
+      },
       "events": {
         "workflows": ["workflows", "runs"]
       }

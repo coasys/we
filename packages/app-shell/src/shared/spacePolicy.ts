@@ -11,6 +11,7 @@ import {
   actionOf,
   type ActionRequest,
   type ActorFacts,
+  describeRefusal,
   evaluate,
   needsRecord,
   type Permission,
@@ -402,7 +403,22 @@ export function canFrom(
   record?: unknown,
   personOf: (did: string) => string = (did) => did,
 ): boolean {
-  if (!view || !view.loaded) return false;
+  return whyFrom(view, action, record, personOf) === null;
+}
+
+/**
+ * Why the viewer may not take `action`, or null when they may — what `why()` answers a template. The
+ * reason is the policy's own (`not-permitted`, `condition`, `frozen`, …), with its sentence. While the
+ * policy has not been read it is `pending`: the host cannot judge yet, and the answer may change.
+ */
+export function whyFrom(
+  view: SpacePolicyView | null | undefined,
+  action: string,
+  record?: unknown,
+  personOf: (did: string) => string = (did) => did,
+): { why: string; message: string } | null {
+  if (!view || !view.loaded)
+    return { why: 'pending', message: "This space's rules have not arrived yet, so this cannot be judged." };
   const row = record && typeof record === 'object' ? (record as Record<string, unknown>) : null;
   const request: ActionRequest = { action };
   if (row) {
@@ -412,7 +428,8 @@ export function canFrom(
     request.author = view.me;
   }
   const policy: Policy = { format: view.format, permissions: view.permissions, frozen: view.frozen };
-  return evaluate(policy, request, { person: view.me, member: Boolean(view.me), roles: view.roles }) === null;
+  const refusal = evaluate(policy, request, { person: view.me, member: Boolean(view.me), roles: view.roles });
+  return refusal ? { why: refusal.reason, message: describeRefusal(refusal) } : null;
 }
 
 const NOUNS: Record<string, string> = {

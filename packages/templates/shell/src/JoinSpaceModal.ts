@@ -107,7 +107,7 @@ const joinSpaceModal: SchemaNode = formModal({
       And why it did not work, when it did not.
 
       From the store rather than a local, because the failure happens inside `joinSpace` and a schema
-      has no way to catch it — `onError` fires, but the message it carries is the rejection, where
+      has no way to catch it — `onRefused` fires, but the message it carries is the rejection, where
       `joinError` is the one the store has already made fit to read. Matched on nothing: this dialog
       only ever asks about the address in it, so the last failure is about this one.
     */

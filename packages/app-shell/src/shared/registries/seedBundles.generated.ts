@@ -1371,7 +1371,7 @@ export const seedBundles: Bundle[] = [
               reactions: '^0.1',
               involvements: '^0.1',
               requirements: '^0.3',
-              permissions: '^0.1',
+              permissions: '^0.2',
               records: '^0.1',
             },
             modules: { call: '*', feed: '*', transcribe: '*', graph: '*' },
@@ -8871,11 +8871,11 @@ export const seedBundles: Bundle[] = [
                                                                                                   $: '{ post: focused.id, parts: (focused.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                 },
                                                                                               ],
-                                                                                              onError: [
+                                                                                              onRefused: [
                                                                                                 {
                                                                                                   $if: {
                                                                                                     condition: {
-                                                                                                      $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                      $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                     },
                                                                                                     then: {
                                                                                                       $invoke:
@@ -11925,11 +11925,11 @@ export const seedBundles: Bundle[] = [
                                                                                                           $: '{ post: reply.id, parts: (reply.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                         },
                                                                                                       ],
-                                                                                                      onError: [
+                                                                                                      onRefused: [
                                                                                                         {
                                                                                                           $if: {
                                                                                                             condition: {
-                                                                                                              $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                              $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                             },
                                                                                                             then: {
                                                                                                               $invoke:
@@ -15310,13 +15310,13 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                   $: '{ post: reply2.id, parts: (reply2.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                                                                                 },
                                                                                                                                                               ],
-                                                                                                                                                              onError:
+                                                                                                                                                              onRefused:
                                                                                                                                                                 [
                                                                                                                                                                   {
                                                                                                                                                                     $if: {
                                                                                                                                                                       condition:
                                                                                                                                                                         {
-                                                                                                                                                                          $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                          $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                                                                                         },
                                                                                                                                                                       then: {
                                                                                                                                                                         $invoke:
@@ -18843,13 +18843,13 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                               $: '{ post: reply3.id, parts: (reply3.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                                                                                                                                             },
                                                                                                                                                                                                                           ],
-                                                                                                                                                                                                                          onError:
+                                                                                                                                                                                                                          onRefused:
                                                                                                                                                                                                                             [
                                                                                                                                                                                                                               {
                                                                                                                                                                                                                                 $if: {
                                                                                                                                                                                                                                   condition:
                                                                                                                                                                                                                                     {
-                                                                                                                                                                                                                                      $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                                                                                      $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                                                                                                                                                     },
                                                                                                                                                                                                                                   then: {
                                                                                                                                                                                                                                     $invoke:
@@ -26120,7 +26120,7 @@ export const seedBundles: Bundle[] = [
                                                           { $resetLocal: 'recordSaving' },
                                                           { $resetLocal: 'recordError' },
                                                         ],
-                                                        onError: [
+                                                        onRefused: [
                                                           { $setLocal: 'recordError', value: { $: 'result.message' } },
                                                         ],
                                                         onFinally: [{ $setLocal: 'recordSaving', value: false }],
@@ -26142,7 +26142,7 @@ export const seedBundles: Bundle[] = [
                                                           { $resetLocal: 'recordSaving' },
                                                           { $resetLocal: 'recordError' },
                                                         ],
-                                                        onError: [
+                                                        onRefused: [
                                                           { $setLocal: 'recordError', value: { $: 'result.message' } },
                                                         ],
                                                         onFinally: [{ $setLocal: 'recordSaving', value: false }],

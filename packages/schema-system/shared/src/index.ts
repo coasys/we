@@ -159,6 +159,8 @@ export {
   runWithGesture,
 } from './gesture';
 export type { GestureOwner, GestureToken } from './gesture';
+// How every action ends — see `outcome.ts`.
+export { type ActionOutcome, done, fromError, isOutcome, pending, refused, toOutcome } from './outcome';
 export {
   CHILD_POSITIONS,
   type ChildPosition,

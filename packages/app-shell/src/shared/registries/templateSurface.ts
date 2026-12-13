@@ -65,6 +65,7 @@ import {
   READY,
   referencedPaths,
   REFUSED,
+  refused as refusal,
   statusName,
 } from '@we/schema-shared';
 
@@ -2922,7 +2923,8 @@ function gated(path: string, method: AnyFn, gate: GestureGate, refused?: (args: 
     }
     if (gate !== 'enforce') return method(...args);
     refused?.(args);
-    return undefined;
+    // Ends as a refusal a template can tell from any other: nobody asked.
+    return refusal('no-gesture', `${path} runs only when somebody asks: a press, a key or typing.`);
   };
 }
 

@@ -74,9 +74,9 @@ called when nobody did anything to the part of the template calling it.
   seconds and reaches only the elements on the activation's path.
 - **Not asking** is an event that happens to the element by itself: an image loading or failing, a
   `details` that starts open, a field taking focus on mount, an animation ending, a component reporting
-  its size. Wired there, an action is refused.
+  its size. Wired there, an action is refused, `why` being `no-gesture`.
 - **Continuations count** as part of the press that started them: an `$invoke`'s `onSuccess`,
-  `onError` and `onFinally`, and a blur after the person typed into the field.
+  `onPending`, `onRefused` and `onFinally`, and a blur after the person typed into the field.
 - **Exempt** are actions that change only what this person is looking at: navigating, opening and
   closing the host's own surfaces, reporting a measurement, editing an unsaved draft. A host marks
   these and they run anywhere. Anything stored, anywhere, and anything that leaves or reaches a device
@@ -96,7 +96,7 @@ Implemented by: [`gesture.ts`](../../../packages/schema-system/shared/src/gestur
 (`gated`, `ambient`).
 Pinned by (the refusals): render vectors `render.safety.gesture-refused` (a write on an event nobody causes does
 not run; the same write on a press does), `render.safety.gesture-continuation`; safety vectors
-`safety.gesture.exempt-runs-unasked`, `safety.gesture.on-error-continuation`,
+`safety.gesture.exempt-runs-unasked`, `safety.gesture.on-refused-continuation`,
 `safety.gesture.focus-is-not-asking`;
 [`gesture.test.ts`](../../../packages/schema-system/shared/src/gesture.test.ts);
 [`templateSurface.test.ts`](../../../packages/app-shell/tests/templateSurface.test.ts) ("the gesture
@@ -134,8 +134,9 @@ its mechanism removed.
 
 A host MUST ask the person before every **destructive** action a template calls (one that cannot be
 undone, or only at cost: a delete, a removal, a trust), in a confirmation the host draws in its own
-words, and MUST NOT run the action when the person declines. Declined, the action answers as a
-refused one does: no value, and `onSuccess` does not run.
+words, and MUST NOT run the action when the person declines. Declined, the action ends refused,
+`why` being `declined` ([How an action ends](handlers.md#how-an-action-ends)): `onRefused` runs, and
+`onSuccess` does not.
 
 - The question is written from the request, never from the template: what is deleted, in the
   host's words.

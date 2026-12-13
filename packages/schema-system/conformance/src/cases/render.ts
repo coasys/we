@@ -11,7 +11,8 @@
  *   a `data` step changes one and the template follows.
  * - `actions` — store methods the template calls, as `{ 'store.method': outcome }`. Every call is
  *   recorded; `outcome` says what it answers: `{ resolve: v }` a promise resolving `v`, `{ reject: m }`
- *   one rejecting with an `Error(m)`, `{ returns: v }` a plain value. `gated` names the ones the host
+ *   one rejecting with an `Error(m)`, `{ returns: v }` a plain value, `{ pending: why }` and
+ *   `{ refuse: why, message }` a promise resolving an outcome that ends so. `gated` names the ones the host
  *   refuses to run without a gesture — they go through the host's real gate.
  * - `params` — the URL query parameters at mount, for `syncParam`.
  * - `storage` — device storage at mount, for `persist`.
@@ -40,7 +41,16 @@
  */
 import type { SchemaNode } from '@we/schema-shared';
 
-export type RenderOutcome = { resolve?: unknown; reject?: string; returns?: unknown };
+export type RenderOutcome = {
+  resolve?: unknown;
+  reject?: string;
+  returns?: unknown;
+  /** Answers, later, an outcome pending for this `why`. */
+  pending?: string;
+  /** Answers, later, an outcome refused for this `why`, with `message`. */
+  refuse?: string;
+  message?: string;
+};
 
 export type RenderStep =
   | { op: 'click'; target: string }
@@ -562,7 +572,7 @@ export const RENDER_CASES: RenderCase[] = [
             { $setLocal: 'saved', value: { $: 'result' } },
             { $invoke: 'act.after', args: [{ $: 'result' }] },
           ],
-          onError: [{ $invoke: 'act.failed' }],
+          onRefused: [{ $invoke: 'act.failed' }],
           onFinally: [{ $invoke: 'act.done' }],
         }),
         text({ $: "'saved:' + local.saved" }),
@@ -579,8 +589,8 @@ export const RENDER_CASES: RenderCase[] = [
     },
   ),
   C(
-    'render.handler.on-error',
-    'onError runs after a rejection, with `result` the error; onFinally runs either way',
+    'render.handler.on-refused',
+    'a rejection ends refused: onRefused runs with `result` the outcome (`why` failed, the message); onFinally runs either way',
     {
       type: 'Column',
       $localState: { error: { type: 'string', initial: '' } },
@@ -588,8 +598,8 @@ export const RENDER_CASES: RenderCase[] = [
         button('save', {
           $invoke: 'act.save',
           onSuccess: [{ $invoke: 'act.after' }],
-          onError: [{ $setLocal: 'error', value: { $: 'result.message' } }],
-          onFinally: [{ $invoke: 'act.done' }],
+          onRefused: [{ $setLocal: 'error', value: { $: "result.why + ': ' + result.message" } }],
+          onFinally: [{ $invoke: 'act.done', args: [{ $: 'result.status' }] }],
         }),
         text({ $: "'error:' + local.error" }),
       ],
@@ -600,13 +610,83 @@ export const RENDER_CASES: RenderCase[] = [
     },
   ),
   C(
-    'render.handler.sync-lifecycle',
-    'a method that returns a plain value runs no lifecycle callback',
+    'render.handler.sync-done',
+    'a method that returns a plain value ends done at once: onSuccess runs with it',
     {
       type: 'Column',
-      children: [button('go', { $invoke: 'act.go', onSuccess: [{ $invoke: 'act.after' }] })],
+      children: [button('go', { $invoke: 'act.go', onSuccess: [{ $invoke: 'act.after', args: [{ $: 'result' }] }] })],
     },
     { actions: { 'act.go': { returns: 5 }, 'act.after': { returns: null } }, steps: [{ op: 'click', target: 'go' }] },
+  ),
+  C(
+    'render.handler.on-pending',
+    'an action asked and waiting ends pending: onPending runs with `why`, and onSuccess does not',
+    {
+      type: 'Column',
+      $localState: { said: { type: 'string', initial: '' } },
+      children: [
+        button('move', {
+          $invoke: 'act.move',
+          onSuccess: [{ $invoke: 'act.place' }],
+          onPending: [{ $setLocal: 'said', value: { $: "result.status + ': ' + result.why" } }],
+          onRefused: [{ $invoke: 'act.failed' }],
+        }),
+        text({ $: "'said:' + local.said" }),
+      ],
+    },
+    {
+      actions: {
+        'act.move': { pending: 'approvals' },
+        'act.place': { returns: null },
+        'act.failed': { returns: null },
+      },
+      steps: [{ op: 'click', target: 'move' }],
+    },
+  ),
+  C(
+    'render.handler.refused-typed',
+    'a refusal with a reason of its own ends refused with that `why`; one a template does not know is still a refusal',
+    {
+      type: 'Column',
+      $localState: { said: { type: 'string', initial: '' } },
+      children: [
+        button('delete', {
+          $invoke: 'act.delete',
+          onSuccess: [{ $invoke: 'act.after' }],
+          onRefused: [{ $setLocal: 'said', value: { $: "result.why + ' / ' + result.message" } }],
+        }),
+        text({ $: "'said:' + local.said" }),
+      ],
+    },
+    {
+      actions: {
+        'act.delete': { refuse: 'not-permitted', message: 'This space’s rules do not let you do that.' },
+        'act.after': { returns: null },
+      },
+      steps: [{ op: 'click', target: 'delete' }],
+    },
+  ),
+  C(
+    'render.handler.status-is-a-value',
+    'a value that merely has a `status` key is done, with that value',
+    {
+      type: 'Column',
+      children: [
+        button('save', {
+          $invoke: 'act.save',
+          onSuccess: [{ $invoke: 'act.after', args: [{ $: 'result.status' }] }],
+          onRefused: [{ $invoke: 'act.failed' }],
+        }),
+      ],
+    },
+    {
+      actions: {
+        'act.save': { resolve: { id: 't1', status: 'refused' } },
+        'act.after': { returns: null },
+        'act.failed': { returns: null },
+      },
+      steps: [{ op: 'click', target: 'save' }],
+    },
   ),
   C(
     'render.handler.array',

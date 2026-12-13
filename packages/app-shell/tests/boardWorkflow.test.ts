@@ -11,7 +11,7 @@
  */
 import { effectSummary } from '@we/entities';
 import { CORE_OPERATIONS } from '@we/entities/manifest';
-import { resolveProp } from '@we/schema-shared';
+import { done, pending, resolveProp } from '@we/schema-shared';
 import { taskBoard } from '@we/template-kit';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -62,7 +62,10 @@ const COLUMNS = [
 ];
 
 function bag(orders: Record<string, string[]> = {}, opts: { answer?: string; taskFlow?: string } = {}) {
-  const moveRecord = vi.fn(async (..._args: unknown[]) => opts.answer ?? 'waiting');
+  // What the workflows contract answers: done for a move that happened, pending while it waits.
+  const moveRecord = vi.fn(async (..._args: unknown[]) =>
+    opts.answer ? done({ outcome: opts.answer }) : pending('approvals', { outcome: 'waiting' }),
+  );
   const withdrawRecord = vi.fn(async (..._args: unknown[]) => undefined);
   const core = {
     moveCard: vi.fn(async () => undefined),

@@ -247,7 +247,8 @@ describe('render.json covers the core', () => {
     '$resetLocal',
     '$if',
     'onSuccess',
-    'onError',
+    'onPending',
+    'onRefused',
     'onFinally',
   ];
   const render = load('render.json') as { cases: { id: string; template: unknown }[] };

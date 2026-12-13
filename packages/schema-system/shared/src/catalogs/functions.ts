@@ -468,14 +468,14 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
   },
   {
     id: 'permissions',
-    version: '0.1.0',
+    version: '0.2.0',
     title: 'Permissions',
-    description: 'Whether the viewer may take an action under the space’s policy.',
+    description:
+      'Whether the viewer may take an action under the space’s policy, and why not. The host judges, under the policy of the space on screen, so another host answers with its own evaluator; the write is judged again when it is made.',
     functions: [
       {
         name: 'can',
         options: [
-          { name: 'policy', type: 'Policy', doc: 'The space’s policy, as the host reads it for the viewer.' },
           {
             name: 'action',
             type: 'string',
@@ -487,10 +487,27 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
             optional: true,
             doc: 'The record acted on, for an edit or a delete: the answer often depends on who made it.',
           },
+          {
+            name: 'policy',
+            type: 'Policy',
+            optional: true,
+            doc: 'A policy to judge under instead of the space’s, as `spaceSettings.policy` holds one: for showing what a draft of the rules would allow.',
+          },
         ],
         answers: 'boolean',
-        doc: 'Whether the viewer may take an action under the space’s policy, for hiding what they may not do. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one fails with the reason.',
-        example: "can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: post })",
+        doc: 'Whether the viewer may take an action, for hiding what they may not do. False while the host cannot judge yet (the rules have not arrived): `why` says so. A record’s author is read as the person their key speaks for, as the write check reads it, so a record the viewer wrote on another of their devices is theirs. It decides only what to offer: the write is checked again when it is made, and a refused one ends refused with the reason.',
+        example: "can({ action: 'CollectionBlock.delete', record: post })",
+      },
+      {
+        name: 'why',
+        options: [
+          { name: 'action', type: 'string', doc: 'As `can` takes it.' },
+          { name: 'record', type: 'Record', optional: true, doc: 'As `can` takes it.' },
+          { name: 'policy', type: 'Policy', optional: true, doc: 'As `can` takes it.' },
+        ],
+        answers: '{ why: string, message: string } | null',
+        doc: 'Why the viewer may not take an action, or null when they may. `why` is the policy’s reason (`not-permitted`, `condition`, `frozen`, …, as Policy names its refusals), or `pending` while the host cannot judge yet; `message` is the sentence for a person. Same judgement as `can`: `can` is true exactly when this is null.',
+        example: "why({ action: 'TaskBlock.edit', record: task }).message",
       },
     ],
   },
