@@ -132,7 +132,7 @@ describe('a space model kept as its SHACL', () => {
       id,
       ...perspective
         .all()
-        .filter((l) => l.source === id && l.predicate === 'sh://property')
+        .filter((l) => l.source === id && l.predicate === 'http://www.w3.org/ns/shacl#property')
         .map((l) => l.target),
     ]);
     for (const link of perspective.all()) expect(nodes.has(link.source)).toBe(true);
@@ -175,8 +175,12 @@ describe('a space model kept as its SHACL', () => {
     await store.save(dataset, SHAPE);
     const field = perspective
       .all()
-      .find((l) => l.predicate === 'sh://path' && l.target === 'we://module/shape/abc/notes')!.source;
-    await perspective.addLinks([{ source: field, predicate: 'sh://maxLength', target: 'literal:280^^xsd:integer' }]);
+      .find(
+        (l) => l.predicate === 'http://www.w3.org/ns/shacl#path' && l.target === 'we://module/shape/abc/notes',
+      )!.source;
+    await perspective.addLinks([
+      { source: field, predicate: 'http://www.w3.org/ns/shacl#maxLength', target: 'literal:280^^xsd:integer' },
+    ]);
 
     const [listed] = await store.list(dataset);
     expect(listed).toMatchObject({ editable: false, manifest: MANIFEST });
@@ -187,7 +191,11 @@ describe('a space model kept as its SHACL', () => {
     const id = await store.save(dataset, SHAPE);
     await store.remove(dataset, id);
     expect(await store.list(dataset)).toEqual([]);
-    expect(perspective.all().some((l) => l.source === id && l.predicate === 'rdf://type')).toBe(true);
+    expect(
+      perspective
+        .all()
+        .some((l) => l.source === id && l.predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type'),
+    ).toBe(true);
   });
 
   it('reads a model linking to another as editable, resolving the link as the install did', async () => {

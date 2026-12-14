@@ -137,7 +137,7 @@ export class Space extends WeNode {
    * community can switch it off for everyone, and it does nothing at all on a node with no model
    * configured — `available` answers that separately and refuses first.
    */
-  @Property({ through: 'we://auto_interpret', datatype: 'xsd://boolean' })
+  @Property({ through: 'we://auto_interpret', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   autoInterpret: boolean = true;
 
   /**
