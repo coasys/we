@@ -314,6 +314,14 @@ A general-purpose graph engine — knowledge maps, schema maps, hierarchies and 
   - graphTreeSpines(options) — The choices a tree-mode spine picker offers: the space’s named connection kinds, then every typed relation the models declare, grouped under "Model relations" and spelled rel:Class.prop, plus rel:* for all of them. Answers { label, value, icon, group }[]. Options: kinds (RelationshipType[]) — The space’s named connection kinds, from a query; shapes? (Shape[]) — The models the space adopted; foreign? (Entity[]) — The models of a foreign dataset  e.g. graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined, foreign: weApp.spaces.currentDatasetEntities })
   - graphTreeSpine(options) — A tree spine as the tree reads it, from the picker’s value: its kind (any, relationship with id, or relation with class and prop for one, without for all), `selector` (the forest layout’s spine), `offSpine` (the `when` of a rule drawing the other lines faint; absent for any) and `relations` (whether the canvas seed should draw the models’ relations). The one reader of the spelling, so pass this rather than the value to anything that needs the spine. Answers { kind, value, selector, offSpine, relations }. Options: value (string) — The picker’s value  e.g. graphTreeSpine({ value: local.spine }).selector
 
+### Charts (`vis`)
+Charts drawn from a declarative spec — bars, lines, areas, rings and timelines, with template nodes placed in them and time axes that scroll a clock.
+- No store: everything this module does is declared.
+- Parts: `vis.seasonsWheel`, `vis.eventsTimeline`, `vis.activityChart`, `vis.roadmap`
+- Components: VisChart
+- Functions (a call names this module in meta.requires):
+  - visProblems(options) — What a VisChart spec uses that the chart grammar does not draw, each with where it is and what to do instead. Empty when the spec is drawn as written. Answers { path, message }[]. Options: spec (VisSpec) — A VisChart spec  e.g. visProblems({ spec: local.chart })
+
 ### Flux (`flux`)
 Reads conversations a Flux community keeps, in a space synced in from Flux.
 Needs: backends ad4m.
