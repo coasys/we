@@ -1,7 +1,7 @@
 /**
  * Mementer: where today sits in Mementer time — the day's Moves, the Game's Spins, a life's Games —
  * as the disc beside what it means in words: the name, the date, what the name means, how much was
- * played, and the day's play one zome at a time.
+ * played, and the day's play as runs of unbroken play.
  *
  * Which level and moment are in view are in the address (`?level=game&at=2026-12-13T21:00`), so a
  * level can be linked to and the back button steps out again. Press the centre to go in, a wedge
@@ -11,7 +11,7 @@ import type { SchemaNode, SchemaProp, TemplateSchema } from '@we/schema-shared';
 
 import { BENEATH, CAL, type Level, lifeCalendar, mementer, MOMENT_MS, NOW, placeOf } from '../mementer.ts';
 import { goTo, GUTTER, MEASURE, pageTitle, pencil, WIDE } from '../ui.ts';
-import { duration, when, WIDE_SURFACE, withValue, Z, ZOMES_QUERY } from '../zomes.ts';
+import { when, WIDE_SURFACE, withValue, Z, ZOMES_QUERY } from '../zomes.ts';
 
 const LEVEL = "(navigation.params.level ?? 'play')";
 const FOCUS = `(navigation.params.at ? navigation.params.at : ${NOW})`;
@@ -93,14 +93,26 @@ const clockTime = (value: string): SchemaNode => ({
   },
 });
 
-/** The day's play, a zome a row, each on a green rule: what it was, how long, when. */
+/**
+ * The day's play as runs of unbroken play: recordings joined where they meet, a pause under a moment
+ * not breaking a run. A run is named by the largest boundary it carries across, as the playbook
+ * does: a Movementum across a Movement, a Movement across a Move, a Momentum for two moments or
+ * more, otherwise Play.
+ */
+const DAY_RUNS = `runs(${mineIn(`time(${DAY}.startIso)`, `time(${DAY}.endIso)`)}.map(z, { start: time(${when('z')}), end: time(${when('z')}) + (z.durationMs ?? 0), id: z.id }), 'start', 'end', ${MOMENT_MS})`;
+const runPlace = (edge: string) => placeOf(`iso(${edge})`);
+const crosses = (unit: string) =>
+  `${runPlace('run.start')}.units.${unit}.index != ${runPlace('max(run.start, run.end - 1)')}.units.${unit}.index`;
+const FLOW = `${crosses('movement')} ? 'Movementum' : ${crosses('move')} ? 'Movement' : run.end - run.start >= ${2 * MOMENT_MS} ? 'Momentum' : 'Play'`;
+const RUN_LENGTH = `run.end - run.start >= 60000 ? round((run.end - run.start) / 60000) + ' min' : max(1, round((run.end - run.start) / 1000)) + ' s'`;
+
 const dayPlay: SchemaNode = {
   type: 'Column',
   props: { gap: '0', width: '100%', borderTop: '1px solid border' },
   children: [
     {
       type: '$each',
-      props: { items: { $: mineIn(`time(${DAY}.startIso)`, `time(${DAY}.endIso)`) }, as: 'pz' },
+      props: { items: { $: DAY_RUNS }, as: 'run' },
       children: [
         {
           type: 'we-button',
@@ -108,28 +120,26 @@ const dayPlay: SchemaNode = {
             variant: 'bare',
             width: '100%',
             ax: 'stretch',
-            onClick: goTo('~/zome', '{ id: pz.id }'),
-            label: { $: 'pz.title' },
+            onClick: goTo('~/zome', '{ id: first(run.items).id }'),
+            label: { $: `(${FLOW}) + ', ' + count(run.items) + ' zomes'` },
           },
           children: [
             {
               type: 'Column',
               props: { gap: '2px', py: '200', px: '300', my: '6px', borderLeft: '4px solid accent', width: '100%' },
               children: [
-                text(
-                  [
-                    {
-                      $: `pz.title + ' · ' + (pz.durationMs ? ${duration('pz.durationMs')} : pz.kind)`,
-                    },
-                  ],
-                  { fontWeight: '700' },
-                ),
+                text([{ $: `(${FLOW}) + ' · ' + (${RUN_LENGTH})` }], { fontWeight: '700' }),
                 {
                   type: 'Row',
-                  props: { gap: '4px', ay: 'baseline' },
+                  props: { gap: '4px', ay: 'baseline', wrap: true },
                   children: [
-                    clockTime(when('pz')),
-                    pencil([{ $: "' · ' + pz.kind" }], { fontSize: '17px', fontWeight: '400' }),
+                    clockTime('iso(run.start)'),
+                    pencil([' to '], { fontSize: '17px', fontWeight: '400' }),
+                    clockTime('iso(run.end)'),
+                    pencil([{ $: "' · ' + count(run.items) + (count(run.items) == 1 ? ' zome' : ' zomes')" }], {
+                      fontSize: '17px',
+                      fontWeight: '400',
+                    }),
                   ],
                 },
               ],
