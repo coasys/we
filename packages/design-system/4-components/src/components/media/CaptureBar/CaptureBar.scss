@@ -21,6 +21,7 @@
   align-items: flex-end;
   gap: var(--we-space-200, 0.5rem);
   padding: var(--we-space-200, 0.5rem);
+
   // A theme's `components['capture-bar']` is read ahead of the defaults, as for every DS component.
   border: var(--we-theme-capture-bar-border-width, var(--we-border-width, 2px)) solid
     var(--we-theme-capture-bar-border, var(--we-role-border));

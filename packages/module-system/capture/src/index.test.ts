@@ -15,7 +15,7 @@ describe('Capture', () => {
   });
 
   it('offers the capture bar as a part, wired to its own actions, putting captures under an optional parent', () => {
-    const part = captureModule.contributes?.parts?.bar;
+    const part = captureModule.contributes?.parts?.bar as { inputs?: object; node?: unknown } | undefined;
     expect(part?.inputs).toHaveProperty('parent');
     const text = JSON.stringify(part?.node);
     for (const action of ['start', 'lock', 'send', 'cancel', 'attach'])
