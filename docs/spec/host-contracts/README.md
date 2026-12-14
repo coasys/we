@@ -487,8 +487,8 @@ browser platform),
 worlds), [`record-contracts.test.tsx`](../../../packages/schema-system/conformance/tests/record-contracts.test.tsx)
 (recording, `pnpm --filter @we/template-conformance record`). The vectors:
 [`vectors/contracts.json`](../../../packages/schema-system/conformance/vectors/contracts.json). Pinned by:
-[`contracts.test.tsx`](../../../packages/schema-system/conformance/tests/contracts.test.tsx) (every vector
-run again from the file on WE's stores, under Solid),
+[`contracts.test.tsx`](../../../packages/schema-system/conformance/tests/contracts.test.tsx) and its parts
+`contracts-2` to `contracts-4` (every vector run again from the file on WE's stores, under Solid),
 [`contractsNeutral.test.ts`](../../../packages/schema-system/conformance/tests/contractsNeutral.test.ts)
 (the same with no framework and no DOM) and
 [`contractsCoverage.test.ts`](../../../packages/schema-system/conformance/tests/contractsCoverage.test.ts)

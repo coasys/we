@@ -27,6 +27,7 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
 import { HOST_CONTRACTS, REACTIVE_ACCESSOR, statusName } from '@we/schema-shared';
+import { vi } from 'vitest';
 
 import { composeStores, type StoreCompositionDeps } from '../../src/shared/composeStores';
 import { createCredential } from '../../src/shared/credential';
@@ -701,12 +702,14 @@ const snapshot = (host: Host, path: string): string =>
     ),
   );
 
-const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+const tick = (ms: number): Promise<unknown> =>
+  vi.isFakeTimers() ? vi.advanceTimersByTimeAsync(ms) : new Promise((resolve) => setTimeout(resolve, ms));
 
 /**
  * Wait until nothing any contract reads has changed for a while: the host has finished answering.
  * A store's write lands on its own time — a backend round trip, a live query pushing — so there is
- * no promise to wait on that means "done", only the state staying where it is.
+ * no promise to wait on that means "done", only the state staying where it is. A case runs on
+ * Vitest's fake clock (`runContractCase`), so the quiet window is clock time, not real waiting.
  */
 async function settle(host: Host, quietMs = 400, ceilingMs = 8000): Promise<void> {
   let last = STATE_MEMBERS.map((path) => snapshot(host, path)).join('\n');
@@ -1071,6 +1074,10 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
   for (const path of input.observe) {
     if (!STATE_SET.has(path)) throw new Error(`${input.id}: ${path} is not a state member of any contract`);
   }
+  // The stores' timers (coalescing, quiet windows, heartbeats) and every wait here run on a fake
+  // clock that `tick` moves on: a case takes the time its work takes, not the time its timers name.
+  // Only these: with Vitest's whole default set, the cases that decode a picture never finish it.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
   worldMade = madeBy(input.world);
   worldModels = new Set((input.world.spaces ?? []).flatMap((space) => (space.models ?? []).map((m) => m.name)));
   worldWorkflows = new Set([
@@ -1203,6 +1210,7 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
     provideSeed(SEED as never);
     env.close();
     await tick(50);
+    vi.useRealTimers();
   }
 }
 

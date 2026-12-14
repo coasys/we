@@ -252,8 +252,10 @@ and `AD4M_LIVE_OPERATOR_TOKEN` the operator's credential for the calls an accoun
 
 It also runs in CI, as the `AD4M live` workflow (`.github/workflows/ad4m-live.yaml`): on a PR that
 touches the backend packages, the entities or the pin, on `dev` after such a merge, and on the bump
-bot's branch. The executor comes from the `.github/actions/ad4m-executor` action the desktop package
-uses too, so the tests run the binary the app ships. It is cached by commit, and on a miss it is
+bot's branch. CI runs the suite in three parts at once, each on its own runner with its own executor,
+split by test name: the two operation-vector groups of `conformance.live.ts`, and the rest. The
+executor comes from the `.github/actions/ad4m-executor` action the desktop package uses too, so the
+tests run the binary the app ships. It is cached by commit, and on a miss it is
 **downloaded**: ad4m's own CI compiles the executor for every pushed commit and serves it at
 `https://executor.ad4m.dev/<commit>/manifest.json`. `scripts/ad4m-executor-download.mjs` fetches
 that from the commit alone, with no credentials, and checks it against the sha256 its manifest

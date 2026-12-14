@@ -16,20 +16,21 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
   cancel-in-progress: true
 
-# Five jobs rather than one long one, for two reasons.
+# Several jobs rather than one long one, for two reasons.
 #
 # Visibility: a pull request shows one check line per job. As a single job this was one
 # opaque "Build" entry that sat in progress for six and a half minutes, and the only way
 # to learn which stage was running — or which one had failed — was to open the run and
-# read the log. Now the PR itself says Lint / Build / Typecheck / Test / Schemas, and a
-# failure names its stage before anyone clicks anything.
+# read the log. Now the PR itself says Lint / Build / Typecheck / Test / Browser tests /
+# Schemas, and a failure names its stage before anyone clicks anything.
 #
-# Wall clock: lint, typecheck, test and schema validation only need the build's *result*,
-# so they run alongside each other rather than end to end. Lint needs it too: its type-aware
-# rules read each package's declarations, and a package's are in its build output.
+# Wall clock: lint, typecheck, test, the browser tests and schema validation only need the
+# build's *result*, so they run alongside each other rather than end to end. Lint needs it
+# too: its type-aware rules read each package's declarations, and a package's are in its
+# build output.
 #
-# The three downstream jobs take the build's output as an artifact instead of rebuilding
-# it — see "Package build outputs" below.
+# The downstream jobs take the build's output as an artifact instead of rebuilding it —
+# see "Package build outputs" below.
 jobs:
   # Runs after Build: the type-aware rules resolve imports between packages through each one's
   # dist types, and without them every such type is unresolved and reads as unsafe.
@@ -125,7 +126,7 @@ jobs:
             exit 1
           fi
 
-      # Everything the build produced, for the three jobs that consume it.
+      # Everything the build produced, for the jobs that consume it.
       #
       # Derived from `git status --ignored` rather than a list of paths, on the same
       # reasoning as the drift check above: the outputs are not only `dist/` directories.
@@ -190,6 +191,32 @@ jobs:
           echo "Reactivity seed: $WE_REACTIVITY_SEED"
           pnpm test
 
+      # `pnpm e2e`'s own plan: which steps each suite takes, and that the scripts it names exist.
+      - name: The e2e runner
+        run: node --test scripts/e2e.test.mjs
+
+      # The agent tools' single-file bundle, run where a host runs it: Deno, with no DOM, no Node and
+      # read access to nothing but the bundle and two templates. Everything above runs in Node, which
+      # quietly allows what a host would refuse — an env read, a filesystem call — so only this
+      # notices the bundle has stopped being loadable on its own.
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+
+      - name: Agent tools under Deno
+        run: pnpm --filter @we/agent-tools test:deno
+
+  # What runs in Chrome, and the coverage report: beside Test rather than after it, since none of it
+  # needs Test's result, and the layout suite alone takes about three minutes.
+  browser:
+    name: Browser tests
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/restore-build
+
       # The primitives' cascade, in a real browser. Which rule wins under a pointer at a container
       # width is the one thing jsdom cannot answer, and every bug in that area passed the unit tests:
       # a truncated label that unwrapped on hover, a header label that flashed, a focus ring lost
@@ -203,10 +230,6 @@ jobs:
       - name: Browser layout tests
         run: pnpm --filter @we/app-shell test:browser
 
-      # `pnpm e2e`'s own plan: which steps each suite takes, and that the scripts it names exist.
-      - name: The e2e runner
-        run: node --test scripts/e2e.test.mjs
-
       # `vectors/tokens/*.json` are the browser-computed theme tables `pnpm test` compares style
       # vectors against — committed precisely so the suite stays Chrome-free. Nothing else notices
       # when a theme or the pipeline drifts from the committed tables, so regenerate them here and
@@ -218,17 +241,6 @@ jobs:
           pnpm --filter @we/template-conformance record:tokens
           git diff --exit-code -- packages/schema-system/conformance/vectors/tokens
           test -z "$(git status --porcelain -- packages/schema-system/conformance/vectors/tokens)"
-
-      # The agent tools' single-file bundle, run where a host runs it: Deno, with no DOM, no Node and
-      # read access to nothing but the bundle and two templates. Everything above runs in Node, which
-      # quietly allows what a host would refuse — an env read, a filesystem call — so only this
-      # notices the bundle has stopped being loadable on its own.
-      - uses: denoland/setup-deno@v2
-        with:
-          deno-version: v2.x
-
-      - name: Agent tools under Deno
-        run: pnpm --filter @we/agent-tools test:deno
 
       # Coverage has been configured for as long as the tests have and has never run anywhere,
       # which is the same shape as the stylelint gap above it: a number nobody produces is a number

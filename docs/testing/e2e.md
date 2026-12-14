@@ -24,10 +24,10 @@ given container width, whether something sits in the top layer, and how wide a p
 run in real Chrome against code bundled from source. They use no executor and no built app, so they
 are not end to end, and each keeps its own runner.
 
-| Suite                | Where                                                   | Runner · suffix                                                                             | CI                       |
-| -------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | ------------------------ |
-| `browser-layout`     | `packages/app-shell/tests/browser/` (cases in `cases/`) | its own `run.mjs`: bundles, serves under the production CSP, sweeps each case across widths | `build.yaml`, `test` job |
-| `primitives-browser` | `packages/design-system/3-primitives/src/`              | vitest (`vitest.browser.config.ts`) · `*.browser.test.ts`                                   | `build.yaml`, `test` job |
+| Suite                | Where                                                   | Runner · suffix                                                                             | CI                          |
+| -------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------- |
+| `browser-layout`     | `packages/app-shell/tests/browser/` (cases in `cases/`) | its own `run.mjs`: bundles, serves under the production CSP, sweeps each case across widths | `build.yaml`, `browser` job |
+| `primitives-browser` | `packages/design-system/3-primitives/src/`              | vitest (`vitest.browser.config.ts`) · `*.browser.test.ts`                                   | `build.yaml`, `browser` job |
 
 Run them with `pnpm e2e browser-layout` and `pnpm e2e primitives-browser`, or with the packages'
 `test:browser` scripts. `run.mjs` lists its own diagnostics (`WE_BROWSER_ONLY`, `WE_BROWSER_SHOTS`
