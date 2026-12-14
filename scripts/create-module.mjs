@@ -81,9 +81,9 @@ const files = {
     "@we/module-testing": "workspace:*",
     "@we/schema-kit": "workspace:*",
     "@we/schema-shared": "workspace:*",
-    "tsup": "^8.5.1",
-    "typescript": "^5.7.2",
-    "vitest": "^4.1.11"
+    "tsup": "^9.0.0",
+    "typescript": "^6.0.3",
+    "vitest": "^5.0.5"
   },
   "we": { "module": true }
 }
