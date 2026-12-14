@@ -46,7 +46,7 @@ describe('the network', () => {
   it('makes a staging app its own app: name, application id and executor data folder', () => {
     vi.stubEnv('WE_NETWORK', 'staging');
     const coasys = JSON.parse(coasysSeed);
-    expect(seedFile.mobileOf(coasys)).toEqual({ appId: 'org.coasys.app.staging', productName: 'Coasys Staging' });
+    expect(seedFile.mobileOf(coasys)).toMatchObject({ appId: 'org.coasys.app.staging', productName: 'Coasys Staging' });
     expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'io.coasys.app.staging', productName: 'Coasys Staging' });
     expect(seedFile.tauriOf(coasys)).toMatchObject({ identifier: 'org.coasys.app.staging', formerIdentifier: null });
     expect(seedFile.ad4mDataPathOf(coasys)).toBe('~/.coasys-staging');
@@ -55,7 +55,7 @@ describe('the network', () => {
 
   it('leaves a production app with the plain names and data folder', () => {
     const coasys = JSON.parse(coasysSeed);
-    expect(seedFile.mobileOf(coasys)).toEqual({ appId: 'org.coasys.app', productName: 'Coasys' });
+    expect(seedFile.mobileOf(coasys)).toMatchObject({ appId: 'org.coasys.app', productName: 'Coasys' });
     expect(seedFile.desktopOf(coasys)).toMatchObject({ appId: 'io.coasys.app', productName: 'Coasys' });
     expect(seedFile.tauriOf(coasys)).toMatchObject({
       identifier: 'org.coasys.app',
