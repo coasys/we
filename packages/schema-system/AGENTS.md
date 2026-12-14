@@ -339,10 +339,13 @@ registers (listed last). Wrong-typed input answers with the empty value of its k
     trim(text) — The text without leading and trailing whitespace.  e.g. trim(local.search) != ''
     upper(text) — The text in upper case.  e.g. upper(item.code)
   Numbers:
+    abs(value) — The number without its sign. Non-numbers count as 0.  e.g. abs(time(a.eventAt) - time(b.eventAt))
     hash(value, n?) — A whole number worked out from `value` (a record is taken by its `id`) — the same for the same value, everywhere and on every render. With `n`, between 0 and n − 1: a stable choice per record.  e.g. hash(row.id, 3) == 0 ? 'grayscale(1)' : 'none'
+    iso(value) — An instant written as an ISO date-time in UTC (`2026-12-13T21:26:00.000Z`), from milliseconds since 1970 or another ISO string — what a datetime field takes. Empty text for anything that is not an instant.  e.g. iso(time(item.takenAt) + 7 * 86400000)
     max(...values) — The largest of the numbers given, or of the entries of a list when it is the only argument. Non-numbers count as 0; no numbers at all (or an empty list) gives 0.  e.g. max(local.page - 1, 0)
     min(...values) — The smallest of the numbers given, or of the entries of a list when it is the only argument. Non-numbers count as 0; no numbers at all (or an empty list) gives 0.  e.g. min(count(local.rows), 20)
     round(value, digits?) — The number rounded to `digits` decimal places (default 0). Non-numbers round to 0.  e.g. round(item.progress * 100)
+    time(value) — An instant as milliseconds since 1970: an ISO date or date-time, or a number already in milliseconds. Null for anything that is not one. Subtract two to get how far apart they are.  e.g. abs(time(row.eventAt) - time(here.eventAt))
   Objects:
     keys(object) — The names of an object's keys, sorted by Unicode code point so the order is the same on every host. A key holding null or '' is listed (it is a clear); a missing value is not. Anything that is not an object gives [].  e.g. keys(space.moduleSettings)
     merge(...objects) — One new object holding the keys of every object given, a later one winning where two share a key. Shallow: a key holding an object is replaced, not merged into. A key holding null overrides — null is a clear, and survives into the result — while a missing value does not; anything that is not an object contributes nothing.  e.g. merge(space.moduleSettings[moduleId], { open: true })
