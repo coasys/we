@@ -219,39 +219,74 @@ export function themeCard(t = 'theme'): SchemaNode {
   ]);
 }
 
-/** A part drawn live, from its template and the rows kept with it, in the theme of its example. */
-export function partCard(p = 'part'): SchemaNode {
-  return card(openExample(`${p}.exampleId`), [
+/** A part drawn live on its card: laid out at a page's width and scaled down. */
+const partPicture = (p: string): SchemaNode => ({
+  type: 'Column',
+  props: {
+    aspectRatio: '4 / 3',
+    bg: 'surface-sunken',
+    borderBottom: '1px solid border',
+    overflow: 'hidden',
+    ax: 'center',
+    ay: 'center',
+    p: '500',
+    position: 'relative',
+  },
+  children: [
     {
       type: 'Column',
+      theme: { $: `${p}.theme` },
       props: {
-        aspectRatio: '4 / 3',
-        bg: 'surface-sunken',
-        borderBottom: '1px solid border',
+        width: '100%',
+        maxHeight: '100%',
+        bg: 'page',
+        r: '300',
         overflow: 'hidden',
-        ax: 'center',
-        ay: 'center',
-        p: '500',
-        position: 'relative',
+        shadow: 'lg',
+        pointerEvents: 'none',
+        transition: 'transform 300',
       },
-      children: [
-        {
-          type: 'Column',
-          theme: { $: `${p}.theme` },
-          props: {
-            width: '100%',
-            maxHeight: '100%',
-            bg: 'page',
-            r: '300',
-            overflow: 'hidden',
-            shadow: 'lg',
-            pointerEvents: 'none',
-            transition: 'transform 300',
-          },
-          children: [{ type: 'TemplateRecordPreview', props: { schema: { $: `${p}.schema` }, maxHeight: 150 } }],
-        },
-      ],
+      children: [{ type: 'TemplateRecordPreview', props: { schema: { $: `${p}.schema` }, maxHeight: 150 } }],
     },
+  ],
+});
+
+/**
+ * A part on its shelf. An example's part opens its example; a module's part says which module it
+ * uses, since a space needs that module on to draw it, and opens nothing: there is no page of it.
+ */
+export function partCard(p = 'part'): SchemaNode {
+  return {
+    type: '$if',
+    props: { condition: { $: `${p}.module` }, then: modulePartCard(p), else: examplePartCard(p) },
+  };
+}
+
+function modulePartCard(p: string): SchemaNode {
+  return {
+    type: 'Column',
+    props: { bg: 'surface', border: '1px solid border', r: '700', overflow: 'hidden', minWidth: '0' },
+    children: [
+      partPicture(p),
+      body([
+        text([{ $: `${p}.name` }], { fontWeight: 'medium', truncate: true }),
+        text([{ $: `${p}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
+        {
+          type: 'Row',
+          props: { gap: '200', ay: 'center', mt: '100', minWidth: '0' },
+          children: [
+            { type: 'we-icon', props: { name: { $: `${p}.module.icon` }, size: 'sm', color: 'text-faint' } },
+            text([{ $: `'Uses ' + ${p}.module.name` }], { variant: 'footnote', color: 'text-muted', truncate: true }),
+          ],
+        },
+      ]),
+    ],
+  };
+}
+
+function examplePartCard(p: string): SchemaNode {
+  return card(openExample(`${p}.exampleId`), [
+    partPicture(p),
     body([
       text([{ $: `${p}.name` }], { fontWeight: 'medium', truncate: true }),
       text([{ $: `${p}.description` }], { fontSize: '200', color: 'text-muted', lines: 2 }),
