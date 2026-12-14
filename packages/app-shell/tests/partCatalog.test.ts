@@ -56,7 +56,7 @@ describe('catalogParts', () => {
     const board = withModules(() => catalogParts().find((p) => p.id === 'charty.board'));
     const types: string[] = [];
     forEachNode(board!.schema!, (node) => {
-      types.push(node.type);
+      if (node.type) types.push(node.type);
     });
     expect(types).toContain('we-text');
     expect(types).not.toContain('$part');
