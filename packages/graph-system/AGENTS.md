@@ -105,11 +105,22 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - distance: number — Preferred edge length. Default 90.
   - charge: number — Repulsion; more negative spreads further. Default -220.
   - collide: number — Minimum spacing. Default 28.
-  - Example: `{ "type": "force", "options": { "distance": 140 } }`
+  - seed: number — Seed the layout, so the same graph lays out the same way on every load.
+  - settle: boolean — Run the simulation to the end before the first paint: a still drawing.
+  - boxes: { gapX?: number, gapY?: number } — Keep chips and cards apart by their real drawn sizes, with this much clear space. Use with `shape: chip`.
+  - distanceBy: Record<string, number> — Preferred edge length by edge type.
+  - groupBy: string — Dotted field path (`data.topic`) whose value names each node's group; groups gather round their homes.
+  - groupStrength: number — How hard a group pulls its members home, 0–1. Default 0.12.
+  - groups: Record<string, { at?: [x, y], label?: string, color?: string }> — Each group's home, name and colour, by the value `groupBy` reads. Homes default to a ring.
+  - hulls: boolean — Draw each group as a hull round its members, in its colour, named on its top edge.
+  - Example: `{ "type": "force", "options": { "seed": 5, "settle": true, "boxes": { "gapX": 10, "gapY": 12 }, "groupBy": "data.topic", "hulls": true } }`
 - `tree` — Layered hierarchy from the graph roots. The right choice for containment and org charts.
   - direction: "down" | "right" — Which way the tree grows from its roots. Default "down".
   - levelGap: number — Distance between one rank and the next.
   - siblingGap: number — Distance between neighbours on the same rank.
+  - rank: 'shortest' | 'longest' — `longest` puts a node one rank after its slowest predecessor — the order a dependency chain needs.
+  - levelLabel: string — Name each rank and draw it as a region: `"Step {n}"` numbers from 1.
+  - align: 'centre' | 'start' — `start` lines boxes up by their leading edge on the rank.
   - Example: `{ "type": "tree", "options": { "direction": "right", "levelGap": 200 } }`
 - `forest` — Separate tidy trees side by side along one named connection, each parent centred over its own children, siblings ordered by a field on the card, and everything the connection does not touch in a labelled zone of its own. This is the layout for a map somebody reads an ORDER off — "the strongest option is leftmost". Prefer `tree` where shared parents are the point and crossings are what to reduce, since ordering siblings by data and minimising crossings are the same decision and cannot both be had.
   - spine: { field: string; value: string | number | boolean } — Which connections make a parent a parent — one field of a line and the value it must hold. `{ "field": "data.relationshipTypeId", "value": "<id>" }` follows one kind a community named. Absent follows every line, which is right only where they are all one kind. Every other line is still drawn; it simply does not decide where a card goes.
@@ -124,7 +135,16 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - unattached: "right" | "bottom" | "trees" — Where cards on no tree go. Default "right"; "bottom" suits a narrow screen. "trees" makes each a one-card tree in line with the others — for roots that are given rather than found, such as the categories of a vocabulary map, where one with nothing in it is still a root.
   - unattachedColumns: number — How many cards wide that zone is. Default 3.
   - unattachedLabel: string — What the zone is called; the count is appended. Default "Unconnected", and an empty string leaves it unlabelled.
+  - direction: 'down' | 'right' | 'left' | 'sides' — Which way the trees grow. `sides` puts the root in the middle and its branches out to both sides (a mind map); a branch's `data.side` chooses.
+  - align: 'centre' | 'start' — Sideways trees: `start` lines boxes up by the edge nearest their parent and packs each rank to its widest box.
+  - stack: 'leaves' — Hang each parent's leaves in a short column beneath it rather than spreading them across — a compact org chart.
   - Example: `{ "type": "forest", "options": { "spine": { "field": "data.relationshipTypeId", "value": { "$": "local.spine" } }, "sortBy": "weight", "sortDirection": "desc", "card": { "width": 180, "height": 120 } } }`
+- `matrix` — Each node in the row and column two of its fields name — a week and a weekday, a stage and a team — with the rows drawn as named bands and the column names above. For a graph whose places are decided by the data, where the lines between them are the point.
+  - rows: { field: string, labels?: string[], size?: number } — The field whose value is the row, and what each row is called.
+  - columns: { field: string, labels?: string[], size?: number } — The field whose value is the column, and what each column is called.
+  - gutter: number — Room left of the first column for the row names. Default 100.
+  - align: 'centre' | 'start' — `start` lines each node's left edge up with its column.
+  - Example: `{ "type": "matrix", "options": { "rows": { "field": "data.week", "labels": ["Nov 16", "Nov 23"] }, "columns": { "field": "data.day", "labels": ["M", "T", "W", "T", "F", "S", "S"] } } }`
 - `radial` — Concentric rings by hop distance from the roots — reads as distance from a centre.
   - ringGap: number — Distance between one ring and the next.
   - Example: `{ "type": "radial" }`
