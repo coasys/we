@@ -5933,6 +5933,7 @@ export const contextData: ContextData = {
           'network:cesium-ion',
           'network:arcgis.com',
           'network:mapbox.com',
+          'network:tiles.openfreemap.org',
         ],
       },
       capabilities: [
@@ -5940,6 +5941,7 @@ export const contextData: ContextData = {
         'network:cesium-ion',
         'network:arcgis.com',
         'network:mapbox.com',
+        'network:tiles.openfreemap.org',
         'components',
       ],
       members: [
@@ -5993,6 +5995,14 @@ export const contextData: ContextData = {
           key: 'mapboxAccessToken',
           label: 'Mapbox access token',
           description: 'From account.mapbox.com → Tokens; a public token. Used when the imagery is Mapbox Satellite.',
+          type: 'string',
+          levels: ['deployment', 'agent'],
+        },
+        {
+          key: 'streetsStyle',
+          label: 'Street map style',
+          description:
+            "What a street map is drawn with, for templates that show streets rather than the globe: a MapLibre style URL. The default is OpenFreeMap's Positron, from OpenStreetMap data, which needs no account. Leave it empty, or offline, and the street map is drawn from the imagery the app carries, without street detail.",
           type: 'string',
           levels: ['deployment', 'agent'],
         },
