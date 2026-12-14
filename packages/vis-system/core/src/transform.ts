@@ -7,7 +7,7 @@
  */
 import { evaluateExpression, getFunction, parseCached } from '@we/expressions';
 
-import { binRows, quantileRows, quantileSorted, treemapRows, waffleRows } from './arrange';
+import { binRows, quantileRows, quantileSorted, treemapRows, treeRows, waffleRows } from './arrange';
 import { formatTime } from './scales';
 import type { AggregateOp, Datum, Transform } from './types';
 
@@ -158,6 +158,8 @@ export function applyTransforms(
       out = waffleRows(out, t, readField, toNumber);
     } else if ('treemap' in t && typeof t.treemap === 'string') {
       out = treemapRows(out, t, t.size ?? size, readField, toNumber);
+    } else if ('tree' in t && typeof t.tree === 'string') {
+      out = treeRows(out, t, readField, toNumber);
     }
   }
   return out;

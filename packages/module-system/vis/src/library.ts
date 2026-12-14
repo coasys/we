@@ -93,8 +93,9 @@ export function emphasised(sentence: string, props: Record<string, unknown> = {}
 
 /** A card's chart says what its summary says, first, in its text alternative. */
 function describedBy(body: SchemaNode | SchemaNode[], summary: ChartCardOptions['summary']) {
-  if (typeof summary !== 'string') return body;
   const nodes = Array.isArray(body) ? body : [body];
+  // A card without a summary still spreads its body — a lone chart is a list of one.
+  if (typeof summary !== 'string') return nodes;
   const visit = (n: SchemaNode): SchemaNode => {
     if (n.type === 'VisChart') {
       const spec = (n.props as { spec?: Record<string, unknown> } | undefined)?.spec;
@@ -138,7 +139,7 @@ export function chartCard(o: ChartCardOptions): SchemaNode {
     children: [
       header,
       ...(o.key ? [chartKey(o.key)] : []),
-      ...(describedBy(o.body, o.summary) as SchemaNode[]),
+      ...describedBy(o.body, o.summary),
       ...(o.summary
         ? [
             {
@@ -1959,6 +1960,256 @@ export function beeswarm(o: BeeswarmOptions): SchemaNode {
           ],
           mark: { type: 'text', dy: -24, fontSize: 10.5, color: 'text', halo: true, decorative: true },
           encoding: { x, y, text: { field: '__label' } },
+        },
+      ],
+    }),
+    summary: o.summary,
+  });
+}
+
+// ─── 17. Collection tree ──────────────────────────────────────────────────────
+
+export interface CollectionTreeOptions {
+  /** One row per collection: its id, the id of the one it sits in, a name and its own item count. */
+  data: Data;
+  id?: string;
+  parent?: string;
+  name?: string;
+  /** Items filed directly in a collection; a branch's bar is its own plus everything below it. */
+  own?: string;
+  /** How many sub-collections a folded collection hides — drawn as a "+N" pill, chevron closed. */
+  more?: string;
+  /** Each top-level collection's colour, by id; what is below it inherits it. */
+  branches: Record<string, string>;
+  title?: string;
+  subtitle?: string;
+  summary?: string;
+}
+
+/**
+ * Nested collections as an indented list (the `tree` transform): a rail from each collection down
+ * and into what it holds, a folder in its branch's colour, a bar of how much of the space's items
+ * sit in it and below — the darker start is what is filed directly in it — and the count.
+ */
+export function collectionTree(o: CollectionTreeOptions): SchemaNode {
+  const name = o.name ?? 'name';
+  const more = o.more ?? 'more';
+  const pitch = 20;
+  const rows = Array.isArray(o.data) ? o.data.length : 20;
+  const bar = { from: 330, width: 200 };
+  const px = (expr: string) => ({ field: expr, scale: { type: 'identity' as const } });
+  const at = (x: string, y = 'y') => ({ x: px(x), y: px(y) });
+  const branch = {
+    field: 'branch',
+    scale: { domain: Object.keys(o.branches), range: Object.values(o.branches) },
+  };
+  // Every position is a pixel the transform or a calculate placed; a glyph's centre is `gx`.
+  const place = [
+    { calculate: 'datum.x + 14', as: 'gx' },
+    { calculate: 'datum.parentX + 14', as: 'rx' },
+    { calculate: 'datum.parentY + 7', as: 'ry' },
+  ];
+  const box = (dx0: number, dx1: number, dy0: number, dy1: number, suffix: string) => [
+    { calculate: `datum.gx + ${dx0}`, as: `${suffix}x0` },
+    { calculate: `datum.gx + ${dx1}`, as: `${suffix}x1` },
+    { calculate: `datum.y + ${dy0}`, as: `${suffix}y0` },
+    { calculate: `datum.y + ${dy1}`, as: `${suffix}y1` },
+  ];
+  const boxEncoding = (suffix: string) => ({
+    x: px(`${suffix}x0`),
+    x2: { field: `${suffix}x1` },
+    y: px(`${suffix}y0`),
+    y2: { field: `${suffix}y1` },
+  });
+  const folder = (suffix: string, dx0: number, dx1: number, dy0: number, dy1: number) => [
+    { filter: 'datum.depth > 0' },
+    ...box(dx0, dx1, dy0, dy1, suffix),
+  ];
+  const header = (text: string, x: number, align: 'left' | 'right') => ({
+    name: `header-${text}`,
+    data: [{}] as never,
+    mark: {
+      type: 'text' as const,
+      text,
+      align,
+      fontSize: 10,
+      fontWeight: 600,
+      color: 'text-muted',
+      clip: false,
+      decorative: true,
+    },
+    encoding: { x: { value: x }, y: { value: -14 } },
+  });
+  return chartCard({
+    title: o.title ?? 'Collections',
+    subtitle: o.subtitle,
+    body: chart({
+      width: PLOT_WIDTH,
+      height: rows * pitch + 30,
+      padding: { top: 28, right: 0, bottom: 2, left: 0 },
+      data: values(o.data),
+      transform: [
+        { tree: o.own ?? 'own', id: o.id ?? 'id', parent: o.parent ?? 'parent', rowHeight: pitch, indent: 20 },
+        ...place,
+      ],
+      layer: [
+        header('COLLECTION', 6, 'left'),
+        header('SHARE OF ITEMS', bar.from, 'left'),
+        header('ITEMS', PLOT_WIDTH - 4, 'right'),
+        {
+          name: 'stripes',
+          transform: [
+            { filter: 'datum.odd' },
+            { calculate: `datum.y - ${pitch / 2 - 1}`, as: 'top' },
+            { calculate: `datum.y + ${pitch / 2 - 1}`, as: 'bottom' },
+          ],
+          mark: { type: 'rect', color: 'text', opacity: 0.035, cornerRadius: 5, decorative: true },
+          encoding: {
+            x: { value: 0 },
+            x2: { value: PLOT_WIDTH },
+            y: px('top'),
+            y2: { field: 'bottom' },
+          },
+        },
+        {
+          name: 'rail-down',
+          transform: [{ filter: 'datum.depth > 0' }],
+          mark: { type: 'rule', color: 'border-strong', strokeWidth: 1.1, decorative: true },
+          encoding: { x: px('rx'), y: px('ry'), x2: { field: 'rx' }, y2: { field: 'y' } },
+        },
+        {
+          name: 'rail-in',
+          transform: [
+            { filter: 'datum.depth > 0' },
+            { calculate: `datum.gx - (datum.children > 0 || datum.${more} > 0 ? 20 : 8)`, as: 'railEnd' },
+          ],
+          mark: { type: 'rule', color: 'border-strong', strokeWidth: 1.1, decorative: true },
+          encoding: { x: px('rx'), x2: { field: 'railEnd' }, y: px('y') },
+        },
+        {
+          name: 'chevrons',
+          transform: [
+            { filter: `datum.depth > 0 && (datum.children > 0 || datum.${more} > 0)` },
+            { calculate: 'datum.gx - 14', as: 'cx' },
+            { calculate: `datum.${more} > 0 ? '›' : '⌄'`, as: 'chevron' },
+          ],
+          mark: { type: 'text', align: 'center', fontSize: 9, color: 'text-muted', decorative: true },
+          encoding: {
+            ...at('cx'),
+            text: { field: 'chevron' },
+          },
+        },
+        {
+          name: 'root',
+          transform: [{ filter: 'datum.depth == 0' }, ...box(-6, 6, -6, 6, 'r')],
+          mark: { type: 'rect', color: 'text', cornerRadius: 3, decorative: true },
+          encoding: boxEncoding('r'),
+        },
+        {
+          name: 'folder-edge',
+          transform: folder('e', -6.5, 6.5, -4.5, 5),
+          mark: { type: 'rect', cornerRadius: 2, decorative: true },
+          encoding: { ...boxEncoding('e'), color: branch },
+        },
+        {
+          name: 'folder-body',
+          transform: folder('b', -5.2, 5.2, -3.2, 3.7),
+          mark: { type: 'rect', color: 'surface', cornerRadius: 1, decorative: true },
+          encoding: boxEncoding('b'),
+        },
+        {
+          name: 'folder-tint',
+          transform: folder('t', -5.2, 5.2, -3.2, 3.7),
+          mark: { type: 'rect', cornerRadius: 1, opacity: 0.2, decorative: true },
+          encoding: { ...boxEncoding('t'), color: branch },
+        },
+        {
+          name: 'folder-tab',
+          transform: folder('f', -6.5, -1, -6.5, -3.5),
+          mark: { type: 'rect', cornerRadius: 1, decorative: true },
+          encoding: { ...boxEncoding('f'), color: branch },
+        },
+        // Names: the space and its top-level collections set heavier, a parent's child count after.
+        ...[
+          { filter: 'datum.depth < 2', weight: 650 },
+          { filter: 'datum.depth >= 2', weight: 400 },
+        ].map(({ filter, weight }) => ({
+          name: weight > 400 ? 'names-top' : 'names',
+          transform: [
+            { filter },
+            { calculate: 'datum.gx + 11', as: 'nx' },
+            {
+              calculate: `datum.${more} > 0 || datum.depth == 0 || datum.children == 0 ? '' : datum.children`,
+              as: 'count',
+            },
+          ],
+          mark: {
+            type: 'text' as const,
+            align: 'left' as const,
+            fontSize: 11.5,
+            fontWeight: weight,
+            color: 'text',
+            sub: 'after' as const,
+          },
+          encoding: { ...at('nx'), text: { field: name }, text2: { field: 'count' }, tooltip: { field: name } },
+        })),
+        {
+          name: 'more',
+          transform: [
+            { filter: `datum.${more} > 0` },
+            { calculate: `datum.gx + 22 + count(split(datum.${name}, '')) * 6.4`, as: 'mx' },
+            { calculate: `'+' + datum.${more}`, as: 'label' },
+          ],
+          mark: {
+            type: 'text',
+            align: 'left',
+            fontSize: 9.5,
+            color: 'text-muted',
+            background: { color: 'surface-sunken', padding: 5 },
+            decorative: true,
+          },
+          encoding: { ...at('mx'), text: { field: 'label' } },
+        },
+        {
+          name: 'track',
+          transform: [{ filter: 'datum.depth > 0' }],
+          mark: { type: 'rect', color: 'text', opacity: 0.06, cornerRadius: 3, thickness: 6, decorative: true },
+          encoding: {
+            x: { value: bar.from },
+            x2: { value: bar.from + bar.width },
+            y: px('y'),
+          },
+        },
+        {
+          name: 'share',
+          transform: [
+            { filter: 'datum.depth > 0' },
+            { calculate: `${bar.from}`, as: 'start' },
+            { calculate: `${bar.from} + datum.share * ${bar.width}`, as: 'end' },
+          ],
+          mark: { type: 'rect', opacity: 0.7, cornerRadius: 3, thickness: 6 },
+          encoding: {
+            x: px('start'),
+            x2: { field: 'end' },
+            y: px('y'),
+            color: branch,
+            tooltip: { field: 'total' },
+          },
+        },
+        {
+          name: 'own',
+          transform: [
+            { filter: 'datum.depth > 0 && datum.children > 0 && datum.ownShare > 0' },
+            { calculate: `${bar.from}`, as: 'start' },
+            { calculate: `${bar.from} + max(3, datum.ownShare * ${bar.width})`, as: 'end' },
+          ],
+          mark: { type: 'rect', cornerRadius: 3, thickness: 6, decorative: true },
+          encoding: { x: px('start'), x2: { field: 'end' }, y: px('y'), color: branch },
+        },
+        {
+          name: 'counts',
+          mark: { type: 'text', align: 'right', fontSize: 10.5, color: 'text-muted', decorative: true },
+          encoding: { x: { value: PLOT_WIDTH - 4 }, y: px('y'), text: { field: 'total' } },
         },
       ],
     }),

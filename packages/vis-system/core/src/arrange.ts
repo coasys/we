@@ -7,7 +7,14 @@
  * fixed by its input alone, so a chart draws the same on every machine and in every test.
  */
 import { tickStep } from './scales';
-import type { BinParams, Datum, QuantileTransform, TreemapTransform, WaffleTransform } from './types';
+import type {
+  BinParams,
+  Datum,
+  QuantileTransform,
+  TreemapTransform,
+  TreeRowsTransform,
+  WaffleTransform,
+} from './types';
 
 type Read = (row: Datum, field: string) => unknown;
 type Num = (value: unknown) => number;
@@ -288,5 +295,68 @@ export function dodge(xs: number[], rs: number[], padding = 1, side: 'both' | 'u
     placed.push({ x, y, r });
     out[i] = y;
   }
+  return out;
+}
+
+/** An indented list of a hierarchy — see `TreeRowsTransform`. */
+export function treeRows(rows: Datum[], t: TreeRowsTransform, read: Read, num: Num): Datum[] {
+  const idField = t.id ?? 'id';
+  const parentField = t.parent ?? 'parent';
+  const pitch = t.rowHeight ?? 20;
+  const indent = t.indent ?? 20;
+  const ids = rows.map((row) => String(read(row, idField)));
+  const known = new Set(ids);
+  const kids = new Map<string | null, number[]>();
+  rows.forEach((row, i) => {
+    const raw = read(row, parentField);
+    // An id is a string or a number; anything else, or one not in the data, makes a root.
+    const key = typeof raw === 'string' || typeof raw === 'number' ? String(raw) : null;
+    const parent = key !== null && known.has(key) ? key : null;
+    kids.set(parent, [...(kids.get(parent) ?? []), i]);
+  });
+  const total = new Map<number, number>();
+  const sum = (i: number, seen: Set<number>): number => {
+    if (seen.has(i)) return 0; // a cycle: counted once
+    seen.add(i);
+    const own = Math.max(0, num(read(rows[i], t.tree)) || 0);
+    const value = own + (kids.get(ids[i]) ?? []).reduce((a, c) => a + sum(c, seen), 0);
+    total.set(i, value);
+    return value;
+  };
+  for (const root of kids.get(null) ?? []) sum(root, new Set());
+  const roots = kids.get(null) ?? [];
+  const firstLevel = roots.length === 1 ? (kids.get(ids[roots[0]]) ?? []) : roots;
+  const largest = Math.max(1, ...firstLevel.map((i) => total.get(i) ?? 0));
+  const out: Datum[] = [];
+  const visit = (
+    i: number,
+    depth: number,
+    branch: string,
+    parentAt: { x: number; y: number } | null,
+    seen: Set<number>,
+  ) => {
+    if (seen.has(i)) return;
+    seen.add(i);
+    const children = kids.get(ids[i]) ?? [];
+    const at = { x: depth * indent, y: out.length * pitch + pitch / 2 };
+    out.push({
+      ...rows[i],
+      depth,
+      row: out.length,
+      x: at.x,
+      y: at.y,
+      parentX: parentAt?.x ?? null,
+      parentY: parentAt?.y ?? null,
+      children: children.length,
+      total: total.get(i) ?? 0,
+      share: (total.get(i) ?? 0) / largest,
+      ownShare: Math.max(0, num(read(rows[i], t.tree)) || 0) / largest,
+      odd: out.length % 2 === 1,
+      branch,
+    });
+    for (const child of children)
+      visit(child, depth + 1, depth === 0 && roots.length === 1 ? ids[child] : branch, at, seen);
+  };
+  for (const root of roots) visit(root, 0, ids[root], null, new Set());
   return out;
 }

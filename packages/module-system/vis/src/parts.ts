@@ -8,6 +8,7 @@ import type { SchemaNode } from '@we/schema-shared';
 import {
   activityHeatmap,
   beeswarm,
+  collectionTree,
   cycleWheel,
   donutChart,
   gantt,
@@ -27,6 +28,7 @@ import {
   ATTENDANCE,
   CHANNELS,
   CHECKINS_BY_MONTH,
+  COLLECTIONS,
   CONTRIBUTIONS,
   DAILY_ACTIVE,
   DAYS_TO_CLOSE,
@@ -210,6 +212,18 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
       groups: ['Workshops', 'Meetups', 'Socials'],
       summary:
         'Socials draw the biggest and most variable crowds (median **54**, up to **212** at the Spring fair). Meetups are steady around **20**; workshops are small by design, median **15**, with the Seed swap the outlier at 61.',
+    }),
+  },
+  collectionTree: {
+    label: 'Collection tree',
+    description: "A space's collections nested as a list, each with its share of the items and its count.",
+    node: collectionTree({
+      data: COLLECTIONS,
+      branches: { space: 'text', garden: 'green', repair: 'teal', tools: 'orange', meet: 'blue', events: 'purple' },
+      title: 'Collections',
+      subtitle: '19 collections · 167 items',
+      summary:
+        'The **Garden** holds the most, 48 items across four collections; the Repair café follows with 38, most of them fix logs.',
     }),
   },
 };

@@ -134,6 +134,11 @@ export interface MarkDef {
   baseline?: 'top' | 'middle' | 'bottom';
   dx?: number;
   dy?: number;
+  /**
+   * Text marks: where the `text2` channel's quieter text goes — `below` the label (default), or
+   * `after` it on the same line, a count after a name: "Garden 3".
+   */
+  sub?: 'below' | 'after';
   /** Text marks: the text, when no `text` channel gives it. */
   text?: string;
   /** Polar text marks: the radius they sit at. */
@@ -278,7 +283,8 @@ export type Transform =
   | BinTransform
   | QuantileTransform
   | WaffleTransform
-  | TreemapTransform;
+  | TreemapTransform
+  | TreeRowsTransform;
 
 /**
  * Bin a quantity into equal steps: each row gains the start and end of its bin (`as`, `as_end`, or
@@ -340,6 +346,27 @@ export interface TreemapTransform {
   paddingTop?: number | number[];
   /** Round edges to whole pixels. */
   round?: boolean;
+}
+
+/**
+ * A hierarchy given as `id` and `parent` fields, laid out as an indented list: one row per node in
+ * reading order (each node, then its children, depth first, siblings in data order). Each row gains,
+ * in pixels for `scale: { type: 'identity' }`: `y` (the row's centre), `x` (its indent), and for the
+ * rail drawn from its parent, `parentX` and `parentY`. And: `depth` (0 the roots), `row` (its place,
+ * from 0), `children` (how many it has), `total` (its own `tree` field plus every descendant's),
+ * `share` (`total` over the largest `total` at depth 1, or of the roots when there is one level),
+ * `ownShare` (its own amount on the same scale), `odd` (every other row, for zebra stripes) and
+ * `branch` (the id of its depth-1 ancestor, or its own at depth 0 or 1) — what a branch's colour keys
+ * on. A node whose parent is not in the data is a root.
+ */
+export interface TreeRowsTransform {
+  tree: string;
+  id?: string;
+  parent?: string;
+  /** Row pitch in pixels (default 20). */
+  rowHeight?: number;
+  /** Indent per level in pixels (default 20). */
+  indent?: number;
 }
 
 /** Where a slot places one of the chart's own child nodes. */

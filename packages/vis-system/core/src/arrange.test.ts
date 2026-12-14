@@ -364,3 +364,32 @@ describe('fold, count and detail', () => {
     expect(Math.abs((rule.y2 as number) - (rule.y1 as number))).toBeCloseTo(20, 0);
   });
 });
+
+describe('treeRows', () => {
+  const rows = [
+    { id: 'space', parent: null, own: 0 },
+    { id: 'garden', parent: 'space', own: 5 },
+    { id: 'plans', parent: 'garden', own: 12 },
+    { id: 'compost', parent: 'garden', own: 8 },
+    { id: 'rota', parent: 'compost', own: 14 },
+    { id: 'cafe', parent: 'space', own: 10 },
+  ];
+  const out = applyTransforms(rows, [{ tree: 'own', rowHeight: 20, indent: 16 }]);
+
+  it('lists the hierarchy depth first, each node before its children', () => {
+    expect(out.map((r) => r.id)).toEqual(['space', 'garden', 'plans', 'compost', 'rota', 'cafe']);
+    expect(out.map((r) => r.depth)).toEqual([0, 1, 2, 2, 3, 1]);
+  });
+
+  it('places rows and their rails in pixels', () => {
+    expect(out[4]).toMatchObject({ x: 48, y: 90, parentX: 32, parentY: 70, row: 4 });
+    expect(out[0]).toMatchObject({ parentX: null, parentY: null });
+  });
+
+  it('sums each subtree, shares against the largest top-level branch and keys the branch', () => {
+    expect(out.map((r) => r.total)).toEqual([49, 39, 12, 22, 14, 10]);
+    expect(out[5]!.share).toBeCloseTo(10 / 39);
+    expect(out.map((r) => r.branch)).toEqual(['space', 'garden', 'garden', 'garden', 'garden', 'cafe']);
+    expect(out.map((r) => r.children)).toEqual([2, 2, 0, 1, 0, 0]);
+  });
+});
