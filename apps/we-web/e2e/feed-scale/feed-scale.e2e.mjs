@@ -472,6 +472,7 @@ test(`feed-scale: the Feed of a space with ${MESSAGES} messages`, { timeout: 6 *
       url: executor.url,
       token: executor.adminCredential,
       uuid: perspective.uuid,
+      owner: account.did,
       shape,
       count: MESSAGES,
       workers: WORKERS,
