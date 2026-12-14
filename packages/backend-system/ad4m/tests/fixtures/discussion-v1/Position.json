@@ -6,7 +6,7 @@
     {
       "path": "conv://statement",
       "name": "statement",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 1,
       "max_count": 1,
       "writable": true,
@@ -17,7 +17,7 @@
     {
       "path": "conv://holder",
       "name": "holder",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 0,
       "max_count": 1,
       "writable": true,
@@ -27,7 +27,7 @@
     {
       "path": "conv://stance",
       "name": "stance",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 0,
       "max_count": 1,
       "writable": true,

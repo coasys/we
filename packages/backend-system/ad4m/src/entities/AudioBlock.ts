@@ -28,12 +28,12 @@ export class AudioBlock extends WeNode {
   })
   audioUrl: string = '';
 
-  @Property({ through: 'we://duration', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://duration', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   duration: number = 0;
 
   @Property({ through: 'we://album_art' })
   albumArt: string = '';
 
-  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   version: number = 0;
 }
