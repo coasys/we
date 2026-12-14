@@ -24,8 +24,6 @@ import {
   withEntities,
 } from '@we/schema-shared';
 import {
-  chooseTemplate,
-  chooseTheme,
   FOCUS_DIM,
   openRecord,
   OTHER_APP_CLASS_NAMES,
@@ -40,15 +38,7 @@ import { coasysApp } from './coasys/app.ts';
 import { coasysBase } from './coasys/base.ts';
 import { coasysFirstRun } from './coasys/firstRun.ts';
 import { canvasPane } from './coasys/space/canvas.ts';
-import {
-  CLASS_GROUPS,
-  CLASS_ROWS,
-  CLASS_ROWS_COUNT,
-  classGroup,
-  DNA_AT,
-  dnaCrumbs,
-  OTHER_CLASSES,
-} from './coasys/space/dna.ts';
+import { CLASS_GROUPS, CLASS_ROWS, CLASS_ROWS_COUNT, DNA_AT, dnaCrumbs, OTHER_CLASSES } from './coasys/space/dna.ts';
 import { callPath, groupPath, INSPECTOR_PANEL, personPath, SELECTED_EXPR, VIEW_PARAM } from './coasys/space/paths.ts';
 import { coasysSpace } from './coasys/space/template.ts';
 import { treeSection } from './coasys/space/tree.ts';
@@ -534,15 +524,13 @@ describe('the Coasys cartridge', () => {
       expect(ids).toEqual(['coasys-space', 'space::ours', 'mine']);
     });
 
-    it("draws each row with the rail picker's own actions, and wears what is chosen", () => {
+    // They are in the space's settings, under Advanced (`spaceSettingsAdvanced.test.ts`), not in the tree.
+    it('keeps templates and themes out of the tree', () => {
       const tree = JSON.stringify(treeSection);
       for (const action of [...templateChoice().actions, ...themeChoice().actions]) {
-        expect(tree).toContain(JSON.stringify(action.onClick));
+        expect(tree).not.toContain(JSON.stringify(action.onClick));
       }
-      expect(tree).toContain(JSON.stringify(chooseTemplate("split(event.detail.value, '|')[1]")));
-      expect(tree).toContain(JSON.stringify(chooseTheme("split(event.detail.value, '|')[1]")));
-      // Reset layout is the template row's own, offered once the layout has been moved.
-      expect(tree).toContain('layout.resetTemplateLayout');
+      expect(tree).not.toContain('layout.resetTemplateLayout');
     });
   });
 
@@ -1046,7 +1034,7 @@ describe('the Coasys cartridge', () => {
       const open = (value: string, params: Record<string, string>, extra = {}) =>
         at([], params, { local: { openRows: [] }, ...extra })((row(value).props as { open: unknown }).open);
       const onCanvas = { view: 'canvas', dna: 'model|SignalType|like' };
-      const we = { group: { key: 'we', classes: [{ id: 'SignalType' }, { id: 'TaskBlock' }] } };
+      const we = { group: { key: 'models', classes: [{ id: 'SignalType' }, { id: 'TaskBlock' }] } };
       const other = { group: { key: 'models', classes: [{ id: 'Question' }] } };
       expect(open("'group|dna'", onCanvas)).toBe(true);
       expect(open("'dnagroup|' + group.key", onCanvas, we)).toBe(true);
@@ -1055,11 +1043,10 @@ describe('the Coasys cartridge', () => {
     });
 
     /*
-      One tree of classes: Models — the space's own and other apps', one list, another app's carrying its
-      namespace — and WE's, its vocabulary first, in the settings' order and words, then its built-in
-      blocks. There is no second reading to switch to.
+      One list of classes, under Record types: the space's own and other apps', another app's carrying
+      its namespace. WE's built-in classes are not in the tree; the space's settings lead to them.
     */
-    it('lists Social DNA as classes in two groups, Models and Built in, with no lens to switch', () => {
+    it('lists Social DNA as one group of classes, Record types, with no lens to switch', () => {
       const evaluate = at(
         [],
         {},
@@ -1080,59 +1067,36 @@ describe('the Coasys cartridge', () => {
         label: string;
         classes: Cls[];
         rows: Cls[];
-        sub: { key: string; label: string; classes: Cls[] }[];
       }[];
-      expect(groups.map((g) => [g.key, g.label])).toEqual([
-        ['models', 'Models'],
-        ['we', 'Built in'],
-      ]);
-      // The space's own model first, then another app's class, which says its namespace.
+      expect(groups.map((g) => [g.key, g.label])).toEqual([['models', 'Record types']]);
+      // The space's own record type first, then another app's class, which says its namespace; a built-in
+      // block is not one of them.
       expect(groups[0].rows.map((c) => [c.id, (c as Cls & { namespace?: string }).namespace ?? ''])).toEqual([
         ['Sighting', ''],
         ['Question', 'conv://'],
       ]);
-      expect(groups[1].classes.map((c) => [c.id, c.label])).toEqual([
-        ['SignalType', 'Signal types'],
-        ['RelationshipType', 'Connection types'],
-        ['TaskState', 'Task states'],
-        ['InvolvementType', 'Involvement'],
-        ['Topic', 'Topics'],
-        ['TaskBlock', 'Task'],
-      ]);
-      // The vocabulary is listed in the group itself; the blocks sit together in one nested group.
-      expect(groups[1].rows.map((c) => c.id)).toEqual([
-        'SignalType',
-        'RelationshipType',
-        'TaskState',
-        'InvolvementType',
-        'Topic',
-      ]);
-      expect(groups[1].sub.map((s) => [s.key, s.label, s.classes.map((c) => c.id)])).toEqual([
-        ['blocks', 'Blocks', ['TaskBlock']],
-      ]);
-      // Models lists its classes directly and nests nothing.
-      expect(groups[0].sub).toEqual([]);
       const tree = JSON.stringify(treeSection);
       expect(tree).not.toContain('dnaLens');
       expect(tree).not.toContain('dnakind|signal');
+      expect(tree).not.toContain('group.sub');
       expect(tree).toContain("'dna|model|' + cls.id");
-      expect(tree).toContain('group.sub');
     });
 
     /*
-      Social DNA holds Models, Flows and Templates, then the built-in classes and the policy. The top
-      level is what happens in the space: Active flows lists the records still running, and Templates
-      is no longer a group of its own.
+      The sidebar has five groups: the Feed, Calls, Flows, People and Social DNA. Flows lists the records
+      still running; Social DNA holds the Record types and the flows written, and no count. What only a
+      builder needs — built-in classes, policy, templates, views, themes — is in the space's settings.
     */
-    it('holds Models, Flows, Space templates, Views, Built in and Policy, and lists the active flows at the top', () => {
+    it('has five groups, with Social DNA holding Record types and Flows, and no builder rows', () => {
       type Node = { type?: string; slot?: string; props?: Record<string, unknown>; children?: unknown[] };
       const label = (row: Node) =>
         ((row.children?.[0] as Node).children as Node[]).find((c) => c.type === 'we-text')?.children?.[0];
-      // A group of classes is drawn by an `$each` over that one group: named here by the group it lists.
-      const groupOf = (items: string) =>
-        items === classGroup('models') ? 'Models' : items === classGroup('we') ? 'Built in' : items;
       const describe = (row: Node) =>
-        row.type === '$each' ? groupOf((row.props?.items as { $: string }).$) : label(row);
+        row.type === '$each'
+          ? (row.props?.items as { $: string }).$ === CLASS_GROUPS
+            ? 'Record types'
+            : '?'
+          : label(row);
       const tree = findNode(treeSection, (n) => n.type === 'we-tree') as Node;
       const top = tree.children as Node[];
       expect(top.map((row) => row.props?.value)).toEqual([
@@ -1141,16 +1105,21 @@ describe('the Coasys cartridge', () => {
         'group|workflows',
         'group|people',
         'group|dna',
-        'group|themes',
       ]);
-      expect(top.map(label)).toEqual(['Feed', 'Calls', 'Active flows', 'People', 'Social DNA', 'Themes']);
+      expect(top.map(label)).toEqual(['Feed', 'Calls', 'Flows', 'People', 'Social DNA']);
 
       const dna = top.find((row) => row.props?.value === 'group|dna')!;
       const inside = (dna.children as Node[]).slice(1);
-      expect(inside.map(describe)).toEqual(['Models', 'Flows', 'Space templates', 'Views', 'Built in', 'Policy']);
+      expect(inside.map(describe)).toEqual(['Record types', 'Flows']);
       // Every row inside Social DNA is nested in its children slot.
       for (const row of inside)
         expect(row.type === '$each' ? (row.children?.[0] as Node).slot : row.slot).toBe('children');
+      // Social DNA carries no count.
+      expect(JSON.stringify(dna.props?.badge ?? null)).not.toContain('count(');
+      // None of the builder rows is in the tree any more.
+      const whole = JSON.stringify(treeSection);
+      for (const gone of ['group|templates', 'group|views', 'group|themes', 'dnakind|policy', 'Built in'])
+        expect(whole, gone).not.toContain(gone);
 
       // Social DNA's Flows lists the flows written, each opening as before, with the + that writes one.
       const flows = inside[1];
@@ -1159,19 +1128,8 @@ describe('the Coasys cartridge', () => {
       expect(JSON.stringify(flows)).toContain('"New flow"');
       // A flow is a definition, counted no more than a model is: what is running is counted at the top.
       expect(JSON.stringify(flows)).not.toContain('workflow.records');
-      // Templates moved in unchanged: its rows, its + and its value.
-      expect(inside[2].props?.value).toBe('group|templates');
-      expect(JSON.stringify(inside[2])).toContain('"New template"');
-      // Views lists, under each view slot, the views that can take it; pressing one shows it there.
-      expect(inside[3].props?.value).toBe('group|views');
-      expect(JSON.stringify(inside[3])).toContain("'view|' + slot.id + '|' + option.id");
-      // Each offers its edit where it is drawn, for whoever may change it.
-      expect(JSON.stringify(inside[3])).toContain('"$invoke":"shell.editView"');
-      expect(JSON.stringify(inside[3])).toContain(
-        'option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
-      );
 
-      // Active flows lists a row for each record still running, and opens like any group with rows.
+      // Flows lists a row for each record still running, and opens like any group with rows.
       const active = top[2];
       const runs = (active.children as Node[]).find((c) => c.type === '$each')!;
       expect(runs.props?.items).toEqual({ $: 'workflows.active' });
@@ -1280,8 +1238,8 @@ describe('the Coasys cartridge', () => {
       expect((read(true, 'models') as { name: string }[]).map((m) => m.name)).toEqual(['ActionItem', 'Invoice']);
       expect(read(true, 'templates')).toMatchObject([{ id: 'mine', renders: ['ActionItem'] }]);
       // Somebody who may not write a flow is not offered a card that makes one.
-      expect(read(true, 'add')).toEqual({ flows: 'New flow', models: 'New model' });
-      expect(read(false, 'add')).toEqual({ models: 'New model' });
+      expect(read(true, 'add')).toEqual({ flows: 'New flow', models: 'New record type' });
+      expect(read(false, 'add')).toEqual({ models: 'New record type' });
     });
 
     it('lists every field of a model in its editor, saying what each relation refers to', () => {
@@ -1380,64 +1338,26 @@ describe('the Coasys cartridge', () => {
       expect(page).not.toContain('Workflows');
     });
 
-    it('nests no Blocks group in the built-in group when the space offers no blocks', () => {
-      const evaluate = at(
-        [],
-        {},
-        {
-          recordTypes: { creatable: [], declared: [], displays: {} },
-        },
-      );
-      const groups = evaluate({ $: CLASS_GROUPS }) as { label: string; classes: unknown[]; sub: unknown[] }[];
-      // Models is listed with nothing in it: it is one of the three things Social DNA holds.
-      expect(groups.map((g) => [g.label, g.classes.length])).toEqual([
-        ['Models', 0],
-        ['Built in', 5],
-      ]);
-      expect(groups[1].sub).toEqual([]);
+    it('lists Record types even with nothing in them', () => {
+      const evaluate = at([], {}, { recordTypes: { creatable: [], declared: [], displays: {} } });
+      const groups = evaluate({ $: CLASS_GROUPS }) as { label: string; classes: unknown[] }[];
+      expect(groups.map((g) => [g.label, g.classes.length])).toEqual([['Record types', 0]]);
     });
 
-    it('lists a vocabulary class once, as a row, even if it were ever offered as built-in content', () => {
+    it('shows a record type by its label, not its class name', () => {
       const evaluate = at(
         [],
         {},
         {
           recordTypes: {
-            creatable: [
-              { value: 'Topic', label: 'Topic', icon: 'hash', group: 'Built in' },
-              { value: 'TaskBlock', label: 'Task', icon: 'check', group: 'Built in' },
-            ],
-            declared: [],
-            displays: {},
+            creatable: [],
+            declared: [{ name: 'Question', source: 'foreign', plumbing: false, targetClass: 'conv://Question' }],
+            displays: { Question: { label: 'Open question' } },
           },
         },
       );
-      type Cls = { id: string };
-      const [, builtIn] = evaluate({ $: CLASS_GROUPS }) as { rows: Cls[]; sub: { classes: Cls[] }[] }[];
-      expect(builtIn.rows.map((c) => c.id)).toContain('Topic');
-      expect(builtIn.sub.map((s) => s.classes.map((c) => c.id))).toEqual([['TaskBlock']]);
-    });
-
-    it('keeps the Blocks row open while a block is in focus, and not for a vocabulary class', () => {
-      const row = (value: string) =>
-        findNode(treeSection, (n) =>
-          String(JSON.stringify((n.props as { open?: unknown } | undefined)?.open)).includes(
-            `((${value}) in local.openRows)`,
-          ),
-        )!;
-      const blocks = "'dnagroup|' + group.key + '.' + sub.key";
-      const open = (dna: string) =>
-        at(
-          [],
-          { view: 'canvas', dna },
-          {
-            local: { openRows: [] },
-            group: { key: 'we' },
-            sub: { key: 'blocks', classes: [{ id: 'TaskBlock' }] },
-          },
-        )((row(blocks).props as { open: unknown }).open);
-      expect(open('model|TaskBlock')).toBe(true);
-      expect(open('model|SignalType')).toBe(false);
+      const [group] = evaluate({ $: CLASS_GROUPS }) as { rows: { id: string; label: string }[] }[];
+      expect(group.rows.map((c) => [c.id, c.label])).toEqual([['Question', 'Open question']]);
     });
 
     /*
@@ -2127,8 +2047,6 @@ describe('the Coasys space on a phone', () => {
     'group|workflows',
     'group|dna',
     'dna|signal|s1',
-    'dnakind|signal',
-    'dnaprop|policy|write',
   ])('folds the sidebar behind "%s", which goes somewhere', (value) => {
     expect(actionsFor(value)).toContainEqual(fold);
   });

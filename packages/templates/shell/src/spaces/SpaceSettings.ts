@@ -3,6 +3,7 @@ import { expr } from '@we/schema-shared';
 import { attributeRow, FLOWS_LOCALS, workflowsPage } from '@we/template-kit';
 
 import { onSpace } from './onSpace.ts';
+import { spaceAdvancedSection } from './SpaceAdvanced.ts';
 import { spaceDefaultsSection } from './SpaceDefaults.ts';
 import { spacePeopleSection } from './SpacePeople.ts';
 import { spaceStatusSection } from './SpaceStatus.ts';
@@ -1335,7 +1336,8 @@ const TABS = [
   { key: 'appearance', label: 'Appearance', icon: 'palette' },
   { key: 'features', label: 'Features', icon: 'puzzle-piece' },
   { key: 'vocabulary', label: 'Vocabulary', icon: 'book-open-text' },
-  { key: 'workflows', label: 'Workflows', icon: 'flow-arrow' },
+  { key: 'workflows', label: 'Flows', icon: 'flow-arrow' },
+  { key: 'advanced', label: 'Advanced', icon: 'sliders-horizontal' },
   { key: 'status', label: 'Status', icon: 'pulse' },
 ];
 
@@ -1722,7 +1724,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                       ),
 
                       /*
-                    Workflows — the rules the space's work moves by, and who has to agree. Read from
+                    Flows — the rules the space's work moves by, and who has to agree. Read from
                     the open dataset like Vocabulary, so it answers for the space you are in.
                   */
                       tabPanel(
@@ -1733,6 +1735,12 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         ],
                         fill,
                       ),
+
+                      /*
+                    Advanced — what only somebody building the space needs: Social DNA's built-in
+                    classes and policy, the templates, themes and views. See `SpaceAdvanced.ts`.
+                  */
+                      tabPanel('advanced', [spaceAdvancedSection], fill),
 
                       /*
                     Status — how sync of the space is going on this device, and the log of the code

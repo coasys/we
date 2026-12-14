@@ -203,7 +203,7 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
         what: `the inspector on the ${CLASS} (${FLOW.name} runs on ${FLOW.entities.join(', ')})`,
       },
     );
-    await alice.page.getByRole('button', { name: 'Start a workflow on this' }).first().click({ timeout: 60_000 });
+    await alice.page.getByRole('button', { name: 'Start a flow' }).first().click({ timeout: 60_000 });
     await until(
       async () => offeredWorkflows(alice.page),
       (names) => names.includes(FLOW.name),

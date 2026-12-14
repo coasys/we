@@ -1,5 +1,5 @@
 /**
- * The Coasys flows page marks the record chosen. A row under Active flows opens the page at its flow
+ * The Coasys flows page marks the record chosen. A row under Flows opens the page at its flow
  * with the record in `?card=`; choosing another record of the same flow changed nothing on screen, so
  * the chosen one is drawn as a selection is everywhere else, an accent edge on the accent's soft fill.
  *

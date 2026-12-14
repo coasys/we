@@ -34,14 +34,14 @@ const SEED_OPTIONS = {
   // The space's own models first, then another app's: the order the band is drawn in.
   models: {
     $: [
-      'distinct(recordTypes.spaceDefined.map(s, { id: s.name, name: s.name, label: s.name, icon: s.icon, version: s.version }),',
-      `${OTHER_APP_CLASS_NAMES}.map(n, { id: n, name: n }))`,
+      'distinct(recordTypes.spaceDefined.map(s, { id: s.name, name: s.name, label: recordTypes.displays[s.name].label ?? s.name, icon: s.icon, version: s.version }),',
+      `${OTHER_APP_CLASS_NAMES}.map(n, { id: n, name: n, label: recordTypes.displays[n].label ?? n }))`,
     ].join(' '),
   },
   templates: { $: SPACE_TEMPLATE_CHOICES },
   known: { $: 'recordTypes.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })' },
   add: {
-    $: `${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New model' } : { models: 'New model' }`,
+    $: `${CAN_EDIT_FLOWS} ? { flows: 'New flow', models: 'New record type' } : { models: 'New record type' }`,
   },
 };
 
@@ -108,7 +108,7 @@ const graph: SchemaNode = {
       options: {
         bands: [
           { id: 'flows', label: 'Flows' },
-          { id: 'models', label: 'Models' },
+          { id: 'models', label: 'Record types' },
           { id: 'templates', label: 'Templates' },
         ],
         anchor: 'models',
@@ -254,7 +254,7 @@ const spaceModel: SchemaNode = {
         fieldList,
         actions([
           button(
-            'Edit model',
+            'Edit record type',
             'pencil-simple',
             { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'shape.id' }] },
             'soft',
@@ -297,7 +297,7 @@ const otherModel: SchemaNode = {
           type: 'Column',
           props: { gap: '300' },
           children: [
-            text('Not one of this space’s models, so its fields are not edited here.', { color: 'text-muted' }),
+            text('Not one of this space’s record types, so its fields are not edited here.', { color: 'text-muted' }),
             actions([recordsButton(PICKED_ID)]),
           ],
         },

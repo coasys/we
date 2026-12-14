@@ -74,6 +74,30 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     ).toEqual(['ds-a', 'ds-b']);
   });
 
+  it('reads the stored text `uninitialized` as no description, and any other text as it is', async () => {
+    const h = await spaceHarness(makePort(), [
+      { id: 'ds-a', name: 'Allotment' },
+      { id: 'ds-b', name: 'Bakery' },
+      { id: 'ds-root', name: 'we-root' },
+    ]);
+    await Space.create((await h.datasets.get('ds-a')).handle, {
+      uuid: 'ds-a',
+      name: 'The Allotment',
+      description: 'uninitialized',
+    });
+    await Space.create((await h.datasets.get('ds-b')).handle, {
+      uuid: 'ds-b',
+      name: 'The Bakery',
+      description: 'Bread, and nothing uninitialized',
+    });
+    const spaces = build(h);
+    await spaces.members.loadSpaces();
+    const row = (id: string) => spaces.spaceRows(NO_DETAILS).find((r) => r.id === id);
+
+    expect(row('ds-a')?.description).toBe('');
+    expect(row('ds-b')?.description).toBe('Bread, and nothing uninitialized');
+  });
+
   it('lists the spaces in the person’s stored order, with no way into one on its row', async () => {
     const h = await seeded();
     const spaces = build(h);

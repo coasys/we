@@ -25,8 +25,8 @@ vertical('V1 space: create, invite, join', (v) => {
     await page.getByText('Feed', { exact: true }).first().waitFor({ timeout: 120_000 });
     await page.getByText('A space starts with a conversation').first().waitFor();
     await page.getByText('Nothing said here yet.', { exact: false }).first().waitFor();
-    // Active flows at the top is what is running; the flows written are under Social DNA.
-    for (const row of [/^Feed/, /^Calls/, /^Active flows/, /^People 1/, /^Social DNA \d+/]) {
+    // Flows at the top is what is running; the flows written are under Social DNA, which has no count.
+    for (const row of [/^Feed/, /^Calls/, /^Flows/, /^People 1/, /^Social DNA$/]) {
       await treeRow(page, row).first().waitFor({ timeout: 30_000 });
     }
     await page.getByRole('button', { name: 'Send to the space' }).waitFor();
@@ -57,17 +57,16 @@ vertical('V1 space: create, invite, join', (v) => {
       { timeout: 60_000, what: 'the ConversationTopic and Delivery workflows, installed with the space' },
     );
     assert.ok(workflows.some((w) => w.name === 'Delivery'));
-    // WE's built-in classes are listed in the tree, under Social DNA's Built in; a class's records are
-    // on its own page, opened from its row. Rows are opened from the keyboard, as the tree is.
+    // The space's record types are listed in the tree, under Social DNA's Record types; a class's records
+    // are on its own page, opened from its row. Rows are opened from the keyboard, as the tree is.
     const { page } = alice;
     await openSpacePath(page, shared, '/dna');
-    for (const group of [/^Social DNA \d+/, /^Built in \d+/, /^Blocks \d+/]) {
+    for (const group of [/^Social DNA$/, /^Record types \d+/]) {
       await treeRow(page, group).first().press('ArrowRight', { timeout: 60_000 });
     }
-    // The tree calls TaskBlock "Task"; the page it opens says which class that is.
-    await treeRow(page, /^Task$/).click({ timeout: 60_000 });
-    await page.waitForURL((url) => url.searchParams.get('dna') === 'model|TaskBlock');
-    await treeRow(page, /^Task states$/).click();
+    // WE's built-in classes are not in the tree; the page of one is opened by its address.
+    await openSpacePath(page, shared, '/dna?dna=model%7CTaskState');
+    await page.waitForURL((url) => url.searchParams.get('dna') === 'model|TaskState');
     for (const row of ['To do', 'Doing', 'Done']) {
       await alice.page
         .getByRole('button', { name: new RegExp(`^${row}\\b`) })

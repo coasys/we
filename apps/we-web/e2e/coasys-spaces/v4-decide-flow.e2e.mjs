@@ -78,7 +78,7 @@ vertical('V4 decide flow: two approvals', (v) => {
 
   v.step(`Alice starts ${FLOW.name} on the ${CLASS} from its inspector`, async () => {
     await openOnCanvas(alice.page, question.title, { type: CLASS });
-    await alice.page.getByRole('button', { name: 'Start a workflow on this' }).first().click({ timeout: 60_000 });
+    await alice.page.getByRole('button', { name: 'Start a flow' }).first().click({ timeout: 60_000 });
     await alice.page.getByRole('menuitem', { name: FLOW.name }).click();
     const item = await untilItem(
       alice.ports,

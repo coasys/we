@@ -3,7 +3,7 @@ import { OTHER_APP_CLASS_NAMES, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
 import type { Crumb } from './bar.ts';
 import { DNA_AT, showDna } from './paths.ts';
-import { VOCABULARY_NAMES, WE_VOCABULARY } from './vocabulary.ts';
+import { WE_VOCABULARY } from './vocabulary.ts';
 
 /**
  * The space's Social DNA, named once for the three places that draw it: the tree lists it, the Social
@@ -26,7 +26,7 @@ const quoted = (names: string[]) => `[${names.map((n) => `'${n}'`).join(', ')}]`
 const table = (entries: [string, string][]) => `{ ${entries.map(([k, v]) => `${k}: ${v}`).join(', ')} }`;
 
 /*
-  The three groups. Each class is `{ id, label, icon }` — `id` its name, which is also what `distinct`
+  The classes. Each class is `{ id, label, icon }` — `id` its name, which is also what `distinct`
   lists each by, so two apps' classes of one name are one row — and another app's carries its
   `namespace` as well, shown for the reader, not used to tell classes apart.
 */
@@ -35,22 +35,6 @@ const asClass = 'k, { id: k.value, label: k.label, icon: k.icon }';
 
 /** The space's own models, as the record lists know them. */
 export const SPACE_CLASSES = `recordTypes.creatable.filter(k, k.group == 'This space').map(${asClass})`;
-
-/** WE's vocabulary classes, in the settings' order and words. */
-const VOCABULARY_CLASSES = `[${WE_VOCABULARY.map(
-  (cls) => `{ id: '${cls.name}', label: '${cls.label}', icon: '${cls.icon}' }`,
-).join(', ')}]`;
-
-/**
- * WE's built-in blocks. Every built-in class `recordTypes.creatable` lists is a block, since only a block
- * has a way to be made (`creationPath`), so no list of block names is kept here. A vocabulary class
- * is left out all the same: it is listed as a row of its own, and the rule that keeps one out of
- * `recordTypes.creatable` comes from another package, where a change would otherwise list it twice.
- */
-const BLOCK_CLASSES = `recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ${VOCABULARY_NAMES})).map(${asClass})`;
-
-/** WE's: its vocabulary, then its built-in blocks. */
-export const WE_CLASSES = `distinct(${VOCABULARY_CLASSES}, ${BLOCK_CLASSES})`;
 
 /**
  * Another app's classes, flat and by name: every class the space carries that nothing here declares —
@@ -66,34 +50,18 @@ export const OTHER_CLASSES = [
 ].join('');
 
 /**
- * The groups the classes are listed in — Models, then the built-in ones. Each group is
- * `{ key, label, classes, rows, sub }`:
+ * The group the classes are listed in — Record types, `{ key, label, classes, rows }`: `classes` is
+ * what a count and a "this class is in here" test read, `rows` the classes listed in the group.
  *
- * - `classes` is every class in the group, nested ones included: what a count, a "this class is in
- *   here" test and the page's sections read.
- * - `rows` is the classes listed directly in the group, and `sub` its nested groups, each
- *   `{ key, label, classes }`, listed after the rows.
- *
- * Models is the space's own models and then other apps' classes, one list: who wrote a class is said
+ * Record types is the space's own and then other apps' classes, one list: who wrote a class is said
  * by its namespace, quietly, not by a group of its own. A name the space and another app both carry
- * is one row, the space's. Models is listed even with nothing in it, since it is one of the three
- * things Social DNA holds; the built-in group is listed when it has anything.
- *
- * Only the built-in group nests: its vocabulary classes are its rows, and the blocks sit together
- * in one "Blocks" group at the end. They are different kinds of thing, a community's own definitions
- * and the kinds of content, and every block listed among the vocabulary classes buried them.
+ * is one row, the space's. It is listed even with nothing in it.
  */
 export const MODEL_CLASSES = `distinct(${SPACE_CLASSES}, ${OTHER_CLASSES})`;
-const MODELS_GROUP = `{ key: 'models', label: 'Models', classes: ${MODEL_CLASSES}, rows: ${MODEL_CLASSES}, sub: [] }`;
-const BUILT_IN = `{ key: 'we', label: 'Built in', classes: ${WE_CLASSES}, rows: ${VOCABULARY_CLASSES}, sub: [{ key: 'blocks', label: 'Blocks', classes: ${BLOCK_CLASSES} }].filter(s, count(s.classes) > 0) }`;
-export const CLASS_GROUPS = `[${MODELS_GROUP}, ${BUILT_IN}].filter(g, g.key == 'models' || count(g.classes) > 0)`;
-/** One of those groups by its key, as a list of it or of nothing — for the places that draw them apart. */
-export const classGroup = (key: 'models' | 'we'): string => `${CLASS_GROUPS}.filter(g, g.key == '${key}')`;
+const MODELS_GROUP = `{ key: 'models', label: '${SOCIAL_DNA_LABELS.models}', classes: ${MODEL_CLASSES}, rows: ${MODEL_CLASSES} }`;
+export const CLASS_GROUPS = `[${MODELS_GROUP}]`;
 /** The flows a record can go through: written, not put away — Social DNA's Flows. */
 export const FLOW_DEFINITIONS = 'workflows.list.filter(f, !f.archived)';
-
-/** How many classes there are. */
-export const CLASS_COUNT = `sum(${CLASS_GROUPS}.map(g, count(g.classes)))`;
 
 export { DNA_AT };
 /** The kind in focus (`model`, `policy`), what of it (a class's name, a rule's words), and a record of the class. */
@@ -242,7 +210,7 @@ export const editDna: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: `${DNA_KIND} == '${MODEL}' && (${MODEL_SHAPE})` },
-    then: editButton('Edit model', { $invoke: 'shell.openRecordTypeEditor', args: [{ $: MODEL_SHAPE }] }),
+    then: editButton('Edit record type', { $invoke: 'shell.openRecordTypeEditor', args: [{ $: MODEL_SHAPE }] }),
     else: editButton('Edit in settings', { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] }),
   },
 };

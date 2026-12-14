@@ -1,23 +1,16 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
-  type Choice,
-  chooseTemplate,
-  chooseTheme,
   closeWhenCompact,
   field,
   formModal,
   MEMBERS,
   peopleTooltip,
-  SPACE_TEMPLATE_CHOICES,
-  SPACE_THEME_CHOICES,
   spaceFace,
-  templateChoice,
-  themeChoice,
   TREE_LEAD,
   treeRow,
 } from '@we/template-kit';
 
-import { CLASS_COUNT, classGroup, FLOW_DEFINITIONS, MODEL, POLICY, POLICY_RULES } from './dna.ts';
+import { CLASS_GROUPS, FLOW_DEFINITIONS, MODEL } from './dna.ts';
 import { countPill, liveDot } from './marks.ts';
 import {
   callPath,
@@ -31,12 +24,11 @@ import {
   ROW_ID,
   SELECTED_EXPR,
   showDna,
-  VIEW_PARAM,
 } from './paths.ts';
 
 /**
- * The space as a tree: its Feed, its calls, its running flows, its people, its Social DNA and its
- * themes, under the space's name and what it is for. Nico's d12 inner sidebar, built on `we-tree`.
+ * The space as a tree: its Feed, its calls, its running flows, its people and its Social DNA,
+ * under the space's name and what it is for. Nico's d12 inner sidebar, built on `we-tree`.
  *
  * Each group is a query, not a list somebody keeps: a call held, a workflow written, a member joining
  * — each appears here because it exists. Choosing a row navigates; the view beside the tree draws
@@ -95,7 +87,8 @@ const holding = (value: string, within: { when: string; up: SchemaProp }[]) => {
  * caret on it promised rows that were not there — `expandable` says otherwise where the count is not
  * of rows (running flows are counted and not listed). `tone` colours the count — Calls goes green
  * while one is running. `action` is a control beside the count, the + that makes one more. `nested`
- * draws it as a row inside another group, and `kind` is its value's prefix (`group|<key>`).
+ * draws it as a row inside another group, and `kind` is its value's prefix (`group|<key>`). A group with
+ * no `count` shows none (Social DNA's is not a number of anything a member counts).
  */
 const group = (
   key: string,
@@ -103,7 +96,7 @@ const group = (
   icon: string,
   children: SchemaNode[],
   opts: {
-    count: string;
+    count?: string;
     tone?: SchemaProp;
     action?: SchemaNode;
     openness?: { open: SchemaProp; onOpenChange: SchemaProp };
@@ -121,12 +114,19 @@ const group = (
       open: isOpen(`${opts.kind ?? 'group'}|${key}`),
       onOpenChange: toggle(`${opts.kind ?? 'group'}|${key}`),
     }),
-    expandable: opts.expandable ?? { $: `${opts.count} > 0` },
-    badge: {
-      type: 'Row',
-      props: { gap: '100', ay: 'center' },
-      children: [countPill(opts.count, opts.tone), ...(opts.action ? [opts.action] : [])],
-    },
+    expandable: opts.expandable ?? { $: `${opts.count ?? '0'} > 0` },
+    ...(opts.count === undefined && !opts.action
+      ? {}
+      : {
+          badge: {
+            type: 'Row',
+            props: { gap: '100', ay: 'center' },
+            children: [
+              ...(opts.count === undefined ? [] : [countPill(opts.count, opts.tone)]),
+              ...(opts.action ? [opts.action] : []),
+            ],
+          },
+        }),
     children,
   });
 
@@ -241,14 +241,14 @@ const RUN_WORKFLOW = "split(event.detail.value, '|')[1]";
 const RUN_RECORD = "split(event.detail.value, '|')[2]";
 
 /**
- * Active flows: what is going on in the space — every record still going through one of its flows,
+ * Flows: what is going on in the space — every record still going through one of its flows,
  * the one with the latest activity first, named by what it is and marked with the step it is at. A
  * record in two flows is two rows. Its row opens the flows page (`group|workflows`); a record's row
  * opens its flow there with the record chosen. What a flow *is* is listed under Social DNA.
  */
 const activeFlows = group(
   'workflows',
-  'Active flows',
+  'Flows',
   'flow-arrow',
   [
     {
@@ -322,14 +322,13 @@ const people = group(
 );
 
 /*
-  Social DNA: what the space has defined about itself — its Models (its own and other apps' classes),
-  its Flows, its Templates, WE's built-in classes and its policy. Four levels — the group, each group
-  in it, each class or flow or template, and for the policy each rule — so the tree is the space's own
-  graph read as an outline, the same classes the canvas draws.
+  Social DNA: what the space has defined about itself — its Record types (its own and other apps'
+  classes) and its Flows. Three levels — the group, each group in it, each class or flow — so the tree
+  is the space's own graph read as an outline. What only a builder needs (WE's built-in classes, the
+  policy, templates, views, themes) is in the space's settings, under Advanced.
 
-  Values are `dnagroup|<group>` for a group of classes (`models`, `we`, `we.blocks`) and for the flows
-  (`dnagroup|flows`), `dna|model|<name>` for a class — any class, whoever wrote it — and
-  `dnaprop|policy|<rule>` for one rule of the policy. Templates keeps `group|templates`. A class is a
+  Values are `dnagroup|<group>` for the record types (`models`) and for the flows (`dnagroup|flows`),
+  and `dna|model|<name>` for a class — any class, whoever wrote it. A class is a
   leaf: its records are on its page (or on the vocabulary map, in Canvas mode), never rows under it
   here, since a class can hold thousands.
 */
@@ -391,9 +390,8 @@ const holdsFocus = (classes: string) =>
   `startsWith(${DNA_AT}, '${MODEL}|') && ${classes}.exists(c, c.id == split(${DNA_AT}, '|')[1])`;
 
 /**
- * A group of classes, open while a class in it is in focus: its own classes a row each, then its
- * nested groups (the built-in group's Blocks), each a row holding its classes. `items` lists the group,
- * or nothing where it has nothing to list.
+ * The group of classes, open while a class in it is in focus: its classes a row each. `items` lists
+ * the group.
  */
 const classGroupRows = (items: string): SchemaNode => ({
   type: '$each',
@@ -403,252 +401,14 @@ const classGroupRows = (items: string): SchemaNode => ({
       nested: true,
       value: { $: "'dnagroup|' + group.key" },
       label: { $: 'group.label' },
-      icon: { $: "group.key == 'we' ? 'cube' : 'shapes'" },
+      icon: 'shapes',
       ...revealing("'dnagroup|' + group.key", holdsFocus('group.classes'), "'all'"),
       expandable: { $: 'count(group.classes) > 0' },
       badge: countPill('count(group.classes)'),
-      children: [
-        classRows('group.rows'),
-        {
-          type: '$each',
-          props: { items: { $: 'group.sub' }, as: 'sub' },
-          children: [
-            treeRow({
-              nested: true,
-              value: { $: "'dnagroup|' + group.key + '.' + sub.key" },
-              label: { $: 'sub.label' },
-              icon: 'squares-four',
-              ...revealing("'dnagroup|' + group.key + '.' + sub.key", holdsFocus('sub.classes'), "'all'"),
-              expandable: { $: 'count(sub.classes) > 0' },
-              badge: countPill('count(sub.classes)'),
-              children: [classRows('sub.classes')],
-            }),
-          ],
-        },
-      ],
+      children: [classRows('group.rows')],
     }),
   ],
 });
-
-/** The space's policy: who may do what, one rule a row, as the people settings word them. */
-const policyKind: SchemaNode = treeRow({
-  nested: true,
-  value: { $: "'dnakind|policy'" },
-  label: POLICY.label,
-  icon: POLICY.icon,
-  ...revealing("'dnakind|policy'", `startsWith(${DNA_AT}, 'policy|')`, "'policy'"),
-  expandable: { $: `count(${POLICY_RULES}) > 0` },
-  badge: countPill(`count(${POLICY_RULES})`),
-  children: [
-    {
-      type: '$each',
-      props: { items: { $: POLICY_RULES }, as: 'rule' },
-      // By its words, which are also what the vocabulary map knows it by.
-      children: [treeRow({ nested: true, value: { $: "'dnaprop|policy|' + rule" }, label: { $: 'rule' } })],
-    },
-  ],
-});
-
-/*
-  How the space looks: the templates and the themes somebody would switch between here, each with the
-  star on the space's default and the things the rail's pickers offer — reset the layout (on the one
-  in use, once it has been moved), edit, fork. What a row *is* is the template kit's
-  (\`templateChoice\`, \`themeChoice\`), shared with those pickers; this only draws it as a tree row. The
-  one in use is ticked, since the tree's own selection follows the address.
-*/
-
-/** A template or theme as a row of the tree, by what the kit says the row is. */
-const choiceRow = (kind: 'template' | 'theme', choice: Choice): SchemaNode =>
-  treeRow({
-    nested: true,
-    value: { $: `'${kind}|' + ${kind}.id` },
-    label: choice.label,
-    icon: choice.icon,
-    isDefault: choice.isDefault,
-    actions: choice.actions,
-    badge: {
-      type: '$if',
-      props: { condition: choice.selected, then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } } },
-    },
-  });
-
-/** The + beside a group's count: make another. */
-const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
-  type: 'we-tooltip',
-  props: { content: tooltip, placement: 'top' },
-  children: [
-    {
-      type: 'we-button',
-      props: { size: 'xs', variant: 'ghost', square: true, label: tooltip, onClick },
-      children: [{ type: 'we-icon', props: { name: 'plus' } }],
-    },
-  ],
-});
-
-const templatesGroup = group(
-  'templates',
-  'Space templates',
-  'layout',
-  [
-    {
-      type: '$each',
-      props: { items: { $: SPACE_TEMPLATE_CHOICES }, as: 'template' },
-      children: [choiceRow('template', templateChoice())],
-    },
-  ],
-  {
-    nested: true,
-    count: `count(${SPACE_TEMPLATE_CHOICES})`,
-    action: newButton('New template', { $invoke: 'shell.startFresh' }),
-  },
-);
-
-/**
- * The views this space can show in place of one of its own parts — a flow builder, a map of the
- * calls, another person page — under the part they would take. Pressing one shows it there for this
- * reader, and goes there; pressing it again goes back to the space's default. Making one the default
- * for everyone is in the space's settings. The + makes a new one for a part, named in the host's
- * dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
- */
-/** Where each part of the space that has a page of its own is, for a view row to go to. */
-const SLOT_PAGES = `{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
-
-/**
- * Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions.
- * With `toggle`, a view already shown there goes back to the space's default instead.
- */
-const showViewIn = (slot: string, view: string, toggle = false): SchemaProp[] => [
-  {
-    $invoke: 'navigation.setParam',
-    args: [
-      { $: `'view-' + ${slot}` },
-      { $: toggle ? `navigation.params['view-' + ${slot}] == ${view} ? null : ${view}` : view },
-    ],
-  },
-  {
-    $if: {
-      condition: { $: `${slot} == 'canvas'` },
-      then: { $invoke: 'navigation.setParam', args: [VIEW_PARAM, 'canvas'] },
-    },
-  },
-  {
-    $if: {
-      condition: { $: `${SLOT_PAGES}[${slot}]` },
-      then: [
-        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
-        { $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + ${SLOT_PAGES}[${slot}]` }] },
-      ],
-    },
-  },
-  {
-    $if: {
-      condition: { $: `${slot} == 'channel'` },
-      then: [
-        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
-        { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceSettings.currentSpace.root') }] },
-      ],
-    },
-  },
-];
-
-const SLOTS_WITH_VIEWS = 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)';
-const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
-const VIEW_OF = "split(event.detail.value, '|')[2]";
-
-const viewsGroup = group(
-  'views',
-  'Views',
-  'squares-four',
-  [
-    {
-      type: '$each',
-      props: { items: { $: SLOTS_WITH_VIEWS }, as: 'slot' },
-      children: [
-        {
-          type: '$each',
-          props: { items: { $: 'slot.options' }, as: 'option' },
-          children: [
-            treeRow({
-              nested: true,
-              value: { $: "'view|' + slot.id + '|' + option.id" },
-              label: { $: "option.name + ' · ' + slot.label" },
-              icon: { $: 'option.icon' },
-              /*
-                Edit it where it is drawn: shown in its part, then the editor opened on it there — as
-                a template's row offers its edit. Only a stored copy, and one of the space's own only
-                for whoever runs the space; editing needs the host's editor (`shell`).
-              */
-              actions: [
-                {
-                  icon: 'pencil-simple',
-                  tooltip: 'Edit this view',
-                  when: {
-                    $: 'shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
-                  },
-                  onClick: [
-                    ...showViewIn('slot.id', 'option.id'),
-                    { $invoke: 'shell.editView', args: [{ $: 'option.id' }] },
-                  ],
-                },
-              ],
-              badge: {
-                type: '$if',
-                props: {
-                  condition: { $: "navigation.params['view-' + slot.id] == option.id" },
-                  then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } },
-                },
-              },
-            }),
-          ],
-        },
-      ],
-    },
-  ],
-  {
-    nested: true,
-    count: `sum(${SLOTS_WITH_VIEWS}.map(s, count(s.options)))`,
-    // Which part the new view is for, then the host's dialog names it — see `shell.startView`.
-    action: {
-      type: '$if',
-      props: {
-        condition: { $: 'shell && count(spaceSettings.viewSlots) > 0' },
-        then: {
-          type: 'DropdownMenu',
-          props: {
-            triggerIcon: 'plus',
-            triggerVariant: 'ghost',
-            triggerTitle: 'New view',
-            size: 'xs',
-            itemSize: 'sm',
-            placement: 'bottom-end',
-            items: { $: "spaceSettings.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })" },
-            onSelect: { $invoke: 'shell.startView', args: [{ $: 'find(spaceSettings.viewSlots, { id: arg.id })' }] },
-          },
-        },
-      },
-    },
-  },
-);
-
-/** Pressing a view: show it in its part, or go back to the default, and go to that part. */
-const chooseView: SchemaProp[] = showViewIn(VIEW_SLOT_OF, VIEW_OF, true);
-
-const themesGroup = group(
-  'themes',
-  'Themes',
-  'palette',
-  [
-    {
-      type: '$each',
-      props: { items: { $: SPACE_THEME_CHOICES }, as: 'theme' },
-      children: [choiceRow('theme', themeChoice())],
-    },
-  ],
-  {
-    count: `count(${SPACE_THEME_CHOICES})`,
-    action: newButton('New theme', { $invoke: 'shell.startThemeFork' }),
-  },
-);
 
 /**
  * Social DNA is open while saved open, or while something in it is in focus or chosen — a definition
@@ -663,28 +423,14 @@ const SOCIAL_DNA_HELD = holding('group|dna', [
 ]);
 
 /**
- * Everything the space has defined about itself — see above: Models, Flows, Templates, then WE's
- * built-in classes and the policy. It always holds something (Models, Flows and Templates are listed
- * empty), so it always opens; its count is of its classes.
+ * What the space has defined about itself — see above: its Record types and its Flows. Record types
+ * is listed even when empty, so it always opens. What only a space's builder needs (WE's built-in
+ * classes, the policy, templates, views, themes) is in the space's settings, under Advanced.
  */
-const socialDna = group(
-  'dna',
-  'Social DNA',
-  'dna',
-  [
-    classGroupRows(classGroup('models')),
-    flowDefinitions,
-    templatesGroup,
-    viewsGroup,
-    classGroupRows(classGroup('we')),
-    policyKind,
-  ],
-  {
-    count: CLASS_COUNT,
-    expandable: true,
-    openness: SOCIAL_DNA_HELD,
-  },
-);
+const socialDna = group('dna', 'Social DNA', 'dna', [classGroupRows(CLASS_GROUPS), flowDefinitions], {
+  expandable: true,
+  openness: SOCIAL_DNA_HELD,
+});
 
 /** A class row's kind and name — `dna|model|<name>`. */
 const DEF_KIND = "split(event.detail.value, '|')[1]";
@@ -810,39 +556,6 @@ const onSelect: SchemaProp = [
     },
   },
   { $if: { condition: { $: "event.detail.value == 'dnagroup|flows'" }, then: FLOWS_HELD.press } },
-  // A kind of definition opens as a group does, and is lit on the map with all it holds.
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'dnakind|')" },
-      then: [{ $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } }, showDna(ROW_ID), shutOnPhone],
-    },
-  },
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'view|')" },
-      then: [...chooseView, shutOnPhone],
-    },
-  },
-  // A template or a theme is worn by choosing it, as in the rail's pickers.
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'template|')" },
-      then: chooseTemplate(ROW_ID),
-    },
-  },
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'theme|')" },
-      then: chooseTheme(ROW_ID),
-    },
-  },
-  // One rule of the policy, lit on the map by its words.
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'dnaprop|policy|')" },
-      then: [showDna("'policy|' + split(event.detail.value, '|')[2]"), shutOnPhone],
-    },
-  },
 ];
 
 /**
@@ -1073,7 +786,7 @@ export const treeSection: SchemaNode = {
   $localState: {
     openRows: {
       type: 'array',
-      // Calls and Active flows start open: what is going on in the space, before what it has defined.
+      // Calls and Flows start open: what is going on in the space, before what it has defined.
       initial: ['group|calls', 'group|workflows'],
       persist: 'coasys.tree.open',
     },
@@ -1095,7 +808,7 @@ export const treeSection: SchemaNode = {
             is the one thing that folds. Guides drop from each row's glyph, so a lead's width is given.
           */
           props: { label: 'This space', selected: { $: SELECTED_EXPR }, onSelect, caret: 'end', lead: TREE_LEAD },
-          children: [feedRow, calls, activeFlows, people, socialDna, themesGroup],
+          children: [feedRow, calls, activeFlows, people, socialDna],
         },
       ],
     },

@@ -10,7 +10,7 @@ import { getEntityForDataset } from '@we/backend-ad4m';
 import { createSpace } from '../steps/space.mjs';
 import { until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, shaclNames, spacePerspective } from './dna.mjs';
-import { enableTargets, openSpacePath, openSpaceSettings, rowCount } from './steps.mjs';
+import { enableTargets, openSpacePath, openSpaceSettings, rowCount, treeRow } from './steps.mjs';
 
 const SPACE = 'Team DNA';
 const FIELD = 'priority';
@@ -23,8 +23,11 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
     shared = await createSpace(alice.page, alice.account, SPACE);
     perspective = await spacePerspective(alice.client, shared);
     await openSpacePath(alice.page, shared);
-    before = await rowCount(alice.page, 'Social DNA');
-    assert.ok(Number.isInteger(before), 'the Social DNA row shows a count');
+    await treeRow(alice.page, /^Social DNA$/)
+      .first()
+      .press('ArrowRight', { timeout: 60_000 });
+    before = await rowCount(alice.page, 'Record types');
+    assert.ok(Number.isInteger(before), 'the Record types row shows a count');
     await installDnaThroughUi(alice, SPACE, perspective);
   });
 
@@ -46,9 +49,9 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
         .waitFor({ timeout: 60_000 });
     }
     await until(
-      () => rowCount(alice.page, 'Social DNA'),
+      () => rowCount(alice.page, 'Record types'),
       (n) => n >= before + DNA.classes.length,
-      { timeout: 60_000, what: 'the Social DNA count to include the package' },
+      { timeout: 60_000, what: 'the Record types count to include the package' },
     );
   });
 
@@ -121,7 +124,7 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
     // By its label alone: a card out of view is named by that until it is brought in.
     const card = page.getByRole('button', { name: new RegExp(`^${cls.name}\\b`) });
     await card.press('Enter', { timeout: 60_000 });
-    await page.getByRole('button', { name: 'Edit model' }).click({ timeout: 60_000 });
+    await page.getByRole('button', { name: 'Edit record type' }).click({ timeout: 60_000 });
     await page.getByRole('button', { name: 'Add property' }).click();
     await page.getByPlaceholder('Property name…').last().fill(FIELD);
     await page.getByRole('button', { name: 'Save changes' }).click();

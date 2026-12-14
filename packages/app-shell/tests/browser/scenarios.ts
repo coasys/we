@@ -2676,7 +2676,7 @@ const coasysCallBar = (live = true): Scenario => {
 
 /**
  * The Coasys flows page, from the bundle itself, under Glow: one flow shown (`?flow=`) with three
- * records going through it, the second chosen (`?card=`) as a row under Active flows chooses it.
+ * records going through it, the second chosen (`?card=`) as a row under Flows chooses it.
  */
 /** The Coasys spec map: the page as the bundle carries it, in the theme it is seen in. */
 const coasysSpecMap = (): Scenario => {
@@ -2967,7 +2967,7 @@ const coasysTreeDna = (): Scenario => {
     },
     stores: {
       // A flow written, three records through it and two still running, and one put away: Social DNA
-      // lists the first, and Active flows lists the two running in it, the latest first.
+      // lists the first, and Flows lists the two running in it, the latest first.
       workflowStore: {
         list: [
           { name: 'review', label: 'Review', archived: false, records: 3, running: 2, editable: true, entities: [] },

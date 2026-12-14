@@ -375,7 +375,7 @@ function lanes(source: string, editing: boolean): SchemaNode {
                       type: 'Row',
                       props: { gap: '200', ay: 'center', mt: `${MID - 14}px`, ml: '300', flexShrink: '0' },
                       children: [
-                        iconButton('plus', 'Add a step to the start of this lane', [
+                        iconButton('plus', 'Add a step to the start of this line', [
                           { $setLocal: 'addStepLane', value: { $: 'lane.index' } },
                           { $setLocal: 'addStepAfter', value: '' },
                         ]),
@@ -419,7 +419,7 @@ function exceptions(source: string, editing: boolean): SchemaNode {
         type: '$if',
         props: {
           condition: { $: `count(${source}.exceptions) || ${editing}` },
-          then: text('Other moves', { variant: 'label', color: 'text-muted' }),
+          then: text('Other next steps', { variant: 'label', color: 'text-muted' }),
         },
       },
       {
@@ -435,7 +435,7 @@ function exceptions(source: string, editing: boolean): SchemaNode {
                 ? [
                     iconButton(
                       'x',
-                      'Remove this move',
+                      'Remove this next step',
                       apply("{ op: 'removeException', from: move.from, to: move.to }"),
                     ),
                   ]
@@ -485,7 +485,7 @@ function exceptions(source: string, editing: boolean): SchemaNode {
                       { $setLocal: 'excTo', value: '' },
                     ],
                   },
-                  children: [text('Add move')],
+                  children: [text('Add next step')],
                 },
               ],
             } satisfies SchemaNode,
@@ -710,7 +710,7 @@ const recordRow = (f: FlowChoice): SchemaNode => ({
           type: '$if',
           props: {
             condition: { $: 'rec.stalled' },
-            then: chip('Stuck between two moves — one has to be withdrawn', 'warning-soft', true),
+            then: chip('Stuck: two next steps are agreed, and one must be withdrawn', 'warning-soft', true),
           },
         },
         { type: 'Row', props: { flex: '1' } },
@@ -781,7 +781,7 @@ const recordRow = (f: FlowChoice): SchemaNode => ({
           type: 'Row',
           props: { gap: '200', ay: 'center', wrap: true },
           children: [
-            text('Move to', { variant: 'footnote', color: 'text-muted' }),
+            text('Next step', { variant: 'footnote', color: 'text-muted' }),
             {
               type: '$each',
               props: { items: { $: 'rec.next' }, as: 'to' },
@@ -917,7 +917,7 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
       props: {
         condition: { $: `!${shownLanes(f)}.fits` },
         then: text(
-          'This workflow was not written as lanes, so it is shown as one line with every other move listed below it.',
+          'This flow was not written as lines, so it is shown as one line of steps with every other next step listed below it.',
           {
             variant: 'footnote',
             color: 'text-faint',
@@ -993,7 +993,7 @@ const openWorkflow = (f: FlowChoice): SchemaNode => ({
             variant: { $: "local.workflowAsGraph ? 'ghost' : 'soft'" },
             onClick: { $setLocal: 'workflowAsGraph', value: false },
           },
-          children: [text('Lanes')],
+          children: [text('Steps')],
         },
         {
           type: 'we-button',
@@ -1024,7 +1024,7 @@ const openWorkflow = (f: FlowChoice): SchemaNode => ({
       type: 'Row',
       props: { gap: '200', ay: 'center', wrap: true },
       children: [
-        text('Going through it', { variant: 'label' }),
+        text('In use', { variant: 'label' }),
         chip({ $: `count(${shown(f)}.records)` }),
         {
           type: '$if',
@@ -1048,7 +1048,7 @@ const openWorkflow = (f: FlowChoice): SchemaNode => ({
         },
         else: text(
           {
-            $: `${taskFlowShown(f)} ? 'Tasks join this workflow the first time somebody moves them on the board.' : 'Nothing yet. Start this workflow on a record from its inspector.'`,
+            $: `${taskFlowShown(f)} ? 'Tasks join this flow the first time somebody moves them on the board.' : 'Nothing yet. Start this flow on a record from its inspector.'`,
           },
           {
             variant: 'footnote',
@@ -1171,7 +1171,7 @@ const draftHeader = (f: FlowChoice): SchemaNode => ({
       props: {
         condition: { $: "workflows.capabilities.contention == 'stall'" },
         then: text(
-          'If two moves out of one step are both agreed, the record stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.',
+          'If two next steps out of one step are both agreed, the record stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.',
           { variant: 'footnote', color: 'text-faint' },
         ),
       },
@@ -1193,7 +1193,7 @@ const draftEditor = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
   props: { gap: '500', width: '100%' },
   // Whatever was written is lost with the page, so leaving it asks while there is anything to lose.
-  leaveGuard: { when: { $: `${DRAFT}.dirty` }, message: 'This workflow is not saved.' },
+  leaveGuard: { when: { $: `${DRAFT}.dirty` }, message: 'This flow is not saved.' },
   children: [draftHeader(f), lanes(DRAFT, true), exceptions(DRAFT, true)],
 });
 
@@ -1221,7 +1221,7 @@ const newWorkflowModal: SchemaNode = formModal({
       else: { $setLocal: 'newWorkflowOpen', value: false },
     },
   },
-  title: 'New workflow',
+  title: 'New flow',
   size: 'sm',
   localState: {
     workflowLabel: { type: 'string', initial: '' },
@@ -1424,12 +1424,12 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
       type: 'Row',
       props: { gap: '200', ay: 'center' },
       children: [
-        text('Workflows', { variant: 'label', flex: '1' }),
+        text('Flows', { variant: 'label', flex: '1' }),
         {
           type: '$if',
           props: {
             condition: { $: CAN_EDIT },
-            then: iconButton('plus', 'New workflow', { $setLocal: 'newWorkflowOpen', value: true }),
+            then: iconButton('plus', 'New flow', { $setLocal: 'newWorkflowOpen', value: true }),
           },
         },
       ],
@@ -1452,7 +1452,7 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
           type: '$if',
           props: {
             condition: { $: '!count(workflows.list)' },
-            then: text('No workflows yet.', { variant: 'footnote', color: 'text-faint' }),
+            then: text('No flows yet.', { variant: 'footnote', color: 'text-faint' }),
           },
         },
         else: {
@@ -1554,16 +1554,14 @@ export function workflowsPage(band: Record<string, string>, f: FlowChoice = LOCA
                 type: 'Column',
                 // Never wider than the lane: a docked pane narrower than 16rem still fits.
                 props: { flex: '1', minWidth: 'min(16rem, 100%)', gap: '400' },
-                children: [
-                  workflowPane(f, text('Choose a workflow to see what is going through it.', { color: 'text-faint' })),
-                ],
+                children: [workflowPane(f, text('Choose a flow to see what is in use.', { color: 'text-faint' }))],
               },
             ],
           },
           else: {
             type: 'Column',
             props: { width: '100%', maxWidth: 'var(--we-layout-md)', ...band },
-            children: [text('Workflows are not available in this space.', { color: 'text-faint' })],
+            children: [text('Flows are not available in this space.', { color: 'text-faint' })],
           },
         },
       },
@@ -1636,7 +1634,7 @@ const inspectorMoves: SchemaNode = {
           type: 'Row',
           props: { gap: '100', ay: 'center', wrap: true },
           children: [
-            text('Move to', { variant: 'footnote', color: 'text-muted' }),
+            text('Next step', { variant: 'footnote', color: 'text-muted' }),
             {
               type: '$each',
               props: { items: { $: 'inWorkflow.next' }, as: 'to' },
@@ -1709,14 +1707,14 @@ export function workflowsSection(opts: {
         props: { gap: '100' },
         children: [
           foldingSectionLabel({
-            label: 'Workflows',
+            label: 'Flows',
             count: `count(${mine})`,
             open: opts.open,
             action: {
               type: 'DropdownMenu',
               props: {
                 triggerIcon: 'flow-arrow',
-                triggerTitle: 'Start a workflow on this',
+                triggerTitle: 'Start a flow',
                 triggerVariant: 'ghost',
                 size: 'xs',
                 itemSize: 'sm',
@@ -1779,7 +1777,7 @@ export function workflowsSection(opts: {
                     type: '$if',
                     props: {
                       condition: { $: `!count(${mine})` },
-                      then: text('Not going through any workflow.', { variant: 'footnote', color: 'text-faint' }),
+                      then: text('Not in any flow.', { variant: 'footnote', color: 'text-faint' }),
                     },
                   },
                 ],

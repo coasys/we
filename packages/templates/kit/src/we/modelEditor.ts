@@ -668,7 +668,7 @@ const shapeWizardModal: SchemaNode = {
       type: 'we-text',
       slot: 'header',
       props: { variant: 'heading-md', textAlign: 'center' },
-      children: [{ $: "weApp.recordTypes.editingId ? 'Edit model' : 'New model'" }],
+      children: [{ $: "weApp.recordTypes.editingId ? 'Edit record type' : 'New record type'" }],
     },
     {
       type: 'Column',

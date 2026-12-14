@@ -1804,145 +1804,6 @@ export const seedBundles: Bundle[] = [
                                 },
                               },
                             },
-                            {
-                              $if: {
-                                condition: { $: "startsWith(event.detail.value, 'dnakind|')" },
-                                then: [
-                                  { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
-                                  {
-                                    $if: {
-                                      condition: { $: "navigation.params.view == 'canvas'" },
-                                      then: {
-                                        $invoke: 'navigation.setParam',
-                                        args: ['dna', { $: "split(event.detail.value, '|')[1]" }],
-                                      },
-                                      else: {
-                                        $invoke: 'navigation.navigate',
-                                        args: [
-                                          { $: "navigation.spacePath + '/dna'" },
-                                          { $: "{ query: { dna: split(event.detail.value, '|')[1] } }" },
-                                        ],
-                                      },
-                                    },
-                                  },
-                                  {
-                                    $if: {
-                                      condition: { $: "surface.tier == 'base'" },
-                                      then: { $invoke: 'layout.setLaneCollapsed', args: ['tree', true] },
-                                    },
-                                  },
-                                ],
-                              },
-                            },
-                            {
-                              $if: {
-                                condition: { $: "startsWith(event.detail.value, 'view|')" },
-                                then: [
-                                  {
-                                    $invoke: 'navigation.setParam',
-                                    args: [
-                                      { $: "'view-' + split(event.detail.value, '|')[1]" },
-                                      {
-                                        $: "navigation.params['view-' + split(event.detail.value, '|')[1]] == split(event.detail.value, '|')[2] ? null : split(event.detail.value, '|')[2]",
-                                      },
-                                    ],
-                                  },
-                                  {
-                                    $if: {
-                                      condition: { $: "split(event.detail.value, '|')[1] == 'canvas'" },
-                                      then: { $invoke: 'navigation.setParam', args: ['view', 'canvas'] },
-                                    },
-                                  },
-                                  {
-                                    $if: {
-                                      condition: {
-                                        $: "{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[split(event.detail.value, '|')[1]]",
-                                      },
-                                      then: [
-                                        { $invoke: 'navigation.setParam', args: ['view', null] },
-                                        {
-                                          $invoke: 'navigation.navigate',
-                                          args: [
-                                            {
-                                              $: "navigation.spacePath + { channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[split(event.detail.value, '|')[1]]",
-                                            },
-                                          ],
-                                        },
-                                      ],
-                                    },
-                                  },
-                                  {
-                                    $if: {
-                                      condition: { $: "split(event.detail.value, '|')[1] == 'channel'" },
-                                      then: [
-                                        { $invoke: 'navigation.setParam', args: ['view', null] },
-                                        {
-                                          $invoke: 'navigation.navigate',
-                                          args: [
-                                            {
-                                              $: "navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root)",
-                                            },
-                                          ],
-                                        },
-                                      ],
-                                    },
-                                  },
-                                  {
-                                    $if: {
-                                      condition: { $: "surface.tier == 'base'" },
-                                      then: { $invoke: 'layout.setLaneCollapsed', args: ['tree', true] },
-                                    },
-                                  },
-                                ],
-                              },
-                            },
-                            {
-                              $if: {
-                                condition: { $: "startsWith(event.detail.value, 'template|')" },
-                                then: {
-                                  $invoke: 'appearance.switchTemplate',
-                                  args: [{ $: "split(event.detail.value, '|')[1]" }],
-                                },
-                              },
-                            },
-                            {
-                              $if: {
-                                condition: { $: "startsWith(event.detail.value, 'theme|')" },
-                                then: {
-                                  $invoke: 'appearance.applyTheme',
-                                  args: [{ $: "split(event.detail.value, '|')[1]" }],
-                                },
-                              },
-                            },
-                            {
-                              $if: {
-                                condition: { $: "startsWith(event.detail.value, 'dnaprop|policy|')" },
-                                then: [
-                                  {
-                                    $if: {
-                                      condition: { $: "navigation.params.view == 'canvas'" },
-                                      then: {
-                                        $invoke: 'navigation.setParam',
-                                        args: ['dna', { $: "'policy|' + split(event.detail.value, '|')[2]" }],
-                                      },
-                                      else: {
-                                        $invoke: 'navigation.navigate',
-                                        args: [
-                                          { $: "navigation.spacePath + '/dna'" },
-                                          { $: "{ query: { dna: 'policy|' + split(event.detail.value, '|')[2] } }" },
-                                        ],
-                                      },
-                                    },
-                                  },
-                                  {
-                                    $if: {
-                                      condition: { $: "surface.tier == 'base'" },
-                                      then: { $invoke: 'layout.setLaneCollapsed', args: ['tree', true] },
-                                    },
-                                  },
-                                ],
-                              },
-                            },
                           ],
                           caret: 'end',
                           lead: '24px',
@@ -2156,7 +2017,7 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: 'we-text',
                                     props: { truncate: true, flex: '1', minWidth: '0' },
-                                    children: ['Active flows'],
+                                    children: ['Flows'],
                                   },
                                   {
                                     type: 'Row',
@@ -2362,36 +2223,13 @@ export const seedBundles: Bundle[] = [
                                     props: { truncate: true, flex: '1', minWidth: '0' },
                                     children: ['Social DNA'],
                                   },
-                                  {
-                                    type: 'Row',
-                                    props: { gap: '100', ay: 'center' },
-                                    children: [
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: {
-                                            $: "sum([{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
-                                          },
-                                          then: {
-                                            type: 'we-badge',
-                                            props: { variant: 'soft', size: 'xs' },
-                                            children: [
-                                              {
-                                                $: "sum([{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                    ],
-                                  },
                                 ],
                               },
                               {
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
+                                    $: "[{ key: 'models', label: 'Record types', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })) }]",
                                   },
                                   as: 'group',
                                 },
@@ -2433,11 +2271,7 @@ export const seedBundles: Bundle[] = [
                                         children: [
                                           {
                                             type: 'we-icon',
-                                            props: {
-                                              name: { $: "group.key == 'we' ? 'cube' : 'shapes'" },
-                                              size: 'sm',
-                                              color: 'text-faint',
-                                            },
+                                            props: { name: 'shapes', size: 'sm', color: 'text-faint' },
                                           },
                                           {
                                             type: 'we-text',
@@ -2494,129 +2328,6 @@ export const seedBundles: Bundle[] = [
                                                         children: [{ $: 'cls.namespace' }],
                                                       },
                                                     },
-                                                  },
-                                                ],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                      {
-                                        type: '$each',
-                                        props: { items: { $: 'group.sub' }, as: 'sub' },
-                                        children: [
-                                          {
-                                            type: 'we-tree-item',
-                                            slot: 'children',
-                                            props: {
-                                              value: { $: "'dnagroup|' + group.key + '.' + sub.key" },
-                                              open: {
-                                                $: "(('dnagroup|' + group.key + '.' + sub.key) in local.openRows) || ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') && sub.classes.exists(c, c.id == split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])))",
-                                              },
-                                              onOpenChange: {
-                                                $if: {
-                                                  condition: {
-                                                    $: "!event.detail.open && ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') && sub.classes.exists(c, c.id == split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])))",
-                                                  },
-                                                  then: [
-                                                    { $invoke: 'navigation.setParam', args: ['dna', { $: "'all'" }] },
-                                                    {
-                                                      $if: {
-                                                        condition: {
-                                                          $: "('dnagroup|' + group.key + '.' + sub.key) in local.openRows",
-                                                        },
-                                                        then: {
-                                                          $toggleLocalIn: 'openRows',
-                                                          value: { $: "'dnagroup|' + group.key + '.' + sub.key" },
-                                                        },
-                                                      },
-                                                    },
-                                                  ],
-                                                  else: {
-                                                    $toggleLocalIn: 'openRows',
-                                                    value: { $: "'dnagroup|' + group.key + '.' + sub.key" },
-                                                  },
-                                                },
-                                              },
-                                              expandable: { $: 'count(sub.classes) > 0' },
-                                            },
-                                            children: [
-                                              {
-                                                type: 'Row',
-                                                props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                                children: [
-                                                  {
-                                                    type: 'we-icon',
-                                                    props: { name: 'squares-four', size: 'sm', color: 'text-faint' },
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { truncate: true, flex: '1', minWidth: '0' },
-                                                    children: [{ $: 'sub.label' }],
-                                                  },
-                                                  {
-                                                    type: '$if',
-                                                    props: {
-                                                      condition: { $: 'count(sub.classes)' },
-                                                      then: {
-                                                        type: 'we-badge',
-                                                        props: { variant: 'soft', size: 'xs' },
-                                                        children: [{ $: 'count(sub.classes)' }],
-                                                      },
-                                                    },
-                                                  },
-                                                ],
-                                              },
-                                              {
-                                                type: '$each',
-                                                props: { items: { $: 'sub.classes' }, as: 'cls' },
-                                                children: [
-                                                  {
-                                                    type: 'we-tree-item',
-                                                    slot: 'children',
-                                                    props: { value: { $: "'dna|model|' + cls.id" } },
-                                                    children: [
-                                                      {
-                                                        type: 'Row',
-                                                        props: {
-                                                          gap: '200',
-                                                          ay: 'center',
-                                                          minWidth: '0',
-                                                          width: '100%',
-                                                        },
-                                                        children: [
-                                                          {
-                                                            type: 'we-icon',
-                                                            props: {
-                                                              name: { $: 'cls.icon' },
-                                                              size: 'sm',
-                                                              color: 'text-faint',
-                                                            },
-                                                          },
-                                                          {
-                                                            type: 'we-text',
-                                                            props: { truncate: true, flex: '1', minWidth: '0' },
-                                                            children: [{ $: 'cls.label' }],
-                                                          },
-                                                          {
-                                                            type: '$if',
-                                                            props: {
-                                                              condition: { $: 'cls.namespace' },
-                                                              then: {
-                                                                type: 'we-text',
-                                                                props: {
-                                                                  variant: 'footnote',
-                                                                  color: 'text-faint',
-                                                                  truncate: true,
-                                                                  maxWidth: '96px',
-                                                                },
-                                                                children: [{ $: 'cls.namespace' }],
-                                                              },
-                                                            },
-                                                          },
-                                                        ],
-                                                      },
-                                                    ],
                                                   },
                                                 ],
                                               },
@@ -2737,993 +2448,6 @@ export const seedBundles: Bundle[] = [
                                                 type: 'we-text',
                                                 props: { truncate: true, flex: '1', minWidth: '0' },
                                                 children: [{ $: 'workflow.label' }],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                ],
-                              },
-                              {
-                                type: 'we-tree-item',
-                                slot: 'children',
-                                props: {
-                                  value: 'group|templates',
-                                  open: { $: "'group|templates' in local.openRows" },
-                                  onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|templates' },
-                                  expandable: {
-                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)) > 0",
-                                  },
-                                },
-                                children: [
-                                  {
-                                    type: 'Row',
-                                    props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                    children: [
-                                      { type: 'we-icon', props: { name: 'layout', size: 'sm', color: 'text-faint' } },
-                                      {
-                                        type: 'we-text',
-                                        props: { truncate: true, flex: '1', minWidth: '0' },
-                                        children: ['Space templates'],
-                                      },
-                                      {
-                                        type: 'Row',
-                                        props: { gap: '100', ay: 'center' },
-                                        children: [
-                                          {
-                                            type: '$if',
-                                            props: {
-                                              condition: {
-                                                $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
-                                              },
-                                              then: {
-                                                type: 'we-badge',
-                                                props: { variant: 'soft', size: 'xs' },
-                                                children: [
-                                                  {
-                                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
-                                                  },
-                                                ],
-                                              },
-                                            },
-                                          },
-                                          {
-                                            type: 'we-tooltip',
-                                            props: { content: 'New template', placement: 'top' },
-                                            children: [
-                                              {
-                                                type: 'we-button',
-                                                props: {
-                                                  size: 'xs',
-                                                  variant: 'ghost',
-                                                  square: true,
-                                                  label: 'New template',
-                                                  onClick: { $invoke: 'shell.startFresh' },
-                                                },
-                                                children: [{ type: 'we-icon', props: { name: 'plus' } }],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                  {
-                                    type: '$each',
-                                    props: {
-                                      items: {
-                                        $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
-                                      },
-                                      as: 'template',
-                                    },
-                                    children: [
-                                      {
-                                        type: 'we-tree-item',
-                                        slot: 'children',
-                                        props: { value: { $: "'template|' + template.id" } },
-                                        children: [
-                                          {
-                                            type: 'Row',
-                                            props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                            children: [
-                                              {
-                                                type: 'we-icon',
-                                                props: {
-                                                  name: { $: 'template.icon' },
-                                                  size: 'sm',
-                                                  color: 'text-faint',
-                                                },
-                                              },
-                                              {
-                                                type: 'we-text',
-                                                props: { truncate: true, flex: '1', minWidth: '0' },
-                                                children: [{ $: 'template.name' }],
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: { $: 'template.id == appearance.currentSwitcherId' },
-                                                  then: {
-                                                    type: 'we-icon',
-                                                    props: { name: 'check', color: 'accent-text' },
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: {
-                                                    $: 'template.id == spaceSettings.currentSpace.defaultTemplateId',
-                                                  },
-                                                  then: {
-                                                    type: 'we-tooltip',
-                                                    props: { content: "This space's default", placement: 'top' },
-                                                    children: [
-                                                      {
-                                                        type: 'we-icon',
-                                                        props: { name: 'star', weight: 'fill', color: 'warning-text' },
-                                                      },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: {
-                                                    $: 'template.id == appearance.currentSwitcherId && layout.layoutDirty',
-                                                  },
-                                                  then: {
-                                                    type: 'we-tooltip',
-                                                    props: {
-                                                      content: "Reset panels to this template's layout",
-                                                      placement: 'top',
-                                                    },
-                                                    children: [
-                                                      {
-                                                        type: 'we-button',
-                                                        props: {
-                                                          variant: 'ghost',
-                                                          square: true,
-                                                          size: 'sm',
-                                                          color: 'text-faint',
-                                                          hoverProps: { color: 'text' },
-                                                          onClick: { $invoke: 'layout.resetTemplateLayout' },
-                                                        },
-                                                        children: [
-                                                          {
-                                                            type: 'we-icon',
-                                                            props: {
-                                                              name: 'arrow-counter-clockwise',
-                                                              weight: 'regular',
-                                                            },
-                                                          },
-                                                        ],
-                                                      },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: '$if',
-                                                props: {
-                                                  condition: { $: 'template.editable' },
-                                                  then: {
-                                                    type: 'we-tooltip',
-                                                    props: { content: 'Edit this template', placement: 'top' },
-                                                    children: [
-                                                      {
-                                                        type: 'we-button',
-                                                        props: {
-                                                          variant: 'ghost',
-                                                          square: true,
-                                                          size: 'sm',
-                                                          color: 'text-faint',
-                                                          hoverProps: { color: 'text' },
-                                                          onClick: [
-                                                            {
-                                                              $invoke: 'appearance.switchTemplate',
-                                                              args: [{ $: 'template.id' }],
-                                                            },
-                                                            { $invoke: 'shell.enterTemplateEditing', args: ['edit'] },
-                                                          ],
-                                                        },
-                                                        children: [
-                                                          {
-                                                            type: 'we-icon',
-                                                            props: { name: 'pencil-simple', weight: 'regular' },
-                                                          },
-                                                        ],
-                                                      },
-                                                    ],
-                                                  },
-                                                },
-                                              },
-                                              {
-                                                type: 'we-tooltip',
-                                                props: { content: 'Fork this template', placement: 'top' },
-                                                children: [
-                                                  {
-                                                    type: 'we-button',
-                                                    props: {
-                                                      variant: 'ghost',
-                                                      square: true,
-                                                      size: 'sm',
-                                                      color: 'text-faint',
-                                                      hoverProps: { color: 'text' },
-                                                      onClick: [
-                                                        {
-                                                          $invoke: 'appearance.switchTemplate',
-                                                          args: [{ $: 'template.id' }],
-                                                        },
-                                                        { $invoke: 'shell.startFork' },
-                                                      ],
-                                                    },
-                                                    children: [
-                                                      {
-                                                        type: 'we-icon',
-                                                        props: { name: 'git-fork', weight: 'regular' },
-                                                      },
-                                                    ],
-                                                  },
-                                                ],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                ],
-                              },
-                              {
-                                type: 'we-tree-item',
-                                slot: 'children',
-                                props: {
-                                  value: 'group|views',
-                                  open: { $: "'group|views' in local.openRows" },
-                                  onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|views' },
-                                  expandable: {
-                                    $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options))) > 0',
-                                  },
-                                },
-                                children: [
-                                  {
-                                    type: 'Row',
-                                    props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                    children: [
-                                      {
-                                        type: 'we-icon',
-                                        props: { name: 'squares-four', size: 'sm', color: 'text-faint' },
-                                      },
-                                      {
-                                        type: 'we-text',
-                                        props: { truncate: true, flex: '1', minWidth: '0' },
-                                        children: ['Views'],
-                                      },
-                                      {
-                                        type: 'Row',
-                                        props: { gap: '100', ay: 'center' },
-                                        children: [
-                                          {
-                                            type: '$if',
-                                            props: {
-                                              condition: {
-                                                $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
-                                              },
-                                              then: {
-                                                type: 'we-badge',
-                                                props: { variant: 'soft', size: 'xs' },
-                                                children: [
-                                                  {
-                                                    $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
-                                                  },
-                                                ],
-                                              },
-                                            },
-                                          },
-                                          {
-                                            type: '$if',
-                                            props: {
-                                              condition: { $: 'shell && count(spaceSettings.viewSlots) > 0' },
-                                              then: {
-                                                type: 'DropdownMenu',
-                                                props: {
-                                                  triggerIcon: 'plus',
-                                                  triggerVariant: 'ghost',
-                                                  triggerTitle: 'New view',
-                                                  size: 'xs',
-                                                  itemSize: 'sm',
-                                                  placement: 'bottom-end',
-                                                  items: {
-                                                    $: "spaceSettings.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })",
-                                                  },
-                                                  onSelect: {
-                                                    $invoke: 'shell.startView',
-                                                    args: [{ $: 'find(spaceSettings.viewSlots, { id: arg.id })' }],
-                                                  },
-                                                },
-                                              },
-                                            },
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                  {
-                                    type: '$each',
-                                    props: {
-                                      items: { $: 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)' },
-                                      as: 'slot',
-                                    },
-                                    children: [
-                                      {
-                                        type: '$each',
-                                        props: { items: { $: 'slot.options' }, as: 'option' },
-                                        children: [
-                                          {
-                                            type: 'we-tree-item',
-                                            slot: 'children',
-                                            props: { value: { $: "'view|' + slot.id + '|' + option.id" } },
-                                            children: [
-                                              {
-                                                type: 'Row',
-                                                props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                                children: [
-                                                  {
-                                                    type: 'we-icon',
-                                                    props: {
-                                                      name: { $: 'option.icon' },
-                                                      size: 'sm',
-                                                      color: 'text-faint',
-                                                    },
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { truncate: true, flex: '1', minWidth: '0' },
-                                                    children: [{ $: "option.name + ' · ' + slot.label" }],
-                                                  },
-                                                  {
-                                                    type: '$if',
-                                                    props: {
-                                                      condition: {
-                                                        $: "navigation.params['view-' + slot.id] == option.id",
-                                                      },
-                                                      then: {
-                                                        type: 'we-icon',
-                                                        props: { name: 'check', color: 'accent-text' },
-                                                      },
-                                                    },
-                                                  },
-                                                  {
-                                                    type: '$if',
-                                                    props: {
-                                                      condition: {
-                                                        $: 'shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
-                                                      },
-                                                      then: {
-                                                        type: 'we-tooltip',
-                                                        props: { content: 'Edit this view', placement: 'top' },
-                                                        children: [
-                                                          {
-                                                            type: 'we-button',
-                                                            props: {
-                                                              variant: 'ghost',
-                                                              square: true,
-                                                              size: 'sm',
-                                                              color: 'text-faint',
-                                                              hoverProps: { color: 'text' },
-                                                              onClick: [
-                                                                {
-                                                                  $invoke: 'navigation.setParam',
-                                                                  args: [
-                                                                    { $: "'view-' + slot.id" },
-                                                                    { $: 'option.id' },
-                                                                  ],
-                                                                },
-                                                                {
-                                                                  $if: {
-                                                                    condition: { $: "slot.id == 'canvas'" },
-                                                                    then: {
-                                                                      $invoke: 'navigation.setParam',
-                                                                      args: ['view', 'canvas'],
-                                                                    },
-                                                                  },
-                                                                },
-                                                                {
-                                                                  $if: {
-                                                                    condition: {
-                                                                      $: "{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[slot.id]",
-                                                                    },
-                                                                    then: [
-                                                                      {
-                                                                        $invoke: 'navigation.setParam',
-                                                                        args: ['view', null],
-                                                                      },
-                                                                      {
-                                                                        $invoke: 'navigation.navigate',
-                                                                        args: [
-                                                                          {
-                                                                            $: "navigation.spacePath + { channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[slot.id]",
-                                                                          },
-                                                                        ],
-                                                                      },
-                                                                    ],
-                                                                  },
-                                                                },
-                                                                {
-                                                                  $if: {
-                                                                    condition: { $: "slot.id == 'channel'" },
-                                                                    then: [
-                                                                      {
-                                                                        $invoke: 'navigation.setParam',
-                                                                        args: ['view', null],
-                                                                      },
-                                                                      {
-                                                                        $invoke: 'navigation.navigate',
-                                                                        args: [
-                                                                          {
-                                                                            $: "navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root)",
-                                                                          },
-                                                                        ],
-                                                                      },
-                                                                    ],
-                                                                  },
-                                                                },
-                                                                {
-                                                                  $invoke: 'shell.editView',
-                                                                  args: [{ $: 'option.id' }],
-                                                                },
-                                                              ],
-                                                            },
-                                                            children: [
-                                                              {
-                                                                type: 'we-icon',
-                                                                props: { name: 'pencil-simple', weight: 'regular' },
-                                                              },
-                                                            ],
-                                                          },
-                                                        ],
-                                                      },
-                                                    },
-                                                  },
-                                                ],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                ],
-                              },
-                              {
-                                type: '$each',
-                                props: {
-                                  items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
-                                  },
-                                  as: 'group',
-                                },
-                                children: [
-                                  {
-                                    type: 'we-tree-item',
-                                    slot: 'children',
-                                    props: {
-                                      value: { $: "'dnagroup|' + group.key" },
-                                      open: {
-                                        $: "(('dnagroup|' + group.key) in local.openRows) || ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') && group.classes.exists(c, c.id == split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])))",
-                                      },
-                                      onOpenChange: {
-                                        $if: {
-                                          condition: {
-                                            $: "!event.detail.open && ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') && group.classes.exists(c, c.id == split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])))",
-                                          },
-                                          then: [
-                                            { $invoke: 'navigation.setParam', args: ['dna', { $: "'all'" }] },
-                                            {
-                                              $if: {
-                                                condition: { $: "('dnagroup|' + group.key) in local.openRows" },
-                                                then: {
-                                                  $toggleLocalIn: 'openRows',
-                                                  value: { $: "'dnagroup|' + group.key" },
-                                                },
-                                              },
-                                            },
-                                          ],
-                                          else: { $toggleLocalIn: 'openRows', value: { $: "'dnagroup|' + group.key" } },
-                                        },
-                                      },
-                                      expandable: { $: 'count(group.classes) > 0' },
-                                    },
-                                    children: [
-                                      {
-                                        type: 'Row',
-                                        props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                        children: [
-                                          {
-                                            type: 'we-icon',
-                                            props: {
-                                              name: { $: "group.key == 'we' ? 'cube' : 'shapes'" },
-                                              size: 'sm',
-                                              color: 'text-faint',
-                                            },
-                                          },
-                                          {
-                                            type: 'we-text',
-                                            props: { truncate: true, flex: '1', minWidth: '0' },
-                                            children: [{ $: 'group.label' }],
-                                          },
-                                          {
-                                            type: '$if',
-                                            props: {
-                                              condition: { $: 'count(group.classes)' },
-                                              then: {
-                                                type: 'we-badge',
-                                                props: { variant: 'soft', size: 'xs' },
-                                                children: [{ $: 'count(group.classes)' }],
-                                              },
-                                            },
-                                          },
-                                        ],
-                                      },
-                                      {
-                                        type: '$each',
-                                        props: { items: { $: 'group.rows' }, as: 'cls' },
-                                        children: [
-                                          {
-                                            type: 'we-tree-item',
-                                            slot: 'children',
-                                            props: { value: { $: "'dna|model|' + cls.id" } },
-                                            children: [
-                                              {
-                                                type: 'Row',
-                                                props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                                children: [
-                                                  {
-                                                    type: 'we-icon',
-                                                    props: { name: { $: 'cls.icon' }, size: 'sm', color: 'text-faint' },
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { truncate: true, flex: '1', minWidth: '0' },
-                                                    children: [{ $: 'cls.label' }],
-                                                  },
-                                                  {
-                                                    type: '$if',
-                                                    props: {
-                                                      condition: { $: 'cls.namespace' },
-                                                      then: {
-                                                        type: 'we-text',
-                                                        props: {
-                                                          variant: 'footnote',
-                                                          color: 'text-faint',
-                                                          truncate: true,
-                                                          maxWidth: '96px',
-                                                        },
-                                                        children: [{ $: 'cls.namespace' }],
-                                                      },
-                                                    },
-                                                  },
-                                                ],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                      {
-                                        type: '$each',
-                                        props: { items: { $: 'group.sub' }, as: 'sub' },
-                                        children: [
-                                          {
-                                            type: 'we-tree-item',
-                                            slot: 'children',
-                                            props: {
-                                              value: { $: "'dnagroup|' + group.key + '.' + sub.key" },
-                                              open: {
-                                                $: "(('dnagroup|' + group.key + '.' + sub.key) in local.openRows) || ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') && sub.classes.exists(c, c.id == split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])))",
-                                              },
-                                              onOpenChange: {
-                                                $if: {
-                                                  condition: {
-                                                    $: "!event.detail.open && ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') && sub.classes.exists(c, c.id == split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])))",
-                                                  },
-                                                  then: [
-                                                    { $invoke: 'navigation.setParam', args: ['dna', { $: "'all'" }] },
-                                                    {
-                                                      $if: {
-                                                        condition: {
-                                                          $: "('dnagroup|' + group.key + '.' + sub.key) in local.openRows",
-                                                        },
-                                                        then: {
-                                                          $toggleLocalIn: 'openRows',
-                                                          value: { $: "'dnagroup|' + group.key + '.' + sub.key" },
-                                                        },
-                                                      },
-                                                    },
-                                                  ],
-                                                  else: {
-                                                    $toggleLocalIn: 'openRows',
-                                                    value: { $: "'dnagroup|' + group.key + '.' + sub.key" },
-                                                  },
-                                                },
-                                              },
-                                              expandable: { $: 'count(sub.classes) > 0' },
-                                            },
-                                            children: [
-                                              {
-                                                type: 'Row',
-                                                props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                                children: [
-                                                  {
-                                                    type: 'we-icon',
-                                                    props: { name: 'squares-four', size: 'sm', color: 'text-faint' },
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { truncate: true, flex: '1', minWidth: '0' },
-                                                    children: [{ $: 'sub.label' }],
-                                                  },
-                                                  {
-                                                    type: '$if',
-                                                    props: {
-                                                      condition: { $: 'count(sub.classes)' },
-                                                      then: {
-                                                        type: 'we-badge',
-                                                        props: { variant: 'soft', size: 'xs' },
-                                                        children: [{ $: 'count(sub.classes)' }],
-                                                      },
-                                                    },
-                                                  },
-                                                ],
-                                              },
-                                              {
-                                                type: '$each',
-                                                props: { items: { $: 'sub.classes' }, as: 'cls' },
-                                                children: [
-                                                  {
-                                                    type: 'we-tree-item',
-                                                    slot: 'children',
-                                                    props: { value: { $: "'dna|model|' + cls.id" } },
-                                                    children: [
-                                                      {
-                                                        type: 'Row',
-                                                        props: {
-                                                          gap: '200',
-                                                          ay: 'center',
-                                                          minWidth: '0',
-                                                          width: '100%',
-                                                        },
-                                                        children: [
-                                                          {
-                                                            type: 'we-icon',
-                                                            props: {
-                                                              name: { $: 'cls.icon' },
-                                                              size: 'sm',
-                                                              color: 'text-faint',
-                                                            },
-                                                          },
-                                                          {
-                                                            type: 'we-text',
-                                                            props: { truncate: true, flex: '1', minWidth: '0' },
-                                                            children: [{ $: 'cls.label' }],
-                                                          },
-                                                          {
-                                                            type: '$if',
-                                                            props: {
-                                                              condition: { $: 'cls.namespace' },
-                                                              then: {
-                                                                type: 'we-text',
-                                                                props: {
-                                                                  variant: 'footnote',
-                                                                  color: 'text-faint',
-                                                                  truncate: true,
-                                                                  maxWidth: '96px',
-                                                                },
-                                                                children: [{ $: 'cls.namespace' }],
-                                                              },
-                                                            },
-                                                          },
-                                                        ],
-                                                      },
-                                                    ],
-                                                  },
-                                                ],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                ],
-                              },
-                              {
-                                type: 'we-tree-item',
-                                slot: 'children',
-                                props: {
-                                  value: { $: "'dnakind|policy'" },
-                                  open: {
-                                    $: "(('dnakind|policy') in local.openRows) || ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'policy|')))",
-                                  },
-                                  onOpenChange: {
-                                    $if: {
-                                      condition: {
-                                        $: "!event.detail.open && ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'policy|')))",
-                                      },
-                                      then: [
-                                        { $invoke: 'navigation.setParam', args: ['dna', { $: "'policy'" }] },
-                                        {
-                                          $if: {
-                                            condition: { $: "('dnakind|policy') in local.openRows" },
-                                            then: { $toggleLocalIn: 'openRows', value: { $: "'dnakind|policy'" } },
-                                          },
-                                        },
-                                      ],
-                                      else: { $toggleLocalIn: 'openRows', value: { $: "'dnakind|policy'" } },
-                                    },
-                                  },
-                                  expandable: { $: 'count(spaceSettings.policy.sentences) > 0' },
-                                },
-                                children: [
-                                  {
-                                    type: 'Row',
-                                    props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                    children: [
-                                      { type: 'we-icon', props: { name: 'scales', size: 'sm', color: 'text-faint' } },
-                                      {
-                                        type: 'we-text',
-                                        props: { truncate: true, flex: '1', minWidth: '0' },
-                                        children: ['Policy'],
-                                      },
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: { $: 'count(spaceSettings.policy.sentences)' },
-                                          then: {
-                                            type: 'we-badge',
-                                            props: { variant: 'soft', size: 'xs' },
-                                            children: [{ $: 'count(spaceSettings.policy.sentences)' }],
-                                          },
-                                        },
-                                      },
-                                    ],
-                                  },
-                                  {
-                                    type: '$each',
-                                    props: { items: { $: 'spaceSettings.policy.sentences' }, as: 'rule' },
-                                    children: [
-                                      {
-                                        type: 'we-tree-item',
-                                        slot: 'children',
-                                        props: { value: { $: "'dnaprop|policy|' + rule" } },
-                                        children: [
-                                          {
-                                            type: 'Row',
-                                            props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                            children: [
-                                              {
-                                                type: 'we-text',
-                                                props: { truncate: true, flex: '1', minWidth: '0' },
-                                                children: [{ $: 'rule' }],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                ],
-                              },
-                            ],
-                          },
-                          {
-                            type: 'we-tree-item',
-                            props: {
-                              value: 'group|themes',
-                              open: { $: "'group|themes' in local.openRows" },
-                              onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|themes' },
-                              expandable: {
-                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)) > 0',
-                              },
-                            },
-                            children: [
-                              {
-                                type: 'Row',
-                                props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                children: [
-                                  { type: 'we-icon', props: { name: 'palette', size: 'sm', color: 'text-faint' } },
-                                  {
-                                    type: 'we-text',
-                                    props: { truncate: true, flex: '1', minWidth: '0' },
-                                    children: ['Themes'],
-                                  },
-                                  {
-                                    type: 'Row',
-                                    props: { gap: '100', ay: 'center' },
-                                    children: [
-                                      {
-                                        type: '$if',
-                                        props: {
-                                          condition: {
-                                            $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
-                                          },
-                                          then: {
-                                            type: 'we-badge',
-                                            props: { variant: 'soft', size: 'xs' },
-                                            children: [
-                                              {
-                                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
-                                              },
-                                            ],
-                                          },
-                                        },
-                                      },
-                                      {
-                                        type: 'we-tooltip',
-                                        props: { content: 'New theme', placement: 'top' },
-                                        children: [
-                                          {
-                                            type: 'we-button',
-                                            props: {
-                                              size: 'xs',
-                                              variant: 'ghost',
-                                              square: true,
-                                              label: 'New theme',
-                                              onClick: { $invoke: 'shell.startThemeFork' },
-                                            },
-                                            children: [{ type: 'we-icon', props: { name: 'plus' } }],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                ],
-                              },
-                              {
-                                type: '$each',
-                                props: {
-                                  items: {
-                                    $: 'distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)',
-                                  },
-                                  as: 'theme',
-                                },
-                                children: [
-                                  {
-                                    type: 'we-tree-item',
-                                    slot: 'children',
-                                    props: { value: { $: "'theme|' + theme.id" } },
-                                    children: [
-                                      {
-                                        type: 'Row',
-                                        props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
-                                        children: [
-                                          {
-                                            type: 'we-icon',
-                                            props: {
-                                              name: { $: "theme.icon ? theme.icon : 'paint-bucket'" },
-                                              size: 'sm',
-                                              color: 'text-faint',
-                                            },
-                                          },
-                                          {
-                                            type: 'we-text',
-                                            props: { truncate: true, flex: '1', minWidth: '0' },
-                                            children: [{ $: 'theme.name' }],
-                                          },
-                                          {
-                                            type: '$if',
-                                            props: {
-                                              condition: { $: 'theme.id == appearance.currentThemeId' },
-                                              then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } },
-                                            },
-                                          },
-                                          {
-                                            type: '$if',
-                                            props: {
-                                              condition: { $: 'theme.id == spaceSettings.currentSpace.defaultThemeId' },
-                                              then: {
-                                                type: 'we-tooltip',
-                                                props: { content: "This space's default", placement: 'top' },
-                                                children: [
-                                                  {
-                                                    type: 'we-icon',
-                                                    props: { name: 'star', weight: 'fill', color: 'warning-text' },
-                                                  },
-                                                ],
-                                              },
-                                            },
-                                          },
-                                          {
-                                            type: '$if',
-                                            props: {
-                                              condition: {
-                                                $: 'appearance.spaceThemePinned && theme.id == appearance.currentThemeId',
-                                              },
-                                              then: {
-                                                type: 'we-tooltip',
-                                                props: {
-                                                  content: "Pinned to this space — unpin to follow the space's theme",
-                                                  placement: 'top',
-                                                },
-                                                children: [
-                                                  {
-                                                    type: 'we-button',
-                                                    props: {
-                                                      variant: 'ghost',
-                                                      square: true,
-                                                      size: 'sm',
-                                                      color: 'text-faint',
-                                                      hoverProps: { color: 'text' },
-                                                      onClick: { $invoke: 'appearance.clearSpaceThemePin' },
-                                                    },
-                                                    children: [
-                                                      { type: 'we-icon', props: { name: 'push-pin', weight: 'fill' } },
-                                                    ],
-                                                  },
-                                                ],
-                                              },
-                                            },
-                                          },
-                                          {
-                                            type: '$if',
-                                            props: {
-                                              condition: { $: "theme.origin != 'built-in'" },
-                                              then: {
-                                                type: 'we-tooltip',
-                                                props: { content: 'Edit this theme', placement: 'top' },
-                                                children: [
-                                                  {
-                                                    type: 'we-button',
-                                                    props: {
-                                                      variant: 'ghost',
-                                                      square: true,
-                                                      size: 'sm',
-                                                      color: 'text-faint',
-                                                      hoverProps: { color: 'text' },
-                                                      onClick: [
-                                                        {
-                                                          $invoke: 'weApp.themes.setCurrentTheme',
-                                                          args: [{ $: 'theme.id' }],
-                                                        },
-                                                        {
-                                                          $invoke: 'shell.enterThemeEditing',
-                                                          args: [{ $: 'theme.id' }],
-                                                        },
-                                                      ],
-                                                    },
-                                                    children: [
-                                                      {
-                                                        type: 'we-icon',
-                                                        props: { name: 'pencil-simple', weight: 'regular' },
-                                                      },
-                                                    ],
-                                                  },
-                                                ],
-                                              },
-                                            },
-                                          },
-                                          {
-                                            type: 'we-tooltip',
-                                            props: { content: 'Fork this theme', placement: 'top' },
-                                            children: [
-                                              {
-                                                type: 'we-button',
-                                                props: {
-                                                  variant: 'ghost',
-                                                  square: true,
-                                                  size: 'sm',
-                                                  color: 'text-faint',
-                                                  hoverProps: { color: 'text' },
-                                                  onClick: [
-                                                    { $invoke: 'shell.startThemeFork', args: [{ $: 'theme.id' }] },
-                                                  ],
-                                                },
-                                                children: [
-                                                  { type: 'we-icon', props: { name: 'git-fork', weight: 'regular' } },
-                                                ],
                                               },
                                             ],
                                           },
@@ -6129,7 +4853,7 @@ export const seedBundles: Bundle[] = [
                                                               letterSpacing: 'wide',
                                                               flex: '1',
                                                             },
-                                                            children: ['Workflows'],
+                                                            children: ['Flows'],
                                                           },
                                                         ],
                                                       },
@@ -6139,7 +4863,7 @@ export const seedBundles: Bundle[] = [
                                                     type: 'DropdownMenu',
                                                     props: {
                                                       triggerIcon: 'flow-arrow',
-                                                      triggerTitle: 'Start a workflow on this',
+                                                      triggerTitle: 'Start a flow',
                                                       triggerVariant: 'ghost',
                                                       size: 'xs',
                                                       itemSize: 'sm',
@@ -6160,7 +4884,7 @@ export const seedBundles: Bundle[] = [
                                                       r: '200',
                                                       expanded: { $: 'local.workflowsOpen' },
                                                       onClick: { $toggleLocal: 'workflowsOpen' },
-                                                      label: 'Show or hide workflows',
+                                                      label: 'Show or hide flows',
                                                     },
                                                     children: [
                                                       {
@@ -6413,7 +5137,7 @@ export const seedBundles: Bundle[] = [
                                                                               variant: 'footnote',
                                                                               color: 'text-muted',
                                                                             },
-                                                                            children: ['Move to'],
+                                                                            children: ['Next step'],
                                                                           },
                                                                           {
                                                                             type: '$each',
@@ -6465,7 +5189,7 @@ export const seedBundles: Bundle[] = [
                                                           then: {
                                                             type: 'we-text',
                                                             props: { variant: 'footnote', color: 'text-faint' },
-                                                            children: ['Not going through any workflow.'],
+                                                            children: ['Not in any flow.'],
                                                           },
                                                         },
                                                       },
@@ -23331,7 +22055,10 @@ export const seedBundles: Bundle[] = [
                                         ],
                                       },
                                     },
-                                    children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit model'],
+                                    children: [
+                                      { type: 'we-icon', props: { name: 'pencil-simple' } },
+                                      'Edit record type',
+                                    ],
                                   },
                                   else: {
                                     type: 'we-button',
@@ -24605,7 +23332,7 @@ export const seedBundles: Bundle[] = [
                                             source: 'vocabulary',
                                             options: {
                                               buckets: {
-                                                $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: recordTypes.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: recordTypes.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { name: n }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceSettings.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
+                                                $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: recordTypes.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Record types', models: recordTypes.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { name: n }) },\n  { key: 'workflows', label: 'Flows', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceSettings.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
                                               },
                                             },
                                           },
@@ -28270,7 +26997,7 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: 'we-text',
                                             props: { variant: 'label', flex: '1' },
-                                            children: ['Workflows'],
+                                            children: ['Flows'],
                                           },
                                           {
                                             type: '$if',
@@ -28280,7 +27007,7 @@ export const seedBundles: Bundle[] = [
                                               },
                                               then: {
                                                 type: 'we-tooltip',
-                                                props: { placement: 'top', content: 'New workflow' },
+                                                props: { placement: 'top', content: 'New flow' },
                                                 children: [
                                                   {
                                                     type: 'we-button',
@@ -28288,7 +27015,7 @@ export const seedBundles: Bundle[] = [
                                                       variant: 'ghost',
                                                       size: 'sm',
                                                       square: true,
-                                                      label: 'New workflow',
+                                                      label: 'New flow',
                                                       onClick: { $setLocal: 'newWorkflowOpen', value: true },
                                                     },
                                                     children: [
@@ -28364,7 +27091,7 @@ export const seedBundles: Bundle[] = [
                                               then: {
                                                 type: 'we-text',
                                                 props: { variant: 'footnote', color: 'text-faint' },
-                                                children: ['No workflows yet.'],
+                                                children: ['No flows yet.'],
                                               },
                                             },
                                           },
@@ -28492,7 +27219,7 @@ export const seedBundles: Bundle[] = [
                                               when: {
                                                 $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).dirty',
                                               },
-                                              message: 'This workflow is not saved.',
+                                              message: 'This flow is not saved.',
                                             },
                                             children: [
                                               {
@@ -28676,7 +27403,7 @@ export const seedBundles: Bundle[] = [
                                                         type: 'we-text',
                                                         props: { variant: 'footnote', color: 'text-faint' },
                                                         children: [
-                                                          'If two moves out of one step are both agreed, the record stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.',
+                                                          'If two next steps out of one step are both agreed, the record stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.',
                                                         ],
                                                       },
                                                     },
@@ -29175,7 +27902,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: 'we-tooltip',
                                                                 props: {
                                                                   placement: 'top',
-                                                                  content: 'Add a step to the start of this lane',
+                                                                  content: 'Add a step to the start of this line',
                                                                 },
                                                                 children: [
                                                                   {
@@ -29184,7 +27911,7 @@ export const seedBundles: Bundle[] = [
                                                                       variant: 'ghost',
                                                                       size: 'sm',
                                                                       square: true,
-                                                                      label: 'Add a step to the start of this lane',
+                                                                      label: 'Add a step to the start of this line',
                                                                       onClick: [
                                                                         {
                                                                           $setLocal: 'addStepLane',
@@ -29246,7 +27973,7 @@ export const seedBundles: Bundle[] = [
                                                       then: {
                                                         type: 'we-text',
                                                         props: { variant: 'label', color: 'text-muted' },
-                                                        children: ['Other moves'],
+                                                        children: ['Other next steps'],
                                                       },
                                                     },
                                                   },
@@ -29270,7 +27997,10 @@ export const seedBundles: Bundle[] = [
                                                           },
                                                           {
                                                             type: 'we-tooltip',
-                                                            props: { placement: 'top', content: 'Remove this move' },
+                                                            props: {
+                                                              placement: 'top',
+                                                              content: 'Remove this next step',
+                                                            },
                                                             children: [
                                                               {
                                                                 type: 'we-button',
@@ -29278,7 +28008,7 @@ export const seedBundles: Bundle[] = [
                                                                   variant: 'ghost',
                                                                   size: 'sm',
                                                                   square: true,
-                                                                  label: 'Remove this move',
+                                                                  label: 'Remove this next step',
                                                                   onClick: {
                                                                     $setLocal: 'workflowEdit',
                                                                     value: {
@@ -29351,7 +28081,7 @@ export const seedBundles: Bundle[] = [
                                                           ],
                                                         },
                                                         children: [
-                                                          { type: 'we-text', props: {}, children: ['Add move'] },
+                                                          { type: 'we-text', props: {}, children: ['Add next step'] },
                                                         ],
                                                       },
                                                     ],
@@ -29575,7 +28305,7 @@ export const seedBundles: Bundle[] = [
                                                             type: 'we-text',
                                                             props: { variant: 'footnote', color: 'text-faint' },
                                                             children: [
-                                                              'This workflow was not written as lanes, so it is shown as one line with every other move listed below it.',
+                                                              'This flow was not written as lines, so it is shown as one line of steps with every other next step listed below it.',
                                                             ],
                                                           },
                                                         },
@@ -29593,7 +28323,7 @@ export const seedBundles: Bundle[] = [
                                                           variant: { $: "local.workflowAsGraph ? 'ghost' : 'soft'" },
                                                           onClick: { $setLocal: 'workflowAsGraph', value: false },
                                                         },
-                                                        children: [{ type: 'we-text', props: {}, children: ['Lanes'] }],
+                                                        children: [{ type: 'we-text', props: {}, children: ['Steps'] }],
                                                       },
                                                       {
                                                         type: 'we-button',
@@ -29972,7 +28702,7 @@ export const seedBundles: Bundle[] = [
                                                       {
                                                         type: 'we-text',
                                                         props: { variant: 'label' },
-                                                        children: ['Going through it'],
+                                                        children: ['In use'],
                                                       },
                                                       {
                                                         type: 'Row',
@@ -30146,7 +28876,7 @@ export const seedBundles: Bundle[] = [
                                                                                 type: 'we-text',
                                                                                 props: { variant: 'footnote' },
                                                                                 children: [
-                                                                                  'Stuck between two moves — one has to be withdrawn',
+                                                                                  'Stuck: two next steps are agreed, and one must be withdrawn',
                                                                                 ],
                                                                               },
                                                                             ],
@@ -30358,7 +29088,7 @@ export const seedBundles: Bundle[] = [
                                                                               variant: 'footnote',
                                                                               color: 'text-muted',
                                                                             },
-                                                                            children: ['Move to'],
+                                                                            children: ['Next step'],
                                                                           },
                                                                           {
                                                                             type: '$each',
@@ -30524,7 +29254,7 @@ export const seedBundles: Bundle[] = [
                                                         props: { variant: 'footnote', color: 'text-faint' },
                                                         children: [
                                                           {
-                                                            $: "navigation.params.flow == vocabulary.taskFlow ? 'Tasks join this workflow the first time somebody moves them on the board.' : 'Nothing yet. Start this workflow on a record from its inspector.'",
+                                                            $: "navigation.params.flow == vocabulary.taskFlow ? 'Tasks join this flow the first time somebody moves them on the board.' : 'Nothing yet. Start this flow on a record from its inspector.'",
                                                           },
                                                         ],
                                                       },
@@ -30535,7 +29265,7 @@ export const seedBundles: Bundle[] = [
                                               else: {
                                                 type: 'we-text',
                                                 props: { color: 'text-faint' },
-                                                children: ['Choose a workflow to see what is going through it.'],
+                                                children: ['Choose a flow to see what is in use.'],
                                               },
                                             },
                                           },
@@ -30552,7 +29282,7 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: 'we-text',
                                     props: { color: 'text-faint' },
-                                    children: ['Workflows are not available in this space.'],
+                                    children: ['Flows are not available in this space.'],
                                   },
                                 ],
                               },
@@ -30586,7 +29316,7 @@ export const seedBundles: Bundle[] = [
                                     type: 'we-text',
                                     slot: 'header',
                                     props: { variant: 'heading-md' },
-                                    children: ['New workflow'],
+                                    children: ['New flow'],
                                   },
                                   {
                                     type: 'we-input',
@@ -32213,7 +30943,7 @@ export const seedBundles: Bundle[] = [
                             ],
                           },
                         },
-                        children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit model'],
+                        children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit record type'],
                       },
                       else: {
                         type: 'we-button',
@@ -32342,7 +31072,7 @@ export const seedBundles: Bundle[] = [
                                             $: "workflows.list.filter(f, !f.archived).map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '' })",
                                           },
                                           models: {
-                                            $: "distinct(recordTypes.spaceDefined.map(s, { id: s.name, name: s.name, label: s.name, icon: s.icon, version: s.version }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, name: n }))",
+                                            $: "distinct(recordTypes.spaceDefined.map(s, { id: s.name, name: s.name, label: recordTypes.displays[s.name].label ?? s.name, icon: s.icon, version: s.version }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, name: n, label: recordTypes.displays[n].label ?? n }))",
                                           },
                                           templates: {
                                             $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
@@ -32351,7 +31081,7 @@ export const seedBundles: Bundle[] = [
                                             $: 'recordTypes.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })',
                                           },
                                           add: {
-                                            $: "workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace ? { flows: 'New flow', models: 'New model' } : { models: 'New model' }",
+                                            $: "workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace ? { flows: 'New flow', models: 'New record type' } : { models: 'New record type' }",
                                           },
                                         },
                                       },
@@ -32360,7 +31090,7 @@ export const seedBundles: Bundle[] = [
                                         options: {
                                           bands: [
                                             { id: 'flows', label: 'Flows' },
-                                            { id: 'models', label: 'Models' },
+                                            { id: 'models', label: 'Record types' },
                                             { id: 'templates', label: 'Templates' },
                                           ],
                                           anchor: 'models',
@@ -32573,7 +31303,7 @@ export const seedBundles: Bundle[] = [
                                                   when: {
                                                     $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).dirty',
                                                   },
-                                                  message: 'This workflow is not saved.',
+                                                  message: 'This flow is not saved.',
                                                 },
                                                 children: [
                                                   {
@@ -32760,7 +31490,7 @@ export const seedBundles: Bundle[] = [
                                                             type: 'we-text',
                                                             props: { variant: 'footnote', color: 'text-faint' },
                                                             children: [
-                                                              'If two moves out of one step are both agreed, the record stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.',
+                                                              'If two next steps out of one step are both agreed, the record stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.',
                                                             ],
                                                           },
                                                         },
@@ -33272,7 +32002,7 @@ export const seedBundles: Bundle[] = [
                                                                     type: 'we-tooltip',
                                                                     props: {
                                                                       placement: 'top',
-                                                                      content: 'Add a step to the start of this lane',
+                                                                      content: 'Add a step to the start of this line',
                                                                     },
                                                                     children: [
                                                                       {
@@ -33281,7 +32011,7 @@ export const seedBundles: Bundle[] = [
                                                                           variant: 'ghost',
                                                                           size: 'sm',
                                                                           square: true,
-                                                                          label: 'Add a step to the start of this lane',
+                                                                          label: 'Add a step to the start of this line',
                                                                           onClick: [
                                                                             {
                                                                               $setLocal: 'addStepLane',
@@ -33343,7 +32073,7 @@ export const seedBundles: Bundle[] = [
                                                           then: {
                                                             type: 'we-text',
                                                             props: { variant: 'label', color: 'text-muted' },
-                                                            children: ['Other moves'],
+                                                            children: ['Other next steps'],
                                                           },
                                                         },
                                                       },
@@ -33371,7 +32101,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: 'we-tooltip',
                                                                 props: {
                                                                   placement: 'top',
-                                                                  content: 'Remove this move',
+                                                                  content: 'Remove this next step',
                                                                 },
                                                                 children: [
                                                                   {
@@ -33380,7 +32110,7 @@ export const seedBundles: Bundle[] = [
                                                                       variant: 'ghost',
                                                                       size: 'sm',
                                                                       square: true,
-                                                                      label: 'Remove this move',
+                                                                      label: 'Remove this next step',
                                                                       onClick: {
                                                                         $setLocal: 'workflowEdit',
                                                                         value: {
@@ -33459,7 +32189,11 @@ export const seedBundles: Bundle[] = [
                                                               ],
                                                             },
                                                             children: [
-                                                              { type: 'we-text', props: {}, children: ['Add move'] },
+                                                              {
+                                                                type: 'we-text',
+                                                                props: {},
+                                                                children: ['Add next step'],
+                                                              },
                                                             ],
                                                           },
                                                         ],
@@ -33676,7 +32410,7 @@ export const seedBundles: Bundle[] = [
                                                                 type: 'we-text',
                                                                 props: { variant: 'footnote', color: 'text-faint' },
                                                                 children: [
-                                                                  'This workflow was not written as lanes, so it is shown as one line with every other move listed below it.',
+                                                                  'This flow was not written as lines, so it is shown as one line of steps with every other next step listed below it.',
                                                                 ],
                                                               },
                                                             },
@@ -33697,7 +32431,7 @@ export const seedBundles: Bundle[] = [
                                                               onClick: { $setLocal: 'workflowAsGraph', value: false },
                                                             },
                                                             children: [
-                                                              { type: 'we-text', props: {}, children: ['Lanes'] },
+                                                              { type: 'we-text', props: {}, children: ['Steps'] },
                                                             ],
                                                           },
                                                           {
@@ -34095,7 +32829,7 @@ export const seedBundles: Bundle[] = [
                                                           {
                                                             type: 'we-text',
                                                             props: { variant: 'label' },
-                                                            children: ['Going through it'],
+                                                            children: ['In use'],
                                                           },
                                                           {
                                                             type: 'Row',
@@ -34265,7 +32999,7 @@ export const seedBundles: Bundle[] = [
                                                                                     type: 'we-text',
                                                                                     props: { variant: 'footnote' },
                                                                                     children: [
-                                                                                      'Stuck between two moves — one has to be withdrawn',
+                                                                                      'Stuck: two next steps are agreed, and one must be withdrawn',
                                                                                     ],
                                                                                   },
                                                                                 ],
@@ -34488,7 +33222,7 @@ export const seedBundles: Bundle[] = [
                                                                                   variant: 'footnote',
                                                                                   color: 'text-muted',
                                                                                 },
-                                                                                children: ['Move to'],
+                                                                                children: ['Next step'],
                                                                               },
                                                                               {
                                                                                 type: '$each',
@@ -34658,7 +33392,7 @@ export const seedBundles: Bundle[] = [
                                                             props: { variant: 'footnote', color: 'text-faint' },
                                                             children: [
                                                               {
-                                                                $: "local.flow == vocabulary.taskFlow ? 'Tasks join this workflow the first time somebody moves them on the board.' : 'Nothing yet. Start this workflow on a record from its inspector.'",
+                                                                $: "local.flow == vocabulary.taskFlow ? 'Tasks join this flow the first time somebody moves them on the board.' : 'Nothing yet. Start this flow on a record from its inspector.'",
                                                               },
                                                             ],
                                                           },
@@ -34818,7 +33552,11 @@ export const seedBundles: Bundle[] = [
                                                             },
                                                             children: [
                                                               { type: 'we-icon', props: { name: 'pencil-simple' } },
-                                                              { type: 'we-text', props: {}, children: ['Edit model'] },
+                                                              {
+                                                                type: 'we-text',
+                                                                props: {},
+                                                                children: ['Edit record type'],
+                                                              },
                                                             ],
                                                           },
                                                           {
@@ -34983,7 +33721,7 @@ export const seedBundles: Bundle[] = [
                                                             type: 'we-text',
                                                             props: { color: 'text-muted' },
                                                             children: [
-                                                              'Not one of this space’s models, so its fields are not edited here.',
+                                                              'Not one of this space’s record types, so its fields are not edited here.',
                                                             ],
                                                           },
                                                           {
@@ -35432,7 +34170,7 @@ export const seedBundles: Bundle[] = [
                       workflowPreset: { type: 'string', initial: 'proposal' },
                     },
                     children: [
-                      { type: 'we-text', slot: 'header', props: { variant: 'heading-md' }, children: ['New workflow'] },
+                      { type: 'we-text', slot: 'header', props: { variant: 'heading-md' }, children: ['New flow'] },
                       {
                         type: 'we-input',
                         props: {

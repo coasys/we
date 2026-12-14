@@ -32,14 +32,14 @@ export async function check({ evaluate, pressAt }) {
     await evaluate(() => new Promise((resolve) => setTimeout(resolve, 250)));
   };
 
-  // Two levels: Social DNA holds the groups of classes, and the built-in group holds the vocabulary.
+  // Two levels: Social DNA holds the Record types, and Record types holds the classes.
   await press('Social DNA');
-  if (!(await visible('Built in'))) problems.push('pressing Social DNA did not open it');
-  await press('Built in');
-  if (!(await visible('Signal types'))) problems.push('pressing Built in did not open it');
-  await press('Built in');
-  if (await visible('Signal types')) problems.push('pressing Built in again did not close it');
+  if (!(await visible('Record types'))) problems.push('pressing Social DNA did not open it');
+  await press('Record types');
+  if (!(await visible('Hive'))) problems.push('pressing Record types did not open it');
+  await press('Record types');
+  if (await visible('Hive')) problems.push('pressing Record types again did not close it');
   await press('Social DNA');
-  if (await visible('Built in')) problems.push('pressing Social DNA again did not close it');
+  if (await visible('Record types')) problems.push('pressing Social DNA again did not close it');
   return problems;
 }

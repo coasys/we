@@ -17,8 +17,8 @@ file in Settings.
 | `firstRun.ts`                           | "Set up Coasys": create, link or restore an identity, or start without one                                    |
 | `base.ts`                               | Before a session: the first run's three doors, where to connect, offline, Devices and Security                |
 | `space/template.ts`                     | A space as one tree and one view, on a home lane                                                              |
-| `space/tree.ts`                         | The tree: the Feed, calls, running flows, people, Social DNA, themes                                          |
-| `space/dna.ts`                          | Social DNA, named once: Models (the space's and other apps' classes), WE's, flows, the focus, crumbs          |
+| `space/tree.ts`                         | The tree, five groups: the Feed, Calls, Flows (running), People, Social DNA                                   |
+| `space/dna.ts`                          | Social DNA, named once: Record types (the space's and other apps' classes), flows, the focus, crumbs          |
 | `space/vocabulary.ts`                   | WE's vocabulary classes as Social DNA shows them — labels, glyphs, the store list two of them are read from   |
 | `space/socialDna.ts`                    | The Social DNA page: the graph, a class's records, the policy                                                 |
 | `space/dnaGraph.ts`                     | The graph of the space's flows, models and templates, and the editor beside it                                |
@@ -60,7 +60,7 @@ which are features of their own rather than a look.
 
 The tree chooses what is in focus; the switch at the end of every bar says where to see it. Page opens
 the chosen thing's page. Canvas shows the space's canvas with that focus applied — a call dims what
-was not found in it, a person what they did not make, a workflow what is not going through it —
+was not found in it, a person what they did not make, a flow what is not in use —
 or, for anything of Social DNA, the vocabulary map with that lit. The two maps stay apart: the canvas
 is what the space holds, arranged by people; the vocabulary is what it has defined, laid out by itself.
 

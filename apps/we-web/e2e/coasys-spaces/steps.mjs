@@ -51,7 +51,7 @@ export const spaceTree = (page) =>
 export const treeRow = (page, name) => spaceTree(page).getByRole('treeitem', { name });
 
 /**
- * The count a tree row shows beside its label ("Social DNA 35"), or null. Read from the row's
+ * The count a tree row shows beside its label ("Record types 35"), or null. Read from the row's
  * accessible name: the digits are a `we-number`'s shadow content, which `textContent` does not reach.
  */
 export async function rowCount(page, label) {
@@ -171,11 +171,11 @@ export async function acceptInInspector(who, perspective, record) {
 }
 
 /**
- * Opens the inspector's Workflows section, where a record's moves are offered. It starts folded, and
+ * Opens the inspector's Flows section, where a record's flows are offered. It starts folded, and
  * its fold button says whether it is open (`expanded`, schema-kit foldingSection.ts).
  */
 export async function openInspectorWorkflows(page) {
-  const name = 'Show or hide workflows';
+  const name = 'Show or hide flows';
   // Wait for the inspector to draw the button first: a count before it is drawn finds nothing to open.
   const fold = page.getByRole('button', { name }).first();
   await fold.waitFor({ timeout: 30_000 });

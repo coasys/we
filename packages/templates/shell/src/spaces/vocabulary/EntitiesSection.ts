@@ -260,7 +260,7 @@ export const modelsSection: SchemaNode = sectionCard({
         props: { variant: 'soft', size: 'sm', onClick: { $invoke: 'shell.openRecordTypeEditor' } },
         children: [
           { type: 'we-icon', props: { name: 'plus' } },
-          { type: 'we-text', children: ['New model'] },
+          { type: 'we-text', children: ['New record type'] },
         ],
       },
     },
