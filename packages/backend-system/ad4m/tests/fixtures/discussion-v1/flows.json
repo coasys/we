@@ -1,7 +1,7 @@
 [
   {
     "source": "conv://ConversationTopicFlow",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://Flow"
   },
   {
@@ -26,7 +26,7 @@
   },
   {
     "source": "conv://ConversationTopic.raised",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowState"
   },
   {
@@ -51,7 +51,7 @@
   },
   {
     "source": "conv://ConversationTopic.discussing",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowState"
   },
   {
@@ -76,7 +76,7 @@
   },
   {
     "source": "conv://ConversationTopic.resonant",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowState"
   },
   {
@@ -101,7 +101,7 @@
   },
   {
     "source": "conv://ConversationTopic.parked",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowState"
   },
   {
@@ -126,7 +126,7 @@
   },
   {
     "source": "conv://ConversationTopic.transition/raised/discussing/Engage",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowTransition"
   },
   {
@@ -151,7 +151,7 @@
   },
   {
     "source": "conv://ConversationTopic.transition/discussing/resonant/Agree",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowTransition"
   },
   {
@@ -176,7 +176,7 @@
   },
   {
     "source": "conv://ConversationTopic.transition/raised/resonant/Agree",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowTransition"
   },
   {
@@ -201,7 +201,7 @@
   },
   {
     "source": "conv://ConversationTopic.transition/raised/parked/Park",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowTransition"
   },
   {
@@ -226,7 +226,7 @@
   },
   {
     "source": "conv://ConversationTopic.transition/discussing/parked/Park",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowTransition"
   },
   {
@@ -251,7 +251,7 @@
   },
   {
     "source": "conv://ConversationTopic.transition/parked/discussing/Resume",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowTransition"
   },
   {
@@ -281,7 +281,7 @@
   },
   {
     "source": "delivery://DeliveryFlow",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://Flow"
   },
   {
@@ -306,7 +306,7 @@
   },
   {
     "source": "delivery://Delivery.identified",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowState"
   },
   {
@@ -331,7 +331,7 @@
   },
   {
     "source": "delivery://Delivery.committed",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowState"
   },
   {
@@ -356,7 +356,7 @@
   },
   {
     "source": "delivery://Delivery.done",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowState"
   },
   {
@@ -381,7 +381,7 @@
   },
   {
     "source": "delivery://Delivery.transition/identified/committed/Commit",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowTransition"
   },
   {
@@ -406,7 +406,7 @@
   },
   {
     "source": "delivery://Delivery.transition/committed/done/Finish",
-    "predicate": "rdf://type",
+    "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://FlowTransition"
   },
   {

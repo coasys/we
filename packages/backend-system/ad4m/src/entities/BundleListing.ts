@@ -38,7 +38,7 @@ export class BundleListing extends WeNode {
   @Property({ through: 'we://slug' })
   slug: string = '';
 
-  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   version: number = 1;
 
   /** The bundle's own id: what an install is recognised by, and an update matched with. */

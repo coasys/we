@@ -40,11 +40,11 @@ export class TextBlock extends WeNode {
   listItem: string = '';
 
   /** Nesting depth of a list item, or the indent of any other block. */
-  @Property({ through: 'we://level', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://level', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   level: number = 0;
 
   /** A check-list item's state. */
-  @Property({ through: 'we://checked', datatype: 'xsd://boolean' })
+  @Property({ through: 'we://checked', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   checked: boolean = false;
 
   /** Alignment — `center` | `right` | `justify`; empty for the default. */
@@ -129,6 +129,6 @@ export class TextBlock extends WeNode {
   @Property({ through: 'we://text_source', options: [{ value: 'spoken' }, { value: 'typed' }, { value: 'corrected' }] })
   source: string = '';
 
-  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   version: number = 0;
 }
