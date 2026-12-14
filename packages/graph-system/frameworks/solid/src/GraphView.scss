@@ -300,6 +300,23 @@
   pointer-events: none;
 }
 
+.we-graph__region--coloured {
+  border-color: color-mix(in srgb, var(--region-color) 30%, var(--we-role-surface));
+  background: color-mix(in srgb, var(--region-color) 6%, transparent);
+}
+
+// A hull draws its shape in the SVG layer; the div only carries the caption.
+.we-graph__region--hull {
+  border: none;
+  background: none;
+}
+
+.we-graph__hull {
+  fill: color-mix(in srgb, var(--region-color, var(--we-role-text-faint)) 8%, transparent);
+  stroke: color-mix(in srgb, var(--region-color, var(--we-role-text-faint)) 32%, transparent);
+  stroke-width: 1;
+}
+
 /*
   The zone's name, sitting on its top edge.
 
@@ -312,6 +329,7 @@
 */
 .we-graph__region-label {
   position: absolute;
+  z-index: 1;
   bottom: 100%;
   left: 0;
   transform: scale(calc(1 / var(--graph-zoom, 1)));
@@ -320,6 +338,24 @@
   color: var(--we-role-text-faint);
   font-size: var(--we-font-size-100);
   white-space: nowrap;
+}
+
+// A coloured region names its group in a pill of the colour, as a solid chip would.
+.we-graph__region--coloured .we-graph__region-label {
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--region-color);
+  color: var(--we-role-surface);
+  font-size: 11px;
+  font-weight: var(--we-font-weight-600);
+}
+
+.we-graph__region--hull .we-graph__region-label {
+  bottom: auto;
+  top: 0;
+  left: 50%;
+  transform: translate(-50%, -50%) scale(calc(1 / var(--graph-zoom, 1)));
+  transform-origin: 50% 50%;
 }
 
 /*
@@ -493,6 +529,95 @@
   // The node's fade, on what is *drawn* — see `--node-opacity`. Set on the wrapper it would take the
   // resize handles and the action buttons with it, and a faded control reads as a disabled one.
   opacity: var(--node-opacity, 1);
+}
+
+.we-graph__chip {
+  position: absolute;
+  left: 0;
+  top: 0;
+  transform: translate(-50%, -50%);
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  gap: 0;
+  width: var(--node-width);
+  height: var(--node-height);
+  padding: 0 10px;
+  border-radius: calc(var(--node-height) / 2);
+
+  // A wash of the node's colour over the surface, edged in a stronger one: the colour names the kind
+  // of thing, the label carries the meaning, and both stay legible in either theme.
+  background: color-mix(in srgb, var(--node-color) 11%, var(--we-role-surface));
+  border: 1px solid color-mix(in srgb, var(--node-color) 40%, var(--we-role-surface));
+  box-shadow: 0 1px 1.5px rgb(30 30 40 / 8%);
+  color: var(--node-label-color, var(--we-role-text));
+  font-size: var(--node-label-size);
+  line-height: 1;
+  white-space: nowrap;
+  opacity: var(--node-opacity, 1);
+  transition:
+    box-shadow 120ms ease-out,
+    opacity 160ms ease-out;
+}
+
+// A two-line chip is a small card, not a pill.
+.we-graph__chip:has(.we-graph__chip-text) {
+  border-radius: 8px;
+}
+
+.we-graph__chip--solid {
+  background: var(--node-color);
+  border-color: var(--node-color);
+  color: var(--node-label-color, var(--we-role-surface));
+  font-weight: var(--we-font-weight-600);
+}
+
+.we-graph__chip-dot {
+  flex: none;
+  width: 7px;
+  height: 7px;
+  margin: 0 5px 0 -3px;
+  border-radius: 50%;
+  background: var(--node-color);
+}
+
+.we-graph__chip-initials {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: calc(var(--node-height) - 5px);
+  height: calc(var(--node-height) - 5px);
+  margin: 0 5px 0 -7.5px;
+  border-radius: 50%;
+  background: var(--node-color);
+  color: var(--we-role-surface);
+  font-size: 7.5px;
+  font-weight: var(--we-font-weight-700);
+  letter-spacing: 0.02em;
+}
+
+.we-graph__chip-text {
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+  min-width: 0;
+}
+
+.we-graph__chip-detail {
+  color: var(--we-role-text-muted);
+  font-size: calc(var(--node-label-size) - 1px);
+  font-weight: var(--we-font-weight-400);
+}
+
+.we-graph__chip-label {
+  overflow: hidden;
+  text-overflow: clip;
+}
+
+.we-graph__node--hovered .we-graph__chip,
+.we-graph__node--selected .we-graph__chip {
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--we-role-accent) 45%, var(--we-role-page));
 }
 
 .we-graph__image {
@@ -1575,4 +1700,43 @@
   pointer-events: auto;
   transform-origin: top left;
   transform: scale(calc(1 / var(--graph-zoom))) translate(calc(-100% - 6px), calc(-100% - 6px));
+}
+
+/*
+  Emphasis — see `GraphSpec.emphasis`. The focus takes the accent ring, its neighbourhood keeps full
+  strength with an accent edge, and everything else steps back. On what is drawn, never on the node
+  element, for the reason `--node-opacity` is: the chrome anchored to a node stays legible.
+*/
+.we-graph__node--near .we-graph__chip {
+  border-color: color-mix(in srgb, var(--we-role-accent) 55%, var(--we-role-surface));
+}
+
+.we-graph__node--focus .we-graph__chip,
+.we-graph__node--focus .we-graph__dot {
+  box-shadow:
+    0 0 0 2px var(--we-role-accent),
+    0 0 0 6px color-mix(in srgb, var(--we-role-accent) 16%, transparent);
+}
+
+.we-graph__node--focus,
+.we-graph__node--near {
+  z-index: 1;
+}
+
+.we-graph__edge--dimmed {
+  opacity: 0.12;
+}
+
+.we-graph__edge--near {
+  stroke-width: 1.6px;
+}
+
+// A caption inside its area's corner, for areas stacked edge to edge — see `LayoutRegion.caption`.
+.we-graph__region--inside .we-graph__region-label {
+  bottom: auto;
+  top: var(--we-space-200);
+  left: var(--we-space-300);
+  transform-origin: 0 0;
+  color: var(--we-role-text);
+  font-weight: var(--we-font-weight-600);
 }

@@ -257,6 +257,44 @@ const DEFAULT_NODE: Required<Pick<NodeVisual, 'shape' | 'size' | 'color' | 'labe
   labelSize: 12,
 };
 
+/** A chip's measures: half its height, its label size, and the room either side of the label. */
+const CHIP = { size: 11, labelSize: 11, pad: 10, dotPad: 19 };
+
+/**
+ * Advance widths of a sans-serif face, in ems, by character class — enough to size a box to its text
+ * without a page to measure in.
+ *
+ * Estimated rather than measured because a layout runs where there is no page (the engine is
+ * framework-free, and a test or a server lays out too) and because every place that reads a chip's
+ * box — the layout keeping chips apart, picking, the line that ends on its edge, the painter — must
+ * read the same number. Generous by a few percent, since a box a little wide reads as padding and one
+ * a little narrow cuts the last letter.
+ */
+const NARROW = new Set([..."iljtfrI.,:;!|' "]);
+const WIDE = new Set([...'mwMW@%']);
+export function textWidth(text: string, size: number, weight = 400): number {
+  let ems = 0;
+  for (const ch of text) {
+    if (NARROW.has(ch)) ems += ch === ' ' ? 0.27 : 0.3;
+    else if (WIDE.has(ch)) ems += 0.86;
+    else if (ch >= '0' && ch <= '9') ems += 0.57;
+    else if (ch >= 'A' && ch <= 'Z') ems += 0.66;
+    else if (ch.charCodeAt(0) > 0x2000) ems += 0.6;
+    else ems += 0.55;
+  }
+  return ems * size * (weight >= 600 ? 1.17 : 1.1);
+}
+
+/** The first letters of a name's first two words: "Maya Okafor" → "MO". */
+export function initialsOf(label: string): string {
+  return label
+    .split(/\s+/)
+    .filter(Boolean)
+    .slice(0, 2)
+    .map((word) => [...word][0].toUpperCase())
+    .join('');
+}
+
 /** Turn a node plus its resolved style into a drawing instruction. */
 /** A card readable at one glance without dominating the canvas. */
 const DEFAULT_CARD = { width: 160, height: 120 };
@@ -300,6 +338,25 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
     if (style.content !== undefined) visual.content = style.content;
     if (style.contentMinZoom !== undefined) visual.contentMinZoom = style.contentMinZoom;
     if (style.badge) visual.badge = style.badge;
+  }
+  if (visual.shape === 'chip') {
+    // A chip's `size` is half its height, as a box's is; its width is its label's.
+    const size = resolveNumber(style.size, node, metrics, CHIP.size);
+    const labelSize = style.labelSize ?? CHIP.labelSize;
+    visual.size = size;
+    visual.labelSize = labelSize;
+    const height = size * 2;
+    const label = visual.label ?? '';
+    if (style.lead) visual.lead = style.lead;
+    if (style.lead === 'initials') visual.initials = resolveName(style.initials, node) ?? initialsOf(label);
+    if (style.fill === 'solid') visual.fill = 'solid';
+    const weight = style.fill === 'solid' ? 600 : 400;
+    const lead = style.lead === 'initials' ? height + 2 : style.lead === 'dot' ? CHIP.dotPad : CHIP.pad;
+    const detail = resolveName(style.detail, node);
+    if (detail) visual.detail = detail;
+    const text = Math.max(textWidth(label, labelSize, weight), detail ? textWidth(detail, labelSize - 1) : 0);
+    visual.width = Math.ceil(lead + text + CHIP.pad);
+    visual.height = height;
   }
   if (style.z !== undefined) {
     // Only when it says something: an absent `z` and a zero are the same order, and leaving the field

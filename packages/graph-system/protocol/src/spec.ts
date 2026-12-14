@@ -82,6 +82,21 @@ export interface GraphSpec {
    * all, which is what an embedded thumbnail wants.
    */
   controls?: string[];
+  /**
+   * Light up one node's neighbourhood: the node under the pointer (`on: 'hover'`, the default) or the
+   * selected one (`'select'`) keeps full strength with everything `depth` hops from it (default 1),
+   * the lines between them take the accent, and the rest of the graph steps back.
+   *
+   * The answer to "what is this connected to" on a map too dense to trace a line through by eye —
+   * and data rather than a behaviour plugin because it is a way of drawing, not a gesture: it changes
+   * what is painted and nothing about what a press does.
+   */
+  emphasis?: { on?: 'hover' | 'select'; depth?: number };
+  /**
+   * Room a fit leaves round the content, in screen pixels. Default 60, which keeps a map's outermost
+   * nodes clear of the corner controls; a graph drawn in a card with no chrome wants less.
+   */
+  fitMargin?: number;
   /** Starting camera. Absent fits the seeds to the viewport. */
   viewport?: { x?: number; y?: number; zoom?: number };
   /**

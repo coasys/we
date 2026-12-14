@@ -60,6 +60,14 @@ export interface LayoutInput {
   /** The area to lay out into, in world units. */
   viewport: { width: number; height: number };
   /**
+   * Each node's drawn box, in world units, by address — what the style rules made of it.
+   *
+   * For a layout that has to keep boxes apart or line them up by their edges rather than their
+   * centres: a chip is as wide as its label, so two of them a fixed distance apart overlap whenever
+   * one has a long name. Absent for a node drawn as a mark, whose `size` the layout already guesses.
+   */
+  sizes?: ReadonlyMap<string, { width: number; height: number }>;
+  /**
    * The world rectangle currently on screen.
    *
    * For a layout that has to *put* something rather than derive where it goes. A node with no
@@ -131,6 +139,23 @@ export interface LayoutRegion {
   label?: string;
   /** World bounds, as {@link Bounds}. */
   bounds: Bounds;
+  /**
+   * The area's own shape, when a rectangle would claim space that is not in it: the hull round a
+   * cluster of a force layout, which is wherever its members settled. World points, in order. The
+   * renderer draws this instead of the bounds; the bounds still say where the area is.
+   */
+  outline?: Point[];
+  /**
+   * Where the caption sits: `above` the area (the default), or `inside` its top-left corner — for
+   * areas stacked edge to edge, like the rows of a grid, where there is no room above.
+   */
+  caption?: 'above' | 'inside';
+  /**
+   * A colour that says which group this is — a design token or CSS colour, like a node's. Absent,
+   * the region is drawn in the page's quiet tones. Present where the members are coloured by the same
+   * thing the region groups them by, so a reader matches the two.
+   */
+  color?: string;
 }
 
 /** How a layout wants one line drawn, where the router's own way would run behind a node. */

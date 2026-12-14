@@ -1957,6 +1957,7 @@ export class GraphEngine {
       previous: this.warmStart(),
       containment: this.containment(),
       viewport: { width: width || 800, height: height || 600 },
+      sizes: this.layoutSizes(),
       ...(width && height ? { visible: this.visibleWorldRect() } : {}),
       // Where a card being dragged through a hierarchy would go — see `LayoutArranging`.
       ...(this.arrangement?.to
@@ -2550,6 +2551,19 @@ export class GraphEngine {
   }
 
   /**
+   * Every boxed node's drawn size, for a layout that keeps boxes apart — see `LayoutInput.sizes`.
+   * From `nodeVisual`, so the layout spaces exactly the box that is painted and picked.
+   */
+  private layoutSizes(): Map<string, { width: number; height: number }> {
+    const sizes = new Map<string, { width: number; height: number }>();
+    for (const node of this.store.nodes()) {
+      const visual = nodeVisual(node, resolveStyle(node, this.spec.nodeStyle, NO_METRICS), NO_METRICS);
+      if (visual.width && visual.height) sizes.set(node.id, { width: visual.width, height: visual.height });
+    }
+    return sizes;
+  }
+
+  /**
    * How a node is drawn — and, mid-rearrangement, how far between two answers it is.
    *
    * **Geometry comes from one function.** `nodeVisual` produces what is painted and what is picked, so
@@ -2613,6 +2627,10 @@ export class GraphEngine {
       ...(visual.z !== undefined ? { z: visual.z } : {}),
       ...(visual.passive ? { passive: true } : {}),
     };
+    if (visual.shape === 'chip' && visual.width && visual.height) {
+      // A chip is a box, picked and met on its edges like a card's but with no cut outline.
+      return { radius: visual.size, halfWidth: visual.width / 2, halfHeight: visual.height / 2, ...z };
+    }
     if (visual.shape === 'card' && visual.width && visual.height) {
       // The outline comes with the box. Picking stays on the box deliberately — a forgiving hit area
       // is right, and a triangle whose corners could not be clicked would be a worse trade than a
@@ -2897,15 +2915,42 @@ export class GraphEngine {
    * Frame everything currently placed — or, with `'contain'`, centre it without zooming in. Nothing to
    * frame is not a failure — it is an empty graph. A layout that names its own frame is fitted to it.
    */
+  /**
+   * What a fit frames when the layout named no frame: every placed node with its drawn box — a chip as
+   * wide as its label, a card its size — and a little room round a mark, plus the regions the layout
+   * drew, so a hull or a band is not cut at the edge.
+   */
+  private contentBounds() {
+    const sizes = this.layoutSizes();
+    const points: (Point & { radius: number })[] = [];
+    for (const [id, at] of this.positions) {
+      const size = sizes.get(id);
+      if (!size) points.push({ x: at.x, y: at.y, radius: 30 });
+      else
+        points.push(
+          { x: at.x - size.width / 2, y: at.y - size.height / 2, radius: 0 },
+          { x: at.x + size.width / 2, y: at.y + size.height / 2, radius: 0 },
+        );
+    }
+    // A caption sits above its region, so the room above counts too.
+    for (const region of this.layoutRegions)
+      points.push(
+        { x: region.bounds.minX, y: region.bounds.minY - 16, radius: 0 },
+        { x: region.bounds.maxX, y: region.bounds.maxY, radius: 0 },
+      );
+    return boundsOf(points);
+  }
+
   private fitToContent(mode: Fit = true): boolean {
     const frame = mode === 'contain' ? undefined : this.layoutFrame;
-    const bounds = frame?.bounds ?? boundsOf([...this.positions.values()].map((p) => ({ ...p, radius: 30 })));
+    const bounds = frame?.bounds ?? this.contentBounds();
     if (!bounds) return false;
     const { width, height } = this.viewport.get();
     if (!width || !height) return false;
-    if (mode === 'contain') this.viewport.contain(bounds);
-    else if (frame) this.viewport.fit(bounds, FRAME_MARGIN, frame.minZoom);
-    else this.viewport.fit(bounds);
+    const margin = this.spec.fitMargin;
+    if (mode === 'contain') this.viewport.contain(bounds, margin);
+    else if (frame) this.viewport.fit(bounds, margin ?? FRAME_MARGIN, frame.minZoom);
+    else this.viewport.fit(bounds, margin);
     return true;
   }
 
@@ -3418,6 +3463,7 @@ export class GraphEngine {
     const nodes = [...this.store.nodes()];
     const edges = [...this.store.edges()];
     const containment = this.containment();
+    const sizes = this.layoutSizes();
     const { width, height } = this.viewport.get();
     const answers = places.map((place) => {
       const at = layout
@@ -3426,6 +3472,7 @@ export class GraphEngine {
           edges,
           containment,
           viewport: { width: width || 800, height: height || 600 },
+          sizes,
           arranging: { id, parent: place.parent, ...(place.index === undefined ? {} : { index: place.index }) },
         })
         .positions.get(id);

@@ -434,6 +434,35 @@ function readableFields(node: GraphNode): { name: string; value: string }[] {
 export const color = colorValueCss;
 
 /**
+ * A region's outline as a closed path with its corners rounded — a hull drawn with sharp corners reads
+ * as a polygon somebody drew rather than the area a group occupies. Each corner is cut back along both
+ * of its edges and joined with a curve through the corner.
+ */
+export function hullPath(points: readonly { x: number; y: number }[], round = 18): string {
+  const n = points.length;
+  if (n < 3) return '';
+  const parts: string[] = [];
+  for (let i = 0; i < n; i += 1) {
+    const prev = points[(i - 1 + n) % n];
+    const at = points[i];
+    const next = points[(i + 1) % n];
+    const cut = (to: { x: number; y: number }) => {
+      const dx = to.x - at.x;
+      const dy = to.y - at.y;
+      const length = Math.hypot(dx, dy) || 1;
+      const r = Math.min(round, length / 2);
+      return { x: at.x + (dx / length) * r, y: at.y + (dy / length) * r };
+    };
+    const a = cut(prev);
+    const b = cut(next);
+    parts.push(
+      `${i ? 'L' : 'M'} ${a.x.toFixed(1)} ${a.y.toFixed(1)} Q ${at.x.toFixed(1)} ${at.y.toFixed(1)} ${b.x.toFixed(1)} ${b.y.toFixed(1)}`,
+    );
+  }
+  return `${parts.join(' ')} Z`;
+}
+
+/**
  * The arrowhead a line in this colour uses — an id per colour rather than per edge, since a marker
  * is shared by every line drawn in it.
  *
@@ -956,6 +985,7 @@ export function GraphView(props: GraphViewProps) {
     nodeStyle: props.nodeStyle,
     edgeStyle: props.edgeStyle,
     live: props.live,
+    fitMargin: props.fitMargin,
   });
 
   /**
@@ -2229,6 +2259,39 @@ export function GraphView(props: GraphViewProps) {
    * one, and a card in mid-fold — which the index leaves out on purpose, since a moving card is not
    * one to pick, and which has to finish its travel rather than vanish halfway.
    */
+  /**
+   * The neighbourhood `emphasis` lights up — see `GraphSpec.emphasis`. The focus is the hovered node or
+   * the selected one; the set is everything within `depth` hops of it, and the lines are the ones with
+   * both ends in the set and one end on the way out from the focus. Null while nothing is focused, so
+   * an unfocused graph pays one comparison.
+   */
+  const emphasised = createMemo<{ focus: string; nodes: Set<string>; edges: Set<string> } | null>(() => {
+    const spec = props.emphasis;
+    if (!spec) return null;
+    version();
+    const focus = spec.on === 'select' ? (engine.getSelection()[0] ?? null) : hovered();
+    if (!focus) return null;
+    const depth = Math.max(1, spec.depth ?? 1);
+    const nodes = new Set([focus]);
+    const edges = new Set<string>();
+    let frontier = [focus];
+    const all = [...engine.store.edges()];
+    for (let hop = 0; hop < depth; hop += 1) {
+      const next: string[] = [];
+      for (const edge of all) {
+        const from = frontier.includes(edge.source) ? edge.target : frontier.includes(edge.target) ? edge.source : null;
+        if (from === null) continue;
+        edges.add(edge.id);
+        if (!nodes.has(from)) {
+          nodes.add(from);
+          next.push(from);
+        }
+      }
+      frontier = next;
+    }
+    return { focus, nodes, edges };
+  });
+
   const drawnRows = createMemo(() => {
     const view = nodeView();
     const rows = nodeRows();
@@ -3780,11 +3843,32 @@ export function GraphView(props: GraphViewProps) {
           nothing when the reader zoomed out to see the whole forest would vanish exactly when it is
           most needed.
         */}
+        {/*
+          A region with an outline of its own — the hull round a cluster — is drawn as that shape, in
+          its colour where it has one; its caption still hangs off the div below.
+        */}
+        <svg class="we-graph__edges we-graph__hulls" aria-hidden="true">
+          <For each={regions().filter((region) => region.outline && region.outline.length > 2)}>
+            {(region) => (
+              <path
+                class="we-graph__hull"
+                d={hullPath(region.outline ?? [])}
+                style={region.color ? { '--region-color': color(region.color, '') } : {}}
+              />
+            )}
+          </For>
+        </svg>
         <For each={regions()}>
           {(region) => (
             <div
               class="we-graph__region"
+              classList={{
+                'we-graph__region--hull': !!region.outline && region.outline.length > 2,
+                'we-graph__region--coloured': !!region.color,
+                'we-graph__region--inside': region.caption === 'inside',
+              }}
               style={{
+                ...(region.color ? { '--region-color': color(region.color, '') } : {}),
                 transform: `translate(${region.bounds.minX}px, ${region.bounds.minY}px)`,
                 width: `${Math.max(0, region.bounds.maxX - region.bounds.minX)}px`,
                 height: `${Math.max(0, region.bounds.maxY - region.bounds.minY)}px`,
@@ -3826,9 +3910,17 @@ export function GraphView(props: GraphViewProps) {
                   />
                 </Show>
                 <path
+                  classList={{
+                    'we-graph__edge--near': !!emphasised()?.edges.has(entry.edge.id),
+                    'we-graph__edge--dimmed': !!emphasised() && !emphasised()?.edges.has(entry.edge.id),
+                  }}
                   d={entry.path}
                   fill="none"
-                  stroke={color(entry.visual.color, 'neutral-300')}
+                  stroke={
+                    emphasised()?.edges.has(entry.edge.id)
+                      ? 'var(--we-role-accent)'
+                      : color(entry.visual.color, 'neutral-300')
+                  }
                   stroke-width={entry.visual.width}
                   // The element's opacity, not the stroke's: an arrowhead is a marker, drawn apart from
                   // the stroke, and a faded line with a whole arrowhead still pointed somewhere.
@@ -3837,7 +3929,11 @@ export function GraphView(props: GraphViewProps) {
                   // SVG's own answer to "keep this stroke a constant width whatever the transform".
                   vector-effect={entry.visual.scaleWithZoom ? undefined : 'non-scaling-stroke'}
                   marker-start={entry.visual.arrow === 'both' ? `url(#${arrowId(entry.visual.color)})` : undefined}
-                  marker-end={entry.visual.arrow === 'none' ? undefined : `url(#${arrowId(entry.visual.color)})`}
+                  marker-end={
+                    entry.visual.arrow === 'none'
+                      ? undefined
+                      : `url(#${emphasised()?.edges.has(entry.edge.id) ? 'we-graph-arrow-pending' : arrowId(entry.visual.color)})`
+                  }
                 />
                 {/*
                   A grip on each end, for dragging the attachment around the node's rim.
@@ -4208,6 +4304,11 @@ export function GraphView(props: GraphViewProps) {
                   'we-graph__node--hovered': hovered() === entry.node.id,
                   'we-graph__node--unresolved': entry.node.unresolved === true,
                   'we-graph__node--card': entry.visual.shape === 'card',
+                  'we-graph__node--chip': entry.visual.shape === 'chip',
+                  'we-graph__node--focus': emphasised()?.focus === entry.node.id,
+                  'we-graph__node--near':
+                    !!emphasised() && emphasised()?.focus !== entry.node.id && !!emphasised()?.nodes.has(entry.node.id),
+                  'we-graph__node--dimmed': !!emphasised() && !emphasised()?.nodes.has(entry.node.id),
                   // Held state has to be visible — a node the layout will not move, looking exactly
                   // like one it will, is a graph behaving differently for no reason you can see, and
                   // the reason is usually a drag somebody forgot making. Only where it is an exception,
@@ -4281,7 +4382,11 @@ export function GraphView(props: GraphViewProps) {
                   small. Multiplied rather than replaced: a suggestion is already half-faded and
                   folding one should not restore it to full strength on the way past.
                 */
-                  '--node-opacity': String((entry.visual.opacity ?? 1) * entry.foldScale),
+                  '--node-opacity': String(
+                    (entry.visual.opacity ?? 1) *
+                      entry.foldScale *
+                      (emphasised() && !emphasised()?.nodes.has(entry.node.id) ? 0.2 : 1),
+                  ),
                 }}
                 title={entry.visual.label}
                 data-id={entry.node.id}
@@ -4299,19 +4404,49 @@ export function GraphView(props: GraphViewProps) {
                 <Show
                   when={entry.visual.shape === 'card'}
                   fallback={
-                    <>
-                      <div class="we-graph__dot">
-                        <Show when={entry.visual.image}>
-                          <img class="we-graph__image" src={entry.visual.image} alt="" />
-                        </Show>
-                        <Show when={!entry.visual.image && entry.hasMore}>
-                          {/* An open node with more to give says so — otherwise a paged expansion looks
+                    <Show
+                      when={entry.visual.shape === 'chip'}
+                      fallback={
+                        <>
+                          <div class="we-graph__dot">
+                            <Show when={entry.visual.image}>
+                              <img class="we-graph__image" src={entry.visual.image} alt="" />
+                            </Show>
+                            <Show when={!entry.visual.image && entry.hasMore}>
+                              {/* An open node with more to give says so — otherwise a paged expansion looks
                             identical to one that returned everything. */}
-                          <span class="we-graph__more">+</span>
+                              <span class="we-graph__more">+</span>
+                            </Show>
+                          </div>
+                          <span class="we-graph__label">{entry.visual.label}</span>
+                        </>
+                      }
+                    >
+                      {/*
+                        A chip: the label in a box as wide as it, which the engine sized — see
+                        `NodeStyle.lead`. The lead is a dot or a person's initials on a disc.
+                      */}
+                      <div
+                        class="we-graph__chip"
+                        classList={{ 'we-graph__chip--solid': entry.visual.fill === 'solid' }}
+                      >
+                        <Show when={entry.visual.lead === 'dot'}>
+                          <span class="we-graph__chip-dot" />
+                        </Show>
+                        <Show when={entry.visual.lead === 'initials'}>
+                          <span class="we-graph__chip-initials">{entry.visual.initials}</span>
+                        </Show>
+                        <Show
+                          when={entry.visual.detail}
+                          fallback={<span class="we-graph__chip-label">{entry.visual.label}</span>}
+                        >
+                          <span class="we-graph__chip-text">
+                            <span class="we-graph__chip-label">{entry.visual.label}</span>
+                            <span class="we-graph__chip-detail">{entry.visual.detail}</span>
+                          </span>
                         </Show>
                       </div>
-                      <span class="we-graph__label">{entry.visual.label}</span>
-                    </>
+                    </Show>
                   }
                 >
                   {/*

@@ -111,6 +111,10 @@ export interface GraphViewProps {
   backdrop?: GraphBackdrop;
   /** Show the loading/paging/warning strip. Defaults to true. */
   showStatus?: boolean;
+  /** Room a fit leaves round the content, in screen pixels — see `GraphSpec.fitMargin`. */
+  fitMargin?: number;
+  /** Light up the hovered or selected node's neighbourhood — see `GraphSpec.emphasis`. */
+  emphasis?: { on?: 'hover' | 'select'; depth?: number };
   /**
    * What the canvas says when it has nothing on it.
    *

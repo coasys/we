@@ -185,7 +185,30 @@ export interface NodeStyle {
    * caption underneath. Worth being a shape rather than a flag because it changes what `size` means —
    * a card is `width` × `height`, not a radius — and because a canvas is mostly cards.
    */
-  shape?: 'circle' | 'rect' | 'card' | 'template';
+  shape?: 'circle' | 'rect' | 'card' | 'chip' | 'template';
+  /**
+   * What a chip draws before its label: a `dot` in its colour, or `initials` on a disc of it — a
+   * person's two letters. Only meaningful for `shape: 'chip'`.
+   *
+   * A chip is the node most maps want: a label in a rounded box exactly as wide as the label, so the
+   * text is the node and nothing is cut. Sized by the engine from the label rather than measured
+   * in the page, so a layout knows how much room every chip takes before anything is drawn, and the
+   * box that is picked, the box lines end on and the box that is painted are one box.
+   */
+  lead?: 'dot' | 'initials';
+  /** The letters for `lead: 'initials'`. Absent, the first letters of the label's first two words. */
+  initials?: StyleValue<string>;
+  /**
+   * How a chip is filled: `tint` (the default) is a pale wash of its colour with a line of it round
+   * the edge, the label in the page's text colour; `solid` fills with the colour itself and the label
+   * goes light — for the few chips a map is organised around.
+   */
+  fill?: 'tint' | 'solid';
+  /**
+   * A second, quieter line under a chip's label — who and when, a count, a date. A field reference
+   * (`{ from: 'data.when' }`) gives each node its own. Give the chip a larger `size` to make room.
+   */
+  detail?: StyleValue<string>;
   /** Card width in world units. Only meaningful for `shape: 'card'`; defaults to a readable box. */
   width?: StyleValue<number>;
   /** Card height. Defaults to `width` × 0.75, roughly a post-it. */
