@@ -6,7 +6,7 @@ connection operates the node on this machine and holds its operator credential. 
 requires the executor's actual admin credential: the executor refuses a tokenless operator.
 
 1. Refresh the node. The Unyt card shows the installed and bundled DNA, node key, saved network
-   provision, original ledger and any install or ledger error. A saved provision is not proof that
+   provision, readable balance and any install or ledger error. A saved provision is not proof that
    installation finished; refresh to check the installed DNA and errors.
 2. Create a hosting-index account, read and accept the beta terms, and verify the emailed code.
    An existing account can log in instead. Resend sends a new verification email.
@@ -14,9 +14,10 @@ requires the executor's actual admin credential: the executor refuses a tokenles
    to `runtime.unytJoin`. The executor authenticates it and installs asynchronously. Refresh checks
    the result. A conflicting installation requires typing **REPLACE**: replacing it destroys that
    network's local source chain and wallet history.
-4. Choose free access or set operation rates in HOT. Existing rates and hosted users' credits are
-   shown. Use an existing operation description to update a rate; a new description adds one.
-5. Refresh the host wallet and history. These are the operator's Unyt ledger, not the index account.
+4. Choose free access or edit the listed operation and model rates in HOT. The editor uses the
+   executor's actual metering keys, not arbitrary operation names. Hosted users' credits are shown.
+5. Review the host wallet, incoming HOT totals, per-user receipts and transaction history. These are the operator's Unyt
+   ledger, not the index account. Transfer out requires an address, amount and explicit confirmation.
 
 The index defaults to `https://hosting.ad4m.dev`, matching `ad4m unyt`. Its password is held by the
 protected host credential field, never template state. The bearer token stays in a private closure.
@@ -41,11 +42,25 @@ ledger/history as `hosting.wallet` and `hosting.walletHistory`, with explicit RP
 `hosting.wallet`'s null-on-failure answer. The signup key uses `runtime.unytAgentKey` separately: an
 uninstalled ledger must not prevent a first join. Users come from `user.list`; `hosting.info` reports
 the authenticated tenant's own account, not the host's whole user list. No tenant wallet address is
-set, and no funds are sent by this page. Index-account deletion does not stop local hosting.
+set. Transfer out uses the admin-only `runtime.unytSendHot` action after confirmation. Index-account deletion does not stop local hosting.
 
 **TODO — reset:** AD4M `origin/dev` at `bade98a9cb3d0c398490d495ad0252702d187838` exposes no Unyt
 reset RPC. [AD4M #2213](https://github.com/coasys/ad4m/pull/2213) is CLI work; no reset button is
 shown here. `unytReinstallDna` is not a reset and must not be presented as one.
+
+## Earnings and rates
+
+Incoming totals cover only the loaded wallet-history page, not lifetime hosting revenue. The page
+explicitly identifies incoming HOT, lists recent receipts and groups by hosted user only when the
+sender matches a known user's wallet. Gifts and refunds may be included. Unknown directions and
+non-HOT units are not counted. An authoritative lifetime earned/settled-payment total needs a
+separate executor API; this UI does not invent one. A saved default payout address is a follow-up.
+
+The executor meters `link write` and individual AI model names: LLMs and embeddings per token,
+transcription per word. It has no separate perspective-operation price key. Suggested rates are
+0 HOT per link, 0.01 per transcription word, 0.001 per embedding token and 0.05 per LLM token.
+They are saved only on request. The editor shows the actual unsaved executor defaults (0.25 per
+link, zero per model) separately so the suggested free link rate is not mistaken for current billing.
 
 ## Index CORS
 
@@ -61,8 +76,17 @@ real email/proof/join/payment transaction was run for these checks.
 
 ## Screenshots
 
-The real settings schema and design-system renderer with deterministic fake operator responses;
-no live account or wallet is depicted.
+The real host Settings layout, surface and hosting route, in the Coasys seed's default **Glow**
+(dark-only) theme with its bundled Bricolage Grotesque font. Deterministic fake operator responses;
+no live account or wallet is depicted. The shell shot includes the actual Coasys cartridge rail.
+
+| State                              | Phone (390px)                                     | Desktop (1280px)                                    |
+| ---------------------------------- | ------------------------------------------------- | --------------------------------------------------- |
+| Sign-up                            | [Phone](../images/hosting/hosting-signup-390.png) | [Desktop](../images/hosting/signup.png)             |
+| Joined / earnings / rates / wallet | [Phone](../images/hosting/hosting-joined-390.png) | [Desktop](../images/hosting/joined.png)             |
+| Index error                        | [Phone](../images/hosting/hosting-error-390.png)  | [Desktop](../images/hosting/hosting-error-1280.png) |
+
+![Hosting in the Coasys shell](../images/hosting/hosting-shell-1280.png)
 
 ![Hosting sign-up](../images/hosting/signup.png)
 

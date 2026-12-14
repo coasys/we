@@ -286,8 +286,12 @@ async function main() {
           const before = page.viewportSize();
           const height = await page.evaluate(() => document.getElementById('mount').scrollHeight);
           await page.setViewportSize({ width: Math.max(before.width, width), height: Math.ceil(height) });
+          await page.evaluate(() => document.fonts.ready);
           await page.waitForTimeout(150);
-          await page.screenshot({ path: join(dir, `${label}-${width}.png`) });
+          await page.screenshot({
+            path: join(dir, `${label}-${width}.png`),
+            clip: { x: 0, y: 0, width, height: Math.ceil(height) },
+          });
           await page.setViewportSize(before);
         },
         // A state a case can put the page into. `hoverProps` is a whole code path — the values move

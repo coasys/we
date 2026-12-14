@@ -63,11 +63,13 @@ import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
 import { callBarAside, spaceRoutes } from '../../../templates/cartridges/src/coasys/space/views.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
-import { hostingLocalState, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
+import { hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
 import { sharingPickerOptions } from '../../src/shared/sharingOptions';
+import { summarizeEarnings } from '../../src/shared/stores/runtime/hostingEarnings';
+import { meteredRateRows } from '../../src/shared/stores/runtime/hostingRates';
 
 export interface Scenario {
   /** The schema to mount, exactly as the app would render it. */
@@ -3935,21 +3937,66 @@ const overlayScroll = (): Scenario => ({
   stores: {},
 });
 
-/** Real hosting settings with deterministic operator answers; no node or account is changed. */
-const hostingSettings = (joined = false, allowed = true): Scenario => ({
-  registry: 'chrome',
-  node: {
-    type: 'Column',
-    props: { p: '500', maxWidth: '900px', width: '100%', bg: 'chrome' },
-    $localState: hostingLocalState,
-    children: [hostingSection],
+const HOSTING_FIXTURE_MODELS = [
+  { name: 'Local LLM', kind: 'LLM' },
+  { name: 'Speech transcription', kind: 'TRANSCRIPTION' },
+];
+const HOSTING_FIXTURE_RATES = [
+  { description: 'link write', price: 0 },
+  { description: 'Local LLM', price: 0.05 },
+  { description: 'Speech transcription', price: 0.01 },
+];
+const HOSTING_FIXTURE_USERS = [
+  {
+    email: 'tenant@example.org',
+    id: 'did:tenant',
+    credits: '25.00',
+    freeAccess: false,
+    lastSeen: null,
+    walletAddress: 'uhCAkExampleTenantWalletKey',
   },
+];
+const HOSTING_FIXTURE_HISTORY = {
+  entries: [
+    JSON.stringify({
+      amount: '1.00',
+      direction: 'incoming',
+      timestamp: '2026-12-14T18:05:00Z',
+      sender: 'uhCAkExampleTenantWalletKey',
+    }),
+  ],
+  readable: '',
+};
+
+/** Real hosting settings with deterministic operator answers; no node or account is changed. */
+const hostingSettings = (joined = false, allowed = true, failed = false): Scenario => ({
+  registry: 'chrome',
+  // The actual Settings layout and route page, not a bare operator schema. The
+  // outlet is filled exactly as buildRoutes does, with the hosting route's local state.
+  node: (() => {
+    const { routes, meta: _meta, ...settings } = settingsTemplate;
+    const page = routes!.find((route) => route.path === '/hosting')!;
+    const fill = (node: unknown): unknown => {
+      if (Array.isArray(node)) return node.map(fill);
+      if (!node || typeof node !== 'object') return node;
+      if ((node as SchemaNode).type === '$routes') return page;
+      return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, fill(value)]));
+    };
+    return {
+      type: 'Column',
+      theme: BUNDLE_LAB_THEMES.find((theme) => theme.label === 'coasys-glow')!.theme,
+      props: { width: '100%', bg: 'chrome', minHeight: '100vh' },
+      children: [{ type: '$surface', children: [fill(settings) as SchemaNode] }],
+    };
+  })(),
   tables: {},
   stores: {
+    routeStore: { currentPath: '/hosting', segments: ['hosting'], templateSegments: [], params: {} },
+    sessionStore: { devFeatures: false },
     runtimeStore: {
       canManageHosting: allowed,
       hostingBusy: false,
-      hostingError: '',
+      hostingError: failed ? 'Could not reach the hosting index. Check your connection and try again.' : '',
       hostingProgress: '',
       hostingAccountStage: joined ? 'ready' : 'signed-out',
       hostingAccountEmail: joined ? 'operator@example.org' : '',
@@ -3959,25 +4006,75 @@ const hostingSettings = (joined = false, allowed = true): Scenario => ({
         agentKey: joined ? 'uhCAkExampleLocalHostingAgentKey' : null,
         networkSeed: 'unyt-mainnet',
         joined,
-        balance: joined ? { readable: '{"HOT": "12.50"}' } : null,
+        balance: joined ? { amount: '12.50', readable: '12.50 HOT' } : null,
         installError: null,
         balanceError: null,
       },
       hostingTerms:
         '# Beta terms (fixture)\nHosting is experimental. Read the terms served by the index before signing up.',
       hostingFreeAccess: false,
-      hostingRates: [{ description: 'compute', price: 0.001 }],
-      hostingUsers: joined ? [{ email: 'tenant@example.org', credits: '25.00', freeAccess: false }] : [],
-      hostingWallet: joined ? '{"HOT": "12.50"}' : '',
-      hostingHistory: joined ? '[{"amount": "1.00", "direction": "incoming"}]' : '',
+      hostingRates: joined ? HOSTING_FIXTURE_RATES : [],
+      hostingRateRows: meteredRateRows(joined ? HOSTING_FIXTURE_RATES : [], HOSTING_FIXTURE_MODELS),
+      hostingUnmeteredRates: [],
+      hostingRatesUnsaved: !joined,
+      hostingEarnings: summarizeEarnings(
+        joined ? HOSTING_FIXTURE_HISTORY : { entries: [], readable: '' },
+        HOSTING_FIXTURE_USERS,
+      ),
+      hostingTransferReview: '',
+      hostingUsers: joined ? HOSTING_FIXTURE_USERS : [],
+      hostingWallet: joined ? 'Balance: 12.50 HOT' : 'No balance yet.',
+      hostingHistory: joined ? '+1.00 HOT incoming · 2026-12-14 18:05' : 'No transactions yet.',
     },
   },
 });
 
+/** The Coasys cartridge's actual app rail beside the host Settings surface. */
+const hostingShell = (): Scenario => {
+  const shell = shellSettings(1280);
+  // The app's first ready-state child is its rail; omit the independent agent-chat
+  // sheet, which needs a live chat service and is not open in this fixture.
+  shell.node.children![0] = coasysBundle.app.children[0].props.then.children[0] as unknown as SchemaNode;
+  const frame = shell.node.children![1] as SchemaNode;
+  frame.props = { ...frame.props, left: '72px' };
+  const hosting = hostingSettings(true);
+  const place = (node: SchemaNode): SchemaNode =>
+    node.type === 'AgentChatSheet'
+      ? { type: 'Column' }
+      : node.type === '$surface'
+        ? { ...node, children: hosting.node.children }
+        : {
+            ...node,
+            children: node.children?.map((child) =>
+              typeof child === 'object' && child !== null ? place(child as SchemaNode) : child,
+            ),
+          };
+  return {
+    ...shell,
+    registry: 'chrome',
+    node: { ...place(shell.node), theme: hosting.node.theme, props: { ...shell.node.props, bg: 'chrome' } },
+    stores: {
+      ...shell.stores,
+      ...hosting.stores,
+      sessionStore: { bootState: 'ready', devFeatures: false },
+      templateStore: {
+        brand: {
+          ...coasysBundle.brand,
+          mark: `data:image/svg+xml,${encodeURIComponent(coasysBundle.brand.mark)}`,
+          active: true,
+        },
+      },
+      keyLogStore: { needsFirstRun: false },
+    },
+  };
+};
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'hosting:signup': () => hostingSettings(),
   'hosting:joined': () => hostingSettings(true),
-  'hosting:hidden': () => hostingSettings(false, false),
+  'hosting:hidden': () => ({ ...hostingSettings(false, false), node: { type: 'Column', children: [hostingSection] } }),
+  'hosting:shell': hostingShell,
+  'hosting:error': () => hostingSettings(false, true, true),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
   'coasys:about': coasysAbout,
