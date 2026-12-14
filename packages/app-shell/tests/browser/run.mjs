@@ -218,6 +218,11 @@ async function main() {
     .filter((f) => f.endsWith('.mjs') && (!only || f.includes(only)))
     .sort()
     .filter((_, index) => index % parts === part - 1);
+  // A part that cannot be, or a filter that matches nothing, would otherwise pass with no case run.
+  if (!(Number.isInteger(part) && Number.isInteger(parts) && part >= 1 && part <= parts)) {
+    throw new Error(`WE_BROWSER_PART must be <n>/<parts> with 1 <= n <= parts, not "${process.env.WE_BROWSER_PART}"`);
+  }
+  if (files.length === 0) throw new Error('No browser case to run: check WE_BROWSER_ONLY and WE_BROWSER_PART.');
   let failures = 0;
   for (const file of files) {
     const mod = await import(join(HERE, 'cases', file));
