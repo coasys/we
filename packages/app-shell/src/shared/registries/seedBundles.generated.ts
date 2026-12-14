@@ -1694,39 +1694,7 @@ export const seedBundles: Bundle[] = [
                               $if: {
                                 condition: { $: "event.detail.value == 'group|dna'" },
                                 then: [
-                                  {
-                                    $if: {
-                                      condition: { $: "'group|dna' in local.openRows" },
-                                      then: [
-                                        {
-                                          $setLocal: 'openRows',
-                                          value: { $: "local.openRows.filter(k, k != 'group|dna')" },
-                                        },
-                                        {
-                                          $if: {
-                                            condition: {
-                                              $: "((((navigation.templateSegments[0] ?? '') == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all'",
-                                            },
-                                            then: { $invoke: 'navigation.setParam', args: ['dna', 'all'] },
-                                          },
-                                        },
-                                        {
-                                          $if: {
-                                            condition: {
-                                              $: "(navigation.templateSegments[0] ?? '') == 'workflows' && navigation.params.flow",
-                                            },
-                                            then: { $invoke: 'navigation.setParam', args: ['flow', ''] },
-                                          },
-                                        },
-                                      ],
-                                      else: {
-                                        $if: {
-                                          condition: { $: "!('group|dna' in local.openRows)" },
-                                          then: { $toggleLocalIn: 'openRows', value: 'group|dna' },
-                                        },
-                                      },
-                                    },
-                                  },
+                                  { $toggleLocalIn: 'openRows', value: 'group|dna' },
                                   {
                                     $if: {
                                       condition: { $: "(navigation.templateSegments[0] ?? '') == 'canvas'" },

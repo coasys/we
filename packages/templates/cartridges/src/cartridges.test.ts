@@ -2134,6 +2134,12 @@ describe('the Coasys space on a phone', () => {
     expect(actionsFor(value)).toContainEqual(fold);
   });
 
+  it('leaves the flow chosen in the main view alone when Social DNA is pressed', () => {
+    // Its page may only come forward from a dock, so the main view keeps its page, and its flow with it.
+    const flowCleared = (action: unknown) => JSON.stringify(action).includes('"navigation.setParam","args":["flow"');
+    expect(actionsFor('group|dna').some(flowCleared)).toBe(false);
+  });
+
   /*
     A row without a query of its own went to a bare path, and the route store puts back the query last
     seen there: the Canvas row came back to the card inspected on it before, and on the canvas itself

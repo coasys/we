@@ -556,20 +556,27 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
         const columns = Math.max(1, Math.floor(options.unplacedColumns ?? 4));
         const gutter = Math.max(margin, 24) * 3;
         const inset = Math.max(margin, 16);
+        // The box goes round each card at its own size: one larger than a slot spills past the slot's edges.
         const slots = (origin: Point) => {
-          let widest = 0;
-          let lowest = origin.y;
+          const edges = { minX: origin.x, minY: origin.y, maxX: origin.x, maxY: origin.y };
           const at = toPark.map((node, index) => {
             const own = sizeOf(node);
             const point = {
               x: origin.x + (index % columns) * pitch.x + size.width / 2,
               y: origin.y + Math.floor(index / columns) * pitch.y + size.height / 2,
             };
-            widest = Math.max(widest, point.x + own.width / 2);
-            lowest = Math.max(lowest, point.y + own.height / 2);
+            edges.minX = Math.min(edges.minX, point.x - own.width / 2);
+            edges.minY = Math.min(edges.minY, point.y - own.height / 2);
+            edges.maxX = Math.max(edges.maxX, point.x + own.width / 2);
+            edges.maxY = Math.max(edges.maxY, point.y + own.height / 2);
             return point;
           });
-          const bounds = { minX: origin.x - inset, minY: origin.y - inset, maxX: widest + inset, maxY: lowest + inset };
+          const bounds = {
+            minX: edges.minX - inset,
+            minY: edges.minY - inset,
+            maxX: edges.maxX + inset,
+            maxY: edges.maxY + inset,
+          };
           return { at, bounds };
         };
         /*

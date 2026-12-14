@@ -446,7 +446,8 @@ export function createLayoutTemplatePanels(deps: {
       // Brought forward as it is: its record is not written again, so a page in it keeps where it has gone.
       const id = instanceIdOf(panel, inputs, options);
       if (!instancesHere()[id]) return '';
-      bringForward(id);
+      // Only under a person's press when a template asks, as `openPanel` says.
+      if (!options.viaTemplate || hasGesture()) bringForward(id);
       return id;
     },
 

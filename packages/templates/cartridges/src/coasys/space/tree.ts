@@ -742,11 +742,16 @@ const onSelect: SchemaProp = [
   {
     $if: { condition: { $: "event.detail.value == 'dnagroup|flows'" }, then: FLOWS_HELD.press },
   },
-  // Social DNA is the vocabulary map: over the canvas when the address is the canvas, its own page elsewhere.
+  /*
+    Social DNA is the vocabulary map: over the canvas when the address is the canvas, its own page elsewhere.
+    A press flips only what is saved, not `SOCIAL_DNA_HELD.press`, whose close moves choices up: over the
+    canvas `dnaRow` already focuses all of it, and a page brought forward from a dock must leave the main
+    view's flow chosen.
+  */
   {
     $if: {
       condition: { $: "event.detail.value == 'group|dna'" },
-      then: [SOCIAL_DNA_HELD.press, dnaRow("'all'"), shutOnPhone],
+      then: [toggle('group|dna'), dnaRow("'all'"), shutOnPhone],
     },
   },
   /*
