@@ -41,6 +41,7 @@ export const SPACE_SETTINGS_SECTIONS: readonly string[] = [
   'features',
   'vocabulary',
   'workflows',
+  'advanced',
 ];
 
 /**
