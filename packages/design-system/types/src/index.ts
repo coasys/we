@@ -249,6 +249,11 @@ export interface DesignSystemProps {
   letterSpacing?: LetterSpacingValue;
   textDecoration?: TextDecoration;
   textTransform?: TextTransform;
+  /**
+   * How wide a face with a width axis is set: `'118%'`, or a keyword such as `'condensed'`. A face
+   * without one ignores it.
+   */
+  fontStretch?: string;
   whiteSpace?: WhiteSpace;
   overflowWrap?: OverflowWrap;
 

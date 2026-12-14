@@ -45,6 +45,8 @@ export const TYPE_ROLE_KEYS = {
   letterSpacing: 'letter-spacing',
   lineHeight: 'line-height',
   textTransform: 'text-transform',
+  /** A width-axis face's width: `'118%'`. */
+  stretch: 'font-stretch',
   color: 'color',
 } as const;
 export type TypeRoleKey = keyof typeof TYPE_ROLE_KEYS;

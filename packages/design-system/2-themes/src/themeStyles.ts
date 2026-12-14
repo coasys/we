@@ -316,6 +316,7 @@ export const BODY_TYPE: Record<string, string> = {
   'letter-spacing': 'var(--we-type-body-letter-spacing, var(--we-theme-letter-spacing, normal))',
   'line-height': 'var(--we-type-body-line-height, var(--we-theme-line-height, normal))',
   'text-transform': 'var(--we-type-body-text-transform, none)',
+  'font-stretch': 'var(--we-type-body-stretch, normal)',
   color: 'var(--we-type-body-color, var(--we-role-text))',
 };
 

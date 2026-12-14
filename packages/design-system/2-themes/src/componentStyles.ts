@@ -64,6 +64,7 @@ const TYPE_VALUE: Record<TypeRoleKey, (value: string) => string> = {
   letterSpacing: (v) => (has(font.letterSpacing, v) ? `var(--we-letter-spacing-${v})` : v),
   lineHeight: (v) => (has(font.lineHeight, v) ? `var(--we-line-height-${v})` : v),
   textTransform: (v) => v,
+  stretch: (v) => v,
   color: roleColor,
 };
 
@@ -90,6 +91,7 @@ export const COMPONENT_TYPE_PROPERTIES: Record<string, TypeRoleKey> = {
   letterSpacing: 'letterSpacing',
   lineHeight: 'lineHeight',
   textTransform: 'textTransform',
+  fontStretch: 'stretch',
 };
 
 function writeOverride(

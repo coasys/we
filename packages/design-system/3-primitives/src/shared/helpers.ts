@@ -868,6 +868,7 @@ function updateCustomVars(
   );
   setProperty(el, `${prefix}text-decoration`, props.textDecoration);
   setProperty(el, `${prefix}text-transform`, props.textTransform);
+  setProperty(el, `${prefix}font-stretch`, props.fontStretch);
   // Declared by the static sheet from the same spec table and, until these two lines, never written:
   // `whiteSpace` and `overflowWrap` typechecked, validated and did nothing on every primitive, while
   // the same props worked on a Column. (`font-style` is in the table too, and is not a prop — a
@@ -1004,6 +1005,14 @@ const THEMED_KEYS: ThemedKey[] = [
     roleKey: 'textTransform',
     value: (p) => p.textTransform,
     explicit: (raw) => raw.textTransform !== undefined,
+  },
+  {
+    prop: 'fontStretch',
+    suffix: 'font-stretch',
+    key: 'fontStretch',
+    roleKey: 'stretch',
+    value: (p) => p.fontStretch,
+    explicit: (raw) => raw.fontStretch !== undefined,
   },
 ];
 

@@ -44,6 +44,7 @@ const zTypeStyle = z
     letterSpacing: z.string().optional(),
     lineHeight: z.string().optional(),
     textTransform: z.enum(['none', 'uppercase', 'lowercase', 'capitalize']).optional(),
+    stretch: z.string().optional(),
     color: z.string().optional(),
   })
   .strict();
