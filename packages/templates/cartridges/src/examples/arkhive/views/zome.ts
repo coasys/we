@@ -143,7 +143,7 @@ const askNote: SchemaNode = {
     condition: { $: `${H}.ask == true` },
     then: {
       type: 'Column',
-      props: { px: '400', py: '300', bg: 'blue-soft', borderLeft: '4px solid blue-600', alignSelf: 'stretch' },
+      props: { px: '400', py: '300', bg: 'blue-soft', borderLeft: '4px solid blue', alignSelf: 'stretch' },
       children: [
         {
           type: 'we-text',
@@ -537,7 +537,7 @@ const voiceFace: SchemaNode = {
             width: '12.5cqw',
             height: '12.5cqw',
             r: 'full',
-            bg: 'blue-600',
+            bg: 'blue',
             ax: 'center',
             ay: 'center',
             border: '2px solid text',

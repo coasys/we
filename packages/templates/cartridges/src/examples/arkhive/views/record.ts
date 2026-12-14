@@ -109,7 +109,7 @@ const askSwitch: SchemaNode = {
     px: '16px',
     py: '10px',
     r: 'pill',
-    bg: { $: "local.ask ? 'blue-600' : 'transparent'" },
+    bg: { $: "local.ask ? 'blue' : 'transparent'" },
   },
   children: [
     {

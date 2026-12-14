@@ -233,11 +233,11 @@ export const askLabel = (z: string): SchemaNode => ({
     condition: { $: `${z}.ask == true` },
     then: {
       type: 'Column',
-      props: { mt: '200', px: '200', py: '4px', border: '1px solid blue-600', bg: 'surface' },
+      props: { mt: '200', px: '200', py: '4px', border: '1px solid blue', bg: 'surface' },
       children: [
         {
           type: 'we-text',
-          props: { fontSize: '12px', fontWeight: '700', color: 'blue-600', lineHeight: '1.35' },
+          props: { fontSize: '12px', fontWeight: '700', color: 'blue-text', lineHeight: '1.35' },
           children: [
             {
               $: `'Asks' + (count(${z}.askKinds ?? []) > 0 ? ' · ' + join(${z}.askKinds, ' or ') : '') + (${z}.askMaxMs ? ' · ' + round(${z}.askMaxMs / 1000) + ' s' : '') + (${askUntil(z)} != '' ? ' · until ' : '')`,
