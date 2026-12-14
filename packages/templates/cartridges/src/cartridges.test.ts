@@ -45,6 +45,7 @@ import {
   CLASS_ROWS_COUNT,
   DNA_AT,
   dnaCrumbs,
+  editDna,
   OTHER_CLASSES,
 } from './coasys/space/dna.ts';
 import { callPath, CANVAS_ROW, DNA_FOCUS, IN_CANVAS, INSPECTOR_PANEL, SELECTED_EXPR } from './coasys/space/paths.ts';
@@ -1433,6 +1434,13 @@ describe('the Coasys cartridge', () => {
       expect(at(['people'], { dna: 'model|SignalType' })({ $: SELECTED_EXPR })).toBe('group|people');
     });
 
+    it("offers an edit button on Social DNA only for the community's own record types", () => {
+      // The map of all definitions had "Edit in settings", which only opened the vocabulary tab.
+      expect(editDna.props?.else).toBeUndefined();
+      expect(JSON.stringify(editDna)).not.toContain('openSpaceSettings');
+      expect(JSON.stringify(editDna.props?.then)).toContain('shell.openRecordTypeEditor');
+    });
+
     /*
       Bookmarks from before a class was a model: `signal`, `signal|like`, `class|Question`. Each lands
       on the class it meant, a record id kept; a kind nobody knows lands on the whole.
@@ -2124,6 +2132,27 @@ describe('the Coasys space on a phone', () => {
     'dna|signal|s1',
   ])('folds the sidebar behind "%s", which goes somewhere', (value) => {
     expect(actionsFor(value)).toContainEqual(fold);
+  });
+
+  /*
+    A row without a query of its own went to a bare path, and the route store puts back the query last
+    seen there: the Canvas row came back to the card inspected on it before, and on the canvas itself
+    the press did nothing at all. A row states its query, empty or not, so it goes to its own address.
+  */
+  it.each([
+    ['canvas|space', '/space/s1/canvas', {}],
+    ['group|calls', '/space/s1/calls', {}],
+    ['workflow|w1', '/space/s1/workflows', { flow: 'w1' }],
+  ])('goes to exactly the address of "%s", with no query left from before', (value, path, query) => {
+    const navigate = actionsFor(value).find(
+      (action) => (action as { $invoke?: string }).$invoke === 'navigation.navigate',
+    ) as { args: [{ $: string }, { $: string }] };
+    const stores = {
+      navigation: { spacePath: '/space/s1', params: { card: 'r1', cardType: 'Note' } },
+      event: { detail: { value } },
+    };
+    expect(evaluate(navigate.args[0].$, stores)).toBe(path);
+    expect(evaluate(navigate.args[1].$, stores)).toEqual({ query });
   });
 
   it.each(['template|t1', 'theme|t1'])('leaves the sidebar open behind "%s", which only opens or wears', (value) => {

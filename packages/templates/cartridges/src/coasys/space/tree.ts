@@ -765,11 +765,15 @@ const onSelect: SchemaProp = [
       condition: {
         $: `(${ROW_PAGE}) != '' && event.detail.value != 'group|dna' && !startsWith(event.detail.value, 'dna|')`,
       },
-      // A page already open in the dock is brought forward; only a page that is not goes to the main view.
+      /*
+        A page already open in the dock is brought forward; only a page that is not goes to the main view.
+        The query is always stated, empty too: a bare path brings back the query last seen there, so
+        the Canvas row reopened the card last inspected on the canvas.
+      */
       then: revealOr([
         {
           $invoke: 'navigation.navigate',
-          args: [{ $: `(${ROW_PAGE}).path` }, { $: `(${ROW_PAGE}).query ? { query: (${ROW_PAGE}).query } : {}` }],
+          args: [{ $: `(${ROW_PAGE}).path` }, { $: `{ query: (${ROW_PAGE}).query ?? {} }` }],
         },
         shutOnPhone,
       ]),

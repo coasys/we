@@ -1,4 +1,4 @@
-import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import type { SchemaNode } from '@we/schema-shared';
 import { OTHER_APP_CLASS_NAMES, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
 import type { Crumb } from './bar.ts';
@@ -204,22 +204,22 @@ export const dnaCrumbs = (when = 'true'): Crumb[] => [
 /** The class in focus as the community's Shape, where it is one of theirs — what its settings know it by. */
 const MODEL_SHAPE = `recordTypes.spaceDefined.find(s, s.name == (${DNA_ID})).id`;
 
-const editButton = (label: string, onClick: SchemaProp): SchemaNode => ({
-  type: 'we-button',
-  props: { variant: 'ghost', size: 'sm', onClick },
-  children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, label],
-});
-
 /**
- * Where a definition is edited, from the bar of either view of them: the wizard, in place, for one of
- * the community's own models, and the space's vocabulary settings for the rest. Both are the host's
- * to draw.
+ * The bar's edit button, for one of the community's own models only: the host's wizard opens on it in
+ * place. Other definitions have nothing to edit from here.
  */
 export const editDna: SchemaNode = {
   type: '$if',
   props: {
     condition: { $: `${DNA_KIND} == '${MODEL}' && (${MODEL_SHAPE})` },
-    then: editButton('Edit record type', { $invoke: 'shell.openRecordTypeEditor', args: [{ $: MODEL_SHAPE }] }),
-    else: editButton('Edit in settings', { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] }),
+    then: {
+      type: 'we-button',
+      props: {
+        variant: 'ghost',
+        size: 'sm',
+        onClick: { $invoke: 'shell.openRecordTypeEditor', args: [{ $: MODEL_SHAPE }] },
+      },
+      children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit record type'],
+    },
   },
 };
