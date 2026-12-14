@@ -641,6 +641,7 @@ VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer,
   - background: string | { color, padding?, radius? } — A pill behind the label: a badge ("Today" at a now line). Give the label a colour that reads on it.
   - halo: boolean | string — A band of the surface behind the glyphs, for labels over ink.
   - fit: boolean — Hide a label that does not fit its x–x2, y–y2 box (a tile).
+  - sub: 'below' | 'after' — Where the text2 channel goes: below the label (default), or after it on its line — a count after a name.
   - clip: boolean — false draws in the margin: an end label beside the last point.
   - fontSize: number
   - fontWeight: number | string
@@ -710,6 +711,13 @@ VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer,
   - ratio: number
   - round: boolean
   - Example: `{ "transform": [{ "treemap": "posts", "groupby": ["area"], "paddingTop": [0, 20] }] }`
+- `tree` — A hierarchy given as id and parent fields, as an indented list: one row per node, each before its children. Emits x (indent) and y (row centre) in pixels, parentX and parentY for a rail, depth, row, odd, children, total (own field plus descendants), share and ownShare (of the largest top-level total) and branch (the top-level ancestor id). Encode with scale type identity.
+  - tree: string
+  - id: string
+  - parent: string
+  - rowHeight: number
+  - indent: number
+  - Example: `{ "transform": [{ "tree": "own", "id": "id", "parent": "parent", "rowHeight": 20, "indent": 20 }] }`
 
 **scale**
 
