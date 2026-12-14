@@ -190,11 +190,13 @@ The host contracts' vectors, in their own format: `{ version, contracts, worlds,
 cases }`, each case a world, an address and one contract action (or none, for a read), with what the
 host's state reads before and after it and the events it caused. The format and how a host runs it
 are `docs/spec/host-contracts/README.md#conformance`. Recorded on WE's real stores, composed and booted on
-the in-memory backend by `app-shell/tests/support/contractHost.ts`; `tests/contracts.test.tsx` runs
-every vector from the file again on the app's own host (Solid, the browser platform, jsdom),
+the in-memory backend by `app-shell/tests/support/contractHost.ts`; `tests/contracts.test.tsx` and
+`tests/contracts-2.test.tsx` to `-4` run every vector from the file again on the app's own host (Solid,
+the browser platform, jsdom), one part each, so four workers share the jsdom renders,
 `tests/contractsNeutral.test.ts` runs them again on the test reactivity port and the test platform
 with no framework and no DOM, and `tests/contractsCoverage.test.ts` holds every action and state
-member of every contract to some case. A full run boots the host once per case, about two seconds each.
+member of every contract to some case. A case runs on Vitest's fake clock, so the stores' timers
+and the waits for the host to settle cost no real time.
 
 ### surface.json
 
