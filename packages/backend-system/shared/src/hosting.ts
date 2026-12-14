@@ -96,6 +96,16 @@ export interface HostingHistory {
 }
 
 export interface HostingAdminPort {
+  /**
+   * Whether this node hosts other people: the executor's multi-user switch (`user.multiUserEnabled`).
+   * Off, nobody but the operator can sign up or log in.
+   */
+  hostingEnabled(): Promise<boolean>;
+  /**
+   * Turns hosting on or off (`user.setMultiUserEnabled`). Turning it on is refused by the executor
+   * unless it has an admin credential, and while a custody channel is on; the rejection carries why.
+   */
+  setHostingEnabled(enabled: boolean): Promise<void>;
   snapshot(): Promise<HostingSnapshot>;
   /** Creates the node key if needed, without requiring an installed ledger. */
   agentKey(): Promise<string>;

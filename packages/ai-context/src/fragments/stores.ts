@@ -80,7 +80,6 @@ export const storeEntries: StoreEntry[] = [
     state: {
       canManageHosting: { type: 'boolean' },
       hostingBusy: { type: 'boolean' },
-      hostingError: { type: 'string' },
       hostingProgress: { type: 'string' },
       hostingTerms: { type: 'string' },
       hostingAccountEmail: { type: 'string' },
@@ -1314,8 +1313,12 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   runtimeStore: {
     state: {
       canManageHosting: 'boolean — desktop local operator only; gate the hosting route and nav on this',
+      hostingEnabled: 'boolean | null — executor multi-user setting; null until read; false means personal use only',
+      hostingWizardStep:
+        "'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'dashboard' — current expanded hosting decision",
+      hostingStepErrors:
+        'Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step',
       hostingBusy: 'boolean — one hosting action is in flight; disable forms until it settles',
-      hostingError: 'string — the last hosting/index error, cleared on the next action',
       hostingProgress: 'string — the current join/account step or last result',
       hostingTerms: 'string — exact index beta terms; empty blocks signup',
       hostingAccountEmail: 'string — signed-in index email; empty after sign-out',
@@ -1381,6 +1384,9 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
     },
     actions: {
+      hostingSetEnabled: '(enabled: boolean): sets the executor multi-user switch; operator credential required',
+      hostingWizardEdit: '(step: HostingWizardStep): reopens a completed decision; ignored when hosting is off',
+      hostingWizardContinue: '(): confirms the current mode/prices decision and collapses the edit',
       hostingLoad: '(): reads status, terms, rates and users independently',
       hostingSignup:
         '(email: string, accepted: boolean): registers with displayed beta terms; reads the protected credential, never a password argument',

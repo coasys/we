@@ -3968,66 +3968,131 @@ const HOSTING_FIXTURE_HISTORY = {
   readable: '',
 };
 
-/** Real hosting settings with deterministic operator answers; no node or account is changed. */
-const hostingSettings = (joined = false, allowed = true, failed = false): Scenario => ({
-  registry: 'chrome',
-  // The actual Settings layout and route page, not a bare operator schema. The
-  // outlet is filled exactly as buildRoutes does, with the hosting route's local state.
-  node: (() => {
-    const { routes, meta: _meta, ...settings } = settingsTemplate;
-    const page = routes!.find((route) => route.path === '/hosting')!;
-    const fill = (node: unknown): unknown => {
-      if (Array.isArray(node)) return node.map(fill);
-      if (!node || typeof node !== 'object') return node;
-      if ((node as SchemaNode).type === '$routes') return page;
-      return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, fill(value)]));
-    };
-    return {
-      type: 'Column',
-      theme: BUNDLE_LAB_THEMES.find((theme) => theme.label === 'coasys-glow')!.theme,
-      props: { width: '100%', bg: 'chrome', minHeight: '100vh' },
-      children: [{ type: '$surface', children: [fill(settings) as SchemaNode] }],
-    };
-  })(),
-  tables: {},
-  stores: {
-    routeStore: { currentPath: '/hosting', segments: ['hosting'], templateSegments: [], params: {} },
-    sessionStore: { devFeatures: false },
-    runtimeStore: {
-      canManageHosting: allowed,
-      hostingBusy: false,
-      hostingError: failed ? 'Could not reach the hosting index. Check your connection and try again.' : '',
-      hostingProgress: '',
-      hostingAccountStage: joined ? 'ready' : 'signed-out',
-      hostingAccountEmail: joined ? 'operator@example.org' : '',
-      hostingSnapshot: {
-        installedVersion: joined ? '0.5.0' : null,
-        bundledVersion: '0.5.0',
-        agentKey: joined ? 'uhCAkExampleLocalHostingAgentKey' : null,
-        networkSeed: 'unyt-mainnet',
-        joined,
-        balance: joined ? { amount: '12.50', readable: '12.50 HOT' } : null,
-        installError: null,
-        balanceError: null,
-      },
-      hostingTerms:
-        '# Beta terms (fixture)\nHosting is experimental. Read the terms served by the index before signing up.',
-      hostingFreeAccess: false,
-      hostingRates: joined ? HOSTING_FIXTURE_RATES : [],
-      hostingRateRows: meteredRateRows(joined ? HOSTING_FIXTURE_RATES : [], HOSTING_FIXTURE_MODELS),
-      hostingUnmeteredRates: [],
-      hostingRatesUnsaved: !joined,
-      hostingEarnings: summarizeEarnings(
-        joined ? HOSTING_FIXTURE_HISTORY : { entries: [], readable: '' },
-        HOSTING_FIXTURE_USERS,
-      ),
-      hostingTransferReview: '',
-      hostingUsers: joined ? HOSTING_FIXTURE_USERS : [],
-      hostingWallet: joined ? 'Balance: 12.50 HOT' : 'No balance yet.',
-      hostingHistory: joined ? '+1.00 HOT incoming · 2026-12-14 18:05' : 'No transactions yet.',
+type HostingStep = 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'dashboard';
+const HOSTING_STEP_ORDER: HostingStep[] = ['mode', 'account', 'verify', 'join', 'prices', 'dashboard'];
+
+/**
+ * Real hosting settings with deterministic operator answers; no node or account is changed.
+ * The wizard step, the on/off switch and free/paid mode are signals, so the case can press the
+ * real controls and see the next step; every other action only records itself on <body>.
+ */
+const hostingSettings = (
+  initial: HostingStep = 'account',
+  { allowed = true, failed = false, free = false }: { allowed?: boolean; failed?: boolean; free?: boolean } = {},
+): Scenario => {
+  const reached = (target: HostingStep) =>
+    initial !== 'off' && HOSTING_STEP_ORDER.indexOf(initial) >= HOSTING_STEP_ORDER.indexOf(target);
+  const [step, setStep] = createSignal<HostingStep>(initial);
+  const [freeAccess, setFreeAccess] = createSignal(free);
+  const accountStage = reached('join') ? 'ready' : initial === 'verify' ? 'verify' : 'signed-out';
+  const joined = reached('prices');
+  const record =
+    (name: string) =>
+    (...args: unknown[]) =>
+      document.body.setAttribute(`data-hosting-${name}`, JSON.stringify(args));
+  const next = (): HostingStep => {
+    if (freeAccess() && step() === 'mode') return 'dashboard';
+    const at = HOSTING_STEP_ORDER.indexOf(step());
+    return HOSTING_STEP_ORDER[Math.min(at + 1, HOSTING_STEP_ORDER.length - 1)];
+  };
+  const runtimeStore = {
+    canManageHosting: allowed,
+    hostingBusy: false,
+    hostingError: failed ? 'Could not reach the hosting index. Check your connection and try again.' : '',
+    hostingErrorStep: failed ? initial : '',
+    hostingStepErrors: failed
+      ? { [initial]: 'Could not reach the hosting index. Check your connection and try again.' }
+      : {},
+    hostingProgress: '',
+    get hostingWizardStep() {
+      return step();
     },
-  },
-});
+    get hostingEnabled() {
+      return step() !== 'off';
+    },
+    get hostingFreeAccess() {
+      return freeAccess();
+    },
+    hostingAccountStage: accountStage,
+    hostingAccountEmail: accountStage === 'signed-out' ? '' : 'operator@example.org',
+    hostingSnapshot: {
+      installedVersion: joined ? '0.5.0' : null,
+      bundledVersion: '0.5.0',
+      agentKey: joined ? 'uhCAkExampleLocalHostingAgentKey' : null,
+      networkHash: joined ? 'uhC0kExampleUnytNetworkHash' : null,
+      networkSeed: 'unyt-mainnet',
+      joined,
+      balance: joined ? { amount: '12.50', readable: '12.50 HOT' } : null,
+      installError: null,
+      balanceError: null,
+    },
+    hostingTerms:
+      '# Beta terms (fixture)\n\nHosting is **experimental**. Read the terms served by the index before signing up.\n\n- No uptime guarantee\n- Usage is metered in HOT',
+    hostingRates: joined ? HOSTING_FIXTURE_RATES : [],
+    hostingRateRows: meteredRateRows(joined ? HOSTING_FIXTURE_RATES : [], HOSTING_FIXTURE_MODELS),
+    hostingUnmeteredRates: [],
+    hostingRatesUnsaved: !joined,
+    hostingEarnings: summarizeEarnings(
+      joined ? HOSTING_FIXTURE_HISTORY : { entries: [], readable: '' },
+      HOSTING_FIXTURE_USERS,
+    ),
+    hostingTransferReview: '',
+    hostingUsers: joined || free ? HOSTING_FIXTURE_USERS.map((u) => ({ ...u, freeAccess: free })) : [],
+    hostingWallet: joined ? 'Balance: 12.50 HOT' : 'No balance yet.',
+    hostingHistory: joined ? '+1.00 HOT incoming · 2026-12-14 18:05' : 'No transactions yet.',
+    hostingSetEnabled: (on: boolean) => {
+      record('enabled')(on);
+      setStep(on ? 'mode' : 'off');
+    },
+    hostingSetFreeAccess: (on: boolean) => {
+      record('free')(on);
+      setFreeAccess(on);
+      setStep(on ? 'dashboard' : 'account');
+    },
+    hostingWizardContinue: () => setStep(next()),
+    hostingWizardEdit: (target: HostingStep) => setStep(target),
+    hostingLoad: record('load'),
+    hostingSignup: record('signup'),
+    hostingLogin: record('login'),
+    hostingSignOut: record('signout'),
+    hostingVerify: record('verify'),
+    hostingResend: record('resend'),
+    hostingJoin: record('join'),
+    hostingSetRate: record('rate'),
+    hostingSaveSuggestedRates: record('suggested'),
+    hostingLoadWallet: record('wallet'),
+    hostingReviewTransfer: record('review'),
+    hostingConfirmTransfer: record('confirm'),
+    hostingCancelTransfer: record('cancel'),
+  };
+  return {
+    registry: 'chrome',
+    // The actual Settings layout and route page, not a bare operator schema. The
+    // outlet is filled exactly as buildRoutes does, with the hosting route's local state.
+    node: (() => {
+      const { routes, meta: _meta, ...settings } = settingsTemplate;
+      const page = routes!.find((route) => route.path === '/hosting')!;
+      const fill = (node: unknown): unknown => {
+        if (Array.isArray(node)) return node.map(fill);
+        if (!node || typeof node !== 'object') return node;
+        if ((node as SchemaNode).type === '$routes') return page;
+        return Object.fromEntries(Object.entries(node).map(([key, value]) => [key, fill(value)]));
+      };
+      return {
+        type: 'Column',
+        theme: BUNDLE_LAB_THEMES.find((theme) => theme.label === 'coasys-glow')!.theme,
+        props: { width: '100%', bg: 'chrome', minHeight: '100vh' },
+        children: [{ type: '$surface', children: [fill(settings) as SchemaNode] }],
+      };
+    })(),
+    tables: {},
+    stores: {
+      routeStore: { currentPath: '/hosting', segments: ['hosting'], templateSegments: [], params: {} },
+      sessionStore: { devFeatures: false },
+      runtimeStore,
+    },
+  };
+};
 
 /** The Coasys cartridge's actual app rail beside the host Settings surface. */
 const hostingShell = (): Scenario => {
@@ -4037,7 +4102,7 @@ const hostingShell = (): Scenario => {
   shell.node.children![0] = coasysBundle.app.children[0].props.then.children[0] as unknown as SchemaNode;
   const frame = shell.node.children![1] as SchemaNode;
   frame.props = { ...frame.props, left: '72px' };
-  const hosting = hostingSettings(true);
+  const hosting = hostingSettings('dashboard');
   const place = (node: SchemaNode): SchemaNode =>
     node.type === 'AgentChatSheet'
       ? { type: 'Column' }
@@ -4070,11 +4135,20 @@ const hostingShell = (): Scenario => {
 };
 
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
-  'hosting:signup': () => hostingSettings(),
-  'hosting:joined': () => hostingSettings(true),
-  'hosting:hidden': () => ({ ...hostingSettings(false, false), node: { type: 'Column', children: [hostingSection] } }),
+  'hosting:off': () => hostingSettings('off'),
+  'hosting:mode': () => hostingSettings('mode'),
+  'hosting:account': () => hostingSettings('account'),
+  'hosting:verify': () => hostingSettings('verify'),
+  'hosting:join': () => hostingSettings('join'),
+  'hosting:prices': () => hostingSettings('prices'),
+  'hosting:dashboard': () => hostingSettings('dashboard'),
+  'hosting:free': () => hostingSettings('dashboard', { free: true }),
+  'hosting:hidden': () => ({
+    ...hostingSettings('account', { allowed: false }),
+    node: { type: 'Column', children: [hostingSection] },
+  }),
   'hosting:shell': hostingShell,
-  'hosting:error': () => hostingSettings(false, true, true),
+  'hosting:error': () => hostingSettings('verify', { failed: true }),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
   'coasys:about': coasysAbout,

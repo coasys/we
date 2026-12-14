@@ -10,7 +10,12 @@ import type {
 import type { ReactivityPort } from '@we/reactivity';
 
 import type { Credential } from '../../credential';
-import { type BetaTerms, HostingIndexClient, type HostSession } from '../../hosting/indexClient';
+import {
+  type BetaTerms,
+  HostingIndexClient,
+  type HostSession,
+  isEmailUnverifiedError,
+} from '../../hosting/indexClient';
 import type { RuntimeStore } from '../RuntimeStore';
 import { summarizeEarnings } from './hostingEarnings';
 import { formatHostingHistory, formatHostingWallet } from './hostingLedgerFormat';
@@ -27,6 +32,13 @@ export type HostingMembers = Pick<
   | 'hostingTerms'
   | 'hostingAccountEmail'
   | 'hostingAccountStage'
+  | 'hostingEnabled'
+  | 'hostingSetEnabled'
+  | 'hostingWizardStep'
+  | 'hostingWizardEdit'
+  | 'hostingWizardContinue'
+  | 'hostingErrorStep'
+  | 'hostingStepErrors'
   | 'hostingFreeAccess'
   | 'hostingRates'
   | 'hostingUsers'
@@ -53,6 +65,35 @@ export type HostingMembers = Pick<
   | 'hostingCancelTransfer'
   | 'hostingConfirmTransfer'
 >;
+
+export type HostingWizardStep = 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'dashboard';
+
+export const EMAIL_UNVERIFIED_MESSAGE =
+  'The hosting index needs your email verified before this node can join. Enter the code from the email, or send a new one.';
+
+/** Pure wizard derivation, exported for tests. */
+export function deriveWizardStep(s: {
+  enabled: boolean | null;
+  joined: boolean;
+  free: boolean;
+  stage: 'signed-out' | 'verify' | 'ready';
+  modeConfirmed: boolean;
+  pricesConfirmed: boolean;
+  ratesUnsaved: boolean;
+  editing: HostingWizardStep | null;
+}): HostingWizardStep {
+  if (s.enabled !== true) return 'off';
+  if (s.editing && s.editing !== 'off') return s.editing;
+  if (!s.modeConfirmed && !s.joined) return 'mode';
+  if (s.free) return 'dashboard';
+  if (s.stage === 'verify') return 'verify';
+  if (!s.joined) {
+    if (s.stage === 'signed-out') return 'account';
+    return 'join';
+  }
+  if (!s.pricesConfirmed && s.ratesUnsaved) return 'prices';
+  return 'dashboard';
+}
 
 export interface HostingDeps {
   reactivity: ReactivityPort;
@@ -82,6 +123,25 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
   const [transfer, setTransfer] = r.signal<TransferReview | null>(null);
   const rateRows = r.memo(() => meteredRateRows(rates(), models()));
+  const [enabled, setEnabled] = r.signal<boolean | null>(null);
+  const [modeConfirmed, setModeConfirmed] = r.signal(false);
+  const [pricesConfirmed, setPricesConfirmed] = r.signal(false);
+  const [editing, setEditing] = r.signal<HostingWizardStep | null>(null);
+  const [loadErrors, setLoadErrors] = r.signal<Partial<Record<HostingWizardStep, string>>>({});
+  const [errorStep, setErrorStep] = r.signal<HostingWizardStep | null>(null);
+  const ratesUnsaved = r.memo(() => rateRows().some((row) => row.saved === null));
+  const wizardStep = r.memo(() =>
+    deriveWizardStep({
+      enabled: enabled(),
+      joined: snapshot()?.joined === true,
+      free: free(),
+      stage: stage(),
+      modeConfirmed: modeConfirmed(),
+      pricesConfirmed: pricesConfirmed(),
+      ratesUnsaved: ratesUnsaved(),
+      editing: editing(),
+    }),
+  );
   let session: HostSession | null = null;
   let generation = 0;
   let heldPort: HostingAdminPort | undefined;
@@ -110,7 +170,13 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setModels([]);
     setRawHistory(null);
     setTransfer(null);
+    setEnabled(null);
+    setModeConfirmed(false);
+    setPricesConfirmed(false);
+    setEditing(null);
     setError('');
+    setErrorStep(null);
+    setLoadErrors({});
   });
   r.onCleanup(() => {
     generation++;
@@ -127,14 +193,30 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     if (!port) return;
     const epoch = generation;
     const current = () => epoch === generation && deps.port() === port && allowed();
+    const step = r.untrack(wizardStep);
     setBusy(true);
     setError('');
+    setErrorStep(null);
     setProgress(label);
     try {
       await fn(port, current);
+      if (current() && label !== 'Reading this node…') {
+        const next = { ...r.untrack(loadErrors) };
+        delete next[step];
+        setLoadErrors(next);
+      }
     } catch (e) {
       if (current()) {
-        setError(e instanceof Error ? e.message : String(e));
+        if (isEmailUnverifiedError(e)) {
+          // The index is the authority: drop back to the verify step with a friendly message.
+          setStage('verify');
+          setEditing(null);
+          setError(EMAIL_UNVERIFIED_MESSAGE);
+          setErrorStep('verify');
+        } else {
+          setError(e instanceof Error ? e.message : String(e));
+          setErrorStep(step);
+        }
         setProgress('');
       }
     } finally {
@@ -159,6 +241,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         port.users(),
         index.terms(),
         port.models(),
+        port.hostingEnabled(),
       ]);
       if (!current()) return;
       if (answers[0].status === 'fulfilled') setSnapshot(answers[0].value);
@@ -172,8 +255,19 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       if (answers[4].status === 'fulfilled') setTerms(answers[4].value);
       else setTerms(null); // Cannot accept stale terms after a failed reload.
       if (answers[5].status === 'fulfilled') setModels(answers[5].value);
-      const failures = answers.filter((a): a is PromiseRejectedResult => a.status === 'rejected');
-      setError(failures.map((a) => (a.reason instanceof Error ? a.reason.message : String(a.reason))).join('\n'));
+      if (answers[6].status === 'fulfilled') setEnabled(answers[6].value);
+      const failures: Partial<Record<HostingWizardStep, string>> = {};
+      const steps: HostingWizardStep[] = ['join', 'mode', 'prices', 'dashboard', 'account', 'prices', 'off'];
+      answers.forEach((answer, i) => {
+        if (answer.status !== 'rejected') return;
+        const step = steps[i];
+        const message = answer.reason instanceof Error ? answer.reason.message : String(answer.reason);
+        failures[step] = [failures[step], message].filter(Boolean).join('\n');
+      });
+      setLoadErrors(failures);
+      // Retain the single-error API for existing template consumers; the wizard uses step-local errors.
+      setError(Object.values(failures).join('\n'));
+      setErrorStep(null);
       setProgress('');
     });
   }
@@ -210,6 +304,33 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingTerms: r.memo(() => terms()?.text ?? ''),
     hostingAccountEmail: email,
     hostingAccountStage: stage,
+    hostingEnabled: enabled,
+    hostingSetEnabled: (on) =>
+      run(on ? 'Turning hosting on…' : 'Turning hosting off…', async (port, current) => {
+        await port.setHostingEnabled(on);
+        if (!current()) return;
+        setEnabled(on);
+        setEditing(null);
+        setProgress(on ? 'Hosting is on.' : 'Hosting is off.');
+      }),
+    hostingWizardStep: wizardStep,
+    hostingWizardEdit: (step) => {
+      if (r.untrack(enabled) !== true || step === 'off') return;
+      setEditing(step === 'dashboard' ? null : step);
+      setError('');
+      setErrorStep(null);
+    },
+    hostingWizardContinue: () => {
+      const step = r.untrack(wizardStep);
+      if (step === 'mode') setModeConfirmed(true);
+      if (step === 'prices') setPricesConfirmed(true);
+      setEditing(null);
+    },
+    hostingErrorStep: errorStep,
+    hostingStepErrors: r.memo(() => {
+      const step = errorStep();
+      return step && error() ? { ...loadErrors(), [step]: error() } : loadErrors();
+    }),
     hostingFreeAccess: free,
     hostingRates: rates,
     hostingUsers: users,
@@ -226,7 +347,13 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         await index.verify(s, code);
         if (!current()) return;
         await refreshAccount(s, current);
-        if (current()) setProgress('Email verified. You can now join HoloFuel.');
+        if (current() && stage() === 'ready') setEditing(null);
+        if (current())
+          setProgress(
+            stage() === 'ready'
+              ? 'Email verified. You can now join HoloFuel.'
+              : 'The index has not confirmed verification yet. Check the code or send a new one.',
+          );
       }),
     hostingResend: () =>
       run('Sending a new code…', async (_, current) => {
@@ -266,12 +393,14 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         await port.setFreeAccess(enabled);
         if (current()) {
           setFree(enabled);
+          setModeConfirmed(true);
+          setEditing(null);
           setProgress('Free access saved.');
         }
       }),
     hostingRateRows: rateRows,
     hostingUnmeteredRates: r.memo(() => unmeteredRates(rates(), rateRows())),
-    hostingRatesUnsaved: r.memo(() => rateRows().some((row) => row.saved === null)),
+    hostingRatesUnsaved: ratesUnsaved,
     hostingSaveSuggestedRates: () =>
       run('Saving suggested rates…', async (port, current) => {
         await port.setRates(ratesWithDefaults(rates(), rateRows()));

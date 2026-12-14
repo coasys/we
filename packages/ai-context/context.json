@@ -7792,11 +7792,17 @@
         "canManageHosting": {
           "type": "boolean"
         },
-        "hostingBusy": {
+        "hostingEnabled": {
           "type": "boolean"
         },
-        "hostingError": {
-          "type": "string"
+        "hostingWizardStep": {
+          "type": "object"
+        },
+        "hostingStepErrors": {
+          "type": "object"
+        },
+        "hostingBusy": {
+          "type": "boolean"
         },
         "hostingProgress": {
           "type": "string"
@@ -7949,6 +7955,9 @@
         }
       },
       "actions": [
+        "hostingSetEnabled",
+        "hostingWizardContinue",
+        "hostingWizardEdit",
         "hostingSignup",
         "hostingLogin",
         "hostingVerify",
@@ -7994,8 +8003,13 @@
       ],
       "homes": {
         "canManageHosting": "runtimeStore",
+        "hostingEnabled": "runtimeStore",
+        "hostingWizardStep": "runtimeStore",
+        "hostingStepErrors": "runtimeStore",
+        "hostingSetEnabled": "runtimeStore",
+        "hostingWizardContinue": "runtimeStore",
+        "hostingWizardEdit": "runtimeStore",
         "hostingBusy": "runtimeStore",
-        "hostingError": "runtimeStore",
         "hostingProgress": "runtimeStore",
         "hostingSnapshot": "runtimeStore",
         "hostingTerms": "runtimeStore",
@@ -8114,7 +8128,7 @@
         "hostingConfirmTransfer": "runtime-admin",
         "hostingDelete": "runtime-admin",
         "hostingEarnings": "runtime-admin",
-        "hostingError": "runtime-admin",
+        "hostingEnabled": "runtime-admin",
         "hostingFreeAccess": "runtime-admin",
         "hostingHistory": "runtime-admin",
         "hostingJoin": "runtime-admin",
@@ -8127,17 +8141,22 @@
         "hostingResend": "runtime-admin",
         "hostingReviewTransfer": "runtime-admin",
         "hostingSaveSuggestedRates": "runtime-admin",
+        "hostingSetEnabled": "runtime-admin",
         "hostingSetFreeAccess": "runtime-admin",
         "hostingSetRate": "runtime-admin",
         "hostingSignOut": "runtime-admin",
         "hostingSignup": "runtime-admin",
         "hostingSnapshot": "runtime-admin",
+        "hostingStepErrors": "runtime-admin",
         "hostingTerms": "runtime-admin",
         "hostingTransferReview": "runtime-admin",
         "hostingUnmeteredRates": "runtime-admin",
         "hostingUsers": "runtime-admin",
         "hostingVerify": "runtime-admin",
         "hostingWallet": "runtime-admin",
+        "hostingWizardContinue": "runtime-admin",
+        "hostingWizardEdit": "runtime-admin",
+        "hostingWizardStep": "runtime-admin",
         "importDatabase": "runtime-admin",
         "installLanguage": "runtime-admin",
         "languages": "runtime-admin",

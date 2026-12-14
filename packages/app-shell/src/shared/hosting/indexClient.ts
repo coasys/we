@@ -20,10 +20,20 @@ export interface HostSession {
   email: string;
 }
 
-/** `GET /hosts/me`; fields beyond `emailVerified` are passed through. */
+/** `GET /hosts/me`. `emailVerified` is true only for a literal JSON `true` (fail closed, like the CLI). */
 export interface HostStatus {
-  emailVerified?: boolean;
+  emailVerified: boolean;
   [key: string]: unknown;
+}
+
+/** True when the index refused a proof because the host email is unverified (400 "Email must be verified"). */
+export function isEmailUnverifiedError(error: unknown): boolean {
+  return (
+    error instanceof HostingIndexError &&
+    (error.status === 400 || error.status === 403) &&
+    (error.code === 'reverify_required' ||
+      /email must be verified|email.*not verified|verify.*email/i.test(error.message))
+  );
 }
 
 /** `POST /hosts/:id/request-membrane-proof`; guaranteed to carry roles.alliance.membrane_proof. */
@@ -197,8 +207,12 @@ export class HostingIndexClient {
   /** `GET /hosts/me` (bearer). */
   async status(s: SessionAuth): Promise<HostStatus> {
     const path = '/hosts/me';
-    return ((await jsonOrError(await this.call('GET', path, 'me', { token: s.authToken }), 'me', path)) ??
-      {}) as HostStatus;
+    const body = await jsonOrError(await this.call('GET', path, 'me', { token: s.authToken }), 'me', path);
+    if (body === null || typeof body !== 'object' || Array.isArray(body))
+      throw new Error('me: the hosting index answered without an account status');
+    const data = body as Record<string, unknown>;
+    // Fail closed: "true", 1, or a missing field all mean unverified.
+    return { ...data, emailVerified: data.emailVerified === true };
   }
 
   /** `POST /hosts/:id/request-membrane-proof {agent_key}` (bearer). Refuses answers without roles.alliance.membrane_proof. */

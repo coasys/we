@@ -419,8 +419,16 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
 
   runtimeStore: {
     canManageHosting: state('runtime-admin'),
+    hostingEnabled: state('runtime-admin'),
+    hostingWizardStep: state('runtime-admin'),
+    hostingStepErrors: state('runtime-admin'),
+    hostingErrorStep: WIRING,
+    hostingSetEnabled: action('runtime-admin'),
+    hostingWizardContinue: action('runtime-admin'),
+    hostingWizardEdit: action('runtime-admin'),
     hostingBusy: state('runtime-admin'),
-    hostingError: state('runtime-admin'),
+    // Compatibility accessors for the host/tests; templates use hostingStepErrors.
+    hostingError: WIRING,
     hostingProgress: state('runtime-admin'),
     hostingSnapshot: state('runtime-admin'),
     hostingTerms: state('runtime-admin'),
@@ -2496,8 +2504,13 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
   'weApp.runtime': {
     runtimeStore: [
       'canManageHosting',
+      'hostingEnabled',
+      'hostingWizardStep',
+      'hostingStepErrors',
+      'hostingSetEnabled',
+      'hostingWizardContinue',
+      'hostingWizardEdit',
       'hostingBusy',
-      'hostingError',
       'hostingProgress',
       'hostingSnapshot',
       'hostingTerms',

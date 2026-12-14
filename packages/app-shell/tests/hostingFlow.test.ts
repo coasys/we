@@ -3,8 +3,8 @@ import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createCredential } from '../src/shared/credential';
-import { HostingIndexClient } from '../src/shared/hosting/indexClient';
-import { createHosting } from '../src/shared/stores/runtime/hosting';
+import { HostingIndexClient, HostingIndexError } from '../src/shared/hosting/indexClient';
+import { createHosting, deriveWizardStep, EMAIL_UNVERIFIED_MESSAGE } from '../src/shared/stores/runtime/hosting';
 import { reactivityPorts } from './support/engines';
 
 const snapshot: HostingSnapshot = {
@@ -20,8 +20,16 @@ const snapshot: HostingSnapshot = {
   balance: null,
   balanceError: null,
 };
-function port(): HostingAdminPort {
+function port(): HostingAdminPort & {
+  hostingEnabled: () => Promise<boolean>;
+  setHostingEnabled: (on: boolean) => Promise<void>;
+} {
+  let on = false;
   return {
+    hostingEnabled: vi.fn(async () => on),
+    setHostingEnabled: vi.fn(async (v: boolean) => {
+      on = v;
+    }),
     snapshot: vi.fn(async () => snapshot),
     agentKey: vi.fn(async () => 'node-key'),
     join: vi.fn(async () => ({ agentKey: 'node-key', networkHash: 'hash', networkSeed: 'test', reinstalling: false })),
@@ -279,5 +287,107 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(earnings.count).toBe(2);
     expect(earnings.perUser).toEqual([{ email: 't@example.org', total: '2.00 HOT', count: 1 }]);
     expect(earnings.recent[0]).toMatchObject({ amount: '+2.00 HOT', from: 't@example.org' });
+  });
+  it('maps a proof refusal for an unverified email back to the verify step', async () => {
+    const { flow, node, index, credential } = mount();
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    vi.mocked(index.requestProof).mockRejectedValue(
+      new HostingIndexError('request-membrane-proof: index answered 400: Email must be verified', 400),
+    );
+    await flow.hostingSetEnabled(true);
+    flow.hostingWizardContinue();
+    credential.set('password');
+    await flow.hostingLogin(session.email);
+    expect(flow.hostingWizardStep()).toBe('join');
+    await flow.hostingJoin();
+    expect(node.join).not.toHaveBeenCalled();
+    expect(flow.hostingAccountStage()).toBe('verify');
+    expect(flow.hostingWizardStep()).toBe('verify');
+    expect(flow.hostingError()).toBe(EMAIL_UNVERIFIED_MESSAGE);
+    expect(flow.hostingErrorStep()).toBe('verify');
+  });
+  it('choosing free access ends setup without joining HoloFuel', async () => {
+    const { flow, node } = mount();
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    expect(node.setFreeAccess).toHaveBeenCalledWith(true);
+    expect(flow.hostingWizardStep()).toBe('dashboard');
+    expect(node.join).not.toHaveBeenCalled();
+    flow.hostingWizardEdit('mode');
+    await flow.hostingSetFreeAccess(false);
+    expect(flow.hostingWizardStep()).toBe('account');
+  });
+  it('keeps independent load errors on their own step and does not break free hosting', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.snapshot).mockRejectedValue(new Error('Update the AD4M client to read HoloFuel status.'));
+    await flow.hostingLoad();
+    expect(flow.hostingStepErrors().join).toContain('Update the AD4M client');
+    expect(flow.hostingStepErrors().off).toBeUndefined();
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    expect(flow.hostingWizardStep()).toBe('dashboard');
+    expect(flow.hostingStepErrors().join).toContain('Update the AD4M client');
+  });
+  it('walks the wizard: off, mode, account, verify, join, prices, dashboard, with edits', async () => {
+    const { flow, node, index, credential, setActive } = mount();
+    await flow.hostingLoad();
+    expect(flow.hostingEnabled()).toBe(false);
+    expect(flow.hostingWizardStep()).toBe('off');
+    flow.hostingWizardEdit('prices');
+    expect(flow.hostingWizardStep()).toBe('off');
+    await flow.hostingSetEnabled(true);
+    expect(node.setHostingEnabled).toHaveBeenCalledWith(true);
+    expect(flow.hostingWizardStep()).toBe('mode');
+    flow.hostingWizardContinue();
+    expect(flow.hostingWizardStep()).toBe('account');
+    credential.set('password');
+    await flow.hostingLogin(session.email);
+    expect(flow.hostingWizardStep()).toBe('verify');
+    await flow.hostingVerify('');
+    expect(flow.hostingErrorStep()).toBe('verify');
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    await flow.hostingVerify('123456');
+    expect(flow.hostingErrorStep()).toBeNull();
+    expect(flow.hostingWizardStep()).toBe('join');
+    vi.mocked(node.snapshot).mockResolvedValue({ ...snapshot, joined: true });
+    await flow.hostingJoin();
+    expect(flow.hostingRatesUnsaved()).toBe(true);
+    expect(flow.hostingWizardStep()).toBe('prices');
+    flow.hostingWizardContinue();
+    expect(flow.hostingWizardStep()).toBe('dashboard');
+    flow.hostingWizardEdit('mode');
+    expect(flow.hostingWizardStep()).toBe('mode');
+    flow.hostingWizardContinue();
+    expect(flow.hostingWizardStep()).toBe('dashboard');
+    await flow.hostingSetEnabled(false);
+    expect(flow.hostingWizardStep()).toBe('off');
+    setActive(undefined);
+    expect(flow.hostingEnabled()).toBeNull();
+  });
+});
+
+describe('deriveWizardStep', () => {
+  const base = {
+    enabled: true as boolean | null,
+    joined: false,
+    free: false,
+    stage: 'signed-out' as const,
+    modeConfirmed: true,
+    pricesConfirmed: false,
+    ratesUnsaved: false,
+    editing: null,
+  };
+  it('is off unless the executor says hosting is on', () => {
+    expect(deriveWizardStep({ ...base, enabled: null })).toBe('off');
+    expect(deriveWizardStep({ ...base, enabled: false, editing: 'prices' })).toBe('off');
+  });
+  it('free mode bypasses account, verification, join and prices', () => {
+    expect(deriveWizardStep({ ...base, free: true, ratesUnsaved: true })).toBe('dashboard');
+    expect(deriveWizardStep({ ...base, joined: true, stage: 'verify' })).toBe('verify');
+  });
+  it('skips setup for a joined node and asks for prices only while some are unsaved', () => {
+    expect(deriveWizardStep({ ...base, modeConfirmed: false, joined: true })).toBe('dashboard');
+    expect(deriveWizardStep({ ...base, joined: true, ratesUnsaved: true })).toBe('prices');
+    expect(deriveWizardStep({ ...base, joined: true, ratesUnsaved: true, pricesConfirmed: true })).toBe('dashboard');
   });
 });

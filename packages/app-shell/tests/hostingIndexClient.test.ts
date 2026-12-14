@@ -4,6 +4,7 @@ import {
   DEFAULT_HOSTING_INDEX,
   HostingIndexClient,
   HostingIndexError,
+  isEmailUnverifiedError,
   validateIndexUrl,
 } from '../src/shared/hosting/indexClient';
 
@@ -98,5 +99,25 @@ describe('HostingIndexClient', () => {
   it('HTML error pages are summarised, not echoed', async () => {
     const { c } = client(new Response('<html>bad gateway</html>', { status: 502 }));
     await expect(c.terms()).rejects.toThrow('HTML error page');
+  });
+  it('status fails closed: only a literal true is verified', async () => {
+    for (const v of ['true', 1, null, undefined]) {
+      const { c } = client(json(200, v === undefined ? {} : { emailVerified: v }));
+      expect((await c.status(s)).emailVerified).toBe(false);
+    }
+    const { c } = client(json(200, { emailVerified: true, email: 'a@b.c' }));
+    expect(await c.status(s)).toEqual({ emailVerified: true, email: 'a@b.c' });
+    const bad = client(json(200, [true]));
+    await expect(bad.c.status(s)).rejects.toThrow('without an account status');
+    const empty = client(new Response('', { status: 200 }));
+    await expect(empty.c.status(s)).rejects.toThrow('without an account status');
+  });
+  it('recognises the unverified-email proof refusal', async () => {
+    const { c } = client(json(400, { error: 'Email must be verified' }));
+    const e = await c.requestProof(s, 'k').catch((x: unknown) => x);
+    expect(isEmailUnverifiedError(e)).toBe(true);
+    expect(isEmailUnverifiedError(new HostingIndexError('Verification expired', 400, 'reverify_required'))).toBe(true);
+    expect(isEmailUnverifiedError(new HostingIndexError('bad key', 400))).toBe(false);
+    expect(isEmailUnverifiedError(new Error('Email must be verified'))).toBe(false);
   });
 });

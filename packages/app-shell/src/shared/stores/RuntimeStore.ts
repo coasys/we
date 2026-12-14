@@ -44,6 +44,7 @@ import { createRuntimeAccess } from './runtime/access';
 import { createRuntimeCalls } from './runtime/calls';
 import { createRuntimeConsent } from './runtime/consent';
 import { createExecutorAdmin, type ExecutorConfigRow } from './runtime/executor';
+import type { HostingWizardStep } from './runtime/hosting';
 import { createHosting } from './runtime/hosting';
 import type { HostingEarnings } from './runtime/hostingEarnings';
 import type { HostingRateRow } from './runtime/hostingRates';
@@ -61,6 +62,18 @@ export interface RuntimeStore {
   hostingTerms: Accessor<string>;
   hostingAccountEmail: Accessor<string>;
   hostingAccountStage: Accessor<'signed-out' | 'verify' | 'ready'>;
+  /** Executor-side hosting switch; null until read (or when the executor cannot tell). */
+  hostingEnabled: Accessor<boolean | null>;
+  hostingSetEnabled: (enabled: boolean) => Promise<void>;
+  /** Setup wizard position, derived from node + account state and the operator's confirmations. */
+  hostingWizardStep: Accessor<HostingWizardStep>;
+  /** Reopen a completed step (e.g. 'mode' or 'prices' from the dashboard). */
+  hostingWizardEdit: (step: HostingWizardStep) => void;
+  /** Confirm the 'mode'/'prices' step, or close an edit, and advance. */
+  hostingWizardContinue: () => void;
+  /** Step where hostingError() belongs, for inline display; null when no error. */
+  hostingErrorStep: Accessor<HostingWizardStep | null>;
+  hostingStepErrors: Accessor<Partial<Record<HostingWizardStep, string>>>;
   hostingFreeAccess: Accessor<boolean>;
   hostingRates: Accessor<HostingRate[]>;
   hostingUsers: Accessor<HostingUser[]>;

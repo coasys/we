@@ -304,13 +304,39 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.hostingEnabled": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingWizardStep": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingStepErrors": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingErrorStep": {
+      "wiring": true
+    },
+    "runtimeStore.hostingSetEnabled": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingWizardContinue": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingWizardEdit": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
     "runtimeStore.hostingBusy": {
       "group": "runtime-admin",
       "kind": "state"
     },
     "runtimeStore.hostingError": {
-      "group": "runtime-admin",
-      "kind": "state"
+      "wiring": true
     },
     "runtimeStore.hostingProgress": {
       "group": "runtime-admin",
@@ -337,8 +363,7 @@
       "kind": "state"
     },
     "runtimeStore.hostingRates": {
-      "group": "runtime-admin",
-      "kind": "state"
+      "wiring": true
     },
     "runtimeStore.hostingUsers": {
       "group": "runtime-admin",
@@ -394,6 +419,43 @@
       "destructive": true
     },
     "runtimeStore.hostingJoin": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "runtimeStore.hostingRateRows": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingUnmeteredRates": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingRatesUnsaved": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingEarnings": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingTransferReview": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingSaveSuggestedRates": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingReviewTransfer": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingCancelTransfer": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingConfirmTransfer": {
       "group": "runtime-admin",
       "kind": "action",
       "destructive": true
