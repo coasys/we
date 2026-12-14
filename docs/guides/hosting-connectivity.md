@@ -112,9 +112,11 @@ and executor certificate reload/restart as required by that version. Verify
 ## Updating the index endpoint
 
 After successful verification, a signed-in verified index account can press **Save verified URL to
-index profile**. This sends authenticated `PUT /hosts/:id` with multipart `url` only, using the
-in-memory index session. Other profile fields are untouched. It does not create a full listing or
-claim connectivity on the index's behalf. `set_host_registration` is only local persistence and is
+index profile** after entering a recognizable public name, description and optional coarse location.
+This sends authenticated `PUT /hosts/:id` with multipart `url`, `name`, `description` and `location`,
+using the in-memory index session. Existing directory rates/models and profile image are untouched;
+the deployed index rejects explicit empty model arrays and zero-priced rates. Executor prices
+control billing. Publication does not claim connectivity on the index's behalf. `set_host_registration` is only local persistence and is
 not a substitute for this HTTP update. URL changes immediately discard this browser's success.
 Free hosting needs neither a listing nor HoloFuel funding. Paid setup can join with an empty ledger;
 funding is not a prerequisite for connectivity verification.
