@@ -52,7 +52,8 @@ on:
       - 'packages/e2e/**'
       - 'scripts/e2e*'
       - 'seeds/coasys.seed.json'
-      - 'bundles/**'
+      # The cartridges the bundles are built from: a build output is not a path a change touches.
+      - 'packages/templates/cartridges/**'
   # The same paths on `dev`, so a merged bump caches its executor where every PR can read it.
   push:
     branches: [dev]
@@ -71,7 +72,8 @@ on:
       - 'packages/e2e/**'
       - 'scripts/e2e*'
       - 'seeds/coasys.seed.json'
-      - 'bundles/**'
+      # The cartridges the bundles are built from: a build output is not a path a change touches.
+      - 'packages/templates/cartridges/**'
   # The ad4m bump workflow starts this on its branch, as it does CI — a PR it opens with
   # GITHUB_TOKEN starts nothing. And by hand, from the Actions tab.
   workflow_dispatch:
