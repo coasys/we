@@ -2066,6 +2066,31 @@ describe('transport and device lifetime', () => {
       expect(reloaded.store.callId()).toBeNull();
     });
 
+    it('keeps the record a call is about, and is about it again after the reload', async () => {
+      const { store } = callable();
+      await store.startCall();
+      store.attachAnchor('node-7');
+      expect(remembered()).toEqual({ ...entry('inmemory://ds', 'rec-1'), nodeId: 'node-7' });
+
+      kept.set(KEY, JSON.stringify({ ...entry(), nodeId: 'node-7' }));
+      const { activities } = callable();
+      await settleResume();
+      expect(activities.at(-1)).toMatchObject({
+        record: 'rec-9',
+        anchor: { datasetUri: 'inmemory://ds', nodeId: 'node-7' },
+      });
+    });
+
+    it('forgets the last call when a call with no record is joined', async () => {
+      kept.set(KEY, JSON.stringify(entry('inmemory://other')));
+      const { store } = callable();
+      await settleResume();
+      await store.joinCall('call-live');
+
+      expect(store.callRecordId()).toBeFalsy();
+      expect(remembered()).toBeNull();
+    });
+
     it('forgets it when the space is deleted under the call', async () => {
       const { store, removeDataset } = callable();
       await store.startCall();

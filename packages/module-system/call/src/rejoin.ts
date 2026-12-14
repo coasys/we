@@ -3,7 +3,8 @@
  *
  * A call lives in memory — the tracks, the connections, the presence lease — so a reload ends it
  * without a word, and the person lands on the page of a call they are no longer in. Discord puts you
- * back; this is the minimum that lets this module do the same: which space, and which call record.
+ * back; this is the minimum that lets this module do the same: which space, which call record, and
+ * the node the call is about, so its transcript still goes to that node.
  * The microphone and camera are not kept — a call always starts with both off (see `join`), so
  * resuming one is the same press it always was and no permission prompt appears on a reload.
  *
@@ -18,10 +19,14 @@
 
 const KEY = 'we.call.rejoin';
 
-/** The call a tab is in: the space it is in (`Focus.datasetUri`) and the call's record. */
+/**
+ * The call a tab is in: the space it is in (`Focus.datasetUri`), the call's record, and the node the
+ * call is about (`Focus.nodeId`), absent for a call about the whole space.
+ */
 export interface Resume {
   datasetUri: string;
   recordId: string;
+  nodeId?: string;
 }
 
 /**
@@ -42,12 +47,16 @@ export function readResume(): Resume | null {
     const raw = storage()?.getItem(KEY);
     if (!raw) return null;
     const value = JSON.parse(raw) as Partial<Resume>;
-    return value.datasetUri &&
-      value.recordId &&
-      typeof value.datasetUri === 'string' &&
-      typeof value.recordId === 'string'
-      ? { datasetUri: value.datasetUri, recordId: value.recordId }
-      : null;
+    if (
+      !value.datasetUri ||
+      !value.recordId ||
+      typeof value.datasetUri !== 'string' ||
+      typeof value.recordId !== 'string'
+    )
+      return null;
+    const resume: Resume = { datasetUri: value.datasetUri, recordId: value.recordId };
+    if (value.nodeId && typeof value.nodeId === 'string') resume.nodeId = value.nodeId;
+    return resume;
   } catch {
     return null;
   }

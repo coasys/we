@@ -1624,6 +1624,19 @@ export function createCallStore(deps: ModuleStoreDeps) {
   }
 
   /**
+   * Remember the running call for a reload: its space, its record and the node it is about.
+   *
+   * A tab can come back only to a call with a record. A call joined from the roster before anyone has
+   * published its record has none, so the entry is cleared: left in place, it would name the call
+   * before this one.
+   */
+  function rememberCall() {
+    const recordId = callRecord();
+    if (!recordId || !anchor?.datasetUri) return clearResume();
+    writeResume({ datasetUri: anchor.datasetUri, recordId, nodeId: anchor.nodeId });
+  }
+
+  /**
    * Start a call **on a record that already exists** — picking a past conversation back up.
    *
    * `startCall` writes a record and joins the call that record names. Continuing one is the same act
@@ -1638,7 +1651,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * wants, so "is something else running" is not the question. `join` tears down whatever is running
    * before it starts, which is the same one-call-at-a-time rule every other entry point obeys.
    */
-  async function continueCall(recordId: string) {
+  async function continueCall(recordId: string, nodeId?: string) {
     if (!recordId) return;
     continuedRecord = recordId;
     const uri = datasetUri?.() ?? null;
@@ -1657,7 +1670,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
       return;
     }
 
-    await join(recordCallId(recordId), { datasetUri: uri }, recordId, opened.scope);
+    await join(recordCallId(recordId), { datasetUri: uri, ...(nodeId ? { nodeId } : {}) }, recordId, opened.scope);
   }
 
   /**
@@ -1720,12 +1733,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
 
     scopeHandle = scope;
     setCallId(id);
-    /*
-      Remembered for a reload, when there is a record to come back to: a call joined from the roster
-      before anyone has published its record has none, and is not resumed.
-    */
-    const joinedRecord = callRecord();
-    if (joinedRecord && anchor?.datasetUri) writeResume({ datasetUri: anchor.datasetUri, recordId: joinedRecord });
+    rememberCall();
     /*
       Starting a call shows the call.
 
@@ -2053,7 +2061,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
     resumeTried = true;
     // After this effect, so the join's own reads do not become what it follows.
     queueMicrotask(() => {
-      if (!callId() && datasetUri?.() === remembered.datasetUri) void continueCall(remembered.recordId);
+      if (!callId() && datasetUri?.() === remembered.datasetUri)
+        void continueCall(remembered.recordId, remembered.nodeId);
     });
   });
 
@@ -2814,6 +2823,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
       if (!callId() || !uri || !nodeId) return;
       anchor = { datasetUri: uri, nodeId };
       publishActivity();
+      rememberCall();
     }, 'Make the running call about the record whose id is given, without rejoining it.'),
 
     /**
