@@ -30,19 +30,23 @@ packages/app-shell/src/shared/registries/seedBundles.generated.ts
 packages/app-shell/src/shared/registries/seedExamples.generated.ts
 
 # The cartridges as bundle files and the examples' designs, written by `@we/template-cartridges`'s
-# build (`scripts/bundle.ts`). The examples' screenshots and `screens.json` are not written by it
-# and stay checked in.
-bundles/*.bundle.json
-bundles/examples/*.example.json
+# build (`scripts/bundle.ts`). By name: a bundle written by hand for a seed is checked in, and so are
+# the examples' screenshots and `screens.json`. A new cartridge adds its file here (CI fails on an
+# untracked one).
+bundles/coasys.bundle.json
+bundles/field-guide.bundle.json
+bundles/tool-library.bundle.json
+bundles/examples/field-notes.example.json
+bundles/examples/hollyhock.example.json
+bundles/examples/shared-ground.example.json
 
-# Written by `@we/ai-context`'s build (`src/generate.ts`): the in-app AI prompt, its structured form,
-# and the node-props listing. Not among them, and checked in: `conformance/catalog/core.json`, because
-# the generator steps its version from the copy it finds, so that copy is the record; and
-# `@we/schema-shared`'s `src/generated/`, because that package's own source imports it while the
-# generator imports that package, so a clean tree could build neither first.
+# Written by `@we/ai-context`'s build (`src/generate.ts`): the in-app AI prompt and its structured
+# form. Not among them, and checked in: `conformance/catalog/core.json`, because the generator steps
+# its version from the copy it finds, so that copy is the record; `catalog/node-props.json`, which
+# the spec links to; and `@we/schema-shared`'s `src/generated/`, because that package's own source
+# imports it while the generator imports that package, so a clean tree could build neither first.
 packages/ai-context/context.json
 packages/ai-context/src/schemaContext.ts
-packages/schema-system/conformance/catalog/node-props.json
 
 # Written by `@we/primitives`'s build (`scripts/generate-leaflet-css.mjs`) from the installed leaflet.
 packages/design-system/3-primitives/src/primitives/leaflet-css.ts
