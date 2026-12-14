@@ -459,6 +459,44 @@ defineFunction({
   },
 });
 
+/*
+  Runs: entries that each cover a stretch, joined where the stretches meet. A day's recordings into
+  unbroken sessions, a calendar's bookings into busy blocks, days of activity into streaks — each is
+  "merge the intervals, keep what fell in each", and no comprehension can carry the running end from
+  one entry to the next. Numbers only (instants as ms, through `time()`), so every host agrees.
+*/
+defineFunction({
+  name: 'runs',
+  category: 'list',
+  params: ['items', 'startKey', 'endKey', 'gap?'],
+  doc: "The entries joined into runs where their stretches meet: each entry covers the numbers from its `startKey` field to its `endKey` field (dot paths; `endKey` absent or '' means it covers only its start), and an entry starting no more than `gap` (default 0) after the run so far ends joins it. Answers `{ start, end, items }` per run, in order of start, each run's entries in order of start. Entries without a finite number at `startKey` are left out; an end before its start counts as the start. Anything that is not a list gives [].",
+  example:
+    "runs(local.sessions.map(s, { start: time(s.startedAt), end: time(s.endedAt), id: s.id }), 'start', 'end', 60000)",
+  impl: ([items, startKey, endKey, gap]) => {
+    if (typeof startKey !== 'string' || startKey === '') return [];
+    const slack = Math.max(0, Number.isFinite(asNumber(gap)) ? asNumber(gap) : 0);
+    const spans = asList(items)
+      .map((entry) => {
+        const start = readPath(entry, startKey);
+        if (typeof start !== 'number' || !Number.isFinite(start)) return null;
+        const rawEnd = typeof endKey === 'string' && endKey !== '' ? readPath(entry, endKey) : start;
+        const end = typeof rawEnd === 'number' && Number.isFinite(rawEnd) ? Math.max(start, rawEnd) : start;
+        return { entry, start, end };
+      })
+      .filter((span): span is { entry: unknown; start: number; end: number } => span !== null)
+      .sort((a, b) => a.start - b.start);
+    const out: { start: number; end: number; items: unknown[] }[] = [];
+    for (const span of spans) {
+      const last = out[out.length - 1];
+      if (last && span.start <= last.end + slack) {
+        last.end = Math.max(last.end, span.end);
+        last.items.push(span.entry);
+      } else out.push({ start: span.start, end: span.end, items: [span.entry] });
+    }
+    return out;
+  },
+});
+
 // ── Text ────────────────────────────────────────────────────────────────────
 
 defineFunction({

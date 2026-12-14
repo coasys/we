@@ -724,7 +724,143 @@
       "result": 2
     },
     {
-      "id": "hash.69",
+      "id": "runs.69",
+      "note": "the runs built-in",
+      "fn": "runs",
+      "core": true,
+      "args": [
+        [
+          {
+            "at": 10,
+            "to": 20
+          },
+          {
+            "at": 0,
+            "to": 5
+          },
+          {
+            "at": 22
+          },
+          {
+            "at": "x"
+          }
+        ],
+        "at",
+        "to",
+        2
+      ],
+      "result": [
+        {
+          "start": 0,
+          "end": 5,
+          "items": [
+            {
+              "at": 0,
+              "to": 5
+            }
+          ]
+        },
+        {
+          "start": 10,
+          "end": 22,
+          "items": [
+            {
+              "at": 10,
+              "to": 20
+            },
+            {
+              "at": 22
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "runs.70",
+      "note": "the runs built-in",
+      "fn": "runs",
+      "core": true,
+      "args": [
+        [
+          {
+            "at": 0,
+            "to": 5
+          },
+          {
+            "at": 6,
+            "to": 9
+          }
+        ],
+        "at",
+        "to"
+      ],
+      "result": [
+        {
+          "start": 0,
+          "end": 5,
+          "items": [
+            {
+              "at": 0,
+              "to": 5
+            }
+          ]
+        },
+        {
+          "start": 6,
+          "end": 9,
+          "items": [
+            {
+              "at": 6,
+              "to": 9
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "runs.71",
+      "note": "the runs built-in",
+      "fn": "runs",
+      "core": true,
+      "args": [
+        [
+          {
+            "at": 5,
+            "to": 1
+          }
+        ],
+        "at",
+        ""
+      ],
+      "result": [
+        {
+          "start": 5,
+          "end": 5,
+          "items": [
+            {
+              "at": 5,
+              "to": 1
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "runs.72",
+      "note": "the runs built-in",
+      "fn": "runs",
+      "core": true,
+      "args": [
+        {
+          "$undefined": true
+        },
+        "at",
+        "to"
+      ],
+      "result": []
+    },
+    {
+      "id": "hash.73",
       "note": "the hash built-in",
       "fn": "hash",
       "core": true,
@@ -732,7 +868,7 @@
       "result": 3746583613
     },
     {
-      "id": "hash.70",
+      "id": "hash.74",
       "note": "the hash built-in",
       "fn": "hash",
       "core": true,
@@ -740,7 +876,7 @@
       "result": 1
     },
     {
-      "id": "hash.71",
+      "id": "hash.75",
       "note": "the hash built-in",
       "fn": "hash",
       "core": true,
@@ -754,7 +890,7 @@
       "result": 1
     },
     {
-      "id": "hash.72",
+      "id": "hash.76",
       "note": "the hash built-in",
       "fn": "hash",
       "core": true,
@@ -762,7 +898,7 @@
       "result": 856211068
     },
     {
-      "id": "hash.73",
+      "id": "hash.77",
       "note": "the hash built-in",
       "fn": "hash",
       "core": true,
@@ -774,7 +910,7 @@
       "result": 2166136261
     },
     {
-      "id": "hash.74",
+      "id": "hash.78",
       "note": "the hash built-in",
       "fn": "hash",
       "core": true,
@@ -782,7 +918,7 @@
       "result": 4245442695
     },
     {
-      "id": "min.75",
+      "id": "min.79",
       "note": "the min built-in",
       "fn": "min",
       "core": true,
@@ -790,7 +926,7 @@
       "result": 1
     },
     {
-      "id": "min.76",
+      "id": "min.80",
       "note": "the min built-in",
       "fn": "min",
       "core": true,
@@ -802,7 +938,7 @@
       "result": 0
     },
     {
-      "id": "max.77",
+      "id": "max.81",
       "note": "the max built-in",
       "fn": "max",
       "core": true,
@@ -810,7 +946,7 @@
       "result": 3
     },
     {
-      "id": "max.78",
+      "id": "max.82",
       "note": "the max built-in",
       "fn": "max",
       "core": true,
@@ -822,7 +958,7 @@
       "result": 0
     },
     {
-      "id": "pick.79",
+      "id": "pick.83",
       "note": "the pick built-in",
       "fn": "pick",
       "core": true,
@@ -840,7 +976,7 @@
       }
     },
     {
-      "id": "pick.80",
+      "id": "pick.84",
       "note": "the pick built-in",
       "fn": "pick",
       "core": true,
@@ -853,7 +989,7 @@
       "result": {}
     },
     {
-      "id": "pick.81",
+      "id": "pick.85",
       "note": "the pick built-in",
       "fn": "pick",
       "core": true,
@@ -866,7 +1002,7 @@
       "result": {}
     },
     {
-      "id": "error.82",
+      "id": "error.86",
       "note": "the error built-in",
       "fn": "error",
       "core": false,
@@ -874,7 +1010,7 @@
       "result": ""
     },
     {
-      "id": "error.83",
+      "id": "error.87",
       "note": "the error built-in",
       "fn": "error",
       "core": false,
@@ -886,7 +1022,7 @@
       "result": ""
     },
     {
-      "id": "valid.84",
+      "id": "valid.88",
       "note": "the valid built-in",
       "fn": "valid",
       "core": false,
@@ -894,7 +1030,7 @@
       "result": true
     },
     {
-      "id": "valid.85",
+      "id": "valid.89",
       "note": "the valid built-in",
       "fn": "valid",
       "core": false,
@@ -906,7 +1042,7 @@
       "result": true
     },
     {
-      "id": "touched.86",
+      "id": "touched.90",
       "note": "the touched built-in",
       "fn": "touched",
       "core": false,
@@ -914,7 +1050,7 @@
       "result": false
     },
     {
-      "id": "touched.87",
+      "id": "touched.91",
       "note": "the touched built-in",
       "fn": "touched",
       "core": false,
@@ -926,7 +1062,7 @@
       "result": false
     },
     {
-      "id": "answered.88",
+      "id": "answered.92",
       "note": "the answered built-in",
       "fn": "answered",
       "core": false,
@@ -938,7 +1074,7 @@
       "result": true
     },
     {
-      "id": "answered.89",
+      "id": "answered.93",
       "note": "the answered built-in",
       "fn": "answered",
       "core": false,
@@ -950,7 +1086,7 @@
       "result": false
     },
     {
-      "id": "answered.90",
+      "id": "answered.94",
       "note": "the answered built-in",
       "fn": "answered",
       "core": false,
@@ -963,7 +1099,7 @@
       "result": true
     },
     {
-      "id": "answered.91",
+      "id": "answered.95",
       "note": "the answered built-in",
       "fn": "answered",
       "core": false,
@@ -975,7 +1111,7 @@
       "result": false
     },
     {
-      "id": "formValid.92",
+      "id": "formValid.96",
       "note": "the formValid built-in",
       "fn": "formValid",
       "core": false,
@@ -983,7 +1119,7 @@
       "result": true
     },
     {
-      "id": "formValid.93",
+      "id": "formValid.97",
       "note": "the formValid built-in",
       "fn": "formValid",
       "core": false,
@@ -995,7 +1131,7 @@
       "result": true
     },
     {
-      "id": "count.94",
+      "id": "count.98",
       "note": "the count built-in",
       "fn": "count",
       "core": true,
@@ -1007,7 +1143,7 @@
       "result": 0
     },
     {
-      "id": "count.95",
+      "id": "count.99",
       "note": "the count built-in",
       "fn": "count",
       "core": true,
@@ -1015,7 +1151,7 @@
       "result": 0
     },
     {
-      "id": "first.96",
+      "id": "first.100",
       "note": "the first built-in",
       "fn": "first",
       "core": true,
@@ -1025,7 +1161,7 @@
       }
     },
     {
-      "id": "first.97",
+      "id": "first.101",
       "note": "the first built-in",
       "fn": "first",
       "core": true,
@@ -1035,7 +1171,7 @@
       }
     },
     {
-      "id": "last.98",
+      "id": "last.102",
       "note": "the last built-in",
       "fn": "last",
       "core": true,
@@ -1045,7 +1181,7 @@
       }
     },
     {
-      "id": "last.99",
+      "id": "last.103",
       "note": "the last built-in",
       "fn": "last",
       "core": true,
@@ -1055,7 +1191,7 @@
       }
     },
     {
-      "id": "reverse.100",
+      "id": "reverse.104",
       "note": "the reverse built-in",
       "fn": "reverse",
       "core": true,
@@ -1063,7 +1199,7 @@
       "result": []
     },
     {
-      "id": "reverse.101",
+      "id": "reverse.105",
       "note": "the reverse built-in",
       "fn": "reverse",
       "core": true,
@@ -1071,7 +1207,7 @@
       "result": []
     },
     {
-      "id": "sum.102",
+      "id": "sum.106",
       "note": "the sum built-in",
       "fn": "sum",
       "core": true,
@@ -1079,7 +1215,7 @@
       "result": 5
     },
     {
-      "id": "sum.103",
+      "id": "sum.107",
       "note": "the sum built-in",
       "fn": "sum",
       "core": true,
@@ -1087,7 +1223,7 @@
       "result": 0
     },
     {
-      "id": "filter.104",
+      "id": "filter.108",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1095,7 +1231,7 @@
       "result": [1, 2, 3]
     },
     {
-      "id": "filter.105",
+      "id": "filter.109",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1109,7 +1245,7 @@
       "result": [1, 2]
     },
     {
-      "id": "filter.106",
+      "id": "filter.110",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1137,7 +1273,7 @@
       ]
     },
     {
-      "id": "filter.107",
+      "id": "filter.111",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1151,7 +1287,7 @@
       "result": []
     },
     {
-      "id": "find.108",
+      "id": "find.112",
       "note": "the find built-in",
       "fn": "find",
       "core": true,
@@ -1173,7 +1309,7 @@
       }
     },
     {
-      "id": "find.109",
+      "id": "find.113",
       "note": "the find built-in",
       "fn": "find",
       "core": true,
@@ -1188,7 +1324,7 @@
       }
     },
     {
-      "id": "distinct.110",
+      "id": "distinct.114",
       "note": "the distinct built-in",
       "fn": "distinct",
       "core": true,
@@ -1212,7 +1348,7 @@
       ]
     },
     {
-      "id": "distinct.111",
+      "id": "distinct.115",
       "note": "the distinct built-in",
       "fn": "distinct",
       "core": true,
@@ -1227,7 +1363,7 @@
       "result": [1, 2, 3]
     },
     {
-      "id": "distinct.112",
+      "id": "distinct.116",
       "note": "the distinct built-in",
       "fn": "distinct",
       "core": true,
@@ -1251,7 +1387,7 @@
       ]
     },
     {
-      "id": "join.113",
+      "id": "join.117",
       "note": "the join built-in",
       "fn": "join",
       "core": true,
@@ -1259,7 +1395,7 @@
       "result": "a, b"
     },
     {
-      "id": "join.114",
+      "id": "join.118",
       "note": "the join built-in",
       "fn": "join",
       "core": true,
@@ -1267,7 +1403,7 @@
       "result": "1-true-"
     },
     {
-      "id": "join.115",
+      "id": "join.119",
       "note": "the join built-in",
       "fn": "join",
       "core": true,
@@ -1275,7 +1411,7 @@
       "result": ""
     },
     {
-      "id": "split.116",
+      "id": "split.120",
       "note": "the split built-in",
       "fn": "split",
       "core": true,
@@ -1283,7 +1419,7 @@
       "result": ["a", "b", "c"]
     },
     {
-      "id": "split.117",
+      "id": "split.121",
       "note": "the split built-in",
       "fn": "split",
       "core": true,
@@ -1291,7 +1427,7 @@
       "result": ["a", "b", "c"]
     },
     {
-      "id": "split.118",
+      "id": "split.122",
       "note": "the split built-in",
       "fn": "split",
       "core": true,
@@ -1304,7 +1440,7 @@
       "result": []
     },
     {
-      "id": "contains.119",
+      "id": "contains.123",
       "note": "the contains built-in",
       "fn": "contains",
       "core": true,
@@ -1312,7 +1448,7 @@
       "result": true
     },
     {
-      "id": "startsWith.120",
+      "id": "startsWith.124",
       "note": "the startsWith built-in",
       "fn": "startsWith",
       "core": true,
@@ -1320,7 +1456,7 @@
       "result": false
     },
     {
-      "id": "endsWith.121",
+      "id": "endsWith.125",
       "note": "the endsWith built-in",
       "fn": "endsWith",
       "core": true,
@@ -1328,7 +1464,7 @@
       "result": false
     },
     {
-      "id": "lower.122",
+      "id": "lower.126",
       "note": "the lower built-in",
       "fn": "lower",
       "core": true,
@@ -1336,7 +1472,7 @@
       "result": "ünicode ß"
     },
     {
-      "id": "upper.123",
+      "id": "upper.127",
       "note": "the upper built-in",
       "fn": "upper",
       "core": true,
@@ -1344,7 +1480,7 @@
       "result": "UNICODE SS"
     },
     {
-      "id": "trim.124",
+      "id": "trim.128",
       "note": "the trim built-in",
       "fn": "trim",
       "core": true,
@@ -1352,7 +1488,7 @@
       "result": "spaced"
     },
     {
-      "id": "plural.125",
+      "id": "plural.129",
       "note": "the plural built-in",
       "fn": "plural",
       "core": true,
@@ -1360,7 +1496,7 @@
       "result": "one"
     },
     {
-      "id": "plural.126",
+      "id": "plural.130",
       "note": "the plural built-in",
       "fn": "plural",
       "core": true,
@@ -1368,7 +1504,7 @@
       "result": "many"
     },
     {
-      "id": "round.127",
+      "id": "round.131",
       "note": "the round built-in",
       "fn": "round",
       "core": true,
@@ -1376,7 +1512,7 @@
       "result": 3
     },
     {
-      "id": "round.128",
+      "id": "round.132",
       "note": "the round built-in",
       "fn": "round",
       "core": true,
@@ -1384,7 +1520,7 @@
       "result": -2
     },
     {
-      "id": "round.129",
+      "id": "round.133",
       "note": "the round built-in",
       "fn": "round",
       "core": true,
@@ -1392,7 +1528,7 @@
       "result": 2.68
     },
     {
-      "id": "round.130",
+      "id": "round.134",
       "note": "the round built-in",
       "fn": "round",
       "core": true,
@@ -1400,7 +1536,7 @@
       "result": 0
     },
     {
-      "id": "min.131",
+      "id": "min.135",
       "note": "the min built-in",
       "fn": "min",
       "core": true,
@@ -1408,7 +1544,7 @@
       "result": 1
     },
     {
-      "id": "min.132",
+      "id": "min.136",
       "note": "the min built-in",
       "fn": "min",
       "core": true,
@@ -1416,7 +1552,7 @@
       "result": 0
     },
     {
-      "id": "min.133",
+      "id": "min.137",
       "note": "the min built-in",
       "fn": "min",
       "core": true,
@@ -1424,7 +1560,7 @@
       "result": 2
     },
     {
-      "id": "max.134",
+      "id": "max.138",
       "note": "the max built-in",
       "fn": "max",
       "core": true,
@@ -1432,7 +1568,7 @@
       "result": 3
     },
     {
-      "id": "max.135",
+      "id": "max.139",
       "note": "the max built-in",
       "fn": "max",
       "core": true,
@@ -1440,7 +1576,7 @@
       "result": 0
     },
     {
-      "id": "max.136",
+      "id": "max.140",
       "note": "the max built-in",
       "fn": "max",
       "core": true,
@@ -1448,7 +1584,7 @@
       "result": 2
     },
     {
-      "id": "pick.137",
+      "id": "pick.141",
       "note": "the pick built-in",
       "fn": "pick",
       "core": true,
@@ -1463,7 +1599,7 @@
       }
     },
     {
-      "id": "pick.138",
+      "id": "pick.142",
       "note": "the pick built-in",
       "fn": "pick",
       "core": true,
@@ -1479,7 +1615,7 @@
       }
     },
     {
-      "id": "pick.139",
+      "id": "pick.143",
       "note": "the pick built-in",
       "fn": "pick",
       "core": true,
@@ -1487,7 +1623,7 @@
       "result": {}
     },
     {
-      "id": "pick.140",
+      "id": "pick.144",
       "note": "the pick built-in",
       "fn": "pick",
       "core": true,
@@ -1502,7 +1638,7 @@
       "result": {}
     },
     {
-      "id": "error.141",
+      "id": "error.145",
       "note": "the error built-in with $localMeta context",
       "fn": "error",
       "core": false,
@@ -1519,7 +1655,7 @@
       "result": "required"
     },
     {
-      "id": "error.142",
+      "id": "error.146",
       "note": "the error built-in with $localMeta context",
       "fn": "error",
       "core": false,
@@ -1536,7 +1672,7 @@
       "result": ""
     },
     {
-      "id": "error.143",
+      "id": "error.147",
       "note": "the error built-in with $localMeta context",
       "fn": "error",
       "core": false,
@@ -1553,7 +1689,7 @@
       "result": ""
     },
     {
-      "id": "valid.144",
+      "id": "valid.148",
       "note": "the valid built-in with $localMeta context",
       "fn": "valid",
       "core": false,
@@ -1570,7 +1706,7 @@
       "result": false
     },
     {
-      "id": "valid.145",
+      "id": "valid.149",
       "note": "the valid built-in with $localMeta context",
       "fn": "valid",
       "core": false,
@@ -1587,7 +1723,7 @@
       "result": true
     },
     {
-      "id": "touched.146",
+      "id": "touched.150",
       "note": "the touched built-in with $localMeta context",
       "fn": "touched",
       "core": false,
@@ -1604,7 +1740,7 @@
       "result": true
     },
     {
-      "id": "formValid.147",
+      "id": "formValid.151",
       "note": "the formValid built-in with $localMeta context",
       "fn": "formValid",
       "core": false,
@@ -1627,7 +1763,7 @@
       "result": false
     },
     {
-      "id": "formValid.148",
+      "id": "formValid.152",
       "note": "the formValid built-in with $localMeta context",
       "fn": "formValid",
       "core": false,
@@ -1650,7 +1786,7 @@
       "result": true
     },
     {
-      "id": "filter.149",
+      "id": "filter.153",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1677,7 +1813,7 @@
       ]
     },
     {
-      "id": "filter.150",
+      "id": "filter.154",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1702,7 +1838,7 @@
       "result": []
     },
     {
-      "id": "filter.151",
+      "id": "filter.155",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1729,7 +1865,7 @@
       ]
     },
     {
-      "id": "filter.152",
+      "id": "filter.156",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1751,7 +1887,7 @@
       ]
     },
     {
-      "id": "filter.153",
+      "id": "filter.157",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1784,7 +1920,7 @@
       ]
     },
     {
-      "id": "filter.154",
+      "id": "filter.158",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1808,7 +1944,7 @@
       ]
     },
     {
-      "id": "filter.155",
+      "id": "filter.159",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1835,7 +1971,7 @@
       ]
     },
     {
-      "id": "filter.156",
+      "id": "filter.160",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1856,7 +1992,7 @@
       "result": []
     },
     {
-      "id": "filter.157",
+      "id": "filter.161",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1890,7 +2026,7 @@
       ]
     },
     {
-      "id": "filter.158",
+      "id": "filter.162",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1917,7 +2053,7 @@
       ]
     },
     {
-      "id": "filter.159",
+      "id": "filter.163",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1954,7 +2090,7 @@
       ]
     },
     {
-      "id": "filter.160",
+      "id": "filter.164",
       "note": "the filter built-in",
       "fn": "filter",
       "core": true,
@@ -1982,7 +2118,7 @@
       ]
     },
     {
-      "id": "find.161",
+      "id": "find.165",
       "note": "the find built-in",
       "fn": "find",
       "core": true,
@@ -2008,7 +2144,7 @@
       }
     },
     {
-      "id": "find.162",
+      "id": "find.166",
       "note": "the find built-in",
       "fn": "find",
       "core": true,
@@ -2030,7 +2166,7 @@
       }
     },
     {
-      "id": "concat.163",
+      "id": "concat.167",
       "note": "the concat built-in",
       "fn": "concat",
       "core": true,
@@ -2041,7 +2177,7 @@
       "result": [1, 2, 2, 3]
     },
     {
-      "id": "concat.164",
+      "id": "concat.168",
       "note": "the concat built-in",
       "fn": "concat",
       "core": true,
@@ -2062,7 +2198,7 @@
       ]
     },
     {
-      "id": "concat.165",
+      "id": "concat.169",
       "note": "the concat built-in",
       "fn": "concat",
       "core": true,
@@ -2075,7 +2211,7 @@
       "result": [1]
     },
     {
-      "id": "concat.166",
+      "id": "concat.170",
       "note": "the concat built-in",
       "fn": "concat",
       "core": true,
@@ -2083,7 +2219,7 @@
       "result": []
     },
     {
-      "id": "flat.167",
+      "id": "flat.171",
       "note": "the flat built-in",
       "fn": "flat",
       "core": true,
@@ -2091,7 +2227,7 @@
       "result": [1, 2, 3, [4]]
     },
     {
-      "id": "flat.168",
+      "id": "flat.172",
       "note": "the flat built-in",
       "fn": "flat",
       "core": true,
@@ -2119,7 +2255,7 @@
       ]
     },
     {
-      "id": "flat.169",
+      "id": "flat.173",
       "note": "the flat built-in",
       "fn": "flat",
       "core": true,
@@ -2131,7 +2267,7 @@
       "result": []
     },
     {
-      "id": "without.170",
+      "id": "without.174",
       "note": "the without built-in",
       "fn": "without",
       "core": true,
@@ -2139,7 +2275,7 @@
       "result": [1, 3]
     },
     {
-      "id": "without.171",
+      "id": "without.175",
       "note": "the without built-in",
       "fn": "without",
       "core": true,
@@ -2160,7 +2296,7 @@
       "result": []
     },
     {
-      "id": "without.172",
+      "id": "without.176",
       "note": "the without built-in",
       "fn": "without",
       "core": true,
@@ -2173,7 +2309,7 @@
       "result": []
     },
     {
-      "id": "without.173",
+      "id": "without.177",
       "note": "the without built-in",
       "fn": "without",
       "core": true,
@@ -2181,7 +2317,7 @@
       "result": [1, 2]
     },
     {
-      "id": "indexOf.174",
+      "id": "indexOf.178",
       "note": "the indexOf built-in",
       "fn": "indexOf",
       "core": true,
@@ -2189,7 +2325,7 @@
       "result": 0
     },
     {
-      "id": "indexOf.175",
+      "id": "indexOf.179",
       "note": "the indexOf built-in",
       "fn": "indexOf",
       "core": true,
@@ -2207,7 +2343,7 @@
       "result": 1
     },
     {
-      "id": "indexOf.176",
+      "id": "indexOf.180",
       "note": "the indexOf built-in",
       "fn": "indexOf",
       "core": true,
@@ -2215,7 +2351,7 @@
       "result": -1
     },
     {
-      "id": "indexOf.177",
+      "id": "indexOf.181",
       "note": "the indexOf built-in",
       "fn": "indexOf",
       "core": true,
@@ -2228,7 +2364,7 @@
       "result": -1
     },
     {
-      "id": "insertAt.178",
+      "id": "insertAt.182",
       "note": "the insertAt built-in",
       "fn": "insertAt",
       "core": true,
@@ -2236,7 +2372,7 @@
       "result": ["a", "b", "c"]
     },
     {
-      "id": "insertAt.179",
+      "id": "insertAt.183",
       "note": "the insertAt built-in",
       "fn": "insertAt",
       "core": true,
@@ -2244,7 +2380,7 @@
       "result": ["z", "a"]
     },
     {
-      "id": "insertAt.180",
+      "id": "insertAt.184",
       "note": "the insertAt built-in",
       "fn": "insertAt",
       "core": true,
@@ -2252,7 +2388,7 @@
       "result": ["a", "z"]
     },
     {
-      "id": "insertAt.181",
+      "id": "insertAt.185",
       "note": "the insertAt built-in",
       "fn": "insertAt",
       "core": true,
@@ -2266,7 +2402,7 @@
       "result": ["a"]
     },
     {
-      "id": "insertAt.182",
+      "id": "insertAt.186",
       "note": "the insertAt built-in",
       "fn": "insertAt",
       "core": true,
@@ -2280,7 +2416,7 @@
       "result": ["a"]
     },
     {
-      "id": "insertAfter.183",
+      "id": "insertAfter.187",
       "note": "the insertAfter built-in",
       "fn": "insertAfter",
       "core": true,
@@ -2288,7 +2424,7 @@
       "result": ["a", "b", "c"]
     },
     {
-      "id": "insertAfter.184",
+      "id": "insertAfter.188",
       "note": "the insertAfter built-in",
       "fn": "insertAfter",
       "core": true,
@@ -2319,7 +2455,7 @@
       ]
     },
     {
-      "id": "insertAfter.185",
+      "id": "insertAfter.189",
       "note": "the insertAfter built-in",
       "fn": "insertAfter",
       "core": true,
@@ -2327,7 +2463,7 @@
       "result": ["a", "z"]
     },
     {
-      "id": "insertAfter.186",
+      "id": "insertAfter.190",
       "note": "the insertAfter built-in",
       "fn": "insertAfter",
       "core": true,
@@ -2341,7 +2477,7 @@
       "result": ["a"]
     },
     {
-      "id": "insertAfter.187",
+      "id": "insertAfter.191",
       "note": "the insertAfter built-in",
       "fn": "insertAfter",
       "core": true,
@@ -2355,7 +2491,7 @@
       "result": ["b"]
     },
     {
-      "id": "slice.188",
+      "id": "slice.192",
       "note": "the slice built-in",
       "fn": "slice",
       "core": true,
@@ -2363,7 +2499,7 @@
       "result": [2, 3]
     },
     {
-      "id": "slice.189",
+      "id": "slice.193",
       "note": "the slice built-in",
       "fn": "slice",
       "core": true,
@@ -2371,7 +2507,7 @@
       "result": [4, 5]
     },
     {
-      "id": "slice.190",
+      "id": "slice.194",
       "note": "the slice built-in",
       "fn": "slice",
       "core": true,
@@ -2379,7 +2515,7 @@
       "result": [1, 2, 3]
     },
     {
-      "id": "slice.191",
+      "id": "slice.195",
       "note": "the slice built-in",
       "fn": "slice",
       "core": true,
@@ -2393,7 +2529,7 @@
       "result": []
     },
     {
-      "id": "sortBy.192",
+      "id": "sortBy.196",
       "note": "the sortBy built-in",
       "fn": "sortBy",
       "core": true,
@@ -2424,7 +2560,7 @@
       ]
     },
     {
-      "id": "sortBy.193",
+      "id": "sortBy.197",
       "note": "the sortBy built-in",
       "fn": "sortBy",
       "core": true,
@@ -2456,7 +2592,7 @@
       ]
     },
     {
-      "id": "sortBy.194",
+      "id": "sortBy.198",
       "note": "the sortBy built-in",
       "fn": "sortBy",
       "core": true,
@@ -2493,7 +2629,7 @@
       ]
     },
     {
-      "id": "sortBy.195",
+      "id": "sortBy.199",
       "note": "the sortBy built-in",
       "fn": "sortBy",
       "core": true,
@@ -2527,7 +2663,7 @@
       ]
     },
     {
-      "id": "sortBy.196",
+      "id": "sortBy.200",
       "note": "the sortBy built-in",
       "fn": "sortBy",
       "core": true,
@@ -2560,7 +2696,7 @@
       ]
     },
     {
-      "id": "sortBy.197",
+      "id": "sortBy.201",
       "note": "the sortBy built-in",
       "fn": "sortBy",
       "core": true,
@@ -2585,7 +2721,7 @@
       ]
     },
     {
-      "id": "sortBy.198",
+      "id": "sortBy.202",
       "note": "the sortBy built-in",
       "fn": "sortBy",
       "core": true,
@@ -2598,7 +2734,7 @@
       "result": []
     },
     {
-      "id": "slug.199",
+      "id": "slug.203",
       "note": "the slug built-in",
       "fn": "slug",
       "core": true,
@@ -2606,7 +2742,7 @@
       "result": "hello-world"
     },
     {
-      "id": "slug.200",
+      "id": "slug.204",
       "note": "the slug built-in",
       "fn": "slug",
       "core": true,
@@ -2614,7 +2750,7 @@
       "result": "caf-au-lait"
     },
     {
-      "id": "slug.201",
+      "id": "slug.205",
       "note": "the slug built-in",
       "fn": "slug",
       "core": true,
@@ -2622,7 +2758,7 @@
       "result": "--mixed-case"
     },
     {
-      "id": "slug.202",
+      "id": "slug.206",
       "note": "the slug built-in",
       "fn": "slug",
       "core": true,
@@ -2630,7 +2766,7 @@
       "result": "42"
     },
     {
-      "id": "slug.203",
+      "id": "slug.207",
       "note": "the slug built-in",
       "fn": "slug",
       "core": true,
@@ -2642,7 +2778,7 @@
       "result": ""
     },
     {
-      "id": "slug.204",
+      "id": "slug.208",
       "note": "the slug built-in",
       "fn": "slug",
       "core": true,
@@ -2654,7 +2790,7 @@
       "result": ""
     },
     {
-      "id": "put.205",
+      "id": "put.209",
       "note": "the put built-in",
       "fn": "put",
       "core": true,
@@ -2671,7 +2807,7 @@
       }
     },
     {
-      "id": "put.206",
+      "id": "put.210",
       "note": "the put built-in",
       "fn": "put",
       "core": true,
@@ -2690,7 +2826,7 @@
       }
     },
     {
-      "id": "put.207",
+      "id": "put.211",
       "note": "the put built-in",
       "fn": "put",
       "core": true,
@@ -2706,7 +2842,7 @@
       }
     },
     {
-      "id": "put.208",
+      "id": "put.212",
       "note": "the put built-in",
       "fn": "put",
       "core": true,
@@ -2723,7 +2859,7 @@
       }
     },
     {
-      "id": "put.209",
+      "id": "put.213",
       "note": "the put built-in",
       "fn": "put",
       "core": true,
@@ -2741,7 +2877,7 @@
       }
     },
     {
-      "id": "put.210",
+      "id": "put.214",
       "note": "the put built-in",
       "fn": "put",
       "core": true,
@@ -2757,7 +2893,7 @@
       }
     },
     {
-      "id": "merge.211",
+      "id": "merge.215",
       "note": "the merge built-in",
       "fn": "merge",
       "core": true,
@@ -2778,7 +2914,7 @@
       }
     },
     {
-      "id": "merge.212",
+      "id": "merge.216",
       "note": "the merge built-in",
       "fn": "merge",
       "core": true,
@@ -2801,7 +2937,7 @@
       }
     },
     {
-      "id": "merge.213",
+      "id": "merge.217",
       "note": "the merge built-in",
       "fn": "merge",
       "core": true,
@@ -2819,7 +2955,7 @@
       }
     },
     {
-      "id": "merge.214",
+      "id": "merge.218",
       "note": "the merge built-in",
       "fn": "merge",
       "core": true,
@@ -2836,7 +2972,7 @@
       }
     },
     {
-      "id": "keys.215",
+      "id": "keys.219",
       "note": "the keys built-in",
       "fn": "keys",
       "core": true,
@@ -2850,7 +2986,7 @@
       "result": ["B", "a", "b"]
     },
     {
-      "id": "keys.216",
+      "id": "keys.220",
       "note": "the keys built-in",
       "fn": "keys",
       "core": true,
@@ -2864,7 +3000,7 @@
       "result": ["a", "empty", "gone"]
     },
     {
-      "id": "keys.217",
+      "id": "keys.221",
       "note": "the keys built-in",
       "fn": "keys",
       "core": true,
@@ -2872,7 +3008,7 @@
       "result": []
     },
     {
-      "id": "keys.218",
+      "id": "keys.222",
       "note": "the keys built-in",
       "fn": "keys",
       "core": true,
@@ -2884,7 +3020,7 @@
       "result": []
     },
     {
-      "id": "values.219",
+      "id": "values.223",
       "note": "the values built-in",
       "fn": "values",
       "core": true,
@@ -2897,7 +3033,7 @@
       "result": [2, 1]
     },
     {
-      "id": "values.220",
+      "id": "values.224",
       "note": "the values built-in",
       "fn": "values",
       "core": true,
@@ -2910,7 +3046,7 @@
       "result": [1, null]
     },
     {
-      "id": "values.221",
+      "id": "values.225",
       "note": "the values built-in",
       "fn": "values",
       "core": true,
@@ -2918,7 +3054,7 @@
       "result": []
     },
     {
-      "id": "values.222",
+      "id": "values.226",
       "note": "the values built-in",
       "fn": "values",
       "core": true,
@@ -2930,7 +3066,7 @@
       "result": []
     },
     {
-      "id": "min.223",
+      "id": "min.227",
       "note": "the min built-in",
       "fn": "min",
       "core": true,
@@ -2938,7 +3074,7 @@
       "result": 0
     },
     {
-      "id": "min.224",
+      "id": "min.228",
       "note": "the min built-in",
       "fn": "min",
       "core": true,
@@ -2946,7 +3082,7 @@
       "result": 0
     },
     {
-      "id": "min.225",
+      "id": "min.229",
       "note": "the min built-in",
       "fn": "min",
       "core": true,
@@ -2954,7 +3090,7 @@
       "result": 0
     },
     {
-      "id": "max.226",
+      "id": "max.230",
       "note": "the max built-in",
       "fn": "max",
       "core": true,
@@ -2962,7 +3098,7 @@
       "result": 9
     },
     {
-      "id": "max.227",
+      "id": "max.231",
       "note": "the max built-in",
       "fn": "max",
       "core": true,
@@ -2970,7 +3106,7 @@
       "result": 0
     },
     {
-      "id": "max.228",
+      "id": "max.232",
       "note": "the max built-in",
       "fn": "max",
       "core": true,
@@ -2978,7 +3114,7 @@
       "result": -1
     },
     {
-      "id": "round.229",
+      "id": "round.233",
       "note": "the round built-in",
       "fn": "round",
       "core": true,
@@ -2986,7 +3122,7 @@
       "result": 0
     },
     {
-      "id": "min.230",
+      "id": "min.234",
       "note": "the min built-in",
       "fn": "min",
       "core": true,
@@ -2999,7 +3135,7 @@
       "result": 0
     },
     {
-      "id": "max.231",
+      "id": "max.235",
       "note": "the max built-in",
       "fn": "max",
       "core": true,
@@ -3013,7 +3149,7 @@
       "result": 0
     },
     {
-      "id": "round.232",
+      "id": "round.236",
       "note": "the round built-in",
       "fn": "round",
       "core": true,
@@ -3021,7 +3157,7 @@
       "result": 0
     },
     {
-      "id": "put.233",
+      "id": "put.237",
       "note": "the put built-in",
       "fn": "put",
       "core": true,
@@ -3037,7 +3173,7 @@
       }
     },
     {
-      "id": "put.234",
+      "id": "put.238",
       "note": "the put built-in",
       "fn": "put",
       "core": true,
@@ -3055,7 +3191,7 @@
       }
     },
     {
-      "id": "merge.235",
+      "id": "merge.239",
       "note": "the merge built-in",
       "fn": "merge",
       "core": true,
@@ -3074,7 +3210,7 @@
       }
     },
     {
-      "id": "merge.236",
+      "id": "merge.240",
       "note": "the merge built-in",
       "fn": "merge",
       "core": true,
@@ -3093,7 +3229,7 @@
       }
     },
     {
-      "id": "keys.237",
+      "id": "keys.241",
       "note": "the keys built-in",
       "fn": "keys",
       "core": true,
@@ -3106,7 +3242,7 @@
       "result": ["a", "b"]
     },
     {
-      "id": "values.238",
+      "id": "values.242",
       "note": "the values built-in",
       "fn": "values",
       "core": true,
@@ -3119,7 +3255,7 @@
       "result": [null, ""]
     },
     {
-      "id": "round.239",
+      "id": "round.243",
       "note": "the round built-in",
       "fn": "round",
       "core": true,
@@ -3127,7 +3263,7 @@
       "result": 0
     },
     {
-      "id": "sum.240",
+      "id": "sum.244",
       "note": "the sum built-in",
       "fn": "sum",
       "core": true,
@@ -3135,7 +3271,7 @@
       "result": 2
     },
     {
-      "id": "max.241",
+      "id": "max.245",
       "note": "the max built-in",
       "fn": "max",
       "core": true,
@@ -3143,7 +3279,7 @@
       "result": 7
     },
     {
-      "id": "error.242",
+      "id": "error.246",
       "note": "the error built-in with $localMeta context",
       "fn": "error",
       "core": false,
@@ -3176,7 +3312,7 @@
       "result": "Name is required."
     },
     {
-      "id": "error.243",
+      "id": "error.247",
       "note": "the error built-in with $localMeta context",
       "fn": "error",
       "core": false,
@@ -3209,7 +3345,7 @@
       "result": ""
     },
     {
-      "id": "error.244",
+      "id": "error.248",
       "note": "the error built-in with $localMeta context",
       "fn": "error",
       "core": false,
@@ -3246,7 +3382,7 @@
       "result": "Too short"
     },
     {
-      "id": "error.245",
+      "id": "error.249",
       "note": "the error built-in with $localMeta context",
       "fn": "error",
       "core": false,
@@ -3274,7 +3410,7 @@
       "result": ""
     },
     {
-      "id": "valid.246",
+      "id": "valid.250",
       "note": "the valid built-in with $localMeta context",
       "fn": "valid",
       "core": false,
@@ -3307,7 +3443,7 @@
       "result": false
     },
     {
-      "id": "valid.247",
+      "id": "valid.251",
       "note": "the valid built-in with $localMeta context",
       "fn": "valid",
       "core": false,
@@ -3340,7 +3476,7 @@
       "result": true
     },
     {
-      "id": "valid.248",
+      "id": "valid.252",
       "note": "the valid built-in with $localMeta context",
       "fn": "valid",
       "core": false,
@@ -3370,7 +3506,7 @@
       "result": false
     },
     {
-      "id": "valid.249",
+      "id": "valid.253",
       "note": "the valid built-in with $localMeta context",
       "fn": "valid",
       "core": false,

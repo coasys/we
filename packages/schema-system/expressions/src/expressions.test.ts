@@ -318,6 +318,24 @@ describe('the functions a declared operation builds its writes with', () => {
     expect(run('flat(missing)', {})).toEqual([]);
   });
 
+  it('runs: stretches joined where they meet, within a gap, with what fell in each', () => {
+    const takes = [
+      { id: 'c', at: 50, to: 55 },
+      { id: 'a', at: 0, to: 10 },
+      { id: 'b', at: 12, to: 20 },
+      { id: 'd', at: 'no' },
+      { id: 'e', at: 21 },
+    ];
+    expect(run("runs(takes, 'at', 'to', 2)", { takes })).toEqual([
+      { start: 0, end: 21, items: [takes[1], takes[2], takes[4]] },
+      { start: 50, end: 55, items: [takes[0]] },
+    ]);
+    // No gap: 10 and 12 do not meet.
+    expect(run("count(runs(takes, 'at', 'to'))", { takes })).toBe(4);
+    expect(run("runs(missing, 'at', 'to')", {})).toEqual([]);
+    expect(run("runs([{ at: 5, to: 1 }], 'at', 'to')", {})).toEqual([{ start: 5, end: 5, items: [{ at: 5, to: 1 }] }]);
+  });
+
   it('concat: every list in order, repeats kept, non-lists contributing nothing', () => {
     expect(run('concat([1, 2], [2, 3], missing, 4, [])', {})).toEqual([1, 2, 2, 3]);
     expect(run('concat()', {})).toEqual([]);
