@@ -6,13 +6,12 @@
  * so it reports every one of those queries as an unknown entity. This test says what is left once
  * the cartridge's own shapes are counted as known: the errors that are really the template's.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 import { resolveStyle } from '@we/graph-core';
 import {
   buildValidationContext,
   bundleThemes,
+  contextData,
   evaluateExpression,
   expandViewSlots,
   listFunctions,
@@ -56,8 +55,6 @@ import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
 import { examples, toExampleEntry } from './examples/index.ts';
 import { type Cartridge, cartridgeBundles, coasys, fieldGuide, toolLibrary } from './index.ts';
-
-const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
 
 function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
   const base = buildValidationContext(contextData);

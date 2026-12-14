@@ -1,8 +1,6 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import {
   buildValidationContext,
+  contextData,
   evaluateExpression,
   listFunctions,
   parseExpression,
@@ -59,7 +57,6 @@ import {
 
 // The same generated context the validator CLI reads. This package deliberately does not depend on
 // `@we/ai-context` (a build tool — the dependency would point the wrong way).
-const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
 const context = buildValidationContext(contextData);
 
 /** Representative expansions. Fragments with structural branches contribute one entry per branch. */

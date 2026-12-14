@@ -9,6 +9,7 @@ import { existsSync, globSync, readFileSync } from 'node:fs';
 import { dirname, matchesGlob, posix, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
+import { contextData } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import { referenceSections } from '../assembler.js';
@@ -78,7 +79,7 @@ function filesFor(change: Partial<AssembledContext>) {
     panels: panels.panels,
     rules: rules.rules,
   };
-  const context = { ...JSON.parse(read('packages/ai-context/context.json')), fragments, ...change };
+  const context = { ...contextData, fragments, ...change };
   return layoutFiles(referenceSections(context));
 }
 
