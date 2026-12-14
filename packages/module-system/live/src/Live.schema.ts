@@ -18,8 +18,8 @@ import { expr, type SchemaNode } from '@we/schema-shared';
 const SOMEBODY_DRIVING = { $: 'modules.live.driverName' };
 
 /**
- * The cursor switch, as a part an interface may place. Placed by nothing WE ships: the call bar
- * offers the same act as a line in its More menu (`cursorMenuItem`), which is its one home there.
+ * The cursor switch, as a part an interface may place. Placed by nothing WE ships: the rail's
+ * "Share your pointer" launcher is its one home, in a call or out of one.
  *
  * A toggle that says what pressing it would *do* rather than what is true — "Share your pointer" while
  * off — because an icon-only control has no other way to say what it does, and a cursor glyph is
@@ -54,16 +54,15 @@ export const cursorToggle: SchemaNode = {
 };
 
 /**
- * The cursor switch as a line in the call bar's More menu rather than a square in its row.
- *
- * Sharing a pointer is a thing set once and left alone, which is exactly what a menu is for — the
- * bar itself explains the split in `CALL_MENU_ANCHOR`. Shaped like the menu's own toggle lines, so
- * a person who has opened any menu in the app already knows how to read the check.
+ * The cursor switch as a line in the call bar's More menu, where a deployment does not start cursors on
+ * arrival (`cursorsOnArrival`): there cursors are the call's, and end with it. Where they start on
+ * arrival their switch is on the rail instead, which shows outside a call too. Shaped like a menu's
+ * own toggle lines, so a person who has opened any menu in the app already knows how to read the check.
  */
 export const cursorMenuItem: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'modules.live.canShareCursors' },
+    condition: { $: 'modules.live.canShareCursors && !modules.live.cursorsOnRail' },
     then: {
       type: 'we-menu-item',
       props: {

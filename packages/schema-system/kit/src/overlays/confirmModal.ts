@@ -68,7 +68,7 @@ export interface ConfirmModalOptions {
    * Worth declaring whenever the action is not instant — a recursive delete walks its whole
    * collection, and without a spinner the button absorbs the click and appears to have failed,
    * which invites a second click at a delete already running. Cleared in `onFinally` rather than
-   * `onError` because on the success path the node usually unmounts with the record; a failure that
+   * `onRefused` because on the success path the node usually unmounts with the record; a failure that
    * left the button spinning forever is the worse end of that trade.
    */
   busyLocal?: string;

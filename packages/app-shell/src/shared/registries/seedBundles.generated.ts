@@ -17,7 +17,7 @@ export const seedBundles: Bundle[] = [
     icon: 'tree-structure',
     author: { name: 'WE' },
     app: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       id: 'app',
       type: 'Column',
       meta: {
@@ -46,6 +46,8 @@ export const seedBundles: Bundle[] = [
             open: false,
           },
         ],
+        offersAssistant: false,
+        settings: { live: { cursorsOnArrival: false, trails: false } },
         themeId: 'glow',
         themeIds: ['glow', 'theme'],
       },
@@ -54,20 +56,20 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "sessionStore.bootState == 'ready'" },
+            condition: { $: "weApp.session.bootState == 'ready'" },
             then: {
               type: 'Column',
               props: { display: 'contents' },
               children: [
                 {
                   type: 'Column',
-                  props: { display: { $: "layoutStore.panelMaximised ? 'none' : 'flex'" } },
+                  props: { display: { $: "weApp.layout.panelMaximised ? 'none' : 'flex'" } },
                   children: [
                     {
                       type: 'Column',
                       props: {
-                        width: { $: "layoutStore.narrowWindow ? '100%' : (local.expanded ? '256px' : '72px')" },
-                        height: { $: "(layoutStore.narrowWindow && !local.expanded) ? '56px' : '100%'" },
+                        width: { $: "weApp.layout.narrowWindow ? '100%' : (local.expanded ? '256px' : '72px')" },
+                        height: { $: "(weApp.layout.narrowWindow && !local.expanded) ? '56px' : '100%'" },
                         transition: 'width 300 ease-in-out',
                         overflow: 'hidden',
                         bg: 'chrome',
@@ -77,20 +79,20 @@ export const seedBundles: Bundle[] = [
                         top: '0',
                         left: '0',
                         display: {
-                          $: "((layoutStore.narrowWindow && !local.expanded) && layoutStore.chromeCovered) ? 'none' : 'flex'",
+                          $: "((weApp.layout.narrowWindow && !local.expanded) && weApp.layout.chromeCovered) ? 'none' : 'flex'",
                         },
                         'data-we-covers-window': {
-                          $: "(layoutStore.narrowWindow && local.expanded) ? 'true' : 'false'",
+                          $: "(weApp.layout.narrowWindow && local.expanded) ? 'true' : 'false'",
                         },
                         onKeyDown: {
                           $if: {
-                            condition: { $: "(layoutStore.narrowWindow && local.expanded) && event.key == 'Escape'" },
+                            condition: { $: "(weApp.layout.narrowWindow && local.expanded) && event.key == 'Escape'" },
                             then: { $setLocal: 'expanded', value: false },
                           },
                         },
                         onMouseEnter: {
                           $if: {
-                            condition: { $: '!layoutStore.narrowWindow' },
+                            condition: { $: '!weApp.layout.narrowWindow' },
                             then: { $setLocal: 'expanded', value: true },
                           },
                         },
@@ -110,7 +112,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: 'layoutStore.narrowWindow' },
+                                condition: { $: 'weApp.layout.narrowWindow' },
                                 then: {
                                   type: 'Row',
                                   props: {
@@ -213,7 +215,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: '!layoutStore.narrowWindow || local.expanded' },
+                                condition: { $: '!weApp.layout.narrowWindow || local.expanded' },
                                 then: {
                                   type: 'Column',
                                   props: { px: '200', width: '100%' },
@@ -234,7 +236,7 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
@@ -305,7 +307,7 @@ export const seedBundles: Bundle[] = [
                             ay: 'center',
                             overflowY: 'auto',
                             overflowX: 'hidden',
-                            display: { $: "(layoutStore.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
+                            display: { $: "(weApp.layout.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
                           },
                           children: [
                             {
@@ -383,7 +385,7 @@ export const seedBundles: Bundle[] = [
                                                     onClick: [
                                                       {
                                                         $if: {
-                                                          condition: { $: 'layoutStore.narrowWindow' },
+                                                          condition: { $: 'weApp.layout.narrowWindow' },
                                                           then: { $setLocal: 'expanded', value: false },
                                                         },
                                                       },
@@ -517,7 +519,7 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
@@ -570,6 +572,7 @@ export const seedBundles: Bundle[] = [
                                           },
                                         },
                                       ],
+                                      key: 'create-space',
                                     },
                                     {
                                       type: 'we-button',
@@ -587,7 +590,7 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
@@ -640,6 +643,7 @@ export const seedBundles: Bundle[] = [
                                           },
                                         },
                                       ],
+                                      key: 'join-space',
                                     },
                                   ],
                                 },
@@ -654,7 +658,7 @@ export const seedBundles: Bundle[] = [
                             gap: '200',
                             px: '200',
                             py: '300',
-                            display: { $: "(layoutStore.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
+                            display: { $: "(weApp.layout.narrowWindow && !local.expanded) ? 'none' : 'flex'" },
                           },
                           children: [
                             {
@@ -664,7 +668,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: 'sessionStore.devTools' },
+                                    condition: { $: 'weApp.session.devTools' },
                                     then: {
                                       type: 'we-button',
                                       props: {
@@ -681,11 +685,11 @@ export const seedBundles: Bundle[] = [
                                         onClick: [
                                           {
                                             $if: {
-                                              condition: { $: 'layoutStore.narrowWindow' },
+                                              condition: { $: 'weApp.layout.narrowWindow' },
                                               then: { $setLocal: 'expanded', value: false },
                                             },
                                           },
-                                          { $invoke: 'appStore.deactivateApp' },
+                                          { $invoke: 'weApp.apps.deactivateApp' },
                                           { $invoke: 'shell.openView', args: ['specs'] },
                                         ],
                                         bg: { $: "(shell.activeView == 'specs') ? 'accent-soft' : ''" },
@@ -754,11 +758,11 @@ export const seedBundles: Bundle[] = [
                                     onClick: [
                                       {
                                         $if: {
-                                          condition: { $: 'layoutStore.narrowWindow' },
+                                          condition: { $: 'weApp.layout.narrowWindow' },
                                           then: { $setLocal: 'expanded', value: false },
                                         },
                                       },
-                                      { $invoke: 'appStore.deactivateApp' },
+                                      { $invoke: 'weApp.apps.deactivateApp' },
                                       { $invoke: 'shell.openView', args: ['settings'] },
                                     ],
                                     bg: { $: "(shell.activeView == 'settings') ? 'accent-soft' : ''" },
@@ -812,7 +816,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: 'DropdownMenu',
                                   props: {
-                                    placement: { $: "layoutStore.narrowWindow ? 'top-start' : 'right-end'" },
+                                    placement: { $: "weApp.layout.narrowWindow ? 'top-start' : 'right-end'" },
                                     items: [
                                       { id: 'profile', label: 'Profile', icon: 'user' },
                                       { id: 'about', label: 'About Coasys', icon: 'info' },
@@ -825,10 +829,11 @@ export const seedBundles: Bundle[] = [
                                           then: [
                                             {
                                               $if: {
-                                                condition: { $: 'layoutStore.narrowWindow' },
+                                                condition: { $: 'weApp.layout.narrowWindow' },
                                                 then: { $setLocal: 'expanded', value: false },
                                               },
                                             },
+                                            { $invoke: 'weApp.apps.deactivateApp' },
                                             { $invoke: 'shell.openView', args: ['profile'] },
                                           ],
                                         },
@@ -839,7 +844,7 @@ export const seedBundles: Bundle[] = [
                                           then: [
                                             {
                                               $if: {
-                                                condition: { $: 'layoutStore.narrowWindow' },
+                                                condition: { $: 'weApp.layout.narrowWindow' },
                                                 then: { $setLocal: 'expanded', value: false },
                                               },
                                             },
@@ -852,9 +857,9 @@ export const seedBundles: Bundle[] = [
                                           condition: { $: "arg.id == 'logout'" },
                                           then: {
                                             $if: {
-                                              condition: { $: 'sessionStore.isGuest' },
+                                              condition: { $: 'weApp.session.isGuest' },
                                               then: { $setLocal: 'confirmGuestLogout', value: true },
-                                              else: { $invoke: 'sessionStore.logout' },
+                                              else: { $invoke: 'weApp.session.logout' },
                                             },
                                           },
                                         },
@@ -981,7 +986,7 @@ export const seedBundles: Bundle[] = [
                                                 variant: 'solid',
                                                 tone: 'danger',
                                                 onClick: {
-                                                  $invoke: 'sessionStore.logout',
+                                                  $invoke: 'weApp.session.logout',
                                                   onSuccess: [{ $setLocal: 'confirmGuestLogout', value: false }],
                                                 },
                                               },
@@ -1004,7 +1009,7 @@ export const seedBundles: Bundle[] = [
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'identityStore.needsFirstRun' },
+                    condition: { $: 'weApp.keys.needsFirstRun' },
                     then: {
                       type: 'Column',
                       props: {
@@ -1043,8 +1048,8 @@ export const seedBundles: Bundle[] = [
                           children: [
                             {
                               type: 'we-text',
-                              props: { variant: 'heading-xl', tag: 'h1' },
-                              children: ['Welcome to Coasys'],
+                              props: { variant: 'heading-xl', tag: 'h1', textAlign: 'center' },
+                              children: ['Set up Coasys'],
                             },
                             {
                               type: 'Column',
@@ -1055,8 +1060,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: "identityStore.busy || identityStore.changeBlocked != ''" },
-                                    onClick: { $invoke: 'identityStore.makeIdentity' },
+                                    disabled: { $: "weApp.keys.busy || weApp.keys.changeBlocked != ''" },
+                                    onClick: { $invoke: 'weApp.keys.makeIdentity' },
                                   },
                                   children: [
                                     {
@@ -1068,7 +1073,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: "identityStore.changeBlocked != '' ? 0.55 : 1" },
+                                        opacity: { $: "weApp.keys.changeBlocked != '' ? 0.55 : 1" },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -1091,13 +1096,13 @@ export const seedBundles: Bundle[] = [
                                           type: 'Column',
                                           props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
                                           children: [
-                                            { type: 'we-text', children: ['Make my identity here'] },
+                                            { type: 'we-text', children: ['Create new identity'] },
                                             {
                                               type: 'we-text',
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "identityStore.changeBlocked ? identityStore.changeBlocked : identityStore.custody.unlock == 'os' ? 'A recovery phrase, no email needed. This computer keeps your master key behind its own sign-in' : 'A recovery phrase, no email needed. This computer keeps your master key behind your passphrase'",
+                                                  $: "weApp.keys.changeBlocked ? weApp.keys.changeBlocked : 'No email or password needed.'",
                                                 },
                                               ],
                                             },
@@ -1113,8 +1118,10 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'identityStore.busy' },
-                                    onClick: { $invoke: 'identityStore.startWithoutIdentity' },
+                                    disabled: {
+                                      $: "weApp.keys.busy || weApp.keys.changeBlocked != '' || !weApp.session.identityCapabilities.linkDevice",
+                                    },
+                                    onClick: { $invoke: 'weApp.keys.linkToDevice' },
                                   },
                                   children: [
                                     {
@@ -1126,111 +1133,10 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: 1,
+                                        opacity: {
+                                          $: "weApp.keys.changeBlocked != '' || !weApp.session.identityCapabilities.linkDevice ? 0.55 : 1",
+                                        },
                                         hoverProps: { bg: 'surface-hover' },
-                                      },
-                                      children: [
-                                        {
-                                          type: 'Row',
-                                          props: {
-                                            width: '44px',
-                                            height: '44px',
-                                            r: 'full',
-                                            bg: 'surface-sunken',
-                                            ax: 'center',
-                                            ay: 'center',
-                                            flexShrink: '0',
-                                          },
-                                          children: [
-                                            { type: 'we-icon', props: { name: 'lightning', color: 'accent-text' } },
-                                          ],
-                                        },
-                                        {
-                                          type: 'Column',
-                                          props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
-                                          children: [
-                                            { type: 'we-text', children: ['Start now'] },
-                                            {
-                                              type: 'we-text',
-                                              props: { variant: 'footnote', color: 'text-muted' },
-                                              children: [
-                                                'Use Coasys on this computer alone. Make your identity later, to share spaces',
-                                              ],
-                                            },
-                                          ],
-                                        },
-                                        { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
-                                      ],
-                                    },
-                                  ],
-                                },
-                                {
-                                  type: 'we-button',
-                                  props: { variant: 'bare', width: '100%', disabled: true },
-                                  children: [
-                                    {
-                                      type: 'Row',
-                                      props: {
-                                        width: '100%',
-                                        gap: '400',
-                                        ay: 'center',
-                                        px: '400',
-                                        py: '400',
-                                        borderBottom: '1px solid border',
-                                        opacity: 0.55,
-                                        hoverProps: {},
-                                      },
-                                      children: [
-                                        {
-                                          type: 'Row',
-                                          props: {
-                                            width: '44px',
-                                            height: '44px',
-                                            r: 'full',
-                                            bg: 'surface-sunken',
-                                            ax: 'center',
-                                            ay: 'center',
-                                            flexShrink: '0',
-                                          },
-                                          children: [
-                                            {
-                                              type: 'we-icon',
-                                              props: { name: 'envelope-simple', color: 'accent-text' },
-                                            },
-                                          ],
-                                        },
-                                        {
-                                          type: 'Column',
-                                          props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
-                                          children: [
-                                            { type: 'we-text', children: ['Log in with your Coasys account'] },
-                                            {
-                                              type: 'we-text',
-                                              props: { variant: 'footnote', color: 'text-muted' },
-                                              children: ['Email and password'],
-                                            },
-                                          ],
-                                        },
-                                        { type: 'we-tag', props: { tone: 'neutral' }, children: ['Coming soon'] },
-                                      ],
-                                    },
-                                  ],
-                                },
-                                {
-                                  type: 'we-button',
-                                  props: { variant: 'bare', width: '100%', disabled: true },
-                                  children: [
-                                    {
-                                      type: 'Row',
-                                      props: {
-                                        width: '100%',
-                                        gap: '400',
-                                        ay: 'center',
-                                        px: '400',
-                                        py: '400',
-                                        borderBottom: '1px solid border',
-                                        opacity: 0.55,
-                                        hoverProps: {},
                                       },
                                       children: [
                                         {
@@ -1252,22 +1158,29 @@ export const seedBundles: Bundle[] = [
                                           type: 'Column',
                                           props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
                                           children: [
-                                            { type: 'we-text', children: ['Link to my identity'] },
+                                            { type: 'we-text', children: ['Link to another device'] },
                                             {
                                               type: 'we-text',
                                               props: { variant: 'footnote', color: 'text-muted' },
-                                              children: ['From an app that holds your master key'],
+                                              children: ['Show a code to scan on a device that has your master key.'],
                                             },
                                           ],
                                         },
-                                        { type: 'we-tag', props: { tone: 'neutral' }, children: ['Coming soon'] },
+                                        { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
                                       ],
                                     },
                                   ],
                                 },
                                 {
                                   type: 'we-button',
-                                  props: { variant: 'bare', width: '100%', disabled: true },
+                                  props: {
+                                    variant: 'bare',
+                                    width: '100%',
+                                    disabled: {
+                                      $: "weApp.keys.busy || weApp.keys.changeBlocked != '' || !weApp.session.identityCapabilities.recoveryWords",
+                                    },
+                                    onClick: { $invoke: 'weApp.keys.restoreIdentity' },
+                                  },
                                   children: [
                                     {
                                       type: 'Row',
@@ -1278,8 +1191,10 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: 0.55,
-                                        hoverProps: {},
+                                        opacity: {
+                                          $: "weApp.keys.changeBlocked != '' || !weApp.session.identityCapabilities.recoveryWords ? 0.55 : 1",
+                                        },
+                                        hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
                                         {
@@ -1298,9 +1213,71 @@ export const seedBundles: Bundle[] = [
                                         {
                                           type: 'Column',
                                           props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
-                                          children: [{ type: 'we-text', children: ['Use my recovery phrase'] }],
+                                          children: [
+                                            { type: 'we-text', children: ['Restore with recovery phrase'] },
+                                            {
+                                              type: 'we-text',
+                                              props: { variant: 'footnote', color: 'text-muted' },
+                                              children: ['Enter your 12 words.'],
+                                            },
+                                          ],
                                         },
-                                        { type: 'we-tag', props: { tone: 'neutral' }, children: ['Coming soon'] },
+                                        { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                                      ],
+                                    },
+                                  ],
+                                },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'bare',
+                                    width: '100%',
+                                    disabled: { $: 'weApp.keys.busy' },
+                                    onClick: { $invoke: 'weApp.keys.startWithoutIdentity' },
+                                  },
+                                  children: [
+                                    {
+                                      type: 'Row',
+                                      props: {
+                                        width: '100%',
+                                        gap: '400',
+                                        ay: 'center',
+                                        px: '400',
+                                        py: '400',
+                                        opacity: 1,
+                                        hoverProps: { bg: 'surface-hover' },
+                                      },
+                                      children: [
+                                        {
+                                          type: 'Row',
+                                          props: {
+                                            width: '44px',
+                                            height: '44px',
+                                            r: 'full',
+                                            bg: 'surface-sunken',
+                                            ax: 'center',
+                                            ay: 'center',
+                                            flexShrink: '0',
+                                          },
+                                          children: [
+                                            { type: 'we-icon', props: { name: 'arrow-right', color: 'accent-text' } },
+                                          ],
+                                        },
+                                        {
+                                          type: 'Column',
+                                          props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                          children: [
+                                            { type: 'we-text', children: ['Start now'] },
+                                            {
+                                              type: 'we-text',
+                                              props: { variant: 'footnote', color: 'text-muted' },
+                                              children: [
+                                                'Use Coasys on this computer alone. Create an identity later to share spaces.',
+                                              ],
+                                            },
+                                          ],
+                                        },
+                                        { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
                                       ],
                                     },
                                   ],
@@ -1310,13 +1287,13 @@ export const seedBundles: Bundle[] = [
                             {
                               type: '$if',
                               props: {
-                                condition: { $: "identityStore.lastOutcome == 'failed'" },
+                                condition: { $: "weApp.keys.lastOutcome == 'failed'" },
                                 then: {
                                   type: 'we-alert',
                                   props: { tone: 'danger' },
                                   children: [
                                     {
-                                      $: "identityStore.error != '' ? `Your identity was not made: ${identityStore.error}` : 'Your identity was not made. Nothing was published; try again.'",
+                                      $: "weApp.keys.error != '' ? `That did not work: ${weApp.keys.error}` : 'That did not work. Nothing was published. Try again.'",
                                     },
                                   ],
                                 },
@@ -1337,7 +1314,7 @@ export const seedBundles: Bundle[] = [
     },
     templates: [
       {
-        schemaVersion: 1,
+        schemaVersion: 2,
         id: 'space',
         meta: {
           name: 'Coasys',
@@ -1345,21 +1322,32 @@ export const seedBundles: Bundle[] = [
             'A space as one tree and one view: its channels, calls, workflows and people beside what you chose.',
           icon: 'tree-structure',
           requires: {
-            contracts: [
-              'navigation',
-              'view-state',
-              'layout',
-              'identity',
-              'space-settings',
-              'appearance',
-              'vocabulary',
-              'entities',
-              'workflows',
-              'history',
-              'shell',
-            ],
-            functions: ['reactions', 'involvements', 'requirements', 'permissions', 'records'],
-            modules: ['call', 'feed', 'transcribe', 'graph'],
+            catalogs: { core: '^1' },
+            contracts: {
+              navigation: '^0.5',
+              'view-state': '^0.2',
+              layout: '^0.2',
+              identity: '^0.5',
+              'space-settings': '^0.5',
+              appearance: '^0.4',
+              vocabulary: '^0.2',
+              'record-types': '^0.6',
+              workflows: '^0.3',
+              history: '^0.1',
+              shell: '^0.7',
+              'we://app/content': '^0.1',
+              'we://app/recordTypes': '^0.1',
+              'we://app/spaces': '^0.1',
+              'we://app/themes': '^0.1',
+            },
+            functions: {
+              reactions: '^0.1',
+              involvements: '^0.1',
+              requirements: '^0.3',
+              permissions: '^0.2',
+              records: '^0.1',
+            },
+            modules: { call: '*', feed: '*', transcribe: '*', graph: '*' },
           },
           panels: [
             {
@@ -1377,7 +1365,7 @@ export const seedBundles: Bundle[] = [
                     order: { createdAt: 'desc' },
                     select: ['title', 'createdAt'],
                     limit: 12,
-                    when: { $: 'spaceStore.firstScreenOpen' },
+                    when: { $: 'weApp.spaces.firstScreenOpen' },
                   },
                 },
                 children: [
@@ -1393,6 +1381,7 @@ export const seedBundles: Bundle[] = [
                           image: { $: 'spaceSettings.currentSpace.avatar' },
                           initials: { $: 'spaceSettings.currentSpace.name' },
                           hash: { $: 'spaceSettings.currentSpace.uuid' },
+                          flexShrink: '0',
                         },
                       },
                       {
@@ -2045,7 +2034,11 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: 'we-text',
                                             props: { truncate: true, flex: '1', minWidth: '0' },
-                                            children: [{ $: "call.title ? call.title : 'Call'" }],
+                                            children: [
+                                              {
+                                                $: "call.title ? call.title : (find(modules.call.liveCalls, { recordId: call.id }) ? 'Call' : 'Call ended')",
+                                              },
+                                            ],
                                           },
                                           {
                                             type: '$if',
@@ -2377,14 +2370,14 @@ export const seedBundles: Bundle[] = [
                                         type: '$if',
                                         props: {
                                           condition: {
-                                            $: "sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
+                                            $: "sum([{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
                                           },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
                                             children: [
                                               {
-                                                $: "sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
+                                                $: "sum([{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes)))",
                                               },
                                             ],
                                           },
@@ -2398,7 +2391,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
+                                    $: "[{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
                                   },
                                   as: 'group',
                                 },
@@ -2761,7 +2754,7 @@ export const seedBundles: Bundle[] = [
                                   open: { $: "'group|templates' in local.openRows" },
                                   onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|templates' },
                                   expandable: {
-                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)) > 0",
+                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)) > 0",
                                   },
                                 },
                                 children: [
@@ -2783,14 +2776,14 @@ export const seedBundles: Bundle[] = [
                                             type: '$if',
                                             props: {
                                               condition: {
-                                                $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
+                                                $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
                                               },
                                               then: {
                                                 type: 'we-badge',
                                                 props: { variant: 'soft', size: 'xs' },
                                                 children: [
                                                   {
-                                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
+                                                    $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
                                                   },
                                                 ],
                                               },
@@ -2821,7 +2814,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$each',
                                     props: {
                                       items: {
-                                        $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
+                                        $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
                                       },
                                       as: 'template',
                                     },
@@ -2862,7 +2855,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$if',
                                                 props: {
                                                   condition: {
-                                                    $: 'template.id == spaceSettings.spaceDefaultTemplateId',
+                                                    $: 'template.id == spaceSettings.currentSpace.defaultTemplateId',
                                                   },
                                                   then: {
                                                     type: 'we-tooltip',
@@ -2993,7 +2986,7 @@ export const seedBundles: Bundle[] = [
                                   open: { $: "'group|views' in local.openRows" },
                                   onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|views' },
                                   expandable: {
-                                    $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options))) > 0',
+                                    $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options))) > 0',
                                   },
                                 },
                                 children: [
@@ -3018,14 +3011,14 @@ export const seedBundles: Bundle[] = [
                                             type: '$if',
                                             props: {
                                               condition: {
-                                                $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
+                                                $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
                                               },
                                               then: {
                                                 type: 'we-badge',
                                                 props: { variant: 'soft', size: 'xs' },
                                                 children: [
                                                   {
-                                                    $: 'sum(spaceStore.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
+                                                    $: 'sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))',
                                                   },
                                                 ],
                                               },
@@ -3034,7 +3027,7 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: '$if',
                                             props: {
-                                              condition: { $: 'shell && count(spaceStore.viewSlots) > 0' },
+                                              condition: { $: 'shell && count(spaceSettings.viewSlots) > 0' },
                                               then: {
                                                 type: 'DropdownMenu',
                                                 props: {
@@ -3045,11 +3038,11 @@ export const seedBundles: Bundle[] = [
                                                   itemSize: 'sm',
                                                   placement: 'bottom-end',
                                                   items: {
-                                                    $: "spaceStore.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })",
+                                                    $: "spaceSettings.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })",
                                                   },
                                                   onSelect: {
                                                     $invoke: 'shell.startView',
-                                                    args: [{ $: 'find(spaceStore.viewSlots, { id: arg.id })' }],
+                                                    args: [{ $: 'find(spaceSettings.viewSlots, { id: arg.id })' }],
                                                   },
                                                 },
                                               },
@@ -3062,7 +3055,7 @@ export const seedBundles: Bundle[] = [
                                   {
                                     type: '$each',
                                     props: {
-                                      items: { $: 'spaceStore.viewSlots.filter(s, count(s.options) > 0)' },
+                                      items: { $: 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)' },
                                       as: 'slot',
                                     },
                                     children: [
@@ -3210,7 +3203,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
+                                    $: "[{ key: 'models', label: 'Models', classes: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(recordTypes.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
                                   },
                                   as: 'group',
                                 },
@@ -3533,7 +3526,7 @@ export const seedBundles: Bundle[] = [
                               open: { $: "'group|themes' in local.openRows" },
                               onOpenChange: { $toggleLocalIn: 'openRows', value: 'group|themes' },
                               expandable: {
-                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)) > 0',
+                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)) > 0',
                               },
                             },
                             children: [
@@ -3555,14 +3548,14 @@ export const seedBundles: Bundle[] = [
                                         type: '$if',
                                         props: {
                                           condition: {
-                                            $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
+                                            $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
                                           },
                                           then: {
                                             type: 'we-badge',
                                             props: { variant: 'soft', size: 'xs' },
                                             children: [
                                               {
-                                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
+                                                $: 'count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))',
                                               },
                                             ],
                                           },
@@ -3593,7 +3586,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$each',
                                 props: {
                                   items: {
-                                    $: 'distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.spaceDefaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)',
+                                    $: 'distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)',
                                   },
                                   as: 'theme',
                                 },
@@ -3630,7 +3623,7 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: '$if',
                                             props: {
-                                              condition: { $: 'theme.id == spaceSettings.spaceDefaultThemeId' },
+                                              condition: { $: 'theme.id == spaceSettings.currentSpace.defaultThemeId' },
                                               then: {
                                                 type: 'we-tooltip',
                                                 props: { content: "This space's default", placement: 'top' },
@@ -3692,7 +3685,7 @@ export const seedBundles: Bundle[] = [
                                                       hoverProps: { color: 'text' },
                                                       onClick: [
                                                         {
-                                                          $invoke: 'themeStore.setCurrentTheme',
+                                                          $invoke: 'weApp.themes.setCurrentTheme',
                                                           args: [{ $: 'theme.id' }],
                                                         },
                                                         {
@@ -3873,7 +3866,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$if',
                                 props: {
                                   condition: {
-                                    $: "count(local.card) && (count(entities.displays[navigation.params.cardType].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']))) || first(local.card).editorState)",
+                                    $: "count(local.card) && (count(recordTypes.displays[navigation.params.cardType].fields.filter(f, !(f.kind in ['relation', 'image', 'file', 'json']))) || first(local.card).editorState)",
                                   },
                                   then: {
                                     type: 'we-tooltip',
@@ -3937,7 +3930,7 @@ export const seedBundles: Bundle[] = [
                                                 $: '{ records: [{ recordId: navigation.params.card, recordType: navigation.params.cardType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                               },
                                               {
-                                                $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
+                                                $: "{ history: 'canvas:' + (split(navigation.params.cardOn ?? '', '|')[1] == navigation.params.card ? split(navigation.params.cardOn ?? '', '|')[0] : (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '')), label: 'delete' }",
                                               },
                                             ],
                                           },
@@ -3962,6 +3955,7 @@ export const seedBundles: Bundle[] = [
                                       onClick: [
                                         { $invoke: 'navigation.setParam', args: ['card', ''] },
                                         { $invoke: 'navigation.setParam', args: ['cardType', ''] },
+                                        { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
                                         { $invoke: 'viewState.closeTemplatePanel', args: ['inspector'] },
                                       ],
                                     },
@@ -3997,7 +3991,7 @@ export const seedBundles: Bundle[] = [
                                     $localState: {
                                       display: {
                                         type: 'object',
-                                        initial: { $: 'entities.displays[navigation.params.cardType]' },
+                                        initial: { $: 'recordTypes.displays[navigation.params.cardType]' },
                                       },
                                       showEmpty: { type: 'boolean', initial: false },
                                     },
@@ -4010,13 +4004,13 @@ export const seedBundles: Bundle[] = [
                                             type: '$if',
                                             props: {
                                               condition: {
-                                                $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : entities.displays[navigation.params.cardType].icon)",
+                                                $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : recordTypes.displays[navigation.params.cardType].icon)",
                                               },
                                               then: {
                                                 type: 'we-icon',
                                                 props: {
                                                   name: {
-                                                    $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : entities.displays[navigation.params.cardType].icon)",
+                                                    $: "(navigation.params.cardType == 'CollectionBlock' ? 'note' : recordTypes.displays[navigation.params.cardType].icon)",
                                                   },
                                                   color: 'accent-text',
                                                 },
@@ -4028,7 +4022,7 @@ export const seedBundles: Bundle[] = [
                                             props: { fontSize: '400', color: 'text-muted' },
                                             children: [
                                               {
-                                                $: "(navigation.params.cardType == 'CollectionBlock' ? 'Note' : entities.displays[navigation.params.cardType].label ? entities.displays[navigation.params.cardType].label : navigation.params.cardType)",
+                                                $: "(navigation.params.cardType == 'CollectionBlock' ? 'Note' : recordTypes.displays[navigation.params.cardType].label ? recordTypes.displays[navigation.params.cardType].label : navigation.params.cardType)",
                                               },
                                             ],
                                           },
@@ -4421,12 +4415,15 @@ export const seedBundles: Bundle[] = [
                                                                     },
                                                                   },
                                                                   else: {
-                                                                    $invoke: 'recordStore.updateRecordField',
+                                                                    $invoke: 'ops.core.editRecord',
                                                                     args: [
-                                                                      { $: 'navigation.params.cardType' },
-                                                                      { $: 'navigation.params.card' },
-                                                                      { $: 'field.name' },
-                                                                      { $: 'event.detail' },
+                                                                      {
+                                                                        entity: { $: 'navigation.params.cardType' },
+                                                                        id: { $: 'navigation.params.card' },
+                                                                        fields: {
+                                                                          $: 'put({}, field.name, event.detail)',
+                                                                        },
+                                                                      },
                                                                     ],
                                                                   },
                                                                 },
@@ -4453,12 +4450,15 @@ export const seedBundles: Bundle[] = [
                                                                   size: 'sm',
                                                                   checked: { $: 'row[field.name]' },
                                                                   onChange: {
-                                                                    $invoke: 'recordStore.updateRecordField',
+                                                                    $invoke: 'ops.core.editRecord',
                                                                     args: [
-                                                                      { $: 'navigation.params.cardType' },
-                                                                      { $: 'navigation.params.card' },
-                                                                      { $: 'field.name' },
-                                                                      { $: 'event.detail' },
+                                                                      {
+                                                                        entity: { $: 'navigation.params.cardType' },
+                                                                        id: { $: 'navigation.params.card' },
+                                                                        fields: {
+                                                                          $: 'put({}, field.name, event.detail)',
+                                                                        },
+                                                                      },
                                                                     ],
                                                                   },
                                                                 },
@@ -4484,12 +4484,15 @@ export const seedBundles: Bundle[] = [
                                                                       width: '100%',
                                                                       value: { $: 'row[field.name]' },
                                                                       onChange: {
-                                                                        $invoke: 'recordStore.updateRecordField',
+                                                                        $invoke: 'ops.core.editRecord',
                                                                         args: [
-                                                                          { $: 'navigation.params.cardType' },
-                                                                          { $: 'navigation.params.card' },
-                                                                          { $: 'field.name' },
-                                                                          { $: 'event.detail' },
+                                                                          {
+                                                                            entity: { $: 'navigation.params.cardType' },
+                                                                            id: { $: 'navigation.params.card' },
+                                                                            fields: {
+                                                                              $: 'put({}, field.name, event.detail)',
+                                                                            },
+                                                                          },
                                                                         ],
                                                                       },
                                                                     },
@@ -4518,12 +4521,17 @@ export const seedBundles: Bundle[] = [
                                                                           value: { $: 'row[field.name]' },
                                                                           showTime: { $: "field.kind == 'datetime'" },
                                                                           onChange: {
-                                                                            $invoke: 'recordStore.updateRecordField',
+                                                                            $invoke: 'ops.core.editRecord',
                                                                             args: [
-                                                                              { $: 'navigation.params.cardType' },
-                                                                              { $: 'navigation.params.card' },
-                                                                              { $: 'field.name' },
-                                                                              { $: 'event.detail' },
+                                                                              {
+                                                                                entity: {
+                                                                                  $: 'navigation.params.cardType',
+                                                                                },
+                                                                                id: { $: 'navigation.params.card' },
+                                                                                fields: {
+                                                                                  $: 'put({}, field.name, event.detail)',
+                                                                                },
+                                                                              },
                                                                             ],
                                                                           },
                                                                         },
@@ -4550,13 +4558,17 @@ export const seedBundles: Bundle[] = [
                                                                               autoGrow: true,
                                                                               value: { $: 'row[field.name]' },
                                                                               onChange: {
-                                                                                $invoke:
-                                                                                  'recordStore.updateRecordField',
+                                                                                $invoke: 'ops.core.editRecord',
                                                                                 args: [
-                                                                                  { $: 'navigation.params.cardType' },
-                                                                                  { $: 'navigation.params.card' },
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'event.detail' },
+                                                                                  {
+                                                                                    entity: {
+                                                                                      $: 'navigation.params.cardType',
+                                                                                    },
+                                                                                    id: { $: 'navigation.params.card' },
+                                                                                    fields: {
+                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                    },
+                                                                                  },
                                                                                 ],
                                                                               },
                                                                             },
@@ -4581,15 +4593,19 @@ export const seedBundles: Bundle[] = [
                                                                                   tokens: true,
                                                                                   value: { $: 'row[field.name]' },
                                                                                   onChange: {
-                                                                                    $invoke:
-                                                                                      'recordStore.updateRecordField',
+                                                                                    $invoke: 'ops.core.editRecord',
                                                                                     args: [
                                                                                       {
-                                                                                        $: 'navigation.params.cardType',
+                                                                                        entity: {
+                                                                                          $: 'navigation.params.cardType',
+                                                                                        },
+                                                                                        id: {
+                                                                                          $: 'navigation.params.card',
+                                                                                        },
+                                                                                        fields: {
+                                                                                          $: 'put({}, field.name, event.detail)',
+                                                                                        },
                                                                                       },
-                                                                                      { $: 'navigation.params.card' },
-                                                                                      { $: 'field.name' },
-                                                                                      { $: 'event.detail' },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -4614,15 +4630,19 @@ export const seedBundles: Bundle[] = [
                                                                                   },
                                                                                   value: { $: 'row[field.name]' },
                                                                                   onChange: {
-                                                                                    $invoke:
-                                                                                      'recordStore.updateRecordField',
+                                                                                    $invoke: 'ops.core.editRecord',
                                                                                     args: [
                                                                                       {
-                                                                                        $: 'navigation.params.cardType',
+                                                                                        entity: {
+                                                                                          $: 'navigation.params.cardType',
+                                                                                        },
+                                                                                        id: {
+                                                                                          $: 'navigation.params.card',
+                                                                                        },
+                                                                                        fields: {
+                                                                                          $: 'put({}, field.name, event.detail)',
+                                                                                        },
                                                                                       },
-                                                                                      { $: 'navigation.params.card' },
-                                                                                      { $: 'field.name' },
-                                                                                      { $: 'event.detail' },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -5134,12 +5154,12 @@ export const seedBundles: Bundle[] = [
                                                                         type: 'we-icon',
                                                                         props: {
                                                                           name: {
-                                                                            $: "entities.displays[field.target].icon ?? 'cube'",
+                                                                            $: "recordTypes.displays[field.target].icon ?? 'cube'",
                                                                           },
                                                                         },
                                                                       },
                                                                       {
-                                                                        $: 'other[entities.displays[field.target].title] ?? entities.displays[field.target].label ?? field.target',
+                                                                        $: 'other[recordTypes.displays[field.target].title] ?? recordTypes.displays[field.target].label ?? field.target',
                                                                       },
                                                                     ],
                                                                   },
@@ -5189,12 +5209,15 @@ export const seedBundles: Bundle[] = [
                                                               },
                                                               value: { $: 'row.relationshipTypeId' },
                                                               onChange: {
-                                                                $invoke: 'recordStore.updateRecordField',
+                                                                $invoke: 'ops.core.editRecord',
                                                                 args: [
-                                                                  'Relationship',
-                                                                  { $: 'navigation.params.card' },
-                                                                  'relationshipTypeId',
-                                                                  { $: 'event.detail' },
+                                                                  {
+                                                                    entity: 'Relationship',
+                                                                    id: { $: 'navigation.params.card' },
+                                                                    fields: {
+                                                                      relationshipTypeId: { $: 'event.detail' },
+                                                                    },
+                                                                  },
                                                                 ],
                                                               },
                                                             },
@@ -5216,12 +5239,13 @@ export const seedBundles: Bundle[] = [
                                                                       label: 'Leave the kind unnamed',
                                                                       flexShrink: '0',
                                                                       onClick: {
-                                                                        $invoke: 'recordStore.updateRecordField',
+                                                                        $invoke: 'ops.core.editRecord',
                                                                         args: [
-                                                                          'Relationship',
-                                                                          { $: 'navigation.params.card' },
-                                                                          'relationshipTypeId',
-                                                                          '',
+                                                                          {
+                                                                            entity: 'Relationship',
+                                                                            id: { $: 'navigation.params.card' },
+                                                                            fields: { relationshipTypeId: '' },
+                                                                          },
                                                                         ],
                                                                       },
                                                                     },
@@ -5442,13 +5466,17 @@ export const seedBundles: Bundle[] = [
                                                                                 },
                                                                               },
                                                                               else: {
-                                                                                $invoke:
-                                                                                  'recordStore.updateRecordField',
+                                                                                $invoke: 'ops.core.editRecord',
                                                                                 args: [
-                                                                                  { $: 'navigation.params.cardType' },
-                                                                                  { $: 'navigation.params.card' },
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'event.detail' },
+                                                                                  {
+                                                                                    entity: {
+                                                                                      $: 'navigation.params.cardType',
+                                                                                    },
+                                                                                    id: { $: 'navigation.params.card' },
+                                                                                    fields: {
+                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                    },
+                                                                                  },
                                                                                 ],
                                                                               },
                                                                             },
@@ -5475,13 +5503,17 @@ export const seedBundles: Bundle[] = [
                                                                               size: 'sm',
                                                                               checked: { $: 'row[field.name]' },
                                                                               onChange: {
-                                                                                $invoke:
-                                                                                  'recordStore.updateRecordField',
+                                                                                $invoke: 'ops.core.editRecord',
                                                                                 args: [
-                                                                                  { $: 'navigation.params.cardType' },
-                                                                                  { $: 'navigation.params.card' },
-                                                                                  { $: 'field.name' },
-                                                                                  { $: 'event.detail' },
+                                                                                  {
+                                                                                    entity: {
+                                                                                      $: 'navigation.params.cardType',
+                                                                                    },
+                                                                                    id: { $: 'navigation.params.card' },
+                                                                                    fields: {
+                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                    },
+                                                                                  },
                                                                                 ],
                                                                               },
                                                                             },
@@ -5507,15 +5539,19 @@ export const seedBundles: Bundle[] = [
                                                                                   width: '100%',
                                                                                   value: { $: 'row[field.name]' },
                                                                                   onChange: {
-                                                                                    $invoke:
-                                                                                      'recordStore.updateRecordField',
+                                                                                    $invoke: 'ops.core.editRecord',
                                                                                     args: [
                                                                                       {
-                                                                                        $: 'navigation.params.cardType',
+                                                                                        entity: {
+                                                                                          $: 'navigation.params.cardType',
+                                                                                        },
+                                                                                        id: {
+                                                                                          $: 'navigation.params.card',
+                                                                                        },
+                                                                                        fields: {
+                                                                                          $: 'put({}, field.name, event.detail)',
+                                                                                        },
                                                                                       },
-                                                                                      { $: 'navigation.params.card' },
-                                                                                      { $: 'field.name' },
-                                                                                      { $: 'event.detail' },
                                                                                     ],
                                                                                   },
                                                                                 },
@@ -5546,17 +5582,19 @@ export const seedBundles: Bundle[] = [
                                                                                         $: "field.kind == 'datetime'",
                                                                                       },
                                                                                       onChange: {
-                                                                                        $invoke:
-                                                                                          'recordStore.updateRecordField',
+                                                                                        $invoke: 'ops.core.editRecord',
                                                                                         args: [
                                                                                           {
-                                                                                            $: 'navigation.params.cardType',
+                                                                                            entity: {
+                                                                                              $: 'navigation.params.cardType',
+                                                                                            },
+                                                                                            id: {
+                                                                                              $: 'navigation.params.card',
+                                                                                            },
+                                                                                            fields: {
+                                                                                              $: 'put({}, field.name, event.detail)',
+                                                                                            },
                                                                                           },
-                                                                                          {
-                                                                                            $: 'navigation.params.card',
-                                                                                          },
-                                                                                          { $: 'field.name' },
-                                                                                          { $: 'event.detail' },
                                                                                         ],
                                                                                       },
                                                                                     },
@@ -5588,16 +5626,19 @@ export const seedBundles: Bundle[] = [
                                                                                           },
                                                                                           onChange: {
                                                                                             $invoke:
-                                                                                              'recordStore.updateRecordField',
+                                                                                              'ops.core.editRecord',
                                                                                             args: [
                                                                                               {
-                                                                                                $: 'navigation.params.cardType',
+                                                                                                entity: {
+                                                                                                  $: 'navigation.params.cardType',
+                                                                                                },
+                                                                                                id: {
+                                                                                                  $: 'navigation.params.card',
+                                                                                                },
+                                                                                                fields: {
+                                                                                                  $: 'put({}, field.name, event.detail)',
+                                                                                                },
                                                                                               },
-                                                                                              {
-                                                                                                $: 'navigation.params.card',
-                                                                                              },
-                                                                                              { $: 'field.name' },
-                                                                                              { $: 'event.detail' },
                                                                                             ],
                                                                                           },
                                                                                         },
@@ -5627,16 +5668,19 @@ export const seedBundles: Bundle[] = [
                                                                                               },
                                                                                               onChange: {
                                                                                                 $invoke:
-                                                                                                  'recordStore.updateRecordField',
+                                                                                                  'ops.core.editRecord',
                                                                                                 args: [
                                                                                                   {
-                                                                                                    $: 'navigation.params.cardType',
+                                                                                                    entity: {
+                                                                                                      $: 'navigation.params.cardType',
+                                                                                                    },
+                                                                                                    id: {
+                                                                                                      $: 'navigation.params.card',
+                                                                                                    },
+                                                                                                    fields: {
+                                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                                    },
                                                                                                   },
-                                                                                                  {
-                                                                                                    $: 'navigation.params.card',
-                                                                                                  },
-                                                                                                  { $: 'field.name' },
-                                                                                                  { $: 'event.detail' },
                                                                                                 ],
                                                                                               },
                                                                                             },
@@ -5664,16 +5708,19 @@ export const seedBundles: Bundle[] = [
                                                                                               },
                                                                                               onChange: {
                                                                                                 $invoke:
-                                                                                                  'recordStore.updateRecordField',
+                                                                                                  'ops.core.editRecord',
                                                                                                 args: [
                                                                                                   {
-                                                                                                    $: 'navigation.params.cardType',
+                                                                                                    entity: {
+                                                                                                      $: 'navigation.params.cardType',
+                                                                                                    },
+                                                                                                    id: {
+                                                                                                      $: 'navigation.params.card',
+                                                                                                    },
+                                                                                                    fields: {
+                                                                                                      $: 'put({}, field.name, event.detail)',
+                                                                                                    },
                                                                                                   },
-                                                                                                  {
-                                                                                                    $: 'navigation.params.card',
-                                                                                                  },
-                                                                                                  { $: 'field.name' },
-                                                                                                  { $: 'event.detail' },
                                                                                                 ],
                                                                                               },
                                                                                             },
@@ -6499,7 +6546,7 @@ export const seedBundles: Bundle[] = [
                                                     type: '$each',
                                                     props: {
                                                       items: {
-                                                        $: "count(local.link) ? [{ role: 'From', end: first(local.link).source, stored: first(local.link).sourceType }, { role: 'To', end: first(local.link).target, stored: first(local.link).targetType }].map(e, { role: e.role, end: e.end, type: (e.stored ? e.stored : e.end.__subjectClass) }).map(e, { role: e.role, id: e.end.id ?? e.end, type: e.type, name: (!e.end ? 'Removed' : e.end[entities.displays[e.type].title] ? e.end[entities.displays[e.type].title] : e.end.textContent ? e.end.textContent : (e.type == 'CollectionBlock' ? 'Note' : entities.displays[e.type].label ? entities.displays[e.type].label : e.type)), icon: (e.type == 'CollectionBlock' ? 'note' : entities.displays[e.type].icon) }) : []",
+                                                        $: "count(local.link) ? [{ role: 'From', end: first(local.link).source, stored: first(local.link).sourceType }, { role: 'To', end: first(local.link).target, stored: first(local.link).targetType }].map(e, { role: e.role, end: e.end, type: (e.stored ? e.stored : e.end.__subjectClass) }).map(e, { role: e.role, id: e.end.id ?? e.end, type: e.type, name: (!e.end ? 'Removed' : e.end[recordTypes.displays[e.type].title] ? e.end[recordTypes.displays[e.type].title] : e.end.textContent ? e.end.textContent : (e.type == 'CollectionBlock' ? 'Note' : recordTypes.displays[e.type].label ? recordTypes.displays[e.type].label : e.type)), icon: (e.type == 'CollectionBlock' ? 'note' : recordTypes.displays[e.type].icon) }) : []",
                                                       },
                                                       as: 'end',
                                                     },
@@ -6524,6 +6571,7 @@ export const seedBundles: Bundle[] = [
                                                               $invoke: 'navigation.setParam',
                                                               args: ['card', { $: 'end.id' }],
                                                             },
+                                                            { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
                                                           ],
                                                         },
                                                         children: [
@@ -6637,7 +6685,7 @@ export const seedBundles: Bundle[] = [
                                                   then: {
                                                     type: '$if',
                                                     props: {
-                                                      condition: { $: 'local.connectionsLoaded' },
+                                                      condition: { $: 'answered(local.connectionsStatus)' },
                                                       else: {
                                                         type: 'Column',
                                                         props: { gap: '200', py: '100' },
@@ -6696,7 +6744,7 @@ export const seedBundles: Bundle[] = [
                                                             type: '$each',
                                                             props: {
                                                               items: {
-                                                                $: "local.connections.map(link, { link: link, out: (link.source.id ?? link.source) == navigation.params.card }).map(c, { link: c.link, out: c.out, other: c.out ? c.link.target : c.link.source, stored: c.out ? c.link.targetType : c.link.sourceType, kind: find(local.relationshipKinds, { id: c.link.relationshipTypeId }) }).map(c, { link: c.link, out: c.out, other: c.other, kind: c.kind, type: (c.stored ? c.stored : c.other.__subjectClass) }).map(c, { id: c.link.id, otherId: c.other.id ?? c.other, otherType: c.type, name: (!c.other ? 'Removed' : c.other[entities.displays[c.type].title] ? c.other[entities.displays[c.type].title] : c.other.textContent ? c.other.textContent : (c.type == 'CollectionBlock' ? 'Note' : entities.displays[c.type].label ? entities.displays[c.type].label : c.type)), icon: (c.type == 'CollectionBlock' ? 'note' : entities.displays[c.type].icon), verb: c.out ? (c.kind.name ? c.kind.name : c.link.label) : (c.kind.inverseName ? c.kind.inverseName : c.kind.name ? c.kind.name : c.link.label), arrow: c.kind.directed == false ? 'arrows-left-right' : c.out ? 'arrow-right' : 'arrow-left', tint: c.kind.color })",
+                                                                $: "local.connections.map(link, { link: link, out: (link.source.id ?? link.source) == navigation.params.card }).map(c, { link: c.link, out: c.out, other: c.out ? c.link.target : c.link.source, stored: c.out ? c.link.targetType : c.link.sourceType, kind: find(local.relationshipKinds, { id: c.link.relationshipTypeId }) }).map(c, { link: c.link, out: c.out, other: c.other, kind: c.kind, type: (c.stored ? c.stored : c.other.__subjectClass) }).map(c, { id: c.link.id, otherId: c.other.id ?? c.other, otherType: c.type, name: (!c.other ? 'Removed' : c.other[recordTypes.displays[c.type].title] ? c.other[recordTypes.displays[c.type].title] : c.other.textContent ? c.other.textContent : (c.type == 'CollectionBlock' ? 'Note' : recordTypes.displays[c.type].label ? recordTypes.displays[c.type].label : c.type)), icon: (c.type == 'CollectionBlock' ? 'note' : recordTypes.displays[c.type].icon), verb: c.out ? (c.kind.name ? c.kind.name : c.link.label) : (c.kind.inverseName ? c.kind.inverseName : c.kind.name ? c.kind.name : c.link.label), arrow: c.kind.directed == false ? 'arrows-left-right' : c.out ? 'arrow-right' : 'arrow-left', tint: c.kind.color })",
                                                               },
                                                               as: 'conn',
                                                             },
@@ -6724,6 +6772,10 @@ export const seedBundles: Bundle[] = [
                                                                         {
                                                                           $invoke: 'navigation.setParam',
                                                                           args: ['card', { $: 'conn.otherId' }],
+                                                                        },
+                                                                        {
+                                                                          $invoke: 'navigation.setParam',
+                                                                          args: ['cardOn', ''],
                                                                         },
                                                                       ],
                                                                     },
@@ -6798,6 +6850,10 @@ export const seedBundles: Bundle[] = [
                                                                             {
                                                                               $invoke: 'navigation.setParam',
                                                                               args: ['card', { $: 'conn.id' }],
+                                                                            },
+                                                                            {
+                                                                              $invoke: 'navigation.setParam',
+                                                                              args: ['cardOn', ''],
                                                                             },
                                                                           ],
                                                                         },
@@ -8792,11 +8848,11 @@ export const seedBundles: Bundle[] = [
                                                                                                   $: '{ post: focused.id, parts: (focused.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                 },
                                                                                               ],
-                                                                                              onError: [
+                                                                                              onRefused: [
                                                                                                 {
                                                                                                   $if: {
                                                                                                     condition: {
-                                                                                                      $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                      $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                     },
                                                                                                     then: {
                                                                                                       $invoke:
@@ -11379,7 +11435,7 @@ export const seedBundles: Bundle[] = [
                                                         type: '$if',
                                                         props: {
                                                           condition: {
-                                                            $: "local.threadRowsLoaded && (count(local.threadRows.filter(r, r.respondsTo.id == (local.discussionRoot ? local.discussionRoot : row.id) && r.kind == 'reply')) || !count(local.threadRows))",
+                                                            $: "answered(local.threadRowsStatus) && (count(local.threadRows.filter(r, r.respondsTo.id == (local.discussionRoot ? local.discussionRoot : row.id) && r.kind == 'reply')) || !count(local.threadRows))",
                                                           },
                                                           else: {
                                                             type: 'Column',
@@ -11846,11 +11902,11 @@ export const seedBundles: Bundle[] = [
                                                                                                           $: '{ post: reply.id, parts: (reply.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                         },
                                                                                                       ],
-                                                                                                      onError: [
+                                                                                                      onRefused: [
                                                                                                         {
                                                                                                           $if: {
                                                                                                             condition: {
-                                                                                                              $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                              $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                             },
                                                                                                             then: {
                                                                                                               $invoke:
@@ -15231,13 +15287,13 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                   $: '{ post: reply2.id, parts: (reply2.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                                                                                 },
                                                                                                                                                               ],
-                                                                                                                                                              onError:
+                                                                                                                                                              onRefused:
                                                                                                                                                                 [
                                                                                                                                                                   {
                                                                                                                                                                     $if: {
                                                                                                                                                                       condition:
                                                                                                                                                                         {
-                                                                                                                                                                          $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                          $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                                                                                         },
                                                                                                                                                                       then: {
                                                                                                                                                                         $invoke:
@@ -18764,13 +18820,13 @@ export const seedBundles: Bundle[] = [
                                                                                                                                                                                                                               $: '{ post: reply3.id, parts: (reply3.children ?? []).filter(c, c.id && c.__subjectClass).map(c, { entity: c.__subjectClass, id: c.id }) }',
                                                                                                                                                                                                                             },
                                                                                                                                                                                                                           ],
-                                                                                                                                                                                                                          onError:
+                                                                                                                                                                                                                          onRefused:
                                                                                                                                                                                                                             [
                                                                                                                                                                                                                               {
                                                                                                                                                                                                                                 $if: {
                                                                                                                                                                                                                                   condition:
                                                                                                                                                                                                                                     {
-                                                                                                                                                                                                                                      $: "result.code == 'othersBuiltOnIt' && can({ policy: spaceSettings.policy, action: 'CollectionBlock.delete', record: { author: '' } })",
+                                                                                                                                                                                                                                      $: "result.why == 'othersBuiltOnIt' && can({ action: 'CollectionBlock.delete', record: { author: '' } })",
                                                                                                                                                                                                                                     },
                                                                                                                                                                                                                                   then: {
                                                                                                                                                                                                                                     $invoke:
@@ -22745,6 +22801,11 @@ export const seedBundles: Bundle[] = [
                       recordSaving: { type: 'boolean', initial: false },
                       recordError: { type: 'string', initial: '' },
                       vocabOpen: { type: 'array', initial: [] },
+                      callView: {
+                        type: 'object',
+                        initial: { $: "{ at: '', id: '' }" },
+                        persist: 'coasys.canvas.callOpen',
+                      },
                       others: { type: 'string', initial: 'dim', persist: 'coasys.canvas.others' },
                       treeMode: { type: 'boolean', initial: false, syncParam: { name: 'tree', push: true } },
                       spine: { type: 'string', initial: '', syncParam: 'spine' },
@@ -22808,6 +22869,20 @@ export const seedBundles: Bundle[] = [
                         limit: 1,
                         when: {
                           $: "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''",
+                        },
+                      },
+                      openedCall: {
+                        entity: 'CollectionBlock',
+                        where: {
+                          id: {
+                            $: "local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')",
+                          },
+                          kind: 'call',
+                        },
+                        select: ['title', 'createdAt'],
+                        limit: 1,
+                        when: {
+                          $: "local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')",
                         },
                       },
                     },
@@ -22949,7 +23024,7 @@ export const seedBundles: Bundle[] = [
                                         props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                                         children: [
                                           {
-                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                           },
                                         ],
                                       },
@@ -23000,7 +23075,7 @@ export const seedBundles: Bundle[] = [
                                                 props: { variant: 'heading-sm', truncate: true, minWidth: '0' },
                                                 children: [
                                                   {
-                                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                                   },
                                                 ],
                                               },
@@ -23038,7 +23113,7 @@ export const seedBundles: Bundle[] = [
                                         props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                                         children: [
                                           {
-                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[entities.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
+                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[recordTypes.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
                                           },
                                         ],
                                       },
@@ -23062,7 +23137,7 @@ export const seedBundles: Bundle[] = [
                                             },
                                             children: [
                                               {
-                                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[entities.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
+                                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[recordTypes.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
                                               },
                                             ],
                                           },
@@ -23237,21 +23312,40 @@ export const seedBundles: Bundle[] = [
                             props: {
                               condition: { $: "(navigation.params.view == 'canvas') && navigation.params.dna" },
                               then: {
-                                type: 'we-button',
+                                type: '$if',
                                 props: {
-                                  variant: 'ghost',
-                                  size: 'sm',
-                                  onClick: {
-                                    $invoke: 'shell.openSpaceSettings',
-                                    args: [
-                                      'vocabulary',
-                                      {
-                                        $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' ? (entities.declared.find(c, c.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]) && c.source == 'space').shapeId) ?? '' : ''",
+                                  condition: {
+                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' && (recordTypes.spaceDefined.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id)",
+                                  },
+                                  then: {
+                                    type: 'we-button',
+                                    props: {
+                                      variant: 'ghost',
+                                      size: 'sm',
+                                      onClick: {
+                                        $invoke: 'shell.openRecordTypeEditor',
+                                        args: [
+                                          {
+                                            $: "recordTypes.spaceDefined.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id",
+                                          },
+                                        ],
                                       },
+                                    },
+                                    children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit model'],
+                                  },
+                                  else: {
+                                    type: 'we-button',
+                                    props: {
+                                      variant: 'ghost',
+                                      size: 'sm',
+                                      onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
+                                    },
+                                    children: [
+                                      { type: 'we-icon', props: { name: 'pencil-simple' } },
+                                      'Edit in settings',
                                     ],
                                   },
                                 },
-                                children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit in settings'],
                               },
                             },
                           },
@@ -23283,27 +23377,27 @@ export const seedBundles: Bundle[] = [
                           {
                             type: '$if',
                             props: {
-                              condition: { $: "find(spaceStore.viewSlots, { id: 'canvas' })" },
+                              condition: { $: "find(spaceSettings.viewSlots, { id: 'canvas' })" },
                               then: {
                                 type: 'DropdownMenu',
                                 props: {
                                   triggerIcon: 'squares-four',
                                   triggerVariant: 'ghost',
                                   triggerTitle: {
-                                    $: "'Show ' + find(spaceStore.viewSlots, { id: 'canvas' }).label + ' as…'",
+                                    $: "'Show ' + find(spaceSettings.viewSlots, { id: 'canvas' }).label + ' as…'",
                                   },
                                   size: 'sm',
                                   itemSize: 'sm',
                                   placement: 'bottom-end',
                                   items: {
-                                    $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'canvas' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceStore.viewSlots, { id: 'canvas' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'canvas' }).label + '…', icon: 'plus' }] : [])",
+                                    $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceSettings.viewSlots, { id: 'canvas' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'canvas' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-canvas'] ?? '') != '' ? (navigation.params['view-canvas'] ?? '') : (find(spaceSettings.viewSlots, { id: 'canvas' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'canvas' }).label + '…', icon: 'plus' }] : [])",
                                   },
                                   onSelect: {
                                     $if: {
                                       condition: { $: "arg.id == '$new'" },
                                       then: {
                                         $invoke: 'shell.startView',
-                                        args: [{ $: "find(spaceStore.viewSlots, { id: 'canvas' })" }],
+                                        args: [{ $: "find(spaceSettings.viewSlots, { id: 'canvas' })" }],
                                       },
                                       else: {
                                         $invoke: 'navigation.setParam',
@@ -23387,7 +23481,7 @@ export const seedBundles: Bundle[] = [
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
                                       },
                                       members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
-                                      contains: { $: 'entities.interpretable' },
+                                      contains: { $: 'recordTypes.interpretable' },
                                       origin: 'extractedFrom',
                                       madeBy: 'generatedBy',
                                       connections: 'Relationship',
@@ -23405,6 +23499,12 @@ export const seedBundles: Bundle[] = [
                                       },
                                       hideWhere: {
                                         $: "(local.others) == 'hide' ? (((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? [{ 'data.origin': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'calls') ? [{ 'data.origin': { exists: false } }, { 'data.origin': spaceSettings.currentSpace.root }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') ? [{ 'data.author': { not: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'person' ? navigation.params.did : '') } }] : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'workflows' && workflows.details[navigation.params.flow]) ? [{ 'data.recordId': { not: workflows.details[navigation.params.flow].records.map(r, r.record) } }] : null) : null",
+                                      },
+                                      group: {
+                                        entity: 'CollectionBlock',
+                                        where: { kind: 'call' },
+                                        untitled: 'Call',
+                                        icon: 'phone',
                                       },
                                     },
                                   },
@@ -23425,7 +23525,16 @@ export const seedBundles: Bundle[] = [
                                       },
                                     },
                                     {
-                                      $: "entities.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(entities.kinds, { value: k.value }).hue)) } })",
+                                      $: "recordTypes.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) } })",
+                                    },
+                                    {
+                                      when: { kind: 'cluster' },
+                                      style: {
+                                        content: 'group',
+                                        color: 'surface-raised',
+                                        borderColor: 'accent',
+                                        borderWidth: 2,
+                                      },
                                     },
                                     {
                                       style: {
@@ -23491,7 +23600,7 @@ export const seedBundles: Bundle[] = [
                                   },
                                   resizable: { $: '!local.treeMode' },
                                   empty: {
-                                    $: "(find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '') ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call: what it commits to appears here on its own.' : 'This space has no canvas of its own. Spaces made with a starter kit have one.'",
+                                    $: "(find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? '') ? 'Nothing on this canvas yet. Double-click anywhere to add a card, or start a call: it appears here as one card, holding what it commits to.' : 'This space has no canvas of its own. Spaces made with a starter kit have one.'",
                                   },
                                   emptyIcon: 'squares-four',
                                   emptyGradient: 'accent',
@@ -23529,10 +23638,10 @@ export const seedBundles: Bundle[] = [
                                     $if: {
                                       condition: { $: 'event.recordId && event.width && event.height' },
                                       then: {
-                                        $invoke: 'ops.core.styleCards',
+                                        $invoke: 'ops.core.placeCard',
                                         args: [
                                           {
-                                            $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), nodes: [event.recordId], fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }",
+                                            $: "{ canvas: (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), node: event.recordId, nodeType: event.recordType, fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }",
                                           },
                                           {
                                             $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'resize card' }",
@@ -23542,7 +23651,7 @@ export const seedBundles: Bundle[] = [
                                     },
                                   },
                                   onEdgeAnchor: {
-                                    $invoke: 'recordStore.anchorOnCanvas',
+                                    $invoke: 'weApp.content.anchorOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23551,7 +23660,7 @@ export const seedBundles: Bundle[] = [
                                     ],
                                   },
                                   onEdgeReroute: {
-                                    $invoke: 'recordStore.rerouteOnCanvas',
+                                    $invoke: 'weApp.content.rerouteOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23560,7 +23669,7 @@ export const seedBundles: Bundle[] = [
                                     ],
                                   },
                                   onEdgeRetarget: {
-                                    $invoke: 'recordStore.retargetOnCanvas',
+                                    $invoke: 'weApp.content.retargetOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23569,7 +23678,7 @@ export const seedBundles: Bundle[] = [
                                     ],
                                   },
                                   onDrop: {
-                                    $invoke: 'recordStore.dropOnCanvas',
+                                    $invoke: 'weApp.content.dropOnCanvas',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23577,29 +23686,21 @@ export const seedBundles: Bundle[] = [
                                       { $: 'event' },
                                     ],
                                   },
+                                  carry: true,
                                   onDeleteSelection: [
                                     {
                                       $if: {
                                         condition: { $: 'count(event.records)' },
                                         then: {
-                                          $if: {
-                                            condition: { $: 'local.treeMode' },
-                                            then: {
-                                              $invoke: 'recordStore.deleteRecords',
-                                              args: [{ $: 'event.records' }],
+                                          $invoke: 'ops.core.deleteRecords',
+                                          args: [
+                                            {
+                                              $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                             },
-                                            else: {
-                                              $invoke: 'ops.core.deleteRecords',
-                                              args: [
-                                                {
-                                                  $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
-                                                },
-                                                {
-                                                  $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
-                                                },
-                                              ],
+                                            {
+                                              $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
                                             },
-                                          },
+                                          ],
                                         },
                                       },
                                     },
@@ -23607,26 +23708,15 @@ export const seedBundles: Bundle[] = [
                                       $if: {
                                         condition: { $: "event.kind == 'edge' && event.recordId" },
                                         then: {
-                                          $if: {
-                                            condition: { $: 'local.treeMode' },
-                                            then: {
-                                              $invoke: 'recordStore.deleteRecords',
-                                              args: [
-                                                { $: '[{ recordId: event.recordId, recordType: event.recordType }]' },
-                                              ],
+                                          $invoke: 'ops.core.deleteRecords',
+                                          args: [
+                                            {
+                                              $: '{ records: [{ recordId: event.recordId, recordType: event.recordType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                             },
-                                            else: {
-                                              $invoke: 'ops.core.deleteRecords',
-                                              args: [
-                                                {
-                                                  $: '{ records: [{ recordId: event.recordId, recordType: event.recordType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
-                                                },
-                                                {
-                                                  $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
-                                                },
-                                              ],
+                                            {
+                                              $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
                                             },
-                                          },
+                                          ],
                                         },
                                       },
                                     },
@@ -23635,7 +23725,7 @@ export const seedBundles: Bundle[] = [
                                     $if: {
                                       condition: { $: 'local.treeMode' },
                                       then: {
-                                        $invoke: 'recordStore.undoCanvas',
+                                        $invoke: 'weApp.content.undoCanvas',
                                         args: [
                                           {
                                             $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23656,7 +23746,7 @@ export const seedBundles: Bundle[] = [
                                     $if: {
                                       condition: { $: 'local.treeMode' },
                                       then: {
-                                        $invoke: 'recordStore.redoCanvas',
+                                        $invoke: 'weApp.content.redoCanvas',
                                         args: [
                                           {
                                             $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23673,7 +23763,6 @@ export const seedBundles: Bundle[] = [
                                       },
                                     },
                                   },
-                                  carry: true,
                                   selectionActions: [
                                     {
                                       id: 'color',
@@ -23688,24 +23777,15 @@ export const seedBundles: Bundle[] = [
                                       $if: {
                                         condition: { $: "event.action == 'delete'" },
                                         then: {
-                                          $if: {
-                                            condition: { $: 'local.treeMode' },
-                                            then: {
-                                              $invoke: 'recordStore.deleteRecords',
-                                              args: [{ $: 'event.records' }],
+                                          $invoke: 'ops.core.deleteRecords',
+                                          args: [
+                                            {
+                                              $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
                                             },
-                                            else: {
-                                              $invoke: 'ops.core.deleteRecords',
-                                              args: [
-                                                {
-                                                  $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
-                                                },
-                                                {
-                                                  $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
-                                                },
-                                              ],
+                                            {
+                                              $: "{ history: 'canvas:' + (find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''), label: 'delete' }",
                                             },
-                                          },
+                                          ],
                                         },
                                       },
                                     },
@@ -23743,6 +23823,13 @@ export const seedBundles: Bundle[] = [
                                     },
                                   ],
                                   nodeActions: [
+                                    {
+                                      id: 'open-call',
+                                      icon: 'arrows-out',
+                                      title: 'Show what it found',
+                                      corner: true,
+                                      when: { kind: 'cluster' },
+                                    },
                                     {
                                       id: 'accept',
                                       icon: 'check',
@@ -23782,17 +23869,28 @@ export const seedBundles: Bundle[] = [
                                       control: 'scale',
                                       title: 'Content size',
                                       value: { from: 'data.canvasContentScale' },
-                                      when: { 'data.pending': { exists: false } },
+                                      when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
                                     },
                                     {
                                       id: 'delete',
                                       icon: 'trash',
                                       title: 'Delete',
-                                      when: { 'data.pending': { exists: false } },
+                                      when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
                                       tone: 'danger',
                                     },
                                   ],
                                   onNodeAction: [
+                                    {
+                                      $if: {
+                                        condition: { $: "event.action == 'open-call'" },
+                                        then: {
+                                          $setLocal: 'callView',
+                                          value: {
+                                            $: "{ at: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''), id: event.recordId }",
+                                          },
+                                        },
+                                      },
+                                    },
                                     {
                                       $if: {
                                         condition: { $: "event.action == 'review'" },
@@ -23802,6 +23900,7 @@ export const seedBundles: Bundle[] = [
                                             args: ['cardType', { $: 'event.recordType' }],
                                           },
                                           { $invoke: 'navigation.setParam', args: ['card', { $: 'event.recordId' }] },
+                                          { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
                                           { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
                                         ],
                                       },
@@ -23889,7 +23988,7 @@ export const seedBundles: Bundle[] = [
                                     },
                                   ],
                                   onNodeArrange: {
-                                    $invoke: 'recordStore.arrangeOnTree',
+                                    $invoke: 'weApp.content.arrangeOnTree',
                                     args: [
                                       {
                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -23914,27 +24013,573 @@ export const seedBundles: Bundle[] = [
                                     $invoke: 'navigation.navigate',
                                     args: [
                                       {
-                                        $: "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId",
+                                        $: "event.kind == 'cluster' ? (navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (event.recordId) + '&call=' + (event.recordId)) : navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId",
                                       },
                                       { keep: false },
                                     ],
                                   },
                                   onNodeClick: {
                                     $if: {
-                                      condition: {
-                                        $: "event.recordId && event.recordType && event.recordType != '$schema'",
-                                      },
-                                      then: [
-                                        {
-                                          $invoke: 'navigation.setParam',
-                                          args: ['cardType', { $: 'event.recordType' }],
+                                      condition: { $: "event.kind != 'cluster'" },
+                                      then: {
+                                        $if: {
+                                          condition: {
+                                            $: "event.recordId && event.recordType && event.recordType != '$schema'",
+                                          },
+                                          then: [
+                                            {
+                                              $invoke: 'navigation.setParam',
+                                              args: ['cardType', { $: 'event.recordType' }],
+                                            },
+                                            { $invoke: 'navigation.setParam', args: ['card', { $: 'event.recordId' }] },
+                                            { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
+                                            { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
+                                          ],
                                         },
-                                        { $invoke: 'navigation.setParam', args: ['card', { $: 'event.recordId' }] },
-                                        { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
-                                      ],
+                                      },
                                     },
                                   },
                                   focus: { $: 'navigation.params.card' },
+                                },
+                              },
+                              {
+                                type: '$if',
+                                props: {
+                                  condition: {
+                                    $: "(local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) && first(local.openedCall).id == (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) && !((navigation.params.view == 'canvas') && navigation.params.dna)",
+                                  },
+                                  then: {
+                                    type: 'Column',
+                                    props: {
+                                      position: 'absolute',
+                                      top: '300',
+                                      right: '300',
+                                      bottom: '300',
+                                      width: '90%',
+                                      mdUpProps: { width: '60%' },
+                                      zIndex: 3,
+                                      bg: 'page',
+                                      border: '1px solid border',
+                                      r: 'surface',
+                                      shadow: 'lg',
+                                      overflow: 'hidden',
+                                    },
+                                    children: [
+                                      {
+                                        type: 'Row',
+                                        props: {
+                                          p: '200',
+                                          pl: '400',
+                                          gap: '200',
+                                          ay: 'center',
+                                          bg: 'surface-raised',
+                                          wrap: true,
+                                        },
+                                        children: [
+                                          { type: 'we-icon', props: { name: 'phone' } },
+                                          {
+                                            type: 'we-text',
+                                            props: { variant: 'label' },
+                                            children: [
+                                              {
+                                                $: "first(local.openedCall).title ? first(local.openedCall).title : 'Call'",
+                                              },
+                                            ],
+                                          },
+                                          {
+                                            type: 'we-timestamp',
+                                            props: {
+                                              value: { $: 'first(local.openedCall).createdAt' },
+                                              relative: true,
+                                              color: 'text-muted',
+                                              fontSize: '100',
+                                            },
+                                          },
+                                          { type: 'Row', props: { flex: '1' } },
+                                          {
+                                            type: 'we-button',
+                                            props: {
+                                              variant: 'ghost',
+                                              size: 'sm',
+                                              onClick: {
+                                                $invoke: 'navigation.navigate',
+                                                args: [
+                                                  {
+                                                    $: "navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + ((local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''))) + '&call=' + ((local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')))",
+                                                  },
+                                                  { keep: false },
+                                                ],
+                                              },
+                                            },
+                                            children: ['Open page'],
+                                          },
+                                          {
+                                            type: 'we-button',
+                                            props: {
+                                              variant: 'ghost',
+                                              size: 'sm',
+                                              square: true,
+                                              label: 'Close',
+                                              onClick: {
+                                                $setLocal: 'callView',
+                                                value: {
+                                                  $: "{ at: ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''), id: '' }",
+                                                },
+                                              },
+                                            },
+                                            children: [{ type: 'we-icon', props: { name: 'x' } }],
+                                          },
+                                        ],
+                                      },
+                                      {
+                                        type: 'Column',
+                                        props: { flex: '1', minHeight: '0' },
+                                        children: [
+                                          {
+                                            type: 'GraphView',
+                                            props: {
+                                              width: '100%',
+                                              height: '100%',
+                                              seeds: {
+                                                source: 'canvas',
+                                                options: {
+                                                  canvas: {
+                                                    $: "local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')",
+                                                  },
+                                                  members: {
+                                                    id: {
+                                                      $: "local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')",
+                                                    },
+                                                    via: 'extracted',
+                                                  },
+                                                  contains: { $: 'recordTypes.interpretable' },
+                                                  origin: 'extractedFrom',
+                                                  madeBy: 'generatedBy',
+                                                  connections: 'Relationship',
+                                                  routes: 'EdgeRoute',
+                                                  pending: { $: 'modules.transcribe.unconfirmedIds' },
+                                                  changed: { $: 'modules.transcribe.changedIds' },
+                                                  counts: ['signals', 'responses'],
+                                                  limit: 1000,
+                                                },
+                                              },
+                                              layout: {
+                                                type: 'manual',
+                                                options: {
+                                                  size: { width: 200, height: 140 },
+                                                  widthField: 'canvasWidth',
+                                                  heightField: 'canvasHeight',
+                                                  unplacedLabel: 'Not placed yet',
+                                                  unplacedColumns: 2,
+                                                  margin: 48,
+                                                },
+                                              },
+                                              expansion: { maxNodes: 3000 },
+                                              backdrop: { pattern: 'dots', gap: 24 },
+                                              nodeStyle: [
+                                                {
+                                                  style: {
+                                                    shape: 'card',
+                                                    width: 200,
+                                                    height: 140,
+                                                    content: 'record',
+                                                    contentMinZoom: 0.4,
+                                                  },
+                                                },
+                                                {
+                                                  $: "recordTypes.kinds.map(k, { when: { type: k.value }, style: { color: (((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) + '-soft' : (find(local.typeStyles, { nodeType: k.value }).color ? find(local.typeStyles, { nodeType: k.value }).color : find(recordTypes.kinds, { value: k.value }).hue)) } })",
+                                                },
+                                                {
+                                                  style: {
+                                                    width: { from: 'data.canvasWidth' },
+                                                    height: { from: 'data.canvasHeight' },
+                                                    color: { from: 'data.canvasColor' },
+                                                    cardShape: { from: 'data.canvasCardShape' },
+                                                    contentScale: { from: 'data.canvasContentScale' },
+                                                  },
+                                                },
+                                                {
+                                                  when: { 'data.pending': true },
+                                                  style: {
+                                                    opacity: 0.5,
+                                                    borderStyle: 'dashed',
+                                                    borderColor: 'border-strong',
+                                                    borderWidth: 2,
+                                                  },
+                                                },
+                                                {
+                                                  when: { 'data.changed': true },
+                                                  style: { borderColor: 'warning-text', borderWidth: 2 },
+                                                },
+                                              ],
+                                              behaviours: [
+                                                { type: 'connect-nodes', options: { button: 'secondary' } },
+                                                'node-double-click',
+                                                'marquee-select',
+                                                'select',
+                                                { type: 'drag-node', options: { pin: true } },
+                                                'pan-zoom',
+                                              ],
+                                              resizable: true,
+                                              empty: 'Nothing has been found in this call yet.',
+                                              emptyIcon: 'phone',
+                                              onEdgeCreate: {
+                                                $if: {
+                                                  condition: { $: 'event.sourceId && event.targetId' },
+                                                  then: {
+                                                    $invoke: 'ops.core.connectRecords',
+                                                    args: [
+                                                      {
+                                                        $: '{ source: event.sourceId, sourceType: event.sourceType, target: event.targetId, targetType: event.targetType, sourceTitle: event.sourceLabel, targetTitle: event.targetLabel }',
+                                                      },
+                                                    ],
+                                                    onSuccess: [],
+                                                  },
+                                                },
+                                              },
+                                              onNodeDragEnd: {
+                                                $if: {
+                                                  condition: { $: 'count(event.cards) > 0' },
+                                                  then: {
+                                                    $invoke: 'ops.core.placeCards',
+                                                    args: [
+                                                      {
+                                                        $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), cards: event.cards.map(c, { node: c.recordId, nodeType: c.recordType, x: c.x, y: c.y }) }",
+                                                      },
+                                                      {
+                                                        $: "{ history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: count(event.cards) > 1 ? 'move ' + count(event.cards) + ' cards' : 'move card' }",
+                                                      },
+                                                    ],
+                                                  },
+                                                },
+                                              },
+                                              onNodeResize: {
+                                                $if: {
+                                                  condition: { $: 'event.recordId && event.width && event.height' },
+                                                  then: {
+                                                    $invoke: 'ops.core.placeCard',
+                                                    args: [
+                                                      {
+                                                        $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), node: event.recordId, nodeType: event.recordType, fields: put(put({ width: round(event.width), height: round(event.height) }, 'x', event.x), 'y', event.y) }",
+                                                      },
+                                                      {
+                                                        $: "{ history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'resize card' }",
+                                                      },
+                                                    ],
+                                                  },
+                                                },
+                                              },
+                                              onDeleteSelection: [
+                                                {
+                                                  $if: {
+                                                    condition: { $: 'count(event.records)' },
+                                                    then: {
+                                                      $invoke: 'ops.core.deleteRecords',
+                                                      args: [
+                                                        {
+                                                          $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
+                                                        },
+                                                        {
+                                                          $: "{ history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'delete' }",
+                                                        },
+                                                      ],
+                                                    },
+                                                  },
+                                                },
+                                                {
+                                                  $if: {
+                                                    condition: { $: "event.kind == 'edge' && event.recordId" },
+                                                    then: {
+                                                      $invoke: 'ops.core.deleteRecords',
+                                                      args: [
+                                                        {
+                                                          $: '{ records: [{ recordId: event.recordId, recordType: event.recordType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
+                                                        },
+                                                        {
+                                                          $: "{ history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'delete' }",
+                                                        },
+                                                      ],
+                                                    },
+                                                  },
+                                                },
+                                              ],
+                                              onUndo: {
+                                                $invoke: 'history.undo',
+                                                args: [
+                                                  {
+                                                    $: "'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''))",
+                                                  },
+                                                ],
+                                              },
+                                              onRedo: {
+                                                $invoke: 'history.redo',
+                                                args: [
+                                                  {
+                                                    $: "'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''))",
+                                                  },
+                                                ],
+                                              },
+                                              selectionActions: [
+                                                {
+                                                  id: 'color',
+                                                  control: 'color',
+                                                  title: 'Colour',
+                                                  value: { from: 'data.canvasColor' },
+                                                },
+                                                { id: 'delete', icon: 'trash', title: 'Delete', tone: 'danger' },
+                                              ],
+                                              onSelectionAction: [
+                                                {
+                                                  $if: {
+                                                    condition: { $: "event.action == 'delete'" },
+                                                    then: {
+                                                      $invoke: 'ops.core.deleteRecords',
+                                                      args: [
+                                                        {
+                                                          $: '{ records: event.records.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
+                                                        },
+                                                        {
+                                                          $: "{ history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'delete' }",
+                                                        },
+                                                      ],
+                                                    },
+                                                  },
+                                                },
+                                                {
+                                                  $if: {
+                                                    condition: { $: "event.action == 'color' && event.preview" },
+                                                    then: {
+                                                      $invoke: 'ops.core.styleCards',
+                                                      args: [
+                                                        {
+                                                          $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), nodes: event.records.map(r, r.recordId), fields: put({}, 'color', event.value ? event.value : null) }",
+                                                        },
+                                                        {
+                                                          $: "{ preview: 'colour ' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) }",
+                                                        },
+                                                      ],
+                                                    },
+                                                  },
+                                                },
+                                                {
+                                                  $if: {
+                                                    condition: { $: "event.action == 'color' && !event.preview" },
+                                                    then: {
+                                                      $invoke: 'ops.core.styleCards',
+                                                      args: [
+                                                        {
+                                                          $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), nodes: event.records.map(r, r.recordId), fields: put({}, 'color', event.value ? event.value : null) }",
+                                                        },
+                                                        {
+                                                          $: "{ replacesPreview: 'colour ' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'restyle ' + count(event.records) + ' cards' }",
+                                                        },
+                                                      ],
+                                                    },
+                                                  },
+                                                },
+                                              ],
+                                              nodeActions: [
+                                                {
+                                                  id: 'accept',
+                                                  icon: 'check',
+                                                  title: 'Accept',
+                                                  when: { 'data.pending': true },
+                                                  tone: 'positive',
+                                                },
+                                                {
+                                                  id: 'reject',
+                                                  icon: 'x',
+                                                  title: 'Reject',
+                                                  when: { 'data.pending': true },
+                                                  tone: 'danger',
+                                                },
+                                                {
+                                                  id: 'review',
+                                                  icon: 'pencil-simple-line',
+                                                  title: 'Review pending change',
+                                                  when: { 'data.changed': true },
+                                                },
+                                                {
+                                                  id: 'color',
+                                                  control: 'color',
+                                                  title: 'Colour',
+                                                  value: { from: 'data.canvasColor' },
+                                                  when: { 'data.pending': { exists: false } },
+                                                },
+                                                {
+                                                  id: 'cardShape',
+                                                  control: 'shape',
+                                                  title: 'Shape',
+                                                  value: { from: 'data.canvasCardShape' },
+                                                  when: { 'data.pending': { exists: false } },
+                                                },
+                                                {
+                                                  id: 'contentScale',
+                                                  control: 'scale',
+                                                  title: 'Content size',
+                                                  value: { from: 'data.canvasContentScale' },
+                                                  when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
+                                                },
+                                                {
+                                                  id: 'delete',
+                                                  icon: 'trash',
+                                                  title: 'Delete',
+                                                  when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
+                                                  tone: 'danger',
+                                                },
+                                              ],
+                                              onNodeAction: [
+                                                {
+                                                  $if: {
+                                                    condition: { $: "event.action == 'review'" },
+                                                    then: [
+                                                      {
+                                                        $invoke: 'navigation.setParam',
+                                                        args: ['cardType', { $: 'event.recordType' }],
+                                                      },
+                                                      {
+                                                        $invoke: 'navigation.setParam',
+                                                        args: ['card', { $: 'event.recordId' }],
+                                                      },
+                                                      {
+                                                        $invoke: 'navigation.setParam',
+                                                        args: [
+                                                          'cardOn',
+                                                          {
+                                                            $: "(local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) + '|' + event.recordId",
+                                                          },
+                                                        ],
+                                                      },
+                                                      { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
+                                                    ],
+                                                  },
+                                                },
+                                                {
+                                                  $if: {
+                                                    condition: { $: "event.action == 'accept'" },
+                                                    then: [
+                                                      {
+                                                        $invoke: 'modules.transcribe.acceptProposal',
+                                                        args: [{ $: 'event.recordId' }],
+                                                      },
+                                                      {
+                                                        $invoke: 'ops.core.placeCard',
+                                                        args: [
+                                                          {
+                                                            $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), node: event.recordId, nodeType: event.recordType, fields: { x: event.x, y: event.y } }",
+                                                          },
+                                                          {
+                                                            $: "{ history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'place card' }",
+                                                          },
+                                                        ],
+                                                      },
+                                                    ],
+                                                  },
+                                                },
+                                                {
+                                                  $if: {
+                                                    condition: { $: "event.action == 'reject'" },
+                                                    then: {
+                                                      $invoke: 'modules.transcribe.rejectProposal',
+                                                      args: [{ $: 'event.recordId' }],
+                                                    },
+                                                  },
+                                                },
+                                                {
+                                                  $if: {
+                                                    condition: { $: "event.action == 'delete'" },
+                                                    then: {
+                                                      $invoke: 'ops.core.deleteRecords',
+                                                      args: [
+                                                        {
+                                                          $: '{ records: [{ recordId: event.recordId, recordType: event.recordType }].filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }',
+                                                        },
+                                                        {
+                                                          $: "{ history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'delete' }",
+                                                        },
+                                                      ],
+                                                    },
+                                                  },
+                                                },
+                                                {
+                                                  $if: {
+                                                    condition: {
+                                                      $: "event.action in ['color', 'cardShape', 'contentScale'] && event.preview",
+                                                    },
+                                                    then: {
+                                                      $invoke: 'ops.core.styleCards',
+                                                      args: [
+                                                        {
+                                                          $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }",
+                                                        },
+                                                        {
+                                                          $: "{ preview: 'style ' + event.recordId + ' ' + event.action }",
+                                                        },
+                                                      ],
+                                                    },
+                                                  },
+                                                },
+                                                {
+                                                  $if: {
+                                                    condition: {
+                                                      $: "event.action in ['color', 'cardShape', 'contentScale'] && !event.preview",
+                                                    },
+                                                    then: {
+                                                      $invoke: 'ops.core.styleCards',
+                                                      args: [
+                                                        {
+                                                          $: "{ canvas: (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), nodes: [event.recordId], fields: put({}, event.action, event.value ? event.value : null) }",
+                                                        },
+                                                        {
+                                                          $: "{ replacesPreview: 'style ' + event.recordId + ' ' + event.action, history: 'canvas:' + (local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')), label: 'restyle card' }",
+                                                        },
+                                                      ],
+                                                    },
+                                                  },
+                                                },
+                                              ],
+                                              onNodeClick: {
+                                                $if: {
+                                                  condition: {
+                                                    $: "event.recordId && event.recordType && event.recordType != '$schema'",
+                                                  },
+                                                  then: [
+                                                    {
+                                                      $invoke: 'navigation.setParam',
+                                                      args: ['cardType', { $: 'event.recordType' }],
+                                                    },
+                                                    {
+                                                      $invoke: 'navigation.setParam',
+                                                      args: ['card', { $: 'event.recordId' }],
+                                                    },
+                                                    {
+                                                      $invoke: 'navigation.setParam',
+                                                      args: [
+                                                        'cardOn',
+                                                        {
+                                                          $: "(local.callView.at == ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '') ? local.callView.id : ((navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'record' && navigation.params.kind == 'call' ? navigation.params.id : '')) + '|' + event.recordId",
+                                                        },
+                                                      ],
+                                                    },
+                                                    { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
+                                                  ],
+                                                },
+                                              },
+                                              onNodeDoubleClick: {
+                                                $invoke: 'navigation.navigate',
+                                                args: [
+                                                  {
+                                                    $: "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId",
+                                                  },
+                                                  { keep: false },
+                                                ],
+                                              },
+                                            },
+                                          },
+                                        ],
+                                      },
+                                    ],
+                                  },
                                 },
                               },
                               {
@@ -23960,7 +24605,7 @@ export const seedBundles: Bundle[] = [
                                             source: 'vocabulary',
                                             options: {
                                               buckets: {
-                                                $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: entities.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: entities.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { name: n }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceSettings.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
+                                                $: "[\n  { key: 'signals', label: 'Signal types', entity: 'SignalType', opens: { entity: recordTypes.creatable.map(k, k.value), through: 'signals', field: 'signalTypeId', key: 'id', label: 'reacted to', limit: 12 } },\n  { key: 'connections', label: 'Connection types', entity: 'RelationshipType', opens: { entity: 'Relationship', field: 'relationshipTypeId', key: 'id', pair: ['source', 'target'], label: 'connects', limit: 12 } },\n  { key: 'states', label: 'Task states', entity: 'TaskState', opens: { entity: 'TaskBlock', field: 'status', key: 'slug', label: 'in it', limit: 12 } },\n  { key: 'kinds', label: 'Involvement', entity: 'InvolvementType', opens: { entity: 'Involvement', field: 'kind', key: 'slug', follow: 'node', label: 'involved in', limit: 12 } },\n  { key: 'topics', label: 'Topics', entity: 'Topic', opens: { entity: 'Relationship', through: 'target', field: 'id', key: 'id', follow: 'source', label: 'about it', limit: 12 } },\n  { key: 'models', label: 'Models', models: recordTypes.creatable.map(k, { name: k.value, label: k.label }) },\n  { key: 'other', label: 'From other apps', models: recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { name: n }) },\n  { key: 'workflows', label: 'Workflows', workflows: workflows.list.map(f, { name: f.name, label: f.label, steps: f.steps, moves: f.moves }) },\n  { key: 'policy', label: 'Policy', items: spaceSettings.policy.sentences.map(s, { id: s, label: s }) }\n].filter(b, b.key != 'other' || count(b.models))",
                                               },
                                             },
                                           },
@@ -23996,10 +24641,10 @@ export const seedBundles: Bundle[] = [
                                             },
                                             { when: { kind: 'literal' }, style: { shape: 'circle', size: 12 } },
                                             {
-                                              $: "((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') ? [{ when: { 'data.bucket': { exists: true, not: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))))[0] } }, style: { opacity: 0.1 } }] : []",
+                                              $: "((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all') ? [{ when: { 'data.bucket': { exists: true, not: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))))[0] } }, style: { opacity: 0.1 } }] : []",
                                             },
                                             {
-                                              $: "([split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] || (p[0] == 'policy' && p[1]) || (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']))[0]) ? [{ when: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[2] ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.recordId': { not: p[2] } } : p[0] == 'policy' ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.item': { not: p[1] } } : { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.entity': { not: p[1] } }))[0], style: { opacity: 0.1 } }] : []",
+                                              $: "([split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] || (p[0] == 'policy' && p[1]) || (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']))[0]) ? [{ when: [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[2] ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.recordId': { not: p[2] } } : p[0] == 'policy' ? { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.item': { not: p[1] } } : { 'data.bucket': (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))), type: { not: 'vocabulary' }, 'data.entity': { not: p[1] } }))[0], style: { opacity: 0.1 } }] : []",
                                             },
                                           ],
                                           edgeStyle: [
@@ -24020,7 +24665,7 @@ export const seedBundles: Bundle[] = [
                                             { when: { type: 'move' }, style: { dashed: true, color: 'accent-text' } },
                                           ],
                                           open: {
-                                            $: "distinct(local.vocabOpen, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all' ? [[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))))[0]] : [], [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] ? [p[2]] : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? [p[1]] : [])[0])",
+                                            $: "distinct(local.vocabOpen, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') != 'all' ? [[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))))[0]] : [], [split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[2] ? [p[2]] : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? [p[1]] : [])[0])",
                                           },
                                           onNodeOpen: {
                                             $setLocal: 'vocabOpen',
@@ -24029,7 +24674,7 @@ export const seedBundles: Bundle[] = [
                                             },
                                           },
                                           focus: {
-                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? '' : p[2] ? p[2] : p[0] == 'policy' ? (p[1] ? 'policy:' + p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other')))) : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in entities.creatable.map(k, k.value) ? 'models' : 'other'))))[0]",
+                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' ? '' : p[2] ? p[2] : p[0] == 'policy' ? (p[1] ? 'policy:' + p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other')))) : (p[0] == 'model' && p[1] && (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))) in ['models', 'other']) ? p[1] : 'we-graph://cluster/vocabulary/' + (p[0] == 'policy' ? 'policy' : ({ SignalType: 'signals', RelationshipType: 'connections', TaskState: 'states', InvolvementType: 'kinds', Topic: 'topics' }[p[1]] ?? (p[1] in recordTypes.creatable.map(k, k.value) ? 'models' : 'other'))))[0]",
                                           },
                                           focusCentre: true,
                                           onNodeClick: [
@@ -24063,6 +24708,7 @@ export const seedBundles: Bundle[] = [
                                                     $invoke: 'navigation.setParam',
                                                     args: ['card', { $: 'event.recordId' }],
                                                   },
+                                                  { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
                                                   { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
                                                 ],
                                               },
@@ -24147,7 +24793,7 @@ export const seedBundles: Bundle[] = [
                                                   placeholder: 'Any connection',
                                                   value: { $: 'local.spine' },
                                                   options: {
-                                                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })',
+                                                    $: 'graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined, foreign: weApp.spaces.currentDatasetEntities })',
                                                   },
                                                   onChange: { $setLocal: 'spine', value: { $: 'event.detail' } },
                                                 },
@@ -24440,7 +25086,7 @@ export const seedBundles: Bundle[] = [
                             type: '$if',
                             props: {
                               condition: {
-                                $: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })',
+                                $: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })',
                               },
                               then: {
                                 type: 'we-modal',
@@ -24469,7 +25115,7 @@ export const seedBundles: Bundle[] = [
                                   recordModel: {
                                     type: 'object',
                                     initial: {
-                                      $: 'recordForm({ entity: local.recordForm.entity, declared: entities.declared })',
+                                      $: 'recordForm({ entity: local.recordForm.entity, declared: recordTypes.declared })',
                                     },
                                   },
                                   recordMakesInline: { type: 'boolean', initial: true },
@@ -24558,7 +25204,7 @@ export const seedBundles: Bundle[] = [
                                             props: {
                                               name: { $: 'local.recordModel.icon' },
                                               color: {
-                                                $: "(((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue) ? (find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(entities.kinds, { value: local.recordModel.entity }).hue) : 'text'))",
+                                                $: "(((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(recordTypes.kinds, { value: local.recordModel.entity }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(recordTypes.kinds, { value: local.recordModel.entity }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(recordTypes.kinds, { value: local.recordModel.entity }).hue) ? (find(local.typeStyles, { nodeType: local.recordModel.entity }).color ? find(local.typeStyles, { nodeType: local.recordModel.entity }).color : find(recordTypes.kinds, { value: local.recordModel.entity }).hue) : 'text'))",
                                               },
                                             },
                                           },
@@ -24729,13 +25375,13 @@ export const seedBundles: Bundle[] = [
                                                           onChange: {
                                                             $if: {
                                                               condition: {
-                                                                $: 'placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), detail: event.detail })',
+                                                                $: 'placeEntry({ declaration: find(recordTypes.declared, { name: row.relation.target }), detail: event.detail })',
                                                               },
                                                               then: [
                                                                 {
                                                                   $setLocal: 'recordEntries',
                                                                   value: {
-                                                                    $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != (merge(placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })).id), [merge(placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })]) : [merge(placeEntry({ declaration: find(entities.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })])',
+                                                                    $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != (merge(placeEntry({ declaration: find(recordTypes.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })).id), [merge(placeEntry({ declaration: find(recordTypes.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })]) : [merge(placeEntry({ declaration: find(recordTypes.declared, { name: row.relation.target }), existing: row.relation.many ? null : first((local.recordEntries[row.name] ?? [])).fields, detail: event.detail }), { id: !row.relation.many && count((local.recordEntries[row.name] ?? [])) ? first((local.recordEntries[row.name] ?? [])).id : `new-${local.recordSeq + 1}`, entity: row.relation.target })])',
                                                                   },
                                                                 },
                                                                 {
@@ -25018,7 +25664,7 @@ export const seedBundles: Bundle[] = [
                                                                             type: 'we-icon',
                                                                             props: {
                                                                               name: {
-                                                                                $: "entities.displays[entry.entity].icon ?? 'cube'",
+                                                                                $: "recordTypes.displays[entry.entity].icon ?? 'cube'",
                                                                               },
                                                                               size: 'xs',
                                                                               color: 'text-muted',
@@ -25097,13 +25743,13 @@ export const seedBundles: Bundle[] = [
                                                                                 $: '`Choose ${lower(row.relation.targetLabel)}…`',
                                                                               },
                                                                               options: {
-                                                                                $: 'local.candidates.map(c, { label: c[entities.displays[row.relation.target].title] ?? c.id, value: c.id })',
+                                                                                $: 'local.candidates.map(c, { label: c[recordTypes.displays[row.relation.target].title] ?? c.id, value: c.id })',
                                                                               },
                                                                               value: '',
                                                                               onChange: {
                                                                                 $setLocal: 'recordEntries',
                                                                                 value: {
-                                                                                  $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != ({ id: event.detail, label: find(local.candidates, { id: event.detail })[entities.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }).id), [{ id: event.detail, label: find(local.candidates, { id: event.detail })[entities.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }]) : [{ id: event.detail, label: find(local.candidates, { id: event.detail })[entities.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }])',
+                                                                                  $: 'put(local.recordEntries, row.name, row.relation.many ? concat((local.recordEntries[row.name] ?? []).filter(e, e.id != ({ id: event.detail, label: find(local.candidates, { id: event.detail })[recordTypes.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }).id), [{ id: event.detail, label: find(local.candidates, { id: event.detail })[recordTypes.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }]) : [{ id: event.detail, label: find(local.candidates, { id: event.detail })[recordTypes.displays[row.relation.target].title] ?? event.detail, entity: row.relation.target }])',
                                                                                 },
                                                                               },
                                                                             },
@@ -25364,6 +26010,23 @@ export const seedBundles: Bundle[] = [
                                                   },
                                                 },
                                               },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: "row.control == 'image'" },
+                                                  then: {
+                                                    type: 'we-file-upload',
+                                                    props: {
+                                                      width: '100%',
+                                                      onChange: {
+                                                        $setLocal: 'recordValues',
+                                                        value: { $: 'put(local.recordValues, row.name, event.detail)' },
+                                                      },
+                                                      accept: { $: 'row.accept' },
+                                                    },
+                                                  },
+                                                },
+                                              },
                                             ],
                                           },
                                         },
@@ -25451,7 +26114,7 @@ export const seedBundles: Bundle[] = [
                                                           { $resetLocal: 'recordSaving' },
                                                           { $resetLocal: 'recordError' },
                                                         ],
-                                                        onError: [
+                                                        onRefused: [
                                                           { $setLocal: 'recordError', value: { $: 'result.message' } },
                                                         ],
                                                         onFinally: [{ $setLocal: 'recordSaving', value: false }],
@@ -25473,7 +26136,7 @@ export const seedBundles: Bundle[] = [
                                                           { $resetLocal: 'recordSaving' },
                                                           { $resetLocal: 'recordError' },
                                                         ],
-                                                        onError: [
+                                                        onRefused: [
                                                           { $setLocal: 'recordError', value: { $: 'result.message' } },
                                                         ],
                                                         onFinally: [{ $setLocal: 'recordSaving', value: false }],
@@ -25506,7 +26169,7 @@ export const seedBundles: Bundle[] = [
                                           nestedModel: {
                                             type: 'object',
                                             initial: {
-                                              $: 'recordForm({ entity: local.recordNested.entity, declared: entities.declared, nested: true })',
+                                              $: 'recordForm({ entity: local.recordNested.entity, declared: recordTypes.declared, nested: true })',
                                             },
                                           },
                                         },
@@ -25780,6 +26443,25 @@ export const seedBundles: Bundle[] = [
                                                       },
                                                     },
                                                   },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: { $: "row.control == 'image'" },
+                                                      then: {
+                                                        type: 'we-file-upload',
+                                                        props: {
+                                                          width: '100%',
+                                                          onChange: {
+                                                            $setLocal: 'recordNestedValues',
+                                                            value: {
+                                                              $: 'put(local.recordNestedValues, row.name, event.detail)',
+                                                            },
+                                                          },
+                                                          accept: { $: 'row.accept' },
+                                                        },
+                                                      },
+                                                    },
+                                                  },
                                                 ],
                                               },
                                             ],
@@ -25986,14 +26668,14 @@ export const seedBundles: Bundle[] = [
                                       onKeyDown: {
                                         $if: {
                                           condition: {
-                                            $: "arg.detail.key == 'Enter' && count(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n }))))",
+                                            $: "arg.detail.key == 'Enter' && count(distinct(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordTypes.creatable, { value: n }))))",
                                           },
                                           then: [
                                             { $setLocal: 'chooserOpen', value: false },
                                             {
                                               $if: {
                                                 condition: {
-                                                  $: "first(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))).via == 'composer'",
+                                                  $: "first(distinct(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordTypes.creatable, { value: n })))).via == 'composer'",
                                                 },
                                                 then: { $setLocal: 'newNoteOpen', value: true },
                                                 else: [
@@ -26009,7 +26691,7 @@ export const seedBundles: Bundle[] = [
                                                     $setLocal: 'recordForm',
                                                     merge: {
                                                       entity: {
-                                                        $: "first(distinct(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))).value",
+                                                        $: "first(distinct(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'), recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'), distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordTypes.creatable, { value: n })))).value",
                                                       },
                                                       canvas: {
                                                         $: "find(sortBy(local.spaceLandmarks, 'createdAt', 'desc'), { name: 'canvas' }).node ?? ''",
@@ -26024,7 +26706,7 @@ export const seedBundles: Bundle[] = [
                                                         $setLocal: 'recordForm',
                                                         merge: {
                                                           entity: {
-                                                            $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                            $: "local.recordForm.link ? 'Relationship' : first(recordTypes.creatable.filter(k, k.via == 'form')).value ?? ''",
                                                           },
                                                         },
                                                       },
@@ -26049,7 +26731,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "count(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'))",
+                                        $: "count(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer'))",
                                       },
                                       then: {
                                         type: 'Column',
@@ -26080,7 +26762,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer')",
+                                                    $: "recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via == 'composer')",
                                                   },
                                                   as: 'kind',
                                                 },
@@ -26132,7 +26814,7 @@ export const seedBundles: Bundle[] = [
                                                                     $setLocal: 'recordForm',
                                                                     merge: {
                                                                       entity: {
-                                                                        $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                                        $: "local.recordForm.link ? 'Relationship' : first(recordTypes.creatable.filter(k, k.via == 'form')).value ?? ''",
                                                                       },
                                                                     },
                                                                   },
@@ -26158,7 +26840,7 @@ export const seedBundles: Bundle[] = [
                                                               ax: 'center',
                                                               ay: 'center',
                                                               bg: {
-                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
+                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
                                                               },
                                                             },
                                                             children: [
@@ -26169,7 +26851,7 @@ export const seedBundles: Bundle[] = [
                                                                     $: "kind.via == 'composer' ? 'note' : kind.icon ? kind.icon : 'cube'",
                                                                   },
                                                                   color: {
-                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) : 'text'))",
+                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) : 'text'))",
                                                                   },
                                                                 },
                                                               },
@@ -26217,7 +26899,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "count(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'))",
+                                        $: "count(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space'))",
                                       },
                                       then: {
                                         type: 'Column',
@@ -26248,7 +26930,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space')",
+                                                    $: "recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).filter(k, k.via != 'composer' && k.group == 'This space')",
                                                   },
                                                   as: 'kind',
                                                 },
@@ -26300,7 +26982,7 @@ export const seedBundles: Bundle[] = [
                                                                     $setLocal: 'recordForm',
                                                                     merge: {
                                                                       entity: {
-                                                                        $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                                        $: "local.recordForm.link ? 'Relationship' : first(recordTypes.creatable.filter(k, k.via == 'form')).value ?? ''",
                                                                       },
                                                                     },
                                                                   },
@@ -26326,7 +27008,7 @@ export const seedBundles: Bundle[] = [
                                                               ax: 'center',
                                                               ay: 'center',
                                                               bg: {
-                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
+                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
                                                               },
                                                             },
                                                             children: [
@@ -26337,7 +27019,7 @@ export const seedBundles: Bundle[] = [
                                                                     $: "kind.via == 'composer' ? 'note' : kind.icon ? kind.icon : 'cube'",
                                                                   },
                                                                   color: {
-                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) : 'text'))",
+                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) : 'text'))",
                                                                   },
                                                                 },
                                                               },
@@ -26385,7 +27067,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "count(distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n })))",
+                                        $: "count(distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordTypes.creatable, { value: n })))",
                                       },
                                       then: {
                                         type: 'Column',
@@ -26416,7 +27098,7 @@ export const seedBundles: Bundle[] = [
                                                 type: '$each',
                                                 props: {
                                                   items: {
-                                                    $: "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(entities.creatable, { value: n }))",
+                                                    $: "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).map(k, k.value)).filter(n, recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)).exists(k, k.value == n && k.via != 'composer' && k.group != 'This space')).map(n, find(recordTypes.creatable, { value: n }))",
                                                   },
                                                   as: 'kind',
                                                 },
@@ -26468,7 +27150,7 @@ export const seedBundles: Bundle[] = [
                                                                     $setLocal: 'recordForm',
                                                                     merge: {
                                                                       entity: {
-                                                                        $: "local.recordForm.link ? 'Relationship' : first(entities.creatable.filter(k, k.via == 'form')).value ?? ''",
+                                                                        $: "local.recordForm.link ? 'Relationship' : first(recordTypes.creatable.filter(k, k.via == 'form')).value ?? ''",
                                                                       },
                                                                     },
                                                                   },
@@ -26494,7 +27176,7 @@ export const seedBundles: Bundle[] = [
                                                               ax: 'center',
                                                               ay: 'center',
                                                               bg: {
-                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
+                                                                $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-soft' : 'surface-raised')",
                                                               },
                                                             },
                                                             children: [
@@ -26505,7 +27187,7 @@ export const seedBundles: Bundle[] = [
                                                                     $: "kind.via == 'composer' ? 'note' : kind.icon ? kind.icon : 'cube'",
                                                                   },
                                                                   color: {
-                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(entities.kinds, { value: kind.value }).hue) : 'text'))",
+                                                                    $: "(((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) ? (find(local.typeStyles, { nodeType: kind.value }).color ? find(local.typeStyles, { nodeType: kind.value }).color : find(recordTypes.kinds, { value: kind.value }).hue) : 'text'))",
                                                                   },
                                                                 },
                                                               },
@@ -26553,7 +27235,7 @@ export const seedBundles: Bundle[] = [
                                     type: '$if',
                                     props: {
                                       condition: {
-                                        $: "!count(entities.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)))",
+                                        $: "!count(recordTypes.creatable.filter(k, contains((k.via == 'composer' ? 'Note' : k.label), local.typeSearch) || contains(k.description, local.typeSearch)))",
                                       },
                                       then: {
                                         type: 'we-text',
@@ -26643,7 +27325,7 @@ export const seedBundles: Bundle[] = [
                                         props: {
                                           name: 'note',
                                           color: {
-                                            $: "(((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue) ? (find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(entities.kinds, { value: 'CollectionBlock' }).hue) : 'text'))",
+                                            $: "(((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordTypes.kinds, { value: 'CollectionBlock' }).hue)) in ['red', 'orange', 'yellow', 'lime', 'green', 'teal', 'cyan', 'blue', 'purple', 'pink'] ? ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordTypes.kinds, { value: 'CollectionBlock' }).hue)) + '-text' : ((find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordTypes.kinds, { value: 'CollectionBlock' }).hue) ? (find(local.typeStyles, { nodeType: 'CollectionBlock' }).color ? find(local.typeStyles, { nodeType: 'CollectionBlock' }).color : find(recordTypes.kinds, { value: 'CollectionBlock' }).hue) : 'text'))",
                                           },
                                         },
                                       },
@@ -26671,7 +27353,7 @@ export const seedBundles: Bundle[] = [
                                       onSave: [
                                         { $setLocal: 'submitting', value: true },
                                         {
-                                          $invoke: 'recordStore.createCardOnCanvas',
+                                          $invoke: 'weApp.content.createCardOnCanvas',
                                           args: [
                                             { $: 'arg' },
                                             {
@@ -26862,7 +27544,7 @@ export const seedBundles: Bundle[] = [
                 order: { createdAt: 'desc' },
                 select: ['title', 'createdAt'],
                 limit: 12,
-                when: { $: 'spaceStore.firstScreenOpen' },
+                when: { $: 'weApp.spaces.firstScreenOpen' },
               },
             },
             $localState: {
@@ -26996,25 +27678,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'channel' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'channel' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'channel' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'channel' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channel' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceStore.viewSlots, { id: 'channel' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'channel' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channel' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'channel' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channel'] ?? '') != '' ? (navigation.params['view-channel'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channel' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'channel' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'channel' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'channel' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -27093,7 +27777,7 @@ export const seedBundles: Bundle[] = [
                                 type: '$if',
                                 props: {
                                   condition: {
-                                    $: '((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root) && local.anyCallLoaded && !count(local.anyCall)',
+                                    $: '((navigation.params.channel ? navigation.params.channel : spaceSettings.currentSpace.root) == spaceSettings.currentSpace.root) && answered(local.anyCallStatus) && !count(local.anyCall)',
                                   },
                                   then: {
                                     type: 'Column',
@@ -27117,45 +27801,50 @@ export const seedBundles: Bundle[] = [
                                         props: { gap: '300', wrap: true },
                                         children: [
                                           {
-                                            type: 'we-button',
+                                            type: '$if',
                                             props: {
-                                              variant: 'bare',
-                                              label: 'Start a call',
-                                              flex: '1 1 200px',
-                                              onClick: { $invoke: 'modules.call.goToCall' },
-                                              disabled: { $: '!modules.call.canCall' },
-                                            },
-                                            children: [
-                                              {
-                                                type: 'Card',
+                                              condition: { $: 'modules.call.canCall' },
+                                              then: {
+                                                type: 'we-button',
                                                 props: {
-                                                  bg: 'surface',
-                                                  gap: '200',
-                                                  width: '100%',
-                                                  height: '100%',
-                                                  border: '1px solid transparent',
-                                                  hoverProps: { border: '1px solid accent-border', shadow: 'glow' },
+                                                  variant: 'bare',
+                                                  label: 'Start a call',
+                                                  flex: '1 1 200px',
+                                                  onClick: { $invoke: 'modules.call.goToCall' },
                                                 },
                                                 children: [
                                                   {
-                                                    type: 'we-icon',
-                                                    props: { name: 'phone', color: 'accent-text', size: 'md' },
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { fontWeight: 'semibold' },
-                                                    children: ['Start a call'],
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { variant: 'footnote', color: 'text-muted' },
+                                                    type: 'Card',
+                                                    props: {
+                                                      bg: 'surface',
+                                                      gap: '200',
+                                                      width: '100%',
+                                                      height: '100%',
+                                                      border: '1px solid transparent',
+                                                      hoverProps: { border: '1px solid accent-border', shadow: 'glow' },
+                                                    },
                                                     children: [
-                                                      'Everyone here can join. What is said is written down, and what is decided becomes work you can see.',
+                                                      {
+                                                        type: 'we-icon',
+                                                        props: { name: 'phone', color: 'accent-text', size: 'md' },
+                                                      },
+                                                      {
+                                                        type: 'we-text',
+                                                        props: { fontWeight: 'semibold' },
+                                                        children: ['Start a call'],
+                                                      },
+                                                      {
+                                                        type: 'we-text',
+                                                        props: { variant: 'footnote', color: 'text-muted' },
+                                                        children: [
+                                                          'Everyone here can join. What is said is written down, and what is decided becomes work you can see.',
+                                                        ],
+                                                      },
                                                     ],
                                                   },
                                                 ],
                                               },
-                                            ],
+                                            },
                                           },
                                           {
                                             type: 'Column',
@@ -27467,25 +28156,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'flows' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'flows' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'flows' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'flows' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'flows' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceStore.viewSlots, { id: 'flows' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'flows' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceSettings.viewSlots, { id: 'flows' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'flows' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-flows'] ?? '') != '' ? (navigation.params['view-flows'] ?? '') : (find(spaceSettings.viewSlots, { id: 'flows' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'flows' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'flows' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'flows' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -27665,7 +28356,7 @@ export const seedBundles: Bundle[] = [
                                       {
                                         type: '$if',
                                         props: {
-                                          condition: { $: 'workflows.listLoaded' },
+                                          condition: { $: 'answered(workflows.listStatus)' },
                                           then: {
                                             type: '$if',
                                             props: {
@@ -28816,7 +29507,7 @@ export const seedBundles: Bundle[] = [
                                                                     type: '$if',
                                                                     props: {
                                                                       condition: {
-                                                                        $: 'workflows.details[navigation.params.flow].recordsLoaded && !count(workflows.details[navigation.params.flow].records)',
+                                                                        $: 'answered(workflows.details[navigation.params.flow].recordsStatus) && !count(workflows.details[navigation.params.flow].records)',
                                                                       },
                                                                       then: {
                                                                         type: 'we-button',
@@ -29361,10 +30052,16 @@ export const seedBundles: Bundle[] = [
                                                                         type: 'we-button',
                                                                         props: {
                                                                           variant: 'bare',
-                                                                          onClick: {
-                                                                            $invoke: 'navigation.setParam',
-                                                                            args: ['card', { $: 'rec.record' }],
-                                                                          },
+                                                                          onClick: [
+                                                                            {
+                                                                              $invoke: 'navigation.setParam',
+                                                                              args: ['card', { $: 'rec.record' }],
+                                                                            },
+                                                                            {
+                                                                              $invoke: 'navigation.setParam',
+                                                                              args: ['cardOn', ''],
+                                                                            },
+                                                                          ],
                                                                         },
                                                                         children: [
                                                                           {
@@ -30531,27 +31228,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'channels' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'channels' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
                           triggerTitle: {
-                            $: "'Show ' + find(spaceStore.viewSlots, { id: 'channels' }).label + ' as…'",
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'channels' }).label + ' as…'",
                           },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'channels' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceStore.viewSlots, { id: 'channels' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'channels' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channels' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'channels' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-channels'] ?? '') != '' ? (navigation.params['view-channels'] ?? '') : (find(spaceSettings.viewSlots, { id: 'channels' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'channels' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'channels' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'channels' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -30790,25 +31487,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'calls' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'calls' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'calls' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'calls' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'calls' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceStore.viewSlots, { id: 'calls' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'calls' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceSettings.viewSlots, { id: 'calls' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'calls' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-calls'] ?? '') != '' ? (navigation.params['view-calls'] ?? '') : (find(spaceSettings.viewSlots, { id: 'calls' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'calls' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'calls' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'calls' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -30874,7 +31573,7 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: 'local.callsLoaded && !count(local.calls)' },
+                          condition: { $: 'answered(local.callsStatus) && !count(local.calls)' },
                           then: {
                             type: 'we-text',
                             props: { variant: 'footnote', color: 'text-muted', italic: true },
@@ -31071,25 +31770,27 @@ export const seedBundles: Bundle[] = [
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'people' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'people' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'people' }).label + ' as…'" },
+                          triggerTitle: {
+                            $: "'Show ' + find(spaceSettings.viewSlots, { id: 'people' }).label + ' as…'",
+                          },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'people' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceStore.viewSlots, { id: 'people' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'people' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceSettings.viewSlots, { id: 'people' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'people' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-people'] ?? '') != '' ? (navigation.params['view-people'] ?? '') : (find(spaceSettings.viewSlots, { id: 'people' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'people' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'people' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'people' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -31280,6 +31981,22 @@ export const seedBundles: Bundle[] = [
                 },
               },
             },
+            $localState: {
+              flow: { type: 'string', initial: '' },
+              workflowEdit: { type: 'object', initial: null },
+              newWorkflowOpen: { type: 'boolean', initial: false },
+              addStepLane: { type: 'number', initial: -1 },
+              addStepAfter: { type: 'string', initial: '' },
+              branchFrom: { type: 'string', initial: '' },
+              editStep: { type: 'string', initial: '' },
+              evidenceStep: { type: 'string', initial: '' },
+              excFrom: { type: 'string', initial: '' },
+              excTo: { type: 'string', initial: '' },
+              historyOf: { type: 'string', initial: '' },
+              showArchived: { type: 'boolean', initial: false },
+              workflowAsGraph: { type: 'boolean', initial: false },
+              picked: { type: 'string', initial: '' },
+            },
             children: [
               {
                 type: 'Row',
@@ -31396,7 +32113,7 @@ export const seedBundles: Bundle[] = [
                                 props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                                 children: [
                                   {
-                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                    $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                   },
                                 ],
                               },
@@ -31441,7 +32158,7 @@ export const seedBundles: Bundle[] = [
                                         props: { variant: 'heading-sm', truncate: true, minWidth: '0' },
                                         children: [
                                           {
-                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' ? 'Policy' : ({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
                                           },
                                         ],
                                       },
@@ -31468,7 +32185,7 @@ export const seedBundles: Bundle[] = [
                             props: { variant: 'heading-sm', truncate: true, minWidth: '0', flexShrink: 1 },
                             children: [
                               {
-                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[entities.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
+                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, p[0] == 'policy' ? p[1] : ((find((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows), { id: p[2] }) ?? first(local.classRecord))[recordTypes.displays[p[1]].title ?? 'name']) ?? 'Record')[0]",
                               },
                             ],
                           },
@@ -31477,44 +32194,60 @@ export const seedBundles: Bundle[] = [
                     ],
                   },
                   {
-                    type: 'we-button',
+                    type: '$if',
                     props: {
-                      variant: 'ghost',
-                      size: 'sm',
-                      onClick: {
-                        $invoke: 'shell.openSpaceSettings',
-                        args: [
-                          'vocabulary',
-                          {
-                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' ? (entities.declared.find(c, c.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]) && c.source == 'space').shapeId) ?? '' : ''",
+                      condition: {
+                        $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' && (recordTypes.spaceDefined.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id)",
+                      },
+                      then: {
+                        type: 'we-button',
+                        props: {
+                          variant: 'ghost',
+                          size: 'sm',
+                          onClick: {
+                            $invoke: 'shell.openRecordTypeEditor',
+                            args: [
+                              {
+                                $: "recordTypes.spaceDefined.find(s, s.name == (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])).id",
+                              },
+                            ],
                           },
-                        ],
+                        },
+                        children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit model'],
+                      },
+                      else: {
+                        type: 'we-button',
+                        props: {
+                          variant: 'ghost',
+                          size: 'sm',
+                          onClick: { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] },
+                        },
+                        children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit in settings'],
                       },
                     },
-                    children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit in settings'],
                   },
                   {
                     type: '$if',
                     props: {
-                      condition: { $: "find(spaceStore.viewSlots, { id: 'dna' })" },
+                      condition: { $: "find(spaceSettings.viewSlots, { id: 'dna' })" },
                       then: {
                         type: 'DropdownMenu',
                         props: {
                           triggerIcon: 'squares-four',
                           triggerVariant: 'ghost',
-                          triggerTitle: { $: "'Show ' + find(spaceStore.viewSlots, { id: 'dna' }).label + ' as…'" },
+                          triggerTitle: { $: "'Show ' + find(spaceSettings.viewSlots, { id: 'dna' }).label + ' as…'" },
                           size: 'sm',
                           itemSize: 'sm',
                           placement: 'bottom-end',
                           items: {
-                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'dna' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceStore.viewSlots, { id: 'dna' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'dna' }).label + '…', icon: 'plus' }] : [])",
+                            $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceSettings.viewSlots, { id: 'dna' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'dna' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-dna'] ?? '') != '' ? (navigation.params['view-dna'] ?? '') : (find(spaceSettings.viewSlots, { id: 'dna' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'dna' }).label + '…', icon: 'plus' }] : [])",
                           },
                           onSelect: {
                             $if: {
                               condition: { $: "arg.id == '$new'" },
                               then: {
                                 $invoke: 'shell.startView',
-                                args: [{ $: "find(spaceStore.viewSlots, { id: 'dna' })" }],
+                                args: [{ $: "find(spaceSettings.viewSlots, { id: 'dna' })" }],
                               },
                               else: {
                                 $invoke: 'navigation.setParam',
@@ -31574,140 +32307,1159 @@ export const seedBundles: Bundle[] = [
                   accepts: { subject: 'space' },
                   subject: { $: "{ type: 'space', id: spaceSettings.currentSpace.id }" },
                   default: {
-                    type: 'Column',
-                    props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '500', gap: '600' },
-                    children: [
-                      {
-                        type: '$if',
-                        props: {
-                          condition: {
-                            $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' && sum([{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).map(g, count(g.classes))) == 0 && count(spaceSettings.policy.sentences) == 0",
-                          },
-                          then: {
-                            type: 'we-text',
-                            props: { variant: 'footnote', color: 'text-muted', italic: true },
-                            children: [
-                              'This space has defined nothing about itself yet. Add models, task states and more in its settings.',
-                            ],
-                          },
-                        },
+                    type: '$if',
+                    props: {
+                      condition: {
+                        $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all'",
                       },
-                      {
-                        type: '$if',
-                        props: {
-                          condition: {
-                            $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all'",
-                          },
-                          then: {
+                      then: {
+                        type: 'Row',
+                        props: { flex: '1', minHeight: '0', width: '100%' },
+                        children: [
+                          {
                             type: 'Column',
-                            props: { gap: '600' },
+                            props: {
+                              flex: '1',
+                              minWidth: '0',
+                              minHeight: '0',
+                              position: 'relative',
+                              overflow: 'hidden',
+                            },
                             children: [
                               {
-                                type: '$each',
+                                type: '$if',
                                 props: {
-                                  items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'models')",
+                                  condition: {
+                                    $: 'answered(recordTypes.declaredStatus) && answered(workflows.listStatus)',
                                   },
-                                  as: 'group',
+                                  then: {
+                                    type: 'GraphView',
+                                    props: {
+                                      seeds: {
+                                        source: 'social-dna',
+                                        options: {
+                                          flows: {
+                                            $: "workflows.list.filter(f, !f.archived).map(f, { name: f.name, label: f.label, entities: f.entities, steps: f.steps, moves: f.moves, field: f.name == vocabulary.taskFlow ? 'status' : '' })",
+                                          },
+                                          models: {
+                                            $: "distinct(recordTypes.spaceDefined.map(s, { id: s.name, name: s.name, label: s.name, icon: s.icon, version: s.version }), recordTypes.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, name: n }))",
+                                          },
+                                          templates: {
+                                            $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
+                                          },
+                                          known: {
+                                            $: 'recordTypes.creatable.map(k, { name: k.value, label: k.label, icon: k.icon })',
+                                          },
+                                          add: {
+                                            $: "workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace ? { flows: 'New flow', models: 'New model' } : { models: 'New model' }",
+                                          },
+                                        },
+                                      },
+                                      layout: {
+                                        type: 'bands',
+                                        options: {
+                                          bands: [
+                                            { id: 'flows', label: 'Flows' },
+                                            { id: 'models', label: 'Models' },
+                                            { id: 'templates', label: 'Templates' },
+                                          ],
+                                          anchor: 'models',
+                                        },
+                                      },
+                                      nodeStyle: [
+                                        {
+                                          style: {
+                                            shape: 'card',
+                                            width: { from: 'data.width' },
+                                            height: { from: 'data.height' },
+                                            color: 'surface',
+                                            borderWidth: 2,
+                                            content: 'definition',
+                                            contentMinZoom: 0.3,
+                                          },
+                                        },
+                                        { when: { type: 'dna-flow' }, style: { borderColor: 'warning-text' } },
+                                        { when: { type: 'dna-model' }, style: { borderColor: 'success-text' } },
+                                        { when: { type: 'dna-template' }, style: { borderColor: 'accent-text' } },
+                                        { when: { type: 'dna-add' }, style: { borderColor: 'border', dashed: true } },
+                                        { when: { 'data.builtIn': true }, style: { borderColor: 'border' } },
+                                      ],
+                                      edgeStyle: [
+                                        { when: { type: 'applies' }, style: { color: 'warning-text' } },
+                                        {
+                                          when: { type: 'changes' },
+                                          style: {
+                                            color: 'warning-text',
+                                            dashed: true,
+                                            showLabel: true,
+                                            labelPlate: true,
+                                          },
+                                        },
+                                        { when: { type: 'refers' }, style: { color: 'success-text' } },
+                                        { when: { type: 'renders' }, style: { color: 'accent-text' } },
+                                      ],
+                                      controls: ['zoom-in', 'zoom-out', 'fit'],
+                                      behaviours: ['pan-zoom', 'select'],
+                                      onNodeClick: [
+                                        {
+                                          $if: {
+                                            condition: { $: "event.type == 'dna-add' && event.data.name == 'models'" },
+                                            then: { $invoke: 'shell.openRecordTypeEditor' },
+                                          },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: "event.type == 'dna-add' && event.data.name == 'flows'" },
+                                            then: { $setLocal: 'newWorkflowOpen', value: true },
+                                          },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: "event.type == 'dna-flow'" },
+                                            then: { $setLocal: 'workflowEdit', value: null },
+                                          },
+                                        },
+                                        {
+                                          $if: {
+                                            condition: { $: "event.type == 'dna-flow'" },
+                                            then: { $setLocal: 'flow', value: { $: 'event.data.name' } },
+                                          },
+                                        },
+                                        {
+                                          $setLocal: 'picked',
+                                          value: {
+                                            $: "event.type != 'dna-add' ? event.type + '|' + event.data.name : local.picked",
+                                          },
+                                        },
+                                      ],
+                                      pressableCards: true,
+                                      showStatus: true,
+                                    },
+                                  },
+                                  else: {
+                                    type: 'Column',
+                                    props: { flex: '1', ax: 'center', ay: 'center' },
+                                    children: [{ type: 'we-animated-icon', props: { name: 'spinner', size: 'lg' } }],
+                                  },
+                                },
+                              },
+                              {
+                                type: 'Row',
+                                props: {
+                                  position: 'absolute',
+                                  right: '64px',
+                                  bottom: '300',
+                                  zIndex: 1,
+                                  gap: '400',
+                                  py: '200',
+                                  px: '300',
+                                  wrap: true,
+                                  r: 'surface',
+                                  bg: 'surface',
+                                  border: '1px solid border',
                                 },
                                 children: [
                                   {
-                                    type: 'Column',
-                                    props: { gap: '600' },
+                                    type: 'Row',
+                                    props: { gap: '200', ay: 'center' },
                                     children: [
+                                      { type: 'Row', props: { width: '28px', borderTop: '2px solid warning-text' } },
                                       {
+                                        type: 'we-text',
+                                        props: { variant: 'footnote', whiteSpace: 'nowrap' },
+                                        children: ['applies to'],
+                                      },
+                                    ],
+                                  },
+                                  {
+                                    type: 'Row',
+                                    props: { gap: '200', ay: 'center' },
+                                    children: [
+                                      { type: 'Row', props: { width: '28px', borderTop: '2px dashed warning-text' } },
+                                      {
+                                        type: 'we-text',
+                                        props: { variant: 'footnote', whiteSpace: 'nowrap' },
+                                        children: ['changes'],
+                                      },
+                                    ],
+                                  },
+                                  {
+                                    type: 'Row',
+                                    props: { gap: '200', ay: 'center' },
+                                    children: [
+                                      { type: 'Row', props: { width: '28px', borderTop: '2px solid success-text' } },
+                                      {
+                                        type: 'we-text',
+                                        props: { variant: 'footnote', whiteSpace: 'nowrap' },
+                                        children: ['refers to'],
+                                      },
+                                    ],
+                                  },
+                                  {
+                                    type: 'Row',
+                                    props: { gap: '200', ay: 'center' },
+                                    children: [
+                                      { type: 'Row', props: { width: '28px', borderTop: '2px solid accent-text' } },
+                                      {
+                                        type: 'we-text',
+                                        props: { variant: 'footnote', whiteSpace: 'nowrap' },
+                                        children: ['renders'],
+                                      },
+                                    ],
+                                  },
+                                ],
+                              },
+                            ],
+                          },
+                          {
+                            type: '$if',
+                            props: {
+                              condition: { $: 'local.workflowEdit || local.picked' },
+                              then: {
+                                type: 'Column',
+                                props: {
+                                  width: 'min(480px, 50%)',
+                                  flexShrink: '0',
+                                  minHeight: '0',
+                                  overflow: 'auto',
+                                  p: '400',
+                                  gap: '300',
+                                  bg: 'surface',
+                                  borderLeft: '1px solid border',
+                                },
+                                children: [
+                                  {
+                                    type: '$if',
+                                    props: {
+                                      condition: {
+                                        $: "local.workflowEdit || split(local.picked, '|')[0] == 'dna-flow'",
+                                      },
+                                      then: {
                                         type: 'Column',
-                                        props: { gap: '300' },
+                                        props: { gap: '300', width: '100%' },
                                         children: [
                                           {
-                                            type: 'Row',
-                                            props: { gap: '200', ay: 'center' },
-                                            children: [
-                                              { type: 'we-icon', props: { name: 'shapes', color: 'text-muted' } },
-                                              {
-                                                type: 'we-text',
-                                                props: { variant: 'subheading', fontWeight: 'semibold' },
-                                                children: [{ $: 'group.label' }],
+                                            type: '$if',
+                                            props: {
+                                              condition: { $: '!local.workflowEdit' },
+                                              then: {
+                                                type: 'Row',
+                                                props: { ax: 'end' },
+                                                children: [
+                                                  {
+                                                    type: 'we-button',
+                                                    props: {
+                                                      size: 'sm',
+                                                      variant: 'ghost',
+                                                      onClick: { $setLocal: 'picked', value: { $: "''" } },
+                                                    },
+                                                    children: [
+                                                      { type: 'we-icon', props: { name: 'x' } },
+                                                      { type: 'we-text', props: {}, children: ['Close'] },
+                                                    ],
+                                                  },
+                                                ],
                                               },
-                                              {
-                                                type: 'we-text',
-                                                props: { color: 'text-muted' },
-                                                children: [{ $: 'count(group.rows)' }],
-                                              },
-                                            ],
+                                            },
                                           },
                                           {
                                             type: '$if',
                                             props: {
-                                              condition: { $: 'count(group.rows) > 0' },
+                                              condition: { $: 'local.workflowEdit' },
                                               then: {
-                                                type: 'Grid',
-                                                props: { minChildWidth: '240px', gap: '300' },
+                                                type: 'Column',
+                                                props: { gap: '500', width: '100%' },
+                                                leaveGuard: {
+                                                  when: {
+                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).dirty',
+                                                  },
+                                                  message: 'This workflow is not saved.',
+                                                },
                                                 children: [
                                                   {
-                                                    type: '$each',
-                                                    props: { items: { $: 'group.rows' }, as: 'cls' },
+                                                    type: 'Column',
+                                                    props: { gap: '300' },
                                                     children: [
                                                       {
-                                                        type: 'we-button',
-                                                        props: {
-                                                          variant: 'bare',
-                                                          width: '100%',
-                                                          onClick: {
-                                                            $invoke: 'navigation.navigate',
-                                                            args: [
-                                                              { $: "navigation.spacePath + '/dna'" },
-                                                              { $: "{ query: { dna: 'model|' + cls.id } }" },
-                                                            ],
-                                                          },
-                                                        },
+                                                        type: 'Row',
+                                                        props: { gap: '300', ay: 'center', wrap: true },
                                                         children: [
                                                           {
-                                                            type: 'Card',
+                                                            type: '$if',
                                                             props: {
-                                                              bg: 'surface',
-                                                              gap: '300',
-                                                              width: '100%',
-                                                              height: '100%',
-                                                              direction: 'row',
-                                                              ay: 'center',
-                                                              border: '1px solid transparent',
-                                                              hoverProps: {
-                                                                border: '1px solid accent-border',
-                                                                shadow: 'glow',
+                                                              condition: {
+                                                                $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).isNew',
+                                                              },
+                                                              then: {
+                                                                type: 'we-input',
+                                                                props: {
+                                                                  label: 'Name',
+                                                                  value: {
+                                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).label',
+                                                                  },
+                                                                  onChange: {
+                                                                    $setLocal: 'workflowEdit',
+                                                                    value: {
+                                                                      $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setLabel', label: event.detail } })",
+                                                                    },
+                                                                  },
+                                                                },
+                                                              },
+                                                              else: {
+                                                                type: 'we-text',
+                                                                props: { variant: 'heading-sm' },
+                                                                children: [
+                                                                  {
+                                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).label',
+                                                                  },
+                                                                ],
+                                                              },
+                                                            },
+                                                          },
+                                                          { type: 'Row', props: { flex: '1' } },
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              variant: 'ghost',
+                                                              onClick: { $setLocal: 'workflowEdit', value: null },
+                                                            },
+                                                            children: [
+                                                              { type: 'we-text', props: {}, children: ['Cancel'] },
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              variant: 'solid',
+                                                              disabled: {
+                                                                $: 'count(workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).problems) > 0 || !workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).dirty',
+                                                              },
+                                                              onClick: {
+                                                                $invoke: 'workflows.save',
+                                                                args: [
+                                                                  {
+                                                                    $: 'workflowDefinition({ edit: local.workflowEdit })',
+                                                                  },
+                                                                  {
+                                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).isNew',
+                                                                  },
+                                                                ],
+                                                                onSuccess: [
+                                                                  { $setLocal: 'workflowEdit', value: null },
+                                                                  { $setLocal: 'flow', value: { $: 'result' } },
+                                                                ],
                                                               },
                                                             },
                                                             children: [
+                                                              { type: 'we-text', props: {}, children: ['Save'] },
+                                                            ],
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: 'we-input',
+                                                        props: {
+                                                          label: 'What it is for',
+                                                          value: {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).hint',
+                                                          },
+                                                          onChange: {
+                                                            $setLocal: 'workflowEdit',
+                                                            value: {
+                                                              $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setHint', hint: event.detail } })",
+                                                            },
+                                                          },
+                                                        },
+                                                      },
+                                                      {
+                                                        type: 'Row',
+                                                        props: { gap: '300', wrap: true },
+                                                        children: [
+                                                          {
+                                                            type: 'we-form-field',
+                                                            props: { label: 'For' },
+                                                            children: [
                                                               {
-                                                                type: 'we-icon',
+                                                                type: 'we-select',
                                                                 props: {
-                                                                  name: { $: 'cls.icon' },
-                                                                  color: 'accent-text',
-                                                                  size: 'md',
+                                                                  value: {
+                                                                    $: "workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).entities[0] ?? ''",
+                                                                  },
+                                                                  options: {
+                                                                    $: "[{ label: 'Any record', value: '' }, { label: 'Tasks', value: 'TaskBlock' }, { label: 'Notes and posts', value: 'CollectionBlock' }, { label: 'Events', value: 'EventBlock' }]",
+                                                                  },
+                                                                  onChange: {
+                                                                    $setLocal: 'workflowEdit',
+                                                                    value: {
+                                                                      $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setEntities', entities: event.detail ? [event.detail] : [] } })",
+                                                                    },
+                                                                  },
+                                                                },
+                                                              },
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: 'we-form-field',
+                                                            props: { label: 'Steps move' },
+                                                            children: [
+                                                              {
+                                                                type: 'we-select',
+                                                                props: {
+                                                                  value: {
+                                                                    $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).rule',
+                                                                  },
+                                                                  options: {
+                                                                    $: "[{ label: 'On to the next', value: 'next' }, { label: 'On, or back one', value: 'next-and-back' }, { label: 'Anywhere', value: 'any' }]",
+                                                                  },
+                                                                  onChange: {
+                                                                    $setLocal: 'workflowEdit',
+                                                                    value: {
+                                                                      $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setRule', rule: event.detail } })",
+                                                                    },
+                                                                  },
+                                                                },
+                                                              },
+                                                            ],
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: '$if',
+                                                        props: {
+                                                          condition: { $: 'local.workflowEdit.refused' },
+                                                          then: {
+                                                            type: 'we-text',
+                                                            props: { variant: 'footnote', color: 'danger' },
+                                                            children: [{ $: 'local.workflowEdit.refused' }],
+                                                          },
+                                                        },
+                                                      },
+                                                      {
+                                                        type: '$each',
+                                                        props: {
+                                                          items: {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).problems',
+                                                          },
+                                                          as: 'problem',
+                                                        },
+                                                        children: [
+                                                          {
+                                                            type: 'we-text',
+                                                            props: { variant: 'footnote', color: 'danger' },
+                                                            children: [{ $: 'problem' }],
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: '$if',
+                                                        props: {
+                                                          condition: {
+                                                            $: "workflows.capabilities.contention == 'stall'",
+                                                          },
+                                                          then: {
+                                                            type: 'we-text',
+                                                            props: { variant: 'footnote', color: 'text-faint' },
+                                                            children: [
+                                                              'If two moves out of one step are both agreed, the record stops there until somebody withdraws — so give the ends of a vote different numbers, or expect to settle a via.',
+                                                            ],
+                                                          },
+                                                        },
+                                                      },
+                                                      {
+                                                        type: '$if',
+                                                        props: {
+                                                          condition: {
+                                                            $: "workflows.capabilities.enforcement == 'peers'",
+                                                          },
+                                                          then: {
+                                                            type: 'we-text',
+                                                            props: { variant: 'footnote', color: 'text-faint' },
+                                                            children: [
+                                                              'These rules are kept by every member’s app. Somebody running other software could write past them, and nobody else’s screen would show it.',
+                                                            ],
+                                                          },
+                                                        },
+                                                      },
+                                                    ],
+                                                  },
+                                                  {
+                                                    type: 'Column',
+                                                    props: {
+                                                      gap: '32px',
+                                                      width: '100%',
+                                                      overflowX: 'auto',
+                                                      pb: '200',
+                                                      pt: '100',
+                                                      position: 'relative',
+                                                      zIndex: 0,
+                                                    },
+                                                    children: [
+                                                      {
+                                                        type: '$each',
+                                                        props: {
+                                                          items: {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).lanes',
+                                                          },
+                                                          as: 'lane',
+                                                        },
+                                                        children: [
+                                                          {
+                                                            type: 'Row',
+                                                            props: { ay: 'start', gap: '0', height: '176px' },
+                                                            children: [
+                                                              {
+                                                                type: '$if',
+                                                                props: {
+                                                                  condition: {
+                                                                    $: '!lane.main && lane.leavesLane >= 0',
+                                                                  },
+                                                                  then: {
+                                                                    type: 'Row',
+                                                                    props: { ay: 'start', gap: '0', flexShrink: '0' },
+                                                                    children: [
+                                                                      {
+                                                                        type: 'Row',
+                                                                        props: {
+                                                                          width: {
+                                                                            $: '`${(lane.column - 1) * 228 + 90}px`',
+                                                                          },
+                                                                          flexShrink: '0',
+                                                                        },
+                                                                      },
+                                                                      {
+                                                                        type: 'Column',
+                                                                        props: {
+                                                                          width: { $: "'138px'" },
+                                                                          mt: {
+                                                                            $: '`${176 - (lane.index - lane.leavesLane) * 208}px`',
+                                                                          },
+                                                                          height: {
+                                                                            $: '`${23 - (176 - (lane.index - lane.leavesLane) * 208)}px`',
+                                                                          },
+                                                                          borderLeft: '3px solid accent',
+                                                                          rbl: '500',
+                                                                          borderBottom: '3px solid accent',
+                                                                          flexShrink: '0',
+                                                                          position: 'relative',
+                                                                          zIndex: -1,
+                                                                        },
+                                                                      },
+                                                                    ],
+                                                                  },
                                                                 },
                                                               },
                                                               {
-                                                                type: 'Column',
-                                                                props: { flex: '1', minWidth: '0', gap: '100' },
+                                                                type: '$each',
+                                                                props: { items: { $: 'lane.steps' }, as: 'step' },
                                                                 children: [
                                                                   {
-                                                                    type: 'we-text',
-                                                                    props: { fontWeight: 'semibold', truncate: true },
-                                                                    children: [{ $: 'cls.label' }],
-                                                                  },
-                                                                  {
-                                                                    type: 'we-text',
-                                                                    props: {
-                                                                      variant: 'footnote',
-                                                                      color: 'text-muted',
-                                                                      truncate: true,
-                                                                    },
+                                                                    type: 'Row',
+                                                                    props: { ay: 'start', gap: '0', flexShrink: '0' },
                                                                     children: [
-                                                                      { $: 'cls.namespace ? cls.namespace : cls.id' },
+                                                                      {
+                                                                        type: '$if',
+                                                                        props: {
+                                                                          condition: { $: 'index > 0' },
+                                                                          then: {
+                                                                            type: 'we-divider',
+                                                                            props: {
+                                                                              width: '48px',
+                                                                              thickness: '3px',
+                                                                              color: 'accent',
+                                                                              mt: '21px',
+                                                                              flexShrink: '0',
+                                                                            },
+                                                                          },
+                                                                        },
+                                                                      },
+                                                                      {
+                                                                        type: 'Column',
+                                                                        props: {
+                                                                          gap: '100',
+                                                                          p: '300',
+                                                                          r: 'surface',
+                                                                          bg: 'surface-raised',
+                                                                          border: '1px solid border',
+                                                                          width: '180px',
+                                                                          height: '176px',
+                                                                          overflow: 'hidden',
+                                                                          flexShrink: '0',
+                                                                        },
+                                                                        children: [
+                                                                          {
+                                                                            type: 'Row',
+                                                                            props: { gap: '200', ay: 'center' },
+                                                                            children: [
+                                                                              {
+                                                                                type: 'we-text',
+                                                                                props: {
+                                                                                  fontWeight: 'semibold',
+                                                                                  truncate: true,
+                                                                                },
+                                                                                children: [{ $: 'step.label' }],
+                                                                              },
+                                                                              {
+                                                                                type: '$if',
+                                                                                props: {
+                                                                                  condition: { $: 'step.final' },
+                                                                                  then: {
+                                                                                    type: 'we-icon',
+                                                                                    props: {
+                                                                                      name: 'flag-checkered',
+                                                                                      size: 'sm',
+                                                                                    },
+                                                                                  },
+                                                                                },
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                          {
+                                                                            type: '$each',
+                                                                            props: {
+                                                                              items: { $: 'step.requires' },
+                                                                              as: 'need',
+                                                                            },
+                                                                            children: [
+                                                                              {
+                                                                                type: 'we-text',
+                                                                                props: {
+                                                                                  variant: 'footnote',
+                                                                                  color: 'text-muted',
+                                                                                  truncate: true,
+                                                                                },
+                                                                                children: [{ $: 'need' }],
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                          {
+                                                                            type: '$if',
+                                                                            props: {
+                                                                              condition: { $: 'step.hint' },
+                                                                              then: {
+                                                                                type: 'we-text',
+                                                                                props: {
+                                                                                  variant: 'footnote',
+                                                                                  color: 'text-faint',
+                                                                                  truncate: true,
+                                                                                },
+                                                                                children: [{ $: 'step.hint' }],
+                                                                              },
+                                                                            },
+                                                                          },
+                                                                          {
+                                                                            type: '$if',
+                                                                            props: {
+                                                                              condition: {
+                                                                                $: 'count(step.alsoFrom ?? [])',
+                                                                              },
+                                                                              then: {
+                                                                                type: 'Row',
+                                                                                props: { gap: '100', ay: 'center' },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-icon',
+                                                                                    props: {
+                                                                                      name: 'arrow-bend-down-right',
+                                                                                      size: 'xs',
+                                                                                      color: 'accent-text',
+                                                                                    },
+                                                                                  },
+                                                                                  {
+                                                                                    type: 'we-text',
+                                                                                    props: {
+                                                                                      variant: 'footnote',
+                                                                                      color: 'accent-text',
+                                                                                      truncate: true,
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        $: "`also from ${join(step.alsoFrom, ', ')}`",
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            },
+                                                                          },
+                                                                          {
+                                                                            type: 'Row',
+                                                                            props: { gap: '100', wrap: true },
+                                                                            children: [
+                                                                              {
+                                                                                type: 'we-tooltip',
+                                                                                props: {
+                                                                                  placement: 'top',
+                                                                                  content: 'Earlier',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-button',
+                                                                                    props: {
+                                                                                      variant: 'ghost',
+                                                                                      size: 'sm',
+                                                                                      square: true,
+                                                                                      label: 'Earlier',
+                                                                                      onClick: {
+                                                                                        $setLocal: 'workflowEdit',
+                                                                                        value: {
+                                                                                          $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'moveStep', name: step.name, by: -1 } })",
+                                                                                        },
+                                                                                      },
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        type: 'we-icon',
+                                                                                        props: {
+                                                                                          name: 'arrow-left',
+                                                                                          size: 'sm',
+                                                                                        },
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                              {
+                                                                                type: 'we-tooltip',
+                                                                                props: {
+                                                                                  placement: 'top',
+                                                                                  content: 'Later',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-button',
+                                                                                    props: {
+                                                                                      variant: 'ghost',
+                                                                                      size: 'sm',
+                                                                                      square: true,
+                                                                                      label: 'Later',
+                                                                                      onClick: {
+                                                                                        $setLocal: 'workflowEdit',
+                                                                                        value: {
+                                                                                          $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'moveStep', name: step.name, by: 1 } })",
+                                                                                        },
+                                                                                      },
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        type: 'we-icon',
+                                                                                        props: {
+                                                                                          name: 'arrow-right',
+                                                                                          size: 'sm',
+                                                                                        },
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                              {
+                                                                                type: 'we-tooltip',
+                                                                                props: {
+                                                                                  placement: 'top',
+                                                                                  content: 'Add a step after this one',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-button',
+                                                                                    props: {
+                                                                                      variant: 'ghost',
+                                                                                      size: 'sm',
+                                                                                      square: true,
+                                                                                      label:
+                                                                                        'Add a step after this one',
+                                                                                      onClick: [
+                                                                                        {
+                                                                                          $setLocal: 'addStepLane',
+                                                                                          value: { $: 'lane.index' },
+                                                                                        },
+                                                                                        {
+                                                                                          $setLocal: 'addStepAfter',
+                                                                                          value: { $: 'step.name' },
+                                                                                        },
+                                                                                      ],
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        type: 'we-icon',
+                                                                                        props: {
+                                                                                          name: 'plus',
+                                                                                          size: 'sm',
+                                                                                        },
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                              {
+                                                                                type: 'we-tooltip',
+                                                                                props: {
+                                                                                  placement: 'top',
+                                                                                  content: 'Branch from here',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-button',
+                                                                                    props: {
+                                                                                      variant: 'ghost',
+                                                                                      size: 'sm',
+                                                                                      square: true,
+                                                                                      label: 'Branch from here',
+                                                                                      onClick: {
+                                                                                        $setLocal: 'branchFrom',
+                                                                                        value: { $: 'step.name' },
+                                                                                      },
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        type: 'we-icon',
+                                                                                        props: {
+                                                                                          name: 'git-branch',
+                                                                                          size: 'sm',
+                                                                                        },
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                              {
+                                                                                type: 'we-tooltip',
+                                                                                props: {
+                                                                                  placement: 'top',
+                                                                                  content: 'Edit this step',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-button',
+                                                                                    props: {
+                                                                                      variant: 'ghost',
+                                                                                      size: 'sm',
+                                                                                      square: true,
+                                                                                      label: 'Edit this step',
+                                                                                      onClick: {
+                                                                                        $setLocal: 'editStep',
+                                                                                        value: { $: 'step.name' },
+                                                                                      },
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        type: 'we-icon',
+                                                                                        props: {
+                                                                                          name: 'pencil-simple',
+                                                                                          size: 'sm',
+                                                                                        },
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                              {
+                                                                                type: 'we-tooltip',
+                                                                                props: {
+                                                                                  placement: 'top',
+                                                                                  content: 'Remove this step',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-button',
+                                                                                    props: {
+                                                                                      variant: 'ghost',
+                                                                                      size: 'sm',
+                                                                                      square: true,
+                                                                                      label: 'Remove this step',
+                                                                                      onClick: {
+                                                                                        $setLocal: 'workflowEdit',
+                                                                                        value: {
+                                                                                          $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeStep', name: step.name } })",
+                                                                                        },
+                                                                                      },
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        type: 'we-icon',
+                                                                                        props: {
+                                                                                          name: 'trash',
+                                                                                          size: 'sm',
+                                                                                        },
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                        ],
+                                                                      },
                                                                     ],
                                                                   },
                                                                 ],
                                                               },
+                                                              {
+                                                                type: '$if',
+                                                                props: {
+                                                                  condition: {
+                                                                    $: '!lane.main && lane.rejoinsLane >= 0 && lane.rejoinsColumn > lane.lastColumn',
+                                                                  },
+                                                                  then: {
+                                                                    type: 'Column',
+                                                                    props: {
+                                                                      width: {
+                                                                        $: '`${(lane.rejoinsColumn - lane.lastColumn) * 228 - 90}px`',
+                                                                      },
+                                                                      mt: {
+                                                                        $: '`${176 - (lane.index - lane.rejoinsLane) * 208}px`',
+                                                                      },
+                                                                      height: {
+                                                                        $: '`${23 - (176 - (lane.index - lane.rejoinsLane) * 208)}px`',
+                                                                      },
+                                                                      borderRight: '3px solid accent',
+                                                                      rbr: '500',
+                                                                      borderBottom: '3px solid accent',
+                                                                      flexShrink: '0',
+                                                                      position: 'relative',
+                                                                      zIndex: -1,
+                                                                    },
+                                                                  },
+                                                                },
+                                                              },
+                                                              {
+                                                                type: '$if',
+                                                                props: {
+                                                                  condition: {
+                                                                    $: '!lane.main && lane.rejoins && lane.rejoinsColumn <= lane.lastColumn',
+                                                                  },
+                                                                  then: {
+                                                                    type: 'Row',
+                                                                    props: {
+                                                                      gap: '100',
+                                                                      ay: 'center',
+                                                                      mt: '12px',
+                                                                      ml: '200',
+                                                                      flexShrink: '0',
+                                                                    },
+                                                                    children: [
+                                                                      {
+                                                                        type: 'we-icon',
+                                                                        props: {
+                                                                          name: 'arrow-bend-left-up',
+                                                                          size: 'sm',
+                                                                          color: 'accent-text',
+                                                                        },
+                                                                      },
+                                                                      {
+                                                                        type: 'we-text',
+                                                                        props: {
+                                                                          variant: 'footnote',
+                                                                          color: 'text-muted',
+                                                                        },
+                                                                        children: [
+                                                                          { $: '`back to ${lane.rejoinsLabel}`' },
+                                                                        ],
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
+                                                              },
+                                                              {
+                                                                type: 'Row',
+                                                                props: {
+                                                                  gap: '200',
+                                                                  ay: 'center',
+                                                                  mt: '8px',
+                                                                  ml: '300',
+                                                                  flexShrink: '0',
+                                                                },
+                                                                children: [
+                                                                  {
+                                                                    type: 'we-tooltip',
+                                                                    props: {
+                                                                      placement: 'top',
+                                                                      content: 'Add a step to the start of this lane',
+                                                                    },
+                                                                    children: [
+                                                                      {
+                                                                        type: 'we-button',
+                                                                        props: {
+                                                                          variant: 'ghost',
+                                                                          size: 'sm',
+                                                                          square: true,
+                                                                          label: 'Add a step to the start of this lane',
+                                                                          onClick: [
+                                                                            {
+                                                                              $setLocal: 'addStepLane',
+                                                                              value: { $: 'lane.index' },
+                                                                            },
+                                                                            { $setLocal: 'addStepAfter', value: '' },
+                                                                          ],
+                                                                        },
+                                                                        children: [
+                                                                          {
+                                                                            type: 'we-icon',
+                                                                            props: { name: 'plus', size: 'sm' },
+                                                                          },
+                                                                        ],
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                  {
+                                                                    type: '$if',
+                                                                    props: {
+                                                                      condition: { $: '!lane.main' },
+                                                                      then: {
+                                                                        type: 'we-select',
+                                                                        props: {
+                                                                          fit: true,
+                                                                          size: 'sm',
+                                                                          value: { $: 'lane.rejoins' },
+                                                                          options: {
+                                                                            $: "distinct([{ label: 'Ends here', value: '' }], workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: 'Rejoins at ' + s.label, value: s.name }))",
+                                                                          },
+                                                                          onChange: {
+                                                                            $setLocal: 'workflowEdit',
+                                                                            value: {
+                                                                              $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'setBranchEnd', lane: lane.index, rejoins: event.detail } })",
+                                                                            },
+                                                                          },
+                                                                        },
+                                                                      },
+                                                                    },
+                                                                  },
+                                                                ],
+                                                              },
+                                                            ],
+                                                          },
+                                                        ],
+                                                      },
+                                                    ],
+                                                  },
+                                                  {
+                                                    type: 'Column',
+                                                    props: { gap: '200' },
+                                                    children: [
+                                                      {
+                                                        type: '$if',
+                                                        props: {
+                                                          condition: {
+                                                            $: 'count(workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).exceptions) || true',
+                                                          },
+                                                          then: {
+                                                            type: 'we-text',
+                                                            props: { variant: 'label', color: 'text-muted' },
+                                                            children: ['Other moves'],
+                                                          },
+                                                        },
+                                                      },
+                                                      {
+                                                        type: '$each',
+                                                        props: {
+                                                          items: {
+                                                            $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).exceptions',
+                                                          },
+                                                          as: 'move',
+                                                        },
+                                                        children: [
+                                                          {
+                                                            type: 'Row',
+                                                            props: { gap: '200', ay: 'center' },
+                                                            children: [
+                                                              {
+                                                                type: 'we-text',
+                                                                props: { variant: 'footnote' },
+                                                                children: [
+                                                                  { $: '`${move.fromLabel} → ${move.toLabel}`' },
+                                                                ],
+                                                              },
+                                                              {
+                                                                type: 'we-tooltip',
+                                                                props: {
+                                                                  placement: 'top',
+                                                                  content: 'Remove this move',
+                                                                },
+                                                                children: [
+                                                                  {
+                                                                    type: 'we-button',
+                                                                    props: {
+                                                                      variant: 'ghost',
+                                                                      size: 'sm',
+                                                                      square: true,
+                                                                      label: 'Remove this move',
+                                                                      onClick: {
+                                                                        $setLocal: 'workflowEdit',
+                                                                        value: {
+                                                                          $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeException', from: move.from, to: move.to } })",
+                                                                        },
+                                                                      },
+                                                                    },
+                                                                    children: [
+                                                                      {
+                                                                        type: 'we-icon',
+                                                                        props: { name: 'x', size: 'sm' },
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                ],
+                                                              },
+                                                            ],
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: 'Row',
+                                                        props: { gap: '200', ay: 'center', wrap: true },
+                                                        children: [
+                                                          {
+                                                            type: 'we-select',
+                                                            props: {
+                                                              fit: true,
+                                                              size: 'sm',
+                                                              placeholder: 'From',
+                                                              value: { $: 'local.excFrom' },
+                                                              options: {
+                                                                $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: s.label, value: s.name })',
+                                                              },
+                                                              onChange: {
+                                                                $setLocal: 'excFrom',
+                                                                value: { $: 'event.detail' },
+                                                              },
+                                                            },
+                                                          },
+                                                          {
+                                                            type: 'we-icon',
+                                                            props: { name: 'arrow-right', size: 'sm' },
+                                                          },
+                                                          {
+                                                            type: 'we-select',
+                                                            props: {
+                                                              fit: true,
+                                                              size: 'sm',
+                                                              placeholder: 'To',
+                                                              value: { $: 'local.excTo' },
+                                                              options: {
+                                                                $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: s.label, value: s.name })',
+                                                              },
+                                                              onChange: {
+                                                                $setLocal: 'excTo',
+                                                                value: { $: 'event.detail' },
+                                                              },
+                                                            },
+                                                          },
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              size: 'sm',
+                                                              variant: 'soft',
+                                                              disabled: { $: '!local.excFrom || !local.excTo' },
+                                                              onClick: [
+                                                                {
+                                                                  $setLocal: 'workflowEdit',
+                                                                  value: {
+                                                                    $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addException', from: local.excFrom, to: local.excTo } })",
+                                                                  },
+                                                                },
+                                                                { $setLocal: 'excFrom', value: '' },
+                                                                { $setLocal: 'excTo', value: '' },
+                                                              ],
+                                                            },
+                                                            children: [
+                                                              { type: 'we-text', props: {}, children: ['Add move'] },
                                                             ],
                                                           },
                                                         ],
@@ -31717,109 +33469,1640 @@ export const seedBundles: Bundle[] = [
                                                 ],
                                               },
                                               else: {
-                                                type: 'we-text',
-                                                props: { variant: 'footnote', color: 'text-muted', italic: true },
-                                                children: ["No models yet. Add one in the space's settings."],
+                                                type: '$if',
+                                                props: {
+                                                  condition: { $: 'workflows.details[local.flow]' },
+                                                  then: {
+                                                    type: 'Column',
+                                                    props: { gap: '500', width: '100%' },
+                                                    children: [
+                                                      {
+                                                        type: 'Column',
+                                                        props: { gap: '200' },
+                                                        children: [
+                                                          {
+                                                            type: 'Row',
+                                                            props: { gap: '300', ay: 'center', wrap: true },
+                                                            children: [
+                                                              {
+                                                                type: 'we-text',
+                                                                props: { variant: 'heading-sm' },
+                                                                children: [
+                                                                  { $: 'workflows.details[local.flow].label' },
+                                                                ],
+                                                              },
+                                                              {
+                                                                type: '$if',
+                                                                props: {
+                                                                  condition: {
+                                                                    $: 'workflows.details[local.flow].archived',
+                                                                  },
+                                                                  then: {
+                                                                    type: 'Row',
+                                                                    props: {
+                                                                      px: '200',
+                                                                      py: '100',
+                                                                      r: 'full',
+                                                                      bg: 'surface-sunken',
+                                                                      ay: 'center',
+                                                                      gap: '100',
+                                                                    },
+                                                                    children: [
+                                                                      {
+                                                                        type: 'we-text',
+                                                                        props: {
+                                                                          variant: 'footnote',
+                                                                          whiteSpace: 'nowrap',
+                                                                        },
+                                                                        children: ['Archived'],
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
+                                                              },
+                                                              { type: 'Row', props: { flex: '1' } },
+                                                              {
+                                                                type: '$if',
+                                                                props: {
+                                                                  condition: {
+                                                                    $: 'shell && (local.flow == vocabulary.taskFlow)',
+                                                                  },
+                                                                  then: {
+                                                                    type: 'we-button',
+                                                                    props: {
+                                                                      size: 'sm',
+                                                                      variant: 'soft',
+                                                                      onClick: {
+                                                                        $invoke: 'shell.openSpaceSettings',
+                                                                        args: ['vocabulary'],
+                                                                      },
+                                                                    },
+                                                                    children: [
+                                                                      {
+                                                                        type: 'we-text',
+                                                                        props: {},
+                                                                        children: ['Edit in Task states'],
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
+                                                              },
+                                                              {
+                                                                type: '$if',
+                                                                props: {
+                                                                  condition: {
+                                                                    $: 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace && !(local.flow == vocabulary.taskFlow)',
+                                                                  },
+                                                                  then: {
+                                                                    type: 'Row',
+                                                                    props: { gap: '200' },
+                                                                    children: [
+                                                                      {
+                                                                        type: '$if',
+                                                                        props: {
+                                                                          condition: {
+                                                                            $: 'workflows.details[local.flow].editable && workflowLanes({ definition: workflows.details[local.flow].definition, steps: workflows.details[local.flow].steps }).fits',
+                                                                          },
+                                                                          then: {
+                                                                            type: 'we-button',
+                                                                            props: {
+                                                                              size: 'sm',
+                                                                              variant: 'soft',
+                                                                              onClick: {
+                                                                                $setLocal: 'workflowEdit',
+                                                                                value: {
+                                                                                  $: 'workflowDraftOpen({ definition: workflows.details[local.flow].definition })',
+                                                                                },
+                                                                              },
+                                                                            },
+                                                                            children: [
+                                                                              {
+                                                                                type: 'we-text',
+                                                                                props: {},
+                                                                                children: ['Edit'],
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                        },
+                                                                      },
+                                                                      {
+                                                                        type: 'we-button',
+                                                                        props: {
+                                                                          size: 'sm',
+                                                                          variant: 'ghost',
+                                                                          onClick: {
+                                                                            $invoke: 'ops.core.setWorkflowArchived',
+                                                                            args: [
+                                                                              {
+                                                                                $: '{ space: spaceSettings.currentSpace.id, workflow: local.flow, archived: !workflows.details[local.flow].archived }',
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                        },
+                                                                        children: [
+                                                                          {
+                                                                            type: 'we-text',
+                                                                            props: {},
+                                                                            children: [
+                                                                              {
+                                                                                $: "workflows.details[local.flow].archived ? 'Bring back' : 'Archive'",
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                        ],
+                                                                      },
+                                                                      {
+                                                                        type: '$if',
+                                                                        props: {
+                                                                          condition: {
+                                                                            $: 'answered(workflows.details[local.flow].recordsStatus) && !count(workflows.details[local.flow].records)',
+                                                                          },
+                                                                          then: {
+                                                                            type: 'we-button',
+                                                                            props: {
+                                                                              size: 'sm',
+                                                                              variant: 'ghost',
+                                                                              onClick: {
+                                                                                $invoke: 'workflows.remove',
+                                                                                args: [{ $: 'local.flow' }],
+                                                                                onSuccess: [
+                                                                                  { $setLocal: 'flow', value: '' },
+                                                                                ],
+                                                                              },
+                                                                            },
+                                                                            children: [
+                                                                              {
+                                                                                type: 'we-text',
+                                                                                props: {},
+                                                                                children: ['Delete'],
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                        },
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
+                                                              },
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: '$if',
+                                                            props: {
+                                                              condition: { $: 'workflows.details[local.flow].hint' },
+                                                              then: {
+                                                                type: 'we-text',
+                                                                props: { color: 'text-muted' },
+                                                                children: [{ $: 'workflows.details[local.flow].hint' }],
+                                                              },
+                                                            },
+                                                          },
+                                                          {
+                                                            type: 'we-text',
+                                                            props: { variant: 'footnote', color: 'text-muted' },
+                                                            children: [
+                                                              {
+                                                                $: "workflows.details[local.flow].rule == 'any' ? 'Any step can move to any other.' : workflows.details[local.flow].rule == 'next-and-back' ? 'Each step moves on to the next, or back to the one before.' : 'Each step moves on to the next.'",
+                                                              },
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: '$if',
+                                                            props: {
+                                                              condition: {
+                                                                $: '!workflowLanes({ definition: workflows.details[local.flow].definition, steps: workflows.details[local.flow].steps }).fits',
+                                                              },
+                                                              then: {
+                                                                type: 'we-text',
+                                                                props: { variant: 'footnote', color: 'text-faint' },
+                                                                children: [
+                                                                  'This workflow was not written as lanes, so it is shown as one line with every other move listed below it.',
+                                                                ],
+                                                              },
+                                                            },
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: 'Row',
+                                                        props: { gap: '200' },
+                                                        children: [
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              size: 'sm',
+                                                              variant: {
+                                                                $: "local.workflowAsGraph ? 'ghost' : 'soft'",
+                                                              },
+                                                              onClick: { $setLocal: 'workflowAsGraph', value: false },
+                                                            },
+                                                            children: [
+                                                              { type: 'we-text', props: {}, children: ['Lanes'] },
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              size: 'sm',
+                                                              variant: {
+                                                                $: "local.workflowAsGraph ? 'soft' : 'ghost'",
+                                                              },
+                                                              onClick: { $setLocal: 'workflowAsGraph', value: true },
+                                                            },
+                                                            children: [
+                                                              { type: 'we-text', props: {}, children: ['Graph'] },
+                                                            ],
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: '$if',
+                                                        props: {
+                                                          condition: { $: 'local.workflowAsGraph' },
+                                                          then: {
+                                                            type: 'Column',
+                                                            props: {
+                                                              width: '100%',
+                                                              height: '480px',
+                                                              r: 'surface',
+                                                              border: '1px solid border',
+                                                              overflow: 'hidden',
+                                                            },
+                                                            children: [
+                                                              {
+                                                                type: 'GraphView',
+                                                                props: {
+                                                                  seeds: {
+                                                                    literal: true,
+                                                                    nodes: {
+                                                                      $: "(workflows.details[local.flow].steps ?? []).map(s, { id: 'step:' + s.name, kind: 'cluster', type: 'workflow-step', label: s.label + (count(s.requires) ? '\\n' + join(s.requires, '\\n') : '') + (s.hint ? '\\n' + s.hint : ''), data: { final: s.final } })",
+                                                                    },
+                                                                    edges: {
+                                                                      $: "(workflows.list.find(w, w.name == local.flow).moves ?? []).map(m, { id: m.from + '>' + m.to, source: 'step:' + m.from, target: 'step:' + m.to, type: 'move' })",
+                                                                    },
+                                                                  },
+                                                                  layout: {
+                                                                    type: 'tree',
+                                                                    options: {
+                                                                      direction: 'right',
+                                                                      levelGap: 290,
+                                                                      siblingGap: 166,
+                                                                    },
+                                                                  },
+                                                                  nodeStyle: [
+                                                                    {
+                                                                      style: {
+                                                                        shape: 'card',
+                                                                        width: 170,
+                                                                        height: 96,
+                                                                        color: 'surface-raised',
+                                                                      },
+                                                                    },
+                                                                    {
+                                                                      when: { 'data.final': true },
+                                                                      style: {
+                                                                        borderColor: 'accent-text',
+                                                                        borderWidth: 2,
+                                                                      },
+                                                                    },
+                                                                  ],
+                                                                  edgeStyle: [{ style: { color: 'accent-text' } }],
+                                                                  controls: ['zoom-in', 'zoom-out', 'fit'],
+                                                                  behaviours: ['pan-zoom'],
+                                                                },
+                                                              },
+                                                            ],
+                                                          },
+                                                          else: {
+                                                            type: 'Column',
+                                                            props: { gap: '500', width: '100%' },
+                                                            children: [
+                                                              {
+                                                                type: 'Column',
+                                                                props: {
+                                                                  gap: '32px',
+                                                                  width: '100%',
+                                                                  overflowX: 'auto',
+                                                                  pb: '200',
+                                                                  pt: '100',
+                                                                  position: 'relative',
+                                                                  zIndex: 0,
+                                                                },
+                                                                children: [
+                                                                  {
+                                                                    type: '$each',
+                                                                    props: {
+                                                                      items: {
+                                                                        $: 'workflowLanes({ definition: workflows.details[local.flow].definition, steps: workflows.details[local.flow].steps }).lanes',
+                                                                      },
+                                                                      as: 'lane',
+                                                                    },
+                                                                    children: [
+                                                                      {
+                                                                        type: 'Row',
+                                                                        props: {
+                                                                          ay: 'start',
+                                                                          gap: '0',
+                                                                          height: '112px',
+                                                                        },
+                                                                        children: [
+                                                                          {
+                                                                            type: '$if',
+                                                                            props: {
+                                                                              condition: {
+                                                                                $: '!lane.main && lane.leavesLane >= 0',
+                                                                              },
+                                                                              then: {
+                                                                                type: 'Row',
+                                                                                props: {
+                                                                                  ay: 'start',
+                                                                                  gap: '0',
+                                                                                  flexShrink: '0',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'Row',
+                                                                                    props: {
+                                                                                      width: {
+                                                                                        $: '`${(lane.column - 1) * 228 + 90}px`',
+                                                                                      },
+                                                                                      flexShrink: '0',
+                                                                                    },
+                                                                                  },
+                                                                                  {
+                                                                                    type: 'Column',
+                                                                                    props: {
+                                                                                      width: { $: "'138px'" },
+                                                                                      mt: {
+                                                                                        $: '`${112 - (lane.index - lane.leavesLane) * 144}px`',
+                                                                                      },
+                                                                                      height: {
+                                                                                        $: '`${23 - (112 - (lane.index - lane.leavesLane) * 144)}px`',
+                                                                                      },
+                                                                                      borderLeft: '3px solid accent',
+                                                                                      rbl: '500',
+                                                                                      borderBottom: '3px solid accent',
+                                                                                      flexShrink: '0',
+                                                                                      position: 'relative',
+                                                                                      zIndex: -1,
+                                                                                    },
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            },
+                                                                          },
+                                                                          {
+                                                                            type: '$each',
+                                                                            props: {
+                                                                              items: { $: 'lane.steps' },
+                                                                              as: 'step',
+                                                                            },
+                                                                            children: [
+                                                                              {
+                                                                                type: 'Row',
+                                                                                props: {
+                                                                                  ay: 'start',
+                                                                                  gap: '0',
+                                                                                  flexShrink: '0',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: '$if',
+                                                                                    props: {
+                                                                                      condition: { $: 'index > 0' },
+                                                                                      then: {
+                                                                                        type: 'we-divider',
+                                                                                        props: {
+                                                                                          width: '48px',
+                                                                                          thickness: '3px',
+                                                                                          color: 'accent',
+                                                                                          mt: '21px',
+                                                                                          flexShrink: '0',
+                                                                                        },
+                                                                                      },
+                                                                                    },
+                                                                                  },
+                                                                                  {
+                                                                                    type: 'Column',
+                                                                                    props: {
+                                                                                      gap: '100',
+                                                                                      p: '300',
+                                                                                      r: 'surface',
+                                                                                      bg: 'surface-raised',
+                                                                                      border: '1px solid border',
+                                                                                      width: '180px',
+                                                                                      height: '112px',
+                                                                                      overflow: 'hidden',
+                                                                                      flexShrink: '0',
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        type: 'Row',
+                                                                                        props: {
+                                                                                          gap: '200',
+                                                                                          ay: 'center',
+                                                                                        },
+                                                                                        children: [
+                                                                                          {
+                                                                                            type: 'we-text',
+                                                                                            props: {
+                                                                                              fontWeight: 'semibold',
+                                                                                              truncate: true,
+                                                                                            },
+                                                                                            children: [
+                                                                                              { $: 'step.label' },
+                                                                                            ],
+                                                                                          },
+                                                                                          {
+                                                                                            type: '$if',
+                                                                                            props: {
+                                                                                              condition: {
+                                                                                                $: 'step.final',
+                                                                                              },
+                                                                                              then: {
+                                                                                                type: 'we-icon',
+                                                                                                props: {
+                                                                                                  name: 'flag-checkered',
+                                                                                                  size: 'sm',
+                                                                                                },
+                                                                                              },
+                                                                                            },
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                      {
+                                                                                        type: '$each',
+                                                                                        props: {
+                                                                                          items: { $: 'step.requires' },
+                                                                                          as: 'need',
+                                                                                        },
+                                                                                        children: [
+                                                                                          {
+                                                                                            type: 'we-text',
+                                                                                            props: {
+                                                                                              variant: 'footnote',
+                                                                                              color: 'text-muted',
+                                                                                              truncate: true,
+                                                                                            },
+                                                                                            children: [{ $: 'need' }],
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                      {
+                                                                                        type: '$if',
+                                                                                        props: {
+                                                                                          condition: { $: 'step.hint' },
+                                                                                          then: {
+                                                                                            type: 'we-text',
+                                                                                            props: {
+                                                                                              variant: 'footnote',
+                                                                                              color: 'text-faint',
+                                                                                              truncate: true,
+                                                                                            },
+                                                                                            children: [
+                                                                                              { $: 'step.hint' },
+                                                                                            ],
+                                                                                          },
+                                                                                        },
+                                                                                      },
+                                                                                      {
+                                                                                        type: '$if',
+                                                                                        props: {
+                                                                                          condition: {
+                                                                                            $: 'count(step.alsoFrom ?? [])',
+                                                                                          },
+                                                                                          then: {
+                                                                                            type: 'Row',
+                                                                                            props: {
+                                                                                              gap: '100',
+                                                                                              ay: 'center',
+                                                                                            },
+                                                                                            children: [
+                                                                                              {
+                                                                                                type: 'we-icon',
+                                                                                                props: {
+                                                                                                  name: 'arrow-bend-down-right',
+                                                                                                  size: 'xs',
+                                                                                                  color: 'accent-text',
+                                                                                                },
+                                                                                              },
+                                                                                              {
+                                                                                                type: 'we-text',
+                                                                                                props: {
+                                                                                                  variant: 'footnote',
+                                                                                                  color: 'accent-text',
+                                                                                                  truncate: true,
+                                                                                                },
+                                                                                                children: [
+                                                                                                  {
+                                                                                                    $: "`also from ${join(step.alsoFrom, ', ')}`",
+                                                                                                  },
+                                                                                                ],
+                                                                                              },
+                                                                                            ],
+                                                                                          },
+                                                                                        },
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                          {
+                                                                            type: '$if',
+                                                                            props: {
+                                                                              condition: {
+                                                                                $: '!lane.main && lane.rejoinsLane >= 0 && lane.rejoinsColumn > lane.lastColumn',
+                                                                              },
+                                                                              then: {
+                                                                                type: 'Column',
+                                                                                props: {
+                                                                                  width: {
+                                                                                    $: '`${(lane.rejoinsColumn - lane.lastColumn) * 228 - 90}px`',
+                                                                                  },
+                                                                                  mt: {
+                                                                                    $: '`${112 - (lane.index - lane.rejoinsLane) * 144}px`',
+                                                                                  },
+                                                                                  height: {
+                                                                                    $: '`${23 - (112 - (lane.index - lane.rejoinsLane) * 144)}px`',
+                                                                                  },
+                                                                                  borderRight: '3px solid accent',
+                                                                                  rbr: '500',
+                                                                                  borderBottom: '3px solid accent',
+                                                                                  flexShrink: '0',
+                                                                                  position: 'relative',
+                                                                                  zIndex: -1,
+                                                                                },
+                                                                              },
+                                                                            },
+                                                                          },
+                                                                          {
+                                                                            type: '$if',
+                                                                            props: {
+                                                                              condition: {
+                                                                                $: '!lane.main && lane.rejoins && lane.rejoinsColumn <= lane.lastColumn',
+                                                                              },
+                                                                              then: {
+                                                                                type: 'Row',
+                                                                                props: {
+                                                                                  gap: '100',
+                                                                                  ay: 'center',
+                                                                                  mt: '12px',
+                                                                                  ml: '200',
+                                                                                  flexShrink: '0',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-icon',
+                                                                                    props: {
+                                                                                      name: 'arrow-bend-left-up',
+                                                                                      size: 'sm',
+                                                                                      color: 'accent-text',
+                                                                                    },
+                                                                                  },
+                                                                                  {
+                                                                                    type: 'we-text',
+                                                                                    props: {
+                                                                                      variant: 'footnote',
+                                                                                      color: 'text-muted',
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        $: '`back to ${lane.rejoinsLabel}`',
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            },
+                                                                          },
+                                                                        ],
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                ],
+                                                              },
+                                                            ],
+                                                          },
+                                                        },
+                                                      },
+                                                      { type: 'we-divider' },
+                                                      {
+                                                        type: 'Row',
+                                                        props: { gap: '200', ay: 'center', wrap: true },
+                                                        children: [
+                                                          {
+                                                            type: 'we-text',
+                                                            props: { variant: 'label' },
+                                                            children: ['Going through it'],
+                                                          },
+                                                          {
+                                                            type: 'Row',
+                                                            props: {
+                                                              px: '200',
+                                                              py: '100',
+                                                              r: 'full',
+                                                              bg: 'surface-sunken',
+                                                              ay: 'center',
+                                                              gap: '100',
+                                                            },
+                                                            children: [
+                                                              {
+                                                                type: 'we-text',
+                                                                props: { variant: 'footnote', whiteSpace: 'nowrap' },
+                                                                children: [
+                                                                  { $: 'count(workflows.details[local.flow].records)' },
+                                                                ],
+                                                              },
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: '$if',
+                                                            props: {
+                                                              condition: {
+                                                                $: 'count(workflows.details[local.flow].records) > 1',
+                                                              },
+                                                              then: {
+                                                                type: 'we-text',
+                                                                props: { variant: 'footnote', color: 'text-faint' },
+                                                                children: ['Newest first'],
+                                                              },
+                                                            },
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: '$if',
+                                                        props: {
+                                                          condition: {
+                                                            $: 'count(workflows.details[local.flow].records)',
+                                                          },
+                                                          then: {
+                                                            type: 'Column',
+                                                            props: { gap: '200' },
+                                                            children: [
+                                                              {
+                                                                type: '$each',
+                                                                props: {
+                                                                  items: { $: 'workflows.details[local.flow].records' },
+                                                                  as: 'rec',
+                                                                },
+                                                                children: [
+                                                                  {
+                                                                    type: 'Column',
+                                                                    props: {
+                                                                      gap: '200',
+                                                                      p: '300',
+                                                                      r: 'surface',
+                                                                      border: {
+                                                                        $: "(rec.record == navigation.params.card) ? '1px solid accent' : '1px solid border'",
+                                                                      },
+                                                                      bg: {
+                                                                        $: "(rec.record == navigation.params.card) ? 'accent-soft' : 'surface'",
+                                                                      },
+                                                                    },
+                                                                    children: [
+                                                                      {
+                                                                        type: 'Row',
+                                                                        props: { gap: '300', ay: 'center', wrap: true },
+                                                                        children: [
+                                                                          {
+                                                                            type: 'we-button',
+                                                                            props: {
+                                                                              variant: 'bare',
+                                                                              onClick: [
+                                                                                {
+                                                                                  $invoke: 'navigation.setParam',
+                                                                                  args: ['card', { $: 'rec.record' }],
+                                                                                },
+                                                                                {
+                                                                                  $invoke: 'navigation.setParam',
+                                                                                  args: ['cardOn', ''],
+                                                                                },
+                                                                              ],
+                                                                            },
+                                                                            children: [
+                                                                              {
+                                                                                type: 'Column',
+                                                                                props: { gap: '0', ax: 'start' },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-text',
+                                                                                    props: {
+                                                                                      truncate: true,
+                                                                                      maxWidth: '360px',
+                                                                                    },
+                                                                                    children: [{ $: 'rec.title' }],
+                                                                                  },
+                                                                                  {
+                                                                                    type: 'we-text',
+                                                                                    props: {
+                                                                                      variant: 'footnote',
+                                                                                      color: 'text-muted',
+                                                                                      truncate: true,
+                                                                                      maxWidth: '360px',
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        $: "(rec.kind ? rec.kind + ' in ' : 'In ') + workflows.details[local.flow].label + (rec.stateLabel ? ' · at ' + rec.stateLabel : '')",
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                          {
+                                                                            type: '$if',
+                                                                            props: {
+                                                                              condition: { $: 'rec.startedAt' },
+                                                                              then: {
+                                                                                type: 'Row',
+                                                                                props: {
+                                                                                  gap: '100',
+                                                                                  ay: 'center',
+                                                                                  flexShrink: '0',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-text',
+                                                                                    props: {
+                                                                                      variant: 'footnote',
+                                                                                      color: 'text-faint',
+                                                                                    },
+                                                                                    children: ['started'],
+                                                                                  },
+                                                                                  {
+                                                                                    type: 'we-timestamp',
+                                                                                    props: {
+                                                                                      value: { $: 'rec.startedAt' },
+                                                                                      relative: true,
+                                                                                      color: 'text-faint',
+                                                                                      fontSize: '100',
+                                                                                    },
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            },
+                                                                          },
+                                                                          {
+                                                                            type: '$if',
+                                                                            props: {
+                                                                              condition: { $: 'rec.stalled' },
+                                                                              then: {
+                                                                                type: 'Row',
+                                                                                props: {
+                                                                                  px: '200',
+                                                                                  py: '100',
+                                                                                  r: 'full',
+                                                                                  bg: 'warning-soft',
+                                                                                  ay: 'center',
+                                                                                  gap: '100',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-text',
+                                                                                    props: { variant: 'footnote' },
+                                                                                    children: [
+                                                                                      'Stuck between two moves — one has to be withdrawn',
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            },
+                                                                          },
+                                                                          { type: 'Row', props: { flex: '1' } },
+                                                                          {
+                                                                            type: 'we-tooltip',
+                                                                            props: {
+                                                                              placement: 'top',
+                                                                              content: 'What has happened to it',
+                                                                            },
+                                                                            children: [
+                                                                              {
+                                                                                type: 'we-button',
+                                                                                props: {
+                                                                                  variant: 'ghost',
+                                                                                  size: 'sm',
+                                                                                  square: true,
+                                                                                  label: 'What has happened to it',
+                                                                                  onClick: [
+                                                                                    {
+                                                                                      $invoke: 'workflows.loadMoves',
+                                                                                      args: [
+                                                                                        { $: 'local.flow' },
+                                                                                        { $: 'rec.record' },
+                                                                                      ],
+                                                                                    },
+                                                                                    {
+                                                                                      $setLocal: 'historyOf',
+                                                                                      value: {
+                                                                                        $: "local.historyOf == rec.record ? '' : rec.record",
+                                                                                      },
+                                                                                    },
+                                                                                  ],
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-icon',
+                                                                                    props: {
+                                                                                      name: 'clock-counter-clockwise',
+                                                                                      size: 'sm',
+                                                                                    },
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                        ],
+                                                                      },
+                                                                      {
+                                                                        type: 'Row',
+                                                                        props: { gap: '100', ay: 'center', wrap: true },
+                                                                        children: [
+                                                                          {
+                                                                            type: '$each',
+                                                                            props: {
+                                                                              items: { $: 'rec.walk' },
+                                                                              as: 'step',
+                                                                            },
+                                                                            children: [
+                                                                              {
+                                                                                type: 'Row',
+                                                                                props: { gap: '100', ay: 'center' },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: '$if',
+                                                                                    props: {
+                                                                                      condition: { $: 'index > 0' },
+                                                                                      then: {
+                                                                                        type: 'we-divider',
+                                                                                        props: {
+                                                                                          width: '24px',
+                                                                                          thickness: '3px',
+                                                                                          color: {
+                                                                                            $: "step.at == 'ahead' ? 'border' : 'accent'",
+                                                                                          },
+                                                                                        },
+                                                                                      },
+                                                                                    },
+                                                                                  },
+                                                                                  {
+                                                                                    type: 'we-icon',
+                                                                                    props: {
+                                                                                      size: 'sm',
+                                                                                      name: {
+                                                                                        $: "step.at == 'done' ? 'check-circle' : step.at == 'current' ? 'record' : 'circle'",
+                                                                                      },
+                                                                                      weight: {
+                                                                                        $: "step.at == 'ahead' ? 'regular' : 'fill'",
+                                                                                      },
+                                                                                      color: {
+                                                                                        $: "step.at == 'ahead' ? 'text-faint' : 'accent-text'",
+                                                                                      },
+                                                                                    },
+                                                                                  },
+                                                                                  {
+                                                                                    type: 'we-text',
+                                                                                    props: {
+                                                                                      variant: 'footnote',
+                                                                                      fontWeight: {
+                                                                                        $: "step.at == 'current' ? 'semibold' : 'normal'",
+                                                                                      },
+                                                                                      color: {
+                                                                                        $: "step.at == 'ahead' ? 'text-faint' : 'text'",
+                                                                                      },
+                                                                                    },
+                                                                                    children: [{ $: 'step.label' }],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                        ],
+                                                                      },
+                                                                      {
+                                                                        type: '$each',
+                                                                        props: {
+                                                                          items: { $: 'rec.waiting' },
+                                                                          as: 'move',
+                                                                        },
+                                                                        children: [
+                                                                          {
+                                                                            type: 'Row',
+                                                                            props: {
+                                                                              gap: '200',
+                                                                              ay: 'center',
+                                                                              wrap: true,
+                                                                            },
+                                                                            children: [
+                                                                              {
+                                                                                type: 'we-text',
+                                                                                props: { variant: 'footnote' },
+                                                                                children: [
+                                                                                  {
+                                                                                    $: '`Asked to move to ${move.toLabel} · ${count(move.approvers)} of ${move.needs}`',
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                              {
+                                                                                type: '$if',
+                                                                                props: {
+                                                                                  condition: {
+                                                                                    $: '!(local.flow == vocabulary.taskFlow)',
+                                                                                  },
+                                                                                  then: {
+                                                                                    type: '$if',
+                                                                                    props: {
+                                                                                      condition: { $: 'move.mine' },
+                                                                                      then: {
+                                                                                        type: 'we-button',
+                                                                                        props: {
+                                                                                          size: 'sm',
+                                                                                          variant: 'ghost',
+                                                                                          onClick: {
+                                                                                            $invoke:
+                                                                                              'workflows.withdraw',
+                                                                                            args: [
+                                                                                              { $: 'local.flow' },
+                                                                                              { $: 'rec.record' },
+                                                                                            ],
+                                                                                          },
+                                                                                        },
+                                                                                        children: [
+                                                                                          {
+                                                                                            type: 'we-text',
+                                                                                            props: {},
+                                                                                            children: ['Withdraw'],
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                      else: {
+                                                                                        type: 'we-button',
+                                                                                        props: {
+                                                                                          size: 'sm',
+                                                                                          variant: 'soft',
+                                                                                          onClick: {
+                                                                                            $invoke: 'workflows.move',
+                                                                                            args: [
+                                                                                              { $: 'local.flow' },
+                                                                                              { $: 'rec.record' },
+                                                                                              { $: 'move.to' },
+                                                                                            ],
+                                                                                          },
+                                                                                        },
+                                                                                        children: [
+                                                                                          {
+                                                                                            type: 'we-text',
+                                                                                            props: {},
+                                                                                            children: ['Agree'],
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                    },
+                                                                                  },
+                                                                                },
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                        ],
+                                                                      },
+                                                                      {
+                                                                        type: '$if',
+                                                                        props: {
+                                                                          condition: {
+                                                                            $: '!(local.flow == vocabulary.taskFlow) && count(rec.next)',
+                                                                          },
+                                                                          then: {
+                                                                            type: 'Row',
+                                                                            props: {
+                                                                              gap: '200',
+                                                                              ay: 'center',
+                                                                              wrap: true,
+                                                                            },
+                                                                            children: [
+                                                                              {
+                                                                                type: 'we-text',
+                                                                                props: {
+                                                                                  variant: 'footnote',
+                                                                                  color: 'text-muted',
+                                                                                },
+                                                                                children: ['Move to'],
+                                                                              },
+                                                                              {
+                                                                                type: '$each',
+                                                                                props: {
+                                                                                  items: { $: 'rec.next' },
+                                                                                  as: 'to',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'we-button',
+                                                                                    props: {
+                                                                                      size: 'sm',
+                                                                                      variant: 'ghost',
+                                                                                      onClick: {
+                                                                                        $invoke: 'workflows.move',
+                                                                                        args: [
+                                                                                          { $: 'local.flow' },
+                                                                                          { $: 'rec.record' },
+                                                                                          { $: 'to.name' },
+                                                                                        ],
+                                                                                      },
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        type: 'we-text',
+                                                                                        props: {},
+                                                                                        children: [{ $: 'to.label' }],
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                        },
+                                                                      },
+                                                                      {
+                                                                        type: '$if',
+                                                                        props: {
+                                                                          condition: {
+                                                                            $: 'local.historyOf == rec.record',
+                                                                          },
+                                                                          enterTransition: [
+                                                                            { type: 'reveal', duration: 250 },
+                                                                            { type: 'fade', duration: 150 },
+                                                                          ],
+                                                                          then: {
+                                                                            type: 'Column',
+                                                                            props: { gap: '200', pl: '400' },
+                                                                            children: [
+                                                                              {
+                                                                                type: '$each',
+                                                                                props: {
+                                                                                  items: {
+                                                                                    $: 'workflows.moves[local.flow][rec.record] ?? []',
+                                                                                  },
+                                                                                  as: 'step',
+                                                                                },
+                                                                                children: [
+                                                                                  {
+                                                                                    type: 'Row',
+                                                                                    props: {
+                                                                                      gap: '300',
+                                                                                      ay: 'center',
+                                                                                      wrap: true,
+                                                                                    },
+                                                                                    children: [
+                                                                                      {
+                                                                                        type: 'we-text',
+                                                                                        props: { variant: 'footnote' },
+                                                                                        children: [
+                                                                                          {
+                                                                                            $: '`${step.fromLabel} → ${step.toLabel}`',
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                      {
+                                                                                        type: 'we-tooltip',
+                                                                                        props: {
+                                                                                          placement: 'top',
+                                                                                          content: {
+                                                                                            $: "'Agreed by ' + join(step.approvers.map(d, find(identity.profiles, { did: d }).name ?? 'Someone'), ', ')",
+                                                                                          },
+                                                                                        },
+                                                                                        children: [
+                                                                                          {
+                                                                                            type: 'AvatarStack',
+                                                                                            props: {
+                                                                                              avatars: {
+                                                                                                $: 'step.approvers.map(d, { image: find(identity.profiles, { did: d }).avatar, hash: d, initials: find(identity.profiles, { did: d }).name })',
+                                                                                              },
+                                                                                              size: 'xs',
+                                                                                              max: 5,
+                                                                                            },
+                                                                                          },
+                                                                                        ],
+                                                                                      },
+                                                                                      {
+                                                                                        type: '$if',
+                                                                                        props: {
+                                                                                          condition: { $: 'step.when' },
+                                                                                          then: {
+                                                                                            type: 'we-timestamp',
+                                                                                            props: {
+                                                                                              value: { $: 'step.when' },
+                                                                                              relative: true,
+                                                                                              color: 'text-faint',
+                                                                                              fontSize: '100',
+                                                                                            },
+                                                                                          },
+                                                                                        },
+                                                                                      },
+                                                                                      {
+                                                                                        type: '$if',
+                                                                                        props: {
+                                                                                          condition: {
+                                                                                            $: 'count(step.evidence) || step.note',
+                                                                                          },
+                                                                                          then: {
+                                                                                            type: 'we-text',
+                                                                                            props: {
+                                                                                              variant: 'footnote',
+                                                                                              color: 'text-muted',
+                                                                                            },
+                                                                                            children: [
+                                                                                              {
+                                                                                                $: "`${count(step.evidence) ? `${count(step.evidence)} cited` : ''}${count(step.evidence) && step.note ? ' · ' : ''}${step.note ? `“${step.note}”` : ''}`",
+                                                                                              },
+                                                                                            ],
+                                                                                          },
+                                                                                        },
+                                                                                      },
+                                                                                    ],
+                                                                                  },
+                                                                                ],
+                                                                              },
+                                                                              {
+                                                                                type: '$if',
+                                                                                props: {
+                                                                                  condition: {
+                                                                                    $: '!count(workflows.moves[local.flow][rec.record] ?? [])',
+                                                                                  },
+                                                                                  then: {
+                                                                                    type: 'we-text',
+                                                                                    props: {
+                                                                                      variant: 'footnote',
+                                                                                      color: 'text-faint',
+                                                                                    },
+                                                                                    children: [
+                                                                                      'Nothing has moved it yet.',
+                                                                                    ],
+                                                                                  },
+                                                                                },
+                                                                              },
+                                                                            ],
+                                                                          },
+                                                                        },
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                ],
+                                                              },
+                                                            ],
+                                                          },
+                                                          else: {
+                                                            type: 'we-text',
+                                                            props: { variant: 'footnote', color: 'text-faint' },
+                                                            children: [
+                                                              {
+                                                                $: "local.flow == vocabulary.taskFlow ? 'Tasks join this workflow the first time somebody moves them on the board.' : 'Nothing yet. Start this workflow on a record from its inspector.'",
+                                                              },
+                                                            ],
+                                                          },
+                                                        },
+                                                      },
+                                                    ],
+                                                  },
+                                                },
                                               },
                                             },
                                           },
                                         ],
                                       },
-                                      {
-                                        type: '$each',
-                                        props: { items: { $: 'group.sub' }, as: 'sub' },
-                                        children: [
-                                          {
-                                            type: 'Column',
-                                            props: { gap: '300' },
-                                            children: [
-                                              {
-                                                type: 'Row',
-                                                props: { gap: '200', ay: 'center' },
+                                      else: {
+                                        type: '$if',
+                                        props: {
+                                          condition: { $: "split(local.picked, '|')[0] == 'dna-model'" },
+                                          then: {
+                                            type: '$if',
+                                            props: {
+                                              condition: {
+                                                $: "count(recordTypes.spaceDefined.filter(s, s.name == (split(local.picked, '|')[1])))",
+                                              },
+                                              then: {
+                                                type: '$each',
+                                                props: {
+                                                  items: {
+                                                    $: "recordTypes.spaceDefined.filter(s, s.name == (split(local.picked, '|')[1]))",
+                                                  },
+                                                  as: 'shape',
+                                                },
                                                 children: [
                                                   {
-                                                    type: 'we-icon',
-                                                    props: { name: 'squares-four', color: 'text-muted' },
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { variant: 'subheading', fontWeight: 'semibold' },
-                                                    children: [{ $: 'sub.label' }],
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { color: 'text-muted' },
-                                                    children: [{ $: 'count(sub.classes)' }],
+                                                    type: 'Column',
+                                                    props: { gap: '300' },
+                                                    children: [
+                                                      {
+                                                        type: 'Row',
+                                                        props: { gap: '200', ay: 'center' },
+                                                        children: [
+                                                          {
+                                                            type: 'we-icon',
+                                                            props: {
+                                                              name: { $: "shape.icon ? shape.icon : 'cube'" },
+                                                              color: 'text-muted',
+                                                            },
+                                                          },
+                                                          {
+                                                            type: 'we-text',
+                                                            props: { variant: 'heading-sm', flex: '1', truncate: true },
+                                                            children: [{ $: 'shape.name' }],
+                                                          },
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              variant: 'ghost',
+                                                              size: 'sm',
+                                                              square: true,
+                                                              label: 'Close',
+                                                              onClick: { $setLocal: 'picked', value: { $: "''" } },
+                                                            },
+                                                            children: [{ type: 'we-icon', props: { name: 'x' } }],
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: 'we-text',
+                                                        props: { variant: 'footnote', color: 'text-muted' },
+                                                        children: [
+                                                          {
+                                                            $: "find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }) ? `${(count(keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).fields)) + count(keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations)))} ${plural((count(keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).fields)) + count(keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations))), 'field', 'fields')} · v${shape.version}` : `v${shape.version}`",
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: 'we-text',
+                                                        props: {},
+                                                        children: [{ $: 'shape.description' }],
+                                                      },
+                                                      {
+                                                        type: '$each',
+                                                        props: { items: { $: 'shape.problems' }, as: 'problem' },
+                                                        children: [
+                                                          {
+                                                            type: 'we-alert',
+                                                            props: { tone: 'warning' },
+                                                            children: [{ $: 'problem' }],
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: 'Column',
+                                                        props: { gap: '100' },
+                                                        children: [
+                                                          {
+                                                            type: '$each',
+                                                            props: {
+                                                              items: {
+                                                                $: "keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).fields)",
+                                                              },
+                                                              as: 'field',
+                                                            },
+                                                            children: [
+                                                              {
+                                                                type: 'we-text',
+                                                                props: { variant: 'footnote' },
+                                                                children: [{ $: 'field' }],
+                                                              },
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: '$each',
+                                                            props: {
+                                                              items: {
+                                                                $: "keys(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations)",
+                                                              },
+                                                              as: 'field',
+                                                            },
+                                                            children: [
+                                                              {
+                                                                type: 'Row',
+                                                                props: { ax: 'between', ay: 'center', gap: '200' },
+                                                                children: [
+                                                                  {
+                                                                    type: 'we-text',
+                                                                    props: { variant: 'footnote' },
+                                                                    children: [{ $: 'field' }],
+                                                                  },
+                                                                  {
+                                                                    type: 'we-badge',
+                                                                    props: { size: 'xs' },
+                                                                    children: [
+                                                                      {
+                                                                        $: "find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].many ? `[${(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target ? find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target : 'anything')}]` : `→ ${(find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target ? find(recordTypes.declared, { name: split(local.picked, '|')[1], source: 'space' }).relations[field].target : 'anything')}`",
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                ],
+                                                              },
+                                                            ],
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: 'Row',
+                                                        props: { gap: '200', wrap: true },
+                                                        children: [
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              size: 'sm',
+                                                              variant: 'soft',
+                                                              onClick: {
+                                                                $invoke: 'shell.openRecordTypeEditor',
+                                                                args: [{ $: 'shape.id' }],
+                                                              },
+                                                            },
+                                                            children: [
+                                                              { type: 'we-icon', props: { name: 'pencil-simple' } },
+                                                              { type: 'we-text', props: {}, children: ['Edit model'] },
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              size: 'sm',
+                                                              variant: 'ghost',
+                                                              onClick: {
+                                                                $invoke: 'shell.openRecordTypeHints',
+                                                                args: [{ $: 'shape.name' }],
+                                                              },
+                                                            },
+                                                            children: [
+                                                              { type: 'we-icon', props: { name: 'sparkle' } },
+                                                              { type: 'we-text', props: {}, children: ['AI hints'] },
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              size: 'sm',
+                                                              variant: 'ghost',
+                                                              onClick: {
+                                                                $invoke: 'navigation.navigate',
+                                                                args: [
+                                                                  { $: "navigation.spacePath + '/dna'" },
+                                                                  { $: "{ query: { dna: 'model|' + shape.name } }" },
+                                                                ],
+                                                              },
+                                                            },
+                                                            children: [
+                                                              { type: 'we-icon', props: { name: 'list' } },
+                                                              { type: 'we-text', props: {}, children: ['See records'] },
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              size: 'sm',
+                                                              variant: 'ghost',
+                                                              onClick: {
+                                                                $invoke: 'shell.deleteRecordType',
+                                                                args: [{ $: 'shape.id' }],
+                                                              },
+                                                            },
+                                                            children: [
+                                                              { type: 'we-icon', props: { name: 'trash' } },
+                                                              { type: 'we-text', props: {}, children: ['Delete'] },
+                                                            ],
+                                                          },
+                                                        ],
+                                                      },
+                                                    ],
                                                   },
                                                 ],
                                               },
-                                              {
-                                                type: 'Grid',
-                                                props: { minChildWidth: '240px', gap: '300' },
+                                              else: {
+                                                type: 'Column',
+                                                props: { gap: '300' },
                                                 children: [
                                                   {
-                                                    type: '$each',
-                                                    props: { items: { $: 'sub.classes' }, as: 'cls' },
+                                                    type: 'Row',
+                                                    props: { gap: '200', ay: 'center' },
                                                     children: [
+                                                      {
+                                                        type: 'we-icon',
+                                                        props: { name: 'package', color: 'text-muted' },
+                                                      },
+                                                      {
+                                                        type: 'we-text',
+                                                        props: { variant: 'heading-sm', flex: '1', truncate: true },
+                                                        children: [{ $: "split(local.picked, '|')[1]" }],
+                                                      },
                                                       {
                                                         type: 'we-button',
                                                         props: {
-                                                          variant: 'bare',
-                                                          width: '100%',
-                                                          onClick: {
-                                                            $invoke: 'navigation.navigate',
-                                                            args: [
-                                                              { $: "navigation.spacePath + '/dna'" },
-                                                              { $: "{ query: { dna: 'model|' + cls.id } }" },
-                                                            ],
-                                                          },
+                                                          variant: 'ghost',
+                                                          size: 'sm',
+                                                          square: true,
+                                                          label: 'Close',
+                                                          onClick: { $setLocal: 'picked', value: { $: "''" } },
                                                         },
+                                                        children: [{ type: 'we-icon', props: { name: 'x' } }],
+                                                      },
+                                                    ],
+                                                  },
+                                                  {
+                                                    type: '$if',
+                                                    props: {
+                                                      condition: {
+                                                        $: "(split(local.picked, '|')[1]) in recordTypes.hintable",
+                                                      },
+                                                      then: {
+                                                        type: 'Column',
+                                                        props: { gap: '300' },
                                                         children: [
                                                           {
-                                                            type: 'Card',
+                                                            type: 'we-text',
+                                                            props: { color: 'text-muted' },
+                                                            children: [
+                                                              {
+                                                                $: '`Ships with ${appearance.brand.name}. Its structure is fixed; how AI interprets it here is yours to tune.`',
+                                                              },
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: 'Row',
+                                                            props: { gap: '200', wrap: true },
+                                                            children: [
+                                                              {
+                                                                type: 'we-button',
+                                                                props: {
+                                                                  size: 'sm',
+                                                                  variant: 'ghost',
+                                                                  onClick: {
+                                                                    $invoke: 'shell.openRecordTypeHints',
+                                                                    args: [{ $: "split(local.picked, '|')[1]" }],
+                                                                  },
+                                                                },
+                                                                children: [
+                                                                  { type: 'we-icon', props: { name: 'sparkle' } },
+                                                                  {
+                                                                    type: 'we-text',
+                                                                    props: {},
+                                                                    children: ['AI hints'],
+                                                                  },
+                                                                ],
+                                                              },
+                                                              {
+                                                                type: 'we-button',
+                                                                props: {
+                                                                  size: 'sm',
+                                                                  variant: 'ghost',
+                                                                  onClick: {
+                                                                    $invoke: 'navigation.navigate',
+                                                                    args: [
+                                                                      { $: "navigation.spacePath + '/dna'" },
+                                                                      {
+                                                                        $: "{ query: { dna: 'model|' + split(local.picked, '|')[1] } }",
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
+                                                                children: [
+                                                                  { type: 'we-icon', props: { name: 'list' } },
+                                                                  {
+                                                                    type: 'we-text',
+                                                                    props: {},
+                                                                    children: ['See records'],
+                                                                  },
+                                                                ],
+                                                              },
+                                                            ],
+                                                          },
+                                                        ],
+                                                      },
+                                                      else: {
+                                                        type: 'Column',
+                                                        props: { gap: '300' },
+                                                        children: [
+                                                          {
+                                                            type: 'we-text',
+                                                            props: { color: 'text-muted' },
+                                                            children: [
+                                                              'Not one of this space’s models, so its fields are not edited here.',
+                                                            ],
+                                                          },
+                                                          {
+                                                            type: 'Row',
+                                                            props: { gap: '200', wrap: true },
+                                                            children: [
+                                                              {
+                                                                type: 'we-button',
+                                                                props: {
+                                                                  size: 'sm',
+                                                                  variant: 'ghost',
+                                                                  onClick: {
+                                                                    $invoke: 'navigation.navigate',
+                                                                    args: [
+                                                                      { $: "navigation.spacePath + '/dna'" },
+                                                                      {
+                                                                        $: "{ query: { dna: 'model|' + split(local.picked, '|')[1] } }",
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                },
+                                                                children: [
+                                                                  { type: 'we-icon', props: { name: 'list' } },
+                                                                  {
+                                                                    type: 'we-text',
+                                                                    props: {},
+                                                                    children: ['See records'],
+                                                                  },
+                                                                ],
+                                                              },
+                                                            ],
+                                                          },
+                                                        ],
+                                                      },
+                                                    },
+                                                  },
+                                                ],
+                                              },
+                                            },
+                                          },
+                                          else: {
+                                            type: '$if',
+                                            props: {
+                                              condition: { $: "split(local.picked, '|')[0] == 'dna-template'" },
+                                              then: {
+                                                type: '$each',
+                                                props: {
+                                                  items: {
+                                                    $: "(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)).filter(t, t.id == (split(local.picked, '|')[1]))",
+                                                  },
+                                                  as: 'template',
+                                                },
+                                                children: [
+                                                  {
+                                                    type: 'Column',
+                                                    props: { gap: '300' },
+                                                    children: [
+                                                      {
+                                                        type: 'Row',
+                                                        props: { gap: '200', ay: 'center' },
+                                                        children: [
+                                                          {
+                                                            type: 'we-icon',
                                                             props: {
-                                                              bg: 'surface',
-                                                              gap: '300',
-                                                              width: '100%',
-                                                              height: '100%',
-                                                              direction: 'row',
-                                                              ay: 'center',
-                                                              border: '1px solid transparent',
-                                                              hoverProps: {
-                                                                border: '1px solid accent-border',
-                                                                shadow: 'glow',
+                                                              name: { $: "template.icon ? template.icon : 'layout'" },
+                                                              color: 'text-muted',
+                                                            },
+                                                          },
+                                                          {
+                                                            type: 'we-text',
+                                                            props: { variant: 'heading-sm', flex: '1', truncate: true },
+                                                            children: [{ $: 'template.name' }],
+                                                          },
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              variant: 'ghost',
+                                                              size: 'sm',
+                                                              square: true,
+                                                              label: 'Close',
+                                                              onClick: { $setLocal: 'picked', value: { $: "''" } },
+                                                            },
+                                                            children: [{ type: 'we-icon', props: { name: 'x' } }],
+                                                          },
+                                                        ],
+                                                      },
+                                                      {
+                                                        type: '$if',
+                                                        props: {
+                                                          condition: {
+                                                            $: 'template.id == spaceSettings.currentSpace.defaultTemplateId',
+                                                          },
+                                                          then: {
+                                                            type: 'we-text',
+                                                            props: { color: 'text-muted' },
+                                                            children: ['The space’s default template.'],
+                                                          },
+                                                        },
+                                                      },
+                                                      {
+                                                        type: 'Row',
+                                                        props: { gap: '200', wrap: true },
+                                                        children: [
+                                                          {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              size: 'sm',
+                                                              variant: 'soft',
+                                                              disabled: {
+                                                                $: 'template.id == appearance.currentSwitcherId',
+                                                              },
+                                                              onClick: {
+                                                                $invoke: 'appearance.switchTemplate',
+                                                                args: [{ $: 'template.id' }],
                                                               },
                                                             },
                                                             children: [
                                                               {
-                                                                type: 'we-icon',
-                                                                props: {
-                                                                  name: { $: 'cls.icon' },
-                                                                  color: 'accent-text',
-                                                                  size: 'md',
-                                                                },
-                                                              },
-                                                              {
-                                                                type: 'Column',
-                                                                props: { flex: '1', minWidth: '0', gap: '100' },
-                                                                children: [
-                                                                  {
-                                                                    type: 'we-text',
-                                                                    props: { fontWeight: 'semibold', truncate: true },
-                                                                    children: [{ $: 'cls.label' }],
-                                                                  },
-                                                                  {
-                                                                    type: 'we-text',
-                                                                    props: {
-                                                                      variant: 'footnote',
-                                                                      color: 'text-muted',
-                                                                      truncate: true,
-                                                                    },
-                                                                    children: [
-                                                                      { $: 'cls.namespace ? cls.namespace : cls.id' },
-                                                                    ],
-                                                                  },
-                                                                ],
+                                                                $: "template.id == appearance.currentSwitcherId ? 'In use' : 'Use this template'",
                                                               },
                                                             ],
                                                           },
@@ -31829,29 +35112,29 @@ export const seedBundles: Bundle[] = [
                                                   },
                                                 ],
                                               },
-                                            ],
+                                            },
                                           },
-                                        ],
+                                        },
                                       },
-                                    ],
+                                    },
                                   },
                                 ],
                               },
-                            ],
+                            },
                           },
-                        },
+                        ],
                       },
-                      {
-                        type: '$if',
-                        props: {
-                          condition: {
-                            $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all'",
-                          },
-                          then: {
-                            type: 'Column',
-                            props: { gap: '600' },
-                            children: [
-                              {
+                      else: {
+                        type: 'Column',
+                        props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '500', gap: '600' },
+                        children: [
+                          {
+                            type: '$if',
+                            props: {
+                              condition: {
+                                $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' && split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                              },
+                              then: {
                                 type: 'Column',
                                 props: { gap: '300' },
                                 children: [
@@ -31859,23 +35142,41 @@ export const seedBundles: Bundle[] = [
                                     type: 'Row',
                                     props: { gap: '200', ay: 'center' },
                                     children: [
-                                      { type: 'we-icon', props: { name: 'flow-arrow', color: 'text-muted' } },
+                                      {
+                                        type: 'we-icon',
+                                        props: {
+                                          name: {
+                                            $: "({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
+                                          },
+                                          color: 'text-muted',
+                                        },
+                                      },
                                       {
                                         type: 'we-text',
                                         props: { variant: 'subheading', fontWeight: 'semibold' },
-                                        children: ['Flows'],
+                                        children: [
+                                          {
+                                            $: "({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                          },
+                                        ],
                                       },
                                       {
                                         type: 'we-text',
                                         props: { color: 'text-muted' },
-                                        children: [{ $: 'count(workflows.list.filter(f, !f.archived))' }],
+                                        children: [
+                                          {
+                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (!(p[1] in ['TaskState', 'InvolvementType']) && !(p[1] in ['SignalType', 'RelationshipType', 'Topic']) && count((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows)) >= 100 ? '100+' : count((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))))[0]",
+                                          },
+                                        ],
                                       },
                                     ],
                                   },
                                   {
                                     type: '$if',
                                     props: {
-                                      condition: { $: 'count(workflows.list.filter(f, !f.archived)) > 0' },
+                                      condition: {
+                                        $: "count([split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))[0]) > 0",
+                                      },
                                       then: {
                                         type: 'Grid',
                                         props: { minChildWidth: '240px', gap: '300' },
@@ -31883,8 +35184,10 @@ export const seedBundles: Bundle[] = [
                                           {
                                             type: '$each',
                                             props: {
-                                              items: { $: 'workflows.list.filter(f, !f.archived)' },
-                                              as: 'workflow',
+                                              items: {
+                                                $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))[0]",
+                                              },
+                                              as: 'row',
                                             },
                                             children: [
                                               {
@@ -31892,13 +35195,29 @@ export const seedBundles: Bundle[] = [
                                                 props: {
                                                   variant: 'bare',
                                                   width: '100%',
-                                                  onClick: {
-                                                    $invoke: 'navigation.navigate',
-                                                    args: [
-                                                      { $: "navigation.spacePath + '/workflows'" },
-                                                      { $: '{ query: { flow: workflow.name } }' },
-                                                    ],
-                                                  },
+                                                  onClick: [
+                                                    {
+                                                      $invoke: 'navigation.navigate',
+                                                      args: [
+                                                        { $: "navigation.spacePath + '/dna'" },
+                                                        {
+                                                          $: "{ query: { dna: 'model|' + split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] + '|' + row.id } }",
+                                                        },
+                                                      ],
+                                                    },
+                                                    {
+                                                      $invoke: 'navigation.setParam',
+                                                      args: [
+                                                        'cardType',
+                                                        {
+                                                          $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
+                                                        },
+                                                      ],
+                                                    },
+                                                    { $invoke: 'navigation.setParam', args: ['card', { $: 'row.id' }] },
+                                                    { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
+                                                    { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
+                                                  ],
                                                 },
                                                 children: [
                                                   {
@@ -31910,13 +35229,21 @@ export const seedBundles: Bundle[] = [
                                                       height: '100%',
                                                       direction: 'row',
                                                       ay: 'center',
-                                                      border: '1px solid transparent',
+                                                      border: {
+                                                        $: "(split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[2] == row.id) ? '1px solid accent' : '1px solid transparent'",
+                                                      },
                                                       hoverProps: { border: '1px solid accent-border', shadow: 'glow' },
                                                     },
                                                     children: [
                                                       {
                                                         type: 'we-icon',
-                                                        props: { name: 'flow-arrow', color: 'accent-text', size: 'md' },
+                                                        props: {
+                                                          name: {
+                                                            $: "row.icon ? row.icon : ({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
+                                                          },
+                                                          color: 'accent-text',
+                                                          size: 'md',
+                                                        },
                                                       },
                                                       {
                                                         type: 'Column',
@@ -31925,7 +35252,11 @@ export const seedBundles: Bundle[] = [
                                                           {
                                                             type: 'we-text',
                                                             props: { fontWeight: 'semibold', truncate: true },
-                                                            children: [{ $: 'workflow.label' }],
+                                                            children: [
+                                                              {
+                                                                $: "row[recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].title] ?? row.name ?? row.id",
+                                                              },
+                                                            ],
                                                           },
                                                           {
                                                             type: 'we-text',
@@ -31936,7 +35267,7 @@ export const seedBundles: Bundle[] = [
                                                             },
                                                             children: [
                                                               {
-                                                                $: "`${workflow.records} ${plural(workflow.records, 'record', 'records')}`",
+                                                                $: "row[recordTypes.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].summary] ?? row.description ?? ''",
                                                               },
                                                             ],
                                                           },
@@ -31951,569 +35282,33 @@ export const seedBundles: Bundle[] = [
                                         ],
                                       },
                                       else: {
-                                        type: 'we-text',
-                                        props: { variant: 'footnote', color: 'text-muted', italic: true },
-                                        children: ['No flows yet. Write one from the + beside Flows in the tree.'],
+                                        type: '$if',
+                                        props: {
+                                          condition: {
+                                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['TaskState', 'InvolvementType'] || (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['SignalType', 'RelationshipType', 'Topic'] ? answered(local.vocabRowsStatus) : answered(local.classRowsStatus))",
+                                          },
+                                          then: {
+                                            type: 'we-text',
+                                            props: { variant: 'footnote', color: 'text-muted', italic: true },
+                                            children: ['Nothing of this kind here yet.'],
+                                          },
+                                        },
                                       },
                                     },
                                   },
                                 ],
                               },
-                            ],
+                            },
                           },
-                        },
-                      },
-                      {
-                        type: '$if',
-                        props: {
-                          condition: {
-                            $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all'",
-                          },
-                          then: {
-                            type: 'Column',
-                            props: { gap: '600' },
-                            children: [
-                              {
+                          {
+                            type: '$if',
+                            props: {
+                              condition: {
+                                $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy'",
+                              },
+                              then: {
                                 type: 'Column',
                                 props: { gap: '300' },
-                                children: [
-                                  {
-                                    type: 'Row',
-                                    props: { gap: '200', ay: 'center' },
-                                    children: [
-                                      { type: 'we-icon', props: { name: 'layout', color: 'text-muted' } },
-                                      {
-                                        type: 'we-text',
-                                        props: { variant: 'subheading', fontWeight: 'semibold' },
-                                        children: ['Space templates'],
-                                      },
-                                      {
-                                        type: 'we-text',
-                                        props: { color: 'text-muted' },
-                                        children: [
-                                          {
-                                            $: "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))",
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                  {
-                                    type: 'Grid',
-                                    props: { minChildWidth: '240px', gap: '300' },
-                                    children: [
-                                      {
-                                        type: '$each',
-                                        props: {
-                                          items: {
-                                            $: "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.spaceDefaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)",
-                                          },
-                                          as: 'template',
-                                        },
-                                        children: [
-                                          {
-                                            type: 'we-button',
-                                            props: {
-                                              variant: 'bare',
-                                              width: '100%',
-                                              onClick: {
-                                                $invoke: 'appearance.switchTemplate',
-                                                args: [{ $: 'template.id' }],
-                                              },
-                                            },
-                                            children: [
-                                              {
-                                                type: 'Card',
-                                                props: {
-                                                  bg: 'surface',
-                                                  gap: '300',
-                                                  width: '100%',
-                                                  height: '100%',
-                                                  direction: 'row',
-                                                  ay: 'center',
-                                                  border: {
-                                                    $: "(template.id == appearance.currentSwitcherId) ? '1px solid accent' : '1px solid transparent'",
-                                                  },
-                                                  hoverProps: { border: '1px solid accent-border', shadow: 'glow' },
-                                                },
-                                                children: [
-                                                  {
-                                                    type: 'we-icon',
-                                                    props: {
-                                                      name: { $: "template.icon ? template.icon : 'layout'" },
-                                                      color: 'accent-text',
-                                                      size: 'md',
-                                                    },
-                                                  },
-                                                  {
-                                                    type: 'Column',
-                                                    props: { flex: '1', minWidth: '0', gap: '100' },
-                                                    children: [
-                                                      {
-                                                        type: 'we-text',
-                                                        props: { fontWeight: 'semibold', truncate: true },
-                                                        children: [{ $: 'template.name' }],
-                                                      },
-                                                    ],
-                                                  },
-                                                  {
-                                                    type: '$if',
-                                                    props: {
-                                                      condition: {
-                                                        $: 'template.id == spaceSettings.spaceDefaultTemplateId',
-                                                      },
-                                                      then: {
-                                                        type: 'we-icon',
-                                                        props: { name: 'star', weight: 'fill', color: 'warning-text' },
-                                                      },
-                                                    },
-                                                  },
-                                                ],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                ],
-                              },
-                            ],
-                          },
-                        },
-                      },
-                      {
-                        type: '$if',
-                        props: {
-                          condition: {
-                            $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all'",
-                          },
-                          then: {
-                            type: 'Column',
-                            props: { gap: '600' },
-                            children: [
-                              {
-                                type: '$each',
-                                props: {
-                                  items: {
-                                    $: "[{ key: 'models', label: 'Models', classes: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), rows: distinct(entities.creatable.filter(k, k.group == 'This space').map(k, { id: k.value, label: k.label, icon: k.icon }), entities.declared.filter(c, c.source == 'foreign' && !c.plumbing).map(c, c.name).map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })), sub: [] }, { key: 'we', label: 'Built in', classes: distinct([{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })), rows: [{ id: 'SignalType', label: 'Signal types', icon: 'heart' }, { id: 'RelationshipType', label: 'Connection types', icon: 'arrows-left-right' }, { id: 'TaskState', label: 'Task states', icon: 'circle-half' }, { id: 'InvolvementType', label: 'Involvement', icon: 'hand-waving' }, { id: 'Topic', label: 'Topics', icon: 'hash' }], sub: [{ key: 'blocks', label: 'Blocks', classes: entities.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }) }].filter(s, count(s.classes) > 0) }].filter(g, g.key == 'models' || count(g.classes) > 0).filter(g, g.key == 'we')",
-                                  },
-                                  as: 'group',
-                                },
-                                children: [
-                                  {
-                                    type: 'Column',
-                                    props: { gap: '600' },
-                                    children: [
-                                      {
-                                        type: 'Column',
-                                        props: { gap: '300' },
-                                        children: [
-                                          {
-                                            type: 'Row',
-                                            props: { gap: '200', ay: 'center' },
-                                            children: [
-                                              { type: 'we-icon', props: { name: 'shapes', color: 'text-muted' } },
-                                              {
-                                                type: 'we-text',
-                                                props: { variant: 'subheading', fontWeight: 'semibold' },
-                                                children: [{ $: 'group.label' }],
-                                              },
-                                              {
-                                                type: 'we-text',
-                                                props: { color: 'text-muted' },
-                                                children: [{ $: 'count(group.rows)' }],
-                                              },
-                                            ],
-                                          },
-                                          {
-                                            type: 'Grid',
-                                            props: { minChildWidth: '240px', gap: '300' },
-                                            children: [
-                                              {
-                                                type: '$each',
-                                                props: { items: { $: 'group.rows' }, as: 'cls' },
-                                                children: [
-                                                  {
-                                                    type: 'we-button',
-                                                    props: {
-                                                      variant: 'bare',
-                                                      width: '100%',
-                                                      onClick: {
-                                                        $invoke: 'navigation.navigate',
-                                                        args: [
-                                                          { $: "navigation.spacePath + '/dna'" },
-                                                          { $: "{ query: { dna: 'model|' + cls.id } }" },
-                                                        ],
-                                                      },
-                                                    },
-                                                    children: [
-                                                      {
-                                                        type: 'Card',
-                                                        props: {
-                                                          bg: 'surface',
-                                                          gap: '300',
-                                                          width: '100%',
-                                                          height: '100%',
-                                                          direction: 'row',
-                                                          ay: 'center',
-                                                          border: '1px solid transparent',
-                                                          hoverProps: {
-                                                            border: '1px solid accent-border',
-                                                            shadow: 'glow',
-                                                          },
-                                                        },
-                                                        children: [
-                                                          {
-                                                            type: 'we-icon',
-                                                            props: {
-                                                              name: { $: 'cls.icon' },
-                                                              color: 'accent-text',
-                                                              size: 'md',
-                                                            },
-                                                          },
-                                                          {
-                                                            type: 'Column',
-                                                            props: { flex: '1', minWidth: '0', gap: '100' },
-                                                            children: [
-                                                              {
-                                                                type: 'we-text',
-                                                                props: { fontWeight: 'semibold', truncate: true },
-                                                                children: [{ $: 'cls.label' }],
-                                                              },
-                                                              {
-                                                                type: 'we-text',
-                                                                props: {
-                                                                  variant: 'footnote',
-                                                                  color: 'text-muted',
-                                                                  truncate: true,
-                                                                },
-                                                                children: [
-                                                                  { $: 'cls.namespace ? cls.namespace : cls.id' },
-                                                                ],
-                                                              },
-                                                            ],
-                                                          },
-                                                        ],
-                                                      },
-                                                    ],
-                                                  },
-                                                ],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                      {
-                                        type: '$each',
-                                        props: { items: { $: 'group.sub' }, as: 'sub' },
-                                        children: [
-                                          {
-                                            type: 'Column',
-                                            props: { gap: '300' },
-                                            children: [
-                                              {
-                                                type: 'Row',
-                                                props: { gap: '200', ay: 'center' },
-                                                children: [
-                                                  {
-                                                    type: 'we-icon',
-                                                    props: { name: 'squares-four', color: 'text-muted' },
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { variant: 'subheading', fontWeight: 'semibold' },
-                                                    children: [{ $: 'sub.label' }],
-                                                  },
-                                                  {
-                                                    type: 'we-text',
-                                                    props: { color: 'text-muted' },
-                                                    children: [{ $: 'count(sub.classes)' }],
-                                                  },
-                                                ],
-                                              },
-                                              {
-                                                type: 'Grid',
-                                                props: { minChildWidth: '240px', gap: '300' },
-                                                children: [
-                                                  {
-                                                    type: '$each',
-                                                    props: { items: { $: 'sub.classes' }, as: 'cls' },
-                                                    children: [
-                                                      {
-                                                        type: 'we-button',
-                                                        props: {
-                                                          variant: 'bare',
-                                                          width: '100%',
-                                                          onClick: {
-                                                            $invoke: 'navigation.navigate',
-                                                            args: [
-                                                              { $: "navigation.spacePath + '/dna'" },
-                                                              { $: "{ query: { dna: 'model|' + cls.id } }" },
-                                                            ],
-                                                          },
-                                                        },
-                                                        children: [
-                                                          {
-                                                            type: 'Card',
-                                                            props: {
-                                                              bg: 'surface',
-                                                              gap: '300',
-                                                              width: '100%',
-                                                              height: '100%',
-                                                              direction: 'row',
-                                                              ay: 'center',
-                                                              border: '1px solid transparent',
-                                                              hoverProps: {
-                                                                border: '1px solid accent-border',
-                                                                shadow: 'glow',
-                                                              },
-                                                            },
-                                                            children: [
-                                                              {
-                                                                type: 'we-icon',
-                                                                props: {
-                                                                  name: { $: 'cls.icon' },
-                                                                  color: 'accent-text',
-                                                                  size: 'md',
-                                                                },
-                                                              },
-                                                              {
-                                                                type: 'Column',
-                                                                props: { flex: '1', minWidth: '0', gap: '100' },
-                                                                children: [
-                                                                  {
-                                                                    type: 'we-text',
-                                                                    props: { fontWeight: 'semibold', truncate: true },
-                                                                    children: [{ $: 'cls.label' }],
-                                                                  },
-                                                                  {
-                                                                    type: 'we-text',
-                                                                    props: {
-                                                                      variant: 'footnote',
-                                                                      color: 'text-muted',
-                                                                      truncate: true,
-                                                                    },
-                                                                    children: [
-                                                                      { $: 'cls.namespace ? cls.namespace : cls.id' },
-                                                                    ],
-                                                                  },
-                                                                ],
-                                                              },
-                                                            ],
-                                                          },
-                                                        ],
-                                                      },
-                                                    ],
-                                                  },
-                                                ],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                ],
-                              },
-                            ],
-                          },
-                        },
-                      },
-                      {
-                        type: '$if',
-                        props: {
-                          condition: {
-                            $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'model' && split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
-                          },
-                          then: {
-                            type: 'Column',
-                            props: { gap: '300' },
-                            children: [
-                              {
-                                type: 'Row',
-                                props: { gap: '200', ay: 'center' },
-                                children: [
-                                  {
-                                    type: 'we-icon',
-                                    props: {
-                                      name: {
-                                        $: "({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
-                                      },
-                                      color: 'text-muted',
-                                    },
-                                  },
-                                  {
-                                    type: 'we-text',
-                                    props: { variant: 'subheading', fontWeight: 'semibold' },
-                                    children: [
-                                      {
-                                        $: "({ SignalType: 'Signal types', RelationshipType: 'Connection types', TaskState: 'Task states', InvolvementType: 'Involvement', Topic: 'Topics' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].label) ?? split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
-                                      },
-                                    ],
-                                  },
-                                  {
-                                    type: 'we-text',
-                                    props: { color: 'text-muted' },
-                                    children: [
-                                      {
-                                        $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (!(p[1] in ['TaskState', 'InvolvementType']) && !(p[1] in ['SignalType', 'RelationshipType', 'Topic']) && count((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows)) >= 100 ? '100+' : count((p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))))[0]",
-                                      },
-                                    ],
-                                  },
-                                ],
-                              },
-                              {
-                                type: '$if',
-                                props: {
-                                  condition: {
-                                    $: "count([split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))[0]) > 0",
-                                  },
-                                  then: {
-                                    type: 'Grid',
-                                    props: { minChildWidth: '240px', gap: '300' },
-                                    children: [
-                                      {
-                                        type: '$each',
-                                        props: {
-                                          items: {
-                                            $: "[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')].map(p, (p[1] in ['TaskState', 'InvolvementType'] ? { TaskState: vocabulary.taskStates, InvolvementType: vocabulary.involvementKinds }[p[1]] : p[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRows : local.classRows))[0]",
-                                          },
-                                          as: 'row',
-                                        },
-                                        children: [
-                                          {
-                                            type: 'we-button',
-                                            props: {
-                                              variant: 'bare',
-                                              width: '100%',
-                                              onClick: [
-                                                {
-                                                  $invoke: 'navigation.navigate',
-                                                  args: [
-                                                    { $: "navigation.spacePath + '/dna'" },
-                                                    {
-                                                      $: "{ query: { dna: 'model|' + split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] + '|' + row.id } }",
-                                                    },
-                                                  ],
-                                                },
-                                                {
-                                                  $invoke: 'navigation.setParam',
-                                                  args: [
-                                                    'cardType',
-                                                    {
-                                                      $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]",
-                                                    },
-                                                  ],
-                                                },
-                                                { $invoke: 'navigation.setParam', args: ['card', { $: 'row.id' }] },
-                                                { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
-                                              ],
-                                            },
-                                            children: [
-                                              {
-                                                type: 'Card',
-                                                props: {
-                                                  bg: 'surface',
-                                                  gap: '300',
-                                                  width: '100%',
-                                                  height: '100%',
-                                                  direction: 'row',
-                                                  ay: 'center',
-                                                  border: {
-                                                    $: "(split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[2] == row.id) ? '1px solid accent' : '1px solid transparent'",
-                                                  },
-                                                  hoverProps: { border: '1px solid accent-border', shadow: 'glow' },
-                                                },
-                                                children: [
-                                                  {
-                                                    type: 'we-icon',
-                                                    props: {
-                                                      name: {
-                                                        $: "row.icon ? row.icon : ({ SignalType: 'heart', RelationshipType: 'arrows-left-right', TaskState: 'circle-half', InvolvementType: 'hand-waving', Topic: 'hash' }[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]] ?? entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].icon) ?? 'cube'",
-                                                      },
-                                                      color: 'accent-text',
-                                                      size: 'md',
-                                                    },
-                                                  },
-                                                  {
-                                                    type: 'Column',
-                                                    props: { flex: '1', minWidth: '0', gap: '100' },
-                                                    children: [
-                                                      {
-                                                        type: 'we-text',
-                                                        props: { fontWeight: 'semibold', truncate: true },
-                                                        children: [
-                                                          {
-                                                            $: "row[entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].title] ?? row.name ?? row.id",
-                                                          },
-                                                        ],
-                                                      },
-                                                      {
-                                                        type: 'we-text',
-                                                        props: {
-                                                          variant: 'footnote',
-                                                          color: 'text-muted',
-                                                          truncate: true,
-                                                        },
-                                                        children: [
-                                                          {
-                                                            $: "row[entities.displays[split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1]].summary] ?? row.description ?? ''",
-                                                          },
-                                                        ],
-                                                      },
-                                                    ],
-                                                  },
-                                                ],
-                                              },
-                                            ],
-                                          },
-                                        ],
-                                      },
-                                    ],
-                                  },
-                                  else: {
-                                    type: '$if',
-                                    props: {
-                                      condition: {
-                                        $: "split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['TaskState', 'InvolvementType'] || (split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] in ['SignalType', 'RelationshipType', 'Topic'] ? local.vocabRowsLoaded : local.classRowsLoaded)",
-                                      },
-                                      then: {
-                                        type: 'we-text',
-                                        props: { variant: 'footnote', color: 'text-muted', italic: true },
-                                        children: ['Nothing of this kind here yet.'],
-                                      },
-                                    },
-                                  },
-                                },
-                              },
-                            ],
-                          },
-                        },
-                      },
-                      {
-                        type: '$if',
-                        props: {
-                          condition: {
-                            $: "(navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all') == 'all' || split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy'",
-                          },
-                          then: {
-                            type: 'Column',
-                            props: { gap: '300' },
-                            children: [
-                              {
-                                type: 'we-button',
-                                props: {
-                                  variant: 'bare',
-                                  alignSelf: 'start',
-                                  onClick: {
-                                    $invoke: 'navigation.navigate',
-                                    args: [
-                                      { $: "navigation.spacePath + '/dna'" },
-                                      { $: "{ query: { dna: 'policy' } }" },
-                                    ],
-                                  },
-                                },
                                 children: [
                                   {
                                     type: 'Row',
@@ -32532,61 +35327,61 @@ export const seedBundles: Bundle[] = [
                                       },
                                     ],
                                   },
-                                ],
-                              },
-                              {
-                                type: '$if',
-                                props: {
-                                  condition: { $: 'count(spaceSettings.policy.sentences) > 0' },
-                                  then: {
-                                    type: 'Grid',
-                                    props: { minChildWidth: '240px', gap: '300' },
-                                    children: [
-                                      {
-                                        type: '$each',
-                                        props: { items: { $: 'spaceSettings.policy.sentences' }, as: 'rule' },
+                                  {
+                                    type: '$if',
+                                    props: {
+                                      condition: { $: 'count(spaceSettings.policy.sentences) > 0' },
+                                      then: {
+                                        type: 'Grid',
+                                        props: { minChildWidth: '240px', gap: '300' },
                                         children: [
                                           {
-                                            type: 'we-button',
-                                            props: {
-                                              variant: 'bare',
-                                              width: '100%',
-                                              onClick: {
-                                                $invoke: 'navigation.navigate',
-                                                args: [
-                                                  { $: "navigation.spacePath + '/dna'" },
-                                                  { $: "{ query: { dna: 'policy|' + rule } }" },
-                                                ],
-                                              },
-                                            },
+                                            type: '$each',
+                                            props: { items: { $: 'spaceSettings.policy.sentences' }, as: 'rule' },
                                             children: [
                                               {
-                                                type: 'Card',
+                                                type: 'we-button',
                                                 props: {
-                                                  bg: 'surface',
-                                                  gap: '300',
+                                                  variant: 'bare',
                                                   width: '100%',
-                                                  height: '100%',
-                                                  direction: 'row',
-                                                  ay: 'center',
-                                                  border: {
-                                                    $: "(split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' && split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] == rule) ? '1px solid accent' : '1px solid transparent'",
+                                                  onClick: {
+                                                    $invoke: 'navigation.navigate',
+                                                    args: [
+                                                      { $: "navigation.spacePath + '/dna'" },
+                                                      { $: "{ query: { dna: 'policy|' + rule } }" },
+                                                    ],
                                                   },
-                                                  hoverProps: { border: '1px solid accent-border', shadow: 'glow' },
                                                 },
                                                 children: [
                                                   {
-                                                    type: 'we-icon',
-                                                    props: { name: 'scales', color: 'accent-text', size: 'md' },
-                                                  },
-                                                  {
-                                                    type: 'Column',
-                                                    props: { flex: '1', minWidth: '0', gap: '100' },
+                                                    type: 'Card',
+                                                    props: {
+                                                      bg: 'surface',
+                                                      gap: '300',
+                                                      width: '100%',
+                                                      height: '100%',
+                                                      direction: 'row',
+                                                      ay: 'center',
+                                                      border: {
+                                                        $: "(split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[0] == 'policy' && split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1] == rule) ? '1px solid accent' : '1px solid transparent'",
+                                                      },
+                                                      hoverProps: { border: '1px solid accent-border', shadow: 'glow' },
+                                                    },
                                                     children: [
                                                       {
-                                                        type: 'we-text',
-                                                        props: { fontWeight: 'semibold', lines: 2 },
-                                                        children: [{ $: 'rule' }],
+                                                        type: 'we-icon',
+                                                        props: { name: 'scales', color: 'accent-text', size: 'md' },
+                                                      },
+                                                      {
+                                                        type: 'Column',
+                                                        props: { flex: '1', minWidth: '0', gap: '100' },
+                                                        children: [
+                                                          {
+                                                            type: 'we-text',
+                                                            props: { fontWeight: 'semibold', lines: 2 },
+                                                            children: [{ $: 'rule' }],
+                                                          },
+                                                        ],
                                                       },
                                                     ],
                                                   },
@@ -32596,18 +35391,591 @@ export const seedBundles: Bundle[] = [
                                           },
                                         ],
                                       },
-                                    ],
+                                      else: {
+                                        type: 'we-text',
+                                        props: { variant: 'footnote', color: 'text-muted', italic: true },
+                                        children: ["No rules yet. Add them in the space's settings."],
+                                      },
+                                    },
                                   },
-                                  else: {
-                                    type: 'we-text',
-                                    props: { variant: 'footnote', color: 'text-muted', italic: true },
-                                    children: ["No rules yet. Add them in the space's settings."],
+                                ],
+                              },
+                            },
+                          },
+                        ],
+                      },
+                    },
+                  },
+                },
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: "local.newWorkflowOpen || navigation.params.new == '1'" },
+                  then: {
+                    type: 'we-modal',
+                    props: {
+                      size: 'sm',
+                      close: {
+                        $if: {
+                          condition: { $: "navigation.params.new == '1'" },
+                          then: [
+                            { $invoke: 'navigation.setParam', args: ['new', null] },
+                            { $setLocal: 'newWorkflowOpen', value: false },
+                          ],
+                          else: { $setLocal: 'newWorkflowOpen', value: false },
+                        },
+                      },
+                    },
+                    $localState: {
+                      workflowLabel: { type: 'string', initial: '' },
+                      workflowPreset: { type: 'string', initial: 'proposal' },
+                    },
+                    children: [
+                      { type: 'we-text', slot: 'header', props: { variant: 'heading-md' }, children: ['New workflow'] },
+                      {
+                        type: 'we-input',
+                        props: {
+                          label: 'Name',
+                          value: { $: 'local.workflowLabel' },
+                          onChange: { $setLocal: 'workflowLabel', value: { $: 'event.detail' } },
+                        },
+                      },
+                      {
+                        type: 'we-form-field',
+                        props: { label: 'Start from' },
+                        children: [
+                          {
+                            type: 'we-select',
+                            props: {
+                              value: { $: 'local.workflowPreset' },
+                              options: {
+                                $: "[{ label: 'A proposal: discussed, approved on, adopted or rejected', value: 'proposal' }, { label: 'A review: drafted, checked, published', value: 'review' }, { label: 'Two steps, to build on', value: 'blank' }]",
+                              },
+                              onChange: { $setLocal: 'workflowPreset', value: { $: 'event.detail' } },
+                            },
+                          },
+                        ],
+                      },
+                      {
+                        type: 'Row',
+                        slot: 'footer',
+                        props: { ax: 'end', gap: '300' },
+                        children: [
+                          {
+                            type: 'we-button',
+                            props: {
+                              variant: 'soft',
+                              onClick: {
+                                $if: {
+                                  condition: { $: "navigation.params.new == '1'" },
+                                  then: [
+                                    { $invoke: 'navigation.setParam', args: ['new', null] },
+                                    { $setLocal: 'newWorkflowOpen', value: false },
+                                  ],
+                                  else: { $setLocal: 'newWorkflowOpen', value: false },
+                                },
+                              },
+                            },
+                            children: ['Cancel'],
+                          },
+                          {
+                            type: 'we-button',
+                            props: {
+                              variant: 'solid',
+                              disabled: { $: '!local.workflowLabel' },
+                              onClick: [
+                                {
+                                  $setLocal: 'workflowEdit',
+                                  value: {
+                                    $: "workflowDraftOpen({ preset: local.workflowPreset, label: local.workflowLabel, entities: local.workflowPreset == 'proposal' ? ['CollectionBlock'] : ['TaskBlock'] })",
                                   },
                                 },
+                                {
+                                  $if: {
+                                    condition: { $: "navigation.params.new == '1'" },
+                                    then: [
+                                      { $invoke: 'navigation.setParam', args: ['new', null] },
+                                      { $setLocal: 'newWorkflowOpen', value: false },
+                                    ],
+                                    else: { $setLocal: 'newWorkflowOpen', value: false },
+                                  },
+                                },
+                              ],
+                            },
+                            children: ['Start writing'],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: 'local.addStepLane >= 0' },
+                  then: {
+                    type: 'we-modal',
+                    props: { size: 'sm', close: { $setLocal: 'addStepLane', value: -1 } },
+                    $localState: { stepLabel: { type: 'string', initial: '' } },
+                    children: [
+                      { type: 'we-text', slot: 'header', props: { variant: 'heading-md' }, children: ['Add a step'] },
+                      {
+                        type: 'we-input',
+                        props: {
+                          label: 'Name',
+                          value: { $: 'local.stepLabel' },
+                          onChange: { $setLocal: 'stepLabel', value: { $: 'event.detail' } },
+                        },
+                      },
+                      {
+                        type: '$if',
+                        props: {
+                          condition: { $: 'local.workflowEdit.refused' },
+                          then: {
+                            type: 'we-text',
+                            props: { variant: 'footnote', color: 'danger' },
+                            children: [{ $: 'local.workflowEdit.refused' }],
+                          },
+                        },
+                      },
+                      {
+                        type: 'Row',
+                        slot: 'footer',
+                        props: { ax: 'end', gap: '300' },
+                        children: [
+                          {
+                            type: 'we-button',
+                            props: { variant: 'soft', onClick: { $setLocal: 'addStepLane', value: -1 } },
+                            children: ['Cancel'],
+                          },
+                          {
+                            type: 'we-button',
+                            props: {
+                              variant: 'solid',
+                              disabled: { $: '!local.stepLabel' },
+                              onClick: [
+                                {
+                                  $setLocal: 'workflowEdit',
+                                  value: {
+                                    $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addStep', lane: local.addStepLane, label: local.stepLabel, after: local.addStepAfter } })",
+                                  },
+                                },
+                                {
+                                  $if: {
+                                    condition: { $: '!local.workflowEdit.refused' },
+                                    then: [{ $setLocal: 'addStepLane', value: -1 }],
+                                  },
+                                },
+                              ],
+                            },
+                            children: ['Add'],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: 'local.branchFrom' },
+                  then: {
+                    type: 'we-modal',
+                    props: { size: 'sm', close: { $setLocal: 'branchFrom', value: '' } },
+                    $localState: {
+                      branchLabel: { type: 'string', initial: '' },
+                      branchRejoins: { type: 'string', initial: '' },
+                    },
+                    children: [
+                      {
+                        type: 'we-text',
+                        slot: 'header',
+                        props: { variant: 'heading-md' },
+                        children: ['Branch from here'],
+                      },
+                      {
+                        type: 'we-input',
+                        props: {
+                          label: 'First step on the branch',
+                          value: { $: 'local.branchLabel' },
+                          onChange: { $setLocal: 'branchLabel', value: { $: 'event.detail' } },
+                        },
+                      },
+                      {
+                        type: 'we-form-field',
+                        props: {
+                          label: 'Afterwards',
+                          description: 'More steps can be added to the branch once it exists.',
+                        },
+                        children: [
+                          {
+                            type: 'we-select',
+                            props: {
+                              value: { $: 'local.branchRejoins' },
+                              options: {
+                                $: "distinct([{ label: 'It ends there', value: '' }], workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.map(s, { label: 'It rejoins at ' + s.label, value: s.name }))",
+                              },
+                              onChange: { $setLocal: 'branchRejoins', value: { $: 'event.detail' } },
+                            },
+                          },
+                        ],
+                      },
+                      {
+                        type: '$if',
+                        props: {
+                          condition: { $: 'local.workflowEdit.refused' },
+                          then: {
+                            type: 'we-text',
+                            props: { variant: 'footnote', color: 'danger' },
+                            children: [{ $: 'local.workflowEdit.refused' }],
+                          },
+                        },
+                      },
+                      {
+                        type: 'Row',
+                        slot: 'footer',
+                        props: { ax: 'end', gap: '300' },
+                        children: [
+                          {
+                            type: 'we-button',
+                            props: { variant: 'soft', onClick: { $setLocal: 'branchFrom', value: '' } },
+                            children: ['Cancel'],
+                          },
+                          {
+                            type: 'we-button',
+                            props: {
+                              variant: 'solid',
+                              disabled: { $: '!local.branchLabel' },
+                              onClick: [
+                                {
+                                  $setLocal: 'workflowEdit',
+                                  value: {
+                                    $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addBranch', from: local.branchFrom, label: local.branchLabel, rejoins: local.branchRejoins } })",
+                                  },
+                                },
+                                {
+                                  $if: {
+                                    condition: { $: '!local.workflowEdit.refused' },
+                                    then: [{ $setLocal: 'branchFrom', value: '' }],
+                                  },
+                                },
+                              ],
+                            },
+                            children: ['Add branch'],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: 'local.editStep' },
+                  then: {
+                    type: 'we-modal',
+                    props: { size: 'sm', close: { $setLocal: 'editStep', value: '' } },
+                    $localState: {
+                      stepName: {
+                        type: 'string',
+                        initial: {
+                          $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).label',
+                        },
+                      },
+                      stepHint: {
+                        type: 'string',
+                        initial: {
+                          $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).hint',
+                        },
+                      },
+                      stepApprovals: {
+                        type: 'number',
+                        initial: {
+                          $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).approvals ?? 1',
+                        },
+                      },
+                      stepKind: {
+                        type: 'string',
+                        initial: {
+                          $: "workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).approverKind ?? ''",
+                        },
+                      },
+                    },
+                    children: [
+                      { type: 'we-text', slot: 'header', props: { variant: 'heading-md' }, children: ['Edit step'] },
+                      {
+                        type: 'we-input',
+                        props: {
+                          label: 'Name',
+                          value: { $: 'local.stepName' },
+                          onChange: { $setLocal: 'stepName', value: { $: 'event.detail' } },
+                        },
+                      },
+                      {
+                        type: 'we-input',
+                        props: {
+                          label: 'What being here means',
+                          value: { $: 'local.stepHint' },
+                          onChange: { $setLocal: 'stepHint', value: { $: 'event.detail' } },
+                        },
+                      },
+                      {
+                        type: 'we-form-field',
+                        props: {
+                          label: 'Approvals needed to enter it',
+                          description: 'How many people must agree. At 1, one person asking moves it.',
+                        },
+                        children: [
+                          {
+                            type: 'we-number-input',
+                            props: {
+                              value: { $: 'local.stepApprovals' },
+                              min: 1,
+                              max: 20,
+                              step: 1,
+                              onChange: { $setLocal: 'stepApprovals', value: { $: 'event.detail' } },
+                            },
+                          },
+                        ],
+                      },
+                      {
+                        type: 'we-form-field',
+                        props: {
+                          label: 'Whose approval counts',
+                          description: 'Only people holding this part in the record being moved — its reviewers, say.',
+                        },
+                        children: [
+                          {
+                            type: 'we-select',
+                            props: {
+                              options: {
+                                $: "distinct([{ label: 'Any member', value: '' }], vocabulary.offeredInvolvementKinds.filter(k, !k.reflexive).map(k, { label: k.name, value: k.slug }))",
+                              },
+                              value: { $: 'local.stepKind' },
+                              onChange: { $setLocal: 'stepKind', value: { $: 'event.detail' } },
+                            },
+                          },
+                        ],
+                      },
+                      {
+                        type: 'Column',
+                        props: { gap: '100' },
+                        children: [
+                          { type: 'we-text', props: { variant: 'label' }, children: ['What must be there first'] },
+                          {
+                            type: '$each',
+                            props: {
+                              items: {
+                                $: 'workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).evidence ?? []',
+                              },
+                              as: 'requirement',
+                            },
+                            children: [
+                              {
+                                type: 'Row',
+                                props: { gap: '200', ay: 'center' },
+                                children: [
+                                  {
+                                    type: 'we-text',
+                                    props: { variant: 'footnote', flex: '1' },
+                                    children: [{ $: 'requirement.label' }],
+                                  },
+                                  {
+                                    type: 'we-button',
+                                    props: {
+                                      variant: 'ghost',
+                                      size: 'sm',
+                                      square: true,
+                                      label: 'Remove',
+                                      onClick: {
+                                        $setLocal: 'workflowEdit',
+                                        value: {
+                                          $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'removeEvidence', name: local.editStep, index: index } })",
+                                        },
+                                      },
+                                    },
+                                    children: [{ type: 'we-icon', props: { name: 'x', size: 'sm' } }],
+                                  },
+                                ],
                               },
                             ],
                           },
+                          {
+                            type: '$if',
+                            props: {
+                              condition: {
+                                $: '!count(workflowDraftView({ edit: local.workflowEdit, workflows: workflows.list, capabilities: workflows.capabilities, labels: vocabulary.involvementKinds }).steps.find(s, s.name == local.editStep).evidence ?? [])',
+                              },
+                              then: {
+                                type: 'we-text',
+                                props: { variant: 'footnote', color: 'text-faint' },
+                                children: ['Nothing — asking is enough.'],
+                              },
+                            },
+                          },
+                          {
+                            type: 'we-button',
+                            props: {
+                              size: 'sm',
+                              variant: 'ghost',
+                              onClick: { $setLocal: 'evidenceStep', value: { $: 'local.editStep' } },
+                            },
+                            children: ['Add something that must be there'],
+                          },
+                        ],
+                      },
+                      {
+                        type: '$if',
+                        props: {
+                          condition: { $: 'local.workflowEdit.refused' },
+                          then: {
+                            type: 'we-text',
+                            props: { variant: 'footnote', color: 'danger' },
+                            children: [{ $: 'local.workflowEdit.refused' }],
+                          },
                         },
+                      },
+                      {
+                        type: 'Row',
+                        slot: 'footer',
+                        props: { ax: 'end', gap: '300' },
+                        children: [
+                          {
+                            type: 'we-button',
+                            props: { variant: 'soft', onClick: { $setLocal: 'editStep', value: '' } },
+                            children: ['Cancel'],
+                          },
+                          {
+                            type: 'we-button',
+                            props: {
+                              variant: 'solid',
+                              disabled: { $: '!local.stepName' },
+                              onClick: [
+                                {
+                                  $setLocal: 'workflowEdit',
+                                  value: {
+                                    $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'updateStep', name: local.editStep, label: local.stepName, hint: local.stepHint, approvals: local.stepApprovals, kind: local.stepKind } })",
+                                  },
+                                },
+                                {
+                                  $if: {
+                                    condition: { $: '!local.workflowEdit.refused' },
+                                    then: [{ $setLocal: 'editStep', value: '' }],
+                                  },
+                                },
+                              ],
+                            },
+                            children: ['Save step'],
+                          },
+                        ],
+                      },
+                    ],
+                  },
+                },
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: 'local.evidenceStep' },
+                  then: {
+                    type: 'we-modal',
+                    props: { size: 'sm', close: { $setLocal: 'evidenceStep', value: '' } },
+                    $localState: {
+                      evidenceEntity: { type: 'string', initial: 'comment' },
+                      evidenceVia: { type: 'string', initial: 'responses' },
+                      evidenceMin: { type: 'number', initial: 1 },
+                    },
+                    children: [
+                      {
+                        type: 'we-text',
+                        slot: 'header',
+                        props: { variant: 'heading-md' },
+                        children: ['Something that must be there'],
+                      },
+                      {
+                        type: 'we-form-field',
+                        props: { label: 'What' },
+                        children: [
+                          {
+                            type: 'we-select',
+                            props: {
+                              value: { $: 'local.evidenceEntity' },
+                              options: {
+                                $: "[{ label: 'A comment', value: 'comment' }, { label: 'A call about it', value: 'call' }, { label: 'A task', value: 'task' }, { label: 'A file', value: 'file' }, { label: 'A link', value: 'link' }, { label: 'An image', value: 'image' }]",
+                              },
+                              onChange: { $setLocal: 'evidenceEntity', value: { $: 'event.detail' } },
+                            },
+                          },
+                        ],
+                      },
+                      {
+                        type: 'we-form-field',
+                        props: { label: 'Where' },
+                        children: [
+                          {
+                            type: 'we-select',
+                            props: {
+                              value: { $: 'local.evidenceVia' },
+                              options: {
+                                $: "[{ label: 'In response to the record', value: 'responses' }, { label: 'Anywhere in the space', value: '' }]",
+                              },
+                              onChange: { $setLocal: 'evidenceVia', value: { $: 'event.detail' } },
+                            },
+                          },
+                        ],
+                      },
+                      {
+                        type: 'we-form-field',
+                        props: { label: 'At least' },
+                        children: [
+                          {
+                            type: 'we-number-input',
+                            props: {
+                              value: { $: 'local.evidenceMin' },
+                              min: 1,
+                              max: 20,
+                              step: 1,
+                              onChange: { $setLocal: 'evidenceMin', value: { $: 'event.detail' } },
+                            },
+                          },
+                        ],
+                      },
+                      {
+                        type: 'Row',
+                        slot: 'footer',
+                        props: { ax: 'end', gap: '300' },
+                        children: [
+                          {
+                            type: 'we-button',
+                            props: { variant: 'soft', onClick: { $setLocal: 'evidenceStep', value: '' } },
+                            children: ['Cancel'],
+                          },
+                          {
+                            type: 'we-button',
+                            props: {
+                              variant: 'solid',
+                              onClick: [
+                                {
+                                  $setLocal: 'workflowEdit',
+                                  value: {
+                                    $: "workflowDraftApply({ edit: local.workflowEdit, command: { op: 'addEvidence', name: local.evidenceStep, entity: local.evidenceEntity, via: local.evidenceVia, min: local.evidenceMin } })",
+                                  },
+                                },
+                                {
+                                  $if: {
+                                    condition: { $: '!local.workflowEdit.refused' },
+                                    then: [{ $setLocal: 'evidenceStep', value: '' }],
+                                  },
+                                },
+                              ],
+                            },
+                            children: ['Add'],
+                          },
+                        ],
                       },
                     ],
                   },
@@ -32704,27 +36072,27 @@ export const seedBundles: Bundle[] = [
                       {
                         type: '$if',
                         props: {
-                          condition: { $: "find(spaceStore.viewSlots, { id: 'person' })" },
+                          condition: { $: "find(spaceSettings.viewSlots, { id: 'person' })" },
                           then: {
                             type: 'DropdownMenu',
                             props: {
                               triggerIcon: 'squares-four',
                               triggerVariant: 'ghost',
                               triggerTitle: {
-                                $: "'Show ' + find(spaceStore.viewSlots, { id: 'person' }).label + ' as…'",
+                                $: "'Show ' + find(spaceSettings.viewSlots, { id: 'person' }).label + ' as…'",
                               },
                               size: 'sm',
                               itemSize: 'sm',
                               placement: 'bottom-end',
                               items: {
-                                $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) == '' }], find(spaceStore.viewSlots, { id: 'person' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceStore.viewSlots, { id: 'person' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceStore.viewSlots, { id: 'person' }).label + '…', icon: 'plus' }] : [])",
+                                $: "concat([{ id: '$default', label: 'The space’s default', selected: ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceSettings.viewSlots, { id: 'person' }).chosen ?? '')) == '' }], find(spaceSettings.viewSlots, { id: 'person' }).options.map(o, { id: o.id, label: o.name, icon: o.icon, selected: o.id == ((navigation.params['view-person'] ?? '') != '' ? (navigation.params['view-person'] ?? '') : (find(spaceSettings.viewSlots, { id: 'person' }).chosen ?? '')) }), shell ? [{ type: 'divider' }, { id: '$new', label: 'New view for ' + find(spaceSettings.viewSlots, { id: 'person' }).label + '…', icon: 'plus' }] : [])",
                               },
                               onSelect: {
                                 $if: {
                                   condition: { $: "arg.id == '$new'" },
                                   then: {
                                     $invoke: 'shell.startView',
-                                    args: [{ $: "find(spaceStore.viewSlots, { id: 'person' })" }],
+                                    args: [{ $: "find(spaceSettings.viewSlots, { id: 'person' })" }],
                                   },
                                   else: {
                                     $invoke: 'navigation.setParam',
@@ -32926,7 +36294,7 @@ export const seedBundles: Bundle[] = [
     ],
     pages: [
       {
-        schemaVersion: 1,
+        schemaVersion: 2,
         id: 'about',
         meta: {
           name: 'About Coasys',
@@ -34745,7 +38113,7 @@ export const seedBundles: Bundle[] = [
         ],
       },
       {
-        schemaVersion: 1,
+        schemaVersion: 2,
         id: 'specs',
         meta: {
           name: 'Spec family',
@@ -39058,7 +42426,7 @@ export const seedBundles: Bundle[] = [
           {
             type: '$if',
             props: {
-              condition: { $: 'sessionStore.devTools' },
+              condition: { $: 'weApp.session.devTools' },
               then: {
                 type: 'Column',
                 props: { width: '100%', height: '100%' },
@@ -40155,6 +43523,47 @@ export const seedBundles: Bundle[] = [
           },
         },
       },
+      {
+        name: 'ActionItem',
+        icon: 'list-checks',
+        description: 'Work a named person will do after the call',
+        manifest: {
+          version: '1',
+          entities: {
+            ActionItem: {
+              namespace: 'delivery://',
+              flag: false,
+              description: 'Work a named person will do after the call',
+              interpretationHint:
+                "Work a named person will do after the call: 'I'll ...', 'can you ...', 'X could ...', 'let's ask X to ...'. Not things already done during the call. Write it in `title`.",
+              extractable: true,
+              properties: {
+                title: {
+                  type: 'string',
+                  predicate: 'delivery://title',
+                  required: true,
+                  identity: true,
+                  interpretationHint: 'Imperative summary of the work.',
+                },
+                owner: {
+                  type: 'string',
+                  predicate: 'delivery://owner',
+                  interpretationHint:
+                    "The person who will do the work. When someone asks another person to do it ('can you', 'could you ask X'), the owner is the person asked. Bots (Data, Marvin, Hex) can be owners. Use the name as spoken.",
+                },
+              },
+              relations: {
+                about: {
+                  target: 'DiscussionTopic',
+                  cardinality: 'one',
+                  predicate: 'delivery://about',
+                  interpretationHint: 'The DiscussionTopic the task came out of.',
+                },
+              },
+            },
+          },
+        },
+      },
     ],
     workflows: [
       {
@@ -40185,6 +43594,20 @@ export const seedBundles: Bundle[] = [
           { from: 'parked', to: 'discussing', name: 'Resume' },
         ],
       },
+      {
+        name: 'Delivery',
+        entities: ['ActionItem'],
+        hint: 'Tracks an action item from the conversation to done.',
+        states: [
+          { name: 'identified', hint: 'Someone named work that should happen.' },
+          { name: 'committed', hint: 'A named person said they will do it.' },
+          { name: 'done', hint: 'Someone reports it finished.' },
+        ],
+        transitions: [
+          { from: 'identified', to: 'committed', name: 'Commit' },
+          { from: 'committed', to: 'done', name: 'Finish' },
+        ],
+      },
     ],
     display: { spaces: 'ours', template: 'space' },
     brand: {
@@ -40197,7 +43620,7 @@ export const seedBundles: Bundle[] = [
     bootScreen: {
       type: '$if',
       props: {
-        condition: { $: "sessionStore.signInStep != 'ready'" },
+        condition: { $: "session.signInStep != 'ready'" },
         exitTransition: { type: 'fade', duration: 400, easing: 'ease-out' },
         then: {
           type: 'Column',
@@ -40215,7 +43638,7 @@ export const seedBundles: Bundle[] = [
               type: '$if',
               props: {
                 condition: {
-                  $: "accountStore.activeAccount && !(accountStore.isFirstRun && sessionStore.signInStep == 'starting')",
+                  $: "weApp.session.activeAccount && !(weApp.session.isFirstRun && session.signInStep == 'starting')",
                 },
                 then: {
                   type: 'Column',
@@ -40264,7 +43687,7 @@ export const seedBundles: Bundle[] = [
       },
     },
     base: {
-      schemaVersion: 1,
+      schemaVersion: 2,
       id: 'base',
       type: 'Column',
       meta: {
@@ -40279,7 +43702,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'starting'" },
+            condition: { $: "weApp.start.stage == 'starting'" },
             then: {
               id: 'base__starting',
               type: 'Column',
@@ -40297,7 +43720,7 @@ export const seedBundles: Bundle[] = [
               children: [
                 {
                   type: 'we-image',
-                  props: { src: { $: 'baseStore.brand.mark' }, alt: '', width: '48px', height: '48px' },
+                  props: { src: { $: 'weApp.start.brand.mark' }, alt: '', width: '48px', height: '48px' },
                 },
                 { type: 'we-animated-icon', props: { name: 'spinner', size: 'lg' } },
                 { type: 'we-text', props: { color: 'text-muted' }, children: ['Starting Coasys…'] },
@@ -40308,7 +43731,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'failed'" },
+            condition: { $: "weApp.start.stage == 'failed'" },
             then: {
               id: 'chrome__executor-failed',
               type: 'Column',
@@ -40335,7 +43758,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'baseStore.brand.mark' },
+                            src: { $: 'weApp.start.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -40345,42 +43768,65 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
+                          children: [{ $: 'weApp.start.brand.name' }],
                         },
                       ],
                     },
                     {
-                      type: '$if',
-                      props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
-                        then: {
-                          type: 'Row',
-                          props: { gap: '200', pr: '400' },
-                          children: [
-                            {
+                      type: 'Row',
+                      props: { gap: '200', pr: '400' },
+                      children: [
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: 'weApp.start.canAddHosts' },
+                            then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['settings'] },
                               },
-                              children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                              children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
                             },
-                            {
-                              type: 'we-button',
-                              props: {
-                                variant: 'ghost',
-                                size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
-                              },
+                          },
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: {
+                              $: "!weApp.start.canAddHosts && weApp.start.identityKnown && weApp.start.did != ''",
+                            },
+                            then: {
+                              type: 'Row',
+                              props: { gap: '200' },
                               children: [
-                                { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
-                                'Security',
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                                },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
+                                    'Security',
+                                  ],
+                                },
                               ],
                             },
-                          ],
+                          },
                         },
-                      },
+                      ],
                     },
                   ],
                 },
@@ -40395,12 +43841,12 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'heading-xl', tag: 'h1' },
-                          children: [{ $: "baseStore.executorStopped ? 'Coasys stopped' : 'Coasys couldn’t start'" }],
+                          children: [{ $: "weApp.start.executorStopped ? 'Coasys stopped' : 'Coasys couldn’t start'" }],
                         },
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'baseStore.executorStopped' },
+                            condition: { $: 'weApp.start.executorStopped' },
                             then: {
                               type: 'we-text',
                               props: { color: 'text-muted' },
@@ -40414,7 +43860,9 @@ export const seedBundles: Bundle[] = [
                       type: 'we-alert',
                       props: { tone: 'danger' },
                       children: [
-                        { $: "baseStore.executorReason != '' ? baseStore.executorReason : 'Something went wrong.'" },
+                        {
+                          $: "weApp.start.executorReason != '' ? weApp.start.executorReason : 'Something went wrong.'",
+                        },
                       ],
                     },
                     {
@@ -40423,11 +43871,11 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-button',
                           props: {
-                            variant: 'primary',
-                            loading: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.retry' },
+                            variant: 'solid',
+                            loading: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.retry' },
                           },
-                          children: [{ $: "baseStore.executorStopped ? 'Start Coasys' : 'Try again'" }],
+                          children: [{ $: "weApp.start.executorStopped ? 'Start Coasys' : 'Try again'" }],
                         },
                       ],
                     },
@@ -40440,7 +43888,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'loading' || baseStore.stage == 'handing-off'" },
+            condition: { $: "weApp.start.stage == 'loading' || weApp.start.stage == 'handing-off'" },
             then: {
               id: 'base__connecting',
               type: 'Column',
@@ -40458,13 +43906,13 @@ export const seedBundles: Bundle[] = [
               children: [
                 {
                   type: 'we-image',
-                  props: { src: { $: 'baseStore.brand.mark' }, alt: '', width: '48px', height: '48px' },
+                  props: { src: { $: 'weApp.start.brand.mark' }, alt: '', width: '48px', height: '48px' },
                 },
                 { type: 'we-animated-icon', props: { name: 'spinner', size: 'lg' } },
                 {
                   type: 'we-text',
                   props: { color: 'text-muted' },
-                  children: [{ $: "baseStore.stage == 'loading' ? 'Loading…' : 'Opening your spaces…'" }],
+                  children: [{ $: "weApp.start.stage == 'loading' ? 'Loading…' : 'Opening your spaces…'" }],
                 },
               ],
             },
@@ -40473,7 +43921,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'first-run'" },
+            condition: { $: "weApp.start.stage == 'first-run'" },
             then: {
               id: 'base__first-run',
               type: 'Column',
@@ -40500,7 +43948,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'baseStore.brand.mark' },
+                            src: { $: 'weApp.start.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -40510,42 +43958,65 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
+                          children: [{ $: 'weApp.start.brand.name' }],
                         },
                       ],
                     },
                     {
-                      type: '$if',
-                      props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
-                        then: {
-                          type: 'Row',
-                          props: { gap: '200', pr: '400' },
-                          children: [
-                            {
+                      type: 'Row',
+                      props: { gap: '200', pr: '400' },
+                      children: [
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: 'weApp.start.canAddHosts' },
+                            then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['settings'] },
                               },
-                              children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                              children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
                             },
-                            {
-                              type: 'we-button',
-                              props: {
-                                variant: 'ghost',
-                                size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
-                              },
+                          },
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: {
+                              $: "!weApp.start.canAddHosts && weApp.start.identityKnown && weApp.start.did != ''",
+                            },
+                            then: {
+                              type: 'Row',
+                              props: { gap: '200' },
                               children: [
-                                { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
-                                'Security',
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                                },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
+                                    'Security',
+                                  ],
+                                },
                               ],
                             },
-                          ],
+                          },
                         },
-                      },
+                      ],
                     },
                   ],
                 },
@@ -40555,7 +44026,7 @@ export const seedBundles: Bundle[] = [
                   children: [
                     {
                       type: 'Column',
-                      props: { gap: '200' },
+                      props: { gap: '200', ax: 'center', textAlign: 'center' },
                       children: [
                         { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Set up Coasys'] },
                         {
@@ -40563,7 +44034,7 @@ export const seedBundles: Bundle[] = [
                           props: { color: 'text-muted' },
                           children: [
                             {
-                              $: "baseStore.signInFirst == 'create-account' ? 'Create an account first. Then set up your identity.' : baseStore.signInFirst == 'sign-in' ? 'Sign in first. Then set up your identity.' : baseStore.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
+                              $: "weApp.start.signInFirst == 'create-account' ? 'First, create an account on this computer.' : weApp.start.signInFirst == 'sign-in' ? 'First, sign in to your account on this computer.' : weApp.start.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
                             },
                           ],
                         },
@@ -40576,14 +44047,14 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: "baseStore.signInFirst != ''" },
+                            condition: { $: "weApp.start.signInFirst != ''" },
                             then: {
                               type: 'we-button',
                               props: {
                                 variant: 'bare',
                                 width: '100%',
-                                disabled: { $: 'baseStore.busy' },
-                                onClick: { $invoke: 'baseStore.signIn' },
+                                disabled: { $: 'weApp.start.busy' },
+                                onClick: { $invoke: 'weApp.start.signIn' },
                               },
                               children: [
                                 {
@@ -40620,7 +44091,7 @@ export const seedBundles: Bundle[] = [
                                           type: 'we-text',
                                           children: [
                                             {
-                                              $: "baseStore.signInFirst == 'create-account' ? 'Create account' : 'Sign in'",
+                                              $: "weApp.start.signInFirst == 'create-account' ? 'Create account' : 'Sign in'",
                                             },
                                           ],
                                         },
@@ -40639,8 +44110,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'baseStore.busy || !baseStore.doors.make.open' },
-                                    onClick: { $invoke: 'baseStore.makeIdentity' },
+                                    disabled: { $: 'weApp.start.busy || !weApp.start.doors.make.open' },
+                                    onClick: { $invoke: 'weApp.start.makeIdentity' },
                                   },
                                   children: [
                                     {
@@ -40652,7 +44123,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: '!baseStore.doors.make.open ? 0.55 : 1' },
+                                        opacity: { $: '!weApp.start.doors.make.open ? 0.55 : 1' },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -40681,7 +44152,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "baseStore.doors.make.open ? (baseStore.hostKind == 'phone' ? 'Your master key stays on this phone.' : 'Your master key stays on this computer.') : baseStore.doors.make.note",
+                                                  $: "weApp.start.doors.make.open ? (weApp.start.hostKind == 'phone' ? 'Your master key stays on this phone.' : 'Your master key stays on this computer.') : weApp.start.doors.make.note",
                                                 },
                                               ],
                                             },
@@ -40697,8 +44168,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'baseStore.busy || !baseStore.doors.link.open' },
-                                    onClick: { $invoke: 'baseStore.linkIdentity' },
+                                    disabled: { $: 'weApp.start.busy || !weApp.start.doors.link.open' },
+                                    onClick: { $invoke: 'weApp.start.linkIdentity' },
                                   },
                                   children: [
                                     {
@@ -40710,7 +44181,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: '!baseStore.doors.link.open ? 0.55 : 1' },
+                                        opacity: { $: '!weApp.start.doors.link.open ? 0.55 : 1' },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -40739,7 +44210,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "baseStore.doors.link.open ? (baseStore.hostKind == 'phone' ? 'Enter the code from a computer that has your master key.' : 'Show a code to scan on a device that has your master key.') : baseStore.doors.link.note",
+                                                  $: "weApp.start.doors.link.open ? (weApp.start.hostKind == 'phone' ? 'Enter the code from a computer that has your master key.' : 'Show a code to scan on a device that has your master key.') : weApp.start.doors.link.note",
                                                 },
                                               ],
                                             },
@@ -40755,8 +44226,8 @@ export const seedBundles: Bundle[] = [
                                   props: {
                                     variant: 'bare',
                                     width: '100%',
-                                    disabled: { $: 'baseStore.busy || !baseStore.doors.words.open' },
-                                    onClick: { $invoke: 'baseStore.useWords' },
+                                    disabled: { $: 'weApp.start.busy || !weApp.start.doors.words.open' },
+                                    onClick: { $invoke: 'weApp.start.useWords' },
                                   },
                                   children: [
                                     {
@@ -40768,7 +44239,7 @@ export const seedBundles: Bundle[] = [
                                         px: '400',
                                         py: '400',
                                         borderBottom: '1px solid border',
-                                        opacity: { $: '!baseStore.doors.words.open ? 0.55 : 1' },
+                                        opacity: { $: '!weApp.start.doors.words.open ? 0.55 : 1' },
                                         hoverProps: { bg: 'surface-hover' },
                                       },
                                       children: [
@@ -40795,7 +44266,7 @@ export const seedBundles: Bundle[] = [
                                               props: { variant: 'footnote', color: 'text-muted' },
                                               children: [
                                                 {
-                                                  $: "baseStore.doors.words.open ? 'Enter your 12 words.' : baseStore.doors.words.note",
+                                                  $: "weApp.start.doors.words.open ? 'Enter your 12 words.' : weApp.start.doors.words.note",
                                                 },
                                               ],
                                             },
@@ -40811,218 +44282,16 @@ export const seedBundles: Bundle[] = [
                           },
                         },
                         {
-                          type: 'we-button',
+                          type: '$if',
                           props: {
-                            variant: 'bare',
-                            width: '100%',
-                            disabled: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.startNow' },
-                          },
-                          children: [
-                            {
-                              type: 'Row',
-                              props: {
-                                width: '100%',
-                                gap: '400',
-                                ay: 'center',
-                                px: '400',
-                                py: '400',
-                                borderBottom: '1px solid border',
-                                opacity: 1,
-                                hoverProps: { bg: 'surface-hover' },
-                              },
-                              children: [
-                                {
-                                  type: 'Row',
-                                  props: {
-                                    width: '44px',
-                                    height: '44px',
-                                    r: 'full',
-                                    bg: 'surface-sunken',
-                                    ax: 'center',
-                                    ay: 'center',
-                                    flexShrink: '0',
-                                  },
-                                  children: [{ type: 'we-icon', props: { name: 'lightning', color: 'accent-text' } }],
-                                },
-                                {
-                                  type: 'Column',
-                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
-                                  children: [
-                                    { type: 'we-text', children: ['Skip for now'] },
-                                    {
-                                      type: 'we-text',
-                                      props: { variant: 'footnote', color: 'text-muted' },
-                                      children: ['Set up your identity later in Settings.'],
-                                    },
-                                  ],
-                                },
-                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
-                              ],
-                            },
-                          ],
-                        },
-                      ],
-                    },
-                    {
-                      type: '$if',
-                      props: {
-                        condition: { $: "baseStore.unpublished != ''" },
-                        then: {
-                          type: 'we-alert',
-                          props: { tone: 'warning' },
-                          children: [
-                            {
-                              $: "baseStore.signInFirst != '' ? 'Couldn’t publish your identity. It is kept on this computer.' : 'Couldn’t publish your identity. To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'",
-                            },
-                          ],
-                        },
-                      },
-                    },
-                    {
-                      type: '$if',
-                      props: {
-                        condition: { $: "baseStore.lastOutcome == 'failed' && baseStore.unpublished == ''" },
-                        then: {
-                          type: 'we-alert',
-                          props: { tone: 'danger' },
-                          children: [
-                            { $: "baseStore.error != '' ? baseStore.error : 'Something went wrong. Try again.'" },
-                          ],
-                        },
-                      },
-                    },
-                    {
-                      type: '$if',
-                      props: {
-                        condition: {
-                          $: "baseStore.lastOutcome == 'failed' && baseStore.unpublished != '' && baseStore.error != ''",
-                        },
-                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'baseStore.error' }] },
-                      },
-                    },
-                    {
-                      type: '$if',
-                      props: {
-                        condition: { $: "baseStore.lastOutcome != 'failed' && baseStore.error != ''" },
-                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'baseStore.error' }] },
-                      },
-                    },
-                  ],
-                },
-              ],
-            },
-          },
-        },
-        {
-          type: '$if',
-          props: {
-            condition: { $: "baseStore.stage == 'connect'" },
-            then: {
-              id: 'base__connect',
-              type: 'Column',
-              props: {
-                position: 'fixed',
-                top: '0',
-                left: '0',
-                width: '100vw',
-                height: '100dvh',
-                bg: 'page',
-                overflowY: 'auto',
-                gap: '600',
-                pb: '800',
-              },
-              children: [
-                {
-                  type: 'Row',
-                  props: { width: '100%', ay: 'center', ax: 'space-between', gap: '300', minHeight: '72px' },
-                  children: [
-                    {
-                      type: 'Row',
-                      props: { ay: 'center', gap: '300', pl: 'calc((72px - 28px) / 2)' },
-                      children: [
-                        {
-                          type: 'we-image',
-                          props: {
-                            src: { $: 'baseStore.brand.mark' },
-                            alt: '',
-                            width: '28px',
-                            height: '28px',
-                            flexShrink: 0,
-                          },
-                        },
-                        {
-                          type: 'we-text',
-                          props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
-                        },
-                      ],
-                    },
-                    {
-                      type: '$if',
-                      props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
-                        then: {
-                          type: 'Row',
-                          props: { gap: '200', pr: '400' },
-                          children: [
-                            {
-                              type: 'we-button',
-                              props: {
-                                variant: 'ghost',
-                                size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
-                              },
-                              children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
-                            },
-                            {
-                              type: 'we-button',
-                              props: {
-                                variant: 'ghost',
-                                size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
-                              },
-                              children: [
-                                { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
-                                'Security',
-                              ],
-                            },
-                          ],
-                        },
-                      },
-                    },
-                  ],
-                },
-                {
-                  type: 'Column',
-                  props: { width: '100%', maxWidth: '720px', mx: 'auto', px: '600', gap: '600' },
-                  children: [
-                    {
-                      type: 'Column',
-                      props: { gap: '200' },
-                      children: [
-                        {
-                          type: 'we-text',
-                          props: { variant: 'heading-xl', tag: 'h1' },
-                          children: ['Where to keep your spaces'],
-                        },
-                      ],
-                    },
-                    {
-                      type: 'Column',
-                      props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
-                      children: [
-                        {
-                          type: '$each',
-                          props: { items: { $: 'baseStore.connections' }, as: 'place' },
-                          children: [
-                            {
+                            condition: { $: '!weApp.start.canAddHosts' },
+                            then: {
                               type: 'we-button',
                               props: {
                                 variant: 'bare',
                                 width: '100%',
-                                disabled: { $: 'baseStore.busy' },
-                                onClick: { $invoke: 'baseStore.choose', args: [{ $: 'place.id' }] },
+                                disabled: { $: 'weApp.start.busy' },
+                                onClick: { $invoke: 'weApp.start.startNow' },
                               },
                               children: [
                                 {
@@ -41050,28 +44319,311 @@ export const seedBundles: Bundle[] = [
                                         flexShrink: '0',
                                       },
                                       children: [
-                                        { type: 'we-icon', props: { name: { $: 'place.icon' }, color: 'accent-text' } },
+                                        { type: 'we-icon', props: { name: 'arrow-right', color: 'accent-text' } },
                                       ],
                                     },
                                     {
                                       type: 'Column',
                                       props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
                                       children: [
-                                        { type: 'we-text', children: [{ $: 'place.label' }] },
+                                        { type: 'we-text', children: ['Skip for now'] },
                                         {
                                           type: 'we-text',
                                           props: { variant: 'footnote', color: 'text-muted' },
-                                          children: [{ $: 'place.detail' }],
+                                          children: ['Set up your identity later in Settings.'],
                                         },
                                       ],
                                     },
+                                    { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                                  ],
+                                },
+                              ],
+                            },
+                          },
+                        },
+                      ],
+                    },
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: "weApp.start.unpublished != ''" },
+                        then: {
+                          type: 'we-alert',
+                          props: { tone: 'warning' },
+                          children: [
+                            {
+                              $: "weApp.start.signInFirst != '' ? 'Couldn’t publish your identity. It is kept on this computer.' : 'Couldn’t publish your identity. To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'",
+                            },
+                          ],
+                        },
+                      },
+                    },
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: "weApp.start.lastOutcome == 'failed' && weApp.start.unpublished == ''" },
+                        then: {
+                          type: 'we-alert',
+                          props: { tone: 'danger' },
+                          children: [
+                            { $: "weApp.start.error != '' ? weApp.start.error : 'Something went wrong. Try again.'" },
+                          ],
+                        },
+                      },
+                    },
+                    {
+                      type: '$if',
+                      props: {
+                        condition: {
+                          $: "weApp.start.lastOutcome == 'failed' && weApp.start.unpublished != '' && weApp.start.error != ''",
+                        },
+                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.start.error' }] },
+                      },
+                    },
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: "weApp.start.lastOutcome != 'failed' && weApp.start.error != ''" },
+                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.start.error' }] },
+                      },
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: "weApp.start.stage == 'connect'" },
+            then: {
+              id: 'base__connect',
+              type: 'Column',
+              props: {
+                position: 'fixed',
+                top: '0',
+                left: '0',
+                width: '100vw',
+                height: '100dvh',
+                bg: 'page',
+                overflowY: 'auto',
+                gap: '600',
+                pb: '800',
+              },
+              children: [
+                {
+                  type: 'Row',
+                  props: { width: '100%', ay: 'center', ax: 'space-between', gap: '300', minHeight: '72px' },
+                  children: [
+                    {
+                      type: 'Row',
+                      props: { ay: 'center', gap: '300', pl: 'calc((72px - 28px) / 2)' },
+                      children: [
+                        {
+                          type: 'we-image',
+                          props: {
+                            src: { $: 'weApp.start.brand.mark' },
+                            alt: '',
+                            width: '28px',
+                            height: '28px',
+                            flexShrink: 0,
+                          },
+                        },
+                        {
+                          type: 'we-text',
+                          props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
+                          children: [{ $: 'weApp.start.brand.name' }],
+                        },
+                      ],
+                    },
+                    {
+                      type: 'Row',
+                      props: { gap: '200', pr: '400' },
+                      children: [
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: 'weApp.start.canAddHosts' },
+                            then: {
+                              type: 'we-button',
+                              props: {
+                                variant: 'ghost',
+                                size: 'sm',
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['settings'] },
+                              },
+                              children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
+                            },
+                          },
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: {
+                              $: "!weApp.start.canAddHosts && weApp.start.identityKnown && weApp.start.did != ''",
+                            },
+                            then: {
+                              type: 'Row',
+                              props: { gap: '200' },
+                              children: [
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                                },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
+                                    'Security',
+                                  ],
+                                },
+                              ],
+                            },
+                          },
+                        },
+                      ],
+                    },
+                  ],
+                },
+                {
+                  type: 'Column',
+                  props: { width: '100%', maxWidth: '720px', mx: 'auto', px: '600', gap: '600' },
+                  children: [
+                    {
+                      type: 'Column',
+                      props: { gap: '200' },
+                      children: [
+                        {
+                          id: 'base__connect-title',
+                          type: '$if',
+                          props: {
+                            condition: { $: 'weApp.start.canAddHosts' },
+                            then: {
+                              type: 'Column',
+                              props: { gap: '200' },
+                              children: [
+                                {
+                                  type: '$if',
+                                  props: {
+                                    condition: { $: 'weApp.start.connections.length == 0' },
+                                    then: {
+                                      type: 'we-text',
+                                      props: { variant: 'heading-xl', tag: 'h1' },
+                                      children: ['Connect to a host'],
+                                    },
+                                    else: {
+                                      type: 'we-text',
+                                      props: { variant: 'heading-xl', tag: 'h1' },
+                                      children: ['Choose a host'],
+                                    },
+                                  },
+                                },
+                                {
+                                  type: 'we-text',
+                                  props: { color: 'text-muted' },
+                                  children: ['This phone opens your spaces from a host, a computer that stays online.'],
+                                },
+                              ],
+                            },
+                            else: {
+                              type: 'we-text',
+                              props: { variant: 'heading-xl', tag: 'h1' },
+                              children: ['Where to keep your spaces'],
+                            },
+                          },
+                        },
+                      ],
+                    },
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: 'weApp.start.connections.length > 0' },
+                        then: {
+                          type: 'Column',
+                          props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
+                          children: [
+                            {
+                              type: '$each',
+                              props: { items: { $: 'weApp.start.connections' }, as: 'place' },
+                              children: [
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'bare',
+                                    width: '100%',
+                                    disabled: { $: 'weApp.start.busy' },
+                                    onClick: { $invoke: 'weApp.start.choose', args: [{ $: 'place.id' }] },
+                                  },
+                                  children: [
                                     {
-                                      type: '$if',
+                                      type: 'Row',
                                       props: {
-                                        condition: { $: 'place.chosen' },
-                                        then: { type: 'we-tag', props: { tone: 'neutral' }, children: ['Last used'] },
-                                        else: { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                                        width: '100%',
+                                        gap: '400',
+                                        ay: 'center',
+                                        px: '400',
+                                        py: '400',
+                                        borderBottom: '1px solid border',
+                                        opacity: 1,
+                                        hoverProps: { bg: 'surface-hover' },
                                       },
+                                      children: [
+                                        {
+                                          type: 'Row',
+                                          props: {
+                                            width: '44px',
+                                            height: '44px',
+                                            r: 'full',
+                                            bg: 'surface-sunken',
+                                            ax: 'center',
+                                            ay: 'center',
+                                            flexShrink: '0',
+                                          },
+                                          children: [
+                                            {
+                                              type: 'we-icon',
+                                              props: { name: { $: 'place.icon' }, color: 'accent-text' },
+                                            },
+                                          ],
+                                        },
+                                        {
+                                          type: 'Column',
+                                          props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                          children: [
+                                            { type: 'we-text', children: [{ $: 'place.label' }] },
+                                            {
+                                              type: 'we-text',
+                                              props: { variant: 'footnote', color: 'text-muted' },
+                                              children: [{ $: 'place.detail' }],
+                                            },
+                                          ],
+                                        },
+                                        {
+                                          type: '$if',
+                                          props: {
+                                            condition: { $: 'place.chosen' },
+                                            then: {
+                                              type: 'we-tag',
+                                              props: { tone: 'neutral' },
+                                              children: ['Last used'],
+                                            },
+                                            else: {
+                                              type: 'we-icon',
+                                              props: { name: 'caret-right', color: 'text-faint' },
+                                            },
+                                          },
+                                        },
+                                      ],
                                     },
                                   ],
                                 },
@@ -41079,7 +44631,27 @@ export const seedBundles: Bundle[] = [
                             },
                           ],
                         },
-                      ],
+                      },
+                    },
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: 'weApp.start.canAddHosts && weApp.start.connections.length == 0' },
+                        then: {
+                          type: 'Row',
+                          props: { ax: 'start' },
+                          children: [
+                            {
+                              type: 'we-button',
+                              props: {
+                                variant: 'solid',
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
+                              },
+                              children: ['Add a host'],
+                            },
+                          ],
+                        },
+                      },
                     },
                     {
                       id: 'base__hosted',
@@ -41109,14 +44681,14 @@ export const seedBundles: Bundle[] = [
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.error != ''" },
-                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'baseStore.error' }] },
+                        condition: { $: "weApp.start.error != ''" },
+                        then: { type: 'we-alert', props: { tone: 'danger' }, children: [{ $: 'weApp.start.error' }] },
                       },
                     },
                     {
                       type: '$if',
                       props: {
-                        condition: { $: "baseStore.error != ''" },
+                        condition: { $: "weApp.start.error != ''" },
                         then: {
                           type: 'Row',
                           children: [
@@ -41124,8 +44696,8 @@ export const seedBundles: Bundle[] = [
                               type: 'we-button',
                               props: {
                                 variant: 'secondary',
-                                loading: { $: 'baseStore.busy' },
-                                onClick: { $invoke: 'baseStore.retry' },
+                                loading: { $: 'weApp.start.busy' },
+                                onClick: { $invoke: 'weApp.start.retry' },
                               },
                               children: ['Try again'],
                             },
@@ -41142,7 +44714,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.stage == 'offline'" },
+            condition: { $: "weApp.start.stage == 'offline'" },
             then: {
               id: 'chrome__offline',
               type: 'Column',
@@ -41169,7 +44741,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-image',
                           props: {
-                            src: { $: 'baseStore.brand.mark' },
+                            src: { $: 'weApp.start.brand.mark' },
                             alt: '',
                             width: '28px',
                             height: '28px',
@@ -41179,42 +44751,65 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-                          children: [{ $: 'baseStore.brand.name' }],
+                          children: [{ $: 'weApp.start.brand.name' }],
                         },
                       ],
                     },
                     {
-                      type: '$if',
-                      props: {
-                        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
-                        then: {
-                          type: 'Row',
-                          props: { gap: '200', pr: '400' },
-                          children: [
-                            {
+                      type: 'Row',
+                      props: { gap: '200', pr: '400' },
+                      children: [
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: 'weApp.start.canAddHosts' },
+                            then: {
                               type: 'we-button',
                               props: {
                                 variant: 'ghost',
                                 size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['devices'] },
+                                onClick: { $invoke: 'weApp.start.openPage', args: ['settings'] },
                               },
-                              children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                              children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
                             },
-                            {
-                              type: 'we-button',
-                              props: {
-                                variant: 'ghost',
-                                size: 'sm',
-                                onClick: { $invoke: 'baseStore.openPage', args: ['security'] },
-                              },
+                          },
+                        },
+                        {
+                          type: '$if',
+                          props: {
+                            condition: {
+                              $: "!weApp.start.canAddHosts && weApp.start.identityKnown && weApp.start.did != ''",
+                            },
+                            then: {
+                              type: 'Row',
+                              props: { gap: '200' },
                               children: [
-                                { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
-                                'Security',
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                                },
+                                {
+                                  type: 'we-button',
+                                  props: {
+                                    variant: 'ghost',
+                                    size: 'sm',
+                                    onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'shield-check', slot: 'start' } },
+                                    'Security',
+                                  ],
+                                },
                               ],
                             },
-                          ],
+                          },
                         },
-                      },
+                      ],
                     },
                   ],
                 },
@@ -41230,7 +44825,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-text',
                           props: { color: 'text-muted' },
-                          children: [{ $: 'baseStore.offlineReason' }],
+                          children: [{ $: 'weApp.start.offlineReason' }],
                         },
                       ],
                     },
@@ -41241,9 +44836,9 @@ export const seedBundles: Bundle[] = [
                         {
                           type: 'we-button',
                           props: {
-                            variant: 'primary',
-                            loading: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.retry' },
+                            variant: 'solid',
+                            loading: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.retry' },
                           },
                           children: ['Try again'],
                         },
@@ -41251,8 +44846,8 @@ export const seedBundles: Bundle[] = [
                           type: 'we-button',
                           props: {
                             variant: 'secondary',
-                            disabled: { $: 'baseStore.busy' },
-                            onClick: { $invoke: 'baseStore.showConnections' },
+                            disabled: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.showConnections' },
                           },
                           children: ['Choose another'],
                         },
@@ -41267,7 +44862,375 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.page == 'devices'" },
+            condition: { $: "weApp.start.page == 'settings'" },
+            then: {
+              id: 'base__settings',
+              type: 'Column',
+              props: {
+                position: 'fixed',
+                top: '0',
+                left: '0',
+                width: '100vw',
+                height: '100dvh',
+                bg: 'page',
+                overflowY: 'auto',
+                zIndex: 'modal',
+                gap: '600',
+                pb: '800',
+              },
+              children: [
+                {
+                  type: 'Row',
+                  props: { minHeight: '72px', ay: 'center', px: '400' },
+                  children: [
+                    {
+                      type: 'we-button',
+                      props: { variant: 'ghost', onClick: { $invoke: 'weApp.start.closePage' } },
+                      children: [{ type: 'we-icon', props: { name: 'arrow-left', slot: 'start' } }, 'Back'],
+                    },
+                  ],
+                },
+                {
+                  type: 'Column',
+                  props: { width: '100%', maxWidth: '720px', mx: 'auto', px: '600', gap: '500' },
+                  children: [
+                    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Settings'] },
+                    {
+                      type: 'Column',
+                      props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
+                      children: [
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: 'weApp.start.busy' },
+                            onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: 1,
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'devices', color: 'accent-text' } }],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Devices'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: ['Your hosts and linked devices.'],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: "weApp.start.busy || weApp.start.did == ''" },
+                            onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: { $: "weApp.start.did == '' ? 0.55 : 1" },
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'shield-check', color: 'accent-text' } },
+                                  ],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Security'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: [
+                                        {
+                                          $: "weApp.start.did != '' ? 'Where your master key is kept.' : 'Set up your identity first.'",
+                                        },
+                                      ],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: 'weApp.start.busy || true' },
+                            onClick: { $invoke: 'weApp.start.closePage' },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: { $: 'true ? 0.55 : 1' },
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'user', color: 'accent-text' } }],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Profile'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: ['Connect to a host first.'],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: 'weApp.start.busy || true' },
+                            onClick: { $invoke: 'weApp.start.closePage' },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: { $: 'true ? 0.55 : 1' },
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'planet', color: 'accent-text' } }],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Spaces'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: ['Connect to a host first.'],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: 'weApp.start.busy || true' },
+                            onClick: { $invoke: 'weApp.start.closePage' },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: { $: 'true ? 0.55 : 1' },
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [{ type: 'we-icon', props: { name: 'palette', color: 'accent-text' } }],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Appearance'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: ['Connect to a host first.'],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                        {
+                          type: 'we-button',
+                          props: {
+                            variant: 'bare',
+                            width: '100%',
+                            disabled: { $: 'weApp.start.busy || true' },
+                            onClick: { $invoke: 'weApp.start.closePage' },
+                          },
+                          children: [
+                            {
+                              type: 'Row',
+                              props: {
+                                width: '100%',
+                                gap: '400',
+                                ay: 'center',
+                                px: '400',
+                                py: '400',
+                                borderBottom: '1px solid border',
+                                opacity: { $: 'true ? 0.55 : 1' },
+                                hoverProps: { bg: 'surface-hover' },
+                              },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: {
+                                    width: '44px',
+                                    height: '44px',
+                                    r: 'full',
+                                    bg: 'surface-sunken',
+                                    ax: 'center',
+                                    ay: 'center',
+                                    flexShrink: '0',
+                                  },
+                                  children: [
+                                    { type: 'we-icon', props: { name: 'squares-four', color: 'accent-text' } },
+                                  ],
+                                },
+                                {
+                                  type: 'Column',
+                                  props: { gap: '100', flex: '1', minWidth: '0', textAlign: 'left' },
+                                  children: [
+                                    { type: 'we-text', children: ['Apps and templates'] },
+                                    {
+                                      type: 'we-text',
+                                      props: { variant: 'footnote', color: 'text-muted' },
+                                      children: ['Connect to a host first.'],
+                                    },
+                                  ],
+                                },
+                                { type: 'we-icon', props: { name: 'caret-right', color: 'text-faint' } },
+                              ],
+                            },
+                          ],
+                        },
+                      ],
+                    },
+                  ],
+                },
+              ],
+            },
+          },
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: "weApp.start.page == 'devices'" },
             then: {
               id: 'base__devices',
               type: 'Column',
@@ -41290,7 +45253,7 @@ export const seedBundles: Bundle[] = [
                   children: [
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', onClick: { $invoke: 'baseStore.closePage' } },
+                      props: { variant: 'ghost', onClick: { $invoke: 'weApp.start.closePage' } },
                       children: [{ type: 'we-icon', props: { name: 'arrow-left', slot: 'start' } }, 'Back'],
                     },
                   ],
@@ -41299,14 +45262,163 @@ export const seedBundles: Bundle[] = [
                   type: 'Column',
                   props: { width: '100%', maxWidth: '720px', mx: 'auto', px: '600', gap: '500' },
                   children: [
-                    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Your devices'] },
+                    { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Devices'] },
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: 'weApp.start.canAddHosts' },
+                        then: {
+                          type: 'Column',
+                          props: { gap: '400' },
+                          children: [
+                            { type: 'we-text', props: { variant: 'heading-md', tag: 'h2' }, children: ['Hosts'] },
+                            {
+                              type: 'we-text',
+                              props: { color: 'text-muted' },
+                              children: [
+                                'A host keeps your spaces and is always available. Add your own, or one you trust.',
+                              ],
+                            },
+                            {
+                              type: 'Column',
+                              props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
+                              children: [
+                                {
+                                  type: '$each',
+                                  props: { items: { $: 'weApp.start.hosts' }, as: 'entry' },
+                                  children: [
+                                    {
+                                      type: 'Row',
+                                      props: {
+                                        gap: '400',
+                                        px: '400',
+                                        py: '300',
+                                        ay: 'center',
+                                        borderBottom: '1px solid border',
+                                      },
+                                      children: [
+                                        { type: 'we-icon', props: { name: 'hard-drives', color: 'accent-text' } },
+                                        {
+                                          type: 'Column',
+                                          props: { gap: '100', flex: '1', minWidth: '0' },
+                                          children: [
+                                            { type: 'we-text', children: [{ $: 'entry.name' }] },
+                                            {
+                                              type: 'we-text',
+                                              props: { variant: 'footnote', color: 'text-muted' },
+                                              children: [{ $: 'entry.address' }],
+                                            },
+                                          ],
+                                        },
+                                        {
+                                          type: 'we-button',
+                                          props: {
+                                            variant: 'ghost',
+                                            size: 'sm',
+                                            onClick: {
+                                              $invoke: 'weApp.start.removeHost',
+                                              args: [{ $: 'entry.address' }],
+                                            },
+                                          },
+                                          children: ['Remove'],
+                                        },
+                                      ],
+                                    },
+                                  ],
+                                },
+                                {
+                                  type: '$if',
+                                  props: {
+                                    condition: { $: 'weApp.start.hosts.length == 0' },
+                                    then: {
+                                      type: 'we-text',
+                                      props: { color: 'text-muted', px: '400', py: '400' },
+                                      children: ['No hosts yet.'],
+                                    },
+                                  },
+                                },
+                              ],
+                            },
+                            {
+                              type: 'Column',
+                              props: { gap: '200' },
+                              children: [
+                                {
+                                  type: 'Row',
+                                  props: { gap: '200', ay: 'center' },
+                                  children: [
+                                    {
+                                      type: 'we-input',
+                                      props: {
+                                        flex: '1',
+                                        minWidth: '0',
+                                        label: 'Host address',
+                                        placeholder: 'https://host.example:12000',
+                                        value: { $: 'weApp.start.hostAddress' },
+                                        onInput: {
+                                          $invoke: 'weApp.start.setHostAddress',
+                                          args: [{ $: 'event.detail' }],
+                                        },
+                                      },
+                                    },
+                                    {
+                                      type: 'we-button',
+                                      props: {
+                                        variant: 'solid',
+                                        loading: { $: 'weApp.start.hostBusy' },
+                                        disabled: { $: "weApp.start.hostBusy || weApp.start.hostAddress == ''" },
+                                        onClick: { $invoke: 'weApp.start.addHost' },
+                                      },
+                                      children: ['Add host'],
+                                    },
+                                  ],
+                                },
+                                {
+                                  type: 'we-text',
+                                  props: { variant: 'footnote', color: 'text-muted' },
+                                  children: ['Use an https:// address.'],
+                                },
+                                {
+                                  type: '$if',
+                                  props: {
+                                    condition: { $: "weApp.start.hostError != ''" },
+                                    then: {
+                                      type: 'we-alert',
+                                      props: { tone: 'danger' },
+                                      children: [{ $: 'weApp.start.hostError' }],
+                                    },
+                                  },
+                                },
+                              ],
+                            },
+                            {
+                              type: '$if',
+                              props: {
+                                condition: { $: 'weApp.start.hosts.length > 0' },
+                                then: {
+                                  type: 'Row',
+                                  children: [
+                                    {
+                                      type: 'we-button',
+                                      props: { variant: 'solid', onClick: { $invoke: 'weApp.start.showConnections' } },
+                                      children: ['Choose a host to connect to'],
+                                    },
+                                  ],
+                                },
+                              },
+                            },
+                          ],
+                        },
+                      },
+                    },
+                    { type: 'we-text', props: { variant: 'heading-md', tag: 'h2' }, children: ['Linked devices'] },
                     {
                       type: 'Column',
                       props: { bg: 'surface', r: 'surface', border: '1px solid border', overflow: 'hidden' },
                       children: [
                         {
                           type: '$each',
-                          props: { items: { $: 'baseStore.devices' }, as: 'device' },
+                          props: { items: { $: 'weApp.start.devices' }, as: 'device' },
                           children: [
                             {
                               type: 'Row',
@@ -41349,7 +45461,7 @@ export const seedBundles: Bundle[] = [
                         {
                           type: '$if',
                           props: {
-                            condition: { $: 'baseStore.devices.length == 0' },
+                            condition: { $: 'weApp.start.devices.length == 0' },
                             then: {
                               type: 'we-text',
                               props: { color: 'text-muted', px: '400', py: '400' },
@@ -41362,7 +45474,7 @@ export const seedBundles: Bundle[] = [
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', color: 'text-muted' },
-                      children: ['To make changes, open Settings after you connect.'],
+                      children: ['To change linked devices, open Settings after you connect.'],
                     },
                   ],
                 },
@@ -41373,7 +45485,7 @@ export const seedBundles: Bundle[] = [
         {
           type: '$if',
           props: {
-            condition: { $: "baseStore.page == 'security'" },
+            condition: { $: "weApp.start.page == 'security'" },
             then: {
               id: 'base__security',
               type: 'Column',
@@ -41396,7 +45508,7 @@ export const seedBundles: Bundle[] = [
                   children: [
                     {
                       type: 'we-button',
-                      props: { variant: 'ghost', onClick: { $invoke: 'baseStore.closePage' } },
+                      props: { variant: 'ghost', onClick: { $invoke: 'weApp.start.closePage' } },
                       children: [{ type: 'we-icon', props: { name: 'arrow-left', slot: 'start' } }, 'Back'],
                     },
                   ],
@@ -41422,7 +45534,7 @@ export const seedBundles: Bundle[] = [
                             {
                               type: 'we-text',
                               props: { flex: '1', minWidth: '0' },
-                              children: [{ $: "baseStore.did != '' ? 'Set up' : 'Not set up'" }],
+                              children: [{ $: "weApp.start.did != '' ? 'Set up' : 'Not set up'" }],
                             },
                           ],
                         },
@@ -41438,14 +45550,14 @@ export const seedBundles: Bundle[] = [
                             {
                               type: 'we-text',
                               props: { flex: '1', minWidth: '0' },
-                              children: [{ $: 'baseStore.keepsLine' }],
+                              children: [{ $: 'weApp.start.keepsLine' }],
                             },
                           ],
                         },
                         {
                           type: '$if',
                           props: {
-                            condition: { $: "baseStore.blocked != ''" },
+                            condition: { $: "weApp.start.blocked != ''" },
                             then: {
                               type: 'Row',
                               props: {
@@ -41464,7 +45576,7 @@ export const seedBundles: Bundle[] = [
                                 {
                                   type: 'we-text',
                                   props: { flex: '1', minWidth: '0' },
-                                  children: [{ $: 'baseStore.blocked' }],
+                                  children: [{ $: 'weApp.start.blocked' }],
                                 },
                               ],
                             },
@@ -41490,20 +45602,20 @@ export const seedBundles: Bundle[] = [
         id: 'coasys-default',
         name: "Coasys's starter kit",
         description:
-          "Social DNA for likes, tasks and who's involved, a canvas and a task board, and calls read for their topics, the positions people take, the questions left open and the work that comes out of them. You can change any of it later.",
+          "Social DNA for likes, tasks and who's involved, a canvas and a task board, and calls read for their topics, the positions people take, the questions left open and the action items. You can change any of it later.",
         icon: 'dna',
         settings: {
           defaultTemplateId: 'space',
           defaultThemeId: 'glow',
           autoInterpret: true,
           extractionTargets: [
-            'TaskBlock',
             'EventBlock',
             'Relationship',
             'AgendaItem',
             'DiscussionTopic',
             'Position',
             'Question',
+            'ActionItem',
           ],
           taskStates: ['$todo', '$doing', '$done'],
         },
@@ -41532,7 +45644,7 @@ export const seedBundles: Bundle[] = [
               slug: 'assignee',
               semantic: 'responsible',
               reflexive: false,
-              appliesTo: ['TaskBlock'],
+              appliesTo: ['TaskBlock', 'ActionItem'],
               icon: 'user-circle-check',
             },
           },
@@ -41543,7 +45655,7 @@ export const seedBundles: Bundle[] = [
               slug: 'reviewer',
               semantic: 'reviewing',
               reflexive: false,
-              appliesTo: ['TaskBlock'],
+              appliesTo: ['TaskBlock', 'ActionItem'],
               icon: 'eye',
             },
           },

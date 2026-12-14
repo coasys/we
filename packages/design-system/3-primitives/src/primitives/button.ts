@@ -234,25 +234,40 @@ const CSS_STYLES = css`
     That is a per-hover cost and a per-hover artefact paid by every button for a feature almost none
     of them use.
   */
+  /*
+    Under the content, not over it. The overlay is painted beneath the label by a negative z-index in
+    a stacking context of the button's own ('isolation'), rather than the label being lifted above it:
+    a label is slotted, and a slotted child cannot be raised from in here ('> *' matches the slot,
+    which has no box). Lifted that way, an icon-only gradient button drew its icon under the
+    gradient, and it showed only on hover, when the gradient faded out.
+  */
+  [part='base'] {
+    isolation: isolate;
+  }
+
   [part='base']::before {
     content: var(--we-button-gradient-overlay, none);
     position: absolute;
     inset: 0;
+    z-index: -1;
     border-radius: inherit;
     background: var(--we-button-gradient, none);
-    opacity: 1;
     /* No component-scoped override var here. --we-button-transition was consumed at this one
        site and set nowhere, and it sat in the --we-<component>-<prop> namespace, which the cascade
        reserves for an explicit DS prop on the instance — there is no transition prop for it to
        carry. Its only effect was a hardcoded fallback that opted every button out of the theme's
        animationSpeed setting. Per-component motion overrides are not something the theme layer
        has: animationSpeed is global, and every other theme key is global or group-level. */
-    transition: opacity var(--we-transition-200, 150ms);
+    transition: filter var(--we-transition-200, 150ms);
     pointer-events: none;
   }
 
+  /*
+    Hover brightens the gradient rather than taking it away. Fading it out left the plain accent
+    fill underneath, so a gradient button turned flat on hover and looked like a different button.
+  */
   [part='base']:hover:not(:disabled):not([aria-disabled='true'])::before {
-    opacity: 0;
+    filter: brightness(1.08) saturate(1.08);
   }
 
   /* Ensure text content sits above the gradient overlay */

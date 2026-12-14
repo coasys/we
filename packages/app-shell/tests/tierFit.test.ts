@@ -19,6 +19,7 @@ import {
   consentPrompt,
   consentSecret,
   createSpaceModalMount,
+  modelEditorMount,
   namePrompt,
   removeAccountModal,
 } from '@we/template-shell';
@@ -132,7 +133,7 @@ describe('bundled module chrome', () => {
       inspectTemplateSurface(definition, CHROME_TIER).allowed.map((reference) => reference.path),
     );
 
-    expect(named).toContain('interpretationStore.exportInterpretationLog');
+    expect(named).toContain('weApp.content.exportInterpretationLog');
   });
 });
 
@@ -171,6 +172,7 @@ describe('the chrome the shell renders', () => {
       judged here.
     */
     ['createSpaceModal', createSpaceModalMount],
+    ['modelEditor', modelEditorMount],
     ['consentPrompt', consentPrompt],
     ['consentSecret', consentSecret],
     ['namePrompt', namePrompt],
@@ -193,8 +195,8 @@ describe('the chrome the shell renders', () => {
     );
     const paths = allowed.map((reference) => reference.path);
 
-    expect(paths).toContain('layoutStore.beginDockResize');
-    expect(paths.some((path) => path.startsWith('layoutStore.dockGeometry'))).toBe(true);
+    expect(paths).toContain('weApp.layout.beginDockResize');
+    expect(paths.some((path) => path.startsWith('weApp.layout.dockGeometry'))).toBe(true);
   });
 
   it('keeps the app furniture out of a space template', () => {
@@ -203,7 +205,7 @@ describe('the chrome the shell renders', () => {
       dockFrame({ id: 'call', edge: 'left' } as never, { type: 'Column' } as never),
       SPACE_TIER,
     );
-    expect(blocked.map((reference) => reference.path)).toContain('layoutStore.beginDockResize');
+    expect(blocked.map((reference) => reference.path)).toContain('weApp.layout.beginDockResize');
   });
 });
 
@@ -224,19 +226,19 @@ describe('a template’s declared panels are part of its surface', () => {
   });
 
   it('reports a chrome-only member named by a panel', () => {
-    const template = withPanel({ type: 'we-text', children: [{ $: 'runtimeStore.trustedAgents' }] });
+    const template = withPanel({ type: 'we-text', children: [{ $: 'weApp.runtime.trustedAgents' }] });
     const { blocked } = inspectTemplateSurface(template, SPACE_TIER);
-    expect(blocked.map((reference) => reference.path)).toEqual(['runtimeStore.trustedAgents']);
+    expect(blocked.map((reference) => reference.path)).toEqual(['weApp.runtime.trustedAgents']);
   });
 
   it('reports an action a panel calls, not only a value it reads', () => {
     const template = withPanel({
       type: 'we-button',
-      props: { onClick: { $invoke: 'sessionStore.logout' } },
+      props: { onClick: { $invoke: 'weApp.session.logout' } },
       children: ['Sign out'],
     });
     const { blocked } = inspectTemplateSurface(template, SPACE_TIER);
-    expect(blocked.map((reference) => reference.path)).toEqual(['sessionStore.logout']);
+    expect(blocked.map((reference) => reference.path)).toEqual(['weApp.session.logout']);
   });
 
   it('leaves a panel that stays inside the tier alone', () => {

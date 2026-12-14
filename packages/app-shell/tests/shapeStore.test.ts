@@ -162,13 +162,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const store = mount();
     await flush();
     expect(store.shapesLoaded()).toBe(true);
-    expect(store.spaceShapes().map((s) => [s.name, s.problems])).toEqual([
+    expect(store.spaceDefined().map((s) => [s.name, s.problems])).toEqual([
       ['Sighting', []],
       ['Lost', ['definition document missing or unreadable']],
     ]);
     expect(installed).toEqual(['Sighting']);
     expect(store.relationshipTargets().find((t) => t.value === 'Sighting')?.icon).toBe('bird');
-    expect(store.hintEntities().filter((e) => e.source === 'shape')).toEqual([{ entity: 'Sighting', source: 'shape' }]);
+    expect(store.hintableTypes().filter((e) => e.source === 'shape')).toEqual([
+      { entity: 'Sighting', source: 'shape' },
+    ]);
   });
 
   it('lists nothing, and is loaded, in a space that is not a WE space', async () => {
@@ -176,7 +178,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     setWeSpace(false);
     await flush();
-    expect(store.spaceShapes()).toEqual([]);
+    expect(store.spaceDefined()).toEqual([]);
     expect(store.shapesLoaded()).toBe(true);
   });
 
@@ -191,60 +193,60 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await flush();
     release();
     await flush();
-    expect(store.spaceShapes()).toEqual([]);
+    expect(store.spaceDefined()).toEqual([]);
     expect(store.shapesLoaded()).toBe(true);
   });
 
   it('stops naming the last space’s models the moment the space changes, before the new read starts', async () => {
     const store = mount();
     await flush();
-    expect(store.spaceShapes().map((s) => s.name)).toContain('Sighting');
+    expect(store.spaceDefined().map((s) => s.name)).toContain('Sighting');
     gates.set('orchard', new Promise(() => {}));
     models.set('orchard', []);
 
     // Read straight after the switch, before anything has had a turn: a query run first asked the
     // new space for the old space's models, and was told they were not available.
     setDataset(space('orchard'));
-    expect(store.spaceShapes()).toEqual([]);
+    expect(store.spaceDefined()).toEqual([]);
     expect(store.shapesLoaded()).toBe(false);
 
     await flush();
-    expect(store.spaceShapes()).toEqual([]);
+    expect(store.spaceDefined()).toEqual([]);
     expect(store.shapesLoaded()).toBe(false);
   });
 
   it('closes a pristine new draft at once, and asks once something is written', async () => {
     const store = mount();
     await flush();
-    store.openShapeWizard();
-    expect(store.shapeDraft()).not.toBeNull();
+    store.openRecordTypeEditor();
+    expect(store.draft()).not.toBeNull();
     store.requestCloseWizard();
-    expect(store.shapeDraft()).toBeNull();
+    expect(store.draft()).toBeNull();
 
-    store.openShapeWizard();
-    store.setShapeField('name', 'Recipe');
+    store.openRecordTypeEditor();
+    store.setDraftField('name', 'Recipe');
     expect(store.generateIntent()).toBe('generate');
     store.requestCloseWizard();
     expect(store.confirmDiscard()).toBe(true);
     store.cancelDiscard();
-    expect(store.shapeDraft()?.name).toBe('Recipe');
+    expect(store.draft()?.name).toBe('Recipe');
   });
 
   it('opens a stored model collapsed, and asks about closing only once it changed', async () => {
     const store = mount();
     await flush();
-    store.openShapeWizard('record-Sighting');
-    expect(store.editingShapeId()).toBe('record-Sighting');
+    store.openRecordTypeEditor('record-Sighting');
+    expect(store.editingId()).toBe('record-Sighting');
     expect(store.expandedMembers()).toEqual([]);
     store.requestCloseWizard();
-    expect(store.shapeDraft()).toBeNull();
+    expect(store.draft()).toBeNull();
 
-    store.openShapeWizard('record-Lost');
-    expect(store.shapeDraft()).toBeNull();
+    store.openRecordTypeEditor('record-Lost');
+    expect(store.draft()).toBeNull();
     expect(toasts).toEqual(['error: This model has no readable definition to edit.']);
 
-    store.openShapeWizard('record-Sighting');
-    const row = store.shapeDraft()!.members[0];
+    store.openRecordTypeEditor('record-Sighting');
+    const row = store.draft()!.members[0];
     // Typed in place, as an input does — the guard reads the draft on the click.
     store.setMemberField(row.rowId, 'hint', 'The species seen');
     store.requestCloseWizard();
@@ -254,9 +256,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('keeps the name pickers and the expanded rows in step with the draft', async () => {
     const store = mount();
     await flush();
-    store.openShapeWizard();
+    store.openRecordTypeEditor();
     store.addProperty();
-    const [row] = store.shapeDraft()!.members;
+    const [row] = store.draft()!.members;
     expect(store.expandedMembers()).toEqual([row.rowId]);
     store.setMemberField(row.rowId, 'name', 'title');
     store.commitDraft();
@@ -264,7 +266,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       { label: 'None', value: 'none' },
       { label: 'title', value: row.rowId },
     ]);
-    store.setShapeField('name', 'Book');
+    store.setDraftField('name', 'Book');
     expect(store.draftNameMember()).toBe(row.rowId);
     expect(store.nameOptions()[0].label).toBe('Work it out (title)');
     store.setInterpretable(true);
@@ -272,7 +274,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     store.setIdentityMember(row.rowId);
     expect(store.interpretationNeedsIdentity()).toBe(false);
     store.removeMember(row.rowId);
-    expect(store.shapeDraft()?.identityMember).toBe('');
+    expect(store.draft()?.identityMember).toBe('');
     expect(store.expandedMembers()).toEqual([]);
   });
 
@@ -281,30 +283,30 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const store = mount();
     store.provideInterpretationEnroller(async (entity) => void enrolled.push(entity));
     await flush();
-    store.openShapeWizard();
-    store.setShapeField('name', 'Recipe');
+    store.openRecordTypeEditor();
+    store.setDraftField('name', 'Recipe');
     store.addProperty();
-    store.setMemberField(store.shapeDraft()!.members[0].rowId, 'name', 'title');
+    store.setMemberField(store.draft()!.members[0].rowId, 'name', 'title');
     store.setInterpretable(true);
     await store.saveShapeDraft();
     await flush();
     expect(installed).toContain('Recipe');
     expect(enrolled).toEqual(['Recipe']);
     expect(toasts).toContain('Model "Recipe" created');
-    expect(store.shapeDraft()).toBeNull();
-    expect(store.spaceShapes().map((s) => s.name)).toContain('Recipe');
+    expect(store.draft()).toBeNull();
+    expect(store.spaceDefined().map((s) => s.name)).toContain('Recipe');
   });
 
   it('refuses a name the space already uses, and says so', async () => {
     const store = mount();
     await flush();
-    store.openShapeWizard();
-    store.setShapeField('name', 'Sighting');
+    store.openRecordTypeEditor();
+    store.setDraftField('name', 'Sighting');
     store.addProperty();
-    store.setMemberField(store.shapeDraft()!.members[0].rowId, 'name', 'title');
+    store.setMemberField(store.draft()!.members[0].rowId, 'name', 'title');
     await store.saveShapeDraft();
     expect(store.draftErrors()).toEqual(['"Sighting" already names a model here — pick another name.']);
-    expect(store.savingShape()).toBe(false);
+    expect(store.savingDraft()).toBe(false);
   });
 
   it('adds a bundle’s record types once, and names a clash with a model it did not bring', async () => {
@@ -360,7 +362,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     setRead(true);
     await flush();
     expect(store.shapesLoaded()).toBe(true);
-    expect(store.spaceShapes().find((shape) => shape.name === 'Reply')?.problems).toEqual([]);
+    expect(store.spaceDefined().find((shape) => shape.name === 'Reply')?.problems).toEqual([]);
   });
 
   it('lets a bundle’s type name a class of the space it is added to, before that space is read', async () => {
@@ -426,7 +428,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   it('opens the hint editor on the declaration, tells an edit from a read, and saves', async () => {
     const store = mount();
     await flush();
-    await store.openHintEditor('Sighting');
+    await store.openRecordTypeHints('Sighting');
     expect(store.hintEditor()?.entity).toBe('Sighting');
     expect(store.hintEditorDirty()).toBe(false);
     store.setHintDraft('class', 'Birds people saw');
@@ -434,7 +436,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await store.saveHintEditor();
     expect(store.hintEditor()).toBeNull();
     expect(hints.get('Sighting')?.classHint).toBe('Birds people saw');
-    await store.openHintEditor('Sighting');
+    await store.openRecordTypeHints('Sighting');
     expect(store.hintEditor()?.customized).toBe(true);
     await store.resetHintEditor();
     expect(store.hintEditor()?.customized).toBe(false);

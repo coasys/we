@@ -106,12 +106,32 @@ read must not count as none. A write waits until the rules can be read.
 The same holds for a joined space whose `Space` record has not arrived: its other records may be
 here first, and an empty answer does not say the dataset is not a space.
 
+## Asking before acting
+
+A template asks whether the viewer may act before it offers the action: `can({ action, record })` and
+`why({ action, record })` in the `permissions` function catalog
+([Function catalogs](../host-functions/catalogs.md#permissions)). The host answers, by the same
+judgement as a write and under the policy in force in the space on screen, so a host with its own
+evaluator answers with it and a template never handles the policy document.
+
+- `why` answers null when the action is allowed, and otherwise the refusal's `reason` as `why`, with a
+  sentence for a person as `message`. `can` is true exactly when `why` is null.
+- While the host cannot judge yet (the rules have not arrived) `why` is `pending`, and `can` is false.
+  `pending` is not a refusal: the answer may change by itself. `can` stays a boolean so that a
+  template's `$if` never offers an action on a truthy "not yet".
+- Asking writes nothing, and decides only what to offer. The write is judged again when it is made,
+  and a refused one ends refused with the same `reason`
+  ([How an action ends](../template/handlers.md#how-an-action-ends)).
+- A template MAY pass `policy` to judge under a policy of its own, such as a draft of the rules
+  shown before it is saved; that is the pure judgement this file defines, and the vectors pin it.
+
 ---
 
 Implemented by: [`policy.ts`](../../../packages/backend-system/shared/src/policy.ts) (`evaluate`,
 `Refusal`), [`spacePolicy.ts`](../../../packages/app-shell/src/shared/spacePolicy.ts)
 (`OPEN_POLICY`, `policyInForce`, `standingAt`, `actorFacts`, `createPolicyCheck`),
-[`spaceRoles.ts`](../../../packages/app-shell/src/shared/spaceRoles.ts) (`administers`).
+[`spaceRoles.ts`](../../../packages/app-shell/src/shared/spaceRoles.ts) (`administers`),
+[`can.ts`](../../../packages/app-shell/src/shared/sources/can.ts) (`can`, `why`).
 Pinned by: the [policy vectors](conformance.md);
 [`spacePolicy.test.ts`](../../../packages/app-shell/tests/spacePolicy.test.ts); the backend
 conformance suite's `writes.checked-first` cases.

@@ -27,10 +27,17 @@ function renderModal() {
   const createSpace = vi.fn(async (..._args: unknown[]) => {});
   // Store members as a template reads them: values, not the accessors the providers hold.
   const stores = {
-    spaceStore: { sharingOptions: OPTIONS, defaultSharing: 'Qm-server', createSpace },
-    shellStore: { setCreateSpaceOpen: vi.fn() },
-    datasetStore: { globalDataset: null, globalSpaceConfigured: false },
-    templateStore: { brand: { name: 'WE' } },
+    weApp: {
+      spaces: {
+        sharingOptions: OPTIONS,
+        defaultSharing: 'Qm-server',
+        createSpace,
+        globalDataset: null,
+        globalSpaceConfigured: false,
+      },
+      chrome: { setCreateSpaceOpen: vi.fn() },
+      templates: { brand: { name: 'WE' } },
+    },
   };
   const { container } = render(() => (
     <RenderSchema node={createSpaceModal as never} stores={stores} registry={componentRegistry as never} />

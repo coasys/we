@@ -187,7 +187,7 @@ export const pollComposer: SchemaNode = {
  * space.
  */
 export const pollsView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'polls',
   meta: {
     name: 'Polls',
@@ -195,7 +195,7 @@ export const pollsView: TemplateSchema = {
     icon: 'chart-bar',
     role: 'view',
     segment: 'polls',
-    requires: { contracts: [], modules: ['polls'] },
+    requires: { catalogs: { core: '^1' }, contracts: {}, modules: { polls: '*' } },
   },
   type: 'Column',
   props: { width: '100%', ax: 'center' },
@@ -209,7 +209,7 @@ export const pollsView: TemplateSchema = {
         {
           type: '$if',
           props: {
-            condition: { $: 'local.pollsLoaded && !count(local.polls)' },
+            condition: { $: 'answered(local.pollsStatus) && !count(local.polls)' },
             then: {
               type: 'Column',
               props: { ax: 'center', gap: '200', p: '600' },

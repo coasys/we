@@ -6,8 +6,8 @@ ad4m each build uses, and how a WE change reaches a release.
 
 ## Who builds what
 
-**ad4m builds, releases and deploys WE.** ad4m holds WE as a git submodule at `we/`, pinned to one WE
-commit, and builds it with the SDK, connect, executor and custody service of its own commit. The
+**ad4m builds, releases and deploys WE.** ad4m pins one WE commit in its `we.ref` file, fetches WE only
+in the jobs that build it, and builds it with the SDK, connect, executor and custody service of its own commit. The
 desktop app, the Android APK, the iOS TestFlight build, `we-web` on Netlify and `@we/agent-tools` all
 come from there.
 
@@ -54,18 +54,18 @@ re-resolves the snapshot can drop it: run `pnpm bump:ad4m <commit>` to put it ba
 ## How a WE change reaches a release
 
 1. The WE PR merges into `dev`.
-2. ad4m's bump PR moves the `we/` submodule to `dev`'s head. A bot there keeps one such PR open, and
+2. ad4m's bump PR moves the WE pin (`we.ref`) to `dev`'s head. A bot there keeps one such PR open, and
    ad4m's CI builds every target from it and runs WE's live tests against the executor it built.
 3. Merging it puts the change on ad4m `dev`, and it ships with ad4m's next **staging release** (a push
    to ad4m's `staging`). A production release follows with ad4m's `main`.
 
 So a WE change is not on any deployed site, or in any app, until ad4m has moved to it.
 
-|                | Built by        | From                       | ad4m used        | Goes to                                     |
-| -------------- | --------------- | -------------------------- | ---------------- | ------------------------------------------- |
-| **Preview**    | this repository | the PR's branch            | the PR's pin     | `deploy-preview-<N>--coasys-we.netlify.app` |
-| **Staging**    | ad4m            | the submodule on `staging` | that ad4m commit | Netlify staging, and ad4m's staging release |
-| **Production** | ad4m            | the submodule on `main`    | that ad4m commit | `coasys-we.netlify.app`, and ad4m's release |
+|                | Built by        | From                  | ad4m used        | Goes to                                     |
+| -------------- | --------------- | --------------------- | ---------------- | ------------------------------------------- |
+| **Preview**    | this repository | the PR's branch       | the PR's pin     | `deploy-preview-<N>--coasys-we.netlify.app` |
+| **Staging**    | ad4m            | `we.ref` on `staging` | that ad4m commit | Netlify staging, and ad4m's staging release |
+| **Production** | ad4m            | `we.ref` on `main`    | that ad4m commit | `coasys-we.netlify.app`, and ad4m's release |
 
 `netlify.toml` cancels every Netlify build of this repository but a pull request's preview. The
 preview writes `/build-info.json`: the WE version and branch, and which ad4m it was built against —
@@ -168,7 +168,8 @@ pins it inside its own PR instead, as above: the feature and the ad4m it depends
 `pnpm-lock.yaml` has no merge driver: resolve a conflict between two pin moves by taking either side
 and running `pnpm bump:ad4m <the commit you want>`.
 
-The pin does not decide what ships. ad4m builds the submodule against its own SDK, so an ad4m change
+This repository's ad4m pin serves only its own development and CI; it does not decide what ships.
+ad4m builds the commit of `we.ref` against its own SDK, so an ad4m change
 that breaks WE shows up in ad4m's CI.
 
 ### What `pnpm bump:ad4m` does
@@ -254,7 +255,7 @@ instead, its agent unlocked, with `AD4M_LIVE_MCP_URL` naming its MCP endpoint fo
 and `AD4M_LIVE_OPERATOR_TOKEN` the operator's credential for the calls an account may not make.
 
 It does not run in this repository's CI. ad4m's CI runs WE's live tests against the executor it
-built, on a PR that moves the `we/` submodule. So run it yourself before merging a pin move, or a PR
+built, on a PR that moves `we.ref`. So run it yourself before merging a pin move, or a PR
 that touches the backend packages or the entities.
 
 ### The executor you run locally

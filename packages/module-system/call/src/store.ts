@@ -367,13 +367,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   const [stageReveal, setStageReveal] = signal(0);
   /**
-   * Whether the call-settings popover is up — a store flag because its openers live in two
-   * subtrees: the gear the row draws while it has room, and the menu line that replaces it below
-   * `base`. A `$localState` on the gear's column answered the first of those and could not answer
-   * the second — a menu line cannot write a local declared in a sibling subtree.
-   */
-  const [settingsOpen, setSettingsOpen] = signal(false);
-  /**
    * Every way back to the call ends here: show the stage, and tell the host to show it too.
    *
    * The bump is what makes a second press mean anything — `setVisible(true)` alone is a no-op once
@@ -415,10 +408,12 @@ export function createCallStore(deps: ModuleStoreDeps) {
   const [topology, setTopology] = signal<CallTopology>('mesh');
   /** Whether this call uses a Session backend (as opposed to pure-mesh fallback). */
   const [hasSessionBackend, setHasSessionBackend] = signal(false);
-  /** The SFU quality layer this agent prefers. Only meaningful when `topology() === 'sfu'`. */
+  /**
+   * The SFU quality layer last asked of the backend. Only meaningful when `topology() === 'sfu'`.
+   * Set by the automatic choice by participant count (see `rebuildTiles`) and nowhere else: there is
+   * no manual choice, so it is internal and not published.
+   */
   const [qualityPreference, setQualityPreferenceSignal] = signal<BackendQuality>('high');
-  /** Whether the user explicitly chose a quality preference, disabling auto. */
-  let qualityIsManual = false;
 
   // ── Call configuration (SFU topology defaults) ──────────────────────
   //
@@ -495,9 +490,17 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   const MIC_LOST =
     'Your microphone is no longer available — it may have been unplugged, or another app may have ' +
-    'taken it. You are muted until you choose another one.';
+    'taken it. You are muted. Unmute to use the system default.';
   const CAMERA_LOST =
     'Your camera is no longer available — it may have been unplugged, or another app may have taken it.';
+  /**
+   * The chosen device is not connected, and turning it on used the system default instead.
+   *
+   * The choice is kept, so the device is used again when it returns; the picker shows it as not
+   * connected meanwhile (`optionsFor`).
+   */
+  const MIC_FELL_BACK = 'Your chosen microphone is not connected, so the call uses the system default.';
+  const CAMERA_FELL_BACK = 'Your chosen camera is not connected, so the call uses the system default.';
   /**
    * This device joined the same call from another tab, which took the call over from this one.
    *
@@ -595,12 +598,20 @@ export function createCallStore(deps: ModuleStoreDeps) {
    */
   function optionsFor(kind: 'audioinput' | 'videoinput', noun: string) {
     const found = inputDevices().filter((device) => device.kind === kind);
+    const chosenId = kind === 'audioinput' ? audioDevice() : videoDevice();
+    // A chosen device that is not listed — unplugged, or back under another id — stays visible as the
+    // selection, so the picker never shows nothing and the person can pick another from it.
+    const missing =
+      chosenId && !found.some((device) => device.deviceId === chosenId)
+        ? [{ label: `${noun.charAt(0).toUpperCase()}${noun.slice(1)} (not connected)`, value: chosenId }]
+        : [];
     return [
       { label: `System default ${noun}`, value: '' },
       ...found.map((device, at) => ({
         label: device.label || `${noun.charAt(0).toUpperCase()}${noun.slice(1)} ${at + 1}`,
         value: device.deviceId,
       })),
+      ...missing,
     ];
   }
 
@@ -995,9 +1006,9 @@ export function createCallStore(deps: ModuleStoreDeps) {
     // ── Auto quality ──────────────────────────────────────────────────
     //
     // Adjusts the SFU simulcast layer based on participant count when
-    // the user has not explicitly chosen a preference.  More
-    // participants → lower quality → less bandwidth per stream.
-    if (topology() === 'sfu' && backend && !qualityIsManual) {
+    // by participant count: more participants → lower quality → less
+    // bandwidth per stream. This is the only way quality is chosen.
+    if (topology() === 'sfu' && backend) {
       const count = next.length;
       let target: BackendQuality = 'high';
       if (count >= AUTO_QUALITY_LOW) target = 'low';
@@ -1323,7 +1334,9 @@ export function createCallStore(deps: ModuleStoreDeps) {
     if (backend !== next) return false;
     setBackendJoined(true);
     sendLate();
-    if (qualityIsManual) await next.setQualityPreference(qualityPreference());
+    // A fresh session starts at the backend's default (high); keep the signal in step so the
+    // automatic choice re-applies from there rather than comparing against the last session's layer.
+    setQualityPreferenceSignal('high');
     syncStreams();
     return true;
   }
@@ -1460,12 +1473,11 @@ export function createCallStore(deps: ModuleStoreDeps) {
     joiningSession = false;
     switchProblem = null;
     setHasSessionBackend(false);
-    qualityIsManual = false;
+    setQualityPreferenceSignal('high');
     anchor = undefined;
     setCallRecord(null);
     setVisible(false);
     setTilesHidden(false);
-    setSettingsOpen(false);
     setFocusedId(null);
     focusIsManual = false;
     sharingPeers = new Set();
@@ -1770,6 +1782,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
         look muted to everyone and there is nothing on their own screen to say why.
       */
       onDeviceLost: (kind) => setProblem(kind === 'audio' ? MIC_LOST : CAMERA_LOST),
+      onDeviceFallback: (kind) => setProblem(kind === 'audio' ? MIC_FELL_BACK : CAMERA_FELL_BACK),
       onError: (context, error) => console.error(`call: ${context}`, error),
     });
 
@@ -2303,7 +2316,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
       (mode: CallTopology) => switchTopology(mode),
       "Switch this call to 'mesh' or 'sfu' for everyone in it, for this call only. Everyone reconnects at once.",
     ),
-    qualityPreference: state(qualityPreference, 'The SFU quality layer this agent prefers.'),
     relayInfo: (): RelayInfo => ({
       relayActive: topology() === 'sfu',
       participantCount: tiles().length,
@@ -2316,7 +2328,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * the shape is state.
      *
      * The module's entire statement about geometry, and it is an opening bid and nothing else: the
-     * bottom edge, a small card, floating. It does not know the sidebar's width, the module rail's,
+     * right edge, a small card, floating. It does not know the sidebar's width, the module rail's,
      * or the size of the window — the host owns all of that, which is what lets the same declaration
      * inset on a monitor and overlay on a laptop with nothing here changing. Size, position, whether
      * it displaces content and whether it covers the screen are all the host's afterwards, on the
@@ -2334,7 +2346,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * Openness is the panel's own `open` key (`stageOpen`), so the bid says what it wants and
      * nothing else.
      */
-    stageBid: (): PanelBid => ({ edge: 'bottom', size: 'sm', float: true, aspect: stageAspect() }),
+    /*
+      The right edge, not the bottom: a floating card on the bottom edge sits dead centre over the
+      Feed's message box, so a person on a call could not write to the space they were calling in.
+      On the right it is vertically centred, which clears the composer along the bottom at the
+      smallest window this app supports, and the host still lets them move it anywhere.
+    */
+    stageBid: (): PanelBid => ({ edge: 'right', size: 'sm', float: true, aspect: stageAspect() }),
 
     /*
       Synthetic participants, and the two controls that change how many — see `devPeers`.
@@ -2379,13 +2397,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * counter's only reader is the host's watcher, which turns it into a reveal.
      */
     stageReveal,
-    /**
-     * Whether the call-settings popover is up — the gear's flag, now the menu line's too.
-     *
-     * Unmarked plumbing like `stageOpen`: a space template has no business reaching into the call's
-     * chrome, and it could not — `modules.call.*` outside the chrome surface is empty.
-     */
-    settingsOpen,
     /**
      * Show the video. The panel declaration's `show` — a template's `meta.panels` entry naming this
      * module's stage calls it to open it, since the module owns the flag the host would otherwise
@@ -2821,7 +2832,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
       writeChosenDevice(kind, deviceId);
       if (kind === 'audio') setAudioDeviceId(deviceId);
       else setVideoDeviceId(deviceId);
-      await controller?.setDevice(kind, deviceId);
+      const switched = await controller?.setDevice(kind, deviceId);
+      // A choice that took effect answers the fallback notice: the call no longer uses the default
+      // in place of a missing device.
+      if (switched && problem() === (kind === 'audio' ? MIC_FELL_BACK : CAMERA_FELL_BACK)) setProblem(null);
       // Names may have arrived with the first grant this switch triggered.
       void refreshDevices();
     }, 'Use a different microphone or camera; an empty id means whatever the system offers.'),
@@ -2898,16 +2912,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
     toggleStage: () => setTilesHidden(!tilesHidden()),
     /** Put the video away. The panel declaration's `close`, so the titlebar has a way to dismiss it. */
     closeStage: () => setVisible(false),
-    /**
-     * Open or close the call-settings popover — the gear while the row is roomy, the menu line it
-     * folds into below `base`.
-     *
-     * Unmarked, like the stage plumbing beside it: chrome-tier vocabulary a fragment calls, not
-     * state a template asks for.
-     */
-    toggleCallSettings: () => setSettingsOpen(!settingsOpen()),
-    /** Close the popover outright — the panel's own ×, and teardown's. */
-    closeCallSettings: () => setSettingsOpen(false),
 
     /**
      * Give this participant the stage, or take it back if they already have it.
@@ -2959,20 +2963,6 @@ export function createCallStore(deps: ModuleStoreDeps) {
       target.reconnect(id);
       rebuildTiles();
     }, "Build one peer's connection again from scratch, without leaving the call."),
-
-    setQualityPreference: action(async (quality: BackendQuality) => {
-      qualityIsManual = true;
-      setQualityPreferenceSignal(quality);
-      if (backend) await backend.setQualityPreference(quality);
-    }, 'Set the SFU quality layer preference.'),
-
-    cycleQuality: action(async () => {
-      const order: BackendQuality[] = ['high', 'medium', 'low'];
-      const next = order[(order.indexOf(qualityPreference()) + 1) % order.length];
-      qualityIsManual = true;
-      setQualityPreferenceSignal(next);
-      if (backend) await backend.setQualityPreference(next);
-    }, 'Cycle through quality presets: high, medium, low.'),
 
     sendData: async (label: string, data: string, binary?: boolean) => {
       if (backend) await backend.sendData(label, data, binary);

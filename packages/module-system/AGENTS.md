@@ -55,7 +55,6 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - newCallsUseSfu — Whether this space's new calls start on the SFU rather than as a mesh. Running calls keep their own.
   - ongoing — Everyone in any call in the space on screen, as avatar faces { image, hash, initials, did }, whether or not this agent has joined.
   - problem — Why the call could not start or a device could not be reached, as a sentence to show, or null.
-  - qualityPreference — The SFU quality layer this agent prefers.
   - solo — Whether the spotlight has the stage to itself, with everyone else hidden.
   - switchingTopology — Whether this call is reconnecting everyone onto another topology, after somebody switched it.
   - tiles — One entry per participant in the call — { id, did, stream, isSelf } — changing only when somebody joins, leaves or their stream changes.
@@ -67,7 +66,6 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - attachAnchor — Make the running call about the record whose id is given, without rejoining it.
   - closeDeviceSettings — Close the camera and microphone chooser.
   - continueCall — Pick a past call back up by its record id, joining anyone already in it and writing no new record.
-  - cycleQuality — Cycle through quality presets: high, medium, low.
   - dismissProblem — Dismiss the problem message.
   - focusTile — Give the participant with this id the spotlight, or take it back if they already have it.
   - goToCall — Go to the call: join the one running here, pick up the one on screen, or start one; in a call already, bring it up.
@@ -84,7 +82,6 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - setCallConfigField — Write one field of the call config.
   - setDevice — Use a different microphone or camera; an empty id means whatever the system offers.
   - setNewCallsUseSfu — Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.
-  - setQualityPreference — Set the SFU quality layer preference.
   - startCall — Start a new call in the space on screen, optionally about the record whose id is given; resolves once joined.
   - switchTopology — Switch this call to 'mesh' or 'sfu' for everyone in it, for this call only. Everyone reconnects at once.
   - toggleAudio — Mute or unmute this agent’s microphone.
@@ -217,6 +214,7 @@ Needs: kernels records, interpretation.
   - feedRoot — The space collection the Feed reads, and writes typed messages into.
   - feedRows — The Feed's window: every message in the space and a row per group of things interpretation found or somebody made, merged by time — newest first while following the live end, oldest first from the start. A message sent from here is in it at once, with `sending` true until a read has it. A row is { kind: 'line', id, at, author, text, marks, source, call, callTitle, replyTo, sending } or { kind: 'activity', id, at, author, origin, originTitle, summary, items, suggested }.
   - replyingTo — The line a reply is being written to — { id, text, author, surface } — or null. `surface` is the list it was started from, 'feed' or 'callFeed', so only that list's composer answers it.
+  - replyStarts — How many replies have been started: it rises on every press of Reply. A composer passes it as `focusToken` to take focus when a reply starts.
   - showCallTranscripts — Whether this reader asked the Feed to draw the lines calls spoke — off until they do, in this space only.
   - timelineOrientation — Which way round this reader draws the Feed — 'newestBottom' or 'newestTop'. Their own setting.
 - Actions (`{ "$invoke": "modules.feed.<name>" }`):
@@ -251,6 +249,7 @@ Needs: kernels presence, ephemeral, view.
   - canShareCursors — Whether live cursors are possible here — false in a space with no transport, or where they are switched off.
   - canTakeWheel — Whether the wheel is free to take, or already this agent’s.
   - cursorsOn — Whether this agent’s pointer is shared, and other people’s shown.
+  - cursorsOnRail — Whether the cursor switch belongs on the rail — cursors start on arrival here — rather than in the call’s More menu.
   - driverName — The name of whoever is driving, or empty when nobody is.
   - driving — Whether this agent has the wheel.
   - faces — One entry per cursor on screen — { did, name, image }.
@@ -268,7 +267,7 @@ Needs: kernels presence, ephemeral, view.
   - toggleWheel — Take the wheel, or give it up — whichever this press means.
   - unfollow — Stop following.
 - Parts: `live.cursorToggle`, `live.wheelButton`, `live.driverStrip`
-- Settings: `cursors` (boolean; deployment, space, agent-in-space) — Live cursors; `driving` (boolean; deployment, space) — Driving
+- Settings: `cursors` (boolean; deployment, agent, space, agent-in-space) — Live cursors; `driving` (boolean; deployment, space) — Driving; `cursorsOnArrival` (boolean; deployment) — Cursors on arrival; `trails` (boolean; deployment) — Cursor trails
 - Presence activities: `live` { cursors: boolean }; `driving` { since: number }; `following` { id: string }
 
 ### Pocket (`pocket`) — the agent’s, not a space’s
@@ -312,7 +311,7 @@ A general-purpose graph engine — knowledge maps, schema maps, hierarchies and 
 - Functions (a call names this module in meta.requires):
   - graphVoices(options) — Whose reactions a weighted score was made from, as a list a reader turns voices up and down in, the busiest first. `weight` is how much the voice counts (0–100) and `share` its part of everybody’s say. Answers { did, name, avatar, cards, mean, weight, share, mine, pretend }[]. Options: summary ({ type, voices }) — What a GraphView’s onSeedSummary reported: the canvas seed’s summary; param? (string) — The weights as the address holds them, `did=50,did=0`; profiles (Profile[]) — The members’ profiles; me? (string) — The viewer’s DID  e.g. graphVoices({ summary: local.voiceSummary, param: local.voices, profiles: identity.profiles, me: me.did })
   - graphVoicesParam(options) — The weights address form with one voice changed, or, with `only` and `voices`, every voice at nothing but that one. A voice back at full is left out, so putting everything back leaves a clean address. Answers string. Options: param? (string) — The weights as the address holds them; did? (string) — The voice to change; weight? (number) — Its new weight, 0–100; only? (string) — A DID to keep at full while every other voice is silenced; voices? (Voice[]) — The listed voices, for `only`  e.g. graphVoicesParam({ param: local.voices, did: voice.did, weight: event.detail })
-  - graphTreeSpines(options) — The choices a tree-mode spine picker offers: the space’s named connection kinds, then every typed relation the models declare, grouped under "Model relations" and spelled rel:Class.prop, plus rel:* for all of them. Answers { label, value, icon, group }[]. Options: kinds (RelationshipType[]) — The space’s named connection kinds, from a query; shapes? (Shape[]) — The models the space adopted; foreign? (Entity[]) — The models of a foreign dataset  e.g. graphTreeSpines({ kinds: local.relationshipKinds, shapes: shapeStore.spaceShapes, foreign: datasetStore.currentDatasetEntities })
+  - graphTreeSpines(options) — The choices a tree-mode spine picker offers: the space’s named connection kinds, then every typed relation the models declare, grouped under "Model relations" and spelled rel:Class.prop, plus rel:* for all of them. Answers { label, value, icon, group }[]. Options: kinds (RelationshipType[]) — The space’s named connection kinds, from a query; shapes? (Shape[]) — The models the space adopted; foreign? (Entity[]) — The models of a foreign dataset  e.g. graphTreeSpines({ kinds: local.relationshipKinds, shapes: weApp.recordTypes.spaceDefined, foreign: weApp.spaces.currentDatasetEntities })
   - graphTreeSpine(options) — A tree spine as the tree reads it, from the picker’s value: its kind (any, relationship with id, or relation with class and prop for one, without for all), `selector` (the forest layout’s spine), `offSpine` (the `when` of a rule drawing the other lines faint; absent for any) and `relations` (whether the canvas seed should draw the models’ relations). The one reader of the spelling, so pass this rather than the value to anything that needs the spine. Answers { kind, value, selector, offSpine, relations }. Options: value (string) — The picker’s value  e.g. graphTreeSpine({ value: local.spine }).selector
 
 ### Flux (`flux`)

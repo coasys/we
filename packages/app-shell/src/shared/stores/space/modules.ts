@@ -13,6 +13,7 @@ import { followLive } from '../../followLive';
 import type { HostSteps } from '../../invokeOperation';
 import {
   clearSetting,
+  deploymentSettings,
   type LevelValues,
   resolveGroup,
   settingRows,
@@ -51,10 +52,14 @@ const sameLauncher = (a: LauncherRow, b: LauncherRow) =>
   a.label === b.label &&
   a.active === b.active &&
   a.busy === b.busy &&
-  a.concealed === b.concealed;
+  a.concealed === b.concealed &&
+  a.starts === b.starts;
 
 export interface SpaceModulesDeps extends SpaceContext {
-  templateStore: Pick<TemplateStore, 'allTemplates' | 'draftOf' | 'defaultTemplateId' | 'currentTemplate'>;
+  templateStore: Pick<
+    TemplateStore,
+    'allTemplates' | 'draftOf' | 'defaultTemplateId' | 'currentTemplate' | 'appTemplate'
+  >;
   layoutStore: Pick<LayoutStore, 'dockGeometry' | 'revealDock' | 'toggleModulePanel'>;
   spaces: Pick<SpaceList, 'heldSpace' | 'spaceForUuid'>;
   onScreen: Pick<SpaceOnScreen, 'currentSpace'>;
@@ -274,7 +279,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
   const settingLevels = memo<LevelValues>(() => {
     const uuid = datasetStore.currentDataset()?.id;
     return {
-      deployment: getSeed().settings ?? {},
+      // The seed's, with the app in use laid over it: see `deploymentSettings`.
+      deployment: deploymentSettings(getSeed().settings, templateStore.appTemplate().meta?.settings),
       agent: settingsOf(datasetStore.agentSettings()?.moduleSettings, 'AgentSettings.moduleSettings'),
       space: settingsOf(currentSpace()?.moduleSettings, 'Space.moduleSettings'),
       'agent-in-space': settingsOf(preferenceFor(uuid)?.moduleSettings, 'SpacePreference.moduleSettings'),
@@ -726,6 +732,8 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
               active,
               busy: read(id, launcher.busyWhen, false),
               concealed: false,
+              // Once active, a press goes to what is running rather than beginning it.
+              ...(!active && launcher.starts ? { starts: launcher.starts } : {}),
             };
           });
         return [...panels, ...launchers];

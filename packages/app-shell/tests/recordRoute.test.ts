@@ -20,7 +20,7 @@ describe('the record route the host injects', () => {
 
   it('is placed where a shell puts its sections, and nowhere else', () => {
     const out = expandViewRoutes([{ path: VIEWS_MARKER } as RouteSchema], [], {
-      activeIds: 'spaceStore.enabledViewIds',
+      activeIds: 'weApp.spaces.enabledViewIds',
       notInSpace: { type: 'Column' },
       extraRoutes: hostRoutes,
     });

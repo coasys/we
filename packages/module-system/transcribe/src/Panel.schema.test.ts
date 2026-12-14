@@ -212,13 +212,13 @@ describe('a transcript with nothing in it', () => {
       here" about a transcript that is still arriving — which on a long one is the wrong sentence
       for as long as it takes to fetch.
     */
-    expect(linesJson).toContain('local.utterancesLoaded');
+    expect(linesJson).toContain('answered(local.utterancesStatus)');
   });
 
   it('gates on the flag alone, naming no subject a `$part` would have to rewrite', () => {
     /*
       THE regression, and one the assertion above cannot catch: it was
-      `local.utterancesLoaded && modules.transcribe.collectionId`, which contains that string and
+      `answered(local.utterancesStatus) && modules.transcribe.collectionId`, which contains that string and
       still never showed the placeholder on the transcripts it was written for.
 
       Substitution is whole-token — `moduleParts` rewrites a `{ $ }` whose expression IS the
@@ -230,8 +230,8 @@ describe('a transcript with nothing in it', () => {
       Nothing is lost by dropping the term — `when` (asserted below) refuses the query without a
       subject, and a query never asked never reports itself loaded.
     */
-    expect(linesJson).toContain('"condition":{"$":"local.utterancesLoaded"}');
-    expect(linesJson).not.toContain('local.utterancesLoaded &&');
+    expect(linesJson).toContain('"condition":{"$":"answered(local.utterancesStatus)"}');
+    expect(linesJson).not.toContain('answered(local.utterancesStatus) &&');
   });
 
   /**
@@ -282,7 +282,7 @@ describe('a transcript with nothing in it', () => {
    */
   it('subscribes to a call only while it is live, and to anything else always', () => {
     expect(linesJson).toContain(
-      `"subscribe":{"$":"modules.transcribe.callOnScreenLive || (local.subjectKindLoaded && (first(local.subjectKind).kind != 'call' || first(local.subjectKind).id in modules.transcribe.liveCallRecords))"}`,
+      `"subscribe":{"$":"modules.transcribe.callOnScreenLive || (answered(local.subjectKindStatus) && (first(local.subjectKind).kind != 'call' || first(local.subjectKind).id in modules.transcribe.liveCallRecords))"}`,
     );
     // The kind is read through the subject token, so a placement's substitution reaches it.
     expect(linesJson).toContain(
@@ -319,7 +319,7 @@ describe('a transcript with nothing in it', () => {
             : undefined,
         ),
         local: {
-          subjectKindLoaded: over.subject !== null,
+          subjectKindStatus: { state: over.subject !== null ? 'ready' : 'loading' },
           subjectKind: over.subject ? [over.subject] : [],
         },
       };
@@ -393,7 +393,7 @@ describe('a transcript with nothing in it', () => {
     */
     const gate = linesJson.indexOf('"condition":{"$":"modules.transcribe.collectionId"}');
     expect(gate).toBeGreaterThan(-1);
-    expect(gate).toBeLessThan(linesJson.indexOf('"condition":{"$":"local.utterancesLoaded"}'));
+    expect(gate).toBeLessThan(linesJson.indexOf('"condition":{"$":"answered(local.utterancesStatus)"}'));
   });
 
   it('says what to do next, which is different in each of the six situations', () => {
@@ -1018,7 +1018,7 @@ describe('the interpretation panel', () => {
       by a guard about the wrong record even though the action behind it takes an id.
 
       Keyed rather than three accessors, because an expression cannot pass an argument to a store
-      member. Same shape as `entities.displays[row.type]`.
+      member. Same shape as `recordTypes.displays[row.type]`.
     */
     for (const field of ['targets', 'canInterpret']) {
       expect(json).toContain(`modules.transcribe.interpretationFor[${INTERPRETATION_SUBJECT_EXPR}].${field}`);
@@ -1111,7 +1111,7 @@ describe('the interpretation panel', () => {
     // It ended at "N records written. Open the graph to see them." — a count and an errand, while
     // the records were a query away from the surface already being looked at.
     expect(json).toContain('"anchorId":{"$":"' + INTERPRETATION_SUBJECT_EXPR + '"}');
-    expect(json).toContain('entities.displays[item.__subjectClass].title');
+    expect(json).toContain('recordTypes.displays[item.__subjectClass].title');
   });
 
   it('asks about a new record and a change to an agreed one as two different questions', () => {
@@ -1151,8 +1151,8 @@ describe('the interpretation panel', () => {
     );
     // Keyed on the class each row turned out to be. Not `item.type`, which is a real property on a
     // CollectionBlock and so means something else on some of the rows a call can hold.
-    expect(json).toContain('entities.displays[item.__subjectClass]');
-    expect(json).not.toContain('entities.displays[target]');
+    expect(json).toContain('recordTypes.displays[item.__subjectClass]');
+    expect(json).not.toContain('recordTypes.displays[target]');
   });
 
   it('explains itself behind the glyph, not in the body', () => {
@@ -1498,7 +1498,7 @@ describe('the interpretation panel', () => {
     */
     const historyGate = json.indexOf('"condition":{"$":"count(local.passes) ||');
     expect(historyGate).toBeGreaterThan(-1);
-    expect(json.slice(historyGate, historyGate + 200)).toContain('interpretationStore.runningCount');
+    expect(json.slice(historyGate, historyGate + 200)).toContain('weApp.content.runningCount');
     expect(json.indexOf('"Logs"')).toBeGreaterThan(historyGate);
 
     /*
@@ -1591,7 +1591,7 @@ describe('the interpretation panel', () => {
     // The dock's `edge` returns null while closed and the host gates on the space, so the
     // `$if datasetStore.currentDataset && interpretationOpen` this carried was a second copy of both.
     expect(json).not.toContain('modules.transcribe.interpretationOpen');
-    expect(json).not.toContain('datasetStore.currentDataset');
+    expect(json).not.toContain('currentDataset');
   });
 });
 
@@ -1991,7 +1991,7 @@ describe('the history of what was read', () => {
       same rows again a few hundred pixels higher with no heading to tell them apart.
     */
     expect(JSON.stringify(interpretationActivity)).toContain(
-      'interpretationStore.runningCount && (!navigation.params.call || navigation.params.call == modules.transcribe.callId)',
+      'weApp.content.runningCount && (!navigation.params.call || navigation.params.call == modules.transcribe.callId)',
     );
   });
 
@@ -2347,8 +2347,8 @@ describe('the way to AI settings', () => {
     // with nothing on it they could do.
     const offers = statusJson.split(opensAiSettings).length - 1;
     expect(offers).toBeGreaterThan(0);
-    expect(statusJson).not.toContain('modelAdminStore.canManageAi');
-    expect(statusJson.split('{"$":"modelAdminStore.canConfigureAi"}').length - 1).toBe(offers);
+    expect(statusJson).not.toContain('weApp.ai.canManageAi');
+    expect(statusJson.split('{"$":"weApp.ai.canConfigureAi"}').length - 1).toBe(offers);
   });
 
   it('is offered beside a model that cannot run, which waiting may never fix', () => {

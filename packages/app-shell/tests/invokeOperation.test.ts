@@ -366,7 +366,10 @@ describe('a preview', () => {
     await asking.ops.core.editRecord(retitle('Red'), { preview: 'title' });
     await settle(() => here.now()?.title === 'Red');
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    expect(await asking.ops.core.editRecord(retitle('Red'), { replacesPreview: 'title' })).toBeUndefined();
+    expect(await asking.ops.core.editRecord(retitle('Red'), { replacesPreview: 'title' })).toMatchObject({
+      status: 'refused',
+      why: 'no-gesture',
+    });
     await settle(() => here.now()?.title !== 'Red');
     expect(here.now()?.title).not.toBe('Red');
   });

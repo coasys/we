@@ -3,7 +3,7 @@
 # rather than living only in the Netlify UI, where nobody reading the codebase can see them and no
 # change to them shows up in a diff.
 #
-# Production and staging are not deployed from here. ad4m holds WE as a submodule, builds it with
+# Production and staging are not deployed from here. ad4m pins one WE commit (`we.ref`), builds it with
 # ad4m's own SDK, and its release workflows deploy `apps/we-web/dist` to the `coasys-we` site: staging
 # for ad4m's `staging` branch, production for its `main`. `ignore` below cancels every other Netlify
 # build, so a push to WE's `main` or `dev` cannot replace what ad4m deployed. See

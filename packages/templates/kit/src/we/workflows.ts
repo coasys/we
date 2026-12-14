@@ -29,6 +29,7 @@
 import { foldingBody, foldingSectionLabel, formModal } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { CARD_ON_PARAM } from './cardOnParam.ts';
 import { evidenceModal, stepRequirementFields } from './stepRequirements.ts';
 import { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './workflowView.ts';
 
@@ -665,7 +666,11 @@ const recordRow = (f: FlowChoice): SchemaNode => ({
           type: 'we-button',
           props: {
             variant: 'bare',
-            onClick: { $invoke: 'navigation.setParam', args: ['card', { $: 'rec.record' }] },
+            onClick: [
+              { $invoke: 'navigation.setParam', args: ['card', { $: 'rec.record' }] },
+              // A way in with no canvas to say, as `openRecord` has it.
+              { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, ''] },
+            ],
           },
           // What the record is, which workflow it is going through and where it stands in it.
           children: [
@@ -880,7 +885,7 @@ const openHeader = (f: FlowChoice): SchemaNode => ({
                   props: {
                     // Only once the records are read: before then the count is 0 for every workflow,
                     // and Delete showed for a moment on one that had records.
-                    condition: { $: `${shown(f)}.recordsLoaded && !count(${shown(f)}.records)` },
+                    condition: { $: `answered(${shown(f)}.recordsStatus) && !count(${shown(f)}.records)` },
                     then: {
                       type: 'we-button',
                       props: {
@@ -1442,7 +1447,7 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
     {
       type: '$if',
       props: {
-        condition: { $: 'workflows.listLoaded' },
+        condition: { $: 'answered(workflows.listStatus)' },
         then: {
           type: '$if',
           props: {
@@ -1498,6 +1503,34 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
 });
 
 /**
+ * The draft being written, or the workflow `f` names, or `otherwise` when there is neither. The editor
+ * of one workflow, shared by the Workflows page and the Social DNA page: mount `workflowModals` beside
+ * it, on a node declaring `FLOWS_LOCALS`.
+ */
+export function workflowPane(f: FlowChoice, otherwise?: SchemaNode): SchemaNode {
+  return {
+    type: '$if',
+    props: {
+      condition: { $: EDIT },
+      then: draftEditor(f),
+      else: {
+        type: '$if',
+        props: { condition: { $: shown(f) }, then: openWorkflow(f), ...(otherwise ? { else: otherwise } : {}) },
+      },
+    },
+  };
+}
+
+/** The modals a workflow's editor opens, and the one that starts a new workflow (`newWorkflowOpen`). */
+export const workflowModals: SchemaNode[] = [
+  newWorkflowModal,
+  addStepModal,
+  branchModal,
+  editStepModal,
+  evidenceStepModal,
+];
+
+/**
  * The page. `band` is the route's padding below the pinned chrome, which the workshop owns; `f` is
  * where the page keeps which workflow it shows — its own local by default, or the address for a page
  * that links elsewhere open at a workflow.
@@ -1522,21 +1555,7 @@ export function workflowsPage(band: Record<string, string>, f: FlowChoice = LOCA
                 // Never wider than the lane: a docked pane narrower than 16rem still fits.
                 props: { flex: '1', minWidth: 'min(16rem, 100%)', gap: '400' },
                 children: [
-                  {
-                    type: '$if',
-                    props: {
-                      condition: { $: EDIT },
-                      then: draftEditor(f),
-                      else: {
-                        type: '$if',
-                        props: {
-                          condition: { $: shown(f) },
-                          then: openWorkflow(f),
-                          else: text('Choose a workflow to see what is going through it.', { color: 'text-faint' }),
-                        },
-                      },
-                    },
-                  },
+                  workflowPane(f, text('Choose a workflow to see what is going through it.', { color: 'text-faint' })),
                 ],
               },
             ],
@@ -1548,11 +1567,7 @@ export function workflowsPage(band: Record<string, string>, f: FlowChoice = LOCA
           },
         },
       },
-      newWorkflowModal,
-      addStepModal,
-      branchModal,
-      editStepModal,
-      evidenceStepModal,
+      ...workflowModals,
     ],
   };
 }

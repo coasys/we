@@ -196,7 +196,7 @@ const boardList: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: `${ANCHOR_ID.$} && local.boardsLoaded && !count(local.boards)` },
+        condition: { $: `${ANCHOR_ID.$} && answered(local.boardsStatus) && !count(local.boards)` },
         then: emptyState({
           icon: 'kanban',
           label: 'boards',
@@ -250,7 +250,7 @@ const boardDetail: SchemaNode = {
 };
 
 export const boardsView: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Boards',
     description: "This space's work, arranged — everything in one board, or a board per piece of work",
@@ -259,9 +259,16 @@ export const boardsView: TemplateSchema = {
     // The task board's suggestion controls name `modules.transcribe.*` — see `taskBoard`. Declared so
     // a deployment without extraction sees the dependency rather than a board with dead buttons.
     requires: {
-      contracts: ['navigation', 'identity', 'space-settings', 'vocabulary', 'workflows'],
-      functions: ['boards'],
-      modules: ['transcribe'],
+      catalogs: { core: '^1' },
+      contracts: {
+        navigation: '^0.5',
+        identity: '^0.5',
+        'space-settings': '^0.5',
+        vocabulary: '^0.2',
+        workflows: '^0.3',
+      },
+      functions: { boards: '^0.1' },
+      modules: { transcribe: '*' },
     },
     segment: 'boards',
   },

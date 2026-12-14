@@ -92,6 +92,8 @@ describe('call module — contributions', () => {
       icon: 'phone-call',
       label: 'Start call',
       activeLabel: 'Go to the call',
+      // What pressing it begins, which the assistant asks about before it presses it.
+      starts: 'a call in this space, with your microphone on',
       action: 'goToCall',
       activeWhen: 'active',
       availableWhen: 'canCall',
@@ -239,7 +241,7 @@ describe('per-space module gate', () => {
     expect(node.type).toBe('$if');
     // `activeModules`, not `enabledModules`: the intersection of the layers. Or the call is running,
     // in which case its chrome follows the user out of the space it started in — see `holds`.
-    expect(node.props?.condition).toEqual({ $: "'call' in spaceStore.activeModules || modules.call.active" });
+    expect(node.props?.condition).toEqual({ $: "'call' in weApp.spaces.activeModules || modules.call.active" });
     expect(node.props?.then).toBeDefined();
   });
 

@@ -149,14 +149,16 @@ function tauriOf(seed) {
 
 /**
  * What the phone app (`apps/we-mobile`) is called and installed as: `mobile.appId` is the whole id,
- * with no runtime appended and nothing taken from `desktop.appId`, and `mobile.productName` falls back
- * to the desktop's name.
+ * with no runtime appended and nothing taken from `desktop.appId`. `mobile.productName` and
+ * `mobile.icon` fall back to the desktop's.
  */
 function mobileOf(seed) {
   const network = networkOf();
+  const icon = seed.mobile?.icon;
   return {
     productName: onNetwork(seed.mobile?.productName ?? seed.desktop?.productName ?? 'WE', network, ' Staging'),
     appId: onNetwork(seed.mobile?.appId ?? 'io.weco.we', network, '.staging'),
+    icon: icon ? path.resolve(REPO_ROOT, icon) : desktopOf(seed).icon,
   };
 }
 

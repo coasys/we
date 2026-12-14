@@ -1,5 +1,5 @@
 /**
- * Settings → This device: installing, starting, stopping and removing local AI are the operator's.
+ * Settings → Local AI: installing, starting, stopping and removing local AI are the operator's.
  *
  * The executor refuses those four calls to anything but the operator credential, and a grant never
  * is one, whatever its capabilities. WE web connects with such a grant, so the actions must not be
@@ -39,15 +39,15 @@ function walk(node: unknown, branches: Placed['branches'] = [], out: Placed[] = 
 
 const placed = walk(settingsTemplate);
 const ACTIONS = ['installLocalAi', 'startLocalAi', 'stopLocalAi', 'removeLocalAi'];
-const OPERATOR = 'modelAdminStore.canConfigureLocalAi';
+const OPERATOR = 'weApp.ai.canConfigureLocalAi';
 
 /** The controls that call an action: their own handler names it, not a branch somewhere below them. */
 const invoking = (action: string) =>
   placed.filter(({ node }) =>
-    JSON.stringify((node.props as Node | undefined)?.onClick ?? '').includes(`modelAdminStore.${action}`),
+    JSON.stringify((node.props as Node | undefined)?.onClick ?? '').includes(`weApp.ai.${action}`),
   );
 
-describe('Settings → This device → the operator’s actions', () => {
+describe('Settings → Local AI → the operator’s actions', () => {
   it.each(ACTIONS)('draws %s only where the connection is the operator', (action) => {
     const nodes = invoking(action);
     expect(nodes.length).toBeGreaterThan(0);
@@ -60,8 +60,7 @@ describe('Settings → This device → the operator’s actions', () => {
     // A partial install (one service the backend installed by itself, or an install of some kinds)
     // makes `installed` true. Install must still be reachable then, or only Remove gets the rest.
     const offersRest = (b: Placed['branches'][number]) =>
-      b.side === 'then' &&
-      /modelAdminStore\.localAi\.installed && modelAdminStore\.localAi\.incomplete/.test(b.condition);
+      b.side === 'then' && /weApp\.ai\.localAi\.installed && weApp\.ai\.localAi\.incomplete/.test(b.condition);
     const rest = invoking('installLocalAi').filter(({ branches }) => branches.some(offersRest));
     expect(rest.length).toBeGreaterThan(0);
     // Still the operator's, as every other install is.

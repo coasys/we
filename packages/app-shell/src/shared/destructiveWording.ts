@@ -25,6 +25,38 @@ import { describeEffects, describeOperation } from '@we/entities';
  */
 export function describeDestructive(path: string, args: unknown[]): { title: string; body: string } {
   const entity = typeof args[0] === 'string' ? args[0] : '';
+  if (path === 'ops.core.deleteRecords') {
+    /*
+      The number is the point of this case existing: the one operation that deletes a list.
+
+      A person about to answer "delete these?" over a rubber-band selection cannot count what is
+      inside a dashed rectangle on a dense canvas, and the difference between three and thirty is
+      the difference between yes and no. The count comes from the argument rather than from
+      anything the template said, so it is true however the template phrased the press.
+    */
+    const records = (args[0] as { records?: unknown } | undefined)?.records;
+    const rows = Array.isArray(records) ? (records as { entity?: string }[]) : [];
+    const count = rows.length;
+    /*
+      Named where the set agrees on what it is, which is the ordinary case — a sweep over a canvas
+      usually catches one kind of thing. "Delete 7 TaskBlocks?" tells somebody what they are about
+      to lose where "Delete 7 records?" only tells them how much.
+    */
+    const kinds = new Set(rows.map((row) => row.entity).filter(Boolean));
+    const kind = kinds.size === 1 ? [...kinds][0] : '';
+    return {
+      title:
+        count === 1
+          ? kind
+            ? `Delete this ${kind}?`
+            : 'Delete this record?'
+          : `Delete ${count} ${kind ? `${kind}s` : 'records'}?`,
+      body:
+        count === 1
+          ? 'It will be removed for everyone in this space. This cannot be undone.'
+          : 'They will be removed for everyone in this space. This cannot be undone.',
+    };
+  }
   /*
     A declared operation says what it does in its own definition, and its effects are worked out
     from the steps rather than taken from the description — so the body is the host's reading of
@@ -43,45 +75,14 @@ export function describeDestructive(path: string, args: unknown[]): { title: str
         title: entity ? `Delete this ${entity}?` : 'Delete this record?',
         body: 'It will be removed for everyone in this space. This cannot be undone.',
       };
-    case 'recordStore.deleteRecords': {
-      /*
-        The number is the point of this case existing.
-
-        A person about to answer "delete these?" over a rubber-band selection cannot count what is
-        inside a dashed rectangle on a dense canvas, and the difference between three and thirty is
-        the difference between yes and no. The count comes from the argument rather than from
-        anything the template said, so it is true however the template phrased the press.
-      */
-      const rows = Array.isArray(args[0]) ? (args[0] as { recordType?: string }[]) : [];
-      const count = rows.length;
-      /*
-        Named where the set agrees on what it is, which is the ordinary case — a sweep over a canvas
-        usually catches one kind of thing. "Delete 7 TaskBlocks?" tells somebody what they are about
-        to lose where "Delete 7 records?" only tells them how much.
-      */
-      const kinds = new Set(rows.map((row) => row.recordType).filter(Boolean));
-      const kind = kinds.size === 1 ? [...kinds][0] : '';
-      return {
-        title:
-          count === 1
-            ? kind
-              ? `Delete this ${kind}?`
-              : 'Delete this record?'
-            : `Delete ${count} ${kind ? `${kind}s` : 'records'}?`,
-        body:
-          count === 1
-            ? 'It will be removed for everyone in this space. This cannot be undone.'
-            : 'They will be removed for everyone in this space. This cannot be undone.',
-      };
-    }
-    case 'bundleStore.removeBundle':
+    case 'weApp.bundles.removeBundle':
       // What stays matters as much as what goes: an app's record types hold what people made with
       // it, in spaces other people share, and removing the app must not read as removing those.
       return {
         title: 'Remove this app?',
         body: 'Its app, templates and theme go from your library. The kinds of record it added, and the sections a space was set up with, stay where they are — with everything people made with them.',
       };
-    case 'shapeStore.deleteShape':
+    case 'shell.deleteRecordType':
       return {
         title: 'Delete this model?',
         body: 'Records already created keep their data — only the definition goes, and nothing can be created from it afterwards.',

@@ -88,9 +88,9 @@ pnpm build:tauri
 
 ## Releases and deployment
 
-ad4m builds, releases and deploys WE (desktop, Android, iOS, the web app and `@we/agent-tools`) from a
-submodule pinned to one WE commit. A change merged here reaches a release when ad4m's bump PR moves
-that submodule, with ad4m's next staging release. This repository runs the checks and a preview of
+ad4m builds, releases and deploys WE (desktop, Android, iOS, the web app and `@we/agent-tools`) from
+the one WE commit that ad4m's `we.ref` pins. A change merged here reaches a release when ad4m's bump
+PR moves that pin, with ad4m's next staging release. This repository runs the checks and a preview of
 each pull request. See [ad4m and Deploys](./docs/contributing/ad4m-and-deploys.md).
 
 ## Support

@@ -338,7 +338,40 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(stores.identity.needsFirstRun()).toBe(true);
     });
 
-    it('"Make my identity here" asks for create, then reads the new identity', async () => {
+    it('"Link to another device" asks for show-code and "Restore with recovery phrase" for restore', async () => {
+      const b = backend({ did: null, events: [], devices: [] });
+      const c = custody(b.port, () => {});
+      setPorts({ identity: c.identity });
+      const { identity } = mount();
+      await flush();
+      await flush();
+      expect(await identity.linkToDevice()).toBe('done');
+      expect(await identity.restoreIdentity()).toBe('done');
+      expect(c.changes).toEqual([{ kind: 'show-code' }, { kind: 'restore' }]);
+    });
+
+    it('does not open the link or restore flows where changes are blocked, and says why', async () => {
+      const why = 'This network has no identity store, so this computer cannot make or change an identity.';
+      const opened: IdentityChange[] = [];
+      setPorts({
+        identity: signing(backend({ did: null, events: [], devices: [] }).port, {
+          custody: async () => ({ ...NO_CUSTODY, blocked: why }),
+          async change(change) {
+            opened.push(change);
+            return 'done';
+          },
+        }),
+      });
+      const { identity } = mount();
+      await flush();
+      await flush();
+      expect(await identity.linkToDevice()).toBe('failed');
+      expect(await identity.restoreIdentity()).toBe('failed');
+      expect(opened).toEqual([]);
+      expect(identity.error()).toBe(why);
+    });
+
+    it('"Create new identity" asks for create, then reads the new identity', async () => {
       const b = backend({ did: null, events: [], devices: [] });
       const c = custody(b.port, (change) => {
         if (change.kind === 'create') {
@@ -378,7 +411,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       const { identity, devices: deviceStore } = mount();
       await flush();
       await flush();
-      // The first run still comes up, so the person learns why; "Make my identity here" is off.
+      // The first run still comes up, so the person learns why; "Create new identity" is off.
       expect(identity.needsFirstRun()).toBe(true);
       expect(identity.changeBlocked()).toBe(why);
       expect(identity.canChange()).toBe(false);
@@ -388,6 +421,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(identity.error()).toBe(why);
       expect(await identity.open({ kind: 'add-device' })).toBe('failed');
       expect(opened).toEqual([]);
+      expect(identity.busy()).toBe(false);
+    });
+
+    it('names the change that runs, so only the button that started it spins, and none once it ends', async () => {
+      let end: (outcome: 'done') => void = () => {};
+      setPorts({
+        identity: signing(backend({ did: null, events: [], devices: [] }).port, {
+          custody: async () => NO_CUSTODY,
+          change: () => new Promise((resolve) => (end = resolve)),
+        }),
+      });
+      const { identity } = mount();
+      await flush();
+      expect(identity.running()).toBeNull();
+      const opened = identity.open({ kind: 'scan-device' });
+      expect(identity.running()).toEqual({ kind: 'scan-device' });
+      expect(identity.busy()).toBe(true);
+      end('done');
+      expect(await opened).toBe('done');
+      expect(identity.running()).toBeNull();
       expect(identity.busy()).toBe(false);
     });
 
@@ -574,7 +627,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(c.changes).toEqual([{ kind: 'revoke', keyId: 'd2' }]);
       expect(deviceStore.devices().find((d) => d.keyId === 'd2')).toMatchObject({
         revoked: true,
-        status: 'Revoked',
+        status: 'Removed',
       });
       expect(identity.keyLog()[0].title).toBe('Revoked d2');
     });
@@ -605,7 +658,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(deviceStore.devices().find((d) => d.keyId === 'd2')).toMatchObject({
         unlinked: true,
         revoked: false,
-        status: 'Unlinked',
+        status: 'Removed',
         canUnlink: false,
         canRevoke: true,
       });
@@ -670,7 +723,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(deviceStore.devices().find((d) => d.keyId === 'd2')).toMatchObject({
         unlinked: true,
         revoked: false,
-        status: 'Unlinked',
+        status: 'Removed',
       });
       expect(identity.keyLog()[0].title).toBe('Unlinked d2');
     });
@@ -876,13 +929,13 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           expect(b.calls.filter((call) => call === 'unlinkSelf')).toHaveLength(1);
         });
 
-        it('opens no identity step (replace the master key, restore, remove it) until it settles', async () => {
+        it('opens no identity step (rotate the master key, restore, remove it) until it settles', async () => {
           const { devices: deviceStore, release } = inFlight();
           await flush();
           await flush();
           await deviceStore.unlink('d1');
           const first = deviceStore.unlinkThisComputer();
-          expect(await deviceStore.replaceMaster()).toBe('cancelled');
+          expect(await deviceStore.rotateMaster()).toBe('cancelled');
           expect(await deviceStore.restore()).toBe('cancelled');
           expect(await deviceStore.removeMaster()).toBe('cancelled');
           release();
@@ -1139,10 +1192,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       const d2 = deviceStore.devices().find((d) => d.keyId === 'd2')!;
       expect(d2.label).toBe('Unnamed device');
-      expect(d2.master).toBe('May still have your master key. Replace it to lock this device out.');
-      expect(d2.replaceMaster).toBe(true);
+      expect(d2.master).toBe('May still have your master key. Rotate it to lock this device out.');
+      expect(d2.rotateMaster).toBe(true);
       // The words sign a rotation, and the new key is kept here: nothing sent to this computer is needed.
-      expect(deviceStore.canReplaceMaster()).toBe(true);
+      expect(deviceStore.canRotateMaster()).toBe(true);
       expect(deviceStore.canAskMaster()).toBe(false);
     });
 
@@ -1194,8 +1247,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       expect(deviceStore.canRestore()).toBe(true);
       expect(deviceStore.canShowCode()).toBe(true);
-      // Nothing to replace or remove before there is an identity here.
-      expect(deviceStore.canReplaceMaster()).toBe(false);
+      // Nothing to rotate or remove before there is an identity here.
+      expect(deviceStore.canRotateMaster()).toBe(false);
       expect(deviceStore.canRemoveMaster()).toBe(false);
       expect(await deviceStore.restore()).toBe('done');
       await flush();
@@ -1242,10 +1295,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       await flush();
       expect(deviceStore.canRestore()).toBe(false);
-      expect(deviceStore.canReplaceMaster()).toBe(false);
+      expect(deviceStore.canRotateMaster()).toBe(false);
     });
 
-    it('replaces the master key on a device that does not keep it, and the revoked holder stops warning', async () => {
+    it('rotates the master key on a device that does not keep it, and the revoked holder stops warning', async () => {
       const revokedD2 = devices.map((d) => (d.keyId === 'd2' ? { ...d, revokedSeq: 2 } : d));
       const revoke = { seq: 2, op: 'revoke', hash: 'QmHash2', added: [], unlinked: [], revoked: ['d2'] };
       const b = backend({ did: DID, events: [incept, add, revoke], devices: revokedD2 });
@@ -1256,7 +1309,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           custody: async () => state,
           async change(change) {
             changes.push(change);
-            if (change.kind === 'replace-master') {
+            if (change.kind === 'rotate-master') {
               b.state.events = [
                 ...b.state.events,
                 { seq: 3, op: 'rotate', hash: 'QmHash3', added: [], unlinked: [], revoked: [] },
@@ -1278,22 +1331,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       await flush();
       await flush();
       const d2 = () => deviceStore.devices().find((d) => d.keyId === 'd2')!;
-      expect(d2().master).toContain('Replace it to lock this device out');
-      expect(d2().replaceMaster).toBe(true);
+      expect(d2().master).toContain('Rotate it to lock this device out');
+      expect(d2().rotateMaster).toBe(true);
       // Not keeping the master key is the point: the lost device kept it.
       expect(deviceStore.canManage()).toBe(false);
-      expect(deviceStore.canReplaceMaster()).toBe(true);
+      expect(deviceStore.canRotateMaster()).toBe(true);
       expect(deviceStore.canRemoveMaster()).toBe(false);
 
-      expect(await deviceStore.replaceMaster()).toBe('done');
+      expect(await deviceStore.rotateMaster()).toBe('done');
       await flush();
       await flush();
-      expect(d2()).toMatchObject({ master: '', replaceMaster: false });
+      expect(d2()).toMatchObject({ master: '', rotateMaster: false });
       // The revoked laptop keeps no copy the identity can use, so the new key here is the only one.
       expect(deviceStore.canRemoveMaster()).toBe(false);
       expect(await deviceStore.removeMaster()).toBe('done');
       await flush();
-      expect(changes).toEqual([{ kind: 'replace-master' }, { kind: 'remove-master' }]);
+      expect(changes).toEqual([{ kind: 'rotate-master' }, { kind: 'remove-master' }]);
     });
 
     it('adds a bot in the identity window, and lists its key marked as a bot', async () => {

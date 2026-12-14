@@ -160,26 +160,6 @@ describe('what the call still decides about its own video', () => {
     expect(store.stageOpen()).toBe(false);
   });
 
-  it('opens and closes its settings through the store, so the menu can reach them too', () => {
-    /*
-      The gear folds into the More menu below `base` — and a menu line cannot write a `$localState`
-      declared in a sibling subtree, which is what `local.open` was. The flag lives here now, with
-      the same lifecycle as the rest of the bar's plumbing: `toggleCallSettings` flips it,
-      `closeCallSettings` lowers it, and a call that ends takes it down with it.
-    */
-    const store = makeStore();
-    expect(store.settingsOpen()).toBe(false);
-
-    store.toggleCallSettings();
-    expect(store.settingsOpen()).toBe(true);
-    store.toggleCallSettings();
-    expect(store.settingsOpen()).toBe(false);
-
-    store.toggleCallSettings();
-    store.closeCallSettings();
-    expect(store.settingsOpen()).toBe(false);
-  });
-
   it('re-asks the host for the stage on every way back to it, even while already open', () => {
     /*
       `stageReveal` is the panel declaration's `reveal` key: a counter the host watches, because
@@ -203,12 +183,13 @@ describe('what the call still decides about its own video', () => {
 
   it('always overlays, and leaves everything else about the panel to the host', () => {
     // The module's whole statement about layout, and it is now one sentence: a card, floating, on
-    // the bottom edge, when it opens. Position, size, whether it displaces content and whether it
-    // covers the screen are all the host's, on the panel's own titlebar.
+    // the right edge, when it opens — not the bottom, where a floating card covers the Feed's
+    // message box. Position, size, whether it displaces content and whether it covers the screen
+    // are all the host's, on the panel's own titlebar.
     const store = makeStore();
     store.toggleStage();
 
-    expect(store.stageBid()).toMatchObject({ edge: 'bottom', size: 'sm', float: true });
+    expect(store.stageBid()).toMatchObject({ edge: 'right', size: 'sm', float: true });
   });
 
   it('no longer offers a placement, a size, or a full screen', () => {
@@ -812,6 +793,28 @@ describe('transport and device lifetime', () => {
       expect((published.at(-1) as MediaStream | null)?.getAudioTracks()).toHaveLength(1);
     });
 
+    it('says when an unmute used the default for a missing microphone, and clears it once one is chosen', async () => {
+      const microphone = { kind: 'audio', enabled: true, readyState: 'live', stop() {}, addEventListener() {} };
+      const { store } = callable({
+        getUserMedia: async (constraints) => {
+          const id = (constraints.audio as MediaTrackConstraints | undefined)?.deviceId as
+            { exact?: string } | undefined;
+          if (id?.exact === 'mic-gone') throw Object.assign(new Error('gone'), { name: 'OverconstrainedError' });
+          return new MediaStream([microphone as unknown as MediaStreamTrack]);
+        },
+      });
+      await store.setDevice('audio', 'mic-gone');
+      await store.startCall();
+      await Promise.resolve();
+
+      await store.toggleAudio();
+      expect(store.media().audioEnabled).toBe(true);
+      expect(store.problem()).toMatch(/not connected/);
+
+      await store.setDevice('audio', 'mic-1');
+      expect(store.problem()).toBeNull();
+    });
+
     it('does not report an unmute of a call already left against the next call', async () => {
       // The unmute in the first call waits on its permission prompt; the person leaves, joins a
       // second call with a working microphone and mutes it. The first prompt then refuses.
@@ -1149,6 +1152,28 @@ describe('transport and device lifetime', () => {
 
       expect(store.microphones().map((device: { deviceId: string }) => device.deviceId)).toEqual(['mic-1']);
       expect(store.cameras().map((device: { deviceId: string }) => device.deviceId)).toEqual(['cam-1']);
+    });
+
+    it('lists a chosen device that is not connected, so a picker never shows an empty selection', async () => {
+      const { store } = callable({
+        devices: [{ deviceId: 'mic-1', kind: 'audioinput', label: 'Headset', groupId: 'g1' }],
+      });
+      await Promise.resolve();
+      await Promise.resolve();
+      await store.setDevice('audio', 'mic-gone');
+      await store.setDevice('video', 'cam-gone');
+
+      const mics = store.microphoneOptions() as { label: string; value: string }[];
+      expect(mics.map((option) => option.value)).toEqual(['', 'mic-1', 'mic-gone']);
+      expect(mics.at(-1)?.label).toBe('Microphone (not connected)');
+      const cameras = store.cameraOptions() as { label: string; value: string }[];
+      expect(cameras.at(-1)).toEqual({ label: 'Camera (not connected)', value: 'cam-gone' });
+
+      // Choosing a listed one drops the extra entry; the stored choice is cleared for other tests.
+      await store.setDevice('audio', 'mic-1');
+      expect((store.microphoneOptions() as { value: string }[]).map((option) => option.value)).toEqual(['', 'mic-1']);
+      await store.setDevice('audio', '');
+      await store.setDevice('video', '');
     });
 
     it('has not probed until something asks, so an empty list is not read as an empty machine', async () => {

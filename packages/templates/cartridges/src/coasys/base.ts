@@ -7,19 +7,19 @@ import { COLLAPSED } from './lockup.ts';
  *
  * Drawn by the base host (`BaseApp`) against `baseStore` alone, on every platform Coasys runs on —
  * the desktop, the phone, a browser — so there is one way in and no separate identity app anywhere.
- * What it asks, in the order `baseStore.stage` gives:
+ * What it asks, in the order `weApp.start.stage` gives:
  *
  * - **starting / failed** — the desktop's own backend coming up, and why it did not, with "Try
  *   again". It used to be an error box and a quit.
  * - **first-run** — this device speaks for nobody yet: "Create new identity", "Link to another device",
- *   "Restore with recovery phrase", and "Skip for now", on a phone as on a computer: a phone makes an
+ *   "Restore with recovery phrase", and, on a computer, "Skip for now" (a phone has no skip: it cannot sign in to a host without an identity): a phone makes an
  *   identity and keeps its master key, links to one, or restores one from the 12 words. A door a host
  *   cannot open is drawn closed with its reason. Every door opens the host's own identity window — the
  *   only place the 12 words are ever shown or typed. A desktop whose account is not made yet, or is
  *   locked, draws "Create account" or "Sign in" in place of the three doors.
  * - **connect** — where this device gets its session: this computer, the servers added on it (listed,
- *   but not wired on the desktop yet: choosing one says so, coasys/we#428), the computer a phone's
- *   key signs in to, or the browser's connect screen. Coasys cloud and the hosting index have a place
+ *   but not wired on the desktop yet: choosing one says so, coasys/we#428), the hosts a phone's key
+ *   signs in to (added in Settings > Devices; with none, "Add a host" opens it), or the browser's connect screen. Coasys cloud and the hosting index have a place
  *   of their own, labelled as coming, with nothing listed until they exist.
  * - **offline** — the place chosen could not be reached, with "Try again" and the way back to the
  *   choice.
@@ -44,37 +44,64 @@ const header: SchemaNode = {
       children: [
         {
           type: 'we-image',
-          props: { src: { $: 'baseStore.brand.mark' }, alt: '', width: MARK, height: MARK, flexShrink: 0 },
+          props: { src: { $: 'weApp.start.brand.mark' }, alt: '', width: MARK, height: MARK, flexShrink: 0 },
         },
         {
           type: 'we-text',
           props: { variant: 'body', fontWeight: 'semibold', letterSpacing: 'tight' },
-          children: [{ $: 'baseStore.brand.name' }],
+          children: [{ $: 'weApp.start.brand.name' }],
         },
       ],
     },
-    // The identity's pages, once there is an identity to show.
     {
-      type: '$if',
-      props: {
-        condition: { $: "baseStore.identityKnown && baseStore.did != ''" },
-        then: {
-          type: 'Row',
-          props: { gap: '200', pr: '400' },
-          children: [
-            {
+      type: 'Row',
+      props: { gap: '200', pr: '400' },
+      children: [
+        // Settings, where this device keeps the hosts the person adds (the phone).
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'weApp.start.canAddHosts' },
+            then: {
               type: 'we-button',
-              props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'baseStore.openPage', args: ['devices'] } },
-              children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+              props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'weApp.start.openPage', args: ['settings'] } },
+              children: [{ type: 'we-icon', props: { name: 'gear', slot: 'start' } }, 'Settings'],
             },
-            {
-              type: 'we-button',
-              props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'baseStore.openPage', args: ['security'] } },
-              children: [{ type: 'we-icon', props: { name: 'shield-check', slot: 'start' } }, 'Security'],
-            },
-          ],
+          },
         },
-      },
+        // The identity's pages, once there is an identity to show. Where Settings is offered (the
+        // phone) they are in it: three buttons do not fit a phone's header beside the brand.
+        {
+          type: '$if',
+          props: {
+            condition: { $: "!weApp.start.canAddHosts && weApp.start.identityKnown && weApp.start.did != ''" },
+            then: {
+              type: 'Row',
+              props: { gap: '200' },
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    variant: 'ghost',
+                    size: 'sm',
+                    onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
+                  },
+                  children: [{ type: 'we-icon', props: { name: 'devices', slot: 'start' } }, 'Devices'],
+                },
+                {
+                  type: 'we-button',
+                  props: {
+                    variant: 'ghost',
+                    size: 'sm',
+                    onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
+                  },
+                  children: [{ type: 'we-icon', props: { name: 'shield-check', slot: 'start' } }, 'Security'],
+                },
+              ],
+            },
+          },
+        },
+      ],
     },
   ],
 };
@@ -123,7 +150,7 @@ function waiting(id: string, words: Words): SchemaNode {
       gap: '500',
     },
     children: [
-      { type: 'we-image', props: { src: { $: 'baseStore.brand.mark' }, alt: '', width: '48px', height: '48px' } },
+      { type: 'we-image', props: { src: { $: 'weApp.start.brand.mark' }, alt: '', width: '48px', height: '48px' } },
       { type: 'we-animated-icon', props: { name: 'spinner', size: 'lg' } },
       { type: 'we-text', props: { color: 'text-muted' }, children: [words] },
     ],
@@ -156,7 +183,7 @@ function row(options: {
     props: {
       variant: 'bare',
       width: '100%',
-      disabled: { $: options.off ? `baseStore.busy || ${options.off}` : 'baseStore.busy' },
+      disabled: { $: options.off ? `weApp.start.busy || ${options.off}` : 'weApp.start.busy' },
       onClick: options.onClick,
     },
     children: [
@@ -209,13 +236,13 @@ function door(
   const open =
     typeof detail === 'string'
       ? `'${detail}'`
-      : `(baseStore.hostKind == 'phone' ? '${detail.phone}' : '${detail.computer}')`;
+      : `(weApp.start.hostKind == 'phone' ? '${detail.phone}' : '${detail.computer}')`;
   return row({
     icon,
     title,
-    detail: { $: `baseStore.doors.${name}.open ? ${open} : baseStore.doors.${name}.note` },
-    off: `!baseStore.doors.${name}.open`,
-    onClick: { $invoke: `baseStore.${action}` },
+    detail: { $: `weApp.start.doors.${name}.open ? ${open} : weApp.start.doors.${name}.note` },
+    off: `!weApp.start.doors.${name}.open`,
+    onClick: { $invoke: `weApp.start.${action}` },
   });
 }
 
@@ -232,7 +259,7 @@ const PUBLISH_FAILED = 'Couldn’t publish your identity.';
 const firstRun = screen('base__first-run', [
   {
     type: 'Column',
-    props: { gap: '200' },
+    props: { gap: '200', ax: 'center', textAlign: 'center' },
     children: [
       {
         type: 'we-text',
@@ -244,7 +271,7 @@ const firstRun = screen('base__first-run', [
         props: { color: 'text-muted' },
         children: [
           {
-            $: "baseStore.signInFirst == 'create-account' ? 'Create an account first. Then set up your identity.' : baseStore.signInFirst == 'sign-in' ? 'Sign in first. Then set up your identity.' : baseStore.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
+            $: "weApp.start.signInFirst == 'create-account' ? 'First, create an account on this computer.' : weApp.start.signInFirst == 'sign-in' ? 'First, sign in to your account on this computer.' : weApp.start.hostKind == 'phone' ? 'No email or password needed.' : 'Choose how to start.'",
           },
         ],
       },
@@ -254,11 +281,11 @@ const firstRun = screen('base__first-run', [
     {
       type: '$if',
       props: {
-        condition: { $: "baseStore.signInFirst != ''" },
+        condition: { $: "weApp.start.signInFirst != ''" },
         then: row({
           icon: 'sign-in',
-          title: { $: "baseStore.signInFirst == 'create-account' ? 'Create account' : 'Sign in'" },
-          onClick: { $invoke: 'baseStore.signIn' },
+          title: { $: "weApp.start.signInFirst == 'create-account' ? 'Create account' : 'Sign in'" },
+          onClick: { $invoke: 'weApp.start.signIn' },
         }),
         else: {
           type: 'Column',
@@ -285,25 +312,33 @@ const firstRun = screen('base__first-run', [
         },
       },
     },
-    row({
-      icon: 'lightning',
-      title: 'Skip for now',
-      detail: 'Set up your identity later in Settings.',
-      onClick: { $invoke: 'baseStore.startNow' },
-    }),
+    // Only where there are no hosts to add: a phone with no identity cannot sign in to any host, so
+    // it has no way to start without one.
+    {
+      type: '$if',
+      props: {
+        condition: { $: '!weApp.start.canAddHosts' },
+        then: row({
+          icon: 'arrow-right',
+          title: 'Skip for now',
+          detail: 'Set up your identity later in Settings.',
+          onClick: { $invoke: 'weApp.start.startNow' },
+        }),
+      },
+    },
   ]),
   // A step that made the identity and could not publish it did change something: the master key
   // is kept here. Said whenever it is so, after the step and after a relaunch alike.
   {
     type: '$if',
     props: {
-      condition: { $: "baseStore.unpublished != ''" },
+      condition: { $: "weApp.start.unpublished != ''" },
       then: {
         type: 'we-alert',
         props: { tone: 'warning' },
         children: [
           {
-            $: `baseStore.signInFirst != '' ? '${PUBLISH_FAILED} It is kept on this computer.' : '${PUBLISH_FAILED} To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'`,
+            $: `weApp.start.signInFirst != '' ? '${PUBLISH_FAILED} It is kept on this computer.' : '${PUBLISH_FAILED} To publish it, choose Create new identity: it publishes the same identity, with the same recovery phrase.'`,
           },
         ],
       },
@@ -312,25 +347,25 @@ const firstRun = screen('base__first-run', [
   // Nothing tells the base that a failed step changed nothing (with the executor down, custody
   // cannot say it kept the key either), so it says only that the step did not finish.
   failedAlert(
-    "baseStore.lastOutcome == 'failed' && baseStore.unpublished == ''",
-    "baseStore.error != '' ? baseStore.error : 'Something went wrong. Try again.'",
+    "weApp.start.lastOutcome == 'failed' && weApp.start.unpublished == ''",
+    "weApp.start.error != '' ? weApp.start.error : 'Something went wrong. Try again.'",
   ),
   failedAlert(
-    "baseStore.lastOutcome == 'failed' && baseStore.unpublished != '' && baseStore.error != ''",
-    'baseStore.error',
+    "weApp.start.lastOutcome == 'failed' && weApp.start.unpublished != '' && weApp.start.error != ''",
+    'weApp.start.error',
   ),
-  failedAlert("baseStore.lastOutcome != 'failed' && baseStore.error != ''", 'baseStore.error'),
+  failedAlert("weApp.start.lastOutcome != 'failed' && weApp.start.error != ''", 'weApp.start.error'),
 ]);
 
 const connectionRow: SchemaNode = {
   type: '$each',
-  props: { items: { $: 'baseStore.connections' }, as: 'place' },
+  props: { items: { $: 'weApp.start.connections' }, as: 'place' },
   children: [
     row({
       icon: { $: 'place.icon' },
       title: { $: 'place.label' },
       detail: { $: 'place.detail' },
-      onClick: { $invoke: 'baseStore.choose', args: [{ $: 'place.id' }] },
+      onClick: { $invoke: 'weApp.start.choose', args: [{ $: 'place.id' }] },
       end: {
         type: '$if',
         props: {
@@ -350,11 +385,67 @@ const connect = screen('base__connect', [
     children: [
       // Read as the list grows: today this computer, later a server of your own or a host you trust.
       // No "you can change this later": a place once chosen is taken again at each start, and only an
-      // unreachable one brings this choice back.
-      { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Where to keep your spaces'] },
+      // unreachable one brings this choice back. A phone keeps no spaces itself, so it says what it
+      // needs: a host, added or chosen.
+      {
+        id: 'base__connect-title',
+        type: '$if',
+        props: {
+          condition: { $: 'weApp.start.canAddHosts' },
+          then: {
+            type: 'Column',
+            props: { gap: '200' },
+            children: [
+              {
+                type: '$if',
+                props: {
+                  condition: { $: 'weApp.start.connections.length == 0' },
+                  then: {
+                    type: 'we-text',
+                    props: { variant: 'heading-xl', tag: 'h1' },
+                    children: ['Connect to a host'],
+                  },
+                  else: { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Choose a host'] },
+                },
+              },
+              {
+                type: 'we-text',
+                props: { color: 'text-muted' },
+                children: ['This phone opens your spaces from a host, a computer that stays online.'],
+              },
+            ],
+          },
+          else: {
+            type: 'we-text',
+            props: { variant: 'heading-xl', tag: 'h1' },
+            children: ['Where to keep your spaces'],
+          },
+        },
+      },
     ],
   },
-  card([connectionRow]),
+  {
+    type: '$if',
+    props: { condition: { $: 'weApp.start.connections.length > 0' }, then: card([connectionRow]) },
+  },
+  // A phone reaches a host only by adding one: with none added, offer the one way in.
+  {
+    type: '$if',
+    props: {
+      condition: { $: 'weApp.start.canAddHosts && weApp.start.connections.length == 0' },
+      then: {
+        type: 'Row',
+        props: { ax: 'start' },
+        children: [
+          {
+            type: 'we-button',
+            props: { variant: 'solid', onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] } },
+            children: ['Add a host'],
+          },
+        ],
+      },
+    },
+  },
   // Labelled, and empty: these arrive in a later release, and nothing stands in for them until then.
   {
     id: 'base__hosted',
@@ -377,19 +468,23 @@ const connect = screen('base__connect', [
       },
     ],
   },
-  failedAlert("baseStore.error != ''", 'baseStore.error'),
+  failedAlert("weApp.start.error != ''", 'weApp.start.error'),
   // A reason here is one a second try may clear: an identity that could not be read, a place that
   // refused. "Try again" reads the identity and the places again, as a relaunch would.
   {
     type: '$if',
     props: {
-      condition: { $: "baseStore.error != ''" },
+      condition: { $: "weApp.start.error != ''" },
       then: {
         type: 'Row',
         children: [
           {
             type: 'we-button',
-            props: { variant: 'secondary', loading: { $: 'baseStore.busy' }, onClick: { $invoke: 'baseStore.retry' } },
+            props: {
+              variant: 'secondary',
+              loading: { $: 'weApp.start.busy' },
+              onClick: { $invoke: 'weApp.start.retry' },
+            },
             children: ['Try again'],
           },
         ],
@@ -404,7 +499,7 @@ const offline = screen('chrome__offline', [
     props: { gap: '200' },
     children: [
       { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: ['Can’t connect'] },
-      { type: 'we-text', props: { color: 'text-muted' }, children: [{ $: 'baseStore.offlineReason' }] },
+      { type: 'we-text', props: { color: 'text-muted' }, children: [{ $: 'weApp.start.offlineReason' }] },
     ],
   },
   {
@@ -413,15 +508,15 @@ const offline = screen('chrome__offline', [
     children: [
       {
         type: 'we-button',
-        props: { variant: 'primary', loading: { $: 'baseStore.busy' }, onClick: { $invoke: 'baseStore.retry' } },
+        props: { variant: 'solid', loading: { $: 'weApp.start.busy' }, onClick: { $invoke: 'weApp.start.retry' } },
         children: ['Try again'],
       },
       {
         type: 'we-button',
         props: {
           variant: 'secondary',
-          disabled: { $: 'baseStore.busy' },
-          onClick: { $invoke: 'baseStore.showConnections' },
+          disabled: { $: 'weApp.start.busy' },
+          onClick: { $invoke: 'weApp.start.showConnections' },
         },
         children: ['Choose another'],
       },
@@ -439,12 +534,12 @@ const failed = screen('chrome__executor-failed', [
       {
         type: 'we-text',
         props: { variant: 'heading-xl', tag: 'h1' },
-        children: [{ $: "baseStore.executorStopped ? 'Coasys stopped' : 'Coasys couldn’t start'" }],
+        children: [{ $: "weApp.start.executorStopped ? 'Coasys stopped' : 'Coasys couldn’t start'" }],
       },
       {
         type: '$if',
         props: {
-          condition: { $: 'baseStore.executorStopped' },
+          condition: { $: 'weApp.start.executorStopped' },
           then: { type: 'we-text', props: { color: 'text-muted' }, children: ['Start it to open your spaces.'] },
         },
       },
@@ -453,15 +548,15 @@ const failed = screen('chrome__executor-failed', [
   {
     type: 'we-alert',
     props: { tone: 'danger' },
-    children: [{ $: "baseStore.executorReason != '' ? baseStore.executorReason : 'Something went wrong.'" }],
+    children: [{ $: "weApp.start.executorReason != '' ? weApp.start.executorReason : 'Something went wrong.'" }],
   },
   {
     type: 'Row',
     children: [
       {
         type: 'we-button',
-        props: { variant: 'primary', loading: { $: 'baseStore.busy' }, onClick: { $invoke: 'baseStore.retry' } },
-        children: [{ $: "baseStore.executorStopped ? 'Start Coasys' : 'Try again'" }],
+        props: { variant: 'solid', loading: { $: 'weApp.start.busy' }, onClick: { $invoke: 'weApp.start.retry' } },
+        children: [{ $: "weApp.start.executorStopped ? 'Start Coasys' : 'Try again'" }],
       },
     ],
   },
@@ -478,11 +573,17 @@ const fact = (label: string, value: Words): SchemaNode => ({
 });
 
 /** A page over the stage, with its way back. */
-function page(name: 'devices' | 'security', title: string, content: SchemaNode[]): SchemaNode {
+function page(
+  name: 'settings' | 'devices' | 'security',
+  title: string,
+  content: SchemaNode[],
+  /** Says that changes are made in Settings once connected: for the read-only pages. */
+  readOnly = true,
+): SchemaNode {
   return {
     type: '$if',
     props: {
-      condition: { $: `baseStore.page == '${name}'` },
+      condition: { $: `weApp.start.page == '${name}'` },
       then: {
         id: `base__${name}`,
         type: 'Column',
@@ -505,7 +606,7 @@ function page(name: 'devices' | 'security', title: string, content: SchemaNode[]
             children: [
               {
                 type: 'we-button',
-                props: { variant: 'ghost', onClick: { $invoke: 'baseStore.closePage' } },
+                props: { variant: 'ghost', onClick: { $invoke: 'weApp.start.closePage' } },
                 children: [{ type: 'we-icon', props: { name: 'arrow-left', slot: 'start' } }, 'Back'],
               },
             ],
@@ -516,11 +617,15 @@ function page(name: 'devices' | 'security', title: string, content: SchemaNode[]
             children: [
               { type: 'we-text', props: { variant: 'heading-xl', tag: 'h1' }, children: [title] },
               ...content,
-              {
-                type: 'we-text',
-                props: { variant: 'footnote', color: 'text-muted' },
-                children: ['To make changes, open Settings after you connect.'],
-              },
+              ...(readOnly
+                ? [
+                    {
+                      type: 'we-text',
+                      props: { variant: 'footnote', color: 'text-muted' },
+                      children: ['To make changes, open Settings after you connect.'],
+                    } satisfies SchemaNode,
+                  ]
+                : []),
             ],
           },
         ],
@@ -529,64 +634,254 @@ function page(name: 'devices' | 'security', title: string, content: SchemaNode[]
   };
 }
 
-const devicesPage = page('devices', 'Your devices', [
-  card([
-    {
-      type: '$each',
-      props: { items: { $: 'baseStore.devices' }, as: 'device' },
+/** The Settings that need a host stay in the list, drawn but not pressable, with the reason. */
+const NEEDS_HOST = 'Connect to a host first.';
+
+const settingsPage = page(
+  'settings',
+  'Settings',
+  [
+    card([
+      row({
+        icon: 'devices',
+        title: 'Devices',
+        detail: 'Your hosts and linked devices.',
+        onClick: { $invoke: 'weApp.start.openPage', args: ['devices'] },
+      }),
+      row({
+        icon: 'shield-check',
+        title: 'Security',
+        detail: { $: "weApp.start.did != '' ? 'Where your master key is kept.' : 'Set up your identity first.'" },
+        off: "weApp.start.did == ''",
+        onClick: { $invoke: 'weApp.start.openPage', args: ['security'] },
+      }),
+      // These live in a session: the person's profile and spaces, and how the app looks, are read from
+      // the host they connect to.
+      row({
+        icon: 'user',
+        title: 'Profile',
+        detail: NEEDS_HOST,
+        off: 'true',
+        onClick: { $invoke: 'weApp.start.closePage' },
+      }),
+      row({
+        icon: 'planet',
+        title: 'Spaces',
+        detail: NEEDS_HOST,
+        off: 'true',
+        onClick: { $invoke: 'weApp.start.closePage' },
+      }),
+      row({
+        icon: 'palette',
+        title: 'Appearance',
+        detail: NEEDS_HOST,
+        off: 'true',
+        onClick: { $invoke: 'weApp.start.closePage' },
+      }),
+      row({
+        icon: 'squares-four',
+        title: 'Apps and templates',
+        detail: NEEDS_HOST,
+        off: 'true',
+        onClick: { $invoke: 'weApp.start.closePage' },
+      }),
+    ]),
+  ],
+  false,
+);
+
+/** The hosts this device signs in to, with a way to add and remove them: on Devices, where hosts can be added (the phone). */
+const hostsSection: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'weApp.start.canAddHosts' },
+    then: {
+      type: 'Column',
+      props: { gap: '400' },
       children: [
+        { type: 'we-text', props: { variant: 'heading-md', tag: 'h2' }, children: ['Hosts'] },
         {
-          type: 'Row',
-          props: { gap: '400', px: '400', py: '400', ay: 'center', borderBottom: '1px solid border' },
+          type: 'we-text',
+          props: { color: 'text-muted' },
+          children: ['A host keeps your spaces and is always available. Add your own, or one you trust.'],
+        },
+        card([
+          {
+            type: '$each',
+            props: { items: { $: 'weApp.start.hosts' }, as: 'entry' },
+            children: [
+              {
+                type: 'Row',
+                props: { gap: '400', px: '400', py: '300', ay: 'center', borderBottom: '1px solid border' },
+                children: [
+                  { type: 'we-icon', props: { name: 'hard-drives', color: 'accent-text' } },
+                  {
+                    type: 'Column',
+                    props: { gap: '100', flex: '1', minWidth: '0' },
+                    children: [
+                      { type: 'we-text', children: [{ $: 'entry.name' }] },
+                      {
+                        type: 'we-text',
+                        props: { variant: 'footnote', color: 'text-muted' },
+                        children: [{ $: 'entry.address' }],
+                      },
+                    ],
+                  },
+                  {
+                    type: 'we-button',
+                    props: {
+                      variant: 'ghost',
+                      size: 'sm',
+                      onClick: { $invoke: 'weApp.start.removeHost', args: [{ $: 'entry.address' }] },
+                    },
+                    children: ['Remove'],
+                  },
+                ],
+              },
+            ],
+          },
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'weApp.start.hosts.length == 0' },
+              then: {
+                type: 'we-text',
+                props: { color: 'text-muted', px: '400', py: '400' },
+                children: ['No hosts yet.'],
+              },
+            },
+          },
+        ]),
+        {
+          type: 'Column',
+          props: { gap: '200' },
           children: [
-            { type: 'we-icon', props: { name: { $: 'device.icon' }, color: 'accent-text' } },
             {
-              type: 'Column',
-              props: { gap: '100', flex: '1', minWidth: '0' },
+              type: 'Row',
+              props: { gap: '200', ay: 'center' },
               children: [
-                { type: 'we-text', children: [{ $: 'device.label' }] },
                 {
-                  type: 'we-text',
-                  props: { variant: 'footnote', color: 'text-muted' },
-                  children: [{ $: 'device.subtitle' }],
+                  type: 'we-input',
+                  props: {
+                    flex: '1',
+                    minWidth: '0',
+                    label: 'Host address',
+                    placeholder: 'https://host.example:12000',
+                    value: { $: 'weApp.start.hostAddress' },
+                    onInput: { $invoke: 'weApp.start.setHostAddress', args: [{ $: 'event.detail' }] },
+                  },
+                },
+                {
+                  type: 'we-button',
+                  props: {
+                    variant: 'solid',
+                    loading: { $: 'weApp.start.hostBusy' },
+                    disabled: { $: "weApp.start.hostBusy || weApp.start.hostAddress == ''" },
+                    onClick: { $invoke: 'weApp.start.addHost' },
+                  },
+                  children: ['Add host'],
                 },
               ],
             },
             {
-              type: '$if',
-              props: {
-                condition: { $: "device.master != ''" },
-                then: { type: 'we-tag', props: { tone: 'accent' }, children: [{ $: 'device.master' }] },
-              },
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-muted' },
+              children: ['Use an https:// address.'],
             },
+            failedAlert("weApp.start.hostError != ''", 'weApp.start.hostError'),
           ],
+        },
+        {
+          type: '$if',
+          props: {
+            condition: { $: 'weApp.start.hosts.length > 0' },
+            then: {
+              type: 'Row',
+              children: [
+                {
+                  type: 'we-button',
+                  props: { variant: 'solid', onClick: { $invoke: 'weApp.start.showConnections' } },
+                  children: ['Choose a host to connect to'],
+                },
+              ],
+            },
+          },
         },
       ],
     },
-    {
-      type: '$if',
-      props: {
-        condition: { $: 'baseStore.devices.length == 0' },
-        then: {
-          type: 'we-text',
-          props: { color: 'text-muted', px: '400', py: '400' },
-          children: ['No devices yet.'],
+  },
+};
+
+const devicesPage = page(
+  'devices',
+  'Devices',
+  [
+    hostsSection,
+    { type: 'we-text', props: { variant: 'heading-md', tag: 'h2' }, children: ['Linked devices'] },
+    card([
+      {
+        type: '$each',
+        props: { items: { $: 'weApp.start.devices' }, as: 'device' },
+        children: [
+          {
+            type: 'Row',
+            props: { gap: '400', px: '400', py: '400', ay: 'center', borderBottom: '1px solid border' },
+            children: [
+              { type: 'we-icon', props: { name: { $: 'device.icon' }, color: 'accent-text' } },
+              {
+                type: 'Column',
+                props: { gap: '100', flex: '1', minWidth: '0' },
+                children: [
+                  { type: 'we-text', children: [{ $: 'device.label' }] },
+                  {
+                    type: 'we-text',
+                    props: { variant: 'footnote', color: 'text-muted' },
+                    children: [{ $: 'device.subtitle' }],
+                  },
+                ],
+              },
+              {
+                type: '$if',
+                props: {
+                  condition: { $: "device.master != ''" },
+                  then: { type: 'we-tag', props: { tone: 'accent' }, children: [{ $: 'device.master' }] },
+                },
+              },
+            ],
+          },
+        ],
+      },
+      {
+        type: '$if',
+        props: {
+          condition: { $: 'weApp.start.devices.length == 0' },
+          then: {
+            type: 'we-text',
+            props: { color: 'text-muted', px: '400', py: '400' },
+            children: ['No devices yet.'],
+          },
         },
       },
+    ]),
+    {
+      type: 'we-text',
+      props: { variant: 'footnote', color: 'text-muted' },
+      children: ['To change linked devices, open Settings after you connect.'],
     },
-  ]),
-]);
+  ],
+  false,
+);
 
 const securityPage = page('security', 'Security', [
   card([
     // Whether there is one, never its identifier: that is for Settings' advanced places.
-    fact('Identity', { $: "baseStore.did != '' ? 'Set up' : 'Not set up'" }),
-    fact('Master key', { $: 'baseStore.keepsLine' }),
+    fact('Identity', { $: "weApp.start.did != '' ? 'Set up' : 'Not set up'" }),
+    fact('Master key', { $: 'weApp.start.keepsLine' }),
     {
       type: '$if',
       props: {
-        condition: { $: "baseStore.blocked != ''" },
-        then: fact('Changes', { $: 'baseStore.blocked' }),
+        condition: { $: "weApp.start.blocked != ''" },
+        then: fact('Changes', { $: 'weApp.start.blocked' }),
       },
     },
   ]),
@@ -599,7 +894,7 @@ const stage = (condition: string, then: SchemaNode): SchemaNode => ({
 });
 
 export const coasysBase: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'coasys-base',
   type: 'Column',
   meta: {
@@ -610,17 +905,18 @@ export const coasysBase: TemplateSchema & { id: string } = {
   },
   props: { display: 'contents' },
   children: [
-    stage("baseStore.stage == 'starting'", waiting('base__starting', 'Starting Coasys…')),
-    stage("baseStore.stage == 'failed'", failed),
+    stage("weApp.start.stage == 'starting'", waiting('base__starting', 'Starting Coasys…')),
+    stage("weApp.start.stage == 'failed'", failed),
     stage(
-      "baseStore.stage == 'loading' || baseStore.stage == 'handing-off'",
+      "weApp.start.stage == 'loading' || weApp.start.stage == 'handing-off'",
       waiting('base__connecting', {
-        $: "baseStore.stage == 'loading' ? 'Loading…' : 'Opening your spaces…'",
+        $: "weApp.start.stage == 'loading' ? 'Loading…' : 'Opening your spaces…'",
       }),
     ),
-    stage("baseStore.stage == 'first-run'", firstRun),
-    stage("baseStore.stage == 'connect'", connect),
-    stage("baseStore.stage == 'offline'", offline),
+    stage("weApp.start.stage == 'first-run'", firstRun),
+    stage("weApp.start.stage == 'connect'", connect),
+    stage("weApp.start.stage == 'offline'", offline),
+    settingsPage,
     devicesPage,
     securityPage,
   ],

@@ -5,7 +5,7 @@
  * without a vector fails here, so a second host is never handed a contract part of which nobody has
  * said the behaviour of.
  */
-import { CONTRACT_MEMBERS, HOST_CONTRACTS } from '@we/schema-shared';
+import { CONTRACT_MEMBERS, HOST_CONTRACTS, statusName } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
 import { readContractVectors } from '../src/contracts';
@@ -14,6 +14,8 @@ const file = readContractVectors();
 const members = HOST_CONTRACTS.flatMap((contract) => contract.members);
 const actions = members.filter((m) => m.kind === 'action').map((m) => m.path);
 const states = members.filter((m) => m.kind === 'state').map((m) => m.path);
+// A state member's read status is observed by its name with `Status` after it.
+const observable = [...states, ...states.map(statusName)];
 
 describe('contracts.json covers the contracts', () => {
   it('calls every action of every contract in some case', () => {
@@ -39,7 +41,7 @@ describe('contracts.json covers the contracts', () => {
         expect(all.has(path) || operation(path), `${c.id}: ${path}`).toBe(true);
       // Somebody else acts by an operation alone: a contract action is this person's.
       if (c.peer) expect(operation(c.peer.action), `${c.id}: ${c.peer.action}`).toBe(true);
-      for (const path of c.observe) expect(states, `${c.id}: ${path}`).toContain(path);
+      for (const path of c.observe) expect(observable, `${c.id}: ${path}`).toContain(path);
     }
   });
 

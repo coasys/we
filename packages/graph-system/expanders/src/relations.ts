@@ -156,8 +156,9 @@ export function idsAt(row: Record<string, unknown>, relation: string): string[] 
  * Read one level of a walk: the records the `ids` point at through `forward`, and the records that
  * point at them through `backward`, with the links between them.
  *
- * A read that fails is reported through `context.warn` and contributes nothing; the others still
- * answer, so one class a backend cannot read does not take the level down with it.
+ * A read that fails is reported through `context.warn` — unless the caller has aborted it — and
+ * contributes nothing; the others still answer, so one class a backend cannot read does not take the
+ * level down with it.
  */
 export async function readRelations(request: ReadRelationsRequest): Promise<{
   rows: RelatedRow[];
@@ -170,7 +171,9 @@ export async function readRelations(request: ReadRelationsRequest): Promise<{
 
   const attempt = async (what: string, read: () => Promise<Record<string, unknown>[]>) =>
     read().catch((error: unknown) => {
-      context.warn(`cannot read ${what}: ${error instanceof Error ? error.message : String(error)}`);
+      // A read replaced by a newer one is stopped on purpose: nothing went wrong.
+      if (!signal?.aborted)
+        context.warn(`cannot read ${what}: ${error instanceof Error ? error.message : String(error)}`);
       return [] as Record<string, unknown>[];
     });
 

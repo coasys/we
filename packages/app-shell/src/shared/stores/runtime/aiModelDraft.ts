@@ -327,8 +327,8 @@ export function modelsForRoles(input: {
 // ── Display ───────────────────────────────────────────────────────────────────
 
 export const MODEL_KIND_LABELS: Record<AiModelKind, string> = {
-  llm: 'Language model',
-  embedding: 'Embeddings',
+  llm: 'Chat',
+  embedding: 'Search',
   transcription: 'Transcription',
   speech: 'Speech',
 };
@@ -406,17 +406,17 @@ export interface AiEndpointView extends AiEndpoint {
   modelCount: number;
   /**
    * Can be edited and removed as a server. False for one the backend runs itself (local AI), which
-   * is changed through "This device" instead — the backend refuses an edit or a removal of it.
+   * is changed through "Local AI" instead — the backend refuses an edit or a removal of it.
    */
   editable: boolean;
 }
 
 /**
- * What a server that did not answer says. A managed one is started from "This device", and the
+ * What a server that did not answer says. A managed one is started from "Local AI", and the
  * backend's own detail for it names an RPC, so it is not repeated.
  */
 function unreachableText(endpoint: AiEndpoint): string {
-  if (endpoint.managed) return 'Not running — start it under This device';
+  if (endpoint.managed) return 'Not running. Start it under Local AI.';
   return endpoint.health.detail ? `Not answering — ${endpoint.health.detail}` : 'Not answering';
 }
 
@@ -432,7 +432,7 @@ export function describeEndpoint(endpoint: AiEndpoint, models: AiModel[]): AiEnd
           : 'Not checked yet';
   return {
     ...endpoint,
-    kindLabel: endpoint.managed ? 'This device' : ENDPOINT_KIND_LABELS[endpoint.kind],
+    kindLabel: endpoint.managed ? 'Local AI' : ENDPOINT_KIND_LABELS[endpoint.kind],
     healthText,
     healthy: health.state === 'reachable' || health.state === 'unknown',
     modelCount: models.filter((m) => m.endpointId === endpoint.id).length,

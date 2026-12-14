@@ -16,6 +16,6 @@ declare const seedFile: {
     formerIdentifier: string | null;
   };
   /** What the phone app is called and installed as. */
-  mobileOf(seed: unknown): { productName: string; appId: string };
+  mobileOf(seed: unknown): { productName: string; appId: string; icon: string | null };
 };
 export = seedFile;

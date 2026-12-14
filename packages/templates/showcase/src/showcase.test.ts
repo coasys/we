@@ -218,8 +218,8 @@ describe('the events template’s answers', () => {
   it('answers through core.respond, with the space’s own reflexive kinds, read back from involvements', () => {
     expect(events).toContain('"$invoke":"ops.core.respond"');
     expect(events).toContain('vocabulary.offeredInvolvementKinds.filter(k, k.reflexive');
-    expect(events).toContain('.answers[event.id]');
-    expect(events).toContain('.byNode[event.id].committed');
+    expect(events).toContain('.answers[meetup.id]');
+    expect(events).toContain('.byNode[meetup.id].committed');
     expect(events).toContain('"involvements":{"entity":"Involvement"}');
     expect(events).not.toContain('participants');
     expect(events).not.toContain('setAttending');
@@ -683,7 +683,7 @@ describe('the workshop template’s call selection', () => {
 
     // Every kind the space could extract, whether or not a call has it ticked now — the canvas is the
     // space's, and over the space collection rather than inside the canvas record.
-    expect(json).toContain('"contains":{"$":"entities.interpretable"}');
+    expect(json).toContain('"contains":{"$":"recordTypes.interpretable"}');
     expect(json).toContain('"members":{"id":{"$":"spaceSettings.currentSpace.root"},"via":"children"}');
     expect(json).not.toContain('"TaskBlock","EventBlock"');
   });
@@ -691,7 +691,7 @@ describe('the workshop template’s call selection', () => {
   it('inspects the selected card from a panel, through the model’s own declaration', () => {
     /*
       A community defines a model, extraction writes one, and it lands on the canvas as a card nobody
-      can look inside. The panel names no property of anything: `entities.displays` is derived
+      can look inside. The panel names no property of anything: `recordTypes.displays` is derived
       from the model's own declaration, so a model adopted this morning renders with nothing written
       for it.
 
@@ -703,7 +703,7 @@ describe('the workshop template’s call selection', () => {
     const json = JSON.stringify(workshop);
 
     expect(inspector).toBeTruthy();
-    expect(JSON.stringify(inspector)).toContain('entities.displays[navigation.params.cardType]');
+    expect(JSON.stringify(inspector)).toContain('recordTypes.displays[navigation.params.cardType]');
     expect(json).toContain('"syncParam":"card"');
     expect(json).toContain('"syncParam":"cardType"');
     // Set from the click, cleared only when the selection actually empties — an unguarded clear
@@ -797,7 +797,8 @@ describe('the workshop template’s call selection', () => {
     */
     const json = JSON.stringify(workshop);
 
-    expect(json).toContain('"$invoke":"recordStore.deleteRecords"');
+    expect(json).toContain('"$invoke":"ops.core.deleteRecords"');
+    expect(json).not.toContain('recordStore.deleteRecords');
     expect(json).toContain('"condition":{"$":"count(event.records)"}');
     expect(json).toContain('"id":"delete"');
   });
@@ -839,8 +840,8 @@ describe('the workshop template’s call selection', () => {
 
     // Undo takes the canvas as an argument, which is the whole of the scoping: there is no separate
     // "point the stack here" call for this template to have forgotten.
-    expect(json).toContain('"$invoke":"recordStore.undoCanvas"');
-    expect(json).toContain('"$invoke":"recordStore.redoCanvas"');
+    expect(json).toContain('"$invoke":"weApp.content.undoCanvas"');
+    expect(json).toContain('"$invoke":"weApp.content.redoCanvas"');
   });
 
   it('puts undo where it can be reached without the canvas having focus', () => {
@@ -929,7 +930,10 @@ describe('the workshop template’s call selection', () => {
     */
     const json = JSON.stringify(workshop);
 
-    expect(json).toContain('"id":"delete","icon":"trash","title":"Delete","when":{"data.pending":{"exists":false}}');
+    // Nor on a node standing for a group of cards, where it would delete the record behind it.
+    expect(json).toContain(
+      '"id":"delete","icon":"trash","title":"Delete","when":{"data.pending":{"exists":false},"kind":{"not":"cluster"}}',
+    );
   });
 
   it('places the transcribe module’s transcript panel rather than writing a second one', () => {
@@ -1352,7 +1356,7 @@ describe('the workshop’s key', () => {
     expect(canvas).toContain(`"showLabel":true,"color":{"$":"${LINK_FILL}"}`);
     // The per-kind rules are built from the space's kinds, never from these rows, so none becomes a
     // rule matching a type called `@card`.
-    expect(canvas).toContain('entities.kinds.map(k, { when: { type: k.value }');
+    expect(canvas).toContain('recordTypes.kinds.map(k, { when: { type: k.value }');
     expect(canvas).not.toContain('local.typeStyles.filter(s');
   });
 
@@ -1393,7 +1397,7 @@ describe('the workshop’s key', () => {
     */
     const key = panel('key');
 
-    expect(key).toContain(`(entities.interpretable).filter(k, k != '${LINK_ENTITY}')"`);
+    expect(key).toContain(`(recordTypes.interpretable).filter(k, k != '${LINK_ENTITY}')"`);
     expect(key).toContain(`local.placements.map(p, p.nodeType)).filter(k, k != '${LINK_ENTITY}')`);
   });
 
@@ -1545,7 +1549,7 @@ describe('the workshop’s canvas', () => {
     // and events (see `typePicker`). A composed kind opens the composer, anything else the form.
     expect(canvas).toContain('"placeholder":"Search types…"');
     expect(canvas).toContain(
-      "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], entities.creatable",
+      "distinct(['TaskBlock', 'EventBlock', 'ImageBlock', 'AudioBlock', 'VideoBlock', 'TextBlock', 'FileBlock', 'LocationBlock', 'LinkBlock', 'CodeBlock', 'TagBlock', 'CalloutBlock'], recordTypes.creatable",
     );
     // Back from the form or the composer reopens this chooser — and not for a drawn connection. In
     // the modal's top-left corner, not in the title's line.
@@ -1564,7 +1568,7 @@ describe('the workshop’s canvas', () => {
     expect(canvas).toContain(
       `{"$setLocal":"recordForm","merge":{"entity":{"$":"kind.value"},"canvas":{"$":"${SPACE_CANVAS_EXPR}"},"at":{"$":"local.newAt"}}}`,
     );
-    expect(canvas).toContain('"$invoke":"recordStore.createCardOnCanvas"');
+    expect(canvas).toContain('"$invoke":"weApp.content.createCardOnCanvas"');
     expect(canvas).toContain('"at":{"$":"local.newAt"}');
   });
 
@@ -1578,7 +1582,7 @@ describe('the workshop’s canvas', () => {
   it('takes a drop from the Pocket, through the store’s own refusals', () => {
     // The graph hands the template a world point; the store refuses another space's record.
     expect(canvas).toContain(
-      `"onDrop":{"$invoke":"recordStore.dropOnCanvas","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event"}]}`,
+      `"onDrop":{"$invoke":"weApp.content.dropOnCanvas","args":[{"$":"${SPACE_CANVAS_EXPR}"},{"$":"event"}]}`,
     );
   });
 
@@ -1592,13 +1596,13 @@ describe('the workshop’s canvas', () => {
     /*
       The inspector already shows every value a record has, so it is the surface that edits them.
       Each control writes as it commits — no Save button, since a record is shared and a buffered
-      form would be state nobody else could see — through the one action that takes the field name.
+      form would be state nobody else could see — through the one operation, the field named in it.
     */
     const inspector = panel('inspector');
 
     expect(inspector).toContain('"$toggleLocal":"editing"');
     expect(inspector).toContain(
-      '"$invoke":"recordStore.updateRecordField","args":[{"$":"navigation.params.cardType"},{"$":"navigation.params.card"},{"$":"field.name"},{"$":"event.detail"}]',
+      '"$invoke":"ops.core.editRecord","args":[{"entity":{"$":"navigation.params.cardType"},"id":{"$":"navigation.params.card"},"fields":{"$":"put({}, field.name, event.detail)"}}]',
     );
     expect(inspector).not.toContain('ops.core.createRecord');
     /*
@@ -1616,7 +1620,7 @@ describe('the workshop’s canvas', () => {
       if (Array.isArray(value)) return value.forEach(seek);
       if (!value || typeof value !== 'object') return;
       for (const [key, inner] of Object.entries(value as Record<string, unknown>)) {
-        if (key === 'onInput' && JSON.stringify(inner).includes('updateRecordField')) {
+        if (key === 'onInput' && JSON.stringify(inner).includes('ops.core.editRecord')) {
           writesOnInput.push(JSON.stringify(inner));
         }
         seek(inner);
@@ -1669,7 +1673,7 @@ describe('the workshop’s canvas', () => {
 
     expect(key).not.toContain('"found":{"entity":{"$":"kind"}');
     expect(key).not.toContain('placement.nodeType != prev.nodeType');
-    expect(key).toContain('"onCall":{"entity":{"$":"(entities.interpretable)');
+    expect(key).toContain('"onCall":{"entity":{"$":"(recordTypes.interpretable)');
     expect(key).toContain('distinct(local.onCall.map(r, r.__subjectClass), local.placements.map(p, p.nodeType))');
     expect(key).toContain("'CollectionBlock' ? 'Note'");
   });
@@ -1679,7 +1683,9 @@ describe('the workshop’s canvas', () => {
     // must not flash the sentence while its queries are still out.
     const key = panel('key');
 
-    expect(key).toContain('"condition":{"$":"local.onCallLoaded && local.placementsLoaded && !count(distinct(');
+    expect(key).toContain(
+      '"condition":{"$":"answered(local.onCallStatus) && answered(local.placementsStatus) && !count(distinct(',
+    );
     expect(key).toContain('No kinds yet. They appear here as cards land on the canvas — double-click it to add one.');
     expect(key).not.toContain('Nothing on the canvas yet. Double-click it to add something.');
   });
@@ -1804,7 +1810,7 @@ describe('the inspector’s connections', () => {
   const scopeFor = (connections: unknown[], link: unknown[] = []) => ({
     local: { connections, link, relationshipKinds: kinds },
     navigation: { params: { card: 'me' } },
-    entities: { displays },
+    recordTypes: { displays },
   });
 
   it('asks for the card’s connections at either end, with both ends hydrated', () => {
@@ -2016,11 +2022,11 @@ describe('the chooser’s colours', () => {
     // every lookup miss, and every icon came out the plain card's colour.
     const glyph = kindGlyph('kind.value');
     const kind = { value: 'ImageBlock', label: 'Image' };
-    const entities = { kinds: [{ value: 'ImageBlock', hue: 'green' }] };
-    expect(run(glyph, { kind, entities, local: { typeStyles: [] } })).toBe('green-text');
+    const recordTypes = { kinds: [{ value: 'ImageBlock', hue: 'green' }] };
+    expect(run(glyph, { kind, recordTypes, local: { typeStyles: [] } })).toBe('green-text');
     const chosen = (color: string) => ({ typeStyles: [{ nodeType: 'ImageBlock', color }] });
-    expect(run(glyph, { kind, entities, local: chosen('#123456') })).toBe('#123456');
-    expect(run(glyph, { kind, entities, local: chosen('teal') })).toBe('teal-text');
+    expect(run(glyph, { kind, recordTypes, local: chosen('#123456') })).toBe('#123456');
+    expect(run(glyph, { kind, recordTypes, local: chosen('teal') })).toBe('teal-text');
   });
 });
 
@@ -2266,7 +2272,7 @@ describe('the workshop’s tree', () => {
       guesses. `arrangeOnTree` carries the spine, and has to: what makes a parent a parent is this
       community's vocabulary and this reader's choice, neither of which a store can know.
     */
-    expect(canvas).toContain('"onNodeArrange":{"$invoke":"recordStore.arrangeOnTree"');
+    expect(canvas).toContain('"onNodeArrange":{"$invoke":"weApp.content.arrangeOnTree"');
     expect(canvas).toContain('{"$":"graphTreeSpine({ value: local.spine })"}');
     expect(canvas).toContain('"$invoke":"ops.core.placeCards"');
   });

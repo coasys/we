@@ -202,7 +202,7 @@ const UNDO = canvasUndo(SPACE_CANVAS);
  * must not take what that call already found off them, and neither should a kind only one call
  * ever looked for.
  */
-const INTERPRETABLE = { $: 'entities.interpretable' };
+const INTERPRETABLE = { $: 'recordTypes.interpretable' };
 
 /**
  * The scope lens: the space's views picking out what one conversation produced.
@@ -1989,7 +1989,7 @@ const canvas: SchemaNode = {
       same benefits, that a reload comes back to the same card and the link can be sent.
 
       Two parameters rather than one, because a schema cannot ask what type an id is: `$query` needs
-      an entity, and so does `entities.displays`. The graph carries both on the payload, which is
+      an entity, and so does `recordTypes.displays`. The graph carries both on the payload, which is
       the reason `recordType` is on a single click at all.
     */
     /*
@@ -2516,7 +2516,7 @@ const VISIBLE_EVENTS =
 const UNCONFIRMED_EVENT = (as: string) => `${as}.id in ${UNCONFIRMED}`;
 
 /** The event the inspector is open on — the same address the canvas and the board write. */
-const SELECTED_EVENT = "event.id == navigation.params.card && navigation.params.cardType == 'EventBlock'";
+const SELECTED_EVENT = "calendarEvent.id == navigation.params.card && navigation.params.cardType == 'EventBlock'";
 
 /** Faded, for an event nobody chosen is on while the filter dims. */
 const DIMMED = (as: string) =>
@@ -2819,7 +2819,7 @@ const eventList: SchemaNode = {
                 items: {
                   $: `local.day ? filter(${VISIBLE_EVENTS}, { startDate: { startsWith: local.day } }) : ${VISIBLE_EVENTS}`,
                 },
-                as: 'event',
+                as: 'calendarEvent',
               },
               children: [
                 {
@@ -2846,11 +2846,13 @@ const eventList: SchemaNode = {
                       treatment, because it is the same act on a different surface.
                     */
                     border: {
-                      $: `(${SELECTED_EVENT}) ? '1px solid accent' : (${UNCONFIRMED_EVENT('event')}) ? '1px dashed border-strong' : '1px solid border'`,
+                      $: `(${SELECTED_EVENT}) ? '1px solid accent' : (${UNCONFIRMED_EVENT('calendarEvent')}) ? '1px dashed border-strong' : '1px solid border'`,
                     },
                     ring: { $: `(${SELECTED_EVENT}) ? '0 0 0 1px var(--we-role-accent)' : ''` },
                     p: '400',
-                    opacity: { $: `(${DIMMED('event')}) ? 0.35 : (${UNCONFIRMED_EVENT('event')}) ? 0.75 : 1` },
+                    opacity: {
+                      $: `(${DIMMED('calendarEvent')}) ? 0.35 : (${UNCONFIRMED_EVENT('calendarEvent')}) ? 0.75 : 1`,
+                    },
                     transition: 'opacity 200 ease-in-out',
                     /*
                       Pressing an event opens it in the inspector, exactly as pressing a card on the
@@ -2864,7 +2866,10 @@ const eventList: SchemaNode = {
                       event under the wrong type for the instant between the two writes.
                     */
                     cursor: 'pointer',
-                    onClick: [{ $setLocal: 'pressedCard', value: true }, ...openRecord('event.id', 'EventBlock')],
+                    onClick: [
+                      { $setLocal: 'pressedCard', value: true },
+                      ...openRecord('calendarEvent.id', 'EventBlock'),
+                    ],
                   },
                   children: [
                     {
@@ -2880,13 +2885,16 @@ const eventList: SchemaNode = {
                               type: 'Row',
                               props: { gap: '200', ay: 'center', wrap: true },
                               children: [
-                                { type: 'we-text', props: { fontWeight: 'semibold', text: { $: 'event.title' } } },
+                                {
+                                  type: 'we-text',
+                                  props: { fontWeight: 'semibold', text: { $: 'calendarEvent.title' } },
+                                },
                                 // Where it came from, as the board's cards say it.
-                                modelMark({ as: 'event', extracted: 'event.extractedFrom' }),
+                                modelMark({ as: 'calendarEvent', extracted: 'calendarEvent.extractedFrom' }),
                                 {
                                   type: '$if',
                                   props: {
-                                    condition: { $: UNCONFIRMED_EVENT('event') },
+                                    condition: { $: UNCONFIRMED_EVENT('calendarEvent') },
                                     then: {
                                       type: 'we-tooltip',
                                       props: { content: 'Interpretation proposed this — pending acceptance' },
@@ -2908,7 +2916,7 @@ const eventList: SchemaNode = {
                                 // The place's name, not the place. Hydrated by the `include` on the
                                 // query above; tested on the name rather than the record, since a
                                 // location that has arrived without one has nothing to print.
-                                condition: { $: 'event.location.name' },
+                                condition: { $: 'calendarEvent.location.name' },
                                 then: {
                                   type: 'Row',
                                   props: { gap: '100', ay: 'center' },
@@ -2920,7 +2928,7 @@ const eventList: SchemaNode = {
                                         variant: 'footnote',
                                         color: 'text-muted',
                                         truncate: true,
-                                        text: { $: 'event.location.name' },
+                                        text: { $: 'calendarEvent.location.name' },
                                       },
                                     },
                                   ],
@@ -2932,7 +2940,7 @@ const eventList: SchemaNode = {
                         {
                           type: 'we-timestamp',
                           props: {
-                            value: { $: 'event.startDate' },
+                            value: { $: 'calendarEvent.startDate' },
                             color: 'text-muted',
                             /*
                           What the heading does not already say.
@@ -2958,7 +2966,7 @@ const eventList: SchemaNode = {
                         {
                           type: '$if',
                           props: {
-                            condition: { $: UNCONFIRMED_EVENT('event') },
+                            condition: { $: UNCONFIRMED_EVENT('calendarEvent') },
                             then: {
                               type: 'Row',
                               props: { gap: '100', ay: 'center' },
@@ -2966,12 +2974,18 @@ const eventList: SchemaNode = {
                                 answerButton({
                                   tone: 'success',
                                   label: 'Accept',
-                                  onClick: { $invoke: 'modules.transcribe.acceptProposal', args: [{ $: 'event.id' }] },
+                                  onClick: {
+                                    $invoke: 'modules.transcribe.acceptProposal',
+                                    args: [{ $: 'calendarEvent.id' }],
+                                  },
                                 }),
                                 answerButton({
                                   tone: 'danger',
                                   label: 'Reject — removes it',
-                                  onClick: { $invoke: 'modules.transcribe.rejectProposal', args: [{ $: 'event.id' }] },
+                                  onClick: {
+                                    $invoke: 'modules.transcribe.rejectProposal',
+                                    args: [{ $: 'calendarEvent.id' }],
+                                  },
                                 }),
                               ],
                             },
@@ -2985,9 +2999,15 @@ const eventList: SchemaNode = {
                       that shares its records. Counts only: pressing the row opens the event in the
                       inspector, which is where a reaction is given and the thread is read.
                     */
-                    signalDisplay({ record: 'event', mode: 'compact', size: 'xs', readOnly: true, inline: true }),
+                    signalDisplay({
+                      record: 'calendarEvent',
+                      mode: 'compact',
+                      size: 'xs',
+                      readOnly: true,
+                      inline: true,
+                    }),
                     // What a pass suggests changing about an agreed event, as old → new.
-                    suggestedChanges({ record: 'event', collapseAfter: 3 }),
+                    suggestedChanges({ record: 'calendarEvent', collapseAfter: 3 }),
                   ],
                 },
               ],
@@ -3448,7 +3468,7 @@ const calendarRoute: RouteSchema = {
 };
 
 export const workshopTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: {
     name: 'Workshop',
     description: 'A call, its transcript, and what came out of it — as a canvas, a task list and a record.',
@@ -3462,21 +3482,33 @@ export const workshopTemplate: TemplateSchema = {
       a dead call button and two empty panels.
     */
     requires: {
-      contracts: [
-        'navigation',
-        'view-state',
-        'presence',
-        'identity',
-        'space-settings',
-        'vocabulary',
-        'entities',
-        'workflows',
-        'history',
-      ],
+      catalogs: { core: '^1' },
+      contracts: {
+        navigation: '^0.5',
+        'view-state': '^0.2',
+        presence: '^0.1',
+        identity: '^0.5',
+        'space-settings': '^0.5',
+        vocabulary: '^0.2',
+        'record-types': '^0.6',
+        workflows: '^0.3',
+        history: '^0.1',
+        'we://app/content': '^0.1',
+        'we://app/recordTypes': '^0.1',
+        'we://app/spaces': '^0.1',
+      },
       // The key's button for editing the states opens the host's space settings, where it has them.
-      optionalContracts: ['shell'],
-      functions: ['calendar', 'reactions', 'involvements', 'boards', 'requirements', 'permissions', 'records'],
-      modules: ['call', 'transcribe', 'graph'],
+      optionalContracts: { shell: '^0.7' },
+      functions: {
+        calendar: '^0.2',
+        reactions: '^0.1',
+        involvements: '^0.1',
+        boards: '^0.1',
+        requirements: '^0.3',
+        permissions: '^0.2',
+        records: '^0.1',
+      },
+      modules: { call: '*', transcribe: '*', graph: '*' },
     },
     /*
       The band the two floating pills occupy, so panels clear them.

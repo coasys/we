@@ -17,7 +17,6 @@ import mainSource from '../src/identity/main.ts?raw';
 import {
   ANSWER_ON_A_COMPUTER,
   backPath,
-  executorUrl,
   NO_HARDWARE_PROTECTION,
   NOT_SECURE,
   ON_A_COMPUTER,
@@ -27,6 +26,7 @@ import {
   phoneTransport,
   revokeTargets,
   ROTATE_AFTER,
+  STORE_UNREACHABLE,
 } from '../src/identity/transport';
 import transportSource from '../src/identity/transport.ts?raw';
 
@@ -153,9 +153,8 @@ describe('before the phone lets the identity page use the device key', () => {
 });
 
 describe('joining an identity on the phone', () => {
-  it('makes the keys, asks for the offer and the executor, keeps the executor, and waits to be added', async () => {
+  it('makes the keys, asks for the offer alone (no host), and waits to be added', async () => {
     const calls: Calls = [];
-    const kept: string[] = [];
     const { outcomes, leave } = left();
     const transport = phoneTransport(
       { kind: 'join' },
@@ -179,26 +178,16 @@ describe('joining an identity on the phone', () => {
         ),
         leave,
         hint: 'Phone',
-        keyHost: { read: () => null, remember: (url) => kept.push(url) },
       },
     );
 
-    expect(await transport.start()).toEqual({ screen: 'enter-offer', error: null, host: '' });
+    expect(await transport.start()).toEqual({ screen: 'enter-offer', error: null });
     expect(calls.map(([m]) => m)).toEqual(['pageReady', 'status', 'create']);
 
-    const noHost = await transport.step({
-      kind: 'offer',
-      link: 'https://coasys.id/o#coasys:offer:1:x',
-      host: 'executor',
-    });
-    expect(noHost).toMatchObject({ screen: 'enter-offer', host: 'executor' });
-    expect((noHost as { error: string }).error).toContain('https://');
-    expect(calls.map(([m]) => m)).not.toContain('join');
-
+    // An offer with no host joins: hosts are added in Settings > Devices, not here.
     const match = await transport.step({
       kind: 'offer',
       link: 'https://coasys.id/o#coasys:offer:1:x',
-      host: 'https://executor.example/',
     });
     expect(match).toEqual({
       screen: 'device-match',
@@ -212,7 +201,6 @@ describe('joining an identity on the phone', () => {
       link: 'https://coasys.id/o#coasys:offer:1:x',
       hint: 'Phone',
     });
-    expect(kept).toEqual(['https://executor.example']);
 
     expect(await transport.step({ kind: 'wait-join' })).toEqual({
       screen: 'joined',
@@ -273,8 +261,7 @@ describe('joining an identity on the phone', () => {
     expect(await hard.start()).not.toHaveProperty('notice');
   });
 
-  it('shows a refused offer on the offer screen, and keeps no executor for it', async () => {
-    const kept: string[] = [];
+  it('shows a refused offer on the offer screen with the link the person gave still in it', async () => {
     const transport = phoneTransport(
       { kind: 'join' },
       {
@@ -283,16 +270,14 @@ describe('joining an identity on the phone', () => {
           join: refusal('Invalid', 'that offer has expired'),
         }),
         leave: () => {},
-        keyHost: { read: () => 'https://kept.example', remember: (url) => kept.push(url) },
       },
     );
-    expect(await transport.start()).toEqual({ screen: 'enter-offer', error: null, host: 'https://kept.example' });
-    expect(await transport.step({ kind: 'offer', link: 'coasys:offer:1:x', host: 'https://kept.example' })).toEqual({
+    expect(await transport.start()).toEqual({ screen: 'enter-offer', error: null });
+    expect(await transport.step({ kind: 'offer', link: 'coasys:offer:1:x' })).toEqual({
       screen: 'enter-offer',
       error: 'that offer has expired',
-      host: 'https://kept.example',
+      link: 'coasys:offer:1:x',
     });
-    expect(kept).toEqual([]);
   });
 
   it('goes back to the code it showed when a claim is pending, and refuses a phone that joined already', async () => {
@@ -330,6 +315,109 @@ describe('joining an identity on the phone', () => {
       },
     );
     expect(await joined.start()).toMatchObject({ screen: 'failed' });
+  });
+
+  it('drops the pending claim on Cancel, so the next start asks for an offer again', async () => {
+    const calls: Calls = [];
+    const { outcomes, leave } = left();
+    let pending: unknown = null;
+    const answers = {
+      status: () => ({ ...emptyStatus, keys: { sign: 'a', enc: 'b', didKey: 'c' }, pending }),
+      join: () => {
+        pending = { did: 'did:scid:coasys:1:abc', offerId: 'o', store: 's', matchCode: 'R7K Q2M' };
+        return { did: 'did:scid:coasys:1:abc', matchCode: 'R7K Q2M', progress: { state: 'waiting', detail: 'open' } };
+      },
+      cancelJoin: () => {
+        pending = null;
+        return {};
+      },
+    };
+    const first = phoneTransport({ kind: 'join' }, { plugin: plugin(answers, calls), leave });
+    await first.start();
+    expect(await first.step({ kind: 'offer', link: 'coasys:offer:1:x' })).toMatchObject({ screen: 'device-match' });
+    await first.cancel(Promise.resolve());
+    expect(calls.filter(([m]) => m === 'cancelJoin')).toHaveLength(1);
+    expect(outcomes).toEqual(['cancelled']);
+    // A wait that was running when Cancel came ends as cancelled, not by asking the store again.
+    expect(await first.step({ kind: 'wait-join' })).toEqual({ screen: 'failed', message: 'Cancelled.' });
+
+    const second = phoneTransport({ kind: 'join' }, { plugin: plugin(answers, calls), leave });
+    expect(await second.start()).toEqual({ screen: 'enter-offer', error: null });
+  });
+
+  it('still leaves when the plugin cannot drop the claim', async () => {
+    const { outcomes, leave } = left();
+    const transport = phoneTransport(
+      { kind: 'join' },
+      { plugin: plugin({ cancelJoin: refusal('NoKeys', 'no keys') }), leave },
+    );
+    await transport.cancel(Promise.resolve());
+    expect(outcomes).toEqual(['cancelled']);
+  });
+
+  it('tells the person when the store cannot be reached, and takes the notice back when it can', async () => {
+    const transport = phoneTransport(
+      { kind: 'join' },
+      {
+        plugin: plugin({
+          status: { ...emptyStatus, keys: { sign: 'a', enc: 'b', didKey: 'c' } },
+          join: {
+            did: 'did:scid:coasys:1:abc',
+            matchCode: 'R7K Q2M',
+            progress: { state: 'waiting', detail: 'unreachable' },
+          },
+          waitJoined: [
+            { progress: { state: 'waiting', detail: 'unreachable' } },
+            { progress: { state: 'waiting', detail: 'open' } },
+            { progress: { state: 'ended', reason: 'expired' } },
+          ],
+        }),
+        leave: () => {},
+      },
+    );
+    await transport.start();
+    const shown = await transport.step({ kind: 'offer', link: 'coasys:offer:1:x' });
+    expect(shown).toMatchObject({ screen: 'device-match', code: 'R7K Q2M', notice: STORE_UNREACHABLE });
+    expect(STORE_UNREACHABLE).toBe("Can't reach the store. Check your connection, or cancel and scan a new code.");
+    // Still unreachable after a wait: the same screen again, so the window waits again.
+    expect(await transport.step({ kind: 'wait-join' })).toMatchObject({ code: 'R7K Q2M', notice: STORE_UNREACHABLE });
+    // The store answers: the notice goes, and the wait goes on.
+    const back = await transport.step({ kind: 'wait-join' });
+    expect(back).toMatchObject({ screen: 'device-match', code: 'R7K Q2M' });
+    expect(back).not.toHaveProperty('notice');
+    expect(await transport.step({ kind: 'wait-join' })).toEqual({ screen: 'failed', message: 'expired' });
+  });
+
+  it('shows the notice when the store answers with a server error, and takes it back when it answers normally', async () => {
+    const transport = phoneTransport(
+      { kind: 'join' },
+      {
+        plugin: plugin({
+          status: { ...emptyStatus, keys: { sign: 'a', enc: 'b', didKey: 'c' } },
+          join: {
+            did: 'did:scid:coasys:1:abc',
+            matchCode: 'R7K Q2M',
+            progress: { state: 'waiting', detail: 'http 502' },
+          },
+          waitJoined: [
+            { progress: { state: 'waiting', detail: 'http 503' } },
+            { progress: { state: 'waiting', detail: 'claimed' } },
+            { progress: { state: 'ended', reason: 'expired' } },
+          ],
+        }),
+        leave: () => {},
+      },
+    );
+    await transport.start();
+    expect(await transport.step({ kind: 'offer', link: 'coasys:offer:1:x' })).toMatchObject({
+      screen: 'device-match',
+      notice: STORE_UNREACHABLE,
+    });
+    expect(await transport.step({ kind: 'wait-join' })).toMatchObject({ code: 'R7K Q2M', notice: STORE_UNREACHABLE });
+    const back = await transport.step({ kind: 'wait-join' });
+    expect(back).toMatchObject({ screen: 'device-match', code: 'R7K Q2M' });
+    expect(back).not.toHaveProperty('notice');
+    expect(await transport.step({ kind: 'wait-join' })).toEqual({ screen: 'failed', message: 'expired' });
   });
 
   it('says why a claim ended, and leaves as cancelled on Not now', async () => {
@@ -667,7 +755,7 @@ describe('naming and revoking a device', () => {
     expect(calls.find(([m]) => m === 'rename')?.[1]).toEqual({ keyId: 'd1', name: 'Old laptop' });
   });
 
-  it('revokes without replacing the master key, which Settings replaces after, and names the entry', async () => {
+  it('revokes without rotating the master key, which Settings rotates after, and names the entry', async () => {
     const calls: Calls = [];
     const transport = phoneTransport(
       { kind: 'revoke', keyId: 'd1' },
@@ -694,7 +782,7 @@ describe('naming and revoking a device', () => {
     const rotate = await transport.step({ kind: 'revoke', rotate: true });
     expect(rotate).toMatchObject({ screen: 'revoke-confirm', keyId: 'd1' });
     expect((rotate as { error: string }).error).toBe(ROTATE_AFTER);
-    expect((rotate as { error: string }).error).toContain('Replace master key');
+    expect((rotate as { error: string }).error).toContain('Rotate master key');
     expect(calls.map(([m]) => m)).not.toContain('revoke');
 
     expect(await transport.step({ kind: 'revoke', rotate: false })).toEqual({ screen: 'revoked', keyId: 'd1', seq: 5 });
@@ -1250,11 +1338,11 @@ describe('restoring an identity on the phone', () => {
   });
 });
 
-describe('replacing the master key on the phone', () => {
-  it('takes the 12 words and replaces the key, or says it could not keep it and tries again', async () => {
+describe('rotating the master key on the phone', () => {
+  it('takes the 12 words and rotates the key, or says it could not keep it and tries again', async () => {
     const calls: Calls = [];
     const transport = phoneTransport(
-      { kind: 'replace-master' },
+      { kind: 'rotate-master' },
       {
         plugin: plugin(
           {
@@ -1263,14 +1351,14 @@ describe('replacing the master key on the phone', () => {
             startRotate: {
               flow: 'm1',
               ended: false,
-              screen: { screen: 'enter-words', purpose: 'replace', error: null, position: null },
+              screen: { screen: 'enter-words', purpose: 'rotate', error: null, position: null },
             },
             identityStep: [
               {
                 ended: false,
                 screen: { screen: 'master-not-kept', index: 2, revoked: [], reason: 'Keystore busy.', note: null },
               },
-              { ended: true, screen: { screen: 'master-replaced', index: 2, revoked: [], note: null } },
+              { ended: true, screen: { screen: 'master-rotated', index: 2, revoked: [], note: null } },
             ],
           },
           calls,
@@ -1278,13 +1366,13 @@ describe('replacing the master key on the phone', () => {
         leave: () => {},
       },
     );
-    expect(await transport.start()).toMatchObject({ screen: 'enter-words', purpose: 'replace' });
+    expect(await transport.start()).toMatchObject({ screen: 'enter-words', purpose: 'rotate' });
     expect(await transport.step({ kind: 'twelve-words', words: WORDS })).toMatchObject({
       screen: 'master-not-kept',
       index: 2,
     });
     expect(await transport.step({ kind: 'try-again' })).toEqual({
-      screen: 'master-replaced',
+      screen: 'master-rotated',
       index: 2,
       revoked: [],
       note: null,
@@ -1294,15 +1382,15 @@ describe('replacing the master key on the phone', () => {
     expect(trail(calls).filter((m) => m.startsWith('secure'))).toEqual(['secure:on', 'secure:off']);
   });
 
-  it('says a phone in no identity has no master key to replace', async () => {
+  it('says a phone in no identity has no master key to rotate', async () => {
     const transport = phoneTransport(
-      { kind: 'replace-master' },
+      { kind: 'rotate-master' },
       {
         plugin: plugin({ status: { ...emptyStatus, keys }, setSecure: {}, startRotate: refusal('NoIdentity', 'x') }),
         leave: () => {},
       },
     );
-    expect(((await transport.start()) as { message: string }).message).toMatch(/no master key to replace/);
+    expect(((await transport.start()) as { message: string }).message).toMatch(/no master key to rotate/);
   });
 });
 
@@ -1371,13 +1459,6 @@ describe('the page’s address', () => {
     expect(backPath(`?back=${encodeURIComponent('https://localhost/settings/identity')}`, origin)).toBe(
       '/settings/identity',
     );
-  });
-
-  it('takes an executor only as an http(s) address', () => {
-    expect(executorUrl(' https://executor.example/ ')).toBe('https://executor.example');
-    expect(executorUrl('http://127.0.0.1:12000')).toBe('http://127.0.0.1:12000');
-    expect(executorUrl('executor.example')).toBeNull();
-    expect(executorUrl('javascript:alert(1)')).toBeNull();
   });
 
   it('imports only the shared window and the plugin bridge, which import nothing', () => {

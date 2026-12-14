@@ -23,14 +23,14 @@ import type { SchemaNode } from '@we/schema-shared';
 export const templateEditor: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: "sessionStore.bootState == 'ready'" },
+    condition: { $: "weApp.session.bootState == 'ready'" },
     then: {
       type: 'Column',
       children: [
         {
           type: '$if',
           props: {
-            condition: { $: '!appStore.activeAppId && !shell.activeView' },
+            condition: { $: '!weApp.apps.activeAppId && !shell.activeView' },
             then: { type: 'EditingBar' },
           },
         },

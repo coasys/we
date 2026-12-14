@@ -26,7 +26,14 @@
  * drop.
  */
 import { Literal, SHACLShape } from '@coasys/ad4m';
-import { CONTAINMENT_PREDICATE, type EntityManifest, type EntitySchema, type ShapeInput } from '@we/backend-shared';
+import {
+  CONTAINMENT_PREDICATE,
+  CORE_RECORD_NAMESPACE,
+  type EntityManifest,
+  type EntitySchema,
+  type ShapeInput,
+  shapeNamespace,
+} from '@we/backend-shared';
 
 import { classNameOf } from './className';
 import { toAd4mPredicate } from './containment';
@@ -389,7 +396,9 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
   else if (shape.isAbstract === true) entity.abstract = true;
   // A type with no flag field is known by its required fields; a minted flag reads back as declared.
   if (!flag && !entity.abstract) entity.flag = false;
-  if (namespace && namespace !== 'we://') entity.namespace = namespace;
+  // The namespace the shape's own id gives it is the default, so a saved model reads back without it.
+  if (namespace && namespace !== CORE_RECORD_NAMESPACE && namespace !== shapeNamespace(shapeId))
+    entity.namespace = namespace;
   set('extractable', ANNOTATION.extractable);
   set('blockable', ANNOTATION.blockable);
   set('composed', ANNOTATION.composed);

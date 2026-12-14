@@ -44,7 +44,7 @@ the host draws whatever the app says.
 whole and re-theme it; place its parts in an arrangement of your own, changing their words through
 inputs; or redraw it. Two rules make the middle one cheap and safe: what the surface _does_ lives in a
 store or inside its parts, never in the arrangement around them (the sign-in step is
-`sessionStore.signInStep`), and WE's own version is built from the same parts, so a fix to one
+`weApp.session.signInStep`), and WE's own version is built from the same parts, so a fix to one
 reaches every app that placed it. A surface that is the host asking somebody a question (the safety
 prompts) is never offered this — see `protected-pieces.md`.
 
@@ -56,7 +56,7 @@ WE's app declares `{ left: 80, right: 56 }`, which is what `SIDEBAR_PX` and `CHR
 app with a top bar declares `top`, and the content and the panels clear it; an app with no rail
 declares no `right`, and nothing keeps clear of a rail that is not there.
 
-A window narrower than `sm` (`layoutStore.narrowWindow`) can have its own bands: `meta.frame.narrow`,
+A window narrower than `sm` (`weApp.layout.narrowWindow`) can have its own bands: `meta.frame.narrow`,
 the same four edges, replaces the frame there. On a phone WE's rail and the Coasys app's are a bar
 across the top (railShell's `compact`), so both declare `narrow: { top: 56, … }` with no `left`, and
 the page starts under the bar rather than beside a column.
@@ -74,6 +74,14 @@ Five ideas, each answered in one place:
   edge's lane, or in the page's flow at home in a template. Its titlebar, tabs, fold, menu and grips
   are the same in each, with what means nothing somewhere left out there (a section in the page has
   no resize grips, and does not fit, push the content aside or fill the window).
+- **Hidden is not unmounted.** A panel out of sight — folded to its titlebar, a back tab, in a lane
+  put away, under a full-screen panel, put away with every other panel or behind a shell overlay — is
+  still mounted: its scroll, its state and a call in it carry on. So its components are not disposed,
+  and mounting says nothing about whether anybody can see them. Work that is only worth doing for
+  somebody looking, such as polling, has to ask the layout store what is drawn as well
+  (`dockGeometry`: `hidden`, `collapsed`, `stowed`, `awayFaded`), as the space settings' Status
+  section does (`spaceStore`'s `panelInSight`). Where the same content is drawn both in a panel and
+  elsewhere, each says which it is, so the mounted panel never counts as seen because the other one is.
 - **A group** is one or more panels sharing a place — tabs when there are several, one showing, the
   rest hidden and still mounted. One component wherever a group is (`PanelGroup`): it arranges its
   members' frames, and the front one's frame names them all.
@@ -296,6 +304,30 @@ surface is a size container, and Chrome 124 counts what overflows a size contain
 ancestor's scrollable area. The error view that replaces a failed overlay
 ([`TemplateBoundary.tsx`](../../packages/app-shell/src/frameworks/solid/components/TemplateBoundary.tsx))
 scrolls on its own for the same reason.
+
+### The call's own surfaces
+
+Three rules about the call keep its chrome from covering or clipping anything.
+
+**The route is one line of the More menu.** The call has no settings gear and no settings sheet. The
+bar's More menu (`moreMenu`) holds one line, `topologyItem`, drawn like the menu's other lines. It
+reads "Turn on relay" on a direct call and "Turn off relay" on a relayed one. Choosing it switches
+the call for everyone in it and closes the menu; the line is disabled, not hidden, where switching is
+not supported. The menu is a `we-popover`, drawn in the top layer, so a small floating call window's
+`overflow: hidden` does not clip it. Video quality is automatic and has no control; the number of
+people in the call is read from the stage's tiles (`data-call-tile`).
+
+**Alone, the stage shows a hint.** When you are alone with camera and screen share off
+(`SOLO_HINT_WHEN`), the stage shows `soloHint` in place of the tile grid. It takes no height from a
+picture. With your camera on you keep your own tile and no hint.
+
+**The window opens on the right.** The floating call window's opening bid is the right edge
+(`stageBid` in `packages/module-system/call/src/store.ts`). It is vertically centred, so it stays
+clear of the Feed's message box along the bottom. The host still lets a person move it anywhere.
+
+**Nothing offers a call before one can start.** A new shared space has no address to call on until
+its publish lands. Until then the Coasys tree shows no "Start a call" button and the Feed shows no
+"Start a call" card; both appear on `modules.call.canCall`.
 
 ### Home lanes
 

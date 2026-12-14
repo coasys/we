@@ -1,16 +1,19 @@
 /**
- * The conversation DNA Coasys brings: what a call is interpreted into, and how a topic moves.
+ * The conversation DNA Coasys brings: what a call is interpreted into, and how a topic and an action
+ * item move. It is `discussion/v1` of coasys/social-dna, as WE record types and workflows.
  *
- * A call becomes a tree: its agenda, the topics discussed under each part, and the positions people
- * took and the questions they left open about each topic. Action items are tasks (`TaskBlock`), on the
- * board and in the task states the starter writes.
+ * A call becomes a tree: its agenda, the topics discussed under each part, and under each topic the
+ * positions people took, the questions they left open and the work somebody will do (`ActionItem`).
  *
- * In Coasys's own vocabulary (`conv://`), not WE's: these are an app's shapes, not WE's ontology. A
- * record is one of them by its required fields, with no WE type marker, as the vocabulary was first
- * written into Coasys's spaces by hand, so the records already there match the same types.
+ * In Coasys's own vocabulary (`conv://`, `delivery://`), not WE's: these are an app's shapes, not WE's
+ * ontology. A record is one of them by its required fields, with no WE type marker, as the vocabulary
+ * was first written into Coasys's spaces by hand, so the records already there match the same types.
  *
- * Each interpretation hint is what the interpretation model is told about a class or a field. The
- * accept policy each class once carried (`auto_accept`) is left out: nothing here can say it yet.
+ * Each interpretation hint is what the interpretation model is told about a class or a field.
+ *
+ * Two things the DNA says have no place here. Its accept policy (`auto_accept`): `always` for
+ * AgendaItem, Position and Question, `when_placed` for DiscussionTopic, `never` for ActionItem. And a
+ * flow's state values: a workflow numbers its states by their order.
  */
 import type { BundleWorkflow } from '@we/schema-shared';
 import type { FixtureShape } from '@we/template-fixtures';
@@ -202,6 +205,47 @@ export const conversationShapes: FixtureShape[] = [
       },
     },
   },
+  {
+    name: 'ActionItem',
+    icon: 'list-checks',
+    description: 'Work a named person will do after the call',
+    manifest: {
+      version: '1',
+      entities: {
+        ActionItem: {
+          namespace: 'delivery://',
+          flag: false,
+          description: 'Work a named person will do after the call',
+          interpretationHint:
+            "Work a named person will do after the call: 'I'll ...', 'can you ...', 'X could ...', 'let's ask X to ...'. Not things already done during the call. Write it in `title`.",
+          extractable: true,
+          properties: {
+            title: {
+              type: 'string',
+              predicate: 'delivery://title',
+              required: true,
+              identity: true,
+              interpretationHint: 'Imperative summary of the work.',
+            },
+            owner: {
+              type: 'string',
+              predicate: 'delivery://owner',
+              interpretationHint:
+                "The person who will do the work. When someone asks another person to do it ('can you', 'could you ask X'), the owner is the person asked. Bots (Data, Marvin, Hex) can be owners. Use the name as spoken.",
+            },
+          },
+          relations: {
+            about: {
+              target: 'DiscussionTopic',
+              cardinality: 'one',
+              predicate: 'delivery://about',
+              interpretationHint: 'The DiscussionTopic the task came out of.',
+            },
+          },
+        },
+      },
+    },
+  },
 ];
 
 /** How far a group has got on one topic. */
@@ -257,6 +301,39 @@ export const conversationTopicWorkflow: BundleWorkflow = {
       from: 'parked',
       to: 'discussing',
       name: 'Resume',
+    },
+  ],
+};
+
+/** How far one action item has got. */
+export const deliveryWorkflow: BundleWorkflow = {
+  name: 'Delivery',
+  entities: ['ActionItem'],
+  hint: 'Tracks an action item from the conversation to done.',
+  states: [
+    {
+      name: 'identified',
+      hint: 'Someone named work that should happen.',
+    },
+    {
+      name: 'committed',
+      hint: 'A named person said they will do it.',
+    },
+    {
+      name: 'done',
+      hint: 'Someone reports it finished.',
+    },
+  ],
+  transitions: [
+    {
+      from: 'identified',
+      to: 'committed',
+      name: 'Commit',
+    },
+    {
+      from: 'committed',
+      to: 'done',
+      name: 'Finish',
     },
   ],
 };

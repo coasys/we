@@ -176,7 +176,8 @@ function moveIntoColumn(m: { from: string; to: string; card: string; ids?: strin
       then: {
         $invoke: 'workflows.move',
         args: [{ $: 'vocabulary.taskFlow' }, { $: m.card }, { $: slugOf(m.to) }],
-        onSuccess: [{ $if: { condition: { $: "result == 'moved' || result == 'already-there'" }, then: place } }],
+        // Placed once it has moved: a move waiting for agreement or refused ends pending or refused.
+        onSuccess: [place],
       },
       else: place,
     },
@@ -1873,7 +1874,7 @@ export function taskBoard(opts: TaskBoardOptions): SchemaNode {
           unresolved anchor is pruned — which widens the query to the whole space. Without this the
           pool ran once unscoped, drew everybody's work, and re-ran narrowed a frame later.
         */
-        when: { $: 'local.boardLoaded' },
+        when: { $: 'answered(local.boardStatus)' },
       },
       /*
         Who is on what, space-wide. Not scoped to the pool: an involvement is not a child of anything,
@@ -1940,7 +1941,9 @@ export function taskBoard(opts: TaskBoardOptions): SchemaNode {
             before it narrowed, then the board. A spinner for the wait and a fade for the arrival, so
             what a person sees change is the board appearing rather than the board correcting itself.
           */
-          condition: { $: 'local.boardLoaded && local.columnsLoaded && local.poolLoaded' },
+          condition: {
+            $: 'answered(local.boardStatus) && answered(local.columnsStatus) && answered(local.poolStatus)',
+          },
           enterTransition: { type: 'fade', duration: 250 },
           then: {
             type: '$if',

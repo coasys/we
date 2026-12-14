@@ -36,7 +36,7 @@ export interface IdentityCapabilities {
   password: boolean;
   /** Sign in with a passkey. */
   passkey: boolean;
-  /** A master key the person holds, which can be added to another device or replaced. */
+  /** A master key the person holds, which can be added to another device or rotated. */
   masterKey: boolean;
   /** Twelve recovery words, shown once and asked for to recover. */
   recoveryWords: boolean;
@@ -208,8 +208,8 @@ export interface ServingSessionEnded {
  * - `rename`: name a device, in the private record only its devices read.
  * - `unlink`: retire a device key: it signs nothing new, and what it signed before stays valid.
  * - `revoke`: revoke a device that was lost or stolen; the time it stops being trusted from is asked
- *   where the master key is kept. The person may replace the master key in the same step.
- * - `replace-master`: replace the master key from the 12 words, so every copy kept until now stops.
+ *   where the master key is kept. The person may rotate the master key in the same step.
+ * - `rotate-master`: rotate the master key from the 12 words, so every copy kept until now stops.
  * - `restore`: on a computer of no identity yet, bring the identity back from the 12 words, locking
  *   out the devices the person picks.
  * - `remove-master`: stop keeping the master key on this computer; refused for the only copy.
@@ -228,7 +228,7 @@ export type IdentityChange =
   | { kind: 'rename'; keyId: string }
   | { kind: 'unlink'; keyId: string }
   | { kind: 'revoke'; keyId: string }
-  | { kind: 'replace-master' }
+  | { kind: 'rotate-master' }
   | { kind: 'restore' }
   | { kind: 'remove-master' }
   | { kind: 'add-bot' };
@@ -269,7 +269,7 @@ export interface IdentityCustodyView {
   devices: DeviceNameView[];
   /**
    * The revoked or unlinked keys that may still hold a valid master key, as the key log says: it let
-   * them keep the master key, and none has replaced it since. A revoke or an unlink leaves a copy of
+   * them keep the master key, and none has rotated it since. A revoke or an unlink leaves a copy of
    * the master key valid, and the private record drops an ended key's entry, so only the log keeps
    * this.
    */

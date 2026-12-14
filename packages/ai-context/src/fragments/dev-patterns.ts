@@ -212,8 +212,8 @@ The root \`package.json\`'s pnpm \`overrides\` pin \`@coasys/ad4m\` and \`@coasy
 **ad4m commit** — on \`dev\` and feature branches its pkg.pr.new snapshot
 (\`https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@<full sha>\`), on \`main\` a published npm version — and
 every build made from this repository installs exactly that. ad4m builds, releases and deploys WE from
-a pinned submodule, against its own SDK: a merged WE change ships once ad4m's bump PR moves the
-submodule, with its next staging release. Workspace packages declare \`"*"\`; never write a version into
+the WE commit its \`we.ref\` pins, against its own SDK: a merged WE change ships once ad4m's bump PR
+moves that pin, with its next staging release. Workspace packages declare \`"*"\`; never write a version into
 one. \`scripts/ad4m-pin.mjs\` is the one reader of the pin (\`--commit\` prints the ad4m commit), and
 \`pnpm bump:ad4m\` the one writer: \`dev\`, a sha, \`'#<N>'\` for an ad4m PR's head, or a version. It also
 writes each snapshot's integrity into the lockfile, which pnpm does not do for a URL, so move the pin

@@ -1,0 +1,56 @@
+[
+  {
+    "file": "issue-desktop.webp",
+    "route": "/issue",
+    "page": "This issue",
+    "device": "desktop",
+    "theme": "newsprint",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "issue-mobile.webp",
+    "route": "/issue",
+    "page": "This issue",
+    "device": "mobile",
+    "theme": "newsprint",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "read-desktop.webp",
+    "route": "/read?id=fn-hill-from-inside",
+    "page": "A dispatch",
+    "device": "desktop",
+    "theme": "newsprint",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "read-mobile.webp",
+    "route": "/read?id=fn-hill-from-inside",
+    "page": "A dispatch",
+    "device": "mobile",
+    "theme": "newsprint",
+    "width": 390,
+    "height": 844
+  },
+  {
+    "file": "archive-desktop.webp",
+    "route": "/archive",
+    "page": "Archives",
+    "device": "desktop",
+    "theme": "newsprint",
+    "width": 1440,
+    "height": 900
+  },
+  {
+    "file": "archive-mobile.webp",
+    "route": "/archive",
+    "page": "Archives",
+    "device": "mobile",
+    "theme": "newsprint",
+    "width": 390,
+    "height": 844
+  }
+]

@@ -62,7 +62,7 @@ export function weSeed() {
     },
     // Awaited, so the start-up rebuild is done before the first page is served — see below.
     async configureServer(server) {
-      if (seed.bundles?.length) await rebuildBundlesOnChange(server);
+      if (seed.bundles?.length || seed.examples?.length) await rebuildBundlesOnChange(server);
     },
   };
 }
@@ -96,7 +96,9 @@ function rebuildBundlesOnChange(server) {
     /\.(ts|tsx|json|svg|md)$/.test(file) &&
     !file.includes(`${sep}node_modules${sep}`) &&
     !/\.test\.tsx?$/.test(file);
-  const isBundle = (file) => dirname(file) === BUNDLES_DIR && file.endsWith('.bundle.json');
+  const isBundle = (file) =>
+    (dirname(file) === BUNDLES_DIR && file.endsWith('.bundle.json')) ||
+    (dirname(file) === resolve(BUNDLES_DIR, 'examples') && file.endsWith('.example.json'));
 
   let queue = Promise.resolve();
   const timers = new Map();
