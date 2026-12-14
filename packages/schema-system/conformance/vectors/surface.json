@@ -2743,6 +2743,10 @@
       "group": "library",
       "kind": "state"
     },
+    "bundleStore.moduleParts": {
+      "group": "library",
+      "kind": "state"
+    },
     "bundleStore.installExample": {
       "group": "library",
       "kind": "action"
