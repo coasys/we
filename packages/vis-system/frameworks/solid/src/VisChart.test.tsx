@@ -97,6 +97,21 @@ describe('VisChart', () => {
     expect(slot.style.transform).toBe('translate(-50%, -50%)');
   });
 
+  it('draws a polar chart with no size as a square, with no minimum height', () => {
+    const ring = mount({
+      spec: { mark: { type: 'arc', innerRadius: '50%' }, encoding: { theta: { field: 'n', type: 'quantitative' } } },
+      data: rows,
+    });
+    const box = (ring.querySelector('.we-vis') as HTMLElement).style;
+    expect(box.aspectRatio).toMatch(/^1( \/ 1)?$/);
+    expect(box.minHeight).toBe('');
+    dispose?.();
+    const chart = mount({ spec: { ...bars, width: undefined, height: undefined }, data: rows });
+    const cartesian = (chart.querySelector('.we-vis') as HTMLElement).style;
+    expect(cartesian.aspectRatio).toBe('');
+    expect(cartesian.minHeight).toBe('120px');
+  });
+
   it('follows a clock’s range in view, and pans it', () => {
     const frames: (() => void)[] = [];
     const clocks = new ClockRegistry({ now: () => 0, frame: (cb) => (frames.push(cb), () => undefined) });

@@ -511,6 +511,20 @@ function isPolar(leaves: Leaf[]): boolean {
   return leaves.some((l) => l.mark.type === 'arc' || l.encoding.theta || l.encoding.radius);
 }
 
+/**
+ * Whether a spec is drawn in polar coordinates: some layer draws arcs or uses `theta` or `radius`.
+ * Read from the marks and channels alone, before any data, so a renderer can size its box (a polar
+ * chart wants a square) before it lays anything out.
+ */
+export function isPolarSpec(spec: VisSpec): boolean {
+  const walk = (u: UnitSpec): boolean => {
+    const m = markDef(u.mark);
+    if (m?.type === 'arc' || u.encoding?.theta || u.encoding?.radius) return true;
+    return (u.layer ?? []).some(walk);
+  };
+  return walk(spec);
+}
+
 function padding(spec: VisSpec, polar: boolean, axes: { x: boolean; y: boolean; yBand: boolean }) {
   const base = polar
     ? { top: 4, right: 4, bottom: 4, left: 4 }

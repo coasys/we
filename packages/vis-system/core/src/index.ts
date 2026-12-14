@@ -11,6 +11,7 @@ export {
   markDef,
   timeExtent,
   sequenceRows,
+  isPolarSpec,
   SEQUENCE_LIMIT,
   type LayoutOptions,
   type Leaf,

@@ -11,7 +11,7 @@
  * moves with the chart and the chart with them. Without a clock the view is the chart's own.
  */
 import { colorValueCss } from '@we/design-utils';
-import { describe, layout, type Scene, type SceneMark, timeExtent } from '@we/vis-core';
+import { describe, isPolarSpec, layout, type Scene, type SceneMark, timeExtent } from '@we/vis-core';
 import {
   children as resolveChildren,
   createEffect,
@@ -127,6 +127,8 @@ export function VisChart(props: VisChartProps) {
       .marks.map((m, i) => (m.selectable && m.role === 'data' ? i : -1))
       .filter((i) => i >= 0),
   );
+  /** A polar chart given no width or height: drawn as a square, as wide as its box. */
+  const square = createMemo(() => !!props.spec && !props.spec.width && !props.spec.height && isPolarSpec(props.spec));
   const useCanvas = createMemo(() => scene().marks.length > (props.canvasAbove ?? 1500));
   const markId = (m: SceneMark) => `${m.layer}:${m.key ?? m.index}`;
 
@@ -348,8 +350,11 @@ export function VisChart(props: VisChartProps) {
       style={{
         position: 'relative',
         width: props.spec?.width ? `${props.spec.width}px` : '100%',
-        height: props.spec?.height ? `${props.spec.height}px` : '100%',
-        'min-height': props.spec?.height ? undefined : '120px',
+        // A polar chart with no size is a square as wide as its box: a ring has no use for spare
+        // height, and a small one (a dial in a corner) must not be pushed off-centre by a minimum.
+        height: props.spec?.height ? `${props.spec.height}px` : square() ? 'auto' : '100%',
+        'aspect-ratio': square() ? '1' : undefined,
+        'min-height': props.spec?.height || square() ? undefined : '120px',
         'font-family': 'var(--we-font-family)',
         color: 'var(--we-role-text)',
         'touch-action': interactive() ? 'none' : undefined,
