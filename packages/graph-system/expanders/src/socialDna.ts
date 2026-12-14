@@ -230,7 +230,7 @@ export function socialDnaSeed(): SeedSource {
         const listed = capped(rows);
         addNode(DNA_MODEL_TYPE, 'models', name, labelOf(name), {
           icon: model.icon ?? 'cube',
-          note: 'model',
+          note: 'record type',
           rows: listed,
           width: CARD_WIDTH,
           height: HEADER + (listed.length ? listed.length * ROW + PADDING : 0),
