@@ -83,7 +83,7 @@ export function chartCard(o: ChartCardOptions): SchemaNode {
     children: [
       {
         type: 'Column',
-        props: { gap: '50' },
+        props: { gap: '100' },
         children: [
           text(o.title, { fontSize: '15px', fontWeight: '600', color: 'text' }),
           ...(o.subtitle ? [text(o.subtitle, { fontSize: '12.5px', color: 'text-muted' })] : []),
@@ -127,10 +127,10 @@ export function chartCard(o: ChartCardOptions): SchemaNode {
 export function viewSwitch(options: string[], selected: string): SchemaNode {
   return {
     type: 'Row',
-    props: { gap: '50', p: '50', r: '300', border: '1px solid border', flex: '0 0 auto' },
+    props: { gap: '100', p: '100', r: '300', border: '1px solid border', flex: '0 0 auto' },
     children: options.map((o) => ({
       type: 'Column',
-      props: { px: '250', py: '100', r: '200', ...(o === selected ? { bg: 'surface-sunken' } : {}) },
+      props: { px: '300', py: '100', r: '200', ...(o === selected ? { bg: 'surface-sunken' } : {}) },
       children: [text(o, { fontSize: '11px', color: o === selected ? 'text' : 'text-muted' })],
     })),
   };
@@ -493,13 +493,17 @@ export interface DonutOptions {
 }
 
 /** A progress ring: a track and an accent arc for the share done, the percentage in the middle. */
+const asExpr = (v: unknown): unknown => (typeof v === 'string' ? { $: v } : v);
+
+/** A ring filled to `done / of`. Each may be a number or an expression source. */
 export function progressRing(done: unknown, of: unknown, size = 52): SchemaNode {
   return chart(
     {
       width: size,
       height: size,
       padding: 0,
-      data: [{ done, of }] as never,
+      // A string is an expression source ('step.done'), resolved per row by the template.
+      data: [{ done: asExpr(done), of: asExpr(of) }] as never,
       transform: [
         { calculate: 'datum.done / datum.of', as: 'share' },
         { calculate: '0', as: 'start' },
@@ -559,7 +563,7 @@ export function donutChart(o: DonutOptions): SchemaNode {
     children: [
       {
         type: '$each',
-        props: { items: o.parts as never, as: 'part', indexAs: 'i' },
+        props: { items: o.parts as never, as: 'part' },
         children: [
           {
             type: 'Row',
@@ -571,8 +575,8 @@ export function donutChart(o: DonutOptions): SchemaNode {
                   width: '10px',
                   height: '10px',
                   r: '100',
-                  mt: '50',
-                  bg: { $: `${JSON.stringify(colours)}[i]` },
+                  mt: '100',
+                  bg: { $: `${JSON.stringify(colours)}[index]` },
                 },
               },
               {
@@ -765,7 +769,7 @@ export function activityHeatmap(o: ActivityHeatmapOptions): SchemaNode {
             props: { gap: '100', ay: 'center' },
             children: [
               text('Less', { fontSize: '10.5px', color: 'text-muted' }),
-              ...ramp.map((c) => ({ type: 'Column', props: { width: '10px', height: '10px', r: '50', bg: c } })),
+              ...ramp.map((c) => ({ type: 'Column', props: { width: '10px', height: '10px', r: '100', bg: c } })),
               text('More', { fontSize: '10.5px', color: 'text-muted' }),
             ],
           },
@@ -1645,7 +1649,7 @@ export function waffleChart(o: WaffleOptions): SchemaNode {
           children: [
             {
               type: '$each',
-              props: { items: o.data as never, as: 'part', indexAs: 'i' },
+              props: { items: o.data as never, as: 'part' },
               children: [
                 {
                   type: 'Row',
@@ -1657,8 +1661,8 @@ export function waffleChart(o: WaffleOptions): SchemaNode {
                         width: '10px',
                         height: '10px',
                         r: '100',
-                        mt: '50',
-                        bg: { $: `${JSON.stringify(colours)}[i]` },
+                        mt: '100',
+                        bg: { $: `${JSON.stringify(colours)}[index]` },
                       },
                     },
                     {
