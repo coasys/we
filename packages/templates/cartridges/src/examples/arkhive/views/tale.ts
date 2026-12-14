@@ -366,7 +366,7 @@ const yearOf = (g: string) => `first(split(iso((${g}.start + ${g}.end) / 2), '-'
 
 /** The window of the timeline: the width of a stack, so marks closer than this stand on each other. */
 const STACK_WINDOW = `(${VIEW_SPAN} / 110)`;
-const EVENTS_EXPR = `sortBy(${ON_LINE}.map(z, { id: z.id, title: z.title, at: time(${when('z')}) }), 'at')`;
+const EVENTS_EXPR = `sortBy(${ON_LINE}.map(z, { id: z.id, title: z.title, at: time(${when('z')}), answers: z.responses ?? [] }), 'at')`;
 const EVENTS = 'lineEvents';
 /** Each zome with how many stand under it: zomes within a stack's width earlier on the line. */
 const STACKED = `${EVENTS}.map(e, put(e, 'k', min(count(${EVENTS}.filter(o, o.at < e.at && e.at - o.at < ${STACK_WINDOW})), 8)))`;
@@ -383,7 +383,13 @@ const t = (field: string, extra: Record<string, unknown> = {}) => ({ field, type
 const strip: SchemaNode = {
   type: 'VisChart',
   props: {
-    onSelect: { $if: { condition: { $: 'event && event.id' }, then: goTo('~/zome', '{ id: event.id }') } },
+    onSelect: {
+      $if: {
+        condition: { $: 'event && event.card' },
+        then: goTo('~/card', '{ id: event.card }'),
+        else: { $if: { condition: { $: 'event && event.id' }, then: goTo('~/zome', '{ id: event.id }') } },
+      },
+    },
     spec: {
       height: 190,
       padding: { top: 0, right: 0, bottom: 22, left: 0 },
@@ -461,6 +467,33 @@ const strip: SchemaNode = {
             x: t('from'),
             x2: { field: 'to' },
             y: { field: 'y', type: 'quantitative', scale: { domain: [0, 10] }, axis: null },
+            tooltip: { field: 'title' },
+          },
+        },
+        // Each answer joined to what it answers, by an arc over the line.
+        {
+          name: 'answers',
+          data: {
+            $: `flat(${EVENTS}.map(e, e.answers.map(r, { from: e.at, to: ${EVENTS}.find(o, o.id == r).at, y: 0.75 }))).filter(a, a.to != null)`,
+          },
+          mark: { type: 'rule', bend: 0.22, color: 'text', strokeWidth: 1.25, opacity: 0.7, decorative: true },
+          encoding: {
+            x: t('from'),
+            x2: { field: 'to' },
+            y: { field: 'y', type: 'quantitative', scale: { domain: [0, 10] }, axis: null },
+          },
+        },
+        // A card at the day it was made: an upright outline, the card's shape. An edition is drawn once.
+        {
+          name: 'cards',
+          data: {
+            $: `(local.cards ?? []).filter(c, c.madeOn && !c.editionOf).map(c, { card: c.id, title: c.name, at: time(c.madeOn), y: 6.3, y2: 7.7 })`,
+          },
+          mark: { type: 'bar', color: 'surface', stroke: 'text', strokeWidth: 1.5, thickness: 9 },
+          encoding: {
+            x: t('at'),
+            y: { field: 'y', type: 'quantitative', scale: { domain: [0, 10] }, axis: null },
+            y2: { field: 'y2' },
             tooltip: { field: 'title' },
           },
         },
@@ -578,6 +611,24 @@ const LEGEND: Array<[string, SchemaNode]> = [
     },
   ],
   [
+    'an answer',
+    {
+      type: 'Column',
+      props: {
+        width: '22px',
+        height: '9px',
+        borderTop: '1.5px solid text',
+        borderLeft: '1.5px solid text',
+        borderRight: '1.5px solid text',
+        rt: '11px',
+      },
+    },
+  ],
+  [
+    'a card, when it was made',
+    { type: 'Column', props: { width: '9px', height: '14px', bg: 'surface', border: '1.5px solid text' } },
+  ],
+  [
     'lived',
     { type: 'Column', props: { width: '14px', height: '14px', bg: 'surface-sunken', border: '1px solid text-muted' } },
   ],
@@ -659,6 +710,7 @@ export const taleView: TemplateSchema & { id: string } = {
   $queries: {
     zomes: ZOMES_QUERY,
     tellers: { entity: 'RoleGrant', where: { role: 'teller' }, limit: 50 },
+    cards: { entity: 'Card', limit: 500 },
   },
   $localState: {
     search: { type: 'string', initial: '' },
