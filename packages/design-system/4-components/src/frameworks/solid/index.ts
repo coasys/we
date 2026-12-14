@@ -7,6 +7,21 @@ export {
 } from '../../components/layout/CollapsedContent/CollapsedContent.solid';
 export { Column, type ColumnProps } from '../../components/layout/Column/Column.solid';
 export {
+  CaptureBar,
+  type CaptureBarFiles,
+  type CaptureBarKind,
+  type CaptureBarProps,
+  type CaptureBarWords,
+  clock as captureClock,
+} from '../../components/media/CaptureBar/CaptureBar.solid';
+export {
+  type GestureEffect,
+  type GestureEvent,
+  type GesturePhase,
+  type GestureState,
+  step as captureGestureStep,
+} from '../../components/media/CaptureBar/gesture';
+export {
   Deck,
   type DeckMove,
   type DeckProps,
