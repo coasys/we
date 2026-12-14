@@ -369,6 +369,13 @@ function levelPage(level: Level): SchemaNode {
       },
     ],
   });
+  // The first four lines of each level are its heading: the way up, its name, its date, its gloss.
+  const said = words(level);
+  const head: SchemaNode = {
+    type: 'Column',
+    props: { gap: '300', minWidth: '0', width: '100%' },
+    children: said.slice(0, 4),
+  };
   return {
     type: 'Grid',
     props: {
@@ -378,6 +385,8 @@ function levelPage(level: Level): SchemaNode {
       width: '100%',
     },
     children: [
+      // On a phone the page's name and date come before the disc, as a heading should.
+      { type: '$if', props: { condition: { $: `!${WIDE_SURFACE}` }, then: head } },
       {
         type: 'Column',
         props: { gap: '300', ax: 'center', width: '100%', maxWidth: '36rem', mx: 'auto' },
@@ -385,8 +394,14 @@ function levelPage(level: Level): SchemaNode {
       },
       {
         type: 'Column',
-        props: { gap: '300', minWidth: '0', maxWidth: '31rem', pt: { $: `${WIDE_SURFACE} ? '0' : '0'` } },
-        children: [...words(level), picked, legend, pencil([EXPLAINER], { maxWidth: '20rem', lineHeight: '1.45' })],
+        props: { gap: '300', minWidth: '0', maxWidth: '31rem' },
+        children: [
+          { type: '$if', props: { condition: { $: WIDE_SURFACE }, then: head } },
+          ...said.slice(4),
+          picked,
+          legend,
+          pencil([EXPLAINER], { maxWidth: '20rem', lineHeight: '1.45' }),
+        ],
       },
     ],
   };
