@@ -106,7 +106,7 @@ export const zomeFace = (z: string, opts: { words?: string } = {}): SchemaNode =
             condition: { $: `${z}.kind == 'words'` },
             then: {
               type: 'Column',
-              props: { ...LAYER, pt: '12cqw', px: '10cqw', pb: '26cqw', overflow: 'hidden' },
+              props: { ...LAYER, pt: '16cqw', px: '10cqw', pb: '26cqw', overflow: 'hidden' },
               children: [
                 {
                   type: 'we-text',
