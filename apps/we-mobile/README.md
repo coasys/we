@@ -36,7 +36,7 @@ project still states the id and name itself.
 The app adds one page of its own: the page Capacitor opens when the phone's Android System WebView
 is too old to run WE, or when WE's page fails to load (`src/error/`).
 
-ad4m builds and releases the Android and iOS apps, from the WE commit its submodule is pinned to (see
+ad4m builds and releases the Android and iOS apps, from the WE commit its `we.ref` pins (see
 [ad4m and Deploys](../../docs/contributing/ad4m-and-deploys.md)). This repository's CI runs the
 package's tests and builds no app, so build it here (below) to check a native change. Most of this
 page describes the plugin through its Android code; the iOS plugin keeps the same contract, and

@@ -41,7 +41,7 @@ The production build creates:
 
 ### Release builds
 
-ad4m builds and releases the desktop app, from the WE commit its `we/` submodule is pinned to (see
+ad4m builds and releases the desktop app, from the WE commit its `we.ref` pins (see
 [ad4m and Deploys](../../docs/contributing/ad4m-and-deploys.md)). Nothing in this repository packages
 or publishes it, and `electron-builder.config.js` sets `publish: null` so a build in any CI uploads
 nothing.
