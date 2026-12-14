@@ -125,14 +125,15 @@ export const ad4mConnector: BackendConnector = {
 };
 
 /**
- * AD4M Connect pins its settings button over the window's bottom-right corner once signed in. The app
- * manages the session itself (Settings), so the button only covers the UI: hide the element while the
- * session is signed in. Its sign-in screens still show when the session ends.
+ * Hide the local-node watermark once WE owns its session controls. A hosted session must keep
+ * AD4M Connect mounted and visible: its zero-credit event opens the payment dashboard inside this
+ * same element. Hiding the whole element suppressed that modal even though the SDK opened it.
  */
 export function hideWhileSignedIn(core: ReturnType<typeof getAd4mConnect>['core']): void {
   const elements = document.querySelectorAll<HTMLElement>('ad4m-connect');
   const apply = () => {
-    for (const element of elements) element.style.display = core.authState === 'authenticated' ? 'none' : '';
+    const hide = core.authState === 'authenticated' && !core.connectedHost;
+    for (const element of elements) element.style.display = hide ? 'none' : '';
   };
   core.addEventListener('authstatechange', apply);
   apply();

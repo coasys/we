@@ -114,3 +114,26 @@ describe("AD4M Connect's settings button", () => {
     expect(element.style.display).toBe('');
   });
 });
+
+describe("AD4M Connect's hosted payment dashboard", () => {
+  it('keeps the host element visible after authentication so zero-credit top-ups can open', async () => {
+    const element = { style: { display: '' } };
+    vi.stubGlobal('document', { querySelectorAll: () => [element] });
+    let onChange = () => {};
+    const core = {
+      authState: 'unauthenticated',
+      connectedHost: { url: 'https://hosting.example.org' },
+      addEventListener: (_: string, listener: () => void) => {
+        onChange = listener;
+      },
+    };
+    const { hideWhileSignedIn } = await import('./ad4mConnector');
+    hideWhileSignedIn(core as never);
+    core.authState = 'authenticated';
+    onChange();
+    expect(element.style.display).toBe('');
+    core.authState = 'unauthenticated';
+    onChange();
+    expect(element.style.display).toBe('');
+  });
+});
