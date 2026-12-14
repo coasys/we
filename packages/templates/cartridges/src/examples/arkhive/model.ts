@@ -50,8 +50,9 @@ export const zomeShape = shape('Zome', {
     // The words of a words zome.
     written: { type: 'string', control: 'textarea' },
     transcript: { type: 'string', control: 'textarea' },
-    // When it happened, which is not when it was put in.
-    eventAt: { type: 'datetime', required: true },
+    // When it happened, which is not when it was put in. Absent, it happened when it was put in
+    // (`createdAt`): an answer written straight away needs no date of its own.
+    eventAt: { type: 'datetime' },
     // When the time came from the recording itself (a photo's capture time) rather than a person.
     eventAtAuto: { type: 'boolean', default: false },
     latitude: { type: 'number' },
@@ -66,6 +67,8 @@ export const zomeShape = shape('Zome', {
     askKinds: { type: 'json' },
     askMaxMs: { type: 'number' },
     askUntil: { type: 'datetime' },
+    // How long an ask stays open from when it is put in, when no end date was written.
+    askForMs: { type: 'number' },
     // A turn in a round.
     turnNo: { type: 'number' },
   },
