@@ -99,14 +99,6 @@ export const SPACE_AVATAR_PX = 512;
 /** The columns of a row of the list of spaces that other jobs answer — see `spaceRows`. */
 export type SpaceRowDetails = Pick<SpaceRow, 'canAdminister'>;
 
-/**
- * A space's description as the app reads it. A space made before `Space.description` stopped being
- * required stores the literal `uninitialized`, which is no description: it reads as empty here, the
- * one place a stored description enters the app.
- */
-const describedAs = (stored: string | undefined | null): string =>
-  !stored || stored === 'uninitialized' ? '' : stored;
-
 /** The pauses an identity create waits through for a space's own record that has not arrived: 3 s in all. */
 const DOMAIN_ARRIVAL_WAITS_MS = [200, 400, 800, 1600];
 
@@ -512,7 +504,7 @@ export function createSpaceList(deps: SpaceListDeps) {
         recordId: space?.id ?? '',
         // A foreign dataset has no Space record to name it, so the dataset's own name stands in.
         name: space?.name || ds.name,
-        description: describedAs(space?.description),
+        description: space?.description ?? '',
         avatar: typeof space?.avatar === 'string' ? space.avatar : '',
         kind: !space ? 'foreign' : space.url ? 'shared' : 'personal',
         loading: !space && !answered(ds.id),
