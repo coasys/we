@@ -623,6 +623,50 @@ defineFunction({
   impl: (values) => extremeOf(values, Math.max),
 });
 
+/*
+  Instants as numbers, so a template can do arithmetic on dates: how far apart two records are, a
+  week after a moment, which of a list is nearest to one. Records carry ISO strings; `time` turns one
+  into milliseconds since 1970 and `iso` turns milliseconds back into the form a datetime field is
+  written in. A bare date (`2026-12-13`) is midnight UTC, as `Date.parse` reads it. Neither knows
+  what time it is now: both answer the same for the same argument.
+*/
+const instantOf = (value: unknown): number | null => {
+  if (typeof value === 'number') return Number.isFinite(value) ? value : null;
+  if (typeof value !== 'string' || value.trim() === '') return null;
+  const ms = Date.parse(value);
+  return Number.isNaN(ms) ? null : ms;
+};
+
+defineFunction({
+  name: 'time',
+  category: 'number',
+  params: ['value'],
+  doc: 'An instant as milliseconds since 1970: an ISO date or date-time, or a number already in milliseconds. Null for anything that is not one. Subtract two to get how far apart they are.',
+  example: 'abs(time(row.eventAt) - time(here.eventAt))',
+  impl: ([value]) => instantOf(value),
+});
+
+defineFunction({
+  name: 'iso',
+  category: 'number',
+  params: ['value'],
+  doc: 'An instant written as an ISO date-time in UTC (`2026-12-13T21:26:00.000Z`), from milliseconds since 1970 or another ISO string — what a datetime field takes. Empty text for anything that is not an instant.',
+  example: 'iso(time(item.takenAt) + 7 * 86400000)',
+  impl: ([value]) => {
+    const ms = instantOf(value);
+    return ms === null || Math.abs(ms) > 8.64e15 ? '' : new Date(ms).toISOString();
+  },
+});
+
+defineFunction({
+  name: 'abs',
+  category: 'number',
+  params: ['value'],
+  doc: 'The number without its sign. Non-numbers count as 0.',
+  example: 'abs(time(a.eventAt) - time(b.eventAt))',
+  impl: ([value]) => plainZero(Math.abs(asNumber(value))),
+});
+
 // ── Objects ─────────────────────────────────────────────────────────────────
 
 defineFunction({

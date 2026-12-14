@@ -268,6 +268,20 @@ describe('the functions a declared operation builds its writes with', () => {
     expect(new Set(picks)).toEqual(new Set([0, 1, 2]));
   });
 
+  it('time, iso and abs: arithmetic on instants, and back to a datetime', () => {
+    const at = (source: string, roots: Record<string, unknown> = {}) =>
+      evaluateExpression(parseExpression(source), env(roots));
+    expect(at("time('2026-12-13T22:26:00+01:00')")).toBe(Date.UTC(2026, 11, 13, 21, 26));
+    expect(at("time('nope')")).toBeNull();
+    // A week after a moment, written as a datetime field takes it.
+    expect(at("iso(time('2026-12-13T21:26:00Z') + 7 * 86400000)")).toBe('2026-12-20T21:26:00.000Z');
+    // How far apart two records are, either way round.
+    const rows = { a: { at: '2026-12-13T10:00:00Z' }, b: { at: '2026-12-13T12:30:00Z' } };
+    expect(at('abs(time(a.at) - time(b.at))', rows)).toBe(9_000_000);
+    expect(at('abs(time(b.at) - time(a.at))', rows)).toBe(9_000_000);
+    expect(at("iso('')")).toBe('');
+  });
+
   it('slug: the rule the stores name types by, to the character', () => {
     // The same steps as the app's slug derivation, so a converted store write stores the same slug.
     const stores = (name: string) =>
