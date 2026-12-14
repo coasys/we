@@ -6,13 +6,12 @@
  * so it reports every one of those queries as an unknown entity. This test says what is left once
  * the cartridge's own shapes are counted as known: the errors that are really the template's.
  */
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
 
 import { resolveStyle } from '@we/graph-core';
 import {
   buildValidationContext,
   bundleThemes,
+  contextData,
   evaluateExpression,
   expandViewSlots,
   listFunctions,
@@ -54,10 +53,8 @@ import { coasysSpace } from './coasys/space/template.ts';
 import { treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
-import { exampleFileName, examples, toExampleEntry } from './examples/index.ts';
-import { bundleFileName, type Cartridge, cartridgeBundles, coasys, fieldGuide, toolLibrary } from './index.ts';
-
-const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
+import { examples, toExampleEntry } from './examples/index.ts';
+import { type Cartridge, cartridgeBundles, coasys, fieldGuide, toolLibrary } from './index.ts';
 
 function errorsFor(cartridge: Cartridge, withShapes: boolean): string[] {
   const base = buildValidationContext(contextData);
@@ -1903,21 +1900,9 @@ describe('the lookup that read every tool as available', () => {
 });
 
 describe('the cartridges as bundles', () => {
-  const bundlesDir = resolve(import.meta.dirname, '../../../../bundles');
-
-  it.each(cartridgeBundles().map((bundle) => [bundle.id, bundle] as const))(
-    '%s is checked in as `pnpm --filter @we/template-cartridges bundle` writes it',
-    (id, bundle) => {
-      const onDisk = JSON.parse(readFileSync(resolve(bundlesDir, bundleFileName(id)), 'utf-8'));
-      expect(onDisk).toEqual(JSON.parse(JSON.stringify(bundle)));
-    },
-  );
-
   it.each(examples.map((example) => [example.cartridge.id, toExampleEntry(example)] as const))(
-    'the example %s is checked in as the bundle script writes it, and its design reads as a bundle',
-    (id, entry) => {
-      const onDisk = JSON.parse(readFileSync(resolve(bundlesDir, 'examples', exampleFileName(id)), 'utf-8'));
-      expect(onDisk).toEqual(JSON.parse(JSON.stringify(entry)));
+    'the design of the example %s reads as a bundle',
+    (_id, entry) => {
       expect(readBundle(JSON.parse(JSON.stringify(entry.bundle))).problems).toEqual([]);
     },
   );

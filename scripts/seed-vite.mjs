@@ -7,11 +7,12 @@
  *   Apps import it under that name rather than by a path, so the path is decided in one place.
  * - For any seed but WE's own, the shell's `*.generated.ts` registries resolve to that seed's copies
  *   under `packages/app-shell/.seed-build/<name>/`, which the generators wrote there instead of over
- *   the checked-in ones. See `scripts/seed.cjs`.
+ *   WE's own. See `scripts/seed.cjs`.
  * - The page's `<title>` is the seed's desktop product name where it sets one. A cartridge's brand
  *   names the window at runtime as well; this is the name before anything has run.
- * - In development, for a seed that builds bundles in, an edit to a cartridge reaches the page (see
- *   `rebuildBundlesOnChange`).
+ * - In development, the bundles and the shell's registries are written as the server starts (see
+ *   `writeGeneratedOnStart`), and for a seed that builds bundles in, an edit to a cartridge reaches
+ *   the page (see `rebuildBundlesOnChange`).
  * - `__WE_DEV_FEATURES__` is `true` when Vite is serving, or when the build is made with
  *   `WE_DEV_FEATURES=true`, and `false` otherwise. Every app takes this plugin, so this is the one
  *   place that decides whether a build has developer features. See `devFeatures.ts` in
@@ -60,33 +61,82 @@ export function weSeed() {
       if (!productName) return html;
       return html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(productName)}</title>`);
     },
-    // Awaited, so the start-up rebuild is done before the first page is served — see below.
+    /*
+      Awaited, so the start-up rebuild is done before the first page is served — see below. The
+      watcher starts first and queues behind it, so a cartridge saved while it runs is built after it.
+    */
     async configureServer(server) {
-      if (seed.bundles?.length || seed.examples?.length) await rebuildBundlesOnChange(server);
+      const startUp = writeGeneratedOnStart(server.config.logger);
+      if (seed.bundles?.length || seed.examples?.length) rebuildBundlesOnChange(server, startUp);
+      await startUp;
     },
   };
 }
 
 const run = promisify(execFile);
 
+/** The cartridges written out as `bundles/`, which the shell's bundle registry reads. */
+const writeBundles = () => run('pnpm', ['--filter', '@we/template-cartridges', 'build'], { cwd: seedFile.REPO_ROOT });
+
+/**
+ * Writes the bundles and every one of the shell's registries once, before anything is served.
+ *
+ * They are build outputs, not checked in, so a pull that adds or removes a template, a view, a module
+ * or a cartridge leaves the last build's copies in place: the app drew without the new one, or failed
+ * to import the one that had gone. A full `pnpm build` is not something to need after every pull, and
+ * the generators take a couple of seconds, so a dev server runs them as it starts, for every seed. The
+ * bundles come first because the bundle registry reads them, WE's own seed's included.
+ *
+ * And before anything is served: Vite waits for this before it listens. A registry rewritten while
+ * the app was booting hot-swapped the stores that import it mid-start, and the new TemplateStore
+ * looked for a ThemeStore context the old provider never made — the app failed to start.
+ */
+async function writeGeneratedOnStart(log) {
+  /*
+    A cartridge that does not build is logged, not fatal: the registries are written from the bundles
+    already on disk, so a typo in one cartridge does not stop the whole app, and saving the fix
+    rebuilds it through the watcher.
+  */
+  try {
+    await writeBundles();
+  } catch (error) {
+    log.error(
+      `[we-seed] the cartridges did not build; the registries are written from the bundles on disk:\n${error.stderr || error.message}`,
+      { timestamp: true },
+    );
+  }
+  /*
+    The registries are fatal. The shell's source imports them, so a server started without them serves
+    an app that cannot load, and fixing the cause would not write them until a restart. Refusing to
+    start says what is wrong at once.
+  */
+  try {
+    await run(process.execPath, [join(SHELL_DIR, 'scripts/generateRegistries.mjs')], { cwd: SHELL_DIR });
+  } catch (error) {
+    throw new Error(
+      `[we-seed] the shell's registries could not be written, so the app cannot start:\n${error.stderr || error.message}`,
+    );
+  }
+}
+
 /**
  * Keeps a dev server's built-in bundles in step with the cartridges they are written from.
  *
  * A bundle reaches the page through two generated files, and nothing regenerated either: the
- * cartridge is written out as `bundles/<id>.bundle.json` (checked in), and the seed's bundles are
+ * cartridge is written out as `bundles/<id>.bundle.json` (a build output), and the seed's bundles are
  * copied from there into the shell's `seedBundles.generated.ts`. An edit to a cartridge therefore
  * showed nothing until both were run by hand, and a reload after only the first still drew the old
  * chrome. So, as a chain, each step triggered by the file the one before it writes:
  *
  * 1. A change under the cartridges' sources writes the bundles again
- *    (`pnpm --filter @we/template-cartridges bundle`).
+ *    (`pnpm --filter @we/template-cartridges build`).
  * 2. A change to a bundle file regenerates the shell's registry for this seed, and reloads the page.
  *
  * Step 2 also catches a bundle file edited or pulled on its own. Runs one at a time, a moment after
  * the last change, so saving several files builds once. Development only: a build runs the
  * generators itself.
  */
-function rebuildBundlesOnChange(server) {
+function rebuildBundlesOnChange(server, startUp) {
   const log = server.config.logger;
   const root = seedFile.REPO_ROOT;
   const inside = (file, dir) => file === dir || file.startsWith(dir + sep);
@@ -100,7 +150,8 @@ function rebuildBundlesOnChange(server) {
     (dirname(file) === BUNDLES_DIR && file.endsWith('.bundle.json')) ||
     (dirname(file) === resolve(BUNDLES_DIR, 'examples') && file.endsWith('.example.json'));
 
-  let queue = Promise.resolve();
+  // Behind the start-up rebuild, so a save during it runs after it. Its failure is reported there.
+  let queue = startUp.catch(() => {});
   const timers = new Map();
   /** One step, debounced by name and run after whatever is already running. */
   const schedule = (name, step) => {
@@ -115,7 +166,6 @@ function rebuildBundlesOnChange(server) {
     );
   };
 
-  const writeBundles = () => run('pnpm', ['--filter', '@we/template-cartridges', 'bundle'], { cwd: root });
   const registry = seedFile.generatedPath(join(REGISTRIES_DIR, 'seedBundles.generated.ts'), SHELL_DIR);
   const read = () => (existsSync(registry) ? readFileSync(registry, 'utf8') : '');
   /*
@@ -132,30 +182,13 @@ function rebuildBundlesOnChange(server) {
     server.ws.send({ type: 'full-reload' });
   };
 
-  /*
-    Once at start as well. The watcher only sees what changes while the server runs, so a cartridge
-    edited, committed or pulled while it was down left the last run's registry in place — a restart
-    drew the old app and looked like the edit had not happened. The bundles are written first and the
-    registry after, so both are current before anybody has a reason to reload.
-
-    And before anything is served: Vite waits for this before it listens. A registry rewritten while
-    the app was booting hot-swapped the stores that import it mid-start, and the new TemplateStore
-    looked for a ThemeStore context the old provider never made — the app failed to start.
-  */
-  const startUp = (queue = queue
-    .then(writeBundles)
-    .then(regenerate)
-    .catch((error) => {
-      log.error(`[we-seed] start-up rebuild failed:\n${error.stderr || error.message}`, { timestamp: true });
-    }));
-
+  // What changed while the server was down is caught by `writeGeneratedOnStart`.
   server.watcher.add([...CARTRIDGE_SOURCES, BUNDLES_DIR]);
   const onFile = (file) => {
     if (isBundle(file)) schedule('regenerate', regenerate);
     else if (isSource(file)) schedule('bundle', writeBundles);
   };
   for (const event of ['change', 'add', 'unlink']) server.watcher.on(event, onFile);
-  return startUp;
 }
 
 /**
