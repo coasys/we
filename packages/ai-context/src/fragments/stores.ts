@@ -1710,7 +1710,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       removeSpace:
         '(uuid: string): removes a space — clears its global-discovery listing (when authored by this agent) and removes the backing dataset',
       copyShareLink:
-        "(uuid: string): copies that space's share link to the clipboard, with a toast either way. No-op for a personal space, which has no global id and so no shareable link — read `spaceInvites[uuid].shareLink` to decide whether to offer the control at all",
+        "(uuid: string, page?: string): copies that space's share link to the clipboard, with a toast either way. With `page` — an address inside the space, as a template navigates to it, such as `record/CollectionBlock?kind=call&id=<id>` — the link opens that page, and a non-member who opens it joins and lands on it. Web links only: off the web the link is the backend URI and has no page. No-op for a personal space, which has no global id and so no shareable link — read `spaceInvites[uuid].shareLink` to decide whether to offer the control at all",
       watchSpaceStatus:
         "(id: string, surface: 'page' | 'panel'): holds a watch on space `id` for a Status section now mounted on the Settings page or the docked panel. While that surface's settings are open for the space (the page first), spaceStatus and spaceLog show it, read every 5 and 2 seconds while a surface holding it is in sight — a panel folded, put away, behind another tab or under an overlay, the Settings page included, stops its reads and keeps what they brought. Each hold is released with unwatchSpaceStatus when its section is disposed. WE's own chrome only",
       unwatchSpaceStatus:

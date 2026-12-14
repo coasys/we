@@ -432,6 +432,23 @@ describe('a call with nobody else in it', () => {
     expect(json).toContain('weApp.spaces.copyShareLink');
   });
 
+  it("copies a link to this call's page, not just the space", () => {
+    const button = walk([soloHint]).find((node) => node.type === 'we-button') as SchemaNode;
+    expect(JSON.stringify(button.children)).toContain('Copy call link');
+    const invoke = props(button).onClick as { $invoke: string; args: { $: string }[] };
+    expect(invoke.$invoke).toBe('weApp.spaces.copyShareLink');
+    const [space, page] = invoke.args.map((arg) => arg.$);
+    expect(space).toBe('weApp.spaces.currentDataset.id');
+    /*
+      The record's page with its kind in the address, which is how the record page picks the call's
+      view (`recordViews.ts`), and `call`, which the call and transcribe panels read.
+    */
+    const withRecord = { weApp: {}, modules: { call: { callRecordId: 'r1' } } };
+    expect(evaluate(page!, withRecord)).toBe('record/CollectionBlock?kind=call&id=r1&call=r1');
+    // Before the record is known the argument is empty, and the host falls back to the space's link.
+    expect(evaluate(page!, { weApp: {}, modules: { call: { callRecordId: '' } } })).toBe('');
+  });
+
   it('shows only while you are alone with no picture, so a camera keeps your own picture', () => {
     const when = (over: Record<string, unknown> = {}, media: Record<string, unknown> = {}) =>
       evaluate(SOLO_HINT_WHEN, {

@@ -443,8 +443,11 @@ export interface SpaceStore {
   reactionOrders: Accessor<Record<string, string[]>>;
   /** Hold the order a record's reaction types are drawn in now. See `signalOrder.ts`. */
   holdReactionOrder: (record: string, ids: string[]) => void;
-  /** Copy a space's share link to the clipboard. No-op for a space that has none. */
-  copyShareLink: (uuid: string) => Promise<void>;
+  /**
+   * Copy a space's share link to the clipboard. No-op for a space that has none. With `page`, an
+   * address inside the space, the link opens that page.
+   */
+  copyShareLink: (uuid: string, page?: string) => Promise<void>;
   /** Copy a guest invite link — auto-creates account, auto-joins the space. No-op without a host. */
   copyGuestLink: (uuid: string) => Promise<void>;
   // Boot wiring (used by the boot controller, not by schemas)

@@ -67,6 +67,29 @@ export const JOIN_RECOVERY_WINDOW_MS = 5 * 60_000;
 export const JOIN_RECOVERY_FIRST_POLL_MS = 2_000;
 export const JOIN_RECOVERY_MAX_POLL_MS = 15_000;
 
+/**
+ * The link that reaches a shared space from outside, or one page of it.
+ *
+ * On the web an ordinary URL: `<origin>/space/<sharedId>`, and with `page` that address inside the
+ * space, as a template would navigate to it (`record/CollectionBlock?kind=call&id=…`), its query
+ * kept as written. Opening the link as a non-member runs the space gate's join, which keeps the
+ * address it was opened at, so the page is where they land.
+ *
+ * Off the web the link is the backend's own URI and never has a page: how a desktop build is
+ * addressed from outside is not decided, so this keeps what it always offered rather than invent a
+ * scheme.
+ */
+export function shareLinkOf(
+  ds: { sharedId?: string; sharedUri?: string },
+  location: { protocol: string; origin: string },
+  page?: string,
+): string {
+  if (!ds.sharedId) return '';
+  if (!location.protocol.startsWith('http')) return ds.sharedUri ?? ds.sharedId;
+  const inside = page?.replace(/^\/+/, '');
+  return `${location.origin}/space/${ds.sharedId}${inside ? `/${inside}` : ''}`;
+}
+
 /** When a join stops looking instant, so the UI can say so instead of spinning in silence. */
 export const JOIN_SLOW_AFTER_MS = 8_000;
 

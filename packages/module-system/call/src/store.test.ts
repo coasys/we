@@ -8,7 +8,7 @@
  * inspection.
  */
 import { markAction, markState, storeSurface } from '@we/module-shared';
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { parseCallMessage } from './protocol';
 import { createCallStore, STAGE_CONTROLS_PX, STAGE_GAP_PX, STAGE_PADDING_PX } from './store';
@@ -2020,6 +2020,87 @@ describe('transport and device lifetime', () => {
           });
         }
       });
+    });
+  });
+
+  describe('coming back to a call after a reload', () => {
+    /*
+      The tab's `sessionStorage`, as a small fake: what is under test is what the store writes and
+      reads, not the browser.
+    */
+    const KEY = 'we.call.rejoin';
+    let kept: Map<string, string>;
+
+    beforeEach(() => {
+      kept = new Map();
+      vi.stubGlobal('sessionStorage', {
+        getItem: (key: string) => kept.get(key) ?? null,
+        setItem: (key: string, value: string) => void kept.set(key, value),
+        removeItem: (key: string) => void kept.delete(key),
+      });
+    });
+    afterEach(() => vi.unstubAllGlobals());
+
+    const remembered = () => (kept.has(KEY) ? JSON.parse(kept.get(KEY)!) : null);
+    const entry = (datasetUri = 'inmemory://ds', recordId = 'rec-9') => ({ datasetUri, recordId });
+    const settleResume = async () => {
+      for (let i = 0; i < 6; i++) await Promise.resolve();
+    };
+
+    it('writes the space and the call record when the call is joined', async () => {
+      const { store } = callable();
+      await store.startCall();
+      await settleResume();
+
+      expect(remembered()).toEqual(entry('inmemory://ds', 'rec-1'));
+    });
+
+    it('forgets it when the call is left, so the next reload starts nothing', async () => {
+      const { store } = callable();
+      await store.startCall();
+      store.leave();
+
+      expect(remembered()).toBeNull();
+      const reloaded = callable();
+      await settleResume();
+      expect(reloaded.store.callId()).toBeNull();
+    });
+
+    it('forgets it when the space is deleted under the call', async () => {
+      const { store, removeDataset } = callable();
+      await store.startCall();
+      removeDataset('inmemory://ds');
+
+      expect(remembered()).toBeNull();
+    });
+
+    it('joins the remembered call again once its space is on screen', async () => {
+      kept.set(KEY, JSON.stringify(entry()));
+      const { store, activities } = callable();
+      await settleResume();
+
+      expect(store.callRecordId()).toBe('rec-9');
+      expect(store.callId()).not.toBeNull();
+      expect(activities.at(-1)).toMatchObject({ type: 'call', record: 'rec-9' });
+      // Joined with both devices off, as every join is: no permission prompt on a reload.
+      expect(store.media().audioEnabled).toBe(false);
+      expect(store.media().videoEnabled).toBe(false);
+    });
+
+    it('does nothing for a call in another space, and keeps it for when that space is on screen', async () => {
+      kept.set(KEY, JSON.stringify(entry('inmemory://other')));
+      const { store } = callable();
+      await settleResume();
+
+      expect(store.callId()).toBeNull();
+      expect(remembered()).toEqual(entry('inmemory://other'));
+    });
+
+    it('does nothing for an entry it cannot read', async () => {
+      kept.set(KEY, 'not json');
+      const { store } = callable();
+      await settleResume();
+      expect(store.callId()).toBeNull();
     });
   });
 });

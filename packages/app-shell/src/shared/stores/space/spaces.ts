@@ -82,6 +82,7 @@ import {
   joinErrorMessage,
   joinTargetOf,
   sharedIdOf,
+  shareLinkOf,
   transportGaveUp,
 } from './joining';
 import type { ShareTask, SpaceInput, SpaceInvite, SpaceRow } from './types';
@@ -435,11 +436,7 @@ export function createSpaceList(deps: SpaceListDeps) {
    * Built from the dataset's own `sharedId`/`sharedUri` rather than from `Space.url`, so it is right
    * for a joined-but-foreign dataset too, and needs no Space record to exist.
    */
-  const shareLinkFor = (ds: AppDataset): string => {
-    if (!ds.sharedId) return '';
-    const { protocol, origin } = platform.location();
-    return protocol.startsWith('http') ? `${origin}/space/${ds.sharedId}` : (ds.sharedUri ?? ds.sharedId);
-  };
+  const shareLinkFor = (ds: AppDataset, page?: string): string => shareLinkOf(ds, platform.location(), page);
 
   /**
    * A guest invite link: `/join/<sharedId>?host=<serverUrl>`.
@@ -1221,10 +1218,13 @@ export function createSpaceList(deps: SpaceListDeps) {
    * Here rather than in a schema because clipboard access is a browser API, and because the failure
    * is worth reporting: a denied clipboard permission is silent otherwise, and the user would be
    * left pasting whatever they had before.
+   *
+   * `page` makes it a link to one page of the space rather than the space: an address inside it, as
+   * a template navigates to it. See `shareLinkOf`.
    */
-  async function copyShareLink(uuid: string): Promise<void> {
+  async function copyShareLink(uuid: string, page?: string): Promise<void> {
     const ds = untrack(datasetStore.orderedDatasets).find((d) => d.id === uuid);
-    const link = ds ? shareLinkFor(ds) : '';
+    const link = ds ? shareLinkFor(ds, typeof page === 'string' ? page : undefined) : '';
     if (!link) return;
     if (await platform.copyText(link)) toasts.success('Link copied');
     else toasts.error('Could not copy the link');
