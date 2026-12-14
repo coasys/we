@@ -21,9 +21,11 @@
   align-items: flex-end;
   gap: var(--we-space-200, 0.5rem);
   padding: var(--we-space-200, 0.5rem);
-  border: var(--we-border-width, 2px) solid var(--we-role-border);
-  border-radius: var(--we-radius-pill, 9999px);
-  background: var(--we-role-surface);
+  // A theme's `components['capture-bar']` is read ahead of the defaults, as for every DS component.
+  border: var(--we-theme-capture-bar-border-width, var(--we-border-width, 2px)) solid
+    var(--we-theme-capture-bar-border, var(--we-role-border));
+  border-radius: var(--we-theme-capture-bar-radius, var(--we-radius-pill, 9999px));
+  background: var(--we-theme-capture-bar-fill, var(--we-role-surface));
   touch-action: none;
   user-select: none;
 
