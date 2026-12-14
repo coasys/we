@@ -58,6 +58,18 @@ export function updateSchema<T extends TemplateSchema | SchemaNode>(
     setSchema(
       produce((draft: T) => {
         for (const { path, value } of normalMuts) {
+          /*
+            No path: the whole tree is replaced, as `findMutations` asks of the root when its
+            `$localState` or `$queries` change. Without this, `path[-1]` is undefined, and the new
+            tree was written under a key named "undefined", which the next validation refused.
+          */
+          if (path.length === 0) {
+            const whole = draft as Record<string, unknown>;
+            const next = value as Record<string, unknown>;
+            for (const key of Object.keys(whole)) if (!(key in next)) delete whole[key];
+            Object.assign(whole, next);
+            continue;
+          }
           let target = draft as Record<string, unknown>;
           for (let i = 0; i < path.length - 1; i++) {
             const key = path[i];

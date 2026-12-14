@@ -1,6 +1,6 @@
 # Host contracts
 
-**Spec version 1.1.** Each contract carries its own semantic version, and every contract is still a
+**Spec version 1.2.** Each contract carries its own semantic version, and every contract is still a
 draft at `0.x` ([Versioning](#versioning)).
 
 A template reads and changes records through neutral surfaces every host provides: `$query`,
@@ -26,11 +26,12 @@ template can rely on, never how a host is built.
 
 ## Contents
 
-| File                               | What it holds                                                                                             |
-| ---------------------------------- | --------------------------------------------------------------------------------------------------------- |
-| [This file](#the-contracts)        | What a contract is, its members and events, grants, providing one, WE-host-only, versioning, conformance. |
-| [Members](members.md)              | Every member of every contract: shape, arguments, group, events. Generated from the definitions.          |
-| [`contracts.json`](contracts.json) | The same, as data, for tooling and for a host checking itself. Generated.                                 |
+| File                               | What it holds                                                                                                       |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| [This file](#the-contracts)        | What a contract is, its members and events, grants, providing one, a host's own contracts, versioning, conformance. |
+| [Members](members.md)              | Every member of every contract: shape, arguments, group, events. Generated from the definitions.                    |
+| [`contracts.json`](contracts.json) | The same, as data, for tooling and for a host checking itself. Generated.                                           |
+| [Session](session.md)              | Signing in, met at three depths: the host's part, the current step described as data, or the step alone.            |
 
 ## The contracts
 
@@ -38,13 +39,14 @@ template can rely on, never how a host is built.
 | --------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`navigation`](members.md#navigation)         | The address and moving around it: the path, its query, the person's spaces, the sections of the one on screen.                                                                                                                               |
 | [`view-state`](members.md#view-state)         | What is on screen and never stored in a space: the panels a template declared and their instances, scrolling to something, named clocks. Every host that draws has these.                                                                    |
+| [`session`](session.md)                       | Signing in at the depth a template chooses: the state, the current step described as data, and answering it. Never a secret.                                                                                                                 |
 | [`layout`](members.md#layout)                 | How declared panels are arranged where a host docks them in lanes: folded lanes, whether anything moved, putting it all back.                                                                                                                |
 | [`presence`](members.md#presence)             | Who else is in the space right now, and what this person says about themselves to them.                                                                                                                                                      |
 | [`identity`](members.md#identity)             | Who people are, as their profiles say: the person viewing, the people of the space, anybody named by a DID, and whom the person viewing has muted and what they have read.                                                                   |
 | [`space-settings`](members.md#space-settings) | The space a template is drawn in, what this person sees of it and their own settings for it. The space's own record changes through its operations.                                                                                          |
 | [`appearance`](members.md#appearance)         | Which template and theme this person sees and may choose between: those on offer, those on screen, switching, and their own choice for the space on screen.                                                                                  |
 | [`vocabulary`](members.md#vocabulary)         | The space's task states and kinds of involvement, ordered and normalised by one set of rules, with the ones still offered, and the workflow kept from the states.                                                                            |
-| [`entities`](members.md#entities)             | The kinds of record the space knows of, and how each is drawn, made and named: built-in, a module's, the community's own, and classes another app brought. Read-only.                                                                        |
+| [`record-types`](members.md#record-types)     | The kinds of record the space knows of, and how each is drawn, made and named: built-in, a module's, the community's own, and classes another app brought. Read-only.                                                                        |
 | [`workflows`](members.md#workflows)           | The space's workflows and the records going through them: where each stands, what is waiting on it, a workflow drawn, a record's moves; starting, asking or agreeing, taking an ask back.                                                    |
 | [`history`](members.md#history)               | Undo and redo by key, of this person's own acts: what each key would undo or redo, and the presses. An act is recorded by an operation invoked with `{ history: key }`, replayed whole or not at all, and a template sees only its own keys. |
 | [`shell`](members.md#shell)                   | An app's own chrome, where a host draws one: the person's spaces in their order, the views it opens above everything, the space's settings panel, the dialogs for a new space, the module launchers.                                         |
@@ -59,7 +61,7 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
 - **The name** is what a template writes: the contract's **namespace** and the member, read as
   `{ "$": "navigation.params.id" }` or called as `{ "$invoke": "navigation.navigate" }`. Each contract
   has one namespace, the camelCase of its id where they differ: `navigation`, `viewState`, `layout`,
-  `presence`, `identity`, `spaceSettings`, `appearance`, `vocabulary`, `entities`, `workflows`, `history`,
+  `presence`, `identity`, `spaceSettings`, `appearance`, `vocabulary`, `recordTypes`, `workflows`, `history`,
   `shell`.
   A member's name is
   unique across the contracts, and the definitions' tests fail on a repeat. The namespace says nothing about how the host holds the value; another host provides
@@ -67,8 +69,8 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
 - A host MUST provide a contract member under its namespace and MUST NOT provide it under any other
   name. A template that names one some other way — under a store its first host happened to keep it
   in — names nothing, and a validator SHOULD say which name to write. So the first segment of a name
-  tells a reader whether it travels: a contract namespace does; any other host name is
-  [host-only](#we-host-only).
+  tells a reader whether it travels: a neutral contract's namespace does, and a host's own root
+  ([A host's own contracts](#a-hosts-own-contracts)) says the template needs that host.
 - **State** is read in expressions. Its **shape** is written as a type expression (`string`,
   `string[]`, `Record<string, string>`, `{ id: string, … }[]`); a capitalised name such as `Space` is
   the record of that entity, with the fields its model declares. A host MUST answer a read with a
@@ -78,7 +80,7 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
   add fields of its own to it. A template written against one host would read such a field as if the
   contract promised it, and break on the next host; a validator counts the members a template names,
   not the fields it reads off a row, so it cannot say so. What a host keeps beside a contract's rows
-  is a member of its own, outside every contract, keyed by the row's id. A `Space` record (a shape
+  is a member of one of its own contracts, keyed by the row's id. A `Space` record (a shape
   naming an entity) carries the fields its model declares, which the model, not the host, decides.
 - **An action** is called through `$invoke` with its **arguments**, in order. A host MUST accept every
   argument listed and MUST ignore arguments beyond them: a template-tier call passes no more, and a
@@ -86,6 +88,40 @@ A member has a **name**, a **kind**, a **capability group**, and either a **shap
   an action answers is not part of the contract unless its description says so.
 - **Ambient** actions change only what this person is looking at and MAY run with nobody asking; every
   other action runs only during a gesture ([Gestures](../template/safety.md#gestures)).
+- **Defined by.** A contract over data another spec defines (record types, workflows, a space's
+  vocabulary) names that spec, and each of its members names the section that defines what it holds
+  or does (`definedBy` in the listing). A host provides such a member by implementing that section; the
+  contract adds only how a template reads it: its name, shape, group, events and freshness. A contract
+  over what only the host knows (the address, what is on screen, who is around) is its own definition.
+
+### Read status
+
+Every state member has a **read status** beside it, read by the member's name with `Status` after it:
+`recordTypes.declaredStatus`, `workflows.listStatus`. It is how a template tells an empty list from one
+not yet arrived, and it is the same shape as a hoisted query's
+([Template: queries](../template/query.md#hoisted-queries-queries)):
+
+```
+{ "state": "loading" | "ready" | "stale" | "error", "why"?: text }
+```
+
+| `state`   | The member's value                                                                                 |
+| --------- | -------------------------------------------------------------------------------------------------- |
+| `loading` | No answer yet; the value reads as its empty default.                                               |
+| `ready`   | The latest answer.                                                                                 |
+| `stale`   | An earlier answer: the host is asking again, or a later read failed and the earlier answer stands. |
+| `error`   | No answer: the first read failed. `why` says why, in words for a person.                           |
+
+- A member the listing marks **`loads`** is one the host answers later than a template first draws.
+  Its status reads `loading` until it has answered for the space on screen, and MAY read `loading`
+  again while the space on screen changes. A member not marked `loads` reads `ready` always.
+- A host MUST answer every state member's status with exactly this shape, and MUST NOT add a state.
+  Detail goes in `why`.
+- A name ending in `Status` is never a member of its own, so a member's status cannot collide with
+  another member, and no member says only that another has answered.
+- The renderer's `answered(status)` is true for any state but `loading`
+  ([Functions](../template/expressions.md#functions)): `answered(workflows.listStatus) && !count(workflows.list)`
+  is "there are none".
 
 ## Change events
 
@@ -137,7 +173,7 @@ naming another space, and a host MUST NOT let one reach another.
 ## Providing a contract
 
 A host that **provides** a contract at a version MUST provide every member that version lists, with
-the shapes, arguments and events it gives. A host MAY provide several contracts, all twelve, or none. A
+the shapes, arguments and events it gives. A host MAY provide several contracts, all of them, or none. A
 host that does not provide a contract answers its members as it answers any name outside the bag: no
 value, and an action that does nothing ([Degradation](../template/degradation-and-versioning.md#degradation)).
 Reading a contract's namespace whole, `{ "$": "shell" }`, says which: `true` where the host provides
@@ -148,6 +184,12 @@ lists a contract in `meta.requires.optionalContracts` gates the parts it draws f
 draws them inside chrome that is not a template's, does not provide it.
 
 A host SHOULD say which contracts, at which versions, it provides.
+
+A contract MAY bring **elements**: node types a template places for what only the host can draw,
+such as sign-in's credential field, whose value must never reach the template. A host providing the
+contract draws each of its elements with the props it lists ([`members.md`](members.md), "Elements").
+Placing one names the contract as writing a member does, and an element a contract brings belongs
+to no element catalog.
 
 A host that provides `layout` provides `view-state` too: the panels a layout arranges are the ones
 `view-state` declares and opens. The other way round does not hold. A host that shows one panel at a
@@ -168,22 +210,38 @@ answers.
 
 A template names the contracts it needs, by id, in `meta.requires.contracts`
 ([Declaring what a template requires](../template/catalogs.md#declaring-what-a-template-requires)),
-so a host can say what it lacks before drawing. Writing the list declares the template portable, and a
-validator then errs on a contract it names but does not list and on every host-only member it uses.
+so a host can say what it lacks before drawing. With the list written, a validator errs on a contract
+the template names but does not list.
 
-## WE-host-only
+## A host's own contracts
 
-A member a host offers templates outside every contract is **host-only**: it works on that host and
-nowhere else. WE writes each under the store that holds it (`spaceStore.myMentions`), so a store name
-in a template always means a host-only member. WE's own host has many: its account and runtime settings, its library and editor, and
-view models and writes that predate the neutral surfaces.
+Everything a host offers templates is in a contract. The contracts above are **neutral**: any host
+may provide them, and a template that needs only these, records, queries and operations runs on any
+host that does. A host MAY also offer contracts of **its own**, for what only it has: its account and
+runtime settings, its library and editor, the chrome only it draws.
 
-In a template that declares itself portable (`meta.requires.contracts`), a validator MUST report each
-host-only member it uses as an error; a deployment MAY hold its own templates to a recorded baseline while they
-convert. In any other template it SHOULD report them as advice, without refusing the template. Either
-way it SHOULD name the neutral equivalent where one exists (a `$query`, a field of a record a contract
-provides, `record.*` or a declared operation). Nothing a template writes may make a host-only member
-part of a contract; only a new contract version can.
+- A host's own contract is a contract like the neutral ones: members with kinds, shapes, groups and
+  events, and a semantic version. Its **id** is globally unique, an IRI under a name the host controls
+  (WE's are `we://app/<area>`: `we://app/session`, `we://app/themes`), so two hosts' contracts never
+  collide and a template names exactly one.
+- Its members are written under the host's **root** and the contract's **area**, one segment deeper
+  than a neutral namespace: WE's root is `weApp`, so `{ "$": "weApp.session.bootState" }` and
+  `{ "$invoke": "weApp.chrome.setCreateSpaceOpen" }`. A neutral namespace MUST NOT be the same as any
+  host's root.
+- A template lists one in `meta.requires.contracts` (or `optionalContracts`) by its id, as it lists a
+  neutral contract, and a validator holds it to the list in the same way. Listing one says the
+  template **needs that host**: a host that does not provide the contract refuses an install that
+  requires it, and a catalog of templates SHOULD label such a template as needing that host.
+- A host MUST NOT offer a template anything outside a contract. A name a template writes is a neutral
+  namespace, a host's root, a renderer binding, `record`, `ops` or `modules`: never the name of a
+  store or other object the host happens to keep behind it. A validator MUST report such a name as an
+  error and SHOULD say which name to write instead.
+- A member moves from a host's own contract to a neutral one only in a new version of each, never by
+  a template writing it under another name.
+
+WE's own contracts are listed in [`weApp.ts`](../../../packages/schema-system/shared/src/contracts/weApp.ts),
+and where WE keeps each member in `WE_APP_HOMES` in
+[`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts).
 
 ## Versioning
 
@@ -218,7 +276,9 @@ versions.
 
 This spec's own version is the format of the listing and the vectors. **1.1** added a state
 member's [freshness](#freshness), and to a vector a held backend (`backend`, `during`), somebody
-else's write (`peer`) and a declared operation as a case's action.
+else's write (`peer`) and a declared operation as a case's action. **1.2** put everything a host offers
+templates in a contract, adding [a host's own contracts](#a-hosts-own-contracts) and ending host-only
+members, and let a contract or member name the spec that defines its data (`definedBy`).
 
 ## Conformance
 
@@ -257,7 +317,7 @@ the default where it has none.
 | `modules`              | Capabilities the host offers, by their declaration alone, running wherever the person is: `{ "id", "name", "settings"?, "panels"?, "launchers"? }`, `settings` as a module declares them (`key`, `label`, `type`, `options`, `default`, `levels`); `panels` each `{ "name", "title", "icon" }`, a panel that asks a launcher for itself, its launcher's id `<id>:<name>`; `launchers` each `{ "key", "icon", "label" }`, one of the module's own, its id `<id>:<key>`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 | `panels`               | The panels the template on screen declares, as its `meta.panels` does ([Panels](../template/README.md)). Each one's `home` is its lane.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
 | `followSpaceTemplates` | `true`: the host shows each space with the template the space names (a `Space` record's `defaultTemplateId`, a template's JSON `id`) wherever this person has chosen none. Without it a host MAY draw every space its own way first, as WE's app does, so a case about a space's own template on screen sets it.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
-| `app`                  | The app the host draws around its spaces, where it has pages of its own: `{ "pages" }`, each page by the id it opens at. Held however the host keeps an app's pages.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `app`                  | The app the host draws around its spaces, where it has pages of its own or offers the space's assistant: `{ "pages", "offersAssistant" }`, each page by the id it opens at. Without `offersAssistant: true` a host MAY draw an app that declines the assistant, so a case about the assistant sets it. Held however the host keeps an app's pages.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              |
 | `prompts`              | How the person answers every prompt the host puts to them before something a template asked for: `"accept"` or `"decline"`. A host answers its join prompt (`navigation.joinSpace`) so; a case that raises a prompt without one fails.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
 
 Each case:
@@ -326,7 +386,7 @@ A declared operation in `action` or `setup` is called as the host's own surfaces
 person signed in and in the space on screen: what the case shows is what the operation does, and
 whether a template may call it is the operation's own grant ([Operations](../operations/README.md)).
 A case's operation never names another space. Its second argument may name the dataset it runs in
-the way `record.create` names one (`{ "dataset": "datasetStore.rootDataset" }`, the person's own
+the way `record.create` names one (`{ "dataset": "weApp.spaces.rootDataset" }`, the person's own
 records), as a template's call may.
 
 **Time does not pass in a case.** A clock that starts playing is read before it has moved, so a
@@ -347,7 +407,7 @@ more:
   `type`, `value`, `source`, `set`, `locked` and `lockedBy`; a panel instance by `panel`, `inputs`
   and `title`; a profile by the fields `ownProfile`'s shape names.
 - `profiles` compares sorted by `did`, in code-point order: the contract promises no order.
-- `entities` compares the kinds by `value` and `group`, what can be made by `value`, `group` and
+- `record-types` compares the kinds by `value` and `group`, what can be made by `value`, `group` and
   `via`, and the declared classes by `name`, `source` and `plumbing`. `displays` compares the kinds the
   world's spaces defined and `TaskBlock`, each by `entity`, `title`, `summary`, `media` and its fields'
   `name`, `role`, `options` and `vocabulary`: how every built-in kind is drawn is the record
@@ -361,7 +421,7 @@ more:
   `stalled` and what is waiting (`to`, `approvers`, `note`); a record's workflows by `workflow`,
   `state`, `waiting`, `stalled`, the names in `next` and each ask's `to`, `approvers`, `needs`, `note`
   and `mine`, in workflow-name order; a workflow drawn by `editable`, `archived`, `entities`, `rule`,
-  `fits`, `recordsLoaded`, its steps' `name`, `final`, `approvals` and `approverKind`, and each record's
+  `fits`, `recordsStatus`, its steps' `name`, `final`, `approvals` and `approverKind`, and each record's
   `record`, `state`, `stalled`, walk (`name`, `at`), `next` and waiting asks; a move in `history` by
   `from`, `to`, `approvers`, `evidence` and `note`. Labels are the host's words for names, and when
   something happened is the backend's stamp, so neither is compared.
@@ -389,20 +449,20 @@ for them, and are not compared.
 
 ### The cases
 
-| Contract         | What its cases show                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               |
-| ---------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `navigation`     | The address read apart, inside a space and out; each form of path `navigate` resolves (`~/`, `?`, `..`, absolute, a query of record ids); `setParam` writing, removing, pushing and writing what is there; Back; going to another space with and without the section on screen, or to one named; following a reference to a record, a space and a person; a space somebody else renamed reaching the list once it is visited; this person's own rename read in the list before the backend answers. Asking to join a space, refused at the host's prompt, which changes nothing; and agreed to, which goes to it. |
-| `view-state`     | Declared panels closed and put back, opened again with inputs, brought forward and closed by instance; a scroll that is no state; a clock configured, played with and without a range, paused, toggled, sought by milliseconds, by date, to everything and by fraction, and its speed and loop set. A record's reaction order held; every held order gone when the address changes.                                                                                                                                                                                                                               |
-| `layout`         | The arrangement as declared; a declared panel closed and put back; lanes toggled, folded, unfolded and folded again; a reset, and a reset of nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| `presence`       | The roster of a shared space and of a personal one; availability, and invisible; activities said, replaced and withdrawn by id and by type; moving page.                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
-| `identity`       | Profiles, members, mutes and read markers as the world gives them; an unnamed person's assembled name; members and read markers following the space on screen while the mute list stays; this person's own read marker moved before the backend answers. A node read, through the contract; this person's own words, picture set and taken away, and where they are, each changed.                                                                                                                                                                                                                                |
-| `space-settings` | The space on screen and outside one, with its defaults; a picture made ready for the record, which changes nothing; a section hidden and shown again; a module hidden; this person's own setting set and cleared, and read before the backend answers. The policy as this person reads it.                                                                                                                                                                                                                                                                                                                        |
-| `appearance`     | What is on offer in a space and outside one, and the theme on screen in each; a space's own template on screen on arrival, where the host follows the space; switching to the space's template; choosing it over the default; a theme chosen for the space, the one that shows anyway, withdrawn, chosen by option, and following the person's own default; a theme the space holds renamed by this person, read before the backend answers. The host's own brand where no app brings one; the dark side of themes chosen.                                                                                        |
-| `vocabulary`     | States arranged in part, then by what each counts as; states never arranged, tied by slug; a state withdrawn, listed and not offered; kinds by what each means, one stored as a comma-separated string, one made for a list of kinds; this person's own arrangement read before the backend answers; somebody else's rename arriving with nobody here doing anything; a workflow kept where a state asks for agreement, and none where none does.                                                                                                                                                                 |
-| `entities`       | The kinds of a space that defined nothing, every class from where it is declared; a kind the community defined, made first, drawn from its own declaration and offered to a pass; a state named by the community offered by a task's status at once.                                                                                                                                                                                                                                                                                                                                                              |
-| `workflows`      | The workflows a space has, one put away, with the records going through each and what is waiting on them; what the backend can enforce; a record started; a move made, a move left waiting on a second person, and agreeing as asking for the same move, each answering what it came to; this person's ask taken back; a record's moves read; a task asked into a state that asks for agreement, through the workflow the host keeps from the states.                                                                                                                                                             |
-| `history`        | A move undone, so it can be redone; an act of two cards somebody has disturbed since dropped whole, the act before it left as it was; a redo after an undo; a delete nothing can put back forgetting the key; and another template on screen reading none of the first one's keys.                                                                                                                                                                                                                                                                                                                                |
-| `shell`          | A host view opened, one of the app's own pages opened, a view closed, and an id nothing answers to opening nothing; the space's settings opened at a section, at one the host does not have, and closed; the dialogs for a new space asked for, which change nothing a template reads; the launchers of a module's panel and of its own, and a panel opened from its launcher. The person's spaces in their stored order, then the one it does not name; a space everybody may join first, beside shared, personal and not-yet-a-space rows; no row carrying a way into its space.                                |
+| Contract         | What its cases show                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `navigation`     | The address read apart, inside a space and out; each form of path `navigate` resolves (`~/`, `?`, `..`, absolute, a query of record ids); `setParam` writing, removing, pushing and writing what is there; Back; going to another space with and without the section on screen, or to one named; following a reference to a record, a space and a person; a space somebody else renamed reaching the list once it is visited; this person's own rename read in the list before the backend answers. Asking to join a space, refused at the host's prompt, which changes nothing; and agreed to, which goes to it.                                                                                                          |
+| `view-state`     | Declared panels closed and put back, opened again with inputs, brought forward and closed by instance; a scroll that is no state; a clock configured, played with and without a range, paused, toggled, sought by milliseconds, by date, to everything and by fraction, and its speed and loop set. A record's reaction order held; every held order gone when the address changes.                                                                                                                                                                                                                                                                                                                                        |
+| `layout`         | The arrangement as declared; a declared panel closed and put back; lanes toggled, folded, unfolded and folded again; a reset, and a reset of nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `presence`       | The roster of a shared space and of a personal one; availability, and invisible; activities said, replaced and withdrawn by id and by type; moving page.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `identity`       | Profiles, members, mutes and read markers as the world gives them; an unnamed person's assembled name; members and read markers following the space on screen while the mute list stays; this person's own read marker moved before the backend answers. A node read, through the contract; this person's own words, picture set and taken away, and where they are, each changed.                                                                                                                                                                                                                                                                                                                                         |
+| `space-settings` | The space on screen and outside one, with its defaults; a picture made ready for the record, which changes nothing; a section hidden and shown again; a module hidden; this person's own setting set and cleared, and read before the backend answers. The policy as this person reads it.                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `appearance`     | What is on offer in a space and outside one, and the theme on screen in each; a space's own template on screen on arrival, where the host follows the space; switching to the space's template; choosing it over the default; a theme chosen for the space, the one that shows anyway, withdrawn, chosen by option, and following the person's own default; a theme the space holds renamed by this person, read before the backend answers. The host's own brand where no app brings one; the dark side of themes chosen.                                                                                                                                                                                                 |
+| `vocabulary`     | States arranged in part, then by what each counts as; states never arranged, tied by slug; a state withdrawn, listed and not offered; kinds by what each means, one stored as a comma-separated string, one made for a list of kinds; this person's own arrangement read before the backend answers; somebody else's rename arriving with nobody here doing anything; a workflow kept where a state asks for agreement, and none where none does.                                                                                                                                                                                                                                                                          |
+| `record-types`   | The kinds of a space that defined nothing, every class from where it is declared; a kind the community defined, made first, drawn from its own declaration and offered to a pass; a state named by the community offered by a task's status at once. The community's own models listed with their versions and what is wrong with them, and the built-in entities whose AI hints a space may tune.                                                                                                                                                                                                                                                                                                                         |
+| `workflows`      | The workflows a space has, one put away, with the records going through each and what is waiting on them; what the backend can enforce; a record started; a move made, a move left waiting on a second person, and agreeing as asking for the same move, each answering what it came to; this person's ask taken back; a record's moves read; a task asked into a state that asks for agreement, through the workflow the host keeps from the states.                                                                                                                                                                                                                                                                      |
+| `history`        | A move undone, so it can be redone; an act of two cards somebody has disturbed since dropped whole, the act before it left as it was; a redo after an undo; a delete nothing can put back forgetting the key; and another template on screen reading none of the first one's keys.                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `shell`          | A host view opened, one of the app's own pages opened, a view closed, and an id nothing answers to opening nothing; the space's settings opened at a section, at one the host does not have, and closed; the dialogs for a new space asked for, which change nothing a template reads; the dialogs for a model and its AI hints asked for, which change nothing a template reads, and a model deleted, past the host's prompt; the launchers of a module's panel and of its own, and a panel opened from its launcher. The person's spaces in their stored order, then the one it does not name; a space everybody may join first, beside shared, personal and not-yet-a-space rows; no row carrying a way into its space. |
 
 Every action of every contract is called by at least one case, and every state member is read by at
 least one.
@@ -427,8 +487,8 @@ browser platform),
 worlds), [`record-contracts.test.tsx`](../../../packages/schema-system/conformance/tests/record-contracts.test.tsx)
 (recording, `pnpm --filter @we/template-conformance record`). The vectors:
 [`vectors/contracts.json`](../../../packages/schema-system/conformance/vectors/contracts.json). Pinned by:
-[`contracts.test.tsx`](../../../packages/schema-system/conformance/tests/contracts.test.tsx) (every vector
-run again from the file on WE's stores, under Solid),
+[`contracts.test.tsx`](../../../packages/schema-system/conformance/tests/contracts.test.tsx) and its parts
+`contracts-2` to `contracts-4` (every vector run again from the file on WE's stores, under Solid),
 [`contractsNeutral.test.ts`](../../../packages/schema-system/conformance/tests/contractsNeutral.test.ts)
 (the same with no framework and no DOM) and
 [`contractsCoverage.test.ts`](../../../packages/schema-system/conformance/tests/contractsCoverage.test.ts)
@@ -438,9 +498,10 @@ run again from the file on WE's stores, under Solid),
 
 Implemented by: [`contracts.ts`](../../../packages/schema-system/shared/src/contracts/contracts.ts)
 (the definitions), [`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts)
-(WE's bag, whose groups each member keeps), [`hostOnly.ts`](../../../packages/schema-system/shared/src/contracts/hostOnly.ts)
-and [`equivalents.ts`](../../../packages/schema-system/shared/src/contracts/equivalents.ts) (the
-WE-host-only report). Pinned by: [`contracts.test.ts`](../../../packages/schema-system/shared/tests/contracts.test.ts),
+(WE's bag, whose groups each member keeps), [`weApp.ts`](../../../packages/schema-system/shared/src/contracts/weApp.ts)
+and [`weAppUses.ts`](../../../packages/schema-system/shared/src/contracts/weAppUses.ts) (WE's own
+contracts, and the count of a template's uses of them). Pinned by: [`contracts.test.ts`](../../../packages/schema-system/shared/tests/contracts.test.ts),
 [`contractSpec.test.ts`](../../../packages/schema-system/shared/tests/contractSpec.test.ts) (the listing is
 current), [`hostContracts.test.ts`](../../../packages/app-shell/tests/hostContracts.test.ts)
-(every member is classified as the bag classifies it).
+(every member is classified as the bag classifies it, and every member a template reaches is in
+exactly one contract).

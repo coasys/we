@@ -11,9 +11,17 @@ if (!synced.isFile()) {
 def seeded = new groovy.json.JsonSlurper().parse(synced, 'UTF-8')
 // A string resource reads \, ' and " as markup, and a leading @ or ? as a reference.
 def resourceText = { String value -> value.replaceAll(/([\\'"])/, '\\\\$1').replaceAll(/^([@?])/, '\\\\$1') }
+// The launcher icon is the seed's too: `@we/brand` renders it into seed-res/ on every build of WE.
+def seedRes = file('seed-res')
+if (!seedRes.isDirectory()) {
+    throw new GradleException("No ${seedRes}: build WE for this seed first (`pnpm build:coasys` at the repo root).")
+}
 
 android {
     namespace = "org.coasys.app"
+    sourceSets {
+        main.res.srcDirs += seedRes
+    }
     compileSdk = rootProject.ext.compileSdkVersion
     defaultConfig {
         applicationId seeded.appId

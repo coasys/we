@@ -64,11 +64,37 @@ when there is no `args`.
 - A path naming nothing in the bag (no such store, no such action, or one the bag does not grant)
   does nothing, and nothing else breaks. A validator reports an unknown store or action.
 
-**Lifecycle callbacks.** `onSuccess`, `onError` and `onFinally` are lists of handlers. When the
-action answers with a promise, `onSuccess` runs after it resolves, with `result` bound to the value,
-or `onError` after it rejects, with `result` bound to the error (its `message` readable); `onFinally`
-runs after either. When the action answers with anything other than a promise, no callback runs.
-Callbacks run as part of the gesture that started the call ([Gestures](safety.md#gestures)).
+**How an action ends.** Every `$invoke` ends one of three ways, whatever the action: a record write,
+a declared operation, a workflow move, a host action. Each has a list of handlers:
+
+| Ends      | Means                                                                | Runs        | `result` is                                   |
+| --------- | -------------------------------------------------------------------- | ----------- | --------------------------------------------- |
+| `done`    | It happened.                                                         | `onSuccess` | What the action answered (a new id, a record) |
+| `pending` | It was asked and recorded, and happens later by itself, or does not. | `onPending` | `{ status: "pending", why, … }`               |
+| `refused` | Nothing happened.                                                    | `onRefused` | `{ status: "refused", why, message? }`        |
+
+`onFinally` runs after any of them, with `result` the outcome (`{ status, why?, value? }`). `message`
+is a sentence for a person. `why` is the kind:
+
+| `why`         | Ends      | Because                                                                                                                                                                                                       |
+| ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `approvals`   | `pending` | A move waits for agreement ([Workflows: moves](../workflows/moves.md#outcomes)).                                                                                                                              |
+| `unconfirmed` | `pending` | The backend has not said yet; what happened arrives by watching.                                                                                                                                              |
+| `stalled`     | `pending` | Two agreed moves wait on each other, and one has to be withdrawn.                                                                                                                                             |
+| `declined`    | `refused` | The person declined the host's confirmation ([Confirmation](safety.md#confirmation-of-destructive-actions)).                                                                                                  |
+| `no-gesture`  | `refused` | Nobody asked ([Gestures](safety.md#gestures)).                                                                                                                                                                |
+| `failed`      | `refused` | It broke, with no reason of its own.                                                                                                                                                                          |
+| any other     | `refused` | The reason the refusing spec names: a policy's (`not-permitted`, `condition`, …, [Policy: refusals](../policy/judgement.md#refusals)), a move's (`not-allowed`, `unmet`), an operation's (`recordExists`, …). |
+
+- New `why` values are added without a new version. A template MUST handle one it does not know by
+  its status: an unknown refusal is a refusal.
+- A host MUST end every call it runs in exactly one of the three, and MUST NOT run more than one of
+  `onSuccess`, `onPending` and `onRefused` for it. An action that throws is `refused`, `why` being
+  its own reason where it carries one, else `failed`.
+- An action answering at once ends at once, and its handlers run then; one answering later ends when
+  it settles. Handlers run as part of the gesture that started the call ([Gestures](safety.md#gestures)).
+- A value an action answers that merely has a `status` key (a task record) is `done` with that value:
+  a host builds an outcome, it never reads one off a value.
 
 What actions exist, what they take and what they answer are the bag's: the host's
 [profiles](../host-contracts/README.md) and the modules' stores ([Catalogs](catalogs.md)). Two families of action are neutral and specified
@@ -117,14 +143,16 @@ options object as its second argument. Besides `dataset`, it may carry:
 
 ---
 
-Implemented by: [`invoke.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.ts);
+Implemented by: [`invoke.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.ts),
+[`outcome.ts`](../../../packages/schema-system/shared/src/outcome.ts);
 previews by `operationNamespaces` in
 [`templateSurface.ts`](../../../packages/app-shell/src/shared/registries/templateSurface.ts).
 Pinned by: [`invoke.test.ts`](../../../packages/schema-system/shared/src/propResolvers/invoke.test.ts),
 [`invokeOperation.test.ts`](../../../packages/app-shell/tests/invokeOperation.test.ts) (previews);
 render vectors `render.handler.invoke`, `render.handler.invoke-no-args`,
-`render.handler.invoke-event-detail`, `render.handler.on-success`, `render.handler.on-error`,
-`render.handler.sync-lifecycle`, `render.handler.missing-method`.
+`render.handler.invoke-event-detail`, `render.handler.on-success`, `render.handler.on-refused`,
+`render.handler.on-pending`, `render.handler.refused-typed`, `render.handler.status-is-a-value`,
+`render.handler.sync-done`, `render.handler.missing-method`.
 
 ## `$setLocal`
 
@@ -305,6 +333,11 @@ removes the parameter.
 
 **On mount**, the field's value is the URL parameter when there is one, else the stored value when
 there is one, else the declared initial.
+
+**When the address changes the parameter** (a link, Back, Forward) while the field is mounted, the
+field takes its value again by the same rule. A field on a node that stays mounted across pages, such
+as a template's root, so follows a link to `?shelf=mine`. A write's own mirror reads back as the value
+just written.
 
 A host without a URL binding treats `syncParam` as plain local state; one without device storage
 does the same for `persist`.

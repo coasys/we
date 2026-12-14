@@ -1,4 +1,4 @@
-import type { EntityManifest } from '@we/backend-shared';
+import { CORE_RECORD_NAMESPACE, type EntityManifest } from '@we/backend-shared';
 
 import { AudioBlock } from './AudioBlock';
 import { CalloutBlock } from './CalloutBlock';
@@ -27,6 +27,7 @@ import { VideoBlock } from './VideoBlock';
 export * from './types';
 import { AgentSettings } from './AgentSettings';
 import { Amendment } from './Amendment';
+import { BundleListing } from './BundleListing';
 import { EdgeRoute } from './EdgeRoute';
 import { ModelRun } from './ModelRun';
 import { MutedAgent } from './MutedAgent';
@@ -60,6 +61,7 @@ export { WE_NODE_ENTITY, WE_NODE_RELATIONS };
 export const CORE_DEFS: Record<string, CoreEntityDef> = {
   AgentSettings,
   AudioBlock,
+  BundleListing,
   CalloutBlock,
   CodeBlock,
   CollectionBlock,
@@ -109,6 +111,8 @@ function assemble(def: CoreEntityDef) {
 
 export const CORE_MANIFEST: EntityManifest = {
   version: '4',
+  // Every built-in field declares its predicate, so this names only the classes: `we://Space`.
+  namespace: CORE_RECORD_NAMESPACE,
   entities: {
     ...Object.fromEntries(Object.entries(CORE_DEFS).map(([name, def]) => [name, assemble(def)])),
     WeNode: WE_NODE_ENTITY,

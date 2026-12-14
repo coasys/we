@@ -6,7 +6,7 @@ import { relative, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 
 import type { ContextData } from '../contextTypes.js';
-import { CONTRACT_NAMESPACES, hostOnlyUses as hostOnlyUsesOf } from '../contracts/index.js';
+import { CONTRACT_NAMESPACES, weAppUses } from '../contracts/index.js';
 import { expandDefinitions } from '../definitions.js';
 import {
   asBuiltIn,
@@ -14,9 +14,6 @@ import {
   buildValidationContext,
   requiresIssues,
   validateSemantic,
-  type ValidationContext,
-  withHostOnlyBaseline,
-  withHostOnlyReport,
   withOwnModule,
 } from '../semanticValidation.js';
 import type { SchemaNode } from '../types.js';
@@ -58,14 +55,10 @@ const reset = '\x1b[0m';
  *   host's, so the judge is handed in rather than known here.
  * - `--host-built <file>`: a module exporting the chrome the host builds in code (a docked panel's
  *   frame, the slot registry's composition), measured last and not validated — see the module.
- * - `--report <file>`: also write every WE-host-only use, one row per schema and member, as
- *   tab-separated values.
- * - `--baseline <file>`: the WE-host-only uses each portable template is held to while it converts —
- *   see "The baseline" below.
- * - `--lower-baseline`: write that file again with every count lowered to what is used now. It never
- *   raises one. Run by hand, and the result committed; nothing else writes the file.
- * - `--every-member-named`: also fail on a store member a template could reach that none of what was
- *   read names. Only meaningful over everything WE ships, which is how `pnpm validate:schemas` runs it.
+ * - `--report <file>`: also write every use of WE's own app contracts (`weApp.<area>.<member>`), one
+ *   row per schema and member, as tab-separated values.
+ * - `--every-member-named`: also fail on a member of WE's app contracts that none of what was read
+ *   names. Only meaningful over everything WE ships, which is how `pnpm validate:schemas` runs it.
  */
 interface Args {
   schemaPaths: string[];
@@ -74,8 +67,6 @@ interface Args {
   hostBuilt: string[];
   bundleJudge?: string;
   report?: string;
-  baseline?: string;
-  lowerBaseline: boolean;
   everyMemberNamed: boolean;
 }
 
@@ -85,7 +76,6 @@ function parseArgs(argv: string[]): Args {
     pieceDirs: [],
     bundleDirs: [],
     hostBuilt: [],
-    lowerBaseline: false,
     everyMemberNamed: false,
   };
   for (let i = 0; i < argv.length; i++) {
@@ -100,8 +90,6 @@ function parseArgs(argv: string[]): Args {
     else if (arg === '--host-built') parsed.hostBuilt.push(resolve(value()));
     else if (arg === '--bundle-judge') parsed.bundleJudge = resolve(value());
     else if (arg === '--report') parsed.report = value();
-    else if (arg === '--baseline') parsed.baseline = resolve(value());
-    else if (arg === '--lower-baseline') parsed.lowerBaseline = true;
     else if (arg === '--every-member-named') parsed.everyMemberNamed = true;
     else parsed.schemaPaths.push(arg);
   }
@@ -239,9 +227,7 @@ try {
 }
 // context.json is written by @we/ai-context's generator from the same ContextData type.
 const contextData = JSON.parse(contextJson) as ContextData;
-// Every schema is also told which store members it uses outside the host contracts — one line
-// each, as advice: see `withHostOnlyReport`.
-const validationContext = withHostOnlyReport(buildValidationContext(contextData));
+const validationContext = buildValidationContext(contextData);
 
 /**
  * Which module a schema file belongs to, if any — the nearest `package.json` above it that is a
@@ -273,64 +259,6 @@ function ownModuleOf(filePath: string): string | undefined {
   return undefined;
 }
 
-/*
-  The baseline.
-
-  A template that writes `meta.requires.contracts` says it runs on any host with those contracts, so
-  each WE-host-only use in it is an error. WE's own space and view templates must say so (below), and
-  were written against WE's stores long before there were contracts; converting them is work done a
-  member at a time. So each is held to a recorded count per member, per composed template — the tree
-  validated, after its shapes are expanded and its kit fragments built — and the count moves one way:
-
-  - above it, or a member it does not hold, is an error — a use added to a template meant to travel;
-  - below it is an error too, until the lower count is recorded (`--lower-baseline`), in the change
-    that lowered it, so a use converted away cannot quietly come back.
-
-  A template is keyed by its id and where it is written: an export and its file, or a bundle's
-  template id and the bundle. A member whose count reaches zero leaves its template's entry, and a
-  template whose entry empties leaves the file.
-*/
-interface Baseline {
-  version: 1;
-  templates: Record<string, Record<string, number>>;
-}
-
-function readBaseline(path: string | undefined): Baseline {
-  if (!path || !existsSync(path)) return { version: 1, templates: {} };
-  return JSON.parse(readFileSync(path, 'utf-8')) as Baseline;
-}
-
-const baseline = readBaseline(args.baseline);
-/** What `--lower-baseline` writes: each entry visited, lowered to what is used now. */
-const lowered: Baseline['templates'] = {};
-/** Every key a portable template answered to this run; any other in the file is stale. */
-const visited = new Set<string>();
-
-/**
- * The context a portable template is judged with, held to its entry in the baseline — lowered first,
- * when asked to, to what it uses now. Raising is never done here: a count can only come down.
- */
-function heldTo(key: string, schema: unknown, context: ValidationContext): ValidationContext {
-  visited.add(key);
-  const recorded = baseline.templates[key] ?? {};
-  let entry = recorded;
-  if (args.lowerBaseline) {
-    const uses = new Map(hostOnlyUsesOf(schema, context.storeMembers).map((use) => [use.member, use.count]));
-    entry = Object.fromEntries(
-      Object.entries(recorded)
-        .map(([member, count]) => [member, Math.min(count, uses.get(member) ?? 0)] as const)
-        .filter(([, count]) => count > 0),
-    );
-    if (Object.keys(entry).length) lowered[key] = entry;
-  }
-  return withHostOnlyBaseline(context, entry);
-}
-
-/** Whether a schema says it is portable: it writes `meta.requires.contracts`. */
-function declaresPortable(schema: unknown): boolean {
-  return (schema as { meta?: { requires?: { contracts?: unknown } } } | null)?.meta?.requires?.contracts !== undefined;
-}
-
 /** The template a schema composes to: its shapes expanded, as the renderer and the validator read it. */
 function composed(schema: unknown): unknown {
   return schema && typeof schema === 'object' && 'meta' in schema ? expandDefinitions(schema as SchemaNode) : schema;
@@ -358,7 +286,7 @@ function isHostChrome(filePath: string): boolean {
 }
 
 /**
- * Which kind of template a schema is, for the host-only figure. WE's own chrome — the shell's
+ * Which kind of template a schema is, for the needs-WE figure. WE's own chrome — the shell's
  * templates and fragments (settings, the boot screen, the sidebar) and the app shell's schemas — is
  * `app`, whatever its `meta.role`: it is drawn by WE for WE, as an app-role template is. A module's
  * own panels are `module chrome`. Anything else is its `meta.role` (absent means shell), or, with no
@@ -372,13 +300,13 @@ function roleOf(schema: unknown, filePath: string, own: string | undefined): str
   return 'template fragment';
 }
 
-/** By member, the capability group the host grants it under: `spaceStore.firstScreenOpen` → `content`. */
+/** By member, the capability group the host grants it under: `weApp.spaces.firstScreenOpen` → `content`. */
 const memberGroups = new Map<string, string>();
 for (const store of contextData.storeEntries)
   for (const [member, group] of Object.entries(store.groups ?? {})) memberGroups.set(`${store.name}.${member}`, group);
 
 /**
- * The measurement: every WE-host-only use, once, where it is written.
+ * The measurement: every use of WE's own app contracts, once, where it is written.
  *
  * One `seen` set for the whole run, so an object reached twice — a settings section the Settings page
  * embeds and its own panel draws, a fragment two pieces import — is counted at the first schema that
@@ -395,8 +323,8 @@ interface Measured {
 }
 const measured: Measured[] = [];
 const seen = new WeakSet<object>();
-function measure(entry: Omit<Measured, 'uses'>, schema: unknown, members: ReadonlyMap<string, ReadonlySet<string>>) {
-  const uses = hostOnlyUsesOf(schema, members, { seen }).map(({ member, count }) => ({ member, count }));
+function measure(entry: Omit<Measured, 'uses'>, schema: unknown) {
+  const uses = weAppUses(schema, { seen });
   if (uses.length) measured.push({ ...entry, uses });
 }
 
@@ -440,13 +368,11 @@ for (const filePath of files) {
     if ((own && !contributed) || isHostChrome(filePath)) judged = asHostChrome(judged);
     if (builtIn) judged = asBuiltIn(judged);
     const tree = composed(result.schema);
-    if (declaresPortable(tree)) judged = heldTo(`${result.name}@${relative(repoRoot, filePath)}`, tree, judged);
     const semantic = validateSemantic(tree, judged);
 
     measure(
       { file: relative(repoRoot, filePath), name: result.name, role: roleOf(result.schema, filePath, own) },
       result.schema,
-      validationContext.storeMembers,
     );
 
     const allErrors = [...structural.errors, ...semantic.errors];
@@ -463,7 +389,7 @@ for (const filePath of files) {
     const counts = [
       errors.length > 0 ? `${red}${errors.length} error${errors.length > 1 ? 's' : ''}${reset}` : '',
       warnings.length > 0 ? `${yellow}${warnings.length} warning${warnings.length > 1 ? 's' : ''}${reset}` : '',
-      notes.length > 0 ? `${blue}host-only${reset}` : '',
+      notes.length > 0 ? `${blue}notes${reset}` : '',
     ]
       .filter(Boolean)
       .join(', ');
@@ -498,7 +424,6 @@ for (const filePath of [...pieceFiles, ...args.hostBuilt]) {
     measure(
       { file: relative(repoRoot, filePath), name: result.name, role: roleOf(result.schema, filePath, undefined) },
       result.schema,
-      validationContext.storeMembers,
     );
 }
 
@@ -541,12 +466,11 @@ for (const bundleFile of bundleFiles) {
     totalErrors++;
     continue;
   }
-  const members = validationContext.storeMembers;
-  if (bundle.app) measure({ file: relPath, name: 'app', role: 'bundle app' }, bundle.app, members);
-  if (bundle.bootScreen) measure({ file: relPath, name: 'bootScreen', role: 'bundle app' }, bundle.bootScreen, members);
-  if (bundle.base) measure({ file: relPath, name: 'base', role: 'bundle app' }, bundle.base, members);
+  if (bundle.app) measure({ file: relPath, name: 'app', role: 'bundle app' }, bundle.app);
+  if (bundle.bootScreen) measure({ file: relPath, name: 'bootScreen', role: 'bundle app' }, bundle.bootScreen);
+  if (bundle.base) measure({ file: relPath, name: 'base', role: 'bundle app' }, bundle.base);
   for (const page of bundle.pages ?? [])
-    measure({ file: relPath, name: `pages/${page.id ?? '?'}`, role: 'bundle app' }, page, members);
+    measure({ file: relPath, name: `pages/${page.id ?? '?'}`, role: 'bundle app' }, page);
   let bundleHasIssues = false;
   const screenIssues = preSessionIssues?.(bundle) ?? [];
   for (const part of new Set(screenIssues.map((issue) => issue.part))) {
@@ -566,16 +490,14 @@ for (const bundleFile of bundleFiles) {
         role: template.meta?.role === 'view' ? 'view' : 'shell',
       },
       template,
-      members,
     );
     /*
       A space template or section a bundle carries is one of WE's own space templates when the bundle
-      is WE's: it must declare what it requires, and is held to the baseline where it does. Only what
-      it declares is judged here; the rest is the install's (see above).
+      is WE's: it must declare what it requires. Only what it declares is judged here; the rest is the
+      install's (see above).
     */
     const tree = composed(template);
-    const key = `${template.id ?? '?'}@${relPath}`;
-    const judged = asBuiltIn(declaresPortable(tree) ? heldTo(key, tree, validationContext) : validationContext);
+    const judged = asBuiltIn(validationContext);
     const issues = requiresIssues(tree, judged).filter((issue) => issue.severity === 'error');
     if (!issues.length) continue;
     bundleHasIssues = true;
@@ -591,57 +513,28 @@ for (const bundleFile of bundleFiles) {
 }
 
 /*
-  An entry no portable template answered to: the template was renamed, moved, removed, or stopped
-  declaring itself portable. Its uses went with it, so the baseline is lower than it says.
-*/
-if (args.baseline && !args.lowerBaseline)
-  for (const key of Object.keys(baseline.templates))
-    if (!visited.has(key)) {
-      totalErrors++;
-      console.log(
-        `\n${red}✗${reset} ${relative(process.cwd(), args.baseline)}: "${key}" names no portable template now: lowered; run \`pnpm validate:schemas --lower-baseline\` and commit it.`,
-      );
-    }
-
-/*
-  Every member named. A store member outside the host contracts is in the template bag for a
-  template to name; one that nothing WE ships names is surface with no reader — public API kept
-  only by accident, and for a destructive action, a way in for a template nobody meant to have it.
-  So over everything WE ships, each must be named somewhere: by a template, a piece, a bundle or
-  what the host builds. One that is not either goes, or becomes wiring that host code alone drives.
-  Contract members are exempt — they are promised to templates outside this repository — and so is
-  the record pseudo-store, which `record.*` handlers reach.
+  Every member named. A member of WE's app contracts is in the template bag for a template to name;
+  one that nothing WE ships names is surface with no reader — kept only by accident, and for a
+  destructive action, a way in for a template nobody meant to have it. So over everything WE ships,
+  each must be named somewhere: by a template, a piece, a bundle or what the host builds. One that is
+  not either goes, or becomes wiring that host code alone drives. The neutral contracts are exempt —
+  they are promised to templates outside this repository — and so is the record pseudo-store, which
+  `record.*` handlers reach.
 */
 if (args.everyMemberNamed) {
   const named = new Set(measured.flatMap((entry) => entry.uses.map((use) => use.member)));
   const unnamed = contextData.storeEntries
-    .filter((store) => store.name !== 'record' && !CONTRACT_NAMESPACES.has(store.name))
+    .filter((store) => store.name !== 'record' && !CONTRACT_NAMESPACES.has(store.name) && !store.name.startsWith('$'))
     .flatMap((store) => [...Object.keys(store.state), ...store.actions].map((member) => `${store.name}.${member}`))
     .filter((member) => !named.has(member))
     .sort();
   if (unnamed.length) {
     totalErrors++;
     console.log(
-      `\n${red}✗${reset} ${unnamed.length} store member${unnamed.length === 1 ? '' : 's'} a template could reach that nothing WE ships names — delete each, or make it wiring in templateSurface.ts:`,
+      `\n${red}✗${reset} ${unnamed.length} member${unnamed.length === 1 ? '' : 's'} a template could reach that nothing WE ships names — delete each, or make it wiring in templateSurface.ts:`,
     );
     for (const member of unnamed) console.log(`  ${member}`);
   }
-}
-
-if (args.lowerBaseline) {
-  if (!args.baseline) {
-    console.error(`${red}✗${reset} --lower-baseline needs --baseline <file>`);
-    process.exit(1);
-  }
-  const sorted = (entry: Record<string, number>) =>
-    Object.fromEntries(Object.entries(entry).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0)));
-  const templates = Object.fromEntries(
-    Object.keys(lowered)
-      .sort()
-      .map((key) => [key, sorted(lowered[key])]),
-  );
-  writeFileSync(args.baseline, `${JSON.stringify({ version: 1, templates }, null, 2)}\n`);
-  console.log(`${blue}ℹ${reset} Baseline lowered and written to ${relative(process.cwd(), args.baseline)}`);
 }
 
 // Summary
@@ -661,18 +554,17 @@ if (totalErrors === 0 && totalWarnings === 0) {
 }
 
 /*
-  The WE-host-only figure: in total, then by kind of template and the capability group of the
-  members used. A space shell or a view is what a community shares, so its host-only uses are the
-  ones that keep a shared template from running on another host; an app — WE's own chrome, or a
-  bundle's — is expected to have many. Re-run with `pnpm validate:schemas`; the numbers are the
-  baseline portable templates are measured against.
+  The needs-WE figure: uses of WE's own app contracts in total, then by kind of template and the
+  capability group of the members used. A space shell or a view is what a community shares, so its
+  uses are the ones that keep a shared template from running on another host; an app — WE's own
+  chrome, or a bundle's — is expected to have many.
 */
 const total = measured.reduce((sum, entry) => sum + entry.uses.reduce((n, use) => n + use.count, 0), 0);
 const distinct = new Set(measured.flatMap((entry) => entry.uses.map((use) => use.member)));
 const measuredFiles = new Set(measured.map((entry) => entry.file));
 if (total > 0) {
   console.log(
-    `${blue}ℹ${reset} ${total} WE-host-only store use${total === 1 ? '' : 's'} of ${distinct.size} member${distinct.size === 1 ? '' : 's'} in ${measuredFiles.size} file${measuredFiles.size === 1 ? '' : 's'}: members outside every host contract, which work only in WE`,
+    `${blue}ℹ${reset} ${total} use${total === 1 ? '' : 's'} of ${distinct.size} member${distinct.size === 1 ? '' : 's'} of WE's own app contracts in ${measuredFiles.size} file${measuredFiles.size === 1 ? '' : 's'}: these need WE`,
   );
   const ROLE_ORDER = ['shell', 'view', 'page', 'template fragment', 'bundle app', 'app', 'module chrome'];
   const rank = (role: string) => (ROLE_ORDER.includes(role) ? ROLE_ORDER.indexOf(role) : ROLE_ORDER.length);
@@ -692,7 +584,7 @@ if (total > 0) {
     byRole.set(entry.role, tally);
   }
   console.log(
-    `${blue}ℹ${reset} WE-host-only uses by template role (uses, members, schemas), then by capability group:`,
+    `${blue}ℹ${reset} WE app contract uses by template role (uses, members, schemas), then by capability group:`,
   );
   for (const [role, tally] of [...byRole].sort(([a], [b]) => rank(a) - rank(b) || a.localeCompare(b))) {
     const groups = [...tally.groups]

@@ -42,6 +42,13 @@ its rounded corners and its margin included, as WE's own icon is. `@we/brand`
 renders it into every size the desktop apps ship; run
 `WE_SEED=… pnpm --filter @we/brand generate-icons` after changing it.
 
+`mobile.icon` is the same kind of SVG for the phone app, and falls back to
+`desktop.icon`. `@we/brand` renders it on every build, for every seed, into
+`apps/we-mobile/android/app/seed-res/` (ignored by git), which the Android
+build reads as the app's launcher icon: the adaptive icon's foreground, with
+the tile at 80% of it so every launcher mask shows the tile and not its corners.
+The launch screen is Android's own, which draws that icon.
+
 The registries generated from a seed (`*.generated.ts` in the shell) and the
 desktop icons are checked in for WE's own seed. For another seed they are
 written under a `.seed-build/<name>/` directory beside the package that makes
@@ -128,6 +135,10 @@ This is the **least specific** of the four levels — a community, and then an a
 decide differently where the module's declaration allows it (see
 `docs/architecture/capabilities-and-surfaces.md`). It is the right place for a fact about the
 deployment rather than about any one space.
+
+The app in use can carry settings of its own in `meta.settings`, the same shape. While it is the app
+in use they are laid over the seed's, key by key, as part of the deployment's level. Coasys's app
+uses this to keep cursors off on arrival and without trails in any deployment that builds it in.
 
 A call's relay is not a seed setting. A deployment configures its STUN and TURN servers on the
 executor, as `sfu_ice_servers` in `executor-config.json`; with none, calls use public STUN, which
@@ -240,6 +251,11 @@ What it writes:
 - **`policy`:** the rules a new space starts from, `"community"` or `"open"`. Without it, nothing is
   written and the space is open. See
   [the policy doc](../architecture/space-policy.md).
+- **`template`:** a template the deployment bundles, by id, that the new space gets its own copy
+  of, as its default. The space can then change the copy, where `settings.defaultTemplateId` would
+  point it at the shared one. A space started this way opens on its assistant, which builds the
+  space from what people say it is for; while the copy is unchanged the app treats the space as new.
+  A starter with a `template` also stands in for "Empty space" in the create dialog.
 
 Two further rules:
 
@@ -260,20 +276,23 @@ Optional shell white-labeling: `host.theme` (color/font overrides),
 schema node replacing what stands at a space's address while the space cannot be drawn, placing
 `host.spaceGate.join` and `host.spaceGate.initialize`; see `docs/architecture/apps-as-data.md`, "A
 space not held") and `host.ui.app` (the app the deployment opens in, `we-app` for WE's own; without
-it, the first built-in bundle bringing an app).
+it, the first built-in bundle bringing an app). `host.ui.assistant: false` keeps the space's
+assistant closed, even over a new space, for a deployment that doesn't offer it; it is offered by
+default. An app can decide for itself with `meta.offersAssistant`, which wins while it is the app in
+use.
 
 A replacement boot screen draws everything except the password field. It places
 the host's own field, `CredentialField`, which keeps what is typed out of
 template state, so a screen cannot keep or forward a password:
 
 ```json
-{ "type": "CredentialField", "props": { "purpose": "unlock", "onSubmit": { "$invoke": "sessionStore.unlock" } } }
+{ "type": "CredentialField", "props": { "purpose": "unlock", "onSubmit": { "$invoke": "weApp.session.unlock" } } }
 ```
 
-Gate the Sign in button on `sessionStore.credentialEntered` and call
-`sessionStore.unlock`, which takes no argument. For a new account use
+Gate the Sign in button on `weApp.session.credentialEntered` and call
+`weApp.session.unlock`, which takes no argument. For a new account use
 `"purpose": "new"`, which draws the password and its confirmation, and call
-`profileStore.completeAccountSetup` with the name alone. There is no action a
+`weApp.profile.completeAccountSetup` with the name alone. There is no action a
 template can hand a password to, so a field of the screen's own drawing signs
 nobody in.
 
@@ -365,10 +384,13 @@ when the app is built.
 - `appId` — the whole Android application id, with no runtime appended. Android
   installs an update only over the same id. Defaults to `io.weco.we`;
   `desktop.appId` is not used.
+- `icon` — the launcher icon, an SVG as `desktop.icon` (see above). Defaults to
+  `desktop.icon`, else WE's own icon.
 
 A debug build is `<appId>.debug`, named `<productName> Dev`. Build WE for the web
 and sync the phone app with the same `WE_SEED`. `we-seed.json` and
-`seeds/coasys.seed.json` both set `org.coasys.app` and `Coasys`. The Kotlin
+`seeds/coasys.seed.json` both set `org.coasys.app` and `Coasys`, and the Coasys
+icon (`mobile.icon` in `we-seed.json`, `desktop.icon` in the Coasys seed). The Kotlin
 package and Gradle `namespace` stay `org.coasys.app` whatever the seed says.
 
 ### `electron`

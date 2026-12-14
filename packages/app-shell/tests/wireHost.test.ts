@@ -151,6 +151,7 @@ describe('every hand-over, made by the composition', () => {
         provideVocabularies: slot('record.vocabularies'),
         provideContentHomes: slot('record.contentHomes'),
         provideSpaceRecord: slot('record.spaceRecord'),
+        hostSteps: {},
       },
       sessionStore: { me: () => ({ did: ME }) },
       shapeStore: { provideInterpretationEnroller: slot('shape.interpretationEnroller') },

@@ -5,10 +5,13 @@
  * Plain store tests, run once under each engine (Solid, the test port, Vue). The stores it writes
  * through are stand-ins that record.
  */
+import { createInMemoryBackendPorts } from '@we/backend-inmemory';
+import { BundleListing, type DatasetProxy } from '@we/entities';
 import type { ReactivityPort, Setter } from '@we/reactivity';
-import type { TemplateSchema } from '@we/schema-shared';
+import { newSigner, signWork, type TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import type { SpaceFacts } from '../src/shared/bundles/exportSpace';
 import { createFileTable, type FileTable } from '../src/shared/fileTable';
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
 import { provideSeed } from '../src/shared/seedRegistry';
@@ -54,7 +57,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let setLoading: Setter<boolean>;
   let setLibrary: Setter<TemplateSchema[]>;
 
-  function mount(): BundleStore {
+  function mount(
+    options: { marketplace?: DatasetProxy; space?: SpaceFacts; signer?: Awaited<ReturnType<typeof newSigner>> } = {},
+  ): BundleStore {
     let store!: BundleStore;
     const [loading, writeLoading] = reactivity.signal(true);
     const [library, writeLibrary] = reactivity.signal<TemplateSchema[]>([]);
@@ -75,8 +80,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
           policyStore: { governance: () => Promise.resolve(null) },
-          sessionStore: { me: () => ({ id: DID, did: DID }), backendPorts: () => null },
+          sessionStore: {
+            me: () => ({ id: DID, did: DID }),
+            backendPorts: () => (options.signer ? ({ signer: options.signer } as never) : null),
+            ownDids: () => [DID],
+          },
+          spaceFacts: () => options.space ?? null,
           datasetStore: {
+            marketplaceDataset: () => (options.marketplace ? ({ handle: options.marketplace } as never) : null),
             agentSettings: settings as never,
             currentDataset: () => null,
             datasets: () => [],
@@ -104,7 +115,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             writeLibraryTheme: async (theme) => theme.id,
             deleteTheme: async () => {},
           },
-          shapeStore: { spaceShapes: () => [], addRecordTypes: async () => [] },
+          shapeStore: { spaceDefined: () => [], addRecordTypes: async () => [] },
           spaceStore: {
             spaces,
             spaceFeatures: () => ({}),
@@ -117,6 +128,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     );
     return store;
   }
+
+  /** The install record the last settings write kept for `id`. */
+  const lastEntry = (id = 'garden') =>
+    (
+      settingsWrites
+        .map((write) => (write as { installedBundles?: { id: string; authorship?: unknown }[] }).installedBundles)
+        .filter(Boolean)
+        .at(-1) ?? []
+    ).find((entry) => entry.id === id) as { authorship?: unknown } | undefined;
 
   beforeEach(() => {
     reactivity = makePort();
@@ -183,6 +203,122 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(written).toContain('delete:garden--garden-shell');
     expect(fromFiles()).toEqual([]);
     expect(toasts.at(-1)).toBe('“Garden” removed');
+  });
+
+  it('says an unsigned file runs with only what any space template gets', async () => {
+    const store = mount();
+    await store.installFromFile(fileOf({ ...GARDEN, author: { name: 'Ana' } }));
+    const provenance = store.pendingInstall()?.provenance ?? '';
+    expect(provenance).toContain('It is not signed.');
+    expect(provenance).toContain('It says it is by Ana.');
+    expect(provenance).toContain('only what any space template gets');
+    await store.confirmInstall();
+    expect(lastEntry()?.authorship).toEqual({ level: 'unverified' });
+  });
+
+  it('records the key a signed file was signed by, and holds an update to it', async () => {
+    const author = await newSigner();
+    const store = mount();
+    await store.installFromFile(fileOf(await signWork(GARDEN, author)));
+    expect(store.pendingInstall()?.provenance).toContain(`Signed by the key …${author.key.slice(-8)}.`);
+    await store.confirmInstall();
+    expect(lastEntry()?.authorship).toEqual({ level: 'signed', key: author.key });
+
+    // The same content signed again is the same content.
+    await store.installFromFile(fileOf(await signWork(GARDEN, author)));
+    expect(store.pendingInstall()).toMatchObject({ unchanged: true });
+    store.cancelInstall();
+
+    // A later version by the same key: what it asks for beyond the agreement is told apart.
+    const v2 = { ...GARDEN, version: '1.1.0', templates: [...GARDEN.templates, shell('garden-more', 'More')] };
+    await store.installFromFile(fileOf(await signWork(v2, author)));
+    expect(store.pendingInstall()?.newInVersion).not.toBeNull();
+    store.cancelInstall();
+
+    // The same version by another key is a new author as far as anybody can show: nothing is taken as agreed.
+    await store.installFromFile(fileOf(await signWork(v2, await newSigner())));
+    expect(store.pendingInstall()?.newInVersion).toBeNull();
+    expect(store.pendingInstall()?.provenance).toContain('was not signed by this key');
+    store.cancelInstall();
+
+    // And an unsigned one likewise.
+    await store.installFromFile(fileOf(v2));
+    expect(store.pendingInstall()?.newInVersion).toBeNull();
+  });
+
+  it('reads a file changed after signing as unverified, and says why', async () => {
+    const store = mount();
+    const signed = await signWork(GARDEN, await newSigner());
+    await store.installFromFile(fileOf({ ...signed, name: 'Garden!' }));
+    expect(store.pendingInstall()?.provenance).toContain(
+      'Its signature does not check: It was changed after it was signed.',
+    );
+  });
+
+  it('publishes the space on screen to the marketplace, and installs it from there through the same prompt', async () => {
+    const ports = createInMemoryBackendPorts(
+      { selfId: () => DID },
+      { agent: { id: DID, unlocked: true }, datasets: [{ id: 'market', name: 'Marketplace' }] },
+    );
+    const marketplace = (await ports.lifecycle.get('market'))!.handle as DatasetProxy;
+    const space: SpaceFacts = {
+      name: 'Elm Road',
+      template: shell('elm-1', 'Elm Road') as never,
+      sections: [],
+      recordTypes: [],
+      workflows: [],
+      policy: 'community',
+    };
+    const store = mount({ marketplace, space });
+
+    expect(await store.publishSpace()).toBe(true);
+    const [listing] = await BundleListing.findAll(marketplace);
+    expect(listing).toMatchObject({ name: 'Elm Road', slug: 'elm-road', bundleId: 'elm-road', origin: 'marketplace' });
+
+    // Published again, it is the same listing, a version on.
+    expect(await store.publishSpace({ description: 'Tools on our street.' })).toBe(true);
+    const listings = await BundleListing.findAll(marketplace);
+    expect(listings).toHaveLength(1);
+    expect(listings[0]).toMatchObject({ version: 2, description: 'Tools on our street.' });
+
+    await store.installFromMarketplace(listing.id);
+    expect(store.pendingInstall()).toMatchObject({ name: 'Elm Road', fileName: 'Elm Road, from the marketplace' });
+    expect(store.pendingInstall()?.adds.join(' ')).toContain('Elm Road');
+    await store.confirmInstall();
+    expect(written).toEqual(['template:elm-road--space']);
+    // The bundle carries the listing's version, so the marketplace can tell this publish is installed.
+    expect(store.installed().find((app) => app.id === 'elm-road')?.version).toBe('2');
+  });
+
+  it('signs what it publishes with the key the backend lends, so the install reads it as signed', async () => {
+    const signer = await newSigner();
+    const ports = createInMemoryBackendPorts(
+      { selfId: () => DID },
+      { agent: { id: DID, unlocked: true }, datasets: [{ id: 'market', name: 'Marketplace' }] },
+    );
+    const marketplace = (await ports.lifecycle.get('market'))!.handle as DatasetProxy;
+    const space: SpaceFacts = {
+      name: 'Elm Road',
+      template: shell('elm-1', 'Elm Road') as never,
+      sections: [],
+      recordTypes: [],
+      workflows: [],
+      policy: 'community',
+    };
+    const store = mount({ marketplace, space, signer });
+    expect(await store.publishSpace()).toBe(true);
+    const [listing] = await BundleListing.findAll(marketplace);
+    await store.installFromMarketplace(listing.id);
+    expect(store.pendingInstall()?.provenance).toContain(`Signed by the key …${signer.key.slice(-8)}.`);
+    await store.confirmInstall();
+    expect(lastEntry('elm-road')?.authorship).toEqual({ level: 'signed', key: signer.key });
+  });
+
+  it('says why nothing was shared without a space or a marketplace', async () => {
+    expect(await mount().publishSpace()).toBe(false);
+    expect(toasts).toEqual(['Open a space to share it as an app']);
+    await mount().installFromMarketplace('x');
+    expect(toasts.at(-1)).toBe('Marketplace not connected');
   });
 
   it('keeps the app for the next reload once the library has answered, and only when it changes', async () => {

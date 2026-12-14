@@ -16,8 +16,8 @@
  */
 import type { SchemaNode } from '@we/schema-shared';
 
-/** The slot, as `spaceStore.viewSlots` lists it. */
-const SLOT = (slot: string) => `find(spaceStore.viewSlots, { id: '${slot}' })`;
+/** The slot, as `spaceSettings.viewSlots` lists it. */
+const SLOT = (slot: string) => `find(spaceSettings.viewSlots, { id: '${slot}' })`;
 
 /** What the reader has chosen for the slot, or '' for whatever the space shows. */
 const CHOSEN = (slot: string) => `navigation.params['view-${slot}'] ?? ''`;

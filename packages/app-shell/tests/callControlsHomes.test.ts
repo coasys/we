@@ -1,13 +1,16 @@
 /**
  * Where each in-call control is allowed to appear — across everything this build ships, not one module.
  *
- * Josh's round on #487 named three homes, each of them the only one:
+ * Josh's round on #487 named the homes, each of them the only one. Sharing your pointer has since
+ * moved, because cursors are now on from arrival and the way to stop them must show outside a call:
  *
- * - **Sharing your pointer and taking the wheel** are lines in the call bar's More menu, which the
- *   live module reaches through the call's `call-menu` anchor. Nowhere else — not the bar's row, not
- *   another anchor, not the module rail.
- * - **The route a call takes and its quality** are words in Call settings. The bar once carried a
- *   broadcast glyph and a quality toggle beside the gear; nothing outside the popover may again.
+ * - **Sharing your pointer** is a switch on the module rail, in a call or out of one. Nowhere else —
+ *   not the bar's row, not its More menu.
+ * - **Taking the wheel** is a line in the call bar's More menu, which the live module reaches through
+ *   the call's `call-menu` anchor. Nowhere else — not the bar's row, not another anchor, not the rail.
+ * - **The route a call takes** is the relay line, one line of the call bar's More menu (quality
+ *   is automatic and has no control). The bar once carried a broadcast glyph and a quality toggle, and
+ *   later a settings gear and sheet; nothing outside that menu line may again.
  * - **Fake participants** exist only behind the Test people switch: with it off the section is
  *   not drawn at all, rather than drawn empty or disabled.
  *
@@ -53,24 +56,33 @@ const shippedTrees = (): [string, unknown][] => [
 describe('sharing your pointer and taking the wheel', () => {
   const POINTER_OR_WHEEL = /toggleCursors|toggleWheel|takeWheel|Share your pointer|Take the wheel/;
 
-  it('is offered by no rail launcher, from any module', () => {
-    for (const module of modules) {
-      for (const launcher of module.contributes?.launchers ?? []) {
-        expect(
-          JSON.stringify(launcher),
-          `${module.manifest.id} launcher ${launcher.key} offers the pointer or the wheel`,
-        ).not.toMatch(POINTER_OR_WHEEL);
-      }
-    }
+  const POINTER = /toggleCursors|Share your pointer/;
+  const WHEEL = /toggleWheel|takeWheel|Take the wheel/;
+
+  it('offers the pointer from one rail launcher, and the wheel from none', () => {
+    const homes = modules.flatMap((module) =>
+      (module.contributes?.launchers ?? []).flatMap((launcher) => {
+        const json = JSON.stringify(launcher);
+        expect(json, `${module.manifest.id} launcher ${launcher.key} offers the wheel`).not.toMatch(WHEEL);
+        return POINTER.test(json) ? [`${module.manifest.id} → ${launcher.key}`] : [];
+      }),
+    );
+    expect(homes).toEqual(['live → cursors']);
   });
 
-  it('reaches a call only through the More menu’s anchor', () => {
-    const homes = modules.flatMap((module) =>
+  it('reaches a call only through the More menu’s anchor: the wheel always, the pointer only where the rail does not offer it', () => {
+    const slots = modules.flatMap((module) =>
       (module.contributes?.slots ?? [])
         .filter((slot) => POINTER_OR_WHEEL.test(JSON.stringify(slot.node)))
-        .map((slot) => `${module.manifest.id} → ${slot.anchor}`),
+        .map((slot) => ({ home: `${module.manifest.id} → ${slot.anchor}`, json: JSON.stringify(slot.node) })),
     );
-    expect(homes).toEqual(['live → call-menu', 'live → call-menu']);
+    expect(slots.map((slot) => slot.home)).toEqual(['live → call-menu', 'live → call-menu']);
+    const wheel = slots.filter((slot) => WHEEL.test(slot.json));
+    const pointer = slots.filter((slot) => POINTER.test(slot.json));
+    expect(wheel).toHaveLength(1);
+    expect(pointer).toHaveLength(1);
+    expect(wheel[0].json).not.toMatch(POINTER);
+    expect(pointer[0].json).toContain('!modules.live.cursorsOnRail');
   });
 
   it('is in no panel, and placed by no template, view or bundle', () => {
@@ -89,14 +101,14 @@ describe('sharing your pointer and taking the wheel', () => {
   });
 });
 
-describe('the route a call takes and its quality', () => {
-  const ROUTE_OR_QUALITY =
-    /modules\.call\.(topology|qualityPreference|setQualityPreference|cycleQuality|switchTopology)/;
-  /** Call settings is the popover the store's `settingsOpen` mounts. */
-  const outsideSettings = (tree: unknown): string =>
-    JSON.stringify(without(tree, (record) => conditionIs(record, 'modules.call.settingsOpen')));
+describe('the route a call takes', () => {
+  const ROUTE_OR_QUALITY = /modules\.call\.(topology|switchTopology)/;
+  /** The route's one home is the More menu: the `we-menu` that holds the relay line. */
+  const isRouteMenu = (record: Record<string, unknown>): boolean =>
+    record.type === 'we-menu' && ROUTE_OR_QUALITY.test(JSON.stringify(record));
+  const outsideMenu = (tree: unknown): string => JSON.stringify(without(tree, isRouteMenu));
 
-  it('is read or changed nowhere in a module’s chrome but Call settings', () => {
+  it('is read or changed nowhere in a module’s chrome but the More menu', () => {
     for (const module of modules) {
       const contributes = module.contributes ?? {};
       const trees: [string, unknown][] = [
@@ -106,19 +118,31 @@ describe('the route a call takes and its quality', () => {
         ...(contributes.launchers ?? []).map((launcher): [string, unknown] => [`launcher ${launcher.key}`, launcher]),
       ];
       for (const [name, tree] of trees) {
-        expect(outsideSettings(tree), `${module.manifest.id} ${name}`).not.toMatch(ROUTE_OR_QUALITY);
+        expect(outsideMenu(tree), `${module.manifest.id} ${name}`).not.toMatch(ROUTE_OR_QUALITY);
       }
     }
   });
 
-  it('is in Call settings, as words', () => {
-    const stage = modules
-      .find((module) => module.manifest.id === 'call')
-      ?.contributes?.panels?.find((panel) => panel.name === 'stage')?.node;
-    const json = JSON.stringify(stage);
-    expect(json).toMatch(ROUTE_OR_QUALITY);
-    expect(json).toContain('Quality preference');
-    expect(json).toContain('SFU relay');
+  it('is in the More menu, as words, and in no overlay sheet', () => {
+    const call = modules.find((module) => module.manifest.id === 'call');
+    const homes = [...(call?.contributes?.slots ?? []), ...(call?.contributes?.panels ?? [])].filter((entry) =>
+      ROUTE_OR_QUALITY.test(JSON.stringify(entry.node)),
+    );
+    expect(homes.map((entry) => ('anchor' in entry ? entry.anchor : entry.name))).not.toContain('overlay');
+    const menus: unknown[] = [];
+    without(
+      homes.map((entry) => entry.node),
+      (record) => {
+        if (isRouteMenu(record)) menus.push(record);
+        return false;
+      },
+    );
+    expect(menus).toHaveLength(1);
+    const json = JSON.stringify(menus[0]);
+    // Quality is automatic, so the menu offers none; the route is one line that turns the relay on or off.
+    expect(json).not.toContain('Video quality');
+    expect(json).toContain('Turn on relay');
+    expect(json).toContain('Turn off relay');
   });
 
   it('is placed by no template, view or bundle', () => {
@@ -128,9 +152,9 @@ describe('the route a call takes and its quality', () => {
 
 describe('fake participants', () => {
   const FAKE_PARTICIPANTS = /fakePeerCount|addFakePeer|removeFakePeer|Fake participants|fake participant/;
-  /** What draws with the Test people switch off: everything outside a `sessionStore.testPeople` gate. */
+  /** What draws with the Test people switch off: everything outside a `weApp.session.testPeople` gate. */
   const withSwitchOff = (tree: unknown): unknown =>
-    without(tree, (record) => conditionIs(record, 'sessionStore.testPeople'));
+    without(tree, (record) => conditionIs(record, 'weApp.session.testPeople'));
 
   it('draws nothing with the Test people switch off — not an empty or a disabled section', () => {
     for (const module of modules) {

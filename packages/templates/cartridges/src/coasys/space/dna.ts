@@ -1,4 +1,4 @@
-import type { SchemaNode } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import { OTHER_APP_CLASS_NAMES, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
 import type { Crumb } from './bar.ts';
@@ -7,7 +7,7 @@ import { VOCABULARY_NAMES, WE_VOCABULARY } from './vocabulary.ts';
 
 /**
  * The space's Social DNA, named once for the three places that draw it: the tree lists it, the Social
- * DNA page reads it as cards, and the canvas draws it as the vocabulary map. Each reads the same
+ * DNA page shows a class's records and the policy, and the canvas draws it as the vocabulary map. Each reads the same
  * lists, and the same focus from the address (`?dna=`).
  *
  * Social DNA is the classes the space has — its models (its own and other apps') and WE's — and its
@@ -34,7 +34,7 @@ const table = (entries: [string, string][]) => `{ ${entries.map(([k, v]) => `${k
 const asClass = 'k, { id: k.value, label: k.label, icon: k.icon }';
 
 /** The space's own models, as the record lists know them. */
-export const SPACE_CLASSES = `entities.creatable.filter(k, k.group == 'This space').map(${asClass})`;
+export const SPACE_CLASSES = `recordTypes.creatable.filter(k, k.group == 'This space').map(${asClass})`;
 
 /** WE's vocabulary classes, in the settings' order and words. */
 const VOCABULARY_CLASSES = `[${WE_VOCABULARY.map(
@@ -42,12 +42,12 @@ const VOCABULARY_CLASSES = `[${WE_VOCABULARY.map(
 ).join(', ')}]`;
 
 /**
- * WE's built-in blocks. Every built-in class `entities.creatable` lists is a block, since only a block
+ * WE's built-in blocks. Every built-in class `recordTypes.creatable` lists is a block, since only a block
  * has a way to be made (`creationPath`), so no list of block names is kept here. A vocabulary class
  * is left out all the same: it is listed as a row of its own, and the rule that keeps one out of
- * `entities.creatable` comes from another package, where a change would otherwise list it twice.
+ * `recordTypes.creatable` comes from another package, where a change would otherwise list it twice.
  */
-const BLOCK_CLASSES = `entities.creatable.filter(k, k.group != 'This space' && !(k.value in ${VOCABULARY_NAMES})).map(${asClass})`;
+const BLOCK_CLASSES = `recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ${VOCABULARY_NAMES})).map(${asClass})`;
 
 /** WE's: its vocabulary, then its built-in blocks. */
 export const WE_CLASSES = `distinct(${VOCABULARY_CLASSES}, ${BLOCK_CLASSES})`;
@@ -62,7 +62,7 @@ export const WE_CLASSES = `distinct(${VOCABULARY_CLASSES}, ${BLOCK_CLASSES})`;
  */
 export const OTHER_CLASSES = [
   OTHER_APP_CLASS_NAMES,
-  `.map(n, { id: n, label: entities.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(entities.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })`,
+  `.map(n, { id: n, label: recordTypes.displays[n].label ?? n, icon: 'cube', namespace: first(split(find(recordTypes.declared, { name: n, source: 'foreign' }).targetClass, n)) ?? '' })`,
 ].join('');
 
 /**
@@ -155,7 +155,7 @@ const rowsOf = (id: string) =>
 /** The records of the class in focus. */
 export const CLASS_ROWS = onFocus((_kind, id) => rowsOf(id));
 /** Whether they have been read — a store's list is there already. */
-export const CLASS_ROWS_LOADED = `${LISTED} || (${ON_NAMED} ? local.vocabRowsLoaded : local.classRowsLoaded)`;
+export const CLASS_ROWS_LOADED = `${LISTED} || (${ON_NAMED} ? answered(local.vocabRowsStatus) : answered(local.classRowsStatus))`;
 /** How many there are, as the heading says it: `100+` where the read stops at a page and that page is full. */
 export const CLASS_ROWS_COUNT = onFocus(
   (_kind, id) =>
@@ -163,7 +163,7 @@ export const CLASS_ROWS_COUNT = onFocus(
 );
 
 /** How the class in focus is drawn — every class has a display, whoever wrote it. */
-export const CLASS_DISPLAY = `entities.displays[${DNA_ID}]`;
+export const CLASS_DISPLAY = `recordTypes.displays[${DNA_ID}]`;
 /** What the class in focus is called: WE's vocabulary by the settings' words, any other as its display names it. */
 export const CLASS_LABEL = `(${table(WE_VOCABULARY.map((cls) => [cls.name, `'${cls.label}'`]))}[${DNA_ID}] ?? ${CLASS_DISPLAY}.label) ?? ${DNA_ID}`;
 /** Its glyph. */
@@ -175,7 +175,7 @@ export const CLASS_ICON = `(${table(WE_VOCABULARY.map((cls) => [cls.name, `'${cl
  * apps for the rest.
  */
 export const bucketOf = (kind: string, id: string): string =>
-  `(${kind} == 'policy' ? 'policy' : (${table(WE_VOCABULARY.map((cls) => [cls.name, `'${cls.bucket}'`]))}[${id}] ?? (${id} in entities.creatable.map(k, k.value) ? 'models' : 'other')))`;
+  `(${kind} == 'policy' ? 'policy' : (${table(WE_VOCABULARY.map((cls) => [cls.name, `'${cls.bucket}'`]))}[${id}] ?? (${id} in recordTypes.creatable.map(k, k.value) ? 'models' : 'other')))`;
 /** The focus is a model on the map — a node of its own, opening into its records — rather than a bucket. */
 export const onMapModel = (kind: string, id: string): string =>
   `(${kind} == '${MODEL}' && ${id} && ${bucketOf(kind, id)} in ['models', 'other'])`;
@@ -217,7 +217,7 @@ export const dnaCrumbs = (when = 'true'): Crumb[] => [
     label: {
       $: onFocus(
         (kind, id, record) =>
-          `${kind} == 'policy' ? ${id} : ((find(${rowsOf(id)}, { id: ${record} }) ?? first(local.classRecord))[entities.displays[${id}].title ?? 'name']) ?? 'Record'`,
+          `${kind} == 'policy' ? ${id} : ((find(${rowsOf(id)}, { id: ${record} }) ?? first(local.classRecord))[recordTypes.displays[${id}].title ?? 'name']) ?? 'Record'`,
       ),
     },
     when: `(${when}) && (${DNA_KIND} == 'policy' ? ${DNA_ID} : ${DNA_RECORD})`,
@@ -225,21 +225,24 @@ export const dnaCrumbs = (when = 'true'): Crumb[] => [
 ];
 
 /** The class in focus as the community's Shape, where it is one of theirs — what its settings know it by. */
-const MODEL_SHAPE = `entities.declared.find(c, c.name == (${DNA_ID}) && c.source == 'space').shapeId`;
+const MODEL_SHAPE = `recordTypes.spaceDefined.find(s, s.name == (${DNA_ID})).id`;
+
+const editButton = (label: string, onClick: SchemaProp): SchemaNode => ({
+  type: 'we-button',
+  props: { variant: 'ghost', size: 'sm', onClick },
+  children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, label],
+});
 
 /**
- * Where the definitions are edited, from the bar of either view of them: the space's vocabulary
- * settings — at the model chosen, where it is one of the community's.
+ * Where a definition is edited, from the bar of either view of them: the wizard, in place, for one of
+ * the community's own models, and the space's vocabulary settings for the rest. Both are the host's
+ * to draw.
  */
 export const editDna: SchemaNode = {
-  type: 'we-button',
+  type: '$if',
   props: {
-    variant: 'ghost',
-    size: 'sm',
-    onClick: {
-      $invoke: 'shell.openSpaceSettings',
-      args: ['vocabulary', { $: `${DNA_KIND} == '${MODEL}' ? (${MODEL_SHAPE}) ?? '' : ''` }],
-    },
+    condition: { $: `${DNA_KIND} == '${MODEL}' && (${MODEL_SHAPE})` },
+    then: editButton('Edit model', { $invoke: 'shell.openRecordTypeEditor', args: [{ $: MODEL_SHAPE }] }),
+    else: editButton('Edit in settings', { $invoke: 'shell.openSpaceSettings', args: ['vocabulary'] }),
   },
-  children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }, 'Edit in settings'],
 };

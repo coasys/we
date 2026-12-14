@@ -116,6 +116,7 @@ describe('who may call the identity plugin', () => {
     for (const name of [
       'create',
       'join',
+      'cancelJoin',
       'takeMaster',
       'askForMaster',
       'answer',

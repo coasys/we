@@ -110,6 +110,12 @@ checkout run a local build path. `pnpm dev:electron` runs the same command witho
 `[ad4m:executor]` line rather than scrolling past it. Details:
 `docs/contributing/ad4m-and-deploys.md`, "The executor you run locally".
 
+**A new data directory at ad4m b5efaf6ae and later.** The executor stores SHACL, RDF and XSD terms under
+their W3C IRIs (`http://www.w3.org/ns/shacl#NodeShape`, not `sh://NodeShape`) and keeps no alias for
+the old ones. A store an older executor wrote holds the old IRIs and string reifier facts, and WE no
+longer reads them, so start with an empty data directory (or a new `--app-data-path`) after moving the
+pin across that commit. WE's own constants for these IRIs are in `packages/backend-system/ad4m/src/iris.ts`.
+
 ---
 
 ### Building the AD4M Executor Binary

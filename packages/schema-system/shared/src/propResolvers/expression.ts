@@ -126,11 +126,13 @@ export function buildEnvironment(stores: Props, context: Props): EvaluationEnv {
         }
       }
       // Host-registered computation, the same registry `$source` reaches.
-      const sources = bag.$sources as Record<string, (options: unknown) => unknown> | undefined;
+      const sources = bag.$sources as Record<string, (options: unknown, site?: unknown) => unknown> | undefined;
       const source = sources?.[name];
       if (source) {
         try {
-          return source(args[0]);
+          // Second, what the place of the call lends: the tables of the template it is written in,
+          // which the pass drawing that template's root put in the context (`$messages`).
+          return source(args[0], context.$messages ? { messages: context.$messages } : undefined);
         } catch (error) {
           warn(`Expression: ${name}() failed: ${error instanceof Error ? error.message : String(error)}`);
           return undefined;

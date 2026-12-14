@@ -26,7 +26,8 @@ import { getEntity, runOperation } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
-import { HOST_CONTRACTS, REACTIVE_ACCESSOR } from '@we/schema-shared';
+import { HOST_CONTRACTS, REACTIVE_ACCESSOR, statusName } from '@we/schema-shared';
+import { vi } from 'vitest';
 
 import { composeStores, type StoreCompositionDeps } from '../../src/shared/composeStores';
 import { createCredential } from '../../src/shared/credential';
@@ -40,6 +41,7 @@ import { setTemplatePanels } from '../../src/shared/registries/templatePanels';
 import {
   buildTemplateBag,
   CHROME_TIER,
+  DATASET_NAMES,
   type OperationHost,
   SPACE_TIER,
 } from '../../src/shared/registries/templateSurface';
@@ -135,7 +137,12 @@ export interface WorldModule {
 
 /** The app the host draws around its spaces: its own pages, by the id each opens at. */
 export interface WorldApp {
-  pages: string[];
+  pages?: string[];
+  /**
+   * The app offers the space's assistant. Without it a host may draw an app that declines it (Coasys's
+   * does), so a case about the assistant sets it.
+   */
+  offersAssistant?: boolean;
 }
 
 /** Everything a case's host starts with. */
@@ -265,7 +272,8 @@ export function worldEntities(names: readonly string[]): Record<string, { proper
 const STATE_MEMBERS = HOST_CONTRACTS.flatMap((contract) =>
   contract.members.filter((member) => member.kind === 'state').map((member) => member.path),
 );
-const STATE_SET = new Set(STATE_MEMBERS);
+// Each state member's read status is observable beside it (`recordTypes.declaredStatus`).
+const STATE_SET = new Set([...STATE_MEMBERS, ...STATE_MEMBERS.map(statusName)]);
 /** How fresh each state member says it is, where it says. */
 const FRESHNESS = new Map(
   HOST_CONTRACTS.flatMap((contract) =>
@@ -499,7 +507,7 @@ function projected(path: string, value: unknown): unknown {
       return (value as { items: Record<string, unknown>[] }[]).map((group) => ({
         items: group.items
           .filter((item) => named(switched(item.id)) !== HOST)
-          .map((item) => ({ ...pick(item, ['name', 'icon', 'editable']), id: switched(item.id) })),
+          .map((item) => ({ ...pick(item, ['name', 'icon', 'editable', 'renders']), id: switched(item.id) })),
       }));
     case 'appearance.currentSwitcherId':
       return named(switched(value));
@@ -555,7 +563,7 @@ function projected(path: string, value: unknown): unknown {
       return byFlow(value, (detail) => {
         const d = detail as Record<string, unknown>;
         return {
-          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'recordsLoaded']),
+          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'recordsStatus']),
           definition: pick(d.definition, ['states', 'transitions', 'entities']),
           steps: (d.steps as Record<string, unknown>[]).map((step) =>
             pick(step, ['name', 'final', 'approvals', 'approverKind']),
@@ -578,7 +586,7 @@ function projected(path: string, value: unknown): unknown {
           ]),
         ),
       );
-    case 'entities.displays':
+    case 'recordTypes.displays':
       /*
         How the built-in kinds are drawn is the record catalog's to pin, in its own vectors. A case
         reads the kinds its world defined, and a task's, whose status draws from the community's
@@ -597,12 +605,17 @@ function projected(path: string, value: unknown): unknown {
             },
           ]),
       );
-    case 'entities.kinds':
+    case 'recordTypes.kinds':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group']));
-    case 'entities.creatable':
+    case 'recordTypes.creatable':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group', 'via']));
-    case 'entities.declared':
+    case 'recordTypes.declared':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['name', 'source', 'plumbing']));
+    case 'recordTypes.spaceDefined':
+      // A model's id is the backend's to mint; a case that needs one reads it (see `decodeArg`).
+      return (value as Record<string, unknown>[]).map((row) =>
+        pick(row, ['name', 'icon', 'description', 'version', 'problems']),
+      );
     case 'spaceSettings.policy':
       // Each rule in the host's words is the host's; the rules themselves are the contract.
       return pick(value, ['loaded', 'preset', 'format', 'permissions', 'frozen', 'me', 'roles']);
@@ -689,12 +702,38 @@ const snapshot = (host: Host, path: string): string =>
     ),
   );
 
-const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/*
+  The `crypto.subtle` calls not answered yet. Node answers them from its thread pool, which the fake
+  clock does not drive, and the operations call `digest` for the ids they make: on a busy machine an
+  answer can come after any number of fake milliseconds. Counted here so `tick` can wait for them.
+*/
+const subtleCalls = new Set<Promise<unknown>>();
+const subtle = globalThis.crypto.subtle as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+for (const name of ['digest', 'sign', 'verify', 'generateKey', 'importKey', 'exportKey']) {
+  const original = subtle[name].bind(globalThis.crypto.subtle);
+  subtle[name] = (...args) => {
+    const call = original(...args);
+    subtleCalls.add(call);
+    call.then(
+      () => subtleCalls.delete(call),
+      () => subtleCalls.delete(call),
+    );
+    return call;
+  };
+}
+
+/** Let `ms` pass. On the fake clock, first wait for the `crypto.subtle` calls still out. */
+const tick = async (ms: number): Promise<unknown> => {
+  if (!vi.isFakeTimers()) return new Promise((resolve) => setTimeout(resolve, ms));
+  while (subtleCalls.size) await Promise.allSettled([...subtleCalls]);
+  return vi.advanceTimersByTimeAsync(ms);
+};
 
 /**
  * Wait until nothing any contract reads has changed for a while: the host has finished answering.
  * A store's write lands on its own time — a backend round trip, a live query pushing — so there is
- * no promise to wait on that means "done", only the state staying where it is.
+ * no promise to wait on that means "done", only the state staying where it is. A case runs on
+ * Vitest's fake clock (`runContractCase`), so the quiet window is clock time, not real waiting.
  */
 async function settle(host: Host, quietMs = 400, ceilingMs = 8000): Promise<void> {
   let last = STATE_MEMBERS.map((path) => snapshot(host, path)).join('\n');
@@ -951,15 +990,14 @@ export function compose(
     /*
       Declared operations, run as the app's template host runs them (`TemplateProvider`'s operation
       host): as the person signed in, in the dataset the call names the way `record.create` names one
-      (`datasetStore.rootDataset`) or else the space on screen, through the composition's one runner,
+      (`weApp.spaces.rootDataset`) or else the space on screen, through the composition's one runner,
       so they are drawn before they land as every caller's are.
     */
     const ops: OperationHost = {
       run: (name, params, options) => {
         const invoker = registry.sessionStore.me()?.did;
-        const [store, member] = (options?.dataset ?? '').split('.');
-        const accessor =
-          store === 'datasetStore' ? (registry.datasetStore as unknown as Record<string, unknown>)[member] : undefined;
+        const member = DATASET_NAMES.get(options?.dataset ?? '');
+        const accessor = member ? (registry.datasetStore as unknown as Record<string, unknown>)[member] : undefined;
         const named =
           typeof accessor === 'function' ? (accessor as () => { handle?: unknown } | null)()?.handle : undefined;
         if (options?.dataset && !named)
@@ -1002,7 +1040,7 @@ export function compose(
  * something of the host's own — an instance id it minted, a picture as it encoded it — which a
  * template reads back through the contract's state instead.
  */
-const ANSWERING = new Set(['workflows.move']);
+const ANSWERING = new Set(['workflows.move', 'session.submitSignIn']);
 
 /** A declared operation, named as a template invokes it. */
 const isOperation = (action: string) => /^ops\.[^.]+\.[^.]+$/.test(action);
@@ -1057,6 +1095,18 @@ async function peersArrived(host: Host, input: ContractCaseInput): Promise<void>
 
 /** Run one case: build its world, open the host where it says, act, and report what changed. */
 export async function runContractCase(input: ContractCaseInput, kit: ContractHostKit): Promise<ContractOutcome> {
+  // The stores' timers (coalescing, quiet windows, heartbeats) and every wait here run on a fake
+  // clock that `tick` moves on: a case takes the time its work takes, not the time its timers name.
+  // Only these: with Vitest's whole default set, the cases that decode a picture never finish it.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+  try {
+    return await runCase(input, kit);
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+async function runCase(input: ContractCaseInput, kit: ContractHostKit): Promise<ContractOutcome> {
   for (const path of input.observe) {
     if (!STATE_SET.has(path)) throw new Error(`${input.id}: ${path} is not a state member of any contract`);
   }
@@ -1072,7 +1122,10 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
   provideSeed({
     ...SEED,
-    ...(input.world.followSpaceTemplates ? { host: { ui: { app: DEFAULT_APP_ID } } } : {}),
+    // WE's own app offers the assistant too, where the build's first app (Coasys's) declines it.
+    ...(input.world.followSpaceTemplates || input.world.app?.offersAssistant
+      ? { host: { ui: { app: DEFAULT_APP_ID } } }
+      : {}),
     ...(input.world.globalSpace ? { globalSpaceUrl: `inmemory://${input.world.globalSpace}` } : {}),
   } as never);
   setTemplatePanels(input.world.panels as never, input.world.panels ? `vectors:${input.id}` : '');

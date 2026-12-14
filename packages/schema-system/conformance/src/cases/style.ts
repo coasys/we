@@ -70,9 +70,9 @@ const TOKEN_PROPS: Record<string, string[]> = {
   shadow: ['lg'],
   zIndex: ['chrome', 'modal'],
   tone: ['danger', 'neutral', 'success'],
-  top: ['100'],
+  top: ['100', '300'],
   left: ['300', '600'],
-  right: ['100'],
+  right: ['100', '300'],
   bottom: ['300', '500'],
 };
 

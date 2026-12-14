@@ -98,6 +98,23 @@ export function settingsOf(stored: unknown, describe = 'module settings'): Setti
   return out;
 }
 
+/**
+ * The deployment's level: what the seed says, with what the app in use says laid over it, key by key.
+ *
+ * The app is part of what a deployment ships believing, and the more specific part: one build can
+ * carry several apps (WE's seed builds Coasys's in), and an app that has not taken on a module's newer
+ * behaviour keeps the earlier one wherever it is drawn. Not a level of its own, because every module
+ * setting would then have to opt into it, and a setting the deployment may not decide is no more the
+ * app's to decide than the seed's.
+ */
+export function deploymentSettings(seed: unknown, app: unknown): SettingValues {
+  const base = settingsOf(seed, 'The seed’s settings');
+  const over = settingsOf(app, 'The app’s meta.settings');
+  const out: SettingValues = { ...base };
+  for (const [group, values] of Object.entries(over)) out[group] = { ...(base[group] ?? {}), ...values };
+  return out;
+}
+
 /** One level's settings with one value written into them — the whole value to store. */
 export function writeSetting(stored: unknown, group: string, key: string, value: SettingValue): SettingValues {
   const current = settingsOf(stored);

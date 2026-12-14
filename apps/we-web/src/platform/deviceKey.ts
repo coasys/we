@@ -194,7 +194,7 @@ export interface RestoreDeviceView {
 }
 
 /**
- * What a make, restore or replace shows next (`IdentityStepsJson.kt`, from `PhoneScreen` in
+ * What a make, restore or rotate shows next (`IdentityStepsJson.kt`, from `PhoneScreen` in
  * ad4m's `ad4m-phone-custody/src/steps.rs`). `show-words` carries the 12 new words: the page shows them
  * with the window secure and keeps no copy past the screen.
  */
@@ -205,7 +205,7 @@ export type IdentityScreen =
   /** The words are confirmed: the person names this phone. */
   | { screen: 'name-device' }
   /** Type the 12 words; a refused word is named by its place only (`position`, from 1). */
-  | { screen: 'enter-words'; purpose: 'restore' | 'replace'; error: string | null; position: number | null }
+  | { screen: 'enter-words'; purpose: 'restore' | 'rotate'; error: string | null; position: number | null }
   | { screen: 'restore-devices'; did: string; devices: RestoreDeviceView[]; note: string | null }
   /** Made and published: this phone is `keyId` in the log and keeps master #0. The make's last screen. */
   | { screen: 'identity-ready'; did: string; keyId: string; note: string | null }
@@ -227,8 +227,8 @@ export type IdentityScreen =
     }
   /** The restore's rotation is published and this phone is not in the log yet. */
   | { screen: 'restore-not-linked'; did: string; revoked: string[]; reason: string }
-  /** The replace's last screen: this phone keeps master `index`. */
-  | { screen: 'master-replaced'; index: number; revoked: string[]; note: string | null }
+  /** The rotation's last screen: this phone keeps master `index`. */
+  | { screen: 'master-rotated'; index: number; revoked: string[]; note: string | null }
   /** Master `index` is current and this phone could not keep it. */
   | { screen: 'master-not-kept'; index: number; revoked: string[]; reason: string; note: string | null };
 
@@ -275,6 +275,11 @@ export interface DeviceKeyPlugin {
   }>;
   /** Asks the store how the pending claim stands, for up to `seconds` (60 by default). */
   waitJoined(options?: { seconds?: number }): Promise<{ progress: ClaimProgress }>;
+  /**
+   * Drops the pending claim: the person gave up on the join, or the store never answered. Nothing
+   * pending is no error, and a joined identity is never touched.
+   */
+  cancelJoin(): Promise<Record<string, never>>;
   /**
    * A key statement for one executor, signed by the device key once the person has confirmed the
    * address in a prompt.
@@ -334,7 +339,7 @@ export interface DeviceKeyPlugin {
   /** Restores an identity from its 12 words (`enter-words`, `restore`). Refused as `startMake` is. */
   startRestore(): Promise<IdentityFlowStart>;
   /**
-   * Replaces the master key with the 12 words (`enter-words`, `replace`). Refused with `NoIdentity`
+   * Rotates the master key with the 12 words (`enter-words`, `rotate`). Refused with `NoIdentity`
    * on a phone that is no device of one, and as `startMake` is.
    */
   startRotate(): Promise<IdentityFlowStart>;
@@ -353,7 +358,7 @@ export interface DeviceKeyPlugin {
   pendingIdentity(): Promise<{ did: string | null }>;
   /** Publishes it: its DID, or `null` when none was pending. `Unavailable` while the store does not answer. */
   finishPending(): Promise<{ did: string | null }>;
-  /** Sends the new master key again to the apps a replace or restore did not reach: what is left, or `null`. */
+  /** Sends the new master key again to the apps a rotate or restore did not reach: what is left, or `null`. */
   retryMasterPushes(): Promise<{ note: string | null }>;
   /** Marks the window secure (no screenshots, no recent-apps thumbnail) or clears it; answered once set. */
   setSecure(options: { on: boolean }): Promise<Record<string, never>>;
@@ -383,6 +388,7 @@ export function deviceKeyPlugin(
     create: () => call('create'),
     join: (options) => call('join', options),
     waitJoined: (options) => call('waitJoined', options),
+    cancelJoin: () => call('cancelJoin'),
     signSession: (request) => call('signSession', request),
     identityStatus: () => call('identityStatus'),
     takeMaster: () => call('takeMaster'),

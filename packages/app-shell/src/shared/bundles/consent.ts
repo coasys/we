@@ -11,6 +11,8 @@
  * compared against the judgement of the newer version. Both sides are derived from the templates,
  * never read from what a file says about itself, so the difference cannot be declared away.
  */
+import { contentHash } from '@we/schema-shared';
+
 import { describeCapabilities } from '../templateAcceptance';
 import type { BundleJudgement } from './judgeBundle';
 
@@ -54,28 +56,18 @@ export function whatIsNew(
   };
 }
 
-/** A JSON value written with its keys in order, so the same content always reads the same. */
-function canonical(value: unknown): string {
-  if (Array.isArray(value)) return `[${value.map(canonical).join(',')}]`;
-  if (value && typeof value === 'object') {
-    const entries = Object.entries(value as Record<string, unknown>)
-      .filter(([, v]) => v !== undefined)
-      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0));
-    return `{${entries.map(([k, v]) => `${JSON.stringify(k)}:${canonical(v)}`).join(',')}}`;
-  }
-  return JSON.stringify(value) ?? 'null';
-}
-
 /**
  * A digest of what a bundle contains, kept on its install record: a file with the same digest would
  * change nothing, whatever its version says, and one with a different digest changes something even
  * when an author forgot to raise the version. Taken from the file rather than from the library, whose
  * copies gain node ids as they are saved and so never equal the file again.
+ *
+ * The content's hash as authorship takes it (`contentHash`): the file without its signature, so the
+ * same content signed again is the same content, and the digest an install keeps is the hash its
+ * signature, where it has one, was made over.
  */
-export async function bundleDigest(bundle: unknown): Promise<string> {
-  const bytes = new TextEncoder().encode(canonical(bundle));
-  const hash = await globalThis.crypto.subtle.digest('SHA-256', bytes);
-  return Array.from(new Uint8Array(hash), (byte) => byte.toString(16).padStart(2, '0')).join('');
+export function bundleDigest(bundle: unknown): Promise<string> {
+  return contentHash(bundle);
 }
 
 /** Whether a difference asks for anything at all. */

@@ -20,6 +20,7 @@ import type {
   size as sizeTokens,
 } from '../src/size.js';
 import type { space as spaceTokens } from '../src/space.js';
+import { TEXTURE_ATTRIBUTE, TEXTURE_VARS } from '../src/texture.js';
 import { THEME_DERIVED_VARIABLES } from '../src/themeInputs.js';
 import type { zIndex as zIndexTokens } from '../src/z-index.js';
 
@@ -66,6 +67,7 @@ export async function generateCSS() {
       'size.css': generateSizeCSS(size, radius, avatarSize, componentHeight),
       'space.css': generateSpaceCSS(space),
       'z-index.css': generateZIndexCSS(zIndex),
+      'texture.css': generateTextureCSS(),
     };
     for (const [name, css] of Object.entries(files)) fs.writeFileSync(path.join(outputDir, name), css);
 
@@ -575,6 +577,40 @@ export function generateZIndexCSS(zIndex: typeof zIndexTokens) {
   return css;
 }
 
+/** The layer a theme's texture is drawn in, over whatever root carries one. See `texture.ts`. */
+export function generateTextureCSS() {
+  const v = TEXTURE_VARS;
+  return `/* TEXTURE LAYER - Generated from JS tokens */
+
+[${TEXTURE_ATTRIBUTE}] {
+  isolation: isolate;
+}
+
+/* A scoped root is the layer's box. Its own absolutely placed content now places against it too. */
+[${TEXTURE_ATTRIBUTE}]:not(:root) {
+  position: relative;
+}
+
+[${TEXTURE_ATTRIBUTE}]::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: 2147483000;
+  pointer-events: none;
+  background-image: var(${v.image});
+  background-size: var(${v.size}) var(${v.size});
+  background-repeat: repeat;
+  mix-blend-mode: var(${v.blend}, multiply);
+  opacity: var(${v.opacity}, 0.5);
+}
+
+/* The document's own: the window, not the length of the page. */
+:root[${TEXTURE_ATTRIBUTE}]::after {
+  position: fixed;
+}
+`;
+}
+
 /**
  * Copy the woff2 files next to the stylesheet that names them.
  *
@@ -706,6 +742,7 @@ function generateCombinedCSS(outputDir: string) {
 @import './layout.css';
 @import './shadow.css';
 @import './size.css';
+@import './texture.css';
 @import './space.css';
 @import './z-index.css';
 `;

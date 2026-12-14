@@ -40,11 +40,19 @@ import { withPredictedReads } from '../../../shared/predictedBindings';
 import { pretendPeopleAvailable } from '../../../shared/pretendPeople';
 import { moduleRegistry } from '../../../shared/registries/moduleRegistry';
 import { chromeBag } from '../../../shared/registries/templateBag';
-import { CANVAS_RECORD_CARD, type CanvasCard, canvasCard } from '../../../shared/shapes/canvasCard';
+import {
+  CANVAS_GROUP_CARD,
+  CANVAS_RECORD_CARD,
+  type CanvasCard,
+  canvasCard,
+  type CanvasGroup,
+  canvasGroup,
+} from '../../../shared/shapes/canvasCard';
 import { TASK_WORKFLOW } from '../../../shared/taskWorkflow';
 import { chromeComponentRegistry } from '../registries/componentRegistry';
 import { actAs, actingAs, pretendPeople, pretendSettings, setPretendCount } from '../stores/hostState';
 import { useStore } from '../stores/useStore';
+import { DefinitionCard } from './DefinitionCard';
 import { nodeControls } from './graphControls';
 import { liveSurfaceMarks, liveSurfaceRegion, registerLiveCanvas } from './LiveView';
 import { ReactionBadge } from './ReactionBadge';
@@ -237,6 +245,18 @@ function RecordCard(props: { node: GraphNode }) {
   );
 }
 
+/** The `content: 'group'` a canvas names for a record drawn closed — see the canvas seed's `group`. */
+function GroupCard(props: { node: GraphNode }) {
+  const [card, setCard] = createStore<CanvasGroup>(canvasGroup('', undefined));
+  createComputed(() => setCard(reconcile(canvasGroup(props.node.label ?? '', props.node.data))));
+  return RenderSchema({
+    node: CANVAS_GROUP_CARD,
+    stores: NO_STORES,
+    registry: NO_COMPONENTS,
+    context: { card },
+  });
+}
+
 export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
   const datasetStore = useStore('datasetStore');
   const layoutStore = useStore('layoutStore');
@@ -307,7 +327,7 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
       into it, and never drawn: its type was skipped as undeclared. The shape list is live.
     */
     const shapes = shapeStore
-      .spaceShapes()
+      .spaceDefined()
       .filter((shape) => shape.manifest && !shape.problems.length && !known.has(shape.name))
       .flatMap((shape) => manifestEntries(shape.manifest!, { parents: CORE_MANIFEST }))
       .filter((entry) => !known.has(entry.name));
@@ -441,7 +461,13 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
   });
 
   const host: GraphViewProps['host'] = {
-    nodeContent: { block: BlockCard, record: RecordCard, property: PropertyCard },
+    nodeContent: {
+      block: BlockCard,
+      record: RecordCard,
+      property: PropertyCard,
+      group: GroupCard,
+      definition: DefinitionCard,
+    },
     // A card's score for the reaction a tree is ordered by, and the reader's own answer — see `ReactionBadge`.
     nodeBadges: { reaction: ReactionBadge },
     // The header controls a template may name — colour, shape, scale. See `graphControls`.
@@ -461,16 +487,19 @@ export function GraphHost(props: Omit<GraphViewProps, 'host'>) {
       const surface = live();
       const bag = chromeBag();
       if (!surface || !bag) return [];
-      return liveSurfaceMarks(surface.key).map((mark) => ({
-        id: mark.id,
-        x: mark.at.x,
-        y: mark.at.y,
-        ease: mark.ease,
-        // Passed through rather than defaulted here: only the producer knows the gap it is covering,
-        // and the graph's own stylesheet owns what a mark that does not say gets.
-        easeMs: mark.easeMs,
-        render: () => RenderSchema({ node: mark.node, stores: bag, registry: chromeComponentRegistry }),
-      }));
+      // A trail-only mark (this agent's own pointer) has no shape, and the graph draws no trails yet.
+      return liveSurfaceMarks(surface.key)
+        .filter((mark) => !mark.trailOnly)
+        .map((mark) => ({
+          id: mark.id,
+          x: mark.at.x,
+          y: mark.at.y,
+          ease: mark.ease,
+          // Passed through rather than defaulted here: only the producer knows the gap it is covering,
+          // and the graph's own stylesheet owns what a mark that does not say gets.
+          easeMs: mark.easeMs,
+          render: () => RenderSchema({ node: mark.node, stores: bag, registry: chromeComponentRegistry }),
+        }));
     },
 
     /**

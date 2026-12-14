@@ -1,6 +1,46 @@
-export { HOST_ONLY_EQUIVALENTS } from './equivalents';
-export { describeHostOnly, type HostOnlyUse, hostOnlyUses } from './hostOnly';
-export { NEUTRAL_NAMESPACES, CONTRACT_MEMBERS, CONTRACT_NAMESPACES, contractMemberNamed, contractOf } from './lookup';
+export { type WeAppUse, weAppUses } from './weAppUses';
+export {
+  NEUTRAL_NAMESPACES,
+  CONTRACT_ELEMENTS,
+  CONTRACT_MEMBERS,
+  CONTRACT_NAMESPACES,
+  contractMemberNamed,
+  contractOf,
+} from './lookup';
 export { HOST_CONTRACTS } from './contracts';
-export { catalogsNamedBy, declaredModules, type NamedCatalogs } from './requires';
-export type { HostContract, ContractArg, ContractEvent, ContractFreshness, ContractMember } from './types';
+export { catalogsNamedBy, declaredModules, elementCatalogsNamedBy, type NamedCatalogs } from './requires';
+export type {
+  HostContract,
+  ContractArg,
+  ContractElement,
+  ContractEvent,
+  ContractFreshness,
+  ContractMember,
+} from './types';
+export {
+  type RecordTypeNeed,
+  recordTypeNeeds,
+  type RecordTypeSources,
+  recordTypesNamedBy,
+  type NamedRecordTypes,
+  requiredNames,
+  type RequiredNames,
+} from './recordTypes';
+export {
+  WE_APP_CONTRACT_OF,
+  WE_APP_CONTRACTS,
+  WE_APP_NAMESPACES,
+  WE_APP_ROOT,
+  type WeAppContract,
+  weAppContractOf,
+} from './weApp';
+export {
+  LOADING,
+  READ_STATUS_PROPERTIES,
+  READ_STATUS_SHAPE,
+  READ_STATUS_SUFFIX,
+  type ReadState,
+  type ReadStatus,
+  READY,
+  statusName,
+} from './readStatus';

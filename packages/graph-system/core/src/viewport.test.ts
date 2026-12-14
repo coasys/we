@@ -169,3 +169,39 @@ describe('Viewport.contain', () => {
     expect(onScreen(viewport, 3000, 0).x).toBeLessThanOrEqual(941);
   });
 });
+
+describe('fitting with a least zoom', () => {
+  const sized = () => {
+    const viewport = new Viewport();
+    viewport.resize(800, 600);
+    return viewport;
+  };
+
+  it('centres what fits at that zoom', () => {
+    const viewport = sized();
+    viewport.fit({ minX: -100, minY: -100, maxX: 100, maxY: 100 }, 16, 0.9);
+    expect(viewport.get()).toMatchObject({ zoom: 1, x: 400, y: 300 });
+  });
+
+  it('starts what does not fit at its top left instead of shrinking it', () => {
+    const viewport = sized();
+    // Too tall, but not too wide.
+    viewport.fit({ minX: -100, minY: 0, maxX: 100, maxY: 3000 }, 16, 0.9);
+    expect(viewport.get()).toMatchObject({ zoom: 0.9, x: 400, y: 16 });
+    viewport.fit({ minX: -1000, minY: 0, maxX: 1000, maxY: 3000 }, 16, 0.9);
+    expect(viewport.get()).toMatchObject({ zoom: 0.9, x: 916, y: 16 });
+  });
+
+  it('keeps a short axis centred when only the other does not fit', () => {
+    const viewport = sized();
+    // Too wide, but not too tall: a band on a wide screen.
+    viewport.fit({ minX: -1000, minY: 0, maxX: 1000, maxY: 200 }, 16, 0.9);
+    expect(viewport.get()).toMatchObject({ zoom: 0.9, x: 916, y: 210 });
+  });
+
+  it('never zooms in past actual size, whatever floor is asked for', () => {
+    const viewport = sized();
+    viewport.fit({ minX: -100, minY: -100, maxX: 100, maxY: 100 }, 16, 1.5);
+    expect(viewport.get()).toMatchObject({ zoom: 1, x: 400, y: 300 });
+  });
+});

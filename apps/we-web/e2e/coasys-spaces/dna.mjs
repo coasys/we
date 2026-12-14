@@ -168,9 +168,16 @@ export async function installDnaThroughUi(who, spaceName, perspective, path = DN
 export async function expectWorkflows(ports, perspective) {
   // A flow's evidence names a relation of its record ("responses" of a Task). The port resolves it from
   // the shapes declared in this process — the app declares a space's shapes when it opens the space
-  // (ShapeStore), and this process declares the package's, under the same module id the app uses.
+  // (ShapeStore), and this process declares the package's as the app does: the same module id, and
+  // the bundle's namespace (`shapeNamespace` in @we/backend-shared), which forms each class's IRI. A
+  // class declared under another namespace is another class, and the interpretation port finds no
+  // shape installed for it.
+  const bundleId = DNA.bundle.id;
   for (const recordType of DNA.bundle.recordTypes ?? []) {
-    ports.schemas.declareInDataset(perspective, recordType.manifest, { moduleId: `shape/${recordType.name}` });
+    ports.schemas.declareInDataset(perspective, recordType.manifest, {
+      moduleId: `shape/bundle/${bundleId}/${recordType.name}`,
+      namespace: `we://bundle/${bundleId}/`,
+    });
   }
   const listed = await until(
     () => ports.workflows.list(perspective),

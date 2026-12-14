@@ -56,7 +56,7 @@ export interface DeviceRow {
   revokedSeq: number | null;
   /** "This computer", the record's name, or "Unnamed device". */
   label: string;
-  /** "d1 · added at #0" */
+  /** "This computer" beside a name the person gave it; otherwise empty. */
   subtitle: string;
   icon: string;
   thisDevice: boolean;
@@ -65,7 +65,7 @@ export interface DeviceRow {
   /** Unlinked: it signs nothing new, and what it signed before stays valid. */
   unlinked: boolean;
   revoked: boolean;
-  /** "Active", "Unlinked" or "Revoked". */
+  /** "Active" or "Removed". */
   status: string;
   /**
    * Whether an unlink may be offered: a key still active. This computer's own may leave too, without
@@ -85,8 +85,8 @@ export interface DeviceRow {
    * took (or the key log let take) the master key, a warning that its copy is still valid.
    */
   master: string;
-  /** Whether its row leads to "Replace master key": a revoked device whose copy is still valid. */
-  replaceMaster: boolean;
+  /** Whether its row leads to "Rotate master key": a revoked device whose copy is still valid. */
+  rotateMaster: boolean;
 }
 
 /** One request of another device, waiting for an answer. */
@@ -195,7 +195,7 @@ export function keyLogRows(
           break;
         case 'rotate':
           icon = 'arrows-clockwise';
-          title = 'Replaced the master key';
+          title = 'Rotated the master key';
           detail = 'with your recovery phrase';
           break;
       }
@@ -225,20 +225,20 @@ export const DEVICE_ICONS: Record<string, string> = {
 const MASTER_WORDS = { yes: 'Has master key', offered: 'Master key sent', no: '' } as const;
 
 /**
- * A revoked or unlinked device's copy of the master key: neither a revoke nor an unlink replaces the
+ * A revoked or unlinked device's copy of the master key: neither a revoke nor an unlink rotates the
  * master key, so the copy stays valid. Known from the record when it still lists the device; else
  * the key log says the device was let keep the master key (`IdentityCustodyView.endedHolders`), not
  * that it took it. A revoked device is lost or stolen; an unlinked one the person may still have.
- * A rotation at or after the key ended replaced the master key, so the copy no longer counts.
+ * A rotation at or after the key ended rotated the master key, so the copy no longer counts.
  */
 const ENDED_MASTER_WORDS = {
   revoked: {
-    held: 'Still has your master key. Replace it to lock this device out.',
-    may: 'May still have your master key. Replace it to lock this device out.',
+    held: 'Still has your master key. Rotate it to lock this device out.',
+    may: 'May still have your master key. Rotate it to lock this device out.',
   },
   unlinked: {
-    held: "Still has your master key. Replace it if you don't have this device any more.",
-    may: "May still have your master key. Replace it if you don't have this device any more.",
+    held: "Still has your master key. Rotate it if you don't have this device any more.",
+    may: "May still have your master key. Rotate it if you don't have this device any more.",
   },
 } as const;
 
@@ -259,8 +259,8 @@ export function deviceRows(
   devices: DeviceKeyView[],
   names: DeviceNameView[] = [],
   endedHolders: string[] = [],
-  /** The seq of the key log's last rotation, or `null` when the master key was never replaced. */
-  masterReplacedSeq: number | null = null,
+  /** The seq of the key log's last rotation, or `null` when the master key was never rotated. */
+  masterRotatedSeq: number | null = null,
   /**
    * The device the custody service answers for ({@link custodyDevice}): its key, not the one the
    * backend marks, is this device. `null` leaves the backend's mark.
@@ -270,6 +270,8 @@ export function deviceRows(
   const ended = (d: DeviceKeyView) => Number(d.revokedSeq !== null || d.unlinkedSeq !== null);
   const thisLabel = here?.label ?? THIS_COMPUTER;
   const thisIcon = here?.icon ?? 'laptop';
+  // The only active device cannot be removed: nothing would be left to be the identity's device.
+  const onlyActive = devices.filter((d) => d.revokedSeq === null && d.unlinkedSeq === null).length <= 1;
   return devices
     .map((device) => (here ? { ...device, thisDevice: here.keyId !== null && device.keyId === here.keyId } : device))
     .sort((a, b) => ended(a) - ended(b) || Number(b.thisDevice) - Number(a.thisDevice) || a.addedSeq - b.addedSeq)
@@ -285,9 +287,9 @@ export function deviceRows(
       const words = revoked ? ENDED_MASTER_WORDS.revoked : unlinked ? ENDED_MASTER_WORDS.unlinked : null;
       const holdsMaster = words ? 'no' : listed;
       const endedSeq = Math.min(device.unlinkedSeq ?? Infinity, device.revokedSeq ?? Infinity);
-      const replacedSince = masterReplacedSeq !== null && endedSeq <= masterReplacedSeq;
+      const rotatedSince = masterRotatedSeq !== null && endedSeq <= masterRotatedSeq;
       const endedMaster =
-        !words || replacedSince
+        !words || rotatedSince
           ? ''
           : listed !== 'no'
             ? words.held
@@ -301,23 +303,24 @@ export function deviceRows(
         unlinkedSeq: device.unlinkedSeq,
         revokedSeq: device.revokedSeq,
         label: name || fallback,
-        // Where it is in the key log, not its key id (the key log lists that).
-        subtitle: [...(name && device.thisDevice ? [thisLabel] : []), `added at #${device.addedSeq}`].join(' · '),
+        // Not where it is in the key log, nor its key id: the key log lists those, and the log has no dates.
+        subtitle: name && device.thisDevice ? thisLabel : '',
         icon: device.bot ? 'robot' : (record && DEVICE_ICONS[record.kind]) || (device.thisDevice ? thisIcon : 'key'),
         thisDevice: device.thisDevice,
         bot: !!device.bot,
         unlinked,
         revoked,
-        status: revoked ? 'Revoked' : unlinked ? 'Unlinked' : 'Active',
+        // "Removed" for both: a person removes a device; unlink and revoke are the key log's words.
+        status: revoked || unlinked ? 'Removed' : 'Active',
         // This computer's own row can end itself too (`deviceStore.unlinkThisComputer`) — except a
         // phone's: `identity.unlinkSelf` unlinks the key of the computer the phone reaches, not the
         // phone's own, so no phone row offers it.
-        canUnlink: !revoked && !unlinked && deviceNoun(here) !== 'phone' && !(here && device.thisDevice),
+        canUnlink: !revoked && !unlinked && !onlyActive && deviceNoun(here) !== 'phone' && !(here && device.thisDevice),
         canRevoke: !revoked && !device.thisDevice,
         name,
         holdsMaster,
         master: endedMaster || MASTER_WORDS[holdsMaster],
-        replaceMaster: endedMaster !== '',
+        rotateMaster: endedMaster !== '',
       };
     });
 }
@@ -355,7 +358,7 @@ export function servingDevice(
   };
 }
 
-/** The seq of the last rotation in `events`, or `null` when the master key was never replaced. */
+/** The seq of the last rotation in `events`, or `null` when the master key was never rotated. */
 export function lastRotation(events: { seq: number; op: string }[]): number | null {
   return events.reduce<number | null>(
     (last, e) => (e.op === 'rotate' && (last === null || e.seq > last) ? e.seq : last),
@@ -385,8 +388,8 @@ export function requestRows(
       id: request.id,
       kind: request.kind,
       title: `${device} asks to remove ${keys}`,
-      // A revoke ends the device key; a copy of the master key stays valid until it is replaced.
-      detail: 'Their device keys stop working. A device with your master key keeps access until you replace it.',
+      // A revoke ends the device key; a copy of the master key stays valid until it is rotated.
+      detail: 'Their device keys stop working. A device with your master key keeps access until you rotate it.',
     };
   });
 }

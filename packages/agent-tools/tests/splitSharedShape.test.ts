@@ -22,7 +22,7 @@ import {
 } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { applySchemaPatches } from '../src/templates/schemaPatches';
+import { applySchemaPatches } from '../src/records/template/schemaPatches';
 
 const card = (): SchemaNode => ({
   type: 'Column',

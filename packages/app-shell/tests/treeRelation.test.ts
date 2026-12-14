@@ -308,7 +308,7 @@ const datasetStub = {
   currentDatasetEntitiesLoaded: () => true,
 };
 const sessionStub = { me: () => ({ did: 'did:key:z6Mk' }) };
-const shapeStub = { spaceShapes: () => [], shapesLoaded: () => true };
+const shapeStub = { spaceDefined: () => [], shapesLoaded: () => true };
 
 import { createRecordStore, type RecordStore } from '../src/shared/stores/RecordStore';
 import { reactivityPorts } from './support/engines';

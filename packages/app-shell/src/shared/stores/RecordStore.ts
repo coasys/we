@@ -37,12 +37,14 @@ import type { Accessor, ReactivityPort } from '@we/reactivity';
 
 import { type BringInItem } from '../bringIn';
 import { hostSlot } from '../hostSlot';
+import type { HostSteps } from '../invokeOperation';
 import { type CreatableEntity, type DeclaredClass } from '../kernels/recordCatalog';
 import { type TypePresentation } from '../shapes/presentation';
 import { fieldEditValue, type RecordDisplay } from '../shapes/recordDisplay';
 import { type Spine } from '../sources/treeSpines';
 import type { Toasts } from '../toasts';
 import { createRecordCanvas } from './records/canvas';
+import type { SpaceModel } from './records/catalog';
 import { createRecordConnections } from './records/connections';
 import { operationRunner, type RecordContext, type RecordDatasets, RELATIONSHIP } from './records/context';
 import { createRecordDrops } from './records/drops';
@@ -84,6 +86,13 @@ export interface RecordStore {
    * setting, a community's vocabularies), which a list of what a space has defined leaves out.
    */
   declared: Accessor<DeclaredClass[]>;
+  /**
+   * The space's own models as it keeps them, one that cannot be adopted included, with why — what
+   * `declared` leaves out, since a broken model is no kind of record.
+   */
+  spaceDefined: Accessor<SpaceModel[]>;
+  /** WE's own classes whose declaration says how a pass is to read them, so a space may tune those words. */
+  hintable: Accessor<string[]>;
   /**
    * The kinds an interpretation pass may write here: core vocabulary that declares itself extractable,
    * the space's models that do, then the classes it already held.
@@ -163,35 +172,17 @@ export interface RecordStore {
    */
   bringIn: (payload: { items?: BringInItem[] } | undefined) => Promise<void>;
   /**
-   * Change one property of one record, from a control bound to it.
+   * The host's work around the record operations, for every caller — registered by `wireHost`.
    *
-   * Takes the field name, so one action serves every control the inspector draws. The value is
-   * coerced by the kind the model declares for that field, since a number input hands back a string
-   * and a switch a boolean, and a picker's `{ detail }` is unwrapped. An empty string is not written: the ORM skips it, so clearing a text
-   * field leaves the old value, which is a limit of the store beneath rather than a choice here.
+   * `core.editRecord`: before, a value from a control is made the kind its field declares (a number
+   * input hands back a string, a switch a boolean, a picker its `{ detail }`), and a number that
+   * reads as none is not written; after, the keys quoting what changed are brought in line — a
+   * connection's label and both ends' titles are in its key, so relabelling one or renaming a record
+   * it joins would otherwise leave a key describing a claim nobody makes, and the next
+   * interpretation pass reads the tree from those keys. `core.deleteRecords`: after, the tree drops'
+   * undo is forgotten, since an entry naming a deleted record cannot be put back.
    */
-  updateRecordField: (entity: string, id: string, field: string, value: unknown) => Promise<void>;
-  /**
-   * Bring a connection's dedup key back in line with its label and both ends' titles.
-   *
-   * `updateRecordField` does this itself. A surface that saves a connection through the generic
-   * `record.update` calls this after, or the next extraction pass reads the old claim from the key.
-   */
-  rekeyConnection: (id: string) => Promise<void>;
-  /**
-   * Delete several records, for everyone in the space, asking **once**.
-   *
-   * Takes the graph's `onDeleteSelection` or `onSelectionAction` records as they arrive. The host
-   * raises its own confirmation, as it does for every destructive action a template can name, and
-   * that confirmation counts the list — a template looping `record.delete` instead would stack one
-   * dialog per card, which is why this exists.
-   *
-   * Irreversible, and outside the undo history on purpose: a delete drops the record's links, and a
-   * re-create earns a new id that nothing pointing at the old one would follow. That is also why it
-   * is safe to bind to the Delete key despite being irreversible — the host's dialog is in front of
-   * it, and there is no reversible neighbour to offer instead (`core.clearPlacements` takes a card off).
-   */
-  deleteRecords: (records: { recordId?: string; recordType?: string }[] | undefined) => Promise<void>;
+  hostSteps: Record<string, HostSteps>;
   /**
    * Whether the canvas on screen has anything to undo or redo, and what — `{ canUndo, canRedo,
    * undoLabel, redoLabel }`.
@@ -270,16 +261,6 @@ export interface RecordStore {
    */
   canvasPreviews: PreviewLayer;
   /**
-   * Set the colour every card of one type is drawn in, on one canvas.
-   *
-   * The canvas's key, made writable. A colour per *type* rather than per card because that is what a
-   * legend is: "tasks are amber here" is a fact about the canvas, said once, and re-deciding it on
-   * every card somebody adds is the thing a key exists to avoid. Per canvas rather than per type,
-   * because two canvases in the same space legitimately disagree about which question they are
-   * colouring by. An empty colour clears it.
-   */
-  setTypeColor: (canvas: string, nodeType: string, color: unknown) => Promise<void>;
-  /**
    * Say how every record of one type is laid out in this space — a card's title, summary, picture
    * and listed fields, a field's control, the fields its form asks for — over the model's own.
    * Only what `presentation` sets is overridden; `null` puts the type back to the model's. The
@@ -310,7 +291,7 @@ export interface RecordStoreDeps {
   sessionStore: Pick<SessionStore, 'me' | 'ownDids'>;
   datasetStore: RecordDatasets;
   /** The space's own models, which it offers forms and displays for beside WE's, and whether they have answered. */
-  shapeStore: Pick<ShapeStore, 'spaceShapes' | 'shapesLoaded'>;
+  shapeStore: Pick<ShapeStore, 'spaceDefined' | 'shapesLoaded'>;
   /** How the composition runs declared operations, and the predictions its reads hold. */
   operations: RecordContext['operations'];
 }
@@ -337,27 +318,42 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
   const tree = createRecordTree({ ...context, shapeStore: deps.shapeStore, kinds, connections, canvas: onCanvas });
   const drops = createRecordDrops({ ...context, kinds, canvas: onCanvas, contentHome });
 
-  async function updateRecordField(entity: string, id: string, field: string, value: unknown): Promise<void> {
-    const dataset = datasetStore.currentDataset();
-    if (!dataset || !entity || !id || !field) return;
+  /** A value a control handed over, as the kind its field declares; `undefined` where nothing should be written. */
+  const declaredValue = (entity: string, field: string, value: unknown): unknown => {
     const kind = displays()[entity]?.fields.find((row) => row.name === field)?.kind;
-    const next = fieldEditValue(kind, value);
-    if (next === undefined) return;
-    try {
-      await runOp('core.editRecord', { entity, id, fields: { [field]: next } }, dataset.handle);
-    } catch (error) {
-      console.error('RecordStore: updating a record field failed', error);
-      toasts.error('Could not save that change.');
-      return;
-    }
+    const unwrapped = value !== null && typeof value === 'object' && 'detail' in value ? value.detail : value;
+    return kind === 'number' || kind === 'boolean' ? fieldEditValue(kind, unwrapped) : unwrapped;
+  };
+
+  const hostSteps: Record<string, HostSteps> = {
+    'core.editRecord': {
+      prepare: (args) => {
+        const entity = args?.entity;
+        const fields = args?.fields;
+        if (typeof entity !== 'string' || !fields || typeof fields !== 'object' || Array.isArray(fields)) return args;
+        const typed: Record<string, unknown> = {};
+        for (const [field, value] of Object.entries(fields as Record<string, unknown>)) {
+          const next = declaredValue(entity, field, value);
+          // A cleared field is written as none; a number that reads as none is left as it was.
+          if (next !== undefined || value === undefined || value === null) typed[field] = next;
+        }
+        return { ...args, fields: typed };
+      },
+      landed: async (args, _result, { dataset }) => {
+        const entity = args?.entity;
+        const id = args?.id;
+        const fields = (args?.fields ?? {}) as Record<string, unknown>;
+        if (typeof entity !== 'string' || typeof id !== 'string') return;
+        if (entity === RELATIONSHIP && 'label' in fields) await rekeyConnection(id);
+        else if (titleField(entity) in fields) await connections.rekeyConnectionsOf(dataset, id);
+      },
+    },
     /*
-      The keys that quote what just changed. A connection's key carries its label and both ends'
-      titles, so relabelling one or renaming a record it joins leaves a key describing a claim nobody
-      is making any more — and the next interpretation pass reads the tree from those keys.
+      Forget the tree drops' undo: an entry naming a deleted record would replay into nothing, or put
+      a card nobody can open back on the canvas. A lost undo stack is the smaller surprise.
     */
-    if (entity === RELATIONSHIP && field === 'label') await rekeyConnection(id);
-    else if (field === titleField(entity)) await connections.rekeyConnectionsOf(dataset.handle, id);
-  }
+    'core.deleteRecords': { landed: () => onCanvas.history.clear() },
+  };
 
   /*
     One surface over the parts. The tree and the drops hand back public members only, so they are
@@ -371,14 +367,15 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     displays,
     kinds: kinds.kinds,
     declared: kinds.declared,
+    spaceDefined: kinds.spaceDefined,
+    hintable: kinds.hintable,
     interpretable: kinds.interpretable,
     entitiesLoaded: kinds.entitiesLoaded,
     provideVocabularies: kinds.provideVocabularies,
     provideSpaceRecord: kinds.provideSpaceRecord,
     setSpaceTypePresentation: kinds.setSpaceTypePresentation,
-    rekeyConnection,
+    hostSteps,
     createCardOnCanvas: onCanvas.createCardOnCanvas,
-    deleteRecords: onCanvas.deleteRecords,
     canvasHistory: onCanvas.canvasHistory,
     undoCanvas: onCanvas.undoCanvas,
     redoCanvas: onCanvas.redoCanvas,
@@ -386,9 +383,7 @@ export function createRecordStore(deps: RecordStoreDeps): RecordStore {
     anchorOnCanvas: onCanvas.anchorOnCanvas,
     rerouteOnCanvas: onCanvas.rerouteOnCanvas,
     retargetOnCanvas: onCanvas.retargetOnCanvas,
-    setTypeColor: onCanvas.setTypeColor,
     provideContentHomes: contentHomes.provide,
-    updateRecordField,
   };
 
   return store;

@@ -191,7 +191,7 @@ ad4m-custody --locked`) and cached by commit in `~/.cache/we/ad4m-custody/<commi
 - **The steps** it may open are the custody service's (ad4m's `ad4m-custody/README.md`, "Devices and the
   master key"): make the identity, add a server by link, scan or paste a new device's code, show
   this computer's code, take, ask for or send again the master key, answer another device's request,
-  name a device, revoke one (and replace the master key with it), replace the master key with the 12
+  name a device, revoke one (and rotate the master key with it), rotate the master key with the 12
   words, restore the identity from them, remove the master key from this computer on log out.
   `identityWindow.js` refuses any other step, and a step that names a device or a request without
   one.

@@ -4,6 +4,8 @@ node_modules/
 # The DeviceKey plugin's Rust library and its Kotlin bindings, built by scripts/build-android-rust.sh.
 /android/app/src/main/jniLibs/
 /android/app/src/main/java/uniffi/
+# The launcher icon for the seed WE was last built for, rendered by @we/brand.
+/android/app/seed-res/
 # The phone app's Rust library build (apps/we-mobile/rust).
 /rust/target/
 /rust/.cargo/

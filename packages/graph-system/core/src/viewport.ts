@@ -153,10 +153,14 @@ export class Viewport {
     };
   }
 
-  /** Frame a set of world bounds, with a margin so nodes are not flush against the edge. */
-  fit(bounds: Bounds, margin = 60): void {
+  /**
+   * Frame a set of world bounds, with a margin so nodes are not flush against the edge. With a `floor`, never
+   * zoomed out past it: an axis too long to show at that zoom starts at its beginning, to be panned through, and
+   * the other stays centred. A floor above this fit's own ceiling of 1 counts as 1.
+   */
+  fit(bounds: Bounds, margin = 60, floor?: number): void {
     // Framing a single node should not zoom to the maximum; 1 reads as "actual size".
-    this.frameBounds(bounds, margin, 1);
+    this.frameBounds(bounds, margin, 1, floor);
   }
 
   /**
@@ -193,19 +197,20 @@ export class Viewport {
     );
   }
 
-  private frameBounds(bounds: Bounds, margin: number, ceiling: number): void {
+  private frameBounds(bounds: Bounds, margin: number, ceiling: number, floor?: number): void {
     const { width, height } = this.state;
     if (!width || !height) return;
     const spanX = Math.max(bounds.maxX - bounds.minX, 1);
     const spanY = Math.max(bounds.maxY - bounds.minY, 1);
-    const zoom = clamp(Math.min((width - margin * 2) / spanX, (height - margin * 2) / spanY), MIN_ZOOM, ceiling);
-    const centreX = (bounds.minX + bounds.maxX) / 2;
-    const centreY = (bounds.minY + bounds.maxY) / 2;
+    const wanted = Math.min((width - margin * 2) / spanX, (height - margin * 2) / spanY);
+    const zoom = clamp(wanted, Math.min(floor ?? MIN_ZOOM, ceiling), ceiling);
+    const place = (size: number, min: number, span: number) =>
+      floor !== undefined && span * zoom > size - margin * 2 ? margin - min * zoom : size / 2 - (min + span / 2) * zoom;
     this.state = {
       ...this.state,
       zoom,
-      x: width / 2 - centreX * zoom,
-      y: height / 2 - centreY * zoom,
+      x: place(width, bounds.minX, spanX),
+      y: place(height, bounds.minY, spanY),
     };
   }
 }

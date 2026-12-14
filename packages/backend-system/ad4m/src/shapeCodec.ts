@@ -26,11 +26,29 @@
  * drop.
  */
 import { Literal, SHACLShape } from '@coasys/ad4m';
-import { CONTAINMENT_PREDICATE, type EntityManifest, type EntitySchema, type ShapeInput } from '@we/backend-shared';
+import {
+  CONTAINMENT_PREDICATE,
+  CORE_RECORD_NAMESPACE,
+  type EntityManifest,
+  type EntitySchema,
+  type ShapeInput,
+  shapeNamespace,
+} from '@we/backend-shared';
 
 import { classNameOf } from './className';
 import { toAd4mPredicate } from './containment';
 import * as KnownEntities from './entities';
+import {
+  RDF_TYPE,
+  SH_IN,
+  SH_NODE,
+  SH_NODE_SHAPE,
+  SH_PROPERTY,
+  XSD_BOOLEAN,
+  XSD_DECIMAL,
+  XSD_DOUBLE,
+  XSD_INTEGER,
+} from './iris';
 
 /** A link as the codec reads and writes one: what the SDK's `toLinks()` and a perspective both give. */
 export interface LinkLike {
@@ -141,11 +159,11 @@ export function shapeNodes(shape: SHACLShape): string[] {
 
 /** The shape's node and each field's property shape, by field name, as the SHACL links name them. */
 function nodesOf(links: readonly LinkLike[]): { shapeUri: string; fields: Map<string, string> } {
-  const shapeUri = links.find((l) => l.predicate === 'rdf://type' && l.target === 'sh://NodeShape')?.source;
+  const shapeUri = links.find((l) => l.predicate === RDF_TYPE && l.target === SH_NODE_SHAPE)?.source;
   if (!shapeUri) throw new Error('shapes: no node shape among these links');
   const fields = new Map<string, string>();
   for (const link of links) {
-    if (link.source !== shapeUri || link.predicate !== 'sh://property') continue;
+    if (link.source !== shapeUri || link.predicate !== SH_PROPERTY) continue;
     // A property shape is named `<class>.<field>` — the field is everything after the last dot.
     const name = link.target.slice(link.target.lastIndexOf('.') + 1);
     fields.set(name, link.target);
@@ -258,8 +276,8 @@ const CONTAINMENT_PATH = toAd4mPredicate(CONTAINMENT_PREDICATE);
 
 /** A field's type as SHACL alone says it, before any `we://type` annotation corrects it. */
 function inferredType(datatype: string | undefined): 'string' | 'number' | 'boolean' {
-  if (datatype === 'xsd://decimal' || datatype === 'xsd://integer' || datatype === 'xsd://double') return 'number';
-  if (datatype === 'xsd://boolean') return 'boolean';
+  if (datatype === XSD_DECIMAL || datatype === XSD_INTEGER || datatype === XSD_DOUBLE) return 'number';
+  if (datatype === XSD_BOOLEAN) return 'boolean';
   return 'string';
 }
 
@@ -389,7 +407,9 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
   else if (shape.isAbstract === true) entity.abstract = true;
   // A type with no flag field is known by its required fields; a minted flag reads back as declared.
   if (!flag && !entity.abstract) entity.flag = false;
-  if (namespace && namespace !== 'we://') entity.namespace = namespace;
+  // The namespace the shape's own id gives it is the default, so a saved model reads back without it.
+  if (namespace && namespace !== CORE_RECORD_NAMESPACE && namespace !== shapeNamespace(shapeId))
+    entity.namespace = namespace;
   set('extractable', ANNOTATION.extractable);
   set('blockable', ANNOTATION.blockable);
   set('composed', ANNOTATION.composed);
@@ -534,7 +554,7 @@ export function linkKey(link: LinkLike): string {
  * Equality, not a subset. A stored value set that is only part of the rebuilt one is a narrowing a
  * save would widen, and `in: []` accepts nothing — it is not an absent constraint. The one
  * allowance is a WE shape whose options or parent annotation is already there and whose native
- * `sh://in` or `sh://node` was never written. Adding that link loses nothing. A missing
+ * `sh:in` or `sh:node` was never written. Adding that link loses nothing. A missing
  * `ad4m://abstract`, an `auto_accept` link, or any other predicate the rebuild does not write is
  * not that allowance.
  *
@@ -581,7 +601,7 @@ function structuresMatch(storedHeld: HeldShape, rebuiltHeld: HeldShape): boolean
   return deepEqual(storedRest, rebuiltRest);
 }
 
-/** Set equality of parent URIs. A missing `sh://node` is the legacy allowance, and only beside the same parent annotation. */
+/** Set equality of parent URIs. A missing `sh:node` is the legacy allowance, and only beside the same parent annotation. */
 function parentsMatch(
   stored: HeldShape,
   rebuilt: HeldShape,
@@ -592,7 +612,7 @@ function parentsMatch(
   const rebuiltSet = [...new Set(rebuiltParents ?? [])].sort();
   if (storedSet.length === rebuiltSet.length && storedSet.every((uri, i) => uri === rebuiltSet[i])) return true;
   const shapeUri = stored.shape.nodeShapeUri;
-  const raw = stored.links.filter((link) => link.source === shapeUri && link.predicate === 'sh://node');
+  const raw = stored.links.filter((link) => link.source === shapeUri && link.predicate === SH_NODE);
   if (raw.length !== 0 || storedSet.length !== 0 || rebuiltSet.length === 0) return false;
   return samePresentAnnotation(stored.links, rebuilt.links, ANNOTATION.extends, shapeUri);
 }
@@ -633,7 +653,7 @@ function propertiesMatch(
  * The allowed values are the same set. Order does not matter, and two copies of one unlabelled
  * value accept the same writes as one. A label, or any other field on the entry, is compared on
  * its own: equal values do not allow a save to drop it.
- * One malformed or repeated `sh://in` link is not "no constraint". A missing one is the legacy
+ * One malformed or repeated `sh:in` link is not "no constraint". A missing one is the legacy
  * allowance only when both sides already carry the same `we://options` annotation.
  */
 function inMatch(
@@ -643,7 +663,7 @@ function inMatch(
   storedIn: unknown,
   rebuiltIn: unknown,
 ): boolean {
-  const raw = node ? storedLinks.filter((link) => link.source === node && link.predicate === 'sh://in') : [];
+  const raw = node ? storedLinks.filter((link) => link.source === node && link.predicate === SH_IN) : [];
   if (raw.length > 1) return false;
   if (raw.length === 1 && !arrayTarget(raw[0].target)) return false;
   const storedSet = normalizeEnum(storedIn);

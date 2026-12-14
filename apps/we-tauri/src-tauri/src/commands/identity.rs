@@ -47,7 +47,7 @@ fn step_kind(step: &Option<IdentityStep>) -> &'static str {
         Some(IdentityStep::TakeMaster) => "take-master",
         Some(IdentityStep::RetrySend) => "retry-send",
         Some(IdentityStep::AskMaster) => "ask-master",
-        Some(IdentityStep::ReplaceMaster) => "replace-master",
+        Some(IdentityStep::RotateMaster) => "rotate-master",
         Some(IdentityStep::Restore) => "restore",
         Some(IdentityStep::RemoveMaster) => "remove-master",
         Some(IdentityStep::AddBot) => "add-bot",

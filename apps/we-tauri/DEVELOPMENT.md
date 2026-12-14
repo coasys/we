@@ -123,7 +123,7 @@ The main window may open it on a step, read public custody state
 delete the master key kept here (`identity_forget_unlinked`). `build.rs` declares every command in an
 app manifest so none is callable without a capability. The steps it opens — making the identity,
 linking a device either way, taking, asking for, sending and sending again the master key, naming and
-revoking a device, replacing the master key and restoring the identity with the 12 words, removing
+revoking a device, rotating the master key and restoring the identity with the 12 words, removing
 the master key from this computer on log out — are the custody service's (`ad4m-custody/README.md` in ad4m,
 "Devices and the master key").
 

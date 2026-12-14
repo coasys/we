@@ -149,7 +149,9 @@ async function realShape(targetClass: string, property: { name: string; path: st
   shape.addProperty({
     name: property.name,
     path: property.path,
-    ...(property.class ? { class: property.class } : { datatype: 'xsd://string', maxCount: 1 }),
+    ...(property.class
+      ? { class: property.class }
+      : { datatype: 'http://www.w3.org/2001/XMLSchema#string', maxCount: 1 }),
   } as never);
   return shape;
 }

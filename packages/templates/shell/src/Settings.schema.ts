@@ -68,10 +68,10 @@ const appSection: SchemaNode = {
         {
           type: 'we-select',
           props: {
-            options: { $: 'templateStore.appTemplateOptions' },
-            value: { $: 'templateStore.appTemplateId' },
+            options: { $: 'weApp.templates.appTemplateOptions' },
+            value: { $: 'weApp.templates.appTemplateId' },
             size: 'sm',
-            onChange: { $invoke: 'templateStore.setAppTemplate', args: [{ $: 'event.detail' }] },
+            onChange: { $invoke: 'weApp.templates.setAppTemplate', args: [{ $: 'event.detail' }] },
           },
         },
       ],
@@ -84,7 +84,7 @@ const appSection: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'count(templateStore.appTemplateOptions.filter(app, app.editable))' },
+        condition: { $: 'count(weApp.templates.appTemplateOptions.filter(app, app.editable))' },
         then: {
           type: 'Column',
           props: { gap: '100' },
@@ -92,7 +92,7 @@ const appSection: SchemaNode = {
             { type: 'we-text', props: { variant: 'label', color: 'text-muted' }, children: ['Your apps'] },
             {
               type: '$each',
-              props: { items: { $: 'templateStore.appTemplateOptions.filter(app, app.editable)' }, as: 'app' },
+              props: { items: { $: 'weApp.templates.appTemplateOptions.filter(app, app.editable)' }, as: 'app' },
               children: [
                 {
                   type: 'Row',
@@ -113,7 +113,7 @@ const appSection: SchemaNode = {
                     {
                       type: '$if',
                       props: {
-                        condition: { $: 'app.value == templateStore.appTemplateId' },
+                        condition: { $: 'app.value == weApp.templates.appTemplateId' },
                         then: { type: 'we-tag', props: { tone: 'accent' }, children: ['In use'] },
                       },
                     },
@@ -127,7 +127,7 @@ const appSection: SchemaNode = {
                             variant: 'ghost',
                             size: 'sm',
                             label: 'Delete this app',
-                            onClick: { $invoke: 'templateStore.deleteTemplate', args: [{ $: 'app.value' }] },
+                            onClick: { $invoke: 'weApp.templates.deleteTemplate', args: [{ $: 'app.value' }] },
                           },
                           children: [{ type: 'we-icon', props: { name: 'trash', size: '16px', color: 'danger-text' } }],
                         },
@@ -156,16 +156,16 @@ const appSection: SchemaNode = {
 const setUpPicker: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'bundleStore.setUpPicker' },
+    condition: { $: 'weApp.bundles.setUpPicker' },
     then: {
       type: 'we-modal',
-      props: { size: 'sm', close: { $invoke: 'bundleStore.closeSetUp' } },
+      props: { size: 'sm', close: { $invoke: 'weApp.bundles.closeSetUp' } },
       children: [
         {
           type: 'we-text',
           slot: 'header',
           props: { variant: 'heading-sm', tag: 'h2' },
-          children: [{ $: '`Set up spaces for ${bundleStore.setUpPicker.name}`' }],
+          children: [{ $: '`Set up spaces for ${weApp.bundles.setUpPicker.name}`' }],
         },
         spaceChecklist([
           'Each space you tick gets the kinds of record and the views the app works with, for everyone in it.',
@@ -177,16 +177,16 @@ const setUpPicker: SchemaNode = {
           children: [
             {
               type: 'we-button',
-              props: { variant: 'ghost', onClick: { $invoke: 'bundleStore.closeSetUp' } },
+              props: { variant: 'ghost', onClick: { $invoke: 'weApp.bundles.closeSetUp' } },
               children: ['Cancel'],
             },
             {
               type: 'we-button',
               props: {
                 variant: 'solid',
-                disabled: { $: '!bundleStore.spaceChoices.exists(c, c.chosen)' },
-                loading: { $: 'bundleStore.busy' },
-                onClick: { $invoke: 'bundleStore.confirmSetUp' },
+                disabled: { $: '!weApp.bundles.spaceChoices.exists(c, c.chosen)' },
+                loading: { $: 'weApp.bundles.busy' },
+                onClick: { $invoke: 'weApp.bundles.confirmSetUp' },
               },
               children: ['Set up'],
             },
@@ -211,7 +211,7 @@ const appsSection: SchemaNode = {
     },
     {
       type: '$each',
-      props: { items: { $: 'bundleStore.installed' }, as: 'app' },
+      props: { items: { $: 'weApp.bundles.installed' }, as: 'app' },
       children: [
         {
           type: 'Row',
@@ -253,8 +253,8 @@ const appsSection: SchemaNode = {
                   props: {
                     variant: 'soft',
                     size: 'sm',
-                    disabled: { $: 'bundleStore.busy' },
-                    onClick: { $invoke: 'bundleStore.openSetUp', args: [{ $: 'app.id' }] },
+                    disabled: { $: 'weApp.bundles.busy' },
+                    onClick: { $invoke: 'weApp.bundles.openSetUp', args: [{ $: 'app.id' }] },
                   },
                   children: ['Set up a space…'],
                 },
@@ -281,8 +281,8 @@ const appsSection: SchemaNode = {
                         variant: 'ghost',
                         size: 'sm',
                         label: 'Remove this app',
-                        disabled: { $: 'bundleStore.busy' },
-                        onClick: { $invoke: 'bundleStore.removeBundle', args: [{ $: 'app.id' }] },
+                        disabled: { $: 'weApp.bundles.busy' },
+                        onClick: { $invoke: 'weApp.bundles.removeBundle', args: [{ $: 'app.id' }] },
                       },
                       children: [{ type: 'we-icon', props: { name: 'trash', size: '16px', color: 'danger-text' } }],
                     },
@@ -298,8 +298,8 @@ const appsSection: SchemaNode = {
       type: 'we-file-upload',
       props: {
         accept: '.json,application/json',
-        disabled: { $: 'bundleStore.busy' },
-        onChange: { $invoke: 'bundleStore.installFromFile', args: [{ $: 'event.detail' }] },
+        disabled: { $: 'weApp.bundles.busy' },
+        onChange: { $invoke: 'weApp.bundles.installFromFile', args: [{ $: 'event.detail' }] },
       },
       children: [
         {
@@ -308,6 +308,46 @@ const appsSection: SchemaNode = {
           children: [
             { type: 'we-icon', props: { name: 'package', color: 'text-muted' } },
             { type: 'we-text', children: ['Install an app from a file'] },
+          ],
+        },
+      ],
+    },
+    {
+      type: 'Row',
+      props: { gap: '300', ay: 'center', wrap: true },
+      children: [
+        {
+          type: 'we-text',
+          props: { variant: 'label', color: 'text-muted', flex: '1' },
+          children: [
+            'Or make one from the space you are in: its layout, look, kinds of record and flows, for somebody else to start a space like it.',
+          ],
+        },
+        {
+          type: 'we-button',
+          props: {
+            variant: 'soft',
+            size: 'sm',
+            disabled: { $: 'weApp.bundles.busy' },
+            onClick: { $invoke: 'weApp.bundles.exportSpace' },
+          },
+          children: [
+            { type: 'we-icon', props: { name: 'export' } },
+            { type: 'we-text', children: ['Save this space as an app'] },
+          ],
+        },
+        {
+          type: 'we-button',
+          props: {
+            variant: 'soft',
+            size: 'sm',
+            disabled: { $: 'weApp.bundles.busy || !weApp.spaces.marketplaceJoined' },
+            loading: { $: "weApp.bundles.marketplaceLoading == 'publish-marketplace'" },
+            onClick: { $invoke: 'weApp.bundles.publishSpace' },
+          },
+          children: [
+            { type: 'we-icon', props: { name: 'storefront' } },
+            { type: 'we-text', children: ['Share it in the marketplace'] },
           ],
         },
       ],
@@ -327,7 +367,7 @@ const templatesSection: SchemaNode = {
       children: [
         {
           type: '$each',
-          props: { items: { $: 'templateStore.templateManagementList' }, as: 'template' },
+          props: { items: { $: 'weApp.templates.templateManagementList' }, as: 'template' },
           children: [
             {
               type: 'Row',
@@ -402,7 +442,7 @@ const templatesSection: SchemaNode = {
                             checked: { $: 'template.isInstalled' },
                             size: 'sm',
                             onChange: {
-                              $invoke: 'templateStore.toggleInstalled',
+                              $invoke: 'weApp.templates.toggleInstalled',
                               args: [{ $: 'template.id' }],
                             },
                           },
@@ -433,7 +473,7 @@ const templatesSection: SchemaNode = {
                             name: 'default-template',
                             value: { $: 'template.id' },
                             onChange: {
-                              $invoke: 'templateStore.setDefaultTemplate',
+                              $invoke: 'weApp.templates.setDefaultTemplate',
                               args: [{ $: 'template.id' }],
                             },
                           },
@@ -467,7 +507,7 @@ const templatesSection: SchemaNode = {
                         variant: 'ghost',
                         size: 'sm',
                         onClick: {
-                          $invoke: 'templateStore.deleteTemplate',
+                          $invoke: 'weApp.templates.deleteTemplate',
                           args: [{ $: 'template.id' }],
                         },
                       },
@@ -498,7 +538,7 @@ function refusedTemplatesGroup(): SchemaNode {
   return {
     type: '$if',
     props: {
-      condition: { $: 'count(templateStore.refusedTemplates)' },
+      condition: { $: 'count(weApp.templates.refusedTemplates)' },
       then: {
         type: 'Column',
         props: { gap: '200', pt: '300' },
@@ -515,7 +555,7 @@ function refusedTemplatesGroup(): SchemaNode {
           },
           {
             type: '$each',
-            props: { items: { $: 'templateStore.refusedTemplates' }, as: 'refused' },
+            props: { items: { $: 'weApp.templates.refusedTemplates' }, as: 'refused' },
             children: [
               {
                 type: 'Row',
@@ -544,8 +584,8 @@ function refusedTemplatesGroup(): SchemaNode {
                       variant: 'ghost',
                       size: 'sm',
                       label: 'Delete',
-                      loading: { $: 'templateStore.operationLoading == `delete:${refused.id}`' },
-                      onClick: { $invoke: 'templateStore.deleteRefusedTemplate', args: [{ $: 'refused.id' }] },
+                      loading: { $: 'weApp.templates.operationLoading == `delete:${refused.id}`' },
+                      onClick: { $invoke: 'weApp.templates.deleteRefusedTemplate', args: [{ $: 'refused.id' }] },
                     },
                     children: [{ type: 'we-icon', props: { name: 'trash', size: '16px', color: 'danger-text' } }],
                   },
@@ -604,8 +644,8 @@ const templateUpdatesSection: SchemaNode = {
     {
       type: 'we-switch',
       props: {
-        checked: { $: 'templateStore.followTemplateUpdates' },
-        onChange: { $invoke: 'templateStore.setFollowTemplateUpdates', args: [{ $: 'event.detail' }] },
+        checked: { $: 'weApp.templates.followTemplateUpdates' },
+        onChange: { $invoke: 'weApp.templates.setFollowTemplateUpdates', args: [{ $: 'event.detail' }] },
       },
     },
   ],
@@ -643,7 +683,7 @@ const themeScopeSection: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'themeStore.themeScopePreviewing' },
+                condition: { $: 'weApp.themes.themeScopePreviewing' },
                 then: {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'warning-text' },
@@ -656,8 +696,8 @@ const themeScopeSection: SchemaNode = {
         {
           type: 'we-switch',
           props: {
-            checked: { $: 'themeStore.themeScopeGlobal' },
-            onChange: { $invoke: 'themeStore.setThemeScopeGlobal', args: [{ $: 'event.detail' }] },
+            checked: { $: 'weApp.themes.themeScopeGlobal' },
+            onChange: { $invoke: 'weApp.themes.setThemeScopeGlobal', args: [{ $: 'event.detail' }] },
           },
         },
       ],
@@ -691,8 +731,8 @@ const themeScopeSection: SchemaNode = {
         {
           type: 'we-switch',
           props: {
-            checked: { $: 'themeStore.useTemplateTheme' },
-            onChange: { $invoke: 'themeStore.setUseTemplateTheme', args: [{ $: 'event.detail' }] },
+            checked: { $: 'weApp.themes.useTemplateTheme' },
+            onChange: { $invoke: 'weApp.themes.setUseTemplateTheme', args: [{ $: 'event.detail' }] },
           },
         },
       ],
@@ -712,7 +752,7 @@ const themeScopeSection: SchemaNode = {
 const themeModeRow = (where: string): SchemaNode => ({
   type: '$if',
   props: {
-    condition: { $: `count(themeStore.currentThemeSides) && (${where})` },
+    condition: { $: `count(weApp.themes.currentThemeSides) && (${where})` },
     then: {
       type: 'Row',
       props: { gap: '300', ay: 'center', ax: 'between', wrap: true, pl: '600', pr: '300', pb: '200' },
@@ -779,12 +819,12 @@ const displayRow = (
         value: {
           $:
             typeof fallback === 'number'
-              ? `(themeStore.displayPreferences.${key} ?? ${fallback}) + ''`
-              : `themeStore.displayPreferences.${key} ?? '${fallback}'`,
+              ? `(weApp.themes.displayPreferences.${key} ?? ${fallback}) + ''`
+              : `weApp.themes.displayPreferences.${key} ?? '${fallback}'`,
         },
         options,
         onChange: {
-          $invoke: 'themeStore.setDisplayPreference',
+          $invoke: 'weApp.themes.setDisplayPreference',
           args: [key, key === 'textSize' ? { $: 'event.detail * 1' } : { $: 'event.detail' }],
         },
       },
@@ -862,14 +902,14 @@ const themesSection: SchemaNode = {
   props: { gap: '300' },
   children: [
     { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Themes'] },
-    themeModeRow('!themeStore.themeManagementList.exists(t, t.id == themeStore.currentTheme.id)'),
+    themeModeRow('!weApp.themes.themeManagementList.exists(t, t.id == weApp.themes.currentTheme.id)'),
     {
       type: 'Column',
       props: { gap: '100' },
       children: [
         {
           type: '$each',
-          props: { items: { $: 'themeStore.themeManagementList' }, as: 'theme' },
+          props: { items: { $: 'weApp.themes.themeManagementList' }, as: 'theme' },
           children: [
             {
               // The fill is the block's, so the light-or-dark row under a theme sits inside its highlight.
@@ -927,7 +967,7 @@ const themesSection: SchemaNode = {
                                 checked: { $: 'theme.isInstalled' },
                                 size: 'sm',
                                 onChange: {
-                                  $invoke: 'themeStore.setThemeInstalled',
+                                  $invoke: 'weApp.themes.setThemeInstalled',
                                   args: [{ $: 'theme.id' }, { $: 'event.detail' }],
                                 },
                               },
@@ -958,7 +998,7 @@ const themesSection: SchemaNode = {
                                 name: 'default-theme',
                                 value: { $: 'theme.id' },
                                 onChange: {
-                                  $invoke: 'themeStore.setDefaultTheme',
+                                  $invoke: 'weApp.themes.setDefaultTheme',
                                   args: [{ $: 'theme.id' }],
                                 },
                               },
@@ -979,7 +1019,7 @@ const themesSection: SchemaNode = {
                             variant: 'ghost',
                             size: 'sm',
                             onClick: {
-                              $invoke: 'themeStore.deleteTheme',
+                              $invoke: 'weApp.themes.deleteTheme',
                               args: [{ $: 'theme.id' }],
                             },
                           },
@@ -994,7 +1034,7 @@ const themesSection: SchemaNode = {
                     },
                   ],
                 },
-                themeModeRow('theme.id == themeStore.currentTheme.id'),
+                themeModeRow('theme.id == weApp.themes.currentTheme.id'),
               ],
             },
           ],
@@ -1075,7 +1115,7 @@ function moduleRow(control: SchemaNode): SchemaNode {
 const agentModuleSettingsSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(spaceStore.agentModuleSettings)' },
+    condition: { $: 'count(weApp.spaces.agentModuleSettings)' },
     then: {
       type: 'Column',
       props: { gap: '300', width: '100%' },
@@ -1096,7 +1136,7 @@ const agentModuleSettingsSection: SchemaNode = {
         },
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.agentModuleSettings' }, as: 'setting' },
+          props: { items: { $: 'weApp.spaces.agentModuleSettings' }, as: 'setting' },
           children: [
             {
               type: 'Row',
@@ -1147,7 +1187,7 @@ const agentModuleSettingsSection: SchemaNode = {
                             variant: 'ghost',
                             size: 'xs',
                             onClick: {
-                              $invoke: 'spaceStore.setAgentModuleSetting',
+                              $invoke: 'weApp.spaces.setAgentModuleSetting',
                               args: [{ $: 'setting.group' }, { $: 'setting.key' }],
                             },
                           },
@@ -1168,7 +1208,7 @@ const agentModuleSettingsSection: SchemaNode = {
                         checked: { $: 'setting.value' },
                         disabled: { $: 'setting.locked' },
                         onChange: {
-                          $invoke: 'spaceStore.setAgentModuleSetting',
+                          $invoke: 'weApp.spaces.setAgentModuleSetting',
                           args: [{ $: 'setting.group' }, { $: 'setting.key' }, { $: 'event.detail' }],
                         },
                       },
@@ -1185,7 +1225,7 @@ const agentModuleSettingsSection: SchemaNode = {
                             value: { $: 'setting.value' },
                             disabled: { $: 'setting.locked' },
                             onChange: {
-                              $invoke: 'spaceStore.setAgentModuleSetting',
+                              $invoke: 'weApp.spaces.setAgentModuleSetting',
                               args: [{ $: 'setting.group' }, { $: 'setting.key' }, { $: 'event.detail' }],
                             },
                           },
@@ -1197,7 +1237,7 @@ const agentModuleSettingsSection: SchemaNode = {
                             value: { $: 'setting.value' },
                             disabled: { $: 'setting.locked' },
                             onInput: {
-                              $invoke: 'spaceStore.setAgentModuleSetting',
+                              $invoke: 'weApp.spaces.setAgentModuleSetting',
                               args: [{ $: 'setting.group' }, { $: 'setting.key' }, { $: 'event.detail' }],
                             },
                           },
@@ -1227,7 +1267,7 @@ const agentModuleSettingsSection: SchemaNode = {
  * module lands in the right group without declaring one, and without this file changing.
  */
 function moduleGroup(title: string, blurb: string, surface: string, control: SchemaNode): SchemaNode {
-  const items = expr`filter(spaceStore.moduleInstallSettings, { surface: ${surface} })`;
+  const items = expr`filter(weApp.spaces.moduleInstallSettings, { surface: ${surface} })`;
   return {
     type: '$if',
     props: {
@@ -1255,7 +1295,7 @@ const moduleSwitch: SchemaNode = {
   type: 'we-switch',
   props: {
     checked: { $: 'mod.installed' },
-    onChange: { $invoke: 'spaceStore.setModuleInstalled', args: [{ $: 'mod.id' }, { $: 'event.detail' }] },
+    onChange: { $invoke: 'weApp.spaces.setModuleInstalled', args: [{ $: 'mod.id' }, { $: 'event.detail' }] },
   },
 };
 
@@ -1462,6 +1502,10 @@ function navItem(label: string, icon: string, path: string): SchemaNode {
       autofocus: { $: `${SETTINGS_PHONE_LIST} && local.settingsFrom == '${path}'` },
       // A full-width row: in the column beside the page from `sm` up, in the list on a phone.
       width: '100%',
+      // A wrapped label grows the entry instead of clipping under a tall line height; the md height
+      // stays as the least it is.
+      height: 'auto',
+      minHeight: 'calc(var(--we-component-height-md) + var(--we-theme-control-height-offset, 0px))',
       ax: 'start',
       // On a phone, choosing it opens the page in place of the list — see `PAGE_OPEN`.
       onClick: [
@@ -1472,7 +1516,9 @@ function navItem(label: string, icon: string, path: string): SchemaNode {
     },
     children: [
       { type: 'we-icon', props: { name: icon } },
-      { type: 'we-text', children: [label] },
+      // Never wider than the pill: a long label wraps onto a second line rather than spilling out of
+      // it, and rather than being cut ("Camera & micr…" says nothing).
+      { type: 'we-text', props: { minWidth: '0', whiteSpace: 'normal', textAlign: 'start' }, children: [label] },
     ],
   };
 }
@@ -1533,7 +1579,7 @@ const developerSection: SchemaNode = {
     {
       type: '$if',
       props: {
-        condition: { $: 'sessionStore.devTools' },
+        condition: { $: 'weApp.session.devTools' },
         then: developerSwitch(
           'Test people',
           [
@@ -1546,7 +1592,7 @@ const developerSection: SchemaNode = {
   ],
 };
 
-/** One labelled switch on the Developer page, bound to a `sessionStore` member and its setter. */
+/** One labelled switch on the Developer page, bound to a `weApp.session` member and its setter. */
 function developerSwitch(label: string, notes: string[], member: 'devTools' | 'testPeople'): SchemaNode {
   const setter = member === 'devTools' ? 'setDevTools' : 'setTestPeople';
   return {
@@ -1578,10 +1624,10 @@ function developerSwitch(label: string, notes: string[], member: 'devTools' | 't
         props: {
           // The switch's accessible name: the visible label beside it is a separate node.
           label,
-          checked: { $: `sessionStore.${member}` },
+          checked: { $: `weApp.session.${member}` },
           // Positive-phrased, so the switch's own value passes straight through — `$not` around it
           // would resolve at render time and send a constant.
-          onChange: { $invoke: `sessionStore.${setter}`, args: [{ $: 'event.detail' }] },
+          onChange: { $invoke: `weApp.session.${setter}`, args: [{ $: 'event.detail' }] },
         },
       },
     ],
@@ -1604,7 +1650,7 @@ function page(children: SchemaNode[]): SchemaNode {
  * again. Splitting first means that content arrives into a frame rather than being moved twice.
  */
 export const settingsTemplate: TemplateSchema = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   meta: { name: 'Settings', description: 'Account settings', icon: 'gear' },
   type: 'Column',
   props: { width: '100%', minHeight: '100%', bg: 'chrome', ax: 'center' },
@@ -1734,7 +1780,23 @@ export const settingsTemplate: TemplateSchema = {
                 width: '100%',
                 wrap: true,
                 display: { $: `${SETTINGS_PHONE_PAGE} ? 'none' : 'flex'` },
-                smUpProps: { gap: '300', width: '200px', minWidth: '200px' },
+                /*
+                  Sticky, so the nav stays in view as a long page scrolls. Set here and not in
+                  `smUpProps`, which does not carry `position` or `top`: the first try there left
+                  the nav scrolling away. Beside the page it is shorter than the row it sits in, so
+                  it has room to stick; on a phone's list it is the whole row and cannot move.
+                */
+                position: 'sticky',
+                top: '24px',
+                // Never taller than the window, and scrolls inside itself, so the lower entries
+                // stay reachable on a short window.
+                maxHeight: 'calc(100vh - 24px)',
+                overflowY: 'auto',
+                smUpProps: {
+                  gap: '300',
+                  width: '200px',
+                  minWidth: '200px',
+                },
               },
               children: [
                 navGroup('Account', [
@@ -1752,7 +1814,7 @@ export const settingsTemplate: TemplateSchema = {
                   {
                     type: '$if',
                     props: {
-                      condition: { $: 'modelAdminStore.canManageAi' },
+                      condition: { $: 'weApp.ai.canManageAi' },
                       then: navItem('AI models', 'sparkle', '/ai'),
                     },
                   },
@@ -1760,7 +1822,7 @@ export const settingsTemplate: TemplateSchema = {
                   {
                     type: '$if',
                     props: {
-                      condition: { $: 'runtimeStore.canManageApps' },
+                      condition: { $: 'weApp.runtime.canManageApps' },
                       then: navItem('Connections', 'plugs-connected', '/connections'),
                     },
                   },
@@ -1789,7 +1851,7 @@ export const settingsTemplate: TemplateSchema = {
                     props: {
                       // `devFeatures`, NOT `devTools` — see `developerSection`. Gating the way to
                       // the switch on the switch would make turning it off a one-way door.
-                      condition: { $: 'sessionStore.devFeatures' },
+                      condition: { $: 'weApp.session.devFeatures' },
                       then: navItem('Developer', 'flask', '/developer'),
                     },
                   },

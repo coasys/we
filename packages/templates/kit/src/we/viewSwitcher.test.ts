@@ -8,7 +8,7 @@ function entries(slots: unknown[], params: Record<string, string>) {
   const node = viewSwitcher('flow') as {
     props: { condition: { $: string }; then: { props: { items: { $: string } } } };
   };
-  const scope: Record<string, unknown> = { spaceStore: { viewSlots: slots }, navigation: { params }, shell: {} };
+  const scope: Record<string, unknown> = { spaceSettings: { viewSlots: slots }, navigation: { params }, shell: {} };
   const evaluate = (source: string) =>
     evaluateExpression(parseExpression(source), {
       root: (name) => ({ bound: name in scope, value: scope[name] }),
@@ -67,7 +67,7 @@ describe('a view slot’s switcher', () => {
     expect(select).toEqual({
       $if: {
         condition: { $: "arg.id == '$new'" },
-        then: { $invoke: 'shell.startView', args: [{ $: "find(spaceStore.viewSlots, { id: 'flow' })" }] },
+        then: { $invoke: 'shell.startView', args: [{ $: "find(spaceSettings.viewSlots, { id: 'flow' })" }] },
         else: { $invoke: 'navigation.setParam', args: ['view-flow', { $: "arg.id == '$default' ? null : arg.id" }] },
       },
     });

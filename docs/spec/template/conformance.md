@@ -26,6 +26,7 @@ nothing else, and a runner skips it.
 | `safety.json`            | safety            | a template, its grants and a script of events → the drawn tree, actions fired and confirmations    | host              |
 | `panels.json`            | panels            | panel declarations and an address → the panels present; a panel's three rungs → its placement      | host              |
 | `rdf.json`               | rdf               | a template → the triples it denotes through the [JSON-LD context](rdf.md), as canonical N-Quads    | format            |
+| `authorship.json`        | authorship        | a signed or unsigned work, and whether the host made it → its [authorship](authorship.md) level    | host              |
 | `style.json`             | style             | design-system props and a theme → the style emitted and each token's value                         | core catalog      |
 | `tokens/<theme>.json`    | tokens            | a theme → every token's computed value                                                             | core catalog      |
 | `function-catalogs.json` | function-catalogs | a catalog function and its options (and the clock or persons, where it reads them) → value         | function catalogs |
@@ -34,7 +35,8 @@ nothing else, and a runner skips it.
 **Kind** says who runs a family. A `format` family is the format's own: every implementation of the
 class that runs it ([below](#which-families-a-class-runs)) passes it. A `host` family is the host
 profile's: `safety` judges the grants, gestures and confirmations a host makes when a template acts,
-and `panels` the panels a host resolves and places, so they run through a host's bag and its shell,
+and `panels` the panels a host resolves and places, and `authorship` the level a host reads a piece of
+work at, so they run through a host's bag and its shell,
 not a renderer. **A renderer-only implementation MAY skip the host families**, and a renderer that
 passes every format family conforms as a renderer without them. A `core catalog` family is run by a
 host that provides the core catalog, `function catalogs` by one that provides the
@@ -126,10 +128,9 @@ a validator advises is its own, except in a case whose point is a warning the fo
 case carries `warnings`, as `errors`, and a validator SHOULD warn at each of its paths (the
 `validate.scope.*-advice` cases). The cases name only the core catalog's vocabulary and the function
 catalogs. A case about a module's functions carries `modules`, `{ id, functions }[]`: modules the
-catalog is judged with, each lending the functions named. A case about a deployment holding a
-portable template to a recorded baseline ([Declaring](catalogs.md#declaring-what-a-template-requires))
-carries `baseline`, `{ "<store.member>": count }`: the host-only uses the template is allowed, where
-a use above it, a member it does not hold and a count below it are each an error. A case with
+catalog is judged with, each lending the functions named. The `validate.weapp.*` cases name WE's own
+contracts ([A host's own contracts](../host-contracts/README.md#a-hosts-own-contracts)), so a validator
+for another host skips them. A case with
 `builtIn: true` judges `document` as one of the deployment's own space or view templates, which must
 write `meta.requires.contracts`.
 
@@ -187,17 +188,17 @@ host's: they pin `when`, which only a template's query has
 A case is `{ id, note, template, data?, actions?, gated?, params?, storage?, identities?, spaceGate?,
 start?, steps?, expect }`:
 
-| Key          | Value                                                                                                                                                                                                                                                                 |
-| ------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `template`   | The root node. A template with `routes` is drawn under a router opened at `start` (default `/`); any other is drawn alone.                                                                                                                                            |
-| `data`       | Store members the template reads, `{ store: { member: value } }`, held reactively.                                                                                                                                                                                    |
-| `actions`    | Store actions the template calls, `{ "store.method": outcome }`: `{ "resolve": v }` a promise resolving `v`, `{ "reject": m }` one rejecting with an error whose message is `m`, `{ "returns": v }` a plain value.                                                    |
-| `gated`      | The actions the host refuses without a [gesture](safety.md#gestures).                                                                                                                                                                                                 |
-| `params`     | The URL query parameters at mount, for `syncParam`.                                                                                                                                                                                                                   |
-| `storage`    | Device storage at mount, for `persist`, by full key.                                                                                                                                                                                                                  |
-| `identities` | The profiles the host can answer for `$agent`, by identifier.                                                                                                                                                                                                         |
-| `spaceGate`  | What the host knows of the space at `start` — `{ heldKnown, held, onScreen?: { weSpace }, node }` — and its gate's node. The host draws the gate, nothing, or the template, by [A space not held](routing.md#a-space-not-held); its answer is `spaceStore.spaceGate`. |
-| `steps`      | The script, run in order.                                                                                                                                                                                                                                             |
+| Key          | Value                                                                                                                                                                                                                                                                   |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `template`   | The root node. A template with `routes` is drawn under a router opened at `start` (default `/`); any other is drawn alone.                                                                                                                                              |
+| `data`       | Store members the template reads, `{ store: { member: value } }`, held reactively.                                                                                                                                                                                      |
+| `actions`    | Store actions the template calls, `{ "store.method": outcome }`: `{ "resolve": v }` a promise resolving `v`, `{ "reject": m }` one rejecting with an error whose message is `m`, `{ "returns": v }` a plain value.                                                      |
+| `gated`      | The actions the host refuses without a [gesture](safety.md#gestures).                                                                                                                                                                                                   |
+| `params`     | The URL query parameters at mount, for `syncParam`.                                                                                                                                                                                                                     |
+| `storage`    | Device storage at mount, for `persist`, by full key.                                                                                                                                                                                                                    |
+| `identities` | The profiles the host can answer for `$agent`, by identifier.                                                                                                                                                                                                           |
+| `spaceGate`  | What the host knows of the space at `start` — `{ heldKnown, held, onScreen?: { weSpace }, node }` — and its gate's node. The host draws the gate, nothing, or the template, by [A space not held](routing.md#a-space-not-held); its answer is `weApp.spaces.spaceGate`. |
+| `steps`      | The script, run in order.                                                                                                                                                                                                                                               |
 
 Steps:
 
@@ -237,14 +238,14 @@ A **static renderer** compares only the first entry of each case's `expect`.
 
 ## Which families a class runs
 
-| Class                                            | Runs                                                                                                           |
-| ------------------------------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| [Validator](README.md#conformance-classes)       | `validate`, and `expressions.json`'s syntax-error cases. A validator reading templates as RDF also runs `rdf`. |
-| [Static renderer](README.md#conformance-classes) | `expressions`, `functions`, `paths`, `query-compile`, and the mount entry of every `render` case.              |
-| [Renderer](README.md#conformance-classes)        | The format families: `expressions`, `functions`, `paths`, `navigation`, `query-compile`, `render`.             |
-| [Host](README.md#conformance-classes)            | As a renderer, and `safety` and `panels`: the refusals and the panel resolution a host makes.                  |
-| A host providing the core catalog                | Also `style` and `tokens`.                                                                                     |
-| A backend                                        | `query`: the cases of the levels it implements, its known gaps listed and run inverted.                        |
+| Class                                            | Runs                                                                                                                     |
+| ------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------ |
+| [Validator](README.md#conformance-classes)       | `validate`, and `expressions.json`'s syntax-error cases. A validator reading templates as RDF also runs `rdf`.           |
+| [Static renderer](README.md#conformance-classes) | `expressions`, `functions`, `paths`, `query-compile`, and the mount entry of every `render` case.                        |
+| [Renderer](README.md#conformance-classes)        | The format families: `expressions`, `functions`, `paths`, `navigation`, `query-compile`, `render`.                       |
+| [Host](README.md#conformance-classes)            | As a renderer, and `safety`, `panels` and `authorship`: the refusals, the panel resolution and the trust a host decides. |
+| A host providing the core catalog                | Also `style` and `tokens`.                                                                                               |
+| A backend                                        | `query`: the cases of the levels it implements, its known gaps listed and run inverted.                                  |
 
 The render family has a case for every block type (`$each`, `$if`, `$single`, `$animate`, `$routes`,
 `$surface`, `$slot`, `$part`, `$panels`, `$agent`, `$ref`) and every handler (`$invoke`,

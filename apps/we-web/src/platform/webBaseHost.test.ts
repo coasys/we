@@ -108,8 +108,15 @@ describe('the browser host', () => {
 });
 
 describe('chooseHost', () => {
-  it("is the phone's where the device key plugin answers, and the browser's everywhere else", () => {
-    expect(chooseHost({ plugin: null, fallback: connector }).kind).toBe('browser');
-    expect(chooseHost({ plugin: {} as DeviceKeyPlugin, fallback: connector }).kind).toBe('phone');
+  it("is the phone's where the device key plugin answers, and the browser's everywhere else", async () => {
+    const webConnector = vi.fn(async () => connector);
+    expect((await chooseHost({ plugin: null, webConnector })).kind).toBe('browser');
+    expect(webConnector).toHaveBeenCalledTimes(1);
+  });
+
+  it('never asks for the browser connector on the phone, so AD4M Connect is not loaded', async () => {
+    const webConnector = vi.fn(async () => connector);
+    expect((await chooseHost({ plugin: {} as DeviceKeyPlugin, webConnector })).kind).toBe('phone');
+    expect(webConnector).not.toHaveBeenCalled();
   });
 });

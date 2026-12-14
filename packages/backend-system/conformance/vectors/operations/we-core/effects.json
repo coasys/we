@@ -317,15 +317,11 @@
       "id": "effects.core-colorCanvasType",
       "note": "WE’s core.colorCanvasType",
       "operation": {
-        "description": "Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none.",
+        "description": "Colour every card of one kind on a canvas: the canvas’s style for the kind edited, or made where there is none. An empty colour takes the colour away, and makes no style where there is none.",
         "params": {
           "canvas": { "type": "string", "required": true, "description": "The canvas." },
           "nodeType": { "type": "string", "required": true, "description": "The kind of record." },
-          "color": {
-            "type": "string",
-            "required": true,
-            "description": "The colour, or the host’s value for none of its own."
-          },
+          "color": { "type": "string", "required": true, "description": "The colour; empty for none." },
           "create": {
             "type": "boolean",
             "description": "Whether to make a style where there is none. False when clearing."
@@ -344,17 +340,17 @@
             "update": {
               "entity": "TypeStyle",
               "id": { "$": "first(styles)" },
-              "fields": { "color": { "$": "color" } }
+              "fields": { "color": { "$": "color != '' ? color : 'we:unset'" } }
             },
             "when": { "$": "count(styles) > 0" }
           },
           {
             "create": {
               "entity": "TypeStyle",
-              "fields": { "nodeType": { "$": "nodeType" }, "color": { "$": "color" } },
+              "fields": { "nodeType": { "$": "nodeType" }, "color": { "$": "color != '' ? color : 'we:unset'" } },
               "parent": { "id": { "$": "canvas" }, "relation": "children", "entity": "CollectionBlock" }
             },
-            "when": { "$": "count(styles) == 0 && create != false" }
+            "when": { "$": "count(styles) == 0 && create != false && color != '' && color != 'we:unset'" }
           }
         ]
       },
@@ -1363,6 +1359,34 @@
         ]
       },
       "summary": { "entities": {}, "categories": { "any": ["edit"] }, "bulk": false, "destructive": false },
+      "permission": { "group": "content", "chosen": ["any"], "destructive": false, "writes": true }
+    },
+    {
+      "id": "effects.core-editRecords",
+      "note": "WE’s core.editRecords",
+      "operation": {
+        "description": "Change the named fields of several records of any type as one act — marking a list read, archiving a selection — each { entity, id, fields }, leaving the rest of each record.",
+        "params": { "records": { "type": "list", "required": true, "description": "Each { entity, id, fields }." } },
+        "steps": [
+          {
+            "forEach": {
+              "in": { "$": "records" },
+              "as": "record",
+              "steps": [
+                {
+                  "update": {
+                    "entity": { "$": "record.entity" },
+                    "oneOf": [{ "category": "any" }],
+                    "id": { "$": "record.id" },
+                    "fields": { "$": "record.fields" }
+                  }
+                }
+              ]
+            }
+          }
+        ]
+      },
+      "summary": { "entities": {}, "categories": { "any": ["edit"] }, "bulk": true, "destructive": false },
       "permission": { "group": "content", "chosen": ["any"], "destructive": false, "writes": true }
     },
     {

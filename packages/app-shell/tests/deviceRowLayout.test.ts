@@ -2,7 +2,7 @@
  * A device row on Settings → Devices keeps its name readable however long its badges are.
  *
  * A revoked device whose key log let it keep the master key carried, in a badge, "May still have your
- * master key. Replace it to lock this device out.". The row was one line that could not wrap, the name column
+ * master key. Rotate it to lock this device out.". The row was one line that could not wrap, the name column
  * could shrink to nothing, and typography breaks text anywhere: the name came out one letter per
  * line. jsdom has no layout, so this checks the row's shape — the three things that together keep
  * the name whole.
@@ -29,7 +29,7 @@ function find(value: unknown, match: (node: Node) => boolean, seen = new Set<unk
 const deviceRow = (): Node => {
   const each = find(
     shell,
-    (n) => n.type === '$each' && (n.props?.items as { $?: string } | undefined)?.$ === 'deviceStore.devices',
+    (n) => n.type === '$each' && (n.props?.items as { $?: string } | undefined)?.$ === 'weApp.devices.devices',
   );
   expect(each, 'the device list').toBeDefined();
   return each!.children![0] as Node;
@@ -69,7 +69,10 @@ describe('a device row', () => {
     type Device = { revoked: boolean; unlinked: boolean; holdsMaster: 'yes' | 'no' | 'offered'; master: string };
     const parts = () => {
       const [name, end] = [deviceRow().children![1] as Node, deviceRow().children![2] as Node];
-      const lines = name.children!.filter((n) => (n as Node).type === '$if') as Node[];
+      // The subtitle line ("This computer") is muted too; the master-key lines are the ones with a sentence of their own.
+      const lines = (name.children!.filter((n) => (n as Node).type === '$if') as Node[]).filter(
+        (n) => String((n.props!.condition as { $: string }).$).includes('subtitle') === false,
+      );
       const coloured = (color: string) => lines.find((n) => (n.props!.then as Node).props?.color === color)!;
       const badge = end.children!.find(
         (n) => (n as Node).type === '$if' && ((n as Node).props?.then as Node).type === 'we-badge',
@@ -83,7 +86,7 @@ describe('a device row', () => {
       };
       return !!evaluateExpression(parseExpression((node.props?.condition as { $: string }).$), env);
     };
-    const warning = 'May still have your master key. Replace it to lock this device out.';
+    const warning = 'May still have your master key. Rotate it to lock this device out.';
     const wraps = (line: Node) => {
       expect((line.props!.then as Node).type).toBe('we-text');
       expect((line.props!.then as Node).props?.overflowWrap).toBe('normal');
@@ -129,7 +132,7 @@ describe('a device row', () => {
 
 /*
   A linked device without the master key may rename itself (the custody service refuses only a
-  rename of another device there), but Rename was gated on `deviceStore.canManage` alone, which needs
+  rename of another device there), but Rename was gated on `weApp.devices.canManage` alone, which needs
   the master key: no row offered it.
 */
 describe("a device row's Rename", () => {
@@ -152,8 +155,7 @@ describe("a device row's Rename", () => {
   ) => {
     const scope: Record<string, unknown> = {
       device,
-      deviceStore: { canManage, encMismatch },
-      identityStore: { canChange },
+      weApp: { devices: { canManage, encMismatch }, keys: { canChange } },
     };
     const env: EvaluationEnv = {
       root: (name) => ({ bound: name in scope, value: scope[name] }),
@@ -204,7 +206,7 @@ describe('the Devices page, on a computer that lost its enc key', () => {
     // On Devices, beside the page's heading.
     const page = find(shell, (n) => Array.isArray(n.children) && n.children.includes(warning));
     expect(JSON.stringify(page?.children?.[0])).toContain('"Devices"');
-    expect((warning.props?.condition as { $: string }).$).toBe('deviceStore.encMismatch');
+    expect((warning.props?.condition as { $: string }).$).toBe('weApp.devices.encMismatch');
     expect(warning.props?.then).toMatchObject({ type: 'we-alert', props: { tone: 'warning' } });
   });
 });
