@@ -49,7 +49,7 @@ Layers are listed in two props: planetLayers (drawn on the earth) and background
   - inView: boolean — With time: draw only rows whose moment lies within the clock's range in view (viewState.clocks.<name>.viewFrom/viewTo, set with viewState.setView, zoomView or panView), so a timeline scrolled beside the globe scrolls it too. Cuts as well as the moment, not instead of it: window is relative and moves with the moment, the view is absolute and moves when somebody scrolls. With no view set, nothing changes. Default false.
   - onSelect: handler — Runs when a line is pressed, with its row as event.
   - Example: `{ "factory": "pathsLayer", "id": "trips", "options": { "data": { "$": "local.trips" }, "from": { "latitude": "origin.latitude", "longitude": "origin.longitude" }, "to": { "latitude": "destination.latitude", "longitude": "destination.longitude" }, "style": [{ "style": { "color": "accent", "width": 2, "arcHeight": 0.2 } }, { "when": { "data.length": { "gt": 5000 } }, "style": { "color": "warning-500" } }] } }`
-- `areasLayer` — Filled shapes. Either each row carries its own (GeoJSON), or the rows name countries and are grouped into them: rows naming the same country become one shaded country, with how many rows (or the sum, mean, least or greatest of a field) as data.value — shaded green to red by it when no style is given. For choropleths: members per country, posts per country, a region somebody drew.
+- `areasLayer` — Filled shapes. Each row carries its own (GeoJSON), or a distance drawn as a circle around its place, or the rows name countries and are grouped into them: rows naming the same country become one shaded country, with how many rows (or the sum, mean, least or greatest of a field) as data.value — shaded green to red by it when no style is given. For choropleths: members per country, posts per country, a region somebody drew, how near a sighting was.
   - data: object[] — The rows.
   - area: "countries" — Group the rows into the countries they name, rather than drawing their own shapes.
   - key: string — With area: the field naming a row's country. Default "country".
@@ -57,6 +57,9 @@ Layers are listed in two props: planetLayers (drawn on the earth) and background
   - aggregate: "count" | "sum" | "mean" | "min" | "max" — With area: how a country's rows become data.value. Default "count".
   - value: string — With area: the field summed, averaged or compared.
   - geometry: string — Without area: the field holding each row's shape as a GeoJSON Polygon or MultiPolygon. Default "geometry".
+  - radius: string — Instead of geometry: the field holding a distance in metres, drawn as a circle that far around the row's latitude and longitude — a place known only roughly, a delivery radius. Rows with no distance above 0 draw nothing.
+  - latitude: string — With radius: field path to the latitude. Default "latitude".
+  - longitude: string — With radius: field path to the longitude. Default "longitude".
   - style: rules — Properties: color (the fill), opacity (default 0.6), borderColor, borderWidth (default 1 with a border colour), height (metres to raise it as a solid; default 0, flat). With area, a rule reads "data.value", "data.count" and "data.name".
   - time: string — Field path to each row's moment — a date, a date-time or milliseconds ("createdAt", "startDate"). On a globe with a clock, only rows up to the clock's moment are drawn, so playing it shows them arriving; a row with no readable moment is drawn throughout. A rule reads a row's age in days as "data.age".
   - window: string | number — With time: only rows this recent are drawn — "7d", "12h", "30m", or milliseconds — so the layer shows what is happening at the moment rather than everything up to it.

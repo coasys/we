@@ -110,9 +110,15 @@ export interface AreaStyle {
 /** The shapes an area can be named from rather than drawn: the countries the app serves. */
 export type AreaSet = 'countries';
 
-export interface AreasOptions extends DataLayerOptions<AreaStyle>, AggregateOptions {
+export interface AreasOptions extends DataLayerOptions<AreaStyle>, AggregateOptions, PositionPaths {
   /** A field holding each row's shape as GeoJSON (a Polygon or MultiPolygon). */
   geometry?: string;
+  /**
+   * Instead of `geometry`: a field holding a distance in metres, drawn as a circle that far around the
+   * row's `latitude` and `longitude` — how near a sighting was, a delivery radius, a place given only
+   * to the nearest few kilometres. A row with no distance, or none above zero, draws nothing.
+   */
+  radius?: string;
   /** Instead of `geometry`: a set of shapes the rows name. Rows naming one area are grouped into it. */
   area?: AreaSet;
   /** The field naming a row's area. Default "country". */

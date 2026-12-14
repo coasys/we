@@ -7,6 +7,7 @@
  */
 export { cellShape, groupByCell, groupByKey, hexResolution, MAX_HEX_RESOLUTION, reduce, type Group } from './aggregate';
 export {
+  circlePolygon,
   findArea,
   indexAreas,
   loadAreas,

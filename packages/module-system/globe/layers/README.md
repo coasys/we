@@ -8,7 +8,7 @@ catalogue) · **protocol** (the contract) · **layers** (this) · **widget** (`C
 | ----------------------- | ---------- | ------------------------------------------------------------------------- |
 | `pointsLayer`           | planet     | A marker per row — a dot or a picture, labelled, clustered if asked       |
 | `pathsLayer`            | planet     | A line per row, between two places or along several, arcing               |
-| `areasLayer`            | planet     | Filled shapes, a row's own or the countries the rows name                 |
+| `areasLayer`            | planet     | Filled shapes: a row's own, a circle its radius gives, or named countries |
 | `hexbinLayer`           | planet     | Rows gathered into H3 cells, shaded and raised by what is in each         |
 | `heatmapLayer`          | planet     | Rows as a continuous glow, bright where they gather                       |
 | `satelliteOverlayLayer` | planet     | One day of NASA's imagery: the day's photo, fires, snow, rain, night      |
@@ -64,7 +64,8 @@ app serves, so it is blurry close in but never blank.
 Beside a map, `onView` reports what is shown — `{ west, south, east, north, longitude, latitude,
 zoom }`, when the map stops moving and once as it opens — and the `places` function catalog's
 `inArea` keeps a list to it. `controls: { zoom: true }` adds zoom buttons on either engine, drawn in
-the theme's roles.
+the theme's roles. A place known only roughly (a sighting, a member who gave a town) is an
+`areasLayer` with `radius`, a field in metres, drawn as a circle that size on the ground.
 
 ## Time
 

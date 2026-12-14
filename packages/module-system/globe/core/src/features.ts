@@ -11,7 +11,7 @@ import type { FieldRef, GraphNode, GraphValue, StyleRules, StyleValue } from '@w
 import type { Group } from './aggregate';
 import { cellShape, groupByCell, groupByKey, hexResolution, reduce } from './aggregate';
 import type { AreaIndex, Polygon } from './areas';
-import { findArea, polygonsOf } from './areas';
+import { circlePolygon, findArea, polygonsOf } from './areas';
 import type { LonLat } from './geo';
 import { distance, isLonLat } from './geo';
 import type {
@@ -285,8 +285,16 @@ export function areaFeatures(options: AreasOptions, areas?: AreaIndex, slice?: T
     });
   } else {
     const geometryPath = options.geometry ?? 'geometry';
+    const shapeOf = (row: Row): Polygon[] => {
+      if (!options.radius) return polygonsOf(readPath(row, geometryPath));
+      const metres = readNumber(row, options.radius);
+      const latitude = readNumber(row, options.latitude ?? 'latitude');
+      const longitude = readNumber(row, options.longitude ?? 'longitude');
+      if (!(metres! > 0) || !isLonLat(longitude, latitude)) return [];
+      return [circlePolygon(longitude!, latitude!, metres!)];
+    };
     placed = identified(rowsOf(options.data, slice), options.id, 'areasLayer').flatMap(({ id, row }) => {
-      const polygons = polygonsOf(readPath(row, geometryPath));
+      const polygons = shapeOf(row);
       if (!polygons.length) return [];
       const subject = subjectOf(id, 'area', row, timeExtra(row, slice));
       return [{ id, polygons, subject, selected: row, fade: slice?.fade(row) ?? 1 }];
