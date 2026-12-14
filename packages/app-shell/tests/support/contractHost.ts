@@ -702,8 +702,32 @@ const snapshot = (host: Host, path: string): string =>
     ),
   );
 
-const tick = (ms: number): Promise<unknown> =>
-  vi.isFakeTimers() ? vi.advanceTimersByTimeAsync(ms) : new Promise((resolve) => setTimeout(resolve, ms));
+/*
+  The `crypto.subtle` calls not answered yet. Node answers them from its thread pool, which the fake
+  clock does not drive, and the operations call `digest` for the ids they make: on a busy machine an
+  answer can come after any number of fake milliseconds. Counted here so `tick` can wait for them.
+*/
+const subtleCalls = new Set<Promise<unknown>>();
+const subtle = globalThis.crypto.subtle as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+for (const name of ['digest', 'sign', 'verify', 'generateKey', 'importKey', 'exportKey']) {
+  const original = subtle[name].bind(globalThis.crypto.subtle);
+  subtle[name] = (...args) => {
+    const call = original(...args);
+    subtleCalls.add(call);
+    call.then(
+      () => subtleCalls.delete(call),
+      () => subtleCalls.delete(call),
+    );
+    return call;
+  };
+}
+
+/** Let `ms` pass. On the fake clock, first wait for the `crypto.subtle` calls still out. */
+const tick = async (ms: number): Promise<unknown> => {
+  if (!vi.isFakeTimers()) return new Promise((resolve) => setTimeout(resolve, ms));
+  while (subtleCalls.size) await Promise.allSettled([...subtleCalls]);
+  return vi.advanceTimersByTimeAsync(ms);
+};
 
 /**
  * Wait until nothing any contract reads has changed for a while: the host has finished answering.

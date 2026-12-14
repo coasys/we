@@ -32,7 +32,7 @@
     "dev:coasys": "node scripts/seeded.mjs seeds/coasys.seed.json pnpm dev:web",
     "dev:electron": "pnpm --filter @we/app-electron electron:dev",
     "dev:tauri": "pnpm --filter @we/app-tauri tauri:dev",
-    "test": "pnpm -r --no-bail run test",
+    "test": "pnpm -r --no-bail --no-sort run test",
     "typecheck": "pnpm -r run typecheck",
     "lint": "node scripts/lint.mjs",
     "lint:fix": "node scripts/lint.mjs --fix",

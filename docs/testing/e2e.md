@@ -26,7 +26,7 @@ are not end to end, and each keeps its own runner.
 
 | Suite                | Where                                                   | Runner · suffix                                                                             | CI                          |
 | -------------------- | ------------------------------------------------------- | ------------------------------------------------------------------------------------------- | --------------------------- |
-| `browser-layout`     | `packages/app-shell/tests/browser/` (cases in `cases/`) | its own `run.mjs`: bundles, serves under the production CSP, sweeps each case across widths | `build.yaml`, `browser` job |
+| `browser-layout`     | `packages/app-shell/tests/browser/` (cases in `cases/`) | its own `run.mjs`: bundles, serves under the production CSP, sweeps each case across widths | `build.yaml`, `layout` jobs |
 | `primitives-browser` | `packages/design-system/3-primitives/src/`              | vitest (`vitest.browser.config.ts`) · `*.browser.test.ts`                                   | `build.yaml`, `browser` job |
 
 Run them with `pnpm e2e browser-layout` and `pnpm e2e primitives-browser`, or with the packages'

@@ -21,13 +21,14 @@ concurrency:
 # Visibility: a pull request shows one check line per job. As a single job this was one
 # opaque "Build" entry that sat in progress for six and a half minutes, and the only way
 # to learn which stage was running — or which one had failed — was to open the run and
-# read the log. Now the PR itself says Lint / Build / Typecheck / Test / Browser tests /
-# Schemas, and a failure names its stage before anyone clicks anything.
+# read the log. Now the PR itself says Checks / Lint / Build / Typecheck / Test / Browser
+# tests / Browser layout tests / Schemas, and a failure names its stage before anyone clicks
+# anything.
 #
 # Wall clock: lint, typecheck, test, the browser tests and schema validation only need the
 # build's *result*, so they run alongside each other rather than end to end. Lint needs it
 # too: its type-aware rules read each package's declarations, and a package's are in its
-# build output.
+# build output. Checks needs nothing built, so it starts at once.
 #
 # The downstream jobs take the build's output as an artifact instead of rebuilding it —
 # see "Package build outputs" below.
@@ -53,6 +54,15 @@ jobs:
       - name: Lint CSS
         run: pnpm lint:css
 
+  # The gates that need nothing built: their own job, so they answer while Build is still running
+  # and do not lengthen Lint, which must wait for it.
+  checks:
+    name: Checks
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+
       # The gap this closes: `pnpm lint` enforces formatting through eslint-plugin-prettier, but
       # ESLint only reads the files it lints, so markdown, JSON, YAML, HTML and any stylesheet
       # outside a `src/` directory had a fixer on commit (lint-staged) and no check anywhere.
@@ -60,8 +70,7 @@ jobs:
       # through `--no-verify`, drifted and stayed drifted — 20 files had, by September 2026.
       #
       # Same scope as `pnpm format`, so the command that fixes and the gate that checks cannot
-      # disagree about what is in scope. Seconds to run, and in the Lint job rather than Build
-      # because it needs nothing built.
+      # disagree about what is in scope. Seconds to run, and needs nothing built.
       - name: Check formatting
         run: pnpm format:check
 
@@ -206,8 +215,8 @@ jobs:
       - name: Agent tools under Deno
         run: pnpm --filter @we/agent-tools test:deno
 
-  # What runs in Chrome, and the coverage report: beside Test rather than after it, since none of it
-  # needs Test's result, and the layout suite alone takes about three minutes.
+  # The primitives in Chrome, the token tables and the coverage report: beside Test rather than after
+  # it, since none of it needs Test's result. The layout suite has its own jobs, below.
   browser:
     name: Browser tests
     needs: build
@@ -223,12 +232,6 @@ jobs:
       # while pressing. Drives the Chrome the runner image already has, so it downloads nothing.
       - name: Browser tests
         run: pnpm --filter @we/primitives test:browser
-
-      # The app shell's layout cases, in the same Chrome: each mounts a scenario at a sweep of widths
-      # and checks what only layout can say — a panel that overflows, a rail that covers the content.
-      # Neither browser suite needs an executor; `docs/testing/e2e.md` has the kinds and their homes.
-      - name: Browser layout tests
-        run: pnpm --filter @we/app-shell test:browser
 
       # `vectors/tokens/*.json` are the browser-computed theme tables `pnpm test` compares style
       # vectors against — committed precisely so the suite stays Chrome-free. Nothing else notices
@@ -250,6 +253,28 @@ jobs:
       - name: Coverage
         continue-on-error: true
         run: pnpm --filter @we/app-shell test -- --coverage.enabled --coverage.reporter=text-summary
+
+  # The app shell's layout cases, in the same Chrome: each mounts a scenario at a sweep of widths
+  # and checks what only layout can say — a panel that overflows, a rail that covers the content.
+  # Neither browser suite needs an executor; `docs/testing/e2e.md` has the kinds and their homes.
+  # In two parts, by case file (`WE_BROWSER_PART`): the whole suite takes about four and a half minutes.
+  layout:
+    name: Browser layout tests (${{ matrix.part }}/2)
+    needs: build
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2]
+    steps:
+      - uses: actions/checkout@v7
+      - uses: ./.github/actions/setup
+      - uses: ./.github/actions/restore-build
+
+      - name: Browser layout tests
+        env:
+          WE_BROWSER_PART: ${{ matrix.part }}/2
+        run: pnpm --filter @we/app-shell test:browser
 
   # The one part of WE that `pnpm test` cannot reach.
   #
