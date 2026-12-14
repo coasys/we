@@ -133,6 +133,10 @@ export const cardShape = shape('Card', {
     madeOn: { type: 'datetime' },
     madePrecision: { type: 'string', options: ['day', 'month', 'year'], default: 'day' },
     placeName: { type: 'string' },
+    // Where it was made, for its "Made here" map; how far off, in metres, as a zome's place says it.
+    latitude: { type: 'number' },
+    longitude: { type: 'number' },
+    placePrecision: { type: 'number', default: 0 },
     artist: { type: 'string' },
     editionNo: { type: 'number' },
     editionSize: { type: 'number' },
@@ -1045,6 +1049,8 @@ const otherRecords = (): FixtureRecord[] => [
     madeOn: '2024-04-20',
     artist: 'Henrike Voss',
     place: 'Tempelhofer Feld',
+    at: 'feld',
+    near: 800,
     editionSize: 12,
     front: 'rings',
     notes: 'Twelve, one for each spring the tale will see.',
@@ -1066,6 +1072,7 @@ const otherRecords = (): FixtureRecord[] => [
     precision: 'month',
     artist: 'Jonas Brenner',
     place: 'Landwehrkanal',
+    at: 'kanal',
     front: 'stripes',
     invites: 'Record the canal at four, any day.',
     chapter: 'first',
@@ -1167,6 +1174,9 @@ function card(
     precision?: 'day' | 'month' | 'year';
     artist?: string;
     place?: string;
+    /** Where it was made, on the map. */
+    at?: Place;
+    near?: number;
     editionNo?: number;
     editionSize?: number;
     editionOf?: string;
@@ -1194,6 +1204,7 @@ function card(
       name,
       ...(made ? { madeOn: at(`${made}T12:00`), madePrecision: o.precision ?? 'day' } : {}),
       ...(o.place ? { placeName: o.place } : {}),
+      ...(o.at ? { latitude: PLACES[o.at].lat, longitude: PLACES[o.at].lng, placePrecision: o.near ?? 0 } : {}),
       ...(o.artist ? { artist: o.artist } : {}),
       ...(o.editionNo ? { editionNo: o.editionNo } : {}),
       ...(o.editionSize ? { editionSize: o.editionSize } : {}),

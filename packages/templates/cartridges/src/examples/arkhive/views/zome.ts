@@ -13,7 +13,7 @@ import type { SchemaNode, SchemaProp, TemplateSchema } from '@we/schema-shared';
 
 import { CAPTURE_SUBMIT, FILES_SUBMIT, landedCaptures } from '../capture.ts';
 import { circumpunct, makerSeal, STANDING_WORDS } from '../marks.ts';
-import { goTo, icon, MEASURE, page, pageTitle, pencil, pill, sectionHead, WIDE } from '../ui.ts';
+import { goTo, icon, MEASURE, page, pageTitle, pencil, pill, sectionHead, textField, WIDE } from '../ui.ts';
 import {
   askUntil,
   cardItem,
@@ -319,22 +319,8 @@ const edit: SchemaNode = {
               },
             },
             pencil([{ $: `'It says: ' + (${H}[local.editField] ?? 'nothing yet')` }]),
-            {
-              type: 'we-input',
-              props: {
-                label: 'It should say',
-                value: { $: 'local.editAfter' },
-                onInput: { $setLocal: 'editAfter', value: { $: 'event.value' } },
-              },
-            },
-            {
-              type: 'we-input',
-              props: {
-                label: 'Why (optional)',
-                value: { $: 'local.editNote' },
-                onInput: { $setLocal: 'editNote', value: { $: 'event.value' } },
-              },
-            },
+            textField('It should say', 'editAfter'),
+            textField('Why (optional)', 'editNote'),
             {
               type: 'we-button',
               props: {

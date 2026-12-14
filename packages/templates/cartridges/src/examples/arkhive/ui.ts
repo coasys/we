@@ -118,3 +118,15 @@ export const page = (children: SchemaNode[], width: string = WIDE): SchemaNode =
   props: { width: '100%', maxWidth: width, mx: 'auto', px: GUTTER, pt: '500', pb: '1000', gap: '600' },
   children,
 });
+
+/** A labelled text box writing a local value as it is typed. */
+export const textField = (label: string, key: string, props: Record<string, unknown> = {}): SchemaNode => ({
+  type: 'we-form-field',
+  props: { label, width: '100%' },
+  children: [
+    {
+      type: 'we-input',
+      props: { value: { $: `local.${key}` }, onInput: { $setLocal: key, value: { $: 'event.value' } }, ...props },
+    },
+  ],
+});
