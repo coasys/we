@@ -10,3 +10,4 @@
  * holds the data, which framework renders it, or what a dataset is.
  */
 export { defaultTemplate } from './DefaultTemplate';
+export { blankSlateTemplate } from './BlankSlate.schema';

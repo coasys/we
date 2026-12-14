@@ -14,11 +14,12 @@
  * somebody may change the rules themselves is a separate question with its own answer,
  * `can(Policy.edit)`.
  */
+import type { Policy as PolicyDocument } from '@we/backend-shared';
 import type { EntityWriteCheck } from '@we/entities';
 import type { Accessor } from '@we/reactivity';
 
 import { oneAtATime } from '../oneAtATime';
-import type { GovernedSpace, PolicyPreset, SpacePolicyView } from '../spacePolicy';
+import type { GovernedSpace, PolicyPreset, PolicyRuleInput, SpacePolicyView } from '../spacePolicy';
 import type { RoleView } from '../spaceRoles';
 import { deriveSlug } from '../utils';
 import { createPolicyContext, type PolicyContext } from './policy/context';
@@ -28,10 +29,11 @@ import { createSpaceGovernance } from './policy/writeCheck';
 
 export interface PolicyStore {
   /**
-   * Whether this agent may change what every member of that space sees — or `null` while that space's
+   * Whether this agent may change what every member of that space sees, by the id of the space's dataset
+   * here (never the `uuid` on its record: that is the creator's id for it) — or `null` while that space's
    * rules have not been read this session. See {@link PolicyStore.governance}.
    */
-  canAdministerSpace: (uuid: string) => boolean | null;
+  canAdministerSpace: (datasetId: string) => boolean | null;
   /** The same, about the space on screen, as something an expression can read. */
   canAdministerCurrentSpace: Accessor<boolean>;
   /**
@@ -40,6 +42,12 @@ export interface PolicyStore {
    * asks when something offers the settings of a space that is not on screen.
    */
   governance: (uuid: string) => Promise<GovernedSpace | null>;
+  /**
+   * Whether this agent may take `action` (`Template.edit`, `TaskBlock.create`) in a space, by its
+   * dataset id, on `record` as read — what something asks before it offers a change, such as an
+   * agent choosing which tools to hand a model. Not enforcement: the write check judges the write.
+   */
+  may: (datasetId: string, action: string, record?: Record<string, unknown> | null) => Promise<boolean>;
   /**
    * The host's own view, behind `myRoles`, the policy and who administers the space. A template
    * queries the `Role` and `RoleGrant` records.
@@ -64,6 +72,12 @@ export interface PolicyStore {
   policy: Accessor<SpacePolicyView>;
   /** Replace the space's policy with a preset: `open` or `community`. Only whoever may change the rules. */
   setPolicyPreset: (preset: PolicyPreset) => Promise<void>;
+  /** Replace the space's policy with `policy`, as a new version. What the assistant's rule changes write. */
+  setPolicy: (policy: PolicyDocument) => Promise<void>;
+  /** Set who alone may make, change or delete a kind of record, or anything. See `withRule`. */
+  setPolicyRule: (rule: PolicyRuleInput) => Promise<void>;
+  /** Take out the rule at `index` of `policy.rules`. */
+  removePolicyRule: (index: number) => Promise<void>;
 }
 
 export interface PolicyStoreDeps extends Omit<PolicyContext, 'weSpaceOnScreen'> {
@@ -114,6 +128,7 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
     canAdministerSpace: governance.canAdministerSpace,
     canAdministerCurrentSpace: governance.canAdministerCurrentSpace,
     governance: governance.governance,
+    may: governance.may,
     roles: roles.roleViews,
     myRoles: roles.myRoles,
     rolesLoaded: roles.rolesLoaded,
@@ -123,6 +138,10 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
     revokeRole: (slug, agent) => queue(byRole(slug), () => roles.revokeRole(slug, agent)),
     policy: policy.currentPolicyView,
     setPolicyPreset: (preset) => queue('policy', () => policy.setPolicyPreset(preset)),
+    // Queued with the presets: each reads the version in force before writing the next.
+    setPolicy: (next) => queue('policy', () => policy.setPolicy(next)),
+    setPolicyRule: (rule) => queue('policy', () => policy.setPolicyRule(rule)),
+    removePolicyRule: (index) => queue('policy', () => policy.removePolicyRule(index)),
   };
   return { store, policyCheck: governance.policyCheck };
 }

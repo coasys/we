@@ -221,7 +221,7 @@ export function placementsQuery(call: Record<string, unknown>) {
 
 /*
  * What a kind is drawn in before the community says otherwise is the kind's own palette hue —
- * `entities.kinds[].hue`, drawn through the theme's roles by the kit (`kindColour.ts`). It was a
+ * `recordTypes.kinds[].hue`, drawn through the theme's roles by the kit (`kindColour.ts`). It was a
  * table of hexes here, which the canvas shared with nothing and no theme could reach: a pastel chosen
  * against one theme sat pasted onto the next. The Coasys canvas draws kinds by the same rule.
  */
@@ -888,7 +888,7 @@ const kindRows: SchemaNode = {
       type: '$if',
       props: {
         // Both answered and neither holds a kind: "loaded and empty", never "not asked yet".
-        condition: { $: `local.onCallLoaded && local.placementsLoaded && !count(${KINDS})` },
+        condition: { $: `answered(local.onCallStatus) && answered(local.placementsStatus) && !count(${KINDS})` },
         then: {
           /*
             Faded in late, the way the kit's empty state is. The interpretation targets this reads are

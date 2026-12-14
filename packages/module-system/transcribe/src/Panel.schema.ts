@@ -116,7 +116,7 @@ export const timelineOrderButton: SchemaNode = {
         variant: 'ghost',
         label: 'Newest at the top or the bottom',
         onClick: {
-          $invoke: 'spaceStore.setAgentModuleSetting',
+          $invoke: 'weApp.spaces.setAgentModuleSetting',
           args: [
             'transcribe',
             'timelineOrder',
@@ -571,8 +571,8 @@ export const coverage: SchemaNode = {
   },
 };
 
-/** What the card knows about the model it is a suggestion of — see `entities.displays`. */
-const DISPLAY = 'entities.displays[proposal.entity]';
+/** What the card knows about the model it is a suggestion of — see `recordTypes.displays`. */
+const DISPLAY = 'recordTypes.displays[proposal.entity]';
 
 /**
  * The glyph that stands in for a field's caption, or empty when nothing sensible does.
@@ -587,7 +587,7 @@ const DISPLAY = 'entities.displays[proposal.entity]';
  * for everything a community defines.
  */
 const FIELD_ICON =
-  `field.kind == 'relation' ? entities.displays[field.target].icon ` +
+  `field.kind == 'relation' ? recordTypes.displays[field.target].icon ` +
   `: field.kind == 'datetime' ? 'clock' ` +
   `: field.kind == 'date' ? 'calendar' ` +
   `: field.kind == 'url' ? 'link' ` +
@@ -622,7 +622,7 @@ const timestamp = (withTime: boolean, value: string): SchemaNode => ({
  *
  * So the card is written against this pair rather than against either, which is what lets one
  * definition draw both. Everything else on a card — the kind, the title, which fields count as
- * detail — comes from `entities.displays`, and that is the same lookup for both.
+ * detail — comes from `recordTypes.displays`, and that is the same lookup for both.
  */
 interface CardShape {
   /** The display descriptor for this row's model. */
@@ -676,7 +676,7 @@ const RECORD_SHAPE: CardShape = {
     Not `item.type`: `CollectionBlock` has a real `type` property of its own, so that spelling means
     something else on half the rows a call can hold.
   */
-  display: 'entities.displays[item.__subjectClass]',
+  display: 'recordTypes.displays[item.__subjectClass]',
   value: (name) => `item[${name}]`,
   present: (field) => `(${field}.many ? count(item[${field}.name]) : item[${field}.name])`,
 };
@@ -782,7 +782,7 @@ const detailRows = (shape: CardShape): SchemaNode => ({
                     {
                       type: 'we-text',
                       props: { variant: 'footnote', truncate: true },
-                      children: [{ $: 'related[entities.displays[field.target].title]' }],
+                      children: [{ $: 'related[recordTypes.displays[field.target].title]' }],
                     },
                   ],
                 },
@@ -1037,7 +1037,7 @@ const CURRENT = 'first(local.current)';
  * including ones equal to what the record holds, so they are compared once the record has answered;
  * until then every proposed value is listed, which is at worst one frame of "Fri → Fri".
  */
-const CHANGES = `(local.currentLoaded ? proposal.fields.filter(f, ('' + ${CURRENT}[f.name]) != f.value) : proposal.fields)`;
+const CHANGES = `(answered(local.currentStatus) ? proposal.fields.filter(f, ('' + ${CURRENT}[f.name]) != f.value) : proposal.fields)`;
 
 /** A value as a reader knows it: a state by its community's name rather than its slug. */
 const readableValue = (field: string, value: string) =>
@@ -1742,17 +1742,17 @@ export const interpretationTargets: SchemaNode = {
 
                   Not carried on the target itself, and it should not be: the port answers with an
                   entity name and whether it is on, which is what extraction knows. How a model is
-                  *shown* is the record layer's, and `entities.displays` is where every other
+                  *shown* is the record layer's, and `recordTypes.displays` is where every other
                   surface reads it — so a space that gives its own model an icon gets it here for
                   nothing, and a model with none renders no glyph rather than a placeholder.
                 */
                 {
                   type: '$if',
                   props: {
-                    condition: { $: 'entities.displays[target.entity].icon' },
+                    condition: { $: 'recordTypes.displays[target.entity].icon' },
                     then: {
                       type: 'we-icon',
-                      props: { name: { $: 'entities.displays[target.entity].icon' } },
+                      props: { name: { $: 'recordTypes.displays[target.entity].icon' } },
                     },
                   },
                 },
@@ -2012,7 +2012,7 @@ const interpretationHistory: SchemaNode = {
       The same test the readout itself carries, so the two cannot disagree about whether there is
       anything to show: this decides the heading exists, and its own `$if` decides it draws.
     */
-    condition: { $: `count(local.passes) || (interpretationStore.runningCount && (${VIEWING_LIVE_EXPR}))` },
+    condition: { $: `count(local.passes) || (weApp.content.runningCount && (${VIEWING_LIVE_EXPR}))` },
     then: {
       type: 'Column',
       props: { gap: '200', width: '100%' },
@@ -2075,14 +2075,14 @@ const interpretationHistory: SchemaNode = {
                 */
                 type: '$if',
                 props: {
-                  condition: { $: `interpretationStore.runningCount && (${VIEWING_LIVE_EXPR})` },
+                  condition: { $: `weApp.content.runningCount && (${VIEWING_LIVE_EXPR})` },
                   then: {
                     type: 'we-tooltip',
                     props: {
                       content: {
                         $:
-                          'interpretationStore.runningCount > 1 ' +
-                          '? `${interpretationStore.runningCount} readings running` ' +
+                          'weApp.content.runningCount > 1 ' +
+                          '? `${weApp.content.runningCount} readings running` ' +
                           ': `Reading this call`',
                       },
                     },
@@ -2111,7 +2111,7 @@ const interpretationHistory: SchemaNode = {
                       square: true,
                       label: 'Export the interpretation log',
                       onClick: {
-                        $invoke: 'interpretationStore.exportInterpretationLog',
+                        $invoke: 'weApp.content.exportInterpretationLog',
                         args: [INTERPRETATION_SUBJECT],
                       },
                     },
@@ -2339,7 +2339,7 @@ const extractedRows: SchemaNode = {
  * is a fact about a pair, so neither end alone can draw the card.
  */
 const AMENDMENT_SHAPE: CardShape = {
-  display: 'entities.displays[amendment.nodeType]',
+  display: 'recordTypes.displays[amendment.nodeType]',
   value: (name) => `first(local.amended)[${name}]`,
   present: (field) => `first(local.amended)[${field}.name]`,
 };
@@ -3121,7 +3121,7 @@ export const transcriptLines: SchemaNode = {
       */
       subscribe: {
         $:
-          `${CALL_ON_SCREEN_LIVE} || (local.subjectKindLoaded && ` +
+          `${CALL_ON_SCREEN_LIVE} || (answered(local.subjectKindStatus) && ` +
           `(first(local.subjectKind).kind != 'call' || first(local.subjectKind).id in ${LIVE_CALL_RECORDS}))`,
       },
     },
@@ -3272,7 +3272,7 @@ export const transcriptLines: SchemaNode = {
                 then: {
                   type: '$if',
                   props: {
-                    condition: { $: 'local.utterancesLoaded' },
+                    condition: { $: 'answered(local.utterancesStatus)' },
                     then: noUtterances,
                     else: {
                       type: 'Column',
@@ -3415,7 +3415,7 @@ export const captureStatus: SchemaNode = {
                 else: {
                   type: '$if',
                   props: {
-                    condition: { $: 'modelAdminStore.canConfigureAi' },
+                    condition: { $: 'weApp.ai.canConfigureAi' },
                     then: {
                       type: 'Row',
                       props: { gap: '200', ay: 'center', wrap: true },
@@ -3490,7 +3490,7 @@ export const captureStatus: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: 'modelAdminStore.canConfigureAi' },
+                condition: { $: 'weApp.ai.canConfigureAi' },
                 then: {
                   type: 'we-button',
                   props: {
@@ -3879,7 +3879,7 @@ export const transcriptFeed: SchemaNode = timeline({
 
           Two branches holding the same node is what a key would be if the schema had one: `$if`
           unmounts the outgoing branch, so the part is rebuilt, its `$queries` start again, and
-          `local.utterancesLoaded` is false until the new answer lands — which is what draws the
+          `answered(local.utterancesStatus)` is false until the new answer lands — which is what draws the
           spinner above instead of somebody else's rows.
         */
         {

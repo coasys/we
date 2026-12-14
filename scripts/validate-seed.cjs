@@ -37,6 +37,14 @@ function success(message) {
   console.log(`✅ ${message}`);
 }
 
+/** `<section>.icon`, when set: an SVG that exists, relative to the repository root. */
+function checkIcon(section, icon) {
+  if (typeof icon !== 'string') return;
+  if (!icon.endsWith('.svg')) error(`${section}.icon must be an SVG file, got: ${icon}`);
+  else if (!fs.existsSync(path.resolve(WORKSPACE_ROOT, icon)))
+    error(`${section}.icon not found: ${icon} (relative to the repository root)`);
+}
+
 function main() {
   console.log('🔍 Validating we-seed.json...\n');
 
@@ -120,12 +128,7 @@ function main() {
           error(`desktop.${key} must be a reverse-domain identifier such as io.example.app, got: ${desktop[key]}`);
         }
       }
-      if (typeof desktop.icon === 'string') {
-        const icon = path.resolve(path.join(__dirname, '..'), desktop.icon);
-        if (!desktop.icon.endsWith('.svg')) error(`desktop.icon must be an SVG file, got: ${desktop.icon}`);
-        else if (!fs.existsSync(icon))
-          error(`desktop.icon not found: ${desktop.icon} (relative to the repository root)`);
-      }
+      checkIcon('desktop', desktop.icon);
       if (desktop.productName && seed.ad4m && !seed.ad4m.dataPath) {
         warn(
           `desktop.productName is ${desktop.productName} but ad4m.dataPath is unset, so it shares WE's ~/.ad4m — ` +
@@ -138,9 +141,9 @@ function main() {
   if (seed.mobile !== undefined) {
     const mobile = seed.mobile;
     if (typeof mobile !== 'object' || mobile === null || Array.isArray(mobile)) {
-      error('Invalid field: mobile (must be an object of productName and appId)');
+      error('Invalid field: mobile (must be an object of productName, appId and icon)');
     } else {
-      for (const key of ['productName', 'appId']) {
+      for (const key of ['productName', 'appId', 'icon']) {
         if (mobile[key] !== undefined && (typeof mobile[key] !== 'string' || !mobile[key].trim())) {
           error(`mobile.${key} must be a non-empty string`);
         }
@@ -149,6 +152,7 @@ function main() {
       if (typeof mobile.appId === 'string' && !/^[a-z][a-z0-9_]*(\.[a-z][a-z0-9_]*)+$/i.test(mobile.appId)) {
         error(`mobile.appId must be an Android application id such as io.example.app, got: ${mobile.appId}`);
       }
+      checkIcon('mobile', mobile.icon);
     }
   }
 
@@ -320,6 +324,7 @@ function main() {
 
   validateSpaceStarter(seed);
   validateBundles(seed);
+  validateExamples(seed);
 
   /*
     Content sources: the same check the build makes, so a bad entry fails here first.
@@ -410,6 +415,7 @@ function validateSpaceStarter(seed) {
     'landmarks',
     'policy',
     'input',
+    'template',
   ]);
 
   starters.forEach((starter, n) => {
@@ -430,6 +436,9 @@ function validateSpaceStarter(seed) {
     const template = (starter.settings || {}).defaultTemplateId;
     if (typeof template === 'string' && !templates.has(template)) {
       error(`${p}.settings.defaultTemplateId names a template the seed does not bundle: ${template}`);
+    }
+    if (starter.template !== undefined && !templates.has(starter.template)) {
+      error(`${p}.template names a template the seed does not bundle: ${starter.template}`);
     }
     for (const id of (starter.settings || {}).enabledModules || []) {
       if (!modules.has(id)) error(`${p}.settings.enabledModules names a module the seed does not ship: ${id}`);
@@ -549,6 +558,36 @@ function validateBundles(seed) {
       error(`bundles/${id}.bundle.json is not a we-bundle 1 or 2`);
     else if (bundle.id !== id) error(`bundles/${id}.bundle.json says its id is "${bundle.id}"`);
     else success(`bundle ${id} ${bundle.version}`);
+  }
+}
+
+/*
+  The examples a deployment offers in its library: each id names `bundles/examples/<id>.example.json`,
+  written from a cartridge by the cartridges' bundle script.
+*/
+function validateExamples(seed) {
+  if (seed.examples === undefined) return;
+  console.log('\n🖼️  Checking examples...');
+  if (!Array.isArray(seed.examples)) {
+    error('examples: must be a list of example ids');
+    return;
+  }
+  for (const id of seed.examples) {
+    const file = path.join(WORKSPACE_ROOT, 'bundles', 'examples', `${id}.example.json`);
+    if (!fs.existsSync(file)) {
+      error(`examples: "${id}" names no file — expected bundles/examples/${id}.example.json`);
+      continue;
+    }
+    let example;
+    try {
+      example = JSON.parse(fs.readFileSync(file, 'utf8'));
+    } catch (err) {
+      error(`bundles/examples/${id}.example.json is not valid JSON: ${err.message}`);
+      continue;
+    }
+    if (example.format !== 'we-example') error(`bundles/examples/${id}.example.json is not a we-example`);
+    else if (example.id !== id) error(`bundles/examples/${id}.example.json says its id is "${example.id}"`);
+    else success(`example ${id}`);
   }
 }
 

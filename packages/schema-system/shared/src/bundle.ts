@@ -30,10 +30,13 @@ import {
   type EntityManifest,
   type OperationDefinition,
   operationsSchema,
+  type Policy,
+  validatePolicy,
   validateWorkflowDefinition,
   type WorkflowDefinition,
 } from '@we/backend-shared';
 
+import type { Authorship } from './authorship';
 import { type SpaceStarter, STARTER_KEYS } from './spaceStarter';
 import type { SchemaNode, TemplateSchema } from './types';
 
@@ -120,6 +123,12 @@ export interface Bundle {
   icon: string;
   /** Who says they made it. A claim: a file attests nothing, and an install screen says so. */
   author?: { name?: string; did?: string };
+  /**
+   * What a host can check about who made it: a hash of the rest of the file and its author's
+   * signature over that hash. Optional, and additive to every format: a host that does not read it
+   * installs the bundle as unverified. See `authorship.ts`.
+   */
+  authorship?: Authorship;
   /** The chrome around every space: a template with `meta.role: 'app'`. */
   app?: TemplateSchema & { id: string };
   /** Space templates (no role) and sections (`meta.role: 'view'`). */
@@ -151,6 +160,13 @@ export interface Bundle {
    * record types they are about.
    */
   workflows?: BundleWorkflow[];
+  /**
+   * A space's own rules, as they were where they were kept: who may do what. Put into a space only
+   * after asking, as every change to a space's rules is, and with any role it names that the space
+   * lacks made first. A bundle bringing only this — or only `recordTypes`, or only `workflows` — is
+   * one thing kept from a space in somebody's library, to put into another.
+   */
+  policy?: Policy;
   display?: BundleDisplay;
   /** The app's name, mark and About page. Absent, the app goes by WE's. */
   brand?: BundleBrand;
@@ -266,6 +282,10 @@ export function readBundle(
     if (input[key] !== undefined && typeof input[key] !== 'string') problem(key, `${key} must be text`);
   }
   if (input.author !== undefined && !isObject(input.author)) problem('author', 'author must be an object');
+  // Only its shape: whether it checks is the install's question (`checkAuthorship`), and a signature
+  // that fails installs the bundle as unverified rather than refusing it.
+  if (input.authorship !== undefined && !isObject(input.authorship))
+    problem('authorship', 'authorship must be an object');
 
   const ids = new Set<string>();
   const checkTemplate = (value: unknown, path: string, role: 'app' | 'page' | 'base' | 'any') => {
@@ -447,14 +467,29 @@ export function readBundle(
     }
   }
 
+  if (input.policy !== undefined) {
+    const rules = input.policy;
+    if (!isObject(rules) || !Array.isArray(rules.permissions) || typeof rules.format !== 'number')
+      problem('policy', 'policy must be a space’s rules: a format and a list of permissions');
+    else for (const issue of validatePolicy(rules as unknown as Policy)) problem('policy', issue);
+  }
+
+  // One kind of record, one flow or one space's rules is enough: what somebody kept to use again.
+  const list = (value: unknown) => Array.isArray(value) && value.length > 0;
   if (
     input.app === undefined &&
-    !(Array.isArray(input.templates) && input.templates.length) &&
-    !(Array.isArray(input.pages) && input.pages.length) &&
+    !list(input.templates) &&
+    !list(input.pages) &&
     input.theme === undefined &&
-    !(Array.isArray(input.themes) && input.themes.length)
+    !list(input.themes) &&
+    !list(input.recordTypes) &&
+    !list(input.workflows) &&
+    input.policy === undefined
   )
-    problem('', 'A bundle with no app, no templates, no pages and no theme has nothing to install');
+    problem(
+      '',
+      'A bundle with nothing in it — no app, templates, pages, theme, kinds of record, workflows or rules — has nothing to install',
+    );
 
   return problems.length ? { bundle: null, problems } : { bundle: input as unknown as Bundle, problems: [] };
 }

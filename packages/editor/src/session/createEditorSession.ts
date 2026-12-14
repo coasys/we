@@ -15,7 +15,7 @@
  * Every write to the template goes through the edit target (`EditorSessionHost.target`), which hands
  * it to the host's live document for what is edited — so an edit redraws the nodes it touched.
  */
-import { countedPatches, prepareTemplateRequest, runEditSession } from '@we/agent-tools';
+import { countedPatches, createLibraryToolset, prepareTemplateRequest, runEditSession } from '@we/agent-tools';
 import type { ConversationTurn, LanguageModelStatus } from '@we/backend-shared';
 import { AgentUnavailableError } from '@we/backend-shared';
 import { createHistories, type KeyedEntry } from '@we/history';
@@ -854,6 +854,18 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     setStreamingContent('<span class="shimmer">*Thinking...*</span>');
 
     try {
+      // A space's template is its author's and its admins' to change: say so before any work starts.
+      if (!isReadOnly() && (await templates.mayEdit?.(edit.template())) === false) {
+        changeMessages((prev) => [
+          ...prev,
+          createMessage(
+            'assistant',
+            'Only the person who made this template and the space’s admins can change it. ' +
+              'Make a copy of your own to try changes on.',
+          ),
+        ]);
+        return;
+      }
       if (!(await sendViaAgent(text))) await sendViaNode(text);
     } catch (err) {
       console.error('[editor session] sendMessage caught error:', err);
@@ -976,12 +988,40 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     const modelTree = prepared.tree;
     devLog('[editSession] template', prepared.bounded.whole ? 'whole' : 'bounded', prepared.bounded);
 
+    /*
+      The person's library beside the template: a part of this template kept, or one kept put in.
+      The part tools only — what is kept of a space (a kind, a flow, its rules) is the space
+      assistant's, which knows the space. Keeping reads the tree as the patches so far left it.
+    */
+    let latest: SchemaNode = modelTree.schema;
+    const library = host.library?.();
+    const libraryTools =
+      library &&
+      createLibraryToolset({
+        ...library,
+        tree: () => Promise.resolve(latest),
+        kinds: () => host.models().map((m) => m.name),
+        installKind: undefined,
+        keep: undefined,
+        readKept: undefined,
+        addKinds: undefined,
+      });
+    const libraryNames = new Set(libraryTools?.tools.map((t) => t.name) ?? []);
+
     const result = await runEditSession({
       converse,
       system: prepared.system,
       turns: [...historyTurns(), ...prepared.opening],
-      tools: prepared.tools,
-      resolveTool: prepared.resolveTool,
+      tools: [
+        ...prepared.tools,
+        ...(libraryTools?.tools.map(({ name, description, parameters }) => ({ name, description, parameters })) ?? []),
+      ],
+      resolveTool: async (call, current) => {
+        latest = current;
+        if (libraryTools && libraryNames.has(call.name))
+          return (await libraryTools.call(call.name, call.arguments)).text;
+        return prepared.resolveTool(call, current);
+      },
       patchTool: prepared.patchTool,
       schema: modelTree.schema,
       mint: modelTree.mint,

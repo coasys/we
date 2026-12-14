@@ -154,6 +154,24 @@ export function checkExpression(expr: Expr, scope: ExpressionScope): ExpressionI
       continue;
     }
 
+    // A namespace one segment deeper (`weApp.session`) is checked as a store of its own.
+    const deeper = path.length > 0 && scope.storeNames.has(`${root}.${path[0]}`);
+    if (deeper) {
+      const name = `${root}.${path[0]}`;
+      const member = path[1];
+      if (member === undefined) continue;
+      const members = scope.storeMembers.get(name);
+      if (members && !members.has(member)) {
+        const hint = suggest(member, members);
+        issues.push({
+          message: `Unknown member "${member}" on ${name}${hint ? ` — did you mean ${name}.${hint}?` : ''}`,
+          severity: 'error',
+          span,
+        });
+      }
+      continue;
+    }
+
     if (scope.storeNames.has(root)) {
       if (path.length === 0) {
         if (scope.wholeNamespaces?.has(root)) continue;
@@ -172,9 +190,12 @@ export function checkExpression(expr: Expr, scope: ExpressionScope): ExpressionI
       const members = scope.storeMembers.get(root);
       if (members && !members.has(path[0])) {
         const hint = suggest(path[0], members);
+        // A root over namespaces (`weApp`, whose members are its areas) is generated from what the
+        // host offers, so an area it does not list is not there; a plain store's list may lag.
+        const namespaceRoot = [...scope.storeNames].some((name) => name.startsWith(`${root}.`));
         issues.push({
           message: `Unknown member "${path[0]}" on ${root}${hint ? ` — did you mean ${root}.${hint}?` : ''}`,
-          severity: 'warning',
+          severity: namespaceRoot ? 'error' : 'warning',
           span,
         });
       }

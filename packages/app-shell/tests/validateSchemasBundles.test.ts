@@ -80,9 +80,9 @@ describe('validate:schemas over a bundle’s screens from before a session', () 
   }, 60_000);
 
   it.each([
-    ['base', 'spaceStore.spaceGate'],
+    ['base', 'weApp.spaces.spaceGate'],
     // Within `APP_TIER`, past the sign-in screen's three: `keys` is the base's, not its.
-    ['bootScreen', 'identityStore.did'],
+    ['bootScreen', 'weApp.keys.did'],
   ] as const)(
     'reports a reference in %s past its tier as an error, naming the screen and the reference',
     (screen, reference) => {

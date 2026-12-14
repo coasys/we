@@ -20,7 +20,14 @@
  * stays: records of the model keep their type and remain readable as what they are.
  */
 import { Link, LinkQuery, type PerspectiveProxy, type SHACLShape } from '@coasys/ad4m';
-import type { DatasetHandle, EntityManifest, ShapeInput, ShapeStore, StoredShape } from '@we/backend-shared';
+import {
+  type DatasetHandle,
+  type EntityManifest,
+  type ShapeInput,
+  shapeNamespace,
+  type ShapeStore,
+  type StoredShape,
+} from '@we/backend-shared';
 
 import { compileManifest } from './manifestCompiler';
 import { ANNOTATION, annotationLinks, isAnnotation, linkKey, readShape, sameShape, shapeNodes } from './shapeCodec';
@@ -31,7 +38,11 @@ type Shaped = { generateSHACL: () => { shape: SHACLShape } };
 
 export interface Ad4mShapeStoreDeps {
   /** Compile a manifest for one dataset, as `SchemaPort.declareInDataset` does. */
-  declare: (dataset: DatasetHandle, manifest: EntityManifest, opts: { moduleId: string }) => Record<string, unknown>;
+  declare: (
+    dataset: DatasetHandle,
+    manifest: EntityManifest,
+    opts: { moduleId: string; namespace?: string },
+  ) => Record<string, unknown>;
   /** Install one compiled class's SHACL, as `SchemaPort.ensure` does. */
   ensure: (dataset: DatasetHandle, cls: unknown) => Promise<void>;
   /**
@@ -49,6 +60,7 @@ const moduleIdOf = (shapeId: string) => `shape/${shapeId.replace('we://shapes/',
 function compiled(shape: ShapeInput, resolve: (name: string) => unknown = () => undefined): Shaped {
   const classes = compileManifest(shape.manifest, {
     moduleId: moduleIdOf(shape.shapeId),
+    namespace: shapeNamespace(shape.shapeId),
     resolveExternal: (name) => resolve(name) as never,
   });
   const cls = classes[shape.name];
@@ -83,7 +95,10 @@ async function writeAnnotations(perspective: PerspectiveProxy, shape: ShapeInput
 
 export function createAd4mShapeStore(deps: Ad4mShapeStoreDeps): ShapeStore {
   async function install(dataset: DatasetHandle, shape: ShapeInput): Promise<string> {
-    const classes = deps.declare(dataset, shape.manifest, { moduleId: moduleIdOf(shape.shapeId) });
+    const classes = deps.declare(dataset, shape.manifest, {
+      moduleId: moduleIdOf(shape.shapeId),
+      namespace: shapeNamespace(shape.shapeId),
+    });
     for (const cls of Object.values(classes)) await deps.ensure(dataset, cls);
     return compiled(shape).generateSHACL().shape.nodeShapeUri;
   }

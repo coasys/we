@@ -49,6 +49,7 @@ import type { ComponentRegistry } from '@we/schema-solid';
 import { lazy } from 'solid-js';
 
 import CredentialField from '../components/CredentialField';
+import WhileDrawn from '../components/WhileDrawn';
 
 /**
  * Components fetched when something first renders them, rather than before anything renders at all.
@@ -108,6 +109,7 @@ const WeCubeOnDemand = lazy(() => import('../components/3d/WeCube'));
 /** The editing surface — CodeMirror and Prism arrive with it, once a template is being edited. */
 const EditingBar = lazy(() => import('@we/editor').then((m) => ({ default: m.EditingBar })));
 const TemplateCard = lazy(() => import('@we/editor').then((m) => ({ default: m.TemplateCard })));
+const TemplateRecordPreviewOnDemand = lazy(() => import('../components/TemplateRecordPreview'));
 const AiPanel = lazy(() => import('@we/editor/ai').then((m) => ({ default: m.AiPanel })));
 
 /*
@@ -118,6 +120,15 @@ const AiPanel = lazy(() => import('@we/editor/ai').then((m) => ({ default: m.AiP
 */
 const AgentChatOnDemand = lazy(() => import('../components/chat/AgentChat'));
 const AgentChatSheetOnDemand = lazy(() => import('../components/chat/AgentChatSheet'));
+/*
+  The space's assistant: its dock's body, and the card it is in the middle of a new space. Chrome
+  only, for `AgentChat`'s reason — it sends real requests as the person.
+*/
+const AssistantPanelOnDemand = lazy(() => import('../components/assistant/AssistantPanel'));
+const AssistantCentredOnDemand = lazy(() =>
+  import('../components/assistant/AssistantPanel').then((m) => ({ default: m.AssistantCentred })),
+);
+const AssistantSpotlightOnDemand = lazy(() => import('../components/assistant/AssistantSpotlight'));
 /*
   One entry per editor panel, because each is its own dock now.
 
@@ -213,6 +224,8 @@ export const componentRegistry: ComponentRegistry = {
 
   // Marketplace
   TemplateCard,
+  // A kept or shared template, part or view, drawn small on its card.
+  TemplateRecordPreview: TemplateRecordPreviewOnDemand,
 
   // Shell
   EditingBar,
@@ -254,11 +267,16 @@ export const chromeComponentRegistry: ComponentRegistry = {
   ...componentRegistry,
   AgentChat: AgentChatOnDemand,
   AgentChatSheet: AgentChatSheetOnDemand,
+  AssistantPanel: AssistantPanelOnDemand,
+  AssistantCentred: AssistantCentredOnDemand,
+  AssistantSpotlight: AssistantSpotlightOnDemand,
   /*
     Chrome only. A template placing WE's part in a space would have it drawn with WE's grants; only
     an app places one, and `resolveParts` writes this for it.
   */
   HostPartBody: HostPartBodyOnDemand,
+  // Chrome only: it runs actions with nobody having pressed anything. See `WhileDrawn.tsx`.
+  WhileDrawn,
   AppSignInScreen: AppSignInScreenOnDemand,
 };
 

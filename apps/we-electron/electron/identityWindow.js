@@ -68,7 +68,7 @@ const PLAIN_STEPS = new Set([
   'take-master',
   'ask-master',
   'retry-send',
-  'replace-master',
+  'rotate-master',
   'restore',
   'remove-master',
   'add-bot',

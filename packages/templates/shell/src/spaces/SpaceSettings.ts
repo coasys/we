@@ -5,6 +5,7 @@ import { attributeRow, FLOWS_LOCALS, workflowsPage } from '@we/template-kit';
 import { onSpace } from './onSpace.ts';
 import { spaceDefaultsSection } from './SpaceDefaults.ts';
 import { spacePeopleSection } from './SpacePeople.ts';
+import { spaceStatusSection } from './SpaceStatus.ts';
 import { spaceViewsSection } from './SpaceViews.ts';
 import { spaceVocabularySection } from './SpaceVocabulary.ts';
 
@@ -457,7 +458,7 @@ const moduleStatus: SchemaNode = {
  * How the space is reached from outside, off the space's row: `spaceStore.spaceInvites`, which only
  * WE's own chrome is granted, so an app drawing a list of spaces is never handed every space's link.
  */
-const INVITE = 'spaceStore.spaceInvites[space.id]';
+const INVITE = 'weApp.spaces.spaceInvites[space.id]';
 
 const shareSection: SchemaNode = {
   type: '$if',
@@ -505,7 +506,7 @@ const shareSection: SchemaNode = {
               props: {
                 variant: 'soft',
                 size: 'sm',
-                onClick: { $invoke: 'spaceStore.copyShareLink', args: [{ $: 'space.id' }] },
+                onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'space.id' }] },
               },
               children: [
                 { type: 'we-icon', props: { name: 'copy' } },
@@ -555,7 +556,7 @@ const shareSection: SchemaNode = {
                       props: {
                         variant: 'soft',
                         size: 'sm',
-                        onClick: { $invoke: 'spaceStore.copyGuestLink', args: [{ $: 'space.id' }] },
+                        onClick: { $invoke: 'weApp.spaces.copyGuestLink', args: [{ $: 'space.id' }] },
                       },
                       children: [
                         { type: 'we-icon', props: { name: 'copy' } },
@@ -601,7 +602,7 @@ const shareSection: SchemaNode = {
                   props: {
                     variant: 'secondary',
                     size: 'sm',
-                    onClick: { $invoke: 'spaceStore.shareSpace', args: [{ $: 'space.id' }] },
+                    onClick: { $invoke: 'weApp.spaces.shareSpace', args: [{ $: 'space.id' }] },
                   },
                   children: ['Try again'],
                 },
@@ -648,7 +649,7 @@ const personalAppearanceSection: SchemaNode = {
         {
           type: 'we-select',
           props: {
-            value: { $: 'spaceStore.spaceFeatures[space.id].templateOverride' },
+            value: { $: 'weApp.spaces.spaceFeatures[space.id].templateOverride' },
             options: { $: 'appearance.templateOverrideOptions' },
             onChange: {
               $invoke: 'appearance.setSpaceTemplateOverride',
@@ -665,7 +666,7 @@ const personalAppearanceSection: SchemaNode = {
         {
           type: 'we-select',
           props: {
-            value: { $: 'spaceStore.spaceFeatures[space.id].themeOverride' },
+            value: { $: 'weApp.spaces.spaceFeatures[space.id].themeOverride' },
             options: { $: 'appearance.themeOverrideOptions' },
             onChange: {
               $invoke: 'appearance.setSpaceThemeOverride',
@@ -775,7 +776,7 @@ const modulesSection: SchemaNode = {
     },
     {
       type: '$each',
-      props: { items: { $: 'spaceStore.spaceFeatures[space.id].modules' }, as: 'mod' },
+      props: { items: { $: 'weApp.spaces.spaceFeatures[space.id].modules' }, as: 'mod' },
       children: [moduleRow],
     },
   ],
@@ -837,7 +838,7 @@ const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: 
  * Nothing here names a setting. The rows come from `spaceStore.spaceModuleSettings`, which is built
  * from every installed module's `settings` declaration, so a module that adds one gets a control
  * with nothing to register anywhere — the step whose omission is otherwise silent, and the same
- * trick `entities.displays` plays for a record's own form.
+ * trick `recordTypes.displays` plays for a record's own form.
  *
  * Two answers per row where both apply, under `For me` and `For everyone`, exactly as the module
  * list above does — the labels are what make a pair of switches legible as a pair rather than as two
@@ -852,14 +853,14 @@ const MINE = 'find(spaceSettings.myModuleSettings, { group: setting.group, key: 
 const moduleSettingsSection: SchemaNode = {
   type: '$if',
   props: {
-    condition: { $: 'count(spaceStore.spaceModuleSettings)' },
+    condition: { $: 'count(weApp.spaces.spaceModuleSettings)' },
     then: {
       type: 'Column',
       props: { gap: '300', p: '400', bg: 'surface', r: '300', border: '1px solid border' },
       children: [
         {
           type: '$each',
-          props: { items: { $: 'spaceStore.spaceModuleSettings' }, as: 'setting' },
+          props: { items: { $: 'weApp.spaces.spaceModuleSettings' }, as: 'setting' },
           children: [
             {
               type: 'Row',
@@ -1199,20 +1200,20 @@ const interpretationTargetsSection: SchemaNode = {
 
       A list of what is enabled cannot be turned into a list of what could be, so a settings page
       that showed only the current targets would give a community no way to add one. The rows come
-      from `entities.interpretable`, which is core vocabulary marked interpretable plus this
+      from `recordTypes.interpretable`, which is core vocabulary marked interpretable plus this
       space's own adopted models.
     */
     {
       type: '$if',
       props: {
-        condition: { $: 'count(entities.interpretable)' },
+        condition: { $: 'count(recordTypes.interpretable)' },
         then: {
           type: 'Column',
           props: { gap: '100' },
           children: [
             {
               type: '$each',
-              props: { items: { $: 'entities.interpretable' }, as: 'candidate' },
+              props: { items: { $: 'recordTypes.interpretable' }, as: 'candidate' },
               children: [
                 {
                   type: 'Row',
@@ -1224,7 +1225,7 @@ const interpretationTargetsSection: SchemaNode = {
                       props: {
                         size: 'sm',
                         label: { $: 'candidate' },
-                        checked: { $: 'candidate in spaceStore.interpretationTargets' },
+                        checked: { $: 'candidate in weApp.spaces.interpretationTargets' },
                         disabled: { $: '!space.canAdminister' },
                         onChange: onSpace('setSpaceInterpretation', 'entity: candidate, on: event.detail'),
                       },
@@ -1243,7 +1244,7 @@ const interpretationTargetsSection: SchemaNode = {
             {
               type: '$if',
               props: {
-                condition: { $: "'Relationship' in spaceStore.interpretationTargets" },
+                condition: { $: "'Relationship' in weApp.spaces.interpretationTargets" },
                 then: {
                   type: 'we-text',
                   props: { variant: 'footnote', color: 'text-faint' },
@@ -1320,8 +1321,12 @@ const audienceNote = (text: string, editableWhen?: SchemaProp): SchemaNode => ({
  * The tabs, in the order somebody works through a new space: what it is, who looks after it, how it
  * looks, what it has, what its words mean, and the rules its work follows.
  *
- * Vocabulary and Workflows are last because they are the deepest and the least often visited — and
- * because Vocabulary is enormous, which is most of why these are tabs at all.
+ * Vocabulary and Workflows come late because they are the deepest and the least often visited — and
+ * because Vocabulary is enormous, which is most of why these are tabs at all. Status is last: it is
+ * for finding out why a space does not sync, not for setting it up.
+ *
+ * The Status section holds the store's watch for as long as it is mounted (`statusWatch`). It is not
+ * one of the sections a control elsewhere can open the panel at.
  */
 const TABS = [
   // `icon:` entries, so the icon bundler sees them — the phone's list draws them (see `phoneList`).
@@ -1331,7 +1336,22 @@ const TABS = [
   { key: 'features', label: 'Features', icon: 'puzzle-piece' },
   { key: 'vocabulary', label: 'Vocabulary', icon: 'book-open-text' },
   { key: 'workflows', label: 'Workflows', icon: 'flow-arrow' },
+  { key: 'status', label: 'Status', icon: 'pulse' },
 ];
+
+/**
+ * Holds the watch on the space's status while this is mounted, so it goes in the Status section:
+ * whatever mounts or disposes that — a tab, the phone's list, a window crossing the breakpoint — the
+ * hold follows. The hold names the surface it is drawn on, because the panel stays mounted under the
+ * page: whether the held space is read takes that surface being in sight, which the store answers.
+ */
+const statusWatch = (surface: 'page' | 'panel'): SchemaNode => ({
+  type: 'WhileDrawn',
+  props: {
+    onDrawn: { $invoke: 'weApp.spaces.watchSpaceStatus', args: [{ $: 'space.id' }, surface] },
+    onGone: { $invoke: 'weApp.spaces.unwatchSpaceStatus', args: [{ $: 'space.id' }, surface] },
+  },
+});
 
 /**
  * The panel on a phone: the list of its sections, then the section chosen, with a way back.
@@ -1344,7 +1364,7 @@ const TABS = [
  * panel is as narrow as a phone, and there the tabs fit and stay. Only the panel (`fill`) does this;
  * the page in Settings → Spaces & data keeps its tabs.
  */
-const PANEL_PHONE = 'layoutStore.narrowWindow';
+const PANEL_PHONE = 'weApp.layout.narrowWindow';
 /** On a phone, with a section open — the list is put away. */
 const PANEL_PHONE_PAGE = `${PANEL_PHONE} && local.tabPage`;
 /** On a phone, with the list showing — every section is put away. */
@@ -1448,7 +1468,7 @@ const workflowsSection: SchemaNode = {
     ...FLOWS_LOCALS,
     flow: {
       type: 'string',
-      initial: { $: "shellStore.spaceSettingsTab == 'workflows' ? shellStore.spaceSettingsFocus : ''" },
+      initial: { $: "weApp.chrome.spaceSettingsTab == 'workflows' ? weApp.chrome.spaceSettingsFocus : ''" },
     },
   },
   children: [workflowsPage({})],
@@ -1518,7 +1538,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
       walk away from it. Bound, they would be dragged back the moment anything re-evaluated.
     */
     $localState: {
-      tab: { type: 'string', initial: { $: 'shellStore.spaceSettingsTab' } },
+      tab: { type: 'string', initial: { $: 'weApp.chrome.spaceSettingsTab' } },
       /*
         In the panel on a phone, whether a section is open rather than the list — see `PANEL_PHONE`.
         Open from the start where the panel was opened on a section other than the first: a control
@@ -1527,7 +1547,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
       */
       ...(fill
         ? {
-            tabPage: { type: 'boolean', initial: { $: "shellStore.spaceSettingsTab != 'about'" } },
+            tabPage: { type: 'boolean', initial: { $: "weApp.chrome.spaceSettingsTab != 'about'" } },
             tabFrom: { type: 'string', initial: '' },
           }
         : {}),
@@ -1595,7 +1615,11 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         },
                         children: TABS.map((tab) => ({
                           type: 'we-tab',
-                          props: { key: tab.key, label: tab.label, onClick: { $setLocal: 'tab', value: tab.key } },
+                          props: {
+                            key: tab.key,
+                            label: tab.label,
+                            onClick: { $setLocal: 'tab', value: tab.key },
+                          },
                         })),
                       }),
 
@@ -1709,6 +1733,13 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         ],
                         fill,
                       ),
+
+                      /*
+                    Status — how sync of the space is going on this device, and the log of the code
+                    that syncs it. Nothing here is set; it is for finding out why a space does not
+                    sync. See `SpaceStatus.ts`.
+                  */
+                      tabPanel('status', [statusWatch(fill ? 'panel' : 'page'), spaceStatusSection], fill),
                     ],
                   },
                   // A row still loading is a space whose record the boot has not read yet — not a

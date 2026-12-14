@@ -346,7 +346,7 @@ export function refusedChoice(
 export function slotViewStarter(opts: { name: string; icon?: string; accepts: ViewDraws }): TemplateSchema {
   const { name, icon, accepts } = opts;
   return {
-    schemaVersion: 1,
+    schemaVersion: 2,
     meta: {
       name,
       description: '',

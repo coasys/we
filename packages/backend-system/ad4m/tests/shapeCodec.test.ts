@@ -8,7 +8,7 @@
  * rather than as a model that loses a field the first time somebody opens it.
  */
 import { SHACLShape } from '@coasys/ad4m';
-import type { EntityManifest, EntitySchema, ShapeInput } from '@we/backend-shared';
+import { type EntityManifest, type EntitySchema, type ShapeInput, shapeNamespace } from '@we/backend-shared';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { describe, expect, it } from 'vitest';
 
@@ -87,7 +87,11 @@ type Resolve = (name: string) => unknown;
 
 /** The compiled SHACL of a model, as the SDK generates it. */
 function compiledShape(shape: ShapeInput, resolve: Resolve = () => undefined): SHACLShape {
-  const classes = compileManifest(shape.manifest, { moduleId: 'shape/test', resolveExternal: resolve as never });
+  const classes = compileManifest(shape.manifest, {
+    moduleId: 'shape/test',
+    namespace: shapeNamespace('we://shapes/test'),
+    resolveExternal: resolve as never,
+  });
   return (classes[shape.name] as unknown as Shaped).generateSHACL().shape;
 }
 
@@ -134,7 +138,10 @@ function reversed({ shape, links }: HeldShape): HeldShape {
  */
 function asStoredModel(name: string): EntityManifest {
   const schema = CORE_MANIFEST.entities[name];
-  const entry = manifestToEntries({ version: '1', entities: { [name]: schema } }, { moduleId: 'shape/test' })[0];
+  const entry = manifestToEntries(
+    { version: '1', entities: { [name]: schema } },
+    { moduleId: 'shape/test', namespace: shapeNamespace('we://shapes/test') },
+  )[0];
   const predicateOf = (field: string) => entry.properties.find((p) => p.name === field)?.predicate;
   return {
     version: '1',

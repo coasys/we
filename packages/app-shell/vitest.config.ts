@@ -70,6 +70,7 @@ const STORE_TESTS = [
   'tests/spaceRecordWait.test.ts',
   'tests/spaceRolesPart.test.ts',
   'tests/spaceSettingsOperations.test.ts',
+  'tests/spaceStatus.test.ts',
   'tests/spaceStoreComposition.test.ts',
   'tests/spaceVocabulary.test.ts',
   'tests/taskMoves.test.ts',
@@ -127,6 +128,10 @@ const SOLID_TESTS = [
   'tests/baseStore.test.tsx',
   'tests/baseBoot.test.tsx',
   'tests/shellOverlayRemount.test.tsx',
+  // Draws cursor trails on a canvas over time: real Solid, and the animation frames it runs on.
+  'tests/cursorTrails.test.tsx',
+  // The centred assistant over its moving field, and its fade when it docks: real Solid and timers.
+  'tests/assistantCentred.test.tsx',
   // Not a component test, but it drives real `we-iframe` elements with shadow roots and real
   // `MessageEvent`s — the DOM is what is under test.
   'tests/appBridge.test.ts',
@@ -222,6 +227,8 @@ const SOLID_TESTS = [
   'tests/createSpaceServer.test.tsx',
   // The AI settings schema through the real renderer: what an install's progress re-renders.
   'tests/localAiProgressRender.test.tsx',
+  // Renders a space's settings panel and resizes it: when its Status section holds the store's watch.
+  'tests/spaceStatusVisibility.test.tsx',
 ];
 
 export default defineConfig({

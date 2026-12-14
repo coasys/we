@@ -66,8 +66,9 @@ export function connectToFakeExecutor(initial: WirePerspective[] = [], answers: 
       try {
         reply = JSON.stringify({ id, result: answer(params) });
       } catch (error) {
-        // An answer that throws is the executor refusing the call.
-        reply = JSON.stringify({ id, error: { code: 500, message: String(error) } });
+        // An answer that throws is the executor refusing the call, with the error's `status` or 500.
+        const code = (error as { status?: unknown }).status;
+        reply = JSON.stringify({ id, error: { code: typeof code === 'number' ? code : 500, message: String(error) } });
       }
       setTimeout(() => this.onmessage?.({ data: reply }));
     }

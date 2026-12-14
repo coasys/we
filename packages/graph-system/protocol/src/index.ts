@@ -53,10 +53,12 @@ export type {
   Layout,
   LayoutArranging,
   LayoutFactory,
+  LayoutFrame,
   LayoutHierarchy,
   LayoutInput,
   LayoutRegion,
   LayoutResult,
+  LayoutRoute,
   Placement,
   Point,
 } from './layout';

@@ -62,7 +62,7 @@ describe('the shell sidebar and a docked panel', () => {
     // next test for the band, and `layerOrder` for the step. In a lane it has none: an edge's lane is
     // layered, just under the panel band (see `EdgeLanes`), and a template's is the page.
     expect(propsWithAll(dock, 'zIndex', 'shadow')?.zIndex).toEqual({
-      $: "layoutStore.dockGeometry['call:0'].inLane || layoutStore.dockGeometry['call:0'].home ? null : layoutStore.dockGeometry['call:0'].layer",
+      $: "weApp.layout.dockGeometry['call:0'].inLane || weApp.layout.dockGeometry['call:0'].home ? null : weApp.layout.dockGeometry['call:0'].layer",
     });
     expect(propsWithAll(sidebar, 'zIndex')?.zIndex).toBe('chrome');
   });

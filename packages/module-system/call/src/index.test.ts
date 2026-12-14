@@ -11,10 +11,10 @@
  * rendered exactly as written, in the wrong dependency.
  */
 import { moduleCapabilities, type ModulePart } from '@we/module-shared';
-import type { SchemaNode } from '@we/schema-shared';
+import { evaluateExpression, listFunctions, parseExpression, type SchemaNode } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { callModule, createModule } from './index';
+import { callModule, createModule, SOLO_HINT_WHEN, soloHint } from './index';
 
 /** Every node in a tree, so a test can ask about a subtree without knowing where it sits. */
 function walk(node: unknown, out: SchemaNode[] = []): SchemaNode[] {
@@ -37,6 +37,27 @@ const stageNode = (): SchemaNode =>
 /** Chrome and the stage — where the bar lives now that it has moved inside it. */
 const chrome = (): SchemaNode[] => [...slotNodes(), stageNode()];
 const part = (name: string) => callModule.contributes?.parts?.[name];
+
+/** Runs an expression with the renderer's own engine and function library over the given roots. */
+const evaluate = (source: string, roots: Record<string, unknown>) =>
+  evaluateExpression(parseExpression(source), {
+    root: (name) => ({ bound: name in roots, value: roots[name] }),
+    call: (name, args) =>
+      listFunctions()
+        .find((f) => f.name === name)
+        ?.impl(args, { context: {}, stores: {} }),
+  });
+
+/** Every `{ $: source }` expression anywhere under a node. */
+const expressionsIn = (node: unknown, out: string[] = []): string[] => {
+  if (Array.isArray(node)) for (const item of node) expressionsIn(item, out);
+  else if (node && typeof node === 'object') {
+    const record = node as Record<string, unknown>;
+    if (typeof record.$ === 'string') out.push(record.$);
+    for (const value of Object.values(record)) expressionsIn(value, out);
+  }
+  return out;
+};
 
 describe('audio', () => {
   it('plays from the chrome, which is mounted for the whole call', () => {
@@ -280,14 +301,11 @@ describe('the More menu', () => {
 });
 
 /**
- * The gear, below `base`: a 390px bar has no room for it, but the settings still have to be
- * reachable — which is the same job the menu already does for screen share, Video and solo.
- *
- * "Fold the gear into More below the narrow breakpoint" is also what unclips Leave: at `base` the
- * row holds mute, camera, the contributed slot, More, the count and Leave and nothing else, so the
+ * The bar below `base`: a 390px bar has no room for a name beside the back-to-call icon — the row
+ * holds mute, camera, the contributed slot, More, the count and Leave and nothing else, so the
  * back-to-call control of the elsewhere bar fits beside them.
  */
-describe('the gear below the narrow breakpoint', () => {
+describe('the bar below the narrow breakpoint', () => {
   /** The control row — the one holding the contributed-controls slot as a direct child. */
   const row = (): SchemaNode =>
     walk(chrome()).find(
@@ -297,22 +315,6 @@ describe('the gear below the narrow breakpoint', () => {
           (child) => child?.type === '$slot' && props(child).anchor === 'call-controls',
         ),
     ) as SchemaNode;
-
-  const gear = (): SchemaNode =>
-    walk(row()).find(
-      (node) =>
-        node.type === 'we-button' && walk(node).some((icon) => icon.type === 'we-icon' && props(icon).name === 'gear'),
-    ) as SchemaNode;
-
-  it('leaves the row below `base`, where its seat costs Leave', () => {
-    // The trigger is gated on roomy — not removed, or the settings would open with no way in.
-    const trigger = gear();
-    expect(trigger, 'no gear in the bar at all').toBeDefined();
-    const gate = lineage(row(), trigger)?.find(
-      (node) => node.type === '$if' && JSON.stringify(props(node).condition).includes('surface.tier'),
-    );
-    expect(JSON.stringify(props(gate)?.condition)).toBe(JSON.stringify({ $: "surface.tier != 'base'" }));
-  });
 
   it('shows the way back to the call as an icon below `base`, where its name costs Leave', () => {
     // In a call from another space the back-to-call button joins the row; its name, even
@@ -335,40 +337,21 @@ describe('the gear below the narrow breakpoint', () => {
     expect(JSON.stringify(props(back).label)).toContain('Back to the call');
   });
 
-  it('keeps Call settings in the menu at the width that drops it', () => {
-    /*
-      The line exists *because* the gear is gone — so it is gated on the same tier, negated, and
-      reaches the same popover through the store: a menu line cannot write the `local.open` the
-      gear used to hold, which is why the flag moved.
-    */
+  it('holds the relay line in the More menu at every width, ungated', () => {
     const menu = walk(chrome()).find((node) => node.type === 'we-menu') as SchemaNode;
-    const line = walk(menu).find(
-      (node) =>
-        node.type === 'we-menu-item' &&
-        JSON.stringify(props(node).onSelect).includes('modules.call.toggleCallSettings'),
+    const relay = walk(menu).find(
+      (node) => node.type === 'we-menu-item' && JSON.stringify(props(node).onSelect).includes('switchTopology'),
     ) as SchemaNode;
-    expect(line, 'no Call settings line in the menu').toBeDefined();
-    const gate = lineage(menu, line)?.find(
-      (node) => node.type === '$if' && JSON.stringify(props(node).condition).includes('surface.tier'),
-    );
-    expect(JSON.stringify(props(gate)?.condition)).toBe(JSON.stringify({ $: "surface.tier == 'base'" }));
-    // And it is a pick-and-dismiss line, like the other actions — not a toggle.
-    expect(props(line).dismiss).toBe(true);
-  });
-
-  it('opens the popover off the store, which the menu can reach', () => {
-    const popover = walk(chrome()).find((node) => JSON.stringify(node).includes('Call settings')) as SchemaNode;
-    expect(JSON.stringify(popover)).toContain('modules.call.settingsOpen');
-    // Nothing in it may still write the local the gear used to own — two flags, one panel, is a
-    // desync waiting for the second press.
-    expect(JSON.stringify(popover)).not.toContain("$setLocal: 'open'");
+    expect(relay, 'no relay line in the menu').toBeDefined();
+    // Not behind a tier or any other gate: the same line below and above `base`.
+    expect(lineage(menu, relay)?.some((node) => node.type === '$if')).toBe(false);
   });
 });
 
 /**
  * The readouts the bar dropped.
  *
- * Two icons duplicated what the settings popover already says in words: a broadcast/graph glyph for
+ * Two icons duplicated what the menu's relay line already says in words: a broadcast/graph glyph for
  * the route, and a signal-strength glyph for the quality preference. A glyph with a tooltip is a
  * sentence hiding behind a hover, and these were the bar's only controls that were never pressed —
  * removing them loses nothing a reader could act on, which is the whole reason they could go.
@@ -385,10 +368,10 @@ describe('the readouts the bar dropped', () => {
     ) as SchemaNode;
 
   it('shows no topology or quality control in the row', () => {
-    // The settings popover is the one row child allowed to mention either path — it is where the
-    // readouts live now, behind the gear. Everything else in the row stays silent on the subject.
+    // The More menu is the one row child allowed to mention either path — the relay line lives in
+    // it. Everything else in the row stays silent on the subject.
     const children = ((row().children ?? []) as SchemaNode[]).filter(
-      (child) => !JSON.stringify(child).includes('Call settings'),
+      (child) => !JSON.stringify(child).includes('"we-menu"'),
     );
     for (const child of children) {
       const json = JSON.stringify(child);
@@ -398,13 +381,122 @@ describe('the readouts the bar dropped', () => {
     }
   });
 
-  it('keeps the route and the quality as words inside call settings', () => {
-    // "Keep that relay information available inside call settings (or the quality section) as text."
-    const settings = walk(chrome()).find((node) => JSON.stringify(node).includes('Call settings')) as SchemaNode;
-    const json = JSON.stringify(settings);
-    expect(json).toContain('SFU relay');
-    expect(json).toContain('Peer-to-peer mesh');
-    expect(json).toContain('Quality preference');
+  /** The relay line inside the More menu. */
+  const routeRow = (): SchemaNode => {
+    const menu = walk(chrome()).find((node) => node.type === 'we-menu') as SchemaNode;
+    return walk(menu).find(
+      (node) => node.type === 'we-menu-item' && JSON.stringify(props(node).onSelect).includes('switchTopology'),
+    ) as SchemaNode;
+  };
+
+  it('has no quality choice and no participant count in the route row', () => {
+    const json = JSON.stringify(routeRow());
+    for (const gone of ['Video quality', 'High', 'Medium', 'setQualityPreference', 'qualityPreference'])
+      expect(json).not.toContain(gone);
+    for (const gone of ['In this call', 'participant', 'tiles.length']) expect(json).not.toContain(gone);
+  });
+
+  it('is one menu line that turns the relay on or off, shown to everyone', () => {
+    const item = routeRow();
+    // Drawn like the menu's other lines: the same metrics, and done once chosen.
+    expect(props(item)).toMatchObject({ dismiss: true, px: '300', py: '100', gap: '200', fontSize: '200' });
+    // Choosing it asks the store for the other route.
+    expect(props(item).onSelect).toEqual({
+      $invoke: 'modules.call.switchTopology',
+      args: [{ $: "modules.call.topology == 'sfu' ? 'mesh' : 'sfu'" }],
+    });
+    // The label says what choosing it does, in plain words: no "SFU", "mesh" or "topology".
+    const label = walk(item).find((node) => node.type === 'we-text') as SchemaNode;
+    expect(label.children).toEqual([{ $: "modules.call.topology == 'sfu' ? 'Turn off relay' : 'Turn on relay'" }]);
+    // Disabled, not hidden, when switching is unsupported or under way.
+    expect(JSON.stringify(props(item).disabled)).toContain('callConfigSupported');
+    expect(JSON.stringify(props(item).disabled)).toContain('switchingTopology');
+    expect(walk(item).filter((node) => node.type === 'we-text')).toHaveLength(1);
+    expect(JSON.stringify(item)).not.toContain('devTools');
+  });
+
+  it('has no gear, no settings sheet and no "Call settings" anywhere in the call', () => {
+    const json = JSON.stringify([chrome(), callModule.contributes?.slots ?? []]);
+    expect(json).not.toContain('Call settings');
+    expect(json).not.toMatch(/CallSettings|settingsOpen/);
+    expect(json).not.toContain('"name":"gear"');
+    // And nothing in the stage draws an absolutely positioned box any more.
+    expect(JSON.stringify(stageNode())).not.toContain('"position":"absolute"');
+  });
+});
+
+describe('a call with nobody else in it', () => {
+  it("says so, and offers the space's own invite action", () => {
+    const json = JSON.stringify(soloHint);
+    expect(json).toContain("Only you're here.");
+    expect(json).toContain('weApp.spaces.copyShareLink');
+  });
+
+  it('shows only while you are alone with no picture, so a camera keeps your own picture', () => {
+    const when = (over: Record<string, unknown> = {}, media: Record<string, unknown> = {}) =>
+      evaluate(SOLO_HINT_WHEN, {
+        modules: {
+          call: {
+            active: true,
+            elsewhere: false,
+            tiles: [{ id: 'me' }],
+            ...over,
+            media: { videoEnabled: false, screenShareEnabled: false, ...media },
+          },
+        },
+      });
+    expect(when()).toBe(true);
+    // Not alone.
+    expect(when({ tiles: [{ id: 'me' }, { id: 'you' }] })).toBe(false);
+    // Camera or screen share gives a picture worth keeping.
+    expect(when({}, { videoEnabled: true })).toBe(false);
+    expect(when({}, { screenShareEnabled: true })).toBe(false);
+    expect(when({}, { videoEnabled: true, screenShareEnabled: true })).toBe(false);
+    // The call is open on another device, or not open at all.
+    expect(when({ elsewhere: true })).toBe(false);
+    expect(when({ active: false })).toBe(false);
+  });
+
+  it('offers the invite only where there is a link to copy', () => {
+    const button = walk([soloHint]).find((node) => node.type === 'we-button') as SchemaNode;
+    const gate = walk([soloHint]).find(
+      (node) => node.type === '$if' && JSON.stringify(props(node).condition).includes('shareLink'),
+    ) as SchemaNode;
+    expect(button).toBeDefined();
+    expect(JSON.stringify(props(gate).condition)).toContain(
+      'weApp.spaces.spaceInvites[weApp.spaces.currentDataset.id].shareLink',
+    );
+    expect(JSON.stringify(props(gate).then)).toContain('weApp.spaces.copyShareLink');
+  });
+
+  it('takes the place of the pictures rather than a row beside them, so it takes no height from a tile', () => {
+    const gate = walk([stageNode()]).find(
+      (node) => node.type === '$if' && JSON.stringify(props(node).condition).includes('!modules.call.tilesHidden'),
+    ) as SchemaNode;
+    expect(JSON.stringify(props(gate).condition)).toContain(JSON.stringify(SOLO_HINT_WHEN).slice(1, -1));
+    expect(JSON.stringify(props(gate).else)).toContain("Only you're here.");
+    expect(JSON.stringify(props(gate).then)).not.toContain("Only you're here.");
+  });
+});
+
+describe('the microphone', () => {
+  it('labels your own tile "You\'re muted" while it is', () => {
+    const label = expressionsIn(part('tile')).find((source) => source.includes("You're muted"));
+    expect(label).toBeDefined();
+    const roots = (isSelf: boolean, audioEnabled: boolean) => ({
+      tile: { id: 't1', isSelf },
+      modules: {
+        call: {
+          tileStates: [{ id: 't1', audioEnabled, connection: 'connected' }],
+          tileFaces: [{ id: 't1', name: 'Ada' }],
+        },
+      },
+    });
+    expect(evaluate(label!, roots(true, true))).toBe('You');
+    expect(evaluate(label!, roots(true, false))).toBe("You're muted");
+    // Someone else's muted microphone is not your tile's business: they keep their name.
+    expect(evaluate(label!, roots(false, false))).toBe('Ada');
+    expect(evaluate(label!, roots(false, true))).toBe('Ada');
   });
 });
 

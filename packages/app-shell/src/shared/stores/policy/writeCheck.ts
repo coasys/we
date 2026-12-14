@@ -15,6 +15,7 @@ import { datasetOfHandle } from '../../datasetIdentity';
 import {
   createPolicyCheck,
   type GovernedSpace,
+  mayIn,
   policyInForce,
   SpaceArriving,
   type SpaceStanding,
@@ -185,14 +186,14 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * Read a space's rules — the space on screen from its live reads, any other through the write
    * check's own reads and their few seconds — and remember whether this agent administers it.
    */
-  async function governance(uuid: string): Promise<GovernedSpace | null> {
-    const ds = untrack(datasetStore.datasets).find((d) => d.id === uuid);
+  async function governance(datasetId: string): Promise<GovernedSpace | null> {
+    const ds = untrack(datasetStore.datasets).find((d) => d.id === datasetId);
     if (!ds?.handle) return null;
     const space = await governedSpace(ds.handle);
     if (space) {
       const answer = administers(space.roles, myPerson(session), space.creator);
       const was = untrack(administeredElsewhere);
-      if (was[uuid] !== answer) setAdministeredElsewhere({ ...was, [uuid]: answer });
+      if (was[datasetId] !== answer) setAdministeredElsewhere({ ...was, [datasetId]: answer });
     }
     return space;
   }
@@ -208,17 +209,19 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * and by who made it until they have been read, so its creator's controls are there at first
    * paint. Any other space answers from its latest read (`governance`), and `null` before one.
    */
-  function canAdministerSpace(uuid: string): boolean | null {
-    const space = mySpaces().find((s) => s.uuid === uuid);
+  function canAdministerSpace(datasetId: string): boolean | null {
+    // Found through the dataset: a record's own `uuid` is the creator's id for it — see `isSpaceSelf`.
+    const ds = datasetStore.datasets().find((d) => d.id === datasetId);
+    const space = ds ? mySpaces().find((s) => isSpaceSelf(s, ds)) : undefined;
     if (!space) return false;
     if (!space.url) return true;
-    if (uuid === datasetStore.currentDataset()?.id) {
+    if (datasetId === datasetStore.currentDataset()?.id) {
       if (roles.rolesLoaded())
         return administers(roles.roleViews(), myPerson(session), roles.authorPerson() ?? space.author ?? null);
       // Made from any of my devices.
       return Boolean(space.author && session.ownDids().includes(space.author));
     }
-    return administeredElsewhere()[uuid] ?? null;
+    return administeredElsewhere()[datasetId] ?? null;
   }
 
   /**
@@ -228,9 +231,27 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * way, and cheap enough that memoising buys nothing.
    */
   const canAdministerCurrentSpace = (): boolean => {
-    const uuid = currentSpace()?.uuid;
-    return uuid ? canAdministerSpace(uuid) === true : false;
+    const datasetId = datasetStore.currentDataset()?.id;
+    return datasetId && currentSpace() ? canAdministerSpace(datasetId) === true : false;
   };
+
+  /**
+   * Whether this agent may take `action` in a space, by its dataset id — what something asks before
+   * it offers a change rather than after the write is refused. `record` is the record the action is
+   * on, as read (its `author` a signing key); absent for a create. A dataset that is not a space is
+   * not judged, so anything may be offered there. A space whose rules cannot be read offers nothing.
+   *
+   * **Deciding what to offer, not enforcement**: the write check judges the write when it is made.
+   */
+  async function may(datasetId: string, action: string, record?: Record<string, unknown> | null): Promise<boolean> {
+    const ds = untrack(datasetStore.datasets).find((d) => d.id === datasetId);
+    if (!ds?.handle) return false;
+    const space = await governedSpace(ds.handle).catch(() => undefined);
+    if (space === undefined) return false;
+    if (space === null) return true;
+    const author = typeof record?.author === 'string' && record.author ? await personOf(record.author) : null;
+    return mayIn(space, myPerson(session), action, record ? { ...record, author } : null);
+  }
 
   const policyCheck = createPolicyCheck({
     me: () => Promise.resolve(myPerson(session)),
@@ -238,7 +259,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     space: governedSpace,
   });
 
-  return { governance, canAdministerSpace, canAdministerCurrentSpace, policyCheck };
+  return { governance, canAdministerSpace, canAdministerCurrentSpace, may, policyCheck };
 }
 
 export type SpaceGovernance = ReturnType<typeof createSpaceGovernance>;

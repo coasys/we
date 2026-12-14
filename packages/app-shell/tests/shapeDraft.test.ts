@@ -67,7 +67,7 @@ describe('draftToManifest', () => {
     const entity = result.manifest.entities.Sighting;
     // A community's model is a node, so it can be commented on and reacted to like any post.
     expect(entity.extends).toBe('WeNode');
-    expect(entity.flag).toEqual({ predicate: 'we://flag', value: 'we://shape/abc-123/sighting' });
+    expect(entity.flag).toEqual({ predicate: 'we://flag', value: 'we://shape/abc-123/Sighting' });
     expect(entity.interpretationHint).toBe('A specific observation of a bird.');
     expect(entity.properties.species).toMatchObject({
       type: 'string',
@@ -76,7 +76,7 @@ describe('draftToManifest', () => {
       interpretationHint: 'The common name.',
       predicate: 'we://shape/abc-123/species',
     });
-    expect(entity.properties.seenAt).toMatchObject({ type: 'datetime', predicate: 'we://shape/abc-123/seen_at' });
+    expect(entity.properties.seenAt).toMatchObject({ type: 'datetime', predicate: 'we://shape/abc-123/seenAt' });
     expect(entity.properties.certainty).toMatchObject({
       options: ['certain', 'probable', 'unsure'],
       default: 'certain',

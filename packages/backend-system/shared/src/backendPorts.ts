@@ -125,7 +125,13 @@ export interface SchemaPort {
    */
   declare(
     manifest: EntityManifest,
-    opts: { moduleId: string; predicates?: Record<string, string>; resolveExternal?: (name: string) => unknown },
+    opts: {
+      moduleId: string;
+      /** The author's namespace, where it is not the module subtree. See `recordIris.ts`. */
+      namespace?: string;
+      predicates?: Record<string, string>;
+      resolveExternal?: (name: string) => unknown;
+    },
   ): Record<string, unknown>;
   /**
    * The same manifest, projected onto neutral entries — every property and relation with the
@@ -137,13 +143,13 @@ export interface SchemaPort {
    * list, so the drill-down failed with "no such relation in the current dataset's model
    * manifest" — which is a true statement about a list the entity was never added to.
    *
-   * A port rather than a rule the host reapplies, because *this backend* decides what a declared
-   * property is called on the wire — override, then core vocabulary, then minted under the module's
-   * subtree — and a second implementation of that ordering is a second chance to disagree with it.
+   * A port rather than a rule the host reapplies, because an override can still rename a predicate
+   * on the wire. Without one, every backend gives the IRI the Records spec derives (`recordIris.ts`):
+   * a declared predicate, else the declaring type's namespace and the field's name.
    */
   entries(
     manifest: EntityManifest,
-    opts: { moduleId: string; predicates?: Record<string, string> },
+    opts: { moduleId: string; namespace?: string; predicates?: Record<string, string> },
   ): EntityManifestEntry[];
   /**
    * Compile a declared manifest and register its entities for name-based query resolution *in one
@@ -155,7 +161,7 @@ export interface SchemaPort {
   declareInDataset(
     dataset: DatasetHandle,
     manifest: EntityManifest,
-    opts: { moduleId: string },
+    opts: { moduleId: string; namespace?: string },
   ): Record<string, unknown>;
   /**
    * The interpretation hints a dataset currently stores for one entity, or null when the entity
@@ -326,6 +332,29 @@ export interface BackendPorts {
    * {@link PersonPort} and `SELF_PERSONS`.
    */
   persons?: PersonPort;
+  /**
+   * A key that signs work this person publishes, so another host can check who made it. Optional:
+   * absent, what this person exports goes unsigned and installs elsewhere as unverified. See
+   * {@link SignerPort}.
+   */
+  signer?: SignerPort;
+}
+
+/**
+ * Signs bytes with a key the backend holds for the person: Ed25519, named as a `did:key`, so a host
+ * on any backend can check the signature with no more than the bytes, the key and Web Crypto.
+ *
+ * A port of its own rather than a member of {@link IdentityPort}: signing needs a key, not an
+ * identity a person manages, and a backend that holds a key but manages no accounts should not have
+ * to stand up the identity screens' port to lend it. The key need not be the one records carry as
+ * their `author`; who a signing key speaks for is the person port's question.
+ */
+export interface SignerPort {
+  /**
+   * `digest: 'sha-256'` when the key signs the SHA-256 of `bytes` rather than `bytes` themselves,
+   * as an agent key that hashes every message before signing does. A checker hashes the same way.
+   */
+  sign(bytes: Uint8Array): Promise<{ key: string; signature: Uint8Array; digest?: 'sha-256' }>;
 }
 
 /**

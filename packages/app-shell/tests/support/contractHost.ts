@@ -26,7 +26,7 @@ import { getEntity, runOperation } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
-import { HOST_CONTRACTS, REACTIVE_ACCESSOR } from '@we/schema-shared';
+import { HOST_CONTRACTS, REACTIVE_ACCESSOR, statusName } from '@we/schema-shared';
 
 import { composeStores, type StoreCompositionDeps } from '../../src/shared/composeStores';
 import { createCredential } from '../../src/shared/credential';
@@ -40,6 +40,7 @@ import { setTemplatePanels } from '../../src/shared/registries/templatePanels';
 import {
   buildTemplateBag,
   CHROME_TIER,
+  DATASET_NAMES,
   type OperationHost,
   SPACE_TIER,
 } from '../../src/shared/registries/templateSurface';
@@ -135,7 +136,12 @@ export interface WorldModule {
 
 /** The app the host draws around its spaces: its own pages, by the id each opens at. */
 export interface WorldApp {
-  pages: string[];
+  pages?: string[];
+  /**
+   * The app offers the space's assistant. Without it a host may draw an app that declines it (Coasys's
+   * does), so a case about the assistant sets it.
+   */
+  offersAssistant?: boolean;
 }
 
 /** Everything a case's host starts with. */
@@ -265,7 +271,8 @@ export function worldEntities(names: readonly string[]): Record<string, { proper
 const STATE_MEMBERS = HOST_CONTRACTS.flatMap((contract) =>
   contract.members.filter((member) => member.kind === 'state').map((member) => member.path),
 );
-const STATE_SET = new Set(STATE_MEMBERS);
+// Each state member's read status is observable beside it (`recordTypes.declaredStatus`).
+const STATE_SET = new Set([...STATE_MEMBERS, ...STATE_MEMBERS.map(statusName)]);
 /** How fresh each state member says it is, where it says. */
 const FRESHNESS = new Map(
   HOST_CONTRACTS.flatMap((contract) =>
@@ -499,7 +506,7 @@ function projected(path: string, value: unknown): unknown {
       return (value as { items: Record<string, unknown>[] }[]).map((group) => ({
         items: group.items
           .filter((item) => named(switched(item.id)) !== HOST)
-          .map((item) => ({ ...pick(item, ['name', 'icon', 'editable']), id: switched(item.id) })),
+          .map((item) => ({ ...pick(item, ['name', 'icon', 'editable', 'renders']), id: switched(item.id) })),
       }));
     case 'appearance.currentSwitcherId':
       return named(switched(value));
@@ -555,7 +562,7 @@ function projected(path: string, value: unknown): unknown {
       return byFlow(value, (detail) => {
         const d = detail as Record<string, unknown>;
         return {
-          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'recordsLoaded']),
+          ...pick(d, ['editable', 'archived', 'entities', 'rule', 'recordsStatus']),
           definition: pick(d.definition, ['states', 'transitions', 'entities']),
           steps: (d.steps as Record<string, unknown>[]).map((step) =>
             pick(step, ['name', 'final', 'approvals', 'approverKind']),
@@ -578,7 +585,7 @@ function projected(path: string, value: unknown): unknown {
           ]),
         ),
       );
-    case 'entities.displays':
+    case 'recordTypes.displays':
       /*
         How the built-in kinds are drawn is the record catalog's to pin, in its own vectors. A case
         reads the kinds its world defined, and a task's, whose status draws from the community's
@@ -597,12 +604,17 @@ function projected(path: string, value: unknown): unknown {
             },
           ]),
       );
-    case 'entities.kinds':
+    case 'recordTypes.kinds':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group']));
-    case 'entities.creatable':
+    case 'recordTypes.creatable':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['value', 'group', 'via']));
-    case 'entities.declared':
+    case 'recordTypes.declared':
       return (value as Record<string, unknown>[]).map((row) => pick(row, ['name', 'source', 'plumbing']));
+    case 'recordTypes.spaceDefined':
+      // A model's id is the backend's to mint; a case that needs one reads it (see `decodeArg`).
+      return (value as Record<string, unknown>[]).map((row) =>
+        pick(row, ['name', 'icon', 'description', 'version', 'problems']),
+      );
     case 'spaceSettings.policy':
       // Each rule in the host's words is the host's; the rules themselves are the contract.
       return pick(value, ['loaded', 'preset', 'format', 'permissions', 'frozen', 'me', 'roles']);
@@ -951,15 +963,14 @@ export function compose(
     /*
       Declared operations, run as the app's template host runs them (`TemplateProvider`'s operation
       host): as the person signed in, in the dataset the call names the way `record.create` names one
-      (`datasetStore.rootDataset`) or else the space on screen, through the composition's one runner,
+      (`weApp.spaces.rootDataset`) or else the space on screen, through the composition's one runner,
       so they are drawn before they land as every caller's are.
     */
     const ops: OperationHost = {
       run: (name, params, options) => {
         const invoker = registry.sessionStore.me()?.did;
-        const [store, member] = (options?.dataset ?? '').split('.');
-        const accessor =
-          store === 'datasetStore' ? (registry.datasetStore as unknown as Record<string, unknown>)[member] : undefined;
+        const member = DATASET_NAMES.get(options?.dataset ?? '');
+        const accessor = member ? (registry.datasetStore as unknown as Record<string, unknown>)[member] : undefined;
         const named =
           typeof accessor === 'function' ? (accessor as () => { handle?: unknown } | null)()?.handle : undefined;
         if (options?.dataset && !named)
@@ -1002,7 +1013,7 @@ export function compose(
  * something of the host's own — an instance id it minted, a picture as it encoded it — which a
  * template reads back through the contract's state instead.
  */
-const ANSWERING = new Set(['workflows.move']);
+const ANSWERING = new Set(['workflows.move', 'session.submitSignIn']);
 
 /** A declared operation, named as a template invokes it. */
 const isOperation = (action: string) => /^ops\.[^.]+\.[^.]+$/.test(action);
@@ -1072,7 +1083,10 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
   // WE's own app, which draws no space its own way: every space then opens with the template it names.
   provideSeed({
     ...SEED,
-    ...(input.world.followSpaceTemplates ? { host: { ui: { app: DEFAULT_APP_ID } } } : {}),
+    // WE's own app offers the assistant too, where the build's first app (Coasys's) declines it.
+    ...(input.world.followSpaceTemplates || input.world.app?.offersAssistant
+      ? { host: { ui: { app: DEFAULT_APP_ID } } }
+      : {}),
     ...(input.world.globalSpace ? { globalSpaceUrl: `inmemory://${input.world.globalSpace}` } : {}),
   } as never);
   setTemplatePanels(input.world.panels as never, input.world.panels ? `vectors:${input.id}` : '');

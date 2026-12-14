@@ -55,3 +55,15 @@ export interface ShapeStore {
    */
   remove(dataset: DatasetHandle, id: string): Promise<void>;
 }
+
+/**
+ * The namespace a stored model's types and fields form their IRIs under when its manifest names none:
+ * its author's (`recordIris.ts`). A space's own model is its author, so it gets its own subtree,
+ * `we://shape/<uuid>/`, which is also where the wizard mints its predicates. Every type a bundle brings
+ * shares the bundle's, `we://bundle/<bundleId>/`, so the bundle's types are one vocabulary.
+ */
+export function shapeNamespace(shapeId: string): string {
+  const rest = shapeId.replace(/^we:\/\/shapes\//, '');
+  const bundle = /^bundle\/([^/]+)\//.exec(rest);
+  return bundle ? `we://bundle/${bundle[1]}/` : `we://shape/${rest}/`;
+}

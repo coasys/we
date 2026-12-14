@@ -4,7 +4,7 @@
  * A tap reports the pointer arriving and nothing reports it leaving, so the rail that opened on
  * hover opened under the first tap and stayed open over the page that tap led to. And a 72px column
  * down the side of a 390px window left the page a strip beside it. Below the `sm` breakpoint
- * (`layoutStore.narrowWindow`) the rail and the page take turns instead: shut, the rail is a bar
+ * (`weApp.layout.narrowWindow`) the rail and the page take turns instead: shut, the rail is a bar
  * holding the mark, which is a button called "Menu"; open, it covers the window; every row that goes
  * somewhere shuts it on the way, so the place chosen is what shows. The app's narrow frame moves the
  * page below the bar.
@@ -43,7 +43,7 @@ function walk(node: unknown, out: Node[] = []): Node[] {
 }
 
 const props = (n: Node) => (n.props ?? {}) as Node;
-const narrow = { $: 'layoutStore.narrowWindow' };
+const narrow = { $: 'weApp.layout.narrowWindow' };
 const closeOnPhone = { $if: { condition: narrow, then: { $setLocal: 'expanded', value: false } } };
 
 /** What a press does, as a list, whether a node says it as one handler or several. */
@@ -61,7 +61,7 @@ function goesSomewhere(list: unknown[]): boolean {
 function value(prop: unknown, window: { narrow: boolean; expanded: boolean }): unknown {
   if (!prop || typeof prop !== 'object' || !('$' in prop)) return prop;
   const roots: Record<string, unknown> = {
-    layoutStore: { narrowWindow: window.narrow },
+    weApp: { layout: { narrowWindow: window.narrow } },
     local: { expanded: window.expanded },
   };
   const env = { root: (name: string) => ({ bound: name in roots, value: roots[name] }), call: () => undefined };
@@ -111,7 +111,7 @@ describe.each(apps)('$name at phone width', ({ tree, frame }) => {
 
   it('does not open the rail under the pointer', () => {
     expect(props(rail).onMouseEnter).toEqual({
-      $if: { condition: { $: '!layoutStore.narrowWindow' }, then: { $setLocal: 'expanded', value: true } },
+      $if: { condition: { $: '!weApp.layout.narrowWindow' }, then: { $setLocal: 'expanded', value: true } },
     });
   });
 

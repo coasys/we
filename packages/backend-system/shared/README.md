@@ -17,6 +17,11 @@ are in the directory README.
   IR's structural schemas (`queryIRSchema.ts`), validation against a manifest (`queryValidation.ts`)
   and the union over model handles (`unionByFanOut`). `LiveQuery` is what `EntityClass.query` returns;
   its behaviour is in `@we/query`'s README, and the conformance suite holds every backend to it.
+- `DatasetLifecyclePort` — which datasets exist, and sharing them (`lifecycle.ts`). A ref carries
+  where a shared dataset's sync stands (`syncState`). A backend whose datasets sync can also answer
+  `status` (the queue, what arrived, what is stored, and the cost of the code that syncs it) and
+  `languageLog` (that code's log, read from a line onwards). A backend without one of the optional
+  members leaves it out, and the shell says it is not available.
 - `EphemeralPort` — peer-to-peer transport for coordination that isn't stored
 - presence — roster, liveness, activities
 - `EntityManifest` — the neutral description of an entity's shape

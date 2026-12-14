@@ -93,8 +93,8 @@
       "title": "Host contracts",
       "layer": "interface",
       "file": "host-contracts/README.md",
-      "status": "1.1",
-      "summary": "The host state and actions a template relies on beyond records, queries and operations: eleven named, versioned contracts (navigation, view state, layout, presence, identity, space settings, appearance, vocabulary, entities, workflows, shell), their members and change events, and what is host-only.",
+      "status": "1.2",
+      "summary": "The host state and actions a template relies on beyond records, queries and operations: eleven named, versioned contracts (navigation, view state, layout, presence, identity, space settings, appearance, vocabulary, entities, workflows, shell), their members and change events, and a host's own contracts.",
       "buildsOn": ["template", "operations", "workflows"],
       "takes": {
         "template": "Who reads and calls a contract: a template's expressions and actions, under the template's capability groups and gesture rules.",
@@ -123,7 +123,7 @@
       "title": "Templates",
       "layer": "interface",
       "file": "template/README.md",
-      "status": "1.1",
+      "status": "1.2",
       "summary": "The template format's stable core: nodes and their child positions, block types, values, the template expression language, queries, handlers and local state, routing, panels, degradation and versioning, the safety rules, catalogs, and the renderer vectors.",
       "buildsOn": ["query", "operations"],
       "takes": {

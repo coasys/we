@@ -2,7 +2,7 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { canvasDelete, inspectorPanel, landmarksQuery } from '@we/template-kit';
 
 import { CALL, CANVAS, canvasPane } from './canvas.ts';
-import { IN_CANVAS, INSPECTOR_PANEL, VIEW_PARAM, viewSlot } from './paths.ts';
+import { CARD_ON_PARAM, IN_CANVAS, INSPECTOR_PANEL, openedOn, VIEW_PARAM, viewSlot } from './paths.ts';
 import { treeSection } from './tree.ts';
 import { callPage, spaceRoutes } from './views.ts';
 
@@ -32,10 +32,11 @@ import { callPage, spaceRoutes } from './views.ts';
 const CLOSE_INSPECTOR = [
   { $invoke: 'navigation.setParam', args: ['card', ''] },
   { $invoke: 'navigation.setParam', args: ['cardType', ''] },
+  { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, ''] },
   { $invoke: 'viewState.closeTemplatePanel', args: [INSPECTOR_PANEL] },
 ];
 export const coasysSpace: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'coasys-space',
   meta: {
     name: 'Coasys',
@@ -44,21 +45,32 @@ export const coasysSpace: TemplateSchema & { id: string } = {
     // Drawn inside the Coasys app, whose chrome is the host's `shell`: its gear and module launchers
     // open the host's views, so it needs a host that draws one.
     requires: {
-      contracts: [
-        'navigation',
-        'view-state',
-        'layout',
-        'identity',
-        'space-settings',
-        'appearance',
-        'vocabulary',
-        'entities',
-        'workflows',
-        'history',
-        'shell',
-      ],
-      functions: ['reactions', 'involvements', 'requirements', 'permissions', 'records'],
-      modules: ['call', 'feed', 'transcribe', 'graph'],
+      catalogs: { core: '^1' },
+      contracts: {
+        navigation: '^0.5',
+        'view-state': '^0.2',
+        layout: '^0.2',
+        identity: '^0.5',
+        'space-settings': '^0.5',
+        appearance: '^0.4',
+        vocabulary: '^0.2',
+        'record-types': '^0.6',
+        workflows: '^0.3',
+        history: '^0.1',
+        shell: '^0.7',
+        'we://app/content': '^0.1',
+        'we://app/recordTypes': '^0.1',
+        'we://app/spaces': '^0.1',
+        'we://app/themes': '^0.1',
+      },
+      functions: {
+        reactions: '^0.1',
+        involvements: '^0.1',
+        requirements: '^0.3',
+        permissions: '^0.2',
+        records: '^0.1',
+      },
+      modules: { call: '*', feed: '*', transcribe: '*', graph: '*' },
     },
     // `grow` so the tree takes the lane's whole length and scrolls inside it, rather than stopping
     // where its rows do. `fixed`: see above.
@@ -88,11 +100,12 @@ export const coasysSpace: TemplateSchema & { id: string } = {
               empty: 'Choose something in the tree, or on the canvas, to look inside it.',
               close: CLOSE_INSPECTOR,
               workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
-              // The canvas's delete, so its undo forgets the card (the tree view's own undo is the page's).
-              deleteRecords: canvasDelete(CANVAS),
+              // The delete of the canvas the card was opened from, so that canvas's undo forgets the card
+              // (the tree view's own undo is the page's).
+              deleteRecords: canvasDelete({ $: openedOn(CANVAS.$) }),
             });
-            // The landmarks bound in the panel's own scope, so that delete can name the canvas; only the
-            // canvas pane bound them, and from here the key read as `canvas:` with no canvas.
+            // The landmarks bound in the panel's own scope, so that delete can name the space's canvas;
+            // only the canvas pane bound them, and from here the key read as `canvas:` with no canvas.
             return { ...panel, $queries: { ...panel.$queries, ...landmarksQuery() } };
           })(),
         ),

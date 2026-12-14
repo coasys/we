@@ -67,7 +67,7 @@ const idExpr = { $: 'navigation.params.id' };
 /**
  * One detail field, drawn from what the model says it is.
  *
- * The kinds come from `entities.displays` and are resolved once in the store, so a template
+ * The kinds come from `recordTypes.displays` and are resolved once in the store, so a template
  * switches on one word rather than on a storage type. Anything not named here falls through to text,
  * which is the honest default: a value nobody has taught this page to draw is still a value worth
  * showing.
@@ -119,7 +119,7 @@ const detailValue: SchemaNode = {
 /**
  * The body, drawn from the model's own declaration.
  *
- * Nothing here names a property of anything. `local.display` is `entities.displays[<entity>]`,
+ * Nothing here names a property of anything. `local.display` is `recordTypes.displays[<entity>]`,
  * which says which properties play the title, summary and media roles and what kind each detail
  * field is — so this page draws a `Sighting` a community defined without a line being written for
  * it. The same derivation the create form comes from, which is what keeps the two in agreement.
@@ -127,12 +127,12 @@ const detailValue: SchemaNode = {
 const genericBody: SchemaNode = {
   type: 'Column',
   props: { gap: '400', width: '100%' },
-  $localState: { display: { type: 'object', initial: { $: 'entities.displays[local.entity]' } } },
+  $localState: { display: { type: 'object', initial: { $: 'recordTypes.displays[local.entity]' } } },
   children: [
     /*
       An entity with nothing to say about how it is shown.
 
-      `entities.displays` is derived from what a model declares under `authoring`, and plenty of
+      `recordTypes.displays` is derived from what a model declares under `authoring`, and plenty of
       entities declare none — they are written by the app, or composed rather than filled in. Without
       this the page rendered a blank heading over an empty box, which is what a post looked like
       before `composedBody` existed and what any other undeclared entity would look like still.
@@ -411,7 +411,7 @@ const callBody: SchemaNode = {
  *
  * ## Why the generic body cannot draw one
  *
- * It reads `entities.displays`, which for most models is derived from what they declare under
+ * It reads `recordTypes.displays`, which for most models is derived from what they declare under
  * `authoring`: the properties a person fills in, in order, on a generated form. `CollectionBlock`
  * declares none, and correctly — nobody types a post into a field list, they compose it in the
  * block editor. It had no display at all for that reason, so the generic body rendered a blank
@@ -468,7 +468,7 @@ const composedBody: SchemaNode = {
  * `$single` renders nothing until the record arrives, which is right for the ordinary case and wrong
  * for a link to something deleted — so the not-found state sits beside it rather than inside it,
  * gated on the query having answered. A page that stays blank forever is indistinguishable from one
- * that is still loading, which is the whole reason `<name>Loaded` exists.
+ * that is still loading, which is the whole reason `<name>Status` exists.
  */
 export const recordPage: SchemaNode = {
   ...pageShell({
@@ -533,7 +533,7 @@ export const recordPage: SchemaNode = {
           else: {
             type: '$if',
             props: {
-              condition: { $: 'local.foundLoaded' },
+              condition: { $: 'answered(local.foundStatus)' },
               then: {
                 type: 'Column',
                 props: { ax: 'center', ay: 'center', gap: '400', p: '600', flex: '1' },

@@ -11,6 +11,7 @@ const METHODS = [
   'create',
   'join',
   'waitJoined',
+  'cancelJoin',
   'signSession',
   'identityStatus',
   'takeMaster',

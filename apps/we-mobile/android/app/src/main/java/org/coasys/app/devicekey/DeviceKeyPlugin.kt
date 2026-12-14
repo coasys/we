@@ -56,6 +56,7 @@ import uniffi.ad4m_phone_custody.StoreConfig
  *   create()                        → {sign, enc, didKey, protection}
  *   join({link, hint?})             → {did, matchCode, progress}
  *   waitJoined({seconds?})          → {progress}
+ *   cancelJoin()                    → {}   (drops the pending claim; none pending is fine)
  *   signSession({purpose, executor, url, challenge, grant?}) → {statement, sig}   (one prompt, naming the address)
  *
  * The identity through the store (every call needs a joined phone):
@@ -77,12 +78,12 @@ import uniffi.ad4m_phone_custody.StoreConfig
  * `takeMaster`, `answer` and `revoke` also send a master key an earlier call of this phone could not
  * get to the store, behind one more prompt; they prompt for it only when such a send is left.
  *
- * Make, restore and replace the master key on the phone, with no computer (a step machine each,
+ * Make, restore and rotate the master key on the phone, with no computer (a step machine each,
  * ad4m's `ad4m-phone-custody/src/steps.rs`; the screens and inputs are [IdentityStepsJson]'s):
  *
  *   startMake()                     → {flow, screen}   (first screen: show-words, or make-stopped for one made before and not published)
  *   startRestore()                  → {flow, screen}   (first screen: enter-words, purpose "restore")
- *   startRotate()                   → {flow, screen}   (first screen: enter-words, purpose "replace"; needs a joined phone)
+ *   startRotate()                   → {flow, screen}   (first screen: enter-words, purpose "rotate"; needs a joined phone)
  *   identityStep({flow, input})     → {screen, ended}  (rejects `WrongInput` and stays on the screen; any other refusal ends the flow)
  *   identityCancel({flow})          → {}               (wipes the words the flow holds)
  *   pendingIdentity()               → {did | null}     (an identity made here and not published yet; no network)
@@ -106,7 +107,7 @@ import uniffi.ad4m_phone_custody.StoreConfig
  * already running (the biometric unlock in `takeMaster`, `answer` and `revoke`; a `linkNext` poll
  * waiting for the other device) is not cancelled by a navigation: only its result is refused, which
  * is acceptable because the identity page made the call and the person unlocked it. The page cannot
- * supply a scanned code or say the match codes agree. Making, restoring and replacing, everything
+ * supply a scanned code or say the match codes agree. Making, restoring and rotating, everything
  * that touches the 12 words, and publishing what was made are the identity page's alone;
  * `pendingIdentity` only reads.
  *
@@ -198,7 +199,9 @@ class DeviceKeyPlugin : Plugin() {
     val prepared = keys.prepareClaim(link, call.getString("hint"))
     val progress = try {
       val answer = StoreHttp.post(prepared.claimUrl, prepared.body)
-      keys.claimAnswer(answer.status.toUShort(), answer.body)
+      // For this claim only: a later claim that replaced it (Cancel, then a new join) is not
+      // told this one's answer.
+      keys.claimAnswer(prepared.offerId, answer.status.toUShort(), answer.body)
     } catch (e: IOException) {
       // Not sent, or not answered: the claim stays pending, and waitJoined asks again.
       ClaimProgress.Waiting("unreachable")
@@ -220,13 +223,23 @@ class DeviceKeyPlugin : Plugin() {
       val left = ((deadline - System.nanoTime()) / 1_000_000_000L).coerceIn(0, STATE_WAIT_SECONDS)
       progress = try {
         val answer = StoreHttp.get("${pending.stateUrl}&wait=$left")
-        keys.claimAnswer(answer.status.toUShort(), answer.body)
+        // The offer this turn read: if the claim was cancelled or replaced while the GET was in
+        // flight, the crate refuses the answer and the wait ends like a missing claim.
+        keys.claimAnswer(pending.offerId, answer.status.toUShort(), answer.body)
       } catch (e: IOException) {
         Thread.sleep(1_000)
         ClaimProgress.Waiting("unreachable")
+      } catch (e: PhoneKeyException.NoClaim) {
+        throw Refusal("NoClaim", "This phone isn't waiting to join. Start again.")
       }
     } while (progress is ClaimProgress.Waiting && System.nanoTime() < deadline)
     JSObject().put("progress", progressJson(progress))
+  }
+
+  @PluginMethod
+  fun cancelJoin(call: PluginCall) = run(call, Caller.IDENTITY_PAGE) {
+    keys().cancelClaim()
+    JSObject()
   }
 
   /**

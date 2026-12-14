@@ -75,7 +75,7 @@ describe('a panel’s titlebar in full screen', () => {
     // on that panel's own maximised flag. Hidden rather than disabled, which is the choice `fitButton`
     // already makes for a module publishing no aspect: a control that does nothing is worse than one
     // that is not there.
-    const maximised = gates(frame).filter((path) => path === `layoutStore.dockPlacement['${entry.id}'].maximised`);
+    const maximised = gates(frame).filter((path) => path === `weApp.layout.dockPlacement['${entry.id}'].maximised`);
     expect(maximised).toHaveLength(5);
 
     // Named, for the one whose tooltip is a plain string — the others write theirs conditionally,
@@ -130,13 +130,13 @@ describe('the way back to the layout an interface declared', () => {
   it('is disabled rather than absent when there is nothing to go back to', () => {
     // The same choice displaceButton makes: a control that vanishes when you move a panel is one you
     // stop looking for, and the disabled state carries the actual rule.
-    expect(reset?.disabled).toEqual({ $: `!layoutStore.layoutPinned['${entry.id}']` });
+    expect(reset?.disabled).toEqual({ $: `!weApp.layout.layoutPinned['${entry.id}']` });
   });
 
   it('forgets the stored placement rather than writing the declared one', () => {
     // Deleting is what keeps the panel following the layout afterwards, including when the template
     // changes it. Writing the declared placement would pin it to today's version for ever.
-    expect(reset?.onAction).toEqual({ $invoke: 'layoutStore.resetDockToLayout', args: [entry.id] });
+    expect(reset?.onAction).toEqual({ $invoke: 'weApp.layout.resetDockToLayout', args: [entry.id] });
   });
 
   it('comes before the eight positions, not among them', () => {
@@ -203,7 +203,7 @@ function gatedOn(node: unknown, condition: string): Record<string, unknown> | un
   return undefined;
 }
 
-const geo = (field: string) => `layoutStore.dockGeometry['${entry.id}'].${field}`;
+const geo = (field: string) => `weApp.layout.dockGeometry['${entry.id}'].${field}`;
 
 /**
  * A folded panel says what it is.
@@ -238,14 +238,14 @@ describe('putting a lane away to its edge', () => {
     const button = gatedOn(frame, geo('canStow'));
 
     expect(button).toBeDefined();
-    expect(JSON.stringify(button)).toContain('layoutStore.toggleStowLane');
+    expect(JSON.stringify(button)).toContain('weApp.layout.toggleStowLane');
   });
 
   it('comes first on the bar, ahead of the tabs and the grip', () => {
     const text = JSON.stringify(frame);
 
-    expect(text.indexOf('layoutStore.toggleStowLane')).toBeLessThan(text.indexOf('"label":"Move panel"'));
-    expect(text.indexOf('layoutStore.toggleStowLane')).toBeLessThan(text.indexOf('layoutStore.beginTabDrag'));
+    expect(text.indexOf('weApp.layout.toggleStowLane')).toBeLessThan(text.indexOf('"label":"Move panel"'));
+    expect(text.indexOf('weApp.layout.toggleStowLane')).toBeLessThan(text.indexOf('weApp.layout.beginTabDrag'));
   });
 });
 
@@ -261,7 +261,7 @@ describe('the displace control, by where the panel is', () => {
     const displace = items.find((item) => item.id === 'displace');
 
     expect(displace?.hidden).toEqual({ $: geo('floating') });
-    expect(displace?.onToggle).toEqual({ $invoke: 'layoutStore.toggleDockDisplace', args: [entry.id] });
+    expect(displace?.onToggle).toEqual({ $invoke: 'weApp.layout.toggleDockDisplace', args: [entry.id] });
   });
 });
 
@@ -292,5 +292,56 @@ describe('a panel easing in or out of its strip', () => {
 
   it('fades the whole frame when every panel is put away', () => {
     expect(text).toContain(JSON.stringify(`|| ${geo('awayFaded')} ? 0 :`).slice(1, -1));
+  });
+});
+
+/** Every icon-only `we-button` in the tree that carries no `label` — each is unnamed to a screen reader. */
+function unlabelledIconButtons(node: unknown, found: unknown[] = []): unknown[] {
+  if (Array.isArray(node)) {
+    for (const item of node) unlabelledIconButtons(item, found);
+    return found;
+  }
+  if (!node || typeof node !== 'object') return found;
+  const record = node as Record<string, unknown>;
+  const props = (record.props ?? {}) as Record<string, unknown>;
+  if (record.type === 'we-button' && props.square === true && !props.label && !props.ariaLabel) found.push(record);
+  for (const value of Object.values(record))
+    if (value && typeof value === 'object') unlabelledIconButtons(value, found);
+  return found;
+}
+
+/** Each `we-tooltip` whose child is an icon-only `we-button`: the tooltip's text and the button's name. */
+function tooltipButtons(node: unknown, found: { content: unknown; label: unknown }[] = []) {
+  if (Array.isArray(node)) {
+    for (const item of node) tooltipButtons(item, found);
+    return found;
+  }
+  if (!node || typeof node !== 'object') return found;
+  const record = node as Record<string, unknown>;
+  if (record.type === 'we-tooltip') {
+    const button = ((record.children ?? []) as Record<string, unknown>[]).find(
+      (child) => child?.type === 'we-button' && (child.props as Record<string, unknown>)?.square === true,
+    );
+    if (button)
+      found.push({
+        content: (record.props as Record<string, unknown>)?.content,
+        label: (button.props as Record<string, unknown>).label,
+      });
+  }
+  for (const value of Object.values(record)) if (value && typeof value === 'object') tooltipButtons(value, found);
+  return found;
+}
+
+describe('a panel’s titlebar icons', () => {
+  it('names every icon-only button, for a screen reader as well as the tooltip', () => {
+    const frame = dockFrame(entry as unknown as DockEntry, { type: 'Column' } as never);
+    expect(unlabelledIconButtons(frame)).toEqual([]);
+  });
+
+  it('names each icon button the way its own tooltip does', () => {
+    const frame = dockFrame(entry as unknown as DockEntry, { type: 'Column' } as never);
+    const pairs = tooltipButtons(frame);
+    expect(pairs.length).toBeGreaterThan(0);
+    for (const { content, label } of pairs) expect(label).toEqual(content);
   });
 });

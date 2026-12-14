@@ -182,7 +182,10 @@ const callsPage = groupPage({
   title: 'Calls',
   icon: 'phone',
   queries: { calls: { ...CALLS, limit: 100 } },
-  empty: { when: 'local.callsLoaded && !count(local.calls)', note: 'No calls yet. Start one from the sidebar.' },
+  empty: {
+    when: 'answered(local.callsStatus) && !count(local.calls)',
+    note: 'No calls yet. Start one from the sidebar.',
+  },
   cards: [
     {
       type: '$each',

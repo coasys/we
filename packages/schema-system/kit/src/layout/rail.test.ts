@@ -23,6 +23,14 @@ describe('a rail button', () => {
     expect(glyph(button)).toEqual({ type: 'we-icon', props: { name: 'gear' } });
   });
 
+  it('names the button for assistive tech with the same words as its tooltip', () => {
+    const button = railButton({ icon: 'gear', tooltip: 'Settings' }) as Node;
+    const inner = button.children?.[0] as Node;
+
+    expect(button.props?.content).toBe('Settings');
+    expect(inner.props?.label).toBe('Settings');
+  });
+
   it('swaps the icon for a spinner while busy, rather than adding one beside it', () => {
     // A rail button is a square with one glyph in it. A second object beside the icon makes the
     // column's width a lie, exactly as a label would.
