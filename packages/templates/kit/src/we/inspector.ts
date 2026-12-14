@@ -9,7 +9,9 @@ import {
 } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
-import { CARD_ON_PARAM } from './cardOnParam.ts';
+import { openRecord } from './cardOnParam.ts';
+
+export { openRecord };
 import { discussionSection } from './discussion.ts';
 import { GENERATED_BY } from './generatedBy.ts';
 import { involvementToggle } from './involvementToggle.ts';
@@ -654,28 +656,6 @@ const LINK_END_ROWS = [
 ].join('');
 
 /**
- * Open a record in this panel — by writing the address, which is also what the canvas follows.
- *
- * The parameters rather than a `$setLocal`, because a panel is not inside the route's tree and
- * cannot reach the canvas's locals — the reason the selection travels in the address at all. And
- * writing them is the whole of it: the canvas binds `focus` to the same parameter, so it selects the
- * record and brings it into view, or clears its selection when the record lives somewhere else.
- *
- * Type before id. The panel's query is keyed on both, and each write re-asks it; the order only
- * decides which half-changed pair is asked about for the instant between them, and neither answers.
- *
- * `from` is written to `CARD_ON_PARAM`. Every way in writes it, so what one way said is not left to be
- * read after another, even back to the same record.
- */
-export function openRecord(id: string, type: SchemaProp, from: SchemaProp = ''): SchemaProp[] {
-  return [
-    { $invoke: 'navigation.setParam', args: ['cardType', type] },
-    { $invoke: 'navigation.setParam', args: ['card', { $: id }] },
-    { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, from] },
-  ];
-}
-
-/**
  * The part of a row that names the other end and opens it: its kind's glyph and its name.
  *
  * Disabled when the end is gone, which is the one case where there is nothing to open — the row
@@ -1145,7 +1125,9 @@ const originLine: SchemaNode = {
                   children: [
                     {
                       $:
-                        `row.extractedFrom || row.id in first(local.inspectedCall).extracted ? \`Interpreted from the conversation · run by \${author.name} · \` : ` +
+                        // With `extractedFrom` the line under this one (`cameFromLine`) names the call or message, so this one does not.
+                        `row.extractedFrom ? \`Interpreted · run by \${author.name} · \` : ` +
+                        `row.id in first(local.inspectedCall).extracted ? \`Interpreted from the conversation · run by \${author.name} · \` : ` +
                         `${GENERATED_BY('row')} ? \`Written by AI · run by \${author.name} · \` : ` +
                         "`Added by ${author.did in identity.ownDids ? 'you' : author.name} · `",
                     },
@@ -1160,6 +1142,77 @@ const originLine: SchemaNode = {
     },
   },
 };
+
+/**
+ * "From <call>" or "From a message by <name>", when the selected record has an `extractedFrom` — and a
+ * press opens that call's page, or the Feed. No origin, no line.
+ *
+ * What `extractedFrom` names is asked for by id as each kind it may be: a call (a `CollectionBlock` of
+ * kind `call`; "From <title>", or "From the call" when it has none) or a message (a
+ * `TextBlock`). Only the fields the line reads, because a whole call carries every line said in it.
+ */
+export function cameFromLine(opts: { callPath?: (idExpr: string) => string; messagePath?: SchemaProp }): SchemaNode {
+  const here = { $: 'row.extractedFrom' };
+  const line = (label: { $: string }, path: SchemaProp | undefined): SchemaNode => ({
+    type: 'we-button',
+    props: {
+      variant: 'bare',
+      size: 'sm',
+      ax: 'start',
+      ...(path ? { onClick: { $invoke: 'navigation.navigate', args: [path] } } : { disabled: true }),
+    },
+    children: [{ type: 'we-text', props: { variant: 'footnote', color: 'accent-text' }, children: [label] }],
+  });
+  return {
+    type: '$if',
+    props: {
+      condition: { $: `row.extractedFrom && !(${IS_RELATIONSHIP})` },
+      then: {
+        type: 'Column',
+        props: { width: '100%' },
+        $queries: {
+          fromCall: {
+            entity: 'CollectionBlock',
+            where: { id: here, kind: 'call' },
+            select: ['id', 'title'],
+            limit: 1,
+            when: here,
+          },
+          fromMessage: {
+            entity: 'TextBlock',
+            where: { id: here },
+            select: ['id', 'author'],
+            limit: 1,
+            when: here,
+          },
+        },
+        children: [
+          {
+            type: '$if',
+            props: {
+              condition: { $: 'count(local.fromCall)' },
+              then: line(
+                { $: "first(local.fromCall).title ? 'From ' + first(local.fromCall).title : 'From the call'" },
+                opts.callPath ? { $: opts.callPath('first(local.fromCall).id') } : undefined,
+              ),
+              else: {
+                type: '$if',
+                props: {
+                  condition: { $: 'count(local.fromMessage)' },
+                  then: {
+                    type: '$agent',
+                    props: { did: { $: 'first(local.fromMessage).author' }, as: 'sender' },
+                    children: [line({ $: "'From a message by ' + sender.name" }, opts.messagePath)],
+                  },
+                },
+              },
+            },
+          },
+        ],
+      },
+    },
+  };
+}
 
 /**
  * Whether a reply here may itself be replied to — the community's answer, in Settings → Features.
@@ -1350,6 +1403,13 @@ export interface InspectorPanelOptions {
    */
   workflowsPath?: SchemaProp;
   /**
+   * Where a call's own page is, as an expression over an expression for the call's id — what
+   * "From <call>" opens. Without it the line names the call and opens nothing.
+   */
+  callPath?: (idExpr: string) => string;
+  /** The page that draws a message — the Feed — which "From a message by …" opens. Without it, nothing opens. */
+  messagePath?: SchemaProp;
+  /**
    * How the trash in its header deletes, given an expression for `[{ recordId, recordType }]`: for
    * an inspector beside a canvas, the canvas's own delete (`canvasDelete`), so the canvas's undo
    * forgets the card along with it. Without one, `record.delete`.
@@ -1372,6 +1432,8 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
     empty = 'Click a card on the canvas to look inside it, or double-click the canvas to add one.',
     close,
     workflowsPath,
+    callPath,
+    messagePath,
     deleteRecords,
   } = opts;
   return {
@@ -1844,6 +1906,7 @@ export function inspectorPanel(opts: InspectorPanelOptions = {}): SchemaNode {
                               },
                               // Where it came from, straight under what it is — see `originLine`.
                               originLine,
+                              cameFromLine({ callPath, messagePath }),
                               /*
                               What this record actually says, each drawn by its kind.
 

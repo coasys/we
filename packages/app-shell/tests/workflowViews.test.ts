@@ -96,6 +96,7 @@ describe('recordView', () => {
     );
     expect(view.title).toBe('Buy a kettle');
     expect(view.kind).toBe('Text');
+    expect(view.recordType).toBe('TextBlock');
     // No start time from the backend reads as none, not as 1970.
     expect(view.startedAt).toBe('');
     expect(view.walk.map((s) => s.at)).toEqual(['done', 'done', 'current', 'ahead']);

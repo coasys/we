@@ -308,6 +308,8 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         expect(store.active().find((row) => row.record === 'n1')).toMatchObject({
           title: 'Fix the roof',
           kind: 'Task',
+          // The class name the inspector asks with, apart from the label a person reads.
+          recordType: 'TaskBlock',
         }),
       );
     });

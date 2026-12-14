@@ -146,6 +146,8 @@ export interface ActiveRunView {
   title: string;
   /** What kind of record it is ("Task"), or empty where that is not known yet. */
   kind: string;
+  /** The record's class name, which opening it in the inspector asks with; empty where not known yet. */
+  recordType: string;
   state: string | null;
   stateLabel: string;
   /** When anything last happened to it, as an ISO date; empty where the backend cannot say. */
@@ -680,6 +682,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
           record: item.record,
           title: subjectLabel(subject, item.record),
           kind: subject.entity ? modelLabel(subject.entity) : '',
+          recordType: subject.entity,
           state: item.state,
           stateLabel: item.state ? labels.state(item.state) : '',
           lastActivity: isoOf(at),

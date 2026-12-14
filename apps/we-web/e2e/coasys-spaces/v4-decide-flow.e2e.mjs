@@ -13,6 +13,7 @@ import { untilItem } from './flows.mjs';
 import {
   callThatFinds,
   enableTargets,
+  FEED_BUG,
   joinByInvite,
   openInspectorWorkflows,
   openOnCanvas,
@@ -91,6 +92,40 @@ vertical('V4 decide flow: two approvals', (v) => {
     assert.equal(item.state, FIRST);
     await openInspectorWorkflows(alice.page);
   });
+
+  v.step(
+    `the inspector says where the ${CLASS} came from, and its flow keeps it chosen`,
+    async () => {
+      const page = alice.page;
+      await openOnCanvas(page, question.title, { type: CLASS });
+      // The address holds the id percent-encoded, so it is read as a parameter rather than matched as text.
+      const param = (name) => new URL(page.url()).searchParams.get(name);
+      assert.equal(param('card'), question.id, 'the record is in the address');
+      assert.equal(param('cardType'), CLASS, 'and so is its type');
+      // "From <call>", straight under its title: the way back to the call that made it.
+      await page
+        .getByRole('button', { name: /^From / })
+        .first()
+        .click({ timeout: 60_000 });
+      await page.waitForURL(/kind=call/, { timeout: 60_000 });
+      // Back to the record, and out of its inspector to its flow: "Open" carries the record along.
+      await openSpacePath(page, shared);
+      await openOnCanvas(page, question.title, { type: CLASS });
+      await openInspectorWorkflows(page);
+      await page.getByRole('button', { name: 'Open', exact: true }).first().click({ timeout: 60_000 });
+      await page.waitForURL(/\/workflows/, { timeout: 60_000 });
+      assert.equal(param('card'), question.id, 'the Flows page keeps the record chosen');
+      assert.equal(param('cardType'), CLASS, 'with its type, so the inspector is still on it');
+      await page.getByText(question.title).first().waitFor({ timeout: 60_000 });
+      // Back where the next step moves it from.
+      await openSpacePath(page, shared);
+      await openOnCanvas(page, question.title, { type: CLASS });
+      await openInspectorWorkflows(page);
+    },
+    { timeout: SLOW + 300_000 },
+  );
+
+  v.todo(`the Feed's "found in" row opens each item in the inspector, and the call's page does too: ${FEED_BUG}`);
 
   v.step(`Alice moves it to ${BEFORE_GATE}, one step at a time`, async () => {
     for (const state of REST.slice(0, REST.indexOf(GATED))) {

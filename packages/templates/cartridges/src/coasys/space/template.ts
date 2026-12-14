@@ -2,7 +2,16 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { canvasDelete, inspectorPanel, landmarksQuery } from '@we/template-kit';
 
 import { CALL, CANVAS, canvasPane } from './canvas.ts';
-import { CARD_ON_PARAM, IN_CANVAS, INSPECTOR_PANEL, openedOn, VIEW_PARAM, viewSlot } from './paths.ts';
+import {
+  callPath,
+  CARD_ON_PARAM,
+  channelPath,
+  IN_CANVAS,
+  INSPECTOR_PANEL,
+  openedOn,
+  VIEW_PARAM,
+  viewSlot,
+} from './paths.ts';
 import { treeSection } from './tree.ts';
 import { callPage, spaceRoutes } from './views.ts';
 
@@ -100,6 +109,9 @@ export const coasysSpace: TemplateSchema & { id: string } = {
               empty: 'Choose something in the tree, or on the canvas, to look inside it.',
               close: CLOSE_INSPECTOR,
               workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
+              // Where a record's "From" line goes: the call's page, or the Feed (the space's root channel).
+              callPath,
+              messagePath: { $: channelPath('spaceSettings.currentSpace.root') },
               // The delete of the canvas the card was opened from, so that canvas's undo forgets the card
               // (the tree view's own undo is the page's).
               deleteRecords: canvasDelete({ $: openedOn(CANVAS.$) }),

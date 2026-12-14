@@ -288,3 +288,40 @@ describe('pressing Reply on a line', () => {
     );
   });
 });
+
+describe('what was found, in an activity row', () => {
+  const activityRow = findNode(
+    feedView,
+    (n) => n.type === 'Column' && JSON.stringify(n).includes('"Show what was added"'),
+  )!;
+  const toggle = { $setLocal: 'expanded', value: { $: '!local.expanded' } };
+
+  it('opens the list from the summary text as well as from the caret', () => {
+    const summary = findNode(activityRow, (n) => n.type === 'we-button' && JSON.stringify(n).includes('found in'))!;
+    expect((summary.props as { onClick: unknown }).onClick).toEqual(toggle);
+    const caret = findNode(
+      activityRow,
+      (n) => (n.props as { label?: string } | undefined)?.label === 'Show what was added',
+    )!;
+    expect((caret.props as { onClick: unknown }).onClick).toEqual(toggle);
+  });
+
+  it('opens each item as a record: its type, its id and no canvas — what openRecord writes', () => {
+    const item = findNode(
+      activityRow,
+      (n) =>
+        n.type === 'we-button' && JSON.stringify(n).includes('item.entity') && JSON.stringify(n).includes('cardType'),
+    )!;
+    expect((item.props as { onClick: unknown }).onClick).toEqual([
+      { $invoke: 'navigation.setParam', args: ['cardType', { $: 'item.entity' }] },
+      { $invoke: 'navigation.setParam', args: ['card', { $: 'item.id' }] },
+      { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
+      { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
+    ]);
+  });
+
+  it('draws the same rows in a call’s own feed', () => {
+    expect(callView).toContain('"cardType"');
+    expect(callView).toContain('Show what was added');
+  });
+});
