@@ -36,6 +36,8 @@ function port(): HostingAdminPort {
       throw new Error('Ledger not installed');
     }),
     history: vi.fn(async () => ({ entries: [], readable: '[]' })),
+    models: vi.fn(async () => [{ name: 'Qwen', kind: 'LLM' }]),
+    sendHot: vi.fn(async () => 'uhCkkProposal'),
   };
 }
 const terms = { version: 'beta-v1', text: 'Beta terms verbatim.' };
@@ -181,9 +183,101 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingLoad();
     expect(flow.hostingTerms()).toBe(terms.text);
     expect(flow.hostingError()).toMatch('Old executor');
-    await flow.hostingSetRate('query', '-1');
+    await flow.hostingSetRate('link write', '-1');
     expect(node.setRates).not.toHaveBeenCalled();
     await flow.hostingSetRate('query', '0.5');
-    expect(node.setRates).toHaveBeenCalledWith([{ description: 'query', price: 0.5 }]);
+    expect(node.setRates).not.toHaveBeenCalled();
+    expect(flow.hostingError()).toMatch('not an operation this node meters');
+    await flow.hostingSetRate('link write', '0.5');
+    expect(node.setRates).toHaveBeenCalledWith([{ description: 'link write', price: 0.5 }]);
+  });
+  it('lists exact metered keys and saves suggested defaults for the unsaved ones only', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.rates).mockResolvedValue([
+      { description: 'link write', price: 0.1 },
+      { description: 'old free text', price: 3 },
+    ]);
+    await flow.hostingLoad();
+    expect(flow.hostingRateRows().map((row) => row.key)).toEqual(['link write', 'Qwen']);
+    expect(flow.hostingUnmeteredRates()).toEqual([{ description: 'old free text', price: 3 }]);
+    expect(flow.hostingRatesUnsaved()).toBe(true);
+    await flow.hostingSaveSuggestedRates();
+    expect(node.setRates).toHaveBeenCalledWith([
+      { description: 'link write', price: 0.1 },
+      { description: 'old free text', price: 3 },
+      { description: 'Qwen', price: 0.05 },
+    ]);
+  });
+  it('sends HOT only after a review and a typed SEND, once per review', async () => {
+    const { flow, node } = mount();
+    const key = `uhCAk${'a'.repeat(48)}`;
+    await flow.hostingConfirmTransfer('SEND');
+    expect(node.sendHot).not.toHaveBeenCalled();
+    expect(flow.hostingError()).toMatch('Review the transfer first');
+    await flow.hostingReviewTransfer(key, '0');
+    expect(flow.hostingTransferReview()).toBe('');
+    await flow.hostingReviewTransfer('not-a-key', '1');
+    expect(flow.hostingError()).toMatch('agent key');
+    await flow.hostingReviewTransfer(key, '1.5');
+    expect(flow.hostingTransferReview()).toContain('Send 1.5 HOT');
+    await flow.hostingConfirmTransfer('send');
+    expect(node.sendHot).not.toHaveBeenCalled();
+    await flow.hostingConfirmTransfer('SEND');
+    expect(node.sendHot).toHaveBeenCalledWith(key, '1.5');
+    expect(flow.hostingTransferReview()).toBe('');
+    await flow.hostingConfirmTransfer('SEND');
+    expect(node.sendHot).toHaveBeenCalledTimes(1);
+  });
+  it('resolves a hosted user email to their wallet address and drops the review on port change', async () => {
+    const { flow, node, setActive } = mount();
+    const wallet = `uhCAk${'b'.repeat(48)}`;
+    vi.mocked(node.users).mockResolvedValue([
+      {
+        email: 'Tenant@example.org',
+        id: 'did:t',
+        lastSeen: null,
+        credits: '1',
+        freeAccess: false,
+        walletAddress: wallet,
+      },
+    ]);
+    await flow.hostingLoad();
+    await flow.hostingReviewTransfer('tenant@example.org', '2');
+    expect(flow.hostingTransferReview()).toContain(wallet);
+    setActive(port());
+    expect(flow.hostingTransferReview()).toBe('');
+  });
+  it('requires a new transfer review after refreshing hosted-user addresses', async () => {
+    const { flow, node } = mount();
+    const wallet = `uhCAk${'b'.repeat(48)}`;
+    await flow.hostingReviewTransfer(wallet, '2');
+    expect(flow.hostingTransferReview()).toContain(wallet);
+    await flow.hostingLoad();
+    expect(flow.hostingTransferReview()).toBe('');
+    await flow.hostingConfirmTransfer('SEND');
+    expect(node.sendHot).not.toHaveBeenCalled();
+  });
+  it('summarizes earnings from incoming history entries', async () => {
+    const { flow, node } = mount();
+    const wallet = `uhCAk${'c'.repeat(48)}`;
+    vi.mocked(node.users).mockResolvedValue([
+      { email: 't@example.org', id: 'did:t', lastSeen: null, credits: '1', freeAccess: false, walletAddress: wallet },
+    ]);
+    vi.mocked(node.wallet).mockResolvedValue({ agentKey: 'k', balance: null });
+    vi.mocked(node.history).mockResolvedValue({
+      entries: [
+        JSON.stringify({ amount: '2', direction: 'incoming', counterparty: wallet }),
+        JSON.stringify({ amount: -1 }),
+        JSON.stringify({ amount: '0.5', type: 'credit' }),
+      ],
+      readable: '',
+    });
+    await flow.hostingLoad();
+    await flow.hostingLoadWallet();
+    const earnings = flow.hostingEarnings()!;
+    expect(earnings.total).toBe('2.50 HOT');
+    expect(earnings.count).toBe(2);
+    expect(earnings.perUser).toEqual([{ email: 't@example.org', total: '2.00 HOT', count: 1 }]);
+    expect(earnings.recent[0]).toMatchObject({ amount: '+2.00 HOT', from: 't@example.org' });
   });
 });

@@ -391,10 +391,14 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingAccountEmail: string — signed-in index email; empty after sign-out
   - hostingAccountStage: 'signed-out' | 'verify' | 'ready' — the index-account step, not the executor login
   - hostingFreeAccess: boolean — global free hosting; bypasses billing for every hosted user
-  - hostingRates: HostingRate[] — operation descriptions and HOT rates
   - hostingUsers: HostingUser[] — hosted accounts and their credits, not the index account
-  - hostingWallet: string — original operator ledger as indented JSON
-  - hostingHistory: string — original operator history as indented JSON
+  - hostingWallet: string — readable operator balance (HOT to two decimals), with field-by-field fallback
+  - hostingHistory: string — readable transaction rows with signed amounts, directions and UTC dates
+  - hostingRateRows: HostingRateRow[] — one row per key the executor bills: 'link write' (per link; unsaved means the executor's 0.25 fallback) and each LLM/embedding (per token) or transcription (per word) model by name
+  - hostingUnmeteredRates: HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models)
+  - hostingRatesUnsaved: boolean — some metered key has no saved rate
+  - hostingEarnings: HostingEarnings | null — incoming HOT on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{email, total, count}] when payers match hosted users, scope note
+  - hostingTransferReview: string — the transfer awaiting typed SEND confirmation; empty when none
   - canManageTrust: boolean — gate the trusted-agents section on this
   - canManageNetwork: boolean — gate the peer-network section on this
   - canRestartNetwork: boolean — the backend can restart its networking layer, and the restart does something. Gate a restart control on this, not on canManageNetwork
@@ -430,11 +434,15 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingResend(): resends the verification code
   - hostingSignOut(): discards index session and protected password
   - hostingSetFreeAccess(enabled: boolean): sets global free hosting
-  - hostingSetRate(description: string, price: string): adds or updates an operation HOT rate
+  - hostingSetRate(key: string, price: string): sets the HOT rate of one metered key from hostingRateRows; other keys are refused
   - hostingLoadWallet(): reads operator wallet and history
   - hostingLoad(): reads status, terms, rates and users independently
   - hostingDelete(confirmation: string): requires DELETE; removes index account, not local wallet
   - hostingJoin(replaceConfirmation?: string): requests proof for this node key and joins locally; REPLACE explicitly destroys a foreign network source chain
+  - hostingSaveSuggestedRates(): saves suggested defaults for every metered key without a saved rate
+  - hostingReviewTransfer(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation
+  - hostingCancelTransfer(): drops the held transfer
+  - hostingConfirmTransfer(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review
   - loadLanguages(): fetches the installed languages
   - installLanguage(address: string): installs a language by content address, then reloads the list
   - removeLanguage(address: string): removes an installed language. Refuses the backend own system languages

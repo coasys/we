@@ -7829,10 +7829,6 @@
         "hostingFreeAccess": {
           "type": "boolean"
         },
-        "hostingRates": {
-          "type": "array",
-          "properties": ["description", "price"]
-        },
         "hostingUsers": {
           "type": "array",
           "properties": ["id", "email", "credits", "freeAccess", "lastSeen", "walletAddress"]
@@ -7841,6 +7837,24 @@
           "type": "string"
         },
         "hostingHistory": {
+          "type": "string"
+        },
+        "hostingRateRows": {
+          "type": "array",
+          "properties": ["key", "label", "unit", "saved", "effective", "suggested", "summary"]
+        },
+        "hostingUnmeteredRates": {
+          "type": "array",
+          "properties": ["description", "price"]
+        },
+        "hostingRatesUnsaved": {
+          "type": "boolean"
+        },
+        "hostingEarnings": {
+          "type": "object",
+          "properties": ["total", "count", "recent", "perUser", "scope"]
+        },
+        "hostingTransferReview": {
           "type": "string"
         },
         "canManageTrust": {
@@ -7946,6 +7960,10 @@
         "hostingLoad",
         "hostingDelete",
         "hostingJoin",
+        "hostingSaveSuggestedRates",
+        "hostingReviewTransfer",
+        "hostingCancelTransfer",
+        "hostingConfirmTransfer",
         "loadLanguages",
         "installLanguage",
         "removeLanguage",
@@ -7984,7 +8002,6 @@
         "hostingAccountEmail": "runtimeStore",
         "hostingAccountStage": "runtimeStore",
         "hostingFreeAccess": "runtimeStore",
-        "hostingRates": "runtimeStore",
         "hostingUsers": "runtimeStore",
         "hostingWallet": "runtimeStore",
         "hostingHistory": "runtimeStore",
@@ -7999,6 +8016,15 @@
         "hostingLoad": "runtimeStore",
         "hostingDelete": "runtimeStore",
         "hostingJoin": "runtimeStore",
+        "hostingRateRows": "runtimeStore",
+        "hostingUnmeteredRates": "runtimeStore",
+        "hostingRatesUnsaved": "runtimeStore",
+        "hostingEarnings": "runtimeStore",
+        "hostingTransferReview": "runtimeStore",
+        "hostingSaveSuggestedRates": "runtimeStore",
+        "hostingReviewTransfer": "runtimeStore",
+        "hostingCancelTransfer": "runtimeStore",
+        "hostingConfirmTransfer": "runtimeStore",
         "canManageTrust": "runtimeStore",
         "canManageNetwork": "runtimeStore",
         "canRestartNetwork": "runtimeStore",
@@ -8084,7 +8110,10 @@
         "hostingAccountEmail": "runtime-admin",
         "hostingAccountStage": "runtime-admin",
         "hostingBusy": "runtime-admin",
+        "hostingCancelTransfer": "runtime-admin",
+        "hostingConfirmTransfer": "runtime-admin",
         "hostingDelete": "runtime-admin",
+        "hostingEarnings": "runtime-admin",
         "hostingError": "runtime-admin",
         "hostingFreeAccess": "runtime-admin",
         "hostingHistory": "runtime-admin",
@@ -8093,14 +8122,19 @@
         "hostingLoadWallet": "runtime-admin",
         "hostingLogin": "runtime-admin",
         "hostingProgress": "runtime-admin",
-        "hostingRates": "runtime-admin",
+        "hostingRateRows": "runtime-admin",
+        "hostingRatesUnsaved": "runtime-admin",
         "hostingResend": "runtime-admin",
+        "hostingReviewTransfer": "runtime-admin",
+        "hostingSaveSuggestedRates": "runtime-admin",
         "hostingSetFreeAccess": "runtime-admin",
         "hostingSetRate": "runtime-admin",
         "hostingSignOut": "runtime-admin",
         "hostingSignup": "runtime-admin",
         "hostingSnapshot": "runtime-admin",
         "hostingTerms": "runtime-admin",
+        "hostingTransferReview": "runtime-admin",
+        "hostingUnmeteredRates": "runtime-admin",
         "hostingUsers": "runtime-admin",
         "hostingVerify": "runtime-admin",
         "hostingWallet": "runtime-admin",
@@ -8148,6 +8182,7 @@
       "destructive": [
         "hostingDelete",
         "hostingJoin",
+        "hostingConfirmTransfer",
         "removeLanguage",
         "trustAgent",
         "untrustAgent",

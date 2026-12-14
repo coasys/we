@@ -238,6 +238,7 @@ export type {
   HostingRate,
   HostingSnapshot,
   HostingUser,
+  HostingModel,
   HostingWallet,
 } from './hosting';
 export type {

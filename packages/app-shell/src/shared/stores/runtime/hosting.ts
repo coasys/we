@@ -1,10 +1,21 @@
 /** Local operator hosting flow. Secrets stay in host memory, never in the template bag or storage. */
-import type { HostingAdminPort, HostingRate, HostingSnapshot, HostingUser } from '@we/backend-shared';
+import type {
+  HostingAdminPort,
+  HostingHistory,
+  HostingModel,
+  HostingRate,
+  HostingSnapshot,
+  HostingUser,
+} from '@we/backend-shared';
 import type { ReactivityPort } from '@we/reactivity';
 
 import type { Credential } from '../../credential';
 import { type BetaTerms, HostingIndexClient, type HostSession } from '../../hosting/indexClient';
 import type { RuntimeStore } from '../RuntimeStore';
+import { summarizeEarnings } from './hostingEarnings';
+import { formatHostingHistory, formatHostingWallet } from './hostingLedgerFormat';
+import { meteredRateRows, parseRatePrice, ratesWith, ratesWithDefaults, unmeteredRates } from './hostingRates';
+import { describeTransfer, reviewTransfer, TRANSFER_CONFIRMATION, type TransferReview } from './hostingTransfer';
 
 export type HostingMembers = Pick<
   RuntimeStore,
@@ -32,6 +43,15 @@ export type HostingMembers = Pick<
   | 'hostingSetFreeAccess'
   | 'hostingSetRate'
   | 'hostingLoadWallet'
+  | 'hostingRateRows'
+  | 'hostingUnmeteredRates'
+  | 'hostingRatesUnsaved'
+  | 'hostingSaveSuggestedRates'
+  | 'hostingEarnings'
+  | 'hostingTransferReview'
+  | 'hostingReviewTransfer'
+  | 'hostingCancelTransfer'
+  | 'hostingConfirmTransfer'
 >;
 
 export interface HostingDeps {
@@ -58,6 +78,10 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const [users, setUsers] = r.signal<HostingUser[]>([]);
   const [wallet, setWallet] = r.signal('');
   const [history, setHistory] = r.signal('');
+  const [models, setModels] = r.signal<HostingModel[]>([]);
+  const [rawHistory, setRawHistory] = r.signal<HostingHistory | null>(null);
+  const [transfer, setTransfer] = r.signal<TransferReview | null>(null);
+  const rateRows = r.memo(() => meteredRateRows(rates(), models()));
   let session: HostSession | null = null;
   let generation = 0;
   let heldPort: HostingAdminPort | undefined;
@@ -83,6 +107,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setUsers([]);
     setWallet('');
     setHistory('');
+    setModels([]);
+    setRawHistory(null);
+    setTransfer(null);
     setError('');
   });
   r.onCleanup(() => {
@@ -131,14 +158,20 @@ export function createHosting(deps: HostingDeps): HostingMembers {
         port.rates(),
         port.users(),
         index.terms(),
+        port.models(),
       ]);
       if (!current()) return;
       if (answers[0].status === 'fulfilled') setSnapshot(answers[0].value);
       if (answers[1].status === 'fulfilled') setFree(answers[1].value);
       if (answers[2].status === 'fulfilled') setRates(answers[2].value);
-      if (answers[3].status === 'fulfilled') setUsers(answers[3].value);
+      if (answers[3].status === 'fulfilled') {
+        setUsers(answers[3].value);
+        // A hosted user's payout address may have changed since the review.
+        setTransfer(null);
+      }
       if (answers[4].status === 'fulfilled') setTerms(answers[4].value);
       else setTerms(null); // Cannot accept stale terms after a failed reload.
+      if (answers[5].status === 'fulfilled') setModels(answers[5].value);
       const failures = answers.filter((a): a is PromiseRejectedResult => a.status === 'rejected');
       setError(failures.map((a) => (a.reason instanceof Error ? a.reason.message : String(a.reason))).join('\n'));
       setProgress('');
@@ -236,14 +269,24 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           setProgress('Free access saved.');
         }
       }),
-    hostingSetRate: (description, price) =>
+    hostingRateRows: rateRows,
+    hostingUnmeteredRates: r.memo(() => unmeteredRates(rates(), rateRows())),
+    hostingRatesUnsaved: r.memo(() => rateRows().some((row) => row.saved === null)),
+    hostingSaveSuggestedRates: () =>
+      run('Saving suggested rates…', async (port, current) => {
+        await port.setRates(ratesWithDefaults(rates(), rateRows()));
+        const saved = await port.rates();
+        if (current()) {
+          setRates(saved);
+          setProgress('Suggested rates saved.');
+        }
+      }),
+    hostingSetRate: (key, price) =>
       run('Saving rate…', async (port, current) => {
-        const amount = Number(price);
-        if (!description.trim() || !price.trim() || !Number.isFinite(amount) || amount < 0)
-          throw new Error('Enter a non-negative HOT rate.');
-        const next = rates().filter((rate) => rate.description !== description);
-        next.push({ description: description.trim(), price: amount });
-        await port.setRates(next);
+        if (!key) throw new Error('Choose an operation to price.');
+        const amount = parseRatePrice(price);
+        if (typeof amount === 'string') throw new Error(amount);
+        await port.setRates(ratesWith(rates(), rateRows(), key, amount));
         const saved = await port.rates();
         if (current()) {
           setRates(saved);
@@ -254,11 +297,51 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       run('Reading wallet…', async (port, current) => {
         const results = await Promise.allSettled([port.wallet(), port.history()]);
         if (!current()) return;
-        if (results[0].status === 'fulfilled') setWallet(results[0].value.balance?.readable ?? 'No balance yet.');
-        if (results[1].status === 'fulfilled') setHistory(results[1].value.readable);
+        if (results[0].status === 'fulfilled') setWallet(formatHostingWallet(results[0].value));
+        if (results[1].status === 'fulfilled') {
+          setRawHistory(results[1].value);
+          setHistory(formatHostingHistory(results[1].value));
+        }
         const failure = results.find((result) => result.status === 'rejected');
         if (failure?.status === 'rejected') throw failure.reason;
         setProgress('Wallet refreshed.');
+      }),
+    hostingEarnings: r.memo(() => {
+      const page = rawHistory();
+      return page ? summarizeEarnings(page, users()) : null;
+    }),
+    hostingTransferReview: r.memo(() => {
+      const t = transfer();
+      return t ? describeTransfer(t) : '';
+    }),
+    hostingReviewTransfer: (recipient, amount) =>
+      run('Checking transfer…', (_, current) => {
+        // Local check only; a throw here lands in run's catch like any other refusal.
+        const review = reviewTransfer(recipient, amount, users());
+        if (typeof review === 'string') throw new Error(review);
+        if (current()) {
+          setTransfer(review);
+          setProgress(`Type ${TRANSFER_CONFIRMATION} to confirm the transfer.`);
+        }
+        return Promise.resolve();
+      }),
+    hostingCancelTransfer: () => {
+      setTransfer(null);
+      setProgress('');
+    },
+    hostingConfirmTransfer: (confirmation) =>
+      run('Sending HOT…', async (port, current) => {
+        const review = transfer();
+        if (!review) throw new Error('Review the transfer first.');
+        if (confirmation !== TRANSFER_CONFIRMATION)
+          throw new Error(`Type ${TRANSFER_CONFIRMATION} to send ${review.amount} HOT.`);
+        // One send per review: a second click cannot repeat it.
+        setTransfer(null);
+        const proposal = await port.sendHot(review.recipient, review.amount);
+        if (current())
+          setProgress(
+            `Transfer proposed (${proposal}). It completes when the recipient's node accepts it; refresh the wallet to see it.`,
+          );
       }),
   };
 }

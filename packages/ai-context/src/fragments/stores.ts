@@ -104,11 +104,18 @@ export const storeEntries: StoreEntry[] = [
           'installError',
         ],
       },
-      hostingRates: { type: 'array', properties: ['description', 'price'] },
       hostingUsers: {
         type: 'array',
         properties: ['id', 'email', 'credits', 'freeAccess', 'lastSeen', 'walletAddress'],
       },
+      hostingRateRows: {
+        type: 'array',
+        properties: ['key', 'label', 'unit', 'saved', 'effective', 'suggested', 'summary'],
+      },
+      hostingUnmeteredRates: { type: 'array', properties: ['description', 'price'] },
+      hostingRatesUnsaved: { type: 'boolean' },
+      hostingEarnings: { type: 'object', properties: ['total', 'count', 'recent', 'perUser', 'scope'] },
+      hostingTransferReview: { type: 'string' },
 
       canManageTrust: { type: 'boolean' },
       canManageNetwork: { type: 'boolean' },
@@ -154,6 +161,10 @@ export const storeEntries: StoreEntry[] = [
       'hostingSetFreeAccess',
       'hostingSetRate',
       'hostingLoadWallet',
+      'hostingSaveSuggestedRates',
+      'hostingReviewTransfer',
+      'hostingCancelTransfer',
+      'hostingConfirmTransfer',
 
       'setMcpEnabled',
       'setMcpPort',
@@ -1310,12 +1321,18 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingAccountEmail: 'string — signed-in index email; empty after sign-out',
       hostingAccountStage: "'signed-out' | 'verify' | 'ready' — the index-account step, not the executor login",
       hostingFreeAccess: 'boolean — global free hosting; bypasses billing for every hosted user',
-      hostingWallet: 'string — original operator ledger as indented JSON',
-      hostingHistory: 'string — original operator history as indented JSON',
+      hostingWallet: 'string — readable operator balance (HOT to two decimals), with field-by-field fallback',
+      hostingHistory: 'string — readable transaction rows with signed amounts, directions and UTC dates',
       hostingSnapshot:
         'HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger',
-      hostingRates: 'HostingRate[] — operation descriptions and HOT rates',
       hostingUsers: 'HostingUser[] — hosted accounts and their credits, not the index account',
+      hostingRateRows:
+        "HostingRateRow[] — one row per key the executor bills: 'link write' (per link; unsaved means the executor's 0.25 fallback) and each LLM/embedding (per token) or transcription (per word) model by name",
+      hostingUnmeteredRates: 'HostingRate[] — saved rates no billing path reads (old free-text keys, deleted models)',
+      hostingRatesUnsaved: 'boolean — some metered key has no saved rate',
+      hostingEarnings:
+        'HostingEarnings | null — incoming HOT on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{email, total, count}] when payers match hosted users, scope note',
+      hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
 
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',
@@ -1376,8 +1393,15 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingJoin:
         '(replaceConfirmation?: string): requests proof for this node key and joins locally; REPLACE explicitly destroys a foreign network source chain',
       hostingSetFreeAccess: '(enabled: boolean): sets global free hosting',
-      hostingSetRate: '(description: string, price: string): adds or updates an operation HOT rate',
+      hostingSetRate:
+        '(key: string, price: string): sets the HOT rate of one metered key from hostingRateRows; other keys are refused',
       hostingLoadWallet: '(): reads operator wallet and history',
+      hostingSaveSuggestedRates: '(): saves suggested defaults for every metered key without a saved rate',
+      hostingReviewTransfer:
+        '(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation',
+      hostingCancelTransfer: '(): drops the held transfer',
+      hostingConfirmTransfer:
+        "(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review",
 
       setMcpEnabled: '(enabled: boolean): turns MCP on or off for the backend next start',
       setMcpPort: '(port: number): sets the MCP port. The host refuses one outside 1024-65535',

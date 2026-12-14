@@ -45,6 +45,8 @@ import { createRuntimeCalls } from './runtime/calls';
 import { createRuntimeConsent } from './runtime/consent';
 import { createExecutorAdmin, type ExecutorConfigRow } from './runtime/executor';
 import { createHosting } from './runtime/hosting';
+import type { HostingEarnings } from './runtime/hostingEarnings';
+import type { HostingRateRow } from './runtime/hostingRates';
 import { createNetworkDiagnostics } from './runtime/network';
 import type { SessionStore } from './SessionStore';
 
@@ -75,6 +77,18 @@ export interface RuntimeStore {
   hostingSetFreeAccess: (enabled: boolean) => Promise<void>;
   hostingSetRate: (description: string, price: string) => Promise<void>;
   hostingLoadWallet: () => Promise<void>;
+  /** Every metered host-rate key: `link write` and each billable AI model. */
+  hostingRateRows: Accessor<HostingRateRow[]>;
+  /** Saved rates no billing path reads. */
+  hostingUnmeteredRates: Accessor<HostingRate[]>;
+  hostingRatesUnsaved: Accessor<boolean>;
+  hostingSaveSuggestedRates: () => Promise<void>;
+  hostingEarnings: Accessor<HostingEarnings | null>;
+  /** The pending transfer, described; empty when none awaits confirmation. */
+  hostingTransferReview: Accessor<string>;
+  hostingReviewTransfer: (recipient: string, amount: string) => Promise<void>;
+  hostingCancelTransfer: () => void;
+  hostingConfirmTransfer: (confirmation: string) => Promise<void>;
 
   // ── Capability flags (schemas gate sections on these) ────────────────────────
   /** True when this backend exposes any runtime administration at all. */

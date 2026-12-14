@@ -72,6 +72,15 @@ export interface HostingUser {
   walletAddress: string | null;
 }
 
+/**
+ * An AI model this node can bill. The executor's host rates are keyed by the model's `name`
+ * (per token for LLM and embedding models, per word for transcription); `kind` is its model type.
+ */
+export interface HostingModel {
+  name: string;
+  kind: string;
+}
+
 /** The node's own wallet. */
 export interface HostingWallet {
   agentKey: string | null;
@@ -106,4 +115,11 @@ export interface HostingAdminPort {
   setUserFreeAccess(email: string, enabled: boolean): Promise<void>;
   wallet(): Promise<HostingWallet>;
   history(page?: number, perPage?: number): Promise<HostingHistory>;
+  /** The node's AI models, for the per-model rate editor. */
+  models(): Promise<HostingModel[]>;
+  /**
+   * Sends HOT from the node's wallet to a Holochain agent key (`uhCAk…`). `amount` is a positive
+   * plain decimal. Resolves to the proposal hash. Needs the executor's admin credential.
+   */
+  sendHot(recipient: string, amount: string): Promise<string>;
 }

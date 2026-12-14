@@ -41,6 +41,7 @@ function stubRuntime() {
     ]),
     setUserCredits: vi.fn(async () => true),
     setUserFreeAccess: vi.fn(async () => true),
+    unytSendHot: vi.fn(async () => 'uhCkkProposalHash'),
   };
 }
 
@@ -143,5 +144,20 @@ describe('which RPC each member calls', () => {
     expect(runtime.unytWalletHistory).toHaveBeenCalledWith(2, 20);
     expect(history.entries).toHaveLength(2);
     expect(history.readable).toContain('"id": 1');
+  });
+
+  it('reads model names and types from ai.getModels, and none without an AI client', async () => {
+    const runtime = stubRuntime();
+    const getModels = vi.fn(async () => [{ name: 'Qwen', modelType: 'LLM', id: 'q' }]);
+    await expect(createAd4mHostingAdmin({ runtime, ai: { getModels } }).models()).resolves.toEqual([
+      { name: 'Qwen', kind: 'LLM' },
+    ]);
+    await expect(createAd4mHostingAdmin({ runtime }).models()).resolves.toEqual([]);
+  });
+
+  it('sends HOT through runtime.unytSendHot with the amount as given', async () => {
+    const runtime = stubRuntime();
+    await expect(createAd4mHostingAdmin({ runtime }).sendHot('uhCAkR', '1.5')).resolves.toBe('uhCkkProposalHash');
+    expect(runtime.unytSendHot).toHaveBeenCalledWith('uhCAkR', '1.5');
   });
 });

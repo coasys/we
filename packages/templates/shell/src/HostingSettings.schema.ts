@@ -68,6 +68,9 @@ export const hostingLocalState = {
   hostingDelete: { type: 'string' as const, initial: '' },
   hostingRateName: { type: 'string' as const, initial: '' },
   hostingRatePrice: { type: 'string' as const, initial: '' },
+  hostingTransferTo: { type: 'string' as const, initial: '' },
+  hostingTransferAmount: { type: 'string' as const, initial: '' },
+  hostingTransferConfirm: { type: 'string' as const, initial: '' },
 };
 
 /** Hidden on web, remote nodes and tenant sessions, even when reached by a direct settings route. */
@@ -99,7 +102,6 @@ export const hostingSection: SchemaNode = when(
           pre({ $: '`Network: ${weApp.runtime.hostingSnapshot.networkSeed}`' }),
           when('weApp.runtime.hostingSnapshot.installError', pre(value('hostingSnapshot.installError'))),
           when('weApp.runtime.hostingSnapshot.balanceError', pre(value('hostingSnapshot.balanceError'))),
-          when('weApp.runtime.hostingSnapshot.balance', pre(value('hostingSnapshot.balance.readable'))),
         ]),
       ),
     ]),
@@ -202,15 +204,68 @@ export const hostingSection: SchemaNode = when(
           onChange: { $invoke: 'weApp.runtime.hostingSetFreeAccess', args: [{ $: 'event.detail' }] },
         },
       },
-      text('Rates are in HOT per operation. Free access bypasses billing.'),
+      { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Rates'] },
+      text(
+        'What hosted users pay in HOT for each operation this node meters. Free access bypasses billing. AI models are priced one by one, by model name; add models in the AI section.',
+      ),
       {
         type: '$each',
-        props: { items: value('hostingRates'), as: 'rate' },
-        children: [text({ $: '` ${rate.description}: ${rate.price} HOT`' })],
+        props: { items: value('hostingRateRows'), as: 'rate' },
+        children: [
+          {
+            type: 'Row',
+            props: { gap: '200', wrap: true, ay: 'center', ax: 'between' },
+            children: [
+              column([text({ $: 'rate.label' }), pre({ $: 'rate.summary' })]),
+              button('Edit', 'hostingSetRate', [], {
+                variant: 'ghost',
+                onClick: [
+                  { $setLocal: 'hostingRateName', value: { $: 'rate.key' } },
+                  { $setLocal: 'hostingRatePrice', value: { $: '`${rate.effective}`' } },
+                ],
+              }),
+            ],
+          },
+        ],
       },
-      field('Operation (use an existing rate name to update it)', 'hostingRateName'),
-      field('HOT per operation', 'hostingRatePrice', 'number'),
-      button('Save rate', 'hostingSetRate', [{ $: 'local.hostingRateName' }, { $: 'local.hostingRatePrice' }]),
+      when(
+        'weApp.runtime.hostingRatesUnsaved',
+        column([
+          text(
+            'Some operations have no saved rate: link writes then cost the executor default of 0.25 HOT, unsaved AI models cost nothing. Suggested: link writes 0, transcription 0.01 per word, embeddings 0.001 and LLMs 0.05 per token.',
+          ),
+          button('Save suggested rates', 'hostingSaveSuggestedRates'),
+        ]),
+      ),
+      when(
+        'local.hostingRateName',
+        column([
+          text({ $: '`Rate for ${local.hostingRateName}`' }),
+          field('HOT per unit', 'hostingRatePrice', 'number'),
+          {
+            type: 'Row',
+            props: { gap: '200', wrap: true },
+            children: [
+              button('Save rate', 'hostingSetRate', [{ $: 'local.hostingRateName' }, { $: 'local.hostingRatePrice' }]),
+              button('Cancel', 'hostingSetRate', [], {
+                variant: 'ghost',
+                onClick: { $setLocal: 'hostingRateName', value: '' },
+              }),
+            ],
+          },
+        ]),
+      ),
+      when(
+        'count(weApp.runtime.hostingUnmeteredRates)',
+        column([
+          text('Saved but not billed by this node (old entries or removed models):'),
+          {
+            type: '$each',
+            props: { items: value('hostingUnmeteredRates'), as: 'rate' },
+            children: [pre({ $: '`${rate.description}: ${rate.price} HOT`' })],
+          },
+        ]),
+      ),
       { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Hosted users'] },
       when('!count(weApp.runtime.hostingUsers)', text('No hosted users.')),
       {
@@ -226,11 +281,86 @@ export const hostingSection: SchemaNode = when(
     ]),
     card('5. Host wallet', [
       text(
-        'The operator’s Unyt wallet, not a hosted user’s payment wallet. Amounts below are the ledger’s original values.',
+        'The operator’s Unyt wallet, not a hosted user’s payment wallet. Amounts are shown in HOT with two decimals; entries the ledger does not describe are listed field by field.',
       ),
       button('Refresh wallet and history', 'hostingLoadWallet'),
       pre(value('hostingWallet')),
+      when(
+        'weApp.runtime.hostingEarnings',
+        column([
+          { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['Earnings'] },
+          text({
+            $: "`Incoming total: ${weApp.runtime.hostingEarnings.total} (${weApp.runtime.hostingEarnings.count} ${weApp.runtime.hostingEarnings.count == 1 ? 'payment' : 'payments'})`",
+          }),
+          pre(value('hostingEarnings.scope')),
+          text('Incoming HOT may include gifts or refunds. This is not a lifetime hosting-earnings statement.'),
+          when('!weApp.runtime.hostingEarnings.count', text('No incoming payments yet.')),
+          {
+            type: '$each',
+            props: { items: value('hostingEarnings.recent'), as: 'payment' },
+            children: [pre({ $: "`${payment.amount} · ${payment.from}${payment.date ? ' · ' + payment.date : ''}`" })],
+          },
+          when(
+            'count(weApp.runtime.hostingEarnings.perUser)',
+            column([
+              text('By hosted user'),
+              {
+                type: '$each',
+                props: { items: value('hostingEarnings.perUser'), as: 'payer' },
+                children: [pre({ $: '`${payer.email}: ${payer.total} (${payer.count})`' })],
+              },
+            ]),
+          ),
+        ]),
+      ),
+      { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['History'] },
       pre(value('hostingHistory')),
+    ]),
+    card('6. Transfer out', [
+      text(
+        'Send HOT from this node’s wallet to an agent key (uhCAk…) or a hosted user’s email. The executor needs its admin credential; the recipient’s node accepts the transfer.',
+      ),
+      field('Recipient (agent key or hosted user email)', 'hostingTransferTo'),
+      field('Amount in HOT', 'hostingTransferAmount', 'number'),
+      button(
+        'Review transfer',
+        'hostingReviewTransfer',
+        [{ $: 'local.hostingTransferTo' }, { $: 'local.hostingTransferAmount' }],
+        {
+          onClick: [
+            { $setLocal: 'hostingTransferConfirm', value: '' },
+            {
+              $invoke: 'weApp.runtime.hostingReviewTransfer',
+              args: [{ $: 'local.hostingTransferTo' }, { $: 'local.hostingTransferAmount' }],
+            },
+          ],
+        },
+      ),
+      when(
+        'weApp.runtime.hostingTransferReview',
+        column([
+          {
+            type: 'we-alert',
+            props: { tone: 'warning' },
+            children: [text(value('hostingTransferReview'))],
+          },
+          field('Type SEND to confirm', 'hostingTransferConfirm'),
+          {
+            type: 'Row',
+            props: { gap: '200', wrap: true },
+            children: [
+              button('Send HOT', 'hostingConfirmTransfer', [{ $: 'local.hostingTransferConfirm' }], {
+                disabled: { $: "weApp.runtime.hostingBusy || local.hostingTransferConfirm != 'SEND'" },
+                onClick: [
+                  { $invoke: 'weApp.runtime.hostingConfirmTransfer', args: [{ $: 'local.hostingTransferConfirm' }] },
+                  { $setLocal: 'hostingTransferConfirm', value: '' },
+                ],
+              }),
+              button('Cancel', 'hostingCancelTransfer', [], { variant: 'ghost' }),
+            ],
+          },
+        ]),
+      ),
     ]),
     when(
       "weApp.runtime.hostingAccountStage != 'signed-out'",

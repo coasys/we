@@ -8,7 +8,9 @@
  * that predates them; an executor without one answers "method not found" and the
  * missing-methods registry records it, as for every other call.
  *
- * Not here on purpose: `runtime.unytSendHot` (moving funds is not a settings control) and any
+ * `sendHot` wraps `runtime.unytSendHot`; the executor accepts it only with the admin credential on
+ * this machine, and the app shell gates it behind a review and a typed confirmation. `models`
+ * reads `ai.getModels`, because AI host rates are keyed by model name. Not here on purpose: any
  * reset — origin/dev has no reset RPC for the Unyt cell. `unytReinstallDna` is a reinstall of the
  * same DNA, not a reset, and `join(…, true)` already covers replacing a foreign one.
  */
@@ -16,6 +18,7 @@ import type {
   HostingAdminPort,
   HostingBalance,
   HostingHistory,
+  HostingModel,
   HostingRate,
   HostingSnapshot,
   HostingUser,
@@ -61,6 +64,12 @@ export interface HostingRpc {
   >;
   setUserCredits(email: string, amount: number): Promise<boolean>;
   setUserFreeAccess(email: string, enabled: boolean): Promise<boolean>;
+  unytSendHot(recipient: string, amount: string): Promise<string>;
+}
+
+/** The part of `client.ai` this adapter reads. */
+export interface HostingAiRpc {
+  getModels(): Promise<{ name: string; modelType: string }[]>;
 }
 
 /** The amount a ledger names, when it names one at its top level under a known key. */
@@ -89,6 +98,7 @@ export function toHostingHistory(page: unknown): HostingHistory {
 
 export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort {
   const rpc = (backendClient as { runtime: HostingRpc }).runtime;
+  const ai = (backendClient as { ai?: HostingAiRpc }).ai;
   return {
     agentKey: () => rpc.unytAgentKey(),
     async snapshot(): Promise<HostingSnapshot> {
@@ -144,5 +154,10 @@ export function createAd4mHostingAdmin(backendClient: unknown): HostingAdminPort
     async history(page, perPage) {
       return toHostingHistory(await rpc.unytWalletHistory(page, perPage));
     },
+    async models(): Promise<HostingModel[]> {
+      if (!ai) return [];
+      return (await ai.getModels()).map((m) => ({ name: m.name, kind: m.modelType }));
+    },
+    sendHot: (recipient, amount) => rpc.unytSendHot(recipient, amount),
   };
 }
