@@ -54,13 +54,19 @@ export interface CanvasSeedOptions {
   canvas: SchemaProp;
   /** Where its cards come from: the space collection's children, as a rule. */
   members: { id: SchemaProp; via: string };
+  /**
+   * Which relation a card's stamped box is worked out from — the seed's `sizeBy`. An expression that
+   * answers nothing leaves it off, so a preference can drive it; see `TREE_SIZE_BY`.
+   */
+  sizeBy?: SchemaProp;
 }
 
 /** The `canvas` seed's options for a space's canvas — see the module comment. */
-export function canvasSeedOptions({ canvas, members }: CanvasSeedOptions): Record<string, SchemaProp> {
+export function canvasSeedOptions({ canvas, members, sizeBy }: CanvasSeedOptions): Record<string, SchemaProp> {
   return {
     canvas,
     members,
+    ...(sizeBy ? { sizeBy } : {}),
     contains: { $: INTERPRETABLE },
     // Where each card came from, for a badge or a lens by conversation.
     origin: 'extractedFrom',
