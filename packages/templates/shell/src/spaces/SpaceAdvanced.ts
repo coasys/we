@@ -50,7 +50,7 @@ const builtInAndPolicy: SchemaNode = {
     condition: HAS_DNA_PAGE,
     then: sectionCard({
       title: 'Social DNA',
-      description: 'The classes WE ships with, and who may do what.',
+      description: 'The built-in record types, and who may do what.',
       children: [goingRow('Built in', 'cube', openDna('all')), goingRow('Policy', 'scales', openDna('policy'))],
     }),
   },
