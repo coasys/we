@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.2.0",
+  "version": "1.4.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -81,6 +81,34 @@
       "kind": "component",
       "layers": ["layout", "visual", "flex", "typography", "state"],
       "props": { "artboard": { "type": "unknown" }, "fit": { "type": "unknown" }, "onMeasure": { "type": "function" } }
+    },
+    "CaptureBar": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "children": { "type": "string" },
+        "class": { "type": "string" },
+        "disabled": { "type": "boolean" },
+        "elapsedMs": { "type": "number" },
+        "followKeyboard": { "type": "boolean" },
+        "holdMs": { "type": "number" },
+        "kinds": { "type": "string" },
+        "label": { "type": "string" },
+        "levels": { "type": "unknown" },
+        "locked": { "type": "boolean" },
+        "maxMs": { "type": "number" },
+        "momentMs": { "type": "number" },
+        "notice": { "type": "string" },
+        "onFiles": { "type": "function" },
+        "onVoiceCancel": { "type": "function" },
+        "onVoiceLock": { "type": "function" },
+        "onVoiceSend": { "type": "function" },
+        "onVoiceStart": { "type": "function" },
+        "onWords": { "type": "function" },
+        "placeholder": { "type": "string" },
+        "recording": { "type": "boolean" },
+        "styles": { "type": "string" }
+      }
     },
     "Card": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
     "CodeDisplay": {

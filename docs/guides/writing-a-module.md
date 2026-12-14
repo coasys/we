@@ -300,6 +300,8 @@ kernels are in `packages/module-system/shared/src/kernels.ts`:
 | `languageModel`  | One prompt in, text back, on the node's own model                                                                           |
 | `interpretation` | Turning what was said into typed records                                                                                    |
 | `secrets`        | A `type: 'secret'` setting's value — an API key — reached here and never through `settings()`                               |
+| `clocks`         | Named clocks shared with templates and the globe — the moment something shows, and the playback that moves it               |
+| `files`          | Store a file where file-format fields keep theirs, and get the address to write; a `data:` URI when there is no file store  |
 
 Kernels that depend on the backend carry an `available()`; **degrade rather than throw** when one
 answers no. A module must also survive a kernel being absent: a host may legitimately have no

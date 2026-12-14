@@ -1024,6 +1024,54 @@ It stops at the last item and says `endText` — a deck always ends.
 - A card face for its items: the kit's `cardFace` (an A-series index card with four corner slots,
   face down, a header rule for unread) and `stampFrame` (a perforated frame for a card drawn small).
 
+### Write, speak, film or attach — CaptureBar and the capture module
+
+A `CaptureBar` is one bar like a messaging app's composer: a paperclip, a field and one button. Hold
+the button to speak and let go to send, flick up to lock (then the arrow or Cancel), slide left to
+cancel, tap to film; typing turns it into the arrow that sends words. It records nothing: it emits
+events and draws what it is given. The capture module (`modules.capture.*`) is the recorder and the
+offline outbox — wire one to the other, and say with `submit` what record each capture becomes.
+
+```json
+{
+  "type": "CaptureBar",
+  "props": {
+    "placeholder": "Message",
+    "maxMs": 90000,
+    "momentMs": 90000,
+    "recording": { "$": "modules.capture.recording" },
+    "locked": { "$": "modules.capture.locked" },
+    "elapsedMs": { "$": "modules.capture.elapsedMs" },
+    "levels": { "$": "modules.capture.levels" },
+    "notice": { "$": "modules.capture.error" },
+    "onVoiceStart": { "$invoke": "modules.capture.start", "args": [{ "maxMs": 90000, "momentMs": 90000, "submit": { "parent": { "id": { "$": "record.id" }, "relation": "children" } } }] },
+    "onVoiceLock": { "$invoke": "modules.capture.lock" },
+    "onVoiceSend": { "$invoke": "modules.capture.send" },
+    "onVoiceCancel": { "$invoke": "modules.capture.cancel" },
+    "onFiles": { "$invoke": "modules.capture.attach", "args": [{ "$": "event" }, { "submit": { "parent": { "id": { "$": "record.id" }, "relation": "children" } } }] },
+    "onWords": { "$invoke": "record.create", "args": ["TextBlock", { "text": { "$": "event.text" } }] }
+  }
+}
+```
+
+- `kinds` limits what the bar takes: `text`, `voice`, `video`, `photo`, `file` (default all). A comment
+  box that forbids media is `["text"]`; a photo logger is `["photo"]` (the paperclip opens the camera
+  on a phone, a file chooser on a laptop); a voice-only answer is `["voice"]`.
+- `onWords` receives `{ text }`, `onFiles` `{ files, kind }`; the voice events receive nothing. The bar
+  writes no record — the template does, for words directly and for media through `submit`.
+- `submit` (on `start` and `attach`): `entity` and `fields` (default `AudioBlock` for voice,
+  `ImageBlock` for a photo, `FileBlock` for a film or file), `fileField` (where the address goes),
+  `parent`, `topLevel`, or `update: { entity, id, field }` to put the file in a record that exists.
+- Every capture waits in `modules.capture.items` (`status`: draft, queued, uploading, landed, failed;
+  `progress`, `takenAt`, `place` from a photo's EXIF) until it lands, across reloads. An interrupted
+  recording comes back as a draft; `retry(id)` sends it, `discard(id)` lets it go. The module's
+  Outbox panel lists them.
+- Children are drawn before the paperclip and hidden while recording — a switch, a picker.
+- Give `maxMs` to `start` as well as to the bar: the store stops the recording at its length itself,
+  while the bar's own send at the length comes from no press and is refused by the gesture gate.
+- `modules.capture.laps` and `lapProgress` count the moments a recording has filled, for a sign that
+  fills as somebody speaks.
+
 ### Titled section on a card
 
 ```json
