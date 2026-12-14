@@ -276,6 +276,11 @@ export interface DeviceKeyPlugin {
   /** Asks the store how the pending claim stands, for up to `seconds` (60 by default). */
   waitJoined(options?: { seconds?: number }): Promise<{ progress: ClaimProgress }>;
   /**
+   * Drops the pending claim: the person gave up on the join, or the store never answered. Nothing
+   * pending is no error, and a joined identity is never touched.
+   */
+  cancelJoin(): Promise<Record<string, never>>;
+  /**
    * A key statement for one executor, signed by the device key once the person has confirmed the
    * address in a prompt.
    */
@@ -388,6 +393,7 @@ export function deviceKeyPlugin(
     create: () => call('create'),
     join: (options) => call('join', options),
     waitJoined: (options) => call('waitJoined', options),
+    cancelJoin: () => call('cancelJoin'),
     signSession: (request) => call('signSession', request),
     identityStatus: () => call('identityStatus'),
     takeMaster: () => call('takeMaster'),

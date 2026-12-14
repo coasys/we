@@ -31,11 +31,13 @@ describe('the task board', () => {
     expect(queries.columns.limit).toBeUndefined();
     // And the pool waits for the board: its anchor is read off the board record, and an unresolved
     // anchor would be pruned into "the whole space" for a frame.
-    expect(queries.pool.when).toEqual({ $: 'local.boardLoaded' });
+    expect(queries.pool.when).toEqual({ $: 'answered(local.boardStatus)' });
   });
 
   it('holds a loading state until every subscription has answered, then fades the board in', () => {
-    expect(json).toContain('"condition":{"$":"local.boardLoaded && local.columnsLoaded && local.poolLoaded"}');
+    expect(json).toContain(
+      '"condition":{"$":"answered(local.boardStatus) && answered(local.columnsStatus) && answered(local.poolStatus)"}',
+    );
     expect(json).toContain('"enterTransition":{"type":"fade"');
     expect(json).toContain('"type":"we-animated-icon"');
   });
@@ -304,13 +306,12 @@ describe('a task board in a space that asks for agreement', () => {
   });
 
   it('asks for a drop into a bound column, and places the card only once the move has happened', () => {
-    // Where the space's states ask for agreement: the task workflow is asked, and the card placed on `moved`.
+    // Where the space's states ask for agreement: the task workflow is asked, and the card placed once
+    // the move is done — a move waiting for agreement ends pending, so nothing is placed.
     expect(json).toContain(
       '"$invoke":"workflows.move","args":[{"$":"vocabulary.taskFlow"},{"$":"arg.detail.id"},{"$":"find(local.columns, { id: arg.detail.to }).slug"}]',
     );
-    expect(json).toContain(
-      '"onSuccess":[{"$if":{"condition":{"$":"result == \'moved\' || result == \'already-there\'"},"then":{"$invoke":"ops.core.moveCard"',
-    );
+    expect(json).toContain('"onSuccess":[{"$invoke":"ops.core.moveCard"');
     // Where they ask for none, and into a lane, the drop is the card's move alone.
     expect(json).toContain(
       '"condition":{"$":"find(local.columns, { id: arg.detail.to }).slug && vocabulary.taskFlow"}',

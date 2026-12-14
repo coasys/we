@@ -14,7 +14,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { writeDevCursorCount } from './devCursors';
 import { liveModule } from './index';
 import { LIVE_PROTOCOL_VERSION } from './protocol';
-import type { LiveStore } from './store';
+import { type LiveStore, OWN_MARK_ID } from './store';
 
 const ME = 'did:test:me';
 const ANA = 'did:test:ana';
@@ -35,6 +35,12 @@ function setup(
     reportsResults?: boolean;
     /** Collect the store's effects rather than running each once, so a test can re-fire them. */
     effects?: (() => void)[];
+    /**
+     * Leave cursors as arriving leaves them: on. Without it the store starts as if the person had
+     * switched them off by hand, with what that sent forgotten, which is the state most tests here are
+     * about: they switch cursors on and look at what follows.
+     */
+    startOn?: boolean;
   } = {},
 ) {
   const wire = fakeEphemeral({ self: ME });
@@ -77,6 +83,12 @@ function setup(
   });
 
   const store = buildStore(liveModule, deps) as unknown as LiveStore;
+  if (!options.startOn && store.cursorsOn()) {
+    store.toggleCursors();
+    wire.sent().length = 0;
+    presence.published.length = 0;
+    presence.cleared.length = 0;
+  }
   return { store, wire, presence, view, notified, identities };
 }
 
@@ -212,6 +224,94 @@ describe('what a fresh store leaves running', () => {
     view.move(WORLD);
     expect(started).toEqual([]);
     spy.mockRestore();
+  });
+});
+
+describe('arriving in a space', () => {
+  /*
+    Cursors start on: who is here already shows in the space's people, so a pointer tells them little
+    more, and a feature nobody knows to switch on is never seen. The rail's switch says so and stops it.
+  */
+  it('switches cursors on, and tells the people here', () => {
+    const { store, presence } = setup({ startOn: true });
+    expect(store.cursorsOn()).toBe(true);
+    expect(presence.published).toContainEqual({ type: 'live', cursors: true });
+  });
+
+  it('leaves them off where the space or the person has switched them off', () => {
+    const { store, presence } = setup({ startOn: true, settings: { cursors: false } });
+    expect(store.cursorsOn()).toBe(false);
+    expect(presence.published).toEqual([]);
+  });
+
+  it('stops at once when the switch-off arrives after them', () => {
+    // Settings are read after the space is, so "allowed until told otherwise" is the order of events.
+    const effects: (() => void)[] = [];
+    const settings: Record<string, boolean> = {};
+    const { store, presence, wire } = setup({ startOn: true, effects, settings });
+    expect(store.cursorsOn()).toBe(true);
+
+    settings.cursors = false;
+    for (const fn of effects) fn();
+
+    expect(store.cursorsOn()).toBe(false);
+    expect(presence.cleared).toContainEqual({ type: 'live', id: undefined });
+    expect(published(wire).at(-1)).toMatchObject({ kind: 'cursor', at: null });
+  });
+});
+
+describe('a deployment that does not start cursors on arrival', () => {
+  /*
+    A white-label keeps cursors as they were before they started on: off until switched on from the
+    call's More menu, and off again when the call ends, since that menu goes with it.
+  */
+  const joinCall = (presence: ReturnType<typeof fakePresence>) => presence.publish(ME, { type: 'call', id: 'call:1' });
+
+  it('leaves them off on arrival, with the switch in the call’s menu rather than on the rail', () => {
+    const { store, presence } = setup({ startOn: true, settings: { cursorsOnArrival: false } });
+    expect(store.cursorsOn()).toBe(false);
+    expect(presence.published).toEqual([]);
+    expect(store.canShareCursors()).toBe(true);
+    expect(store.cursorsOnRail()).toBe(false);
+  });
+
+  it('turns off cursors arriving turned on when it says so late, and not ones the person turned on', () => {
+    const effects: (() => void)[] = [];
+    const settings: Record<string, boolean> = {};
+    const { store } = setup({ startOn: true, effects, settings });
+    expect(store.cursorsOn()).toBe(true);
+    settings.cursorsOnArrival = false;
+    for (const fn of effects) fn();
+    expect(store.cursorsOn()).toBe(false);
+
+    store.toggleCursors();
+    for (const fn of effects) fn();
+    expect(store.cursorsOn()).toBe(true);
+  });
+
+  it('ends them with the call', () => {
+    const effects: (() => void)[] = [];
+    const { store, presence } = setup({ effects, settings: { cursorsOnArrival: false } });
+    joinCall(presence);
+    for (const fn of effects) fn();
+    store.toggleCursors();
+    expect(store.cursorsOn()).toBe(true);
+
+    presence.kernel.clearActivity('call', 'call:1');
+    for (const fn of effects) fn();
+    expect(store.cursorsOn()).toBe(false);
+  });
+});
+
+describe('a deployment without trails', () => {
+  it('draws each cursor with no trail, and nothing for this agent’s own pointer', () => {
+    const { store, wire, view } = setup({ settings: { trails: false } });
+    store.toggleCursors();
+    wire.agent(ANA).channel('live').publish({ v: LIVE_PROTOCOL_VERSION, seq: 1, kind: 'cursor', at: WORLD });
+    view.move({ ...WORLD, x: 30 });
+    const marks = view.decorations();
+    expect(marks.map((mark) => mark.id)).toEqual([ANA]);
+    expect(marks[0].trail).toBe(false);
   });
 });
 
@@ -454,7 +554,29 @@ describe('receiving a peer’s cursor', () => {
     // Eased, because a cursor arrives in steps and is drawn as continuous movement; keyed by did, so
     // there is an element for the transition to run on.
     expect(mark.ease).toBe(true);
+    // With a trail where the deployment says nothing: trails are on unless it turns them off.
+    expect(mark.trail).toBe(true);
     expect(mark.node.type).toBe('we-live-cursor');
+  });
+});
+
+describe('this agent’s own pointer', () => {
+  it('draws only its trail, and only while the pointer is shared', () => {
+    const { store, view } = setup();
+    view.move(WORLD);
+    // Not shared: nothing of this agent's own is drawn.
+    expect(view.decorations()).toEqual([]);
+
+    store.toggleCursors();
+    view.move({ ...WORLD, x: 30 });
+    const [own] = view.decorations();
+    expect(own).toMatchObject({ id: OWN_MARK_ID, trail: true, trailOnly: true, at: { x: 30 } });
+
+    view.move(null);
+    expect(view.decorations()).toEqual([]);
+    view.move(WORLD);
+    store.toggleCursors();
+    expect(view.decorations()).toEqual([]);
   });
 });
 
@@ -526,14 +648,15 @@ describe('the wheel', () => {
 
 describe('when the call ends', () => {
   /*
-    The switches for sharing the pointer and taking the wheel live in the call's More menu, which is
-    gone once the call is. Left on past it, neither could be turned off from anywhere.
+    The switch for taking the wheel lives in the call's More menu, which is gone once the call is. Left
+    on past it, the wheel could not be released from anywhere. Cursors are not the call's: their switch
+    is on the rail, and they stay as they were.
   */
   const joinCall = (presence: ReturnType<typeof fakePresence>) => presence.publish(ME, { type: 'call', id: 'call:1' });
 
-  it('stops sharing the pointer and gives up the wheel, since nothing left on screen could', () => {
+  it('gives up the wheel, since nothing left on screen could, and leaves cursors on', () => {
     const effects: (() => void)[] = [];
-    const { store, presence, wire } = setup({ effects });
+    const { store, presence } = setup({ effects });
     joinCall(presence);
     for (const fn of effects) fn();
     store.toggleCursors();
@@ -544,11 +667,10 @@ describe('when the call ends', () => {
     presence.kernel.clearActivity('call', 'call:1');
     for (const fn of effects) fn();
 
-    expect(store.cursorsOn()).toBe(false);
+    expect(store.cursorsOn()).toBe(true);
     expect(store.driving()).toBe(false);
-    expect(presence.cleared).toContainEqual({ type: 'live', id: undefined });
     expect(presence.cleared).toContainEqual({ type: 'driving', id: undefined });
-    expect(published(wire).at(-1)).toMatchObject({ kind: 'cursor', at: null });
+    expect(presence.cleared).not.toContainEqual({ type: 'live', id: undefined });
   });
 
   it('leaves them alone where there never was a call to end', () => {

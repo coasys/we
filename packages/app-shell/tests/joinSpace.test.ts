@@ -56,8 +56,8 @@ describe('the way into a space you were invited to', () => {
       flag and said nothing — so a slow join was indistinguishable from a hang, which is exactly when
       somebody presses the button a second time.
     */
-    expect(modalJson, 'the slow-join line').toContain('spaceStore.joinSlow');
-    expect(modalJson, 'and the failure').toContain('spaceStore.joinError');
+    expect(modalJson, 'the slow-join line').toContain('weApp.spaces.joinSlow');
+    expect(modalJson, 'and the failure').toContain('weApp.spaces.joinError');
   });
 });
 

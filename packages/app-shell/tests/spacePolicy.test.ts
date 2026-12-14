@@ -14,6 +14,7 @@ import {
   createPolicyCheck,
   describePolicy,
   type GovernedSpace,
+  mayIn,
   OPEN_POLICY,
   policyInForce,
   policyView,
@@ -262,6 +263,25 @@ describe('canFrom', () => {
     expect(canFrom(view('did:ann'), 'CollectionBlock.create')).toBe(true);
     expect(canFrom(view('did:muted'), 'CollectionBlock.create')).toBe(false);
     expect(canFrom({ ...view('did:ann'), loaded: false }, 'CollectionBlock.create')).toBe(false);
+  });
+});
+
+describe('mayIn', () => {
+  const community: GovernedSpace = { ...standing, policy: COMMUNITY_POLICY };
+  const open: GovernedSpace = { ...standing, policy: OPEN_POLICY };
+  const spaceTemplate = { id: 't1', author: 'did:admin' };
+
+  it('keeps a space’s template to its author and its admins under community', () => {
+    expect(mayIn(community, 'did:ann', 'Template.edit', spaceTemplate)).toBe(false);
+    expect(mayIn(community, 'did:admin', 'Template.edit', spaceTemplate)).toBe(true);
+    expect(mayIn(community, 'did:ann', 'Template.edit', { id: 't2', author: 'did:ann' })).toBe(true);
+    expect(mayIn(community, 'did:ann', 'Space.edit', { id: 's', author: 'did:admin' })).toBe(false);
+  });
+
+  it('lets any member change it in an open space, and anyone but the muted make something', () => {
+    expect(mayIn(open, 'did:ann', 'Template.edit', spaceTemplate)).toBe(true);
+    expect(mayIn(community, 'did:ann', 'TaskBlock.create')).toBe(true);
+    expect(mayIn(community, 'did:muted', 'TaskBlock.create')).toBe(false);
   });
 });
 

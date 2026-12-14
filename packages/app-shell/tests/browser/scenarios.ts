@@ -6,6 +6,7 @@
  * the assertions live beside the cases, so one scenario can be measured several ways.
  */
 import { resolveParts } from '@shared/registries/moduleParts';
+import { provenanceOf } from '@shared/stores/BundleStore';
 import { feedView } from '@we/module-feed';
 import { transcriptLines } from '@we/module-transcribe';
 import {
@@ -31,6 +32,7 @@ import {
   treeRow,
 } from '@we/template-kit';
 import {
+  assistantHeader,
   bootScreen,
   bundlePrompt,
   createSpaceModal,
@@ -821,6 +823,28 @@ const squareLoading = (): Scenario => ({
  * a shadow root, and it is what showed the document's rule never reached one. Two live dots, so the
  * case can see two copies move in step; two badges, the size a bar draws and the size the tree does.
  */
+/** Gradient buttons, an icon alone and with a label, the label over the gradient (`gradientButtonsLook`). */
+const gradientButtons = (): Scenario => ({
+  node: {
+    type: 'Row',
+    props: { gap: '400', p: '400', ay: 'center' },
+    children: [
+      {
+        type: 'we-button',
+        props: { id: 'mic', gradient: true, square: true, size: 'sm', r: 'full' },
+        children: [{ type: 'we-icon', props: { name: 'microphone', size: 'sm' } }],
+      },
+      {
+        type: 'we-button',
+        props: { id: 'labelled', gradient: true },
+        children: [{ type: 'we-icon', props: { name: 'sparkle', size: 'sm' } }, 'Create'],
+      },
+      { type: 'we-button', props: { id: 'plain' }, children: ['Plain'] },
+    ],
+  },
+  tables: {},
+});
+
 const animatedIcons = (): Scenario => ({
   node: {
     type: 'Column',
@@ -1817,12 +1841,20 @@ const bundleInstallPrompt = (): Scenario => ({
         author: 'Levels Naturalists',
         fileName: 'field-guide.bundle.json',
         updates: '',
+        // The host's own sentence, as the store writes it for an unsigned file.
+        provenance: provenanceOf({
+          fileName: 'field-guide.bundle.json',
+          author: 'Levels Naturalists',
+          updates: '',
+          check: { level: 'unverified' } as never,
+          newAuthor: false,
+        }),
         adds: [
           'Its own app, “Field Guide” — the chrome around every space',
           '3 sections: “Species”, “Sightings”, “Map”',
         ],
         capabilities: ['Read and write the content of this space'],
-        blocked: ['runtimeStore.trustAgent'],
+        blocked: ['weApp.runtime.trustAgent'],
         modulesToTurnOn: ['Polls'],
         modulesNotInBuild: ['globe'],
         recordTypes: ['Species', 'Sighting'],
@@ -1934,13 +1966,54 @@ const safeModeLeaving = (): Scenario => ({
 });
 
 /**
- * A rail shaped like the Coasys app's: 72px closed with a border, a reorderable group of spaces with
- * a row at its foot that opens a menu, and a footer holding an icon row and a person behind a menu.
+ * A rail shaped like the Coasys app's: 72px closed with a border, a reorderable group of spaces (each
+ * with a settings cog at its end, as WE's sidebar draws them) with a row at its foot that opens a
+ * menu, and a footer holding an icon row and a person behind a menu.
  * Every kind of row the rail draws, in each of the two places a row can sit.
  */
+/**
+ * The top of the space's assistant at the two widths it is drawn at: over a new space, and in its
+ * panel. A long description, which has to stop short of the people and the call, and an admin, who
+ * gets the pencil.
+ */
+const assistantTop = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { gap: '600', p: '400', bg: 'page' },
+    children: [1100, 440].map((width) => ({
+      type: 'Column',
+      props: { width: `${width}px`, px: '400', py: '300', border: '1px solid border', r: '300' },
+      children: [assistantHeader],
+    })),
+  },
+  tables: {},
+  stores: {
+    spaceStore: {
+      mutedDids: [],
+      members: [],
+      currentSpace: {
+        id: 'space-1',
+        uuid: 'space-1',
+        name: 'Riverside Book Club',
+        description:
+          'We meet on the first Thursday of the month to argue about what to read next, and sometimes to read it.',
+        avatar: '',
+      },
+    },
+    policyStore: { canAdministerCurrentSpace: true },
+  },
+});
+
 const appRail = (): Scenario => {
   const space = (id: string, name: string) =>
-    railItem({ id, avatar: { src: '', name, hash: id }, label: name, onClick: { $setLocal: 'picked', value: id } });
+    railItem({
+      id,
+      avatar: { src: '', name, hash: id },
+      label: name,
+      onClick: { $setLocal: 'picked', value: id },
+      // A space's settings beside it, as WE's sidebar draws them.
+      action: { icon: 'gear', label: 'Space settings', onClick: { $setLocal: 'cog', value: id } },
+    });
   const menu = (label: string, row: SchemaNode): SchemaNode => ({
     type: 'DropdownMenu',
     props: { placement: 'right-start', items: [{ id: 'one', label }] },
@@ -1956,11 +2029,12 @@ const appRail = (): Scenario => {
           expandedWidth: '256px',
           position: 'static',
           border: '1px solid border',
-          localState: { picked: { type: 'string', initial: '' } },
+          localState: { picked: { type: 'string', initial: '' }, cog: { type: 'string', initial: '' } },
           footer: {
             type: 'Column',
             props: { width: '100%', gap: '200' },
             children: [
+              { type: 'span', props: { id: 'cog-pressed', 'data-cog': { $: 'local.cog' } } },
               railItem({ icon: 'gear-six', label: 'Settings' }),
               menu(
                 'Profile',
@@ -2457,6 +2531,45 @@ const spaceGateScenario = (gate: 'join' | 'initialize', theme?: Record<string, u
  * A card that lights on hover, with a border at rest: the state stylesheet once reset each side its
  * element had not named, so it drew no border at all, lit or not.
  */
+/**
+ * A segment button whose padding grows at a wider tier, and which only recolours when hovered. In a
+ * surface of its own, so its `smUpProps` answer to the width.
+ */
+const hoverKeepsTier = (): Scenario => ({
+  node: {
+    type: '$surface',
+    children: [
+      {
+        type: 'Row',
+        props: {
+          'data-probe': 'segment',
+          px: '300',
+          py: '200',
+          r: 'pill',
+          color: 'text-muted',
+          smUpProps: { px: '400' },
+          hoverProps: { color: 'text' },
+        },
+        children: ['Marketplace'],
+      },
+    ],
+  },
+  tables: {},
+});
+
+/** Two grid cells of different heights: one asked to sit at the top of its row, one left to stretch. */
+const gridAlign = (): Scenario => ({
+  node: {
+    type: 'Grid',
+    props: { template: '1fr 1fr', gap: '400', p: '400', ay: 'start', bg: 'page' },
+    children: [
+      { type: 'Column', props: { 'data-probe': 'short', p: '300', bg: 'surface' }, children: ['Short'] },
+      { type: 'Column', props: { 'data-probe': 'tall', height: '240px', bg: 'surface' }, children: ['Tall'] },
+    ],
+  },
+  tables: {},
+});
+
 const borderWithHover = (): Scenario => ({
   node: {
     type: 'Column',
@@ -2596,7 +2709,7 @@ const coasysSpecMap = (): Scenario => {
  */
 function hostStandIns(): Record<string, unknown> {
   // What answers a list or a map answers an empty one; anything else answers nothing.
-  const lists = ['currentDatasetEntities', 'datasets', 'taskStates', 'profiles', 'testPeople', 'spaceShapes'];
+  const lists = ['currentDatasetEntities', 'datasets', 'taskStates', 'profiles', 'testPeople', 'spaceDefined'];
   const maps = ['byRecord', 'displays', 'coveredInset'];
   const store = (): unknown =>
     new Proxy(
@@ -2686,7 +2799,7 @@ const coasysFlowsPage = (): Scenario => {
             hint: '',
             lanes: [],
             exceptions: [],
-            recordsLoaded: true,
+            recordsStatus: { state: 'ready' },
             records: [
               record('r1', 'Fix the roof', 'Checking'),
               record('r2', 'Paint the gate', 'Draft'),
@@ -2772,7 +2885,7 @@ const coasysLockup = (): Scenario => {
     // A desktop's rail: on a phone the mark is the Menu button in a bar, which signing in does not
     // fade onto from the sign-in screen's corner.
     const props = n.props as { condition?: unknown; else?: unknown } | undefined;
-    if (n.type === '$if' && JSON.stringify(props?.condition) === JSON.stringify({ $: 'layoutStore.narrowWindow' }))
+    if (n.type === '$if' && JSON.stringify(props?.condition) === JSON.stringify({ $: 'weApp.layout.narrowWindow' }))
       return band(props?.else);
     if (Array.isArray(n.children) && n.children.some(isMark)) return structuredClone(n) as SchemaNode;
     for (const v of Object.values(n)) {
@@ -2896,9 +3009,8 @@ const coasysTreeDna = (): Scenario => {
         ],
       },
       spaceStore: {
-        currentSpace: { id: 'space-1', root: 'root' },
+        currentSpace: { id: 'space-1', root: 'root', defaultTemplateId: 'coasys-space' },
         members: [],
-        spaceDefaultTemplateId: 'coasys-space',
         taskStates: [
           {
             id: 'st-todo',
@@ -2937,7 +3049,7 @@ const coasysTreeDna = (): Scenario => {
           sentences: ['Members can make anything.', 'People can change and delete what they made.'],
         },
       },
-      shapeStore: { spaceShapes: [{ id: 'shape-hive', name: 'Hive', icon: 'hexagon' }] },
+      shapeStore: { spaceDefined: [{ id: 'shape-hive', name: 'Hive', icon: 'hexagon' }] },
       // Another app's class, and WE's plumbing an older version wrote under another IRI.
       datasetStore: {
         currentDatasetEntities: [
@@ -3152,7 +3264,7 @@ const holderOf = (value: unknown, match: (node: SchemaNode) => boolean): SchemaN
 const devicesEncMismatch = (): Scenario => {
   const page = holderOf(
     settingsTemplate,
-    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'weApp.devices.encMismatch',
   );
   if (!page) throw new Error('Settings has no Devices page with the enc-key warning');
   const row = (keyId: string, thisDevice: boolean, addedSeq: number) => ({
@@ -3204,7 +3316,7 @@ const devicesEncMismatch = (): Scenario => {
 const devicesEndedHolders = (): Scenario => {
   const page = holderOf(
     settingsTemplate,
-    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'deviceStore.encMismatch',
+    (n) => n.type === '$if' && (n.props?.condition as { $?: string } | undefined)?.$ === 'weApp.devices.encMismatch',
   );
   if (!page) throw new Error('Settings has no Devices page');
   const row = (keyId: string, ended: 'active' | 'unlinked' | 'revoked', master: string) => ({
@@ -3845,6 +3957,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:community': () => viewSlotScenario('community'),
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
+  'grid:align': gridAlign,
+  'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,
   'signIn:we': signInScreen,
@@ -3858,6 +3972,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'settings:devices-ended-holders': devicesEndedHolders,
   'tree:caret-end': treeCaretEnd,
   'rail:app': appRail,
+  'assistant:top': assistantTop,
   'shell:settings': shellSettings,
   'shell:space-settings': spaceSettingsPanelScenario,
   'shell:landing': shellLanding,
@@ -3906,6 +4021,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:token-offsets': tokenOffsets,
   'ds:square-loading': squareLoading,
   'ds:animated-icons': animatedIcons,
+  'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
   'ds:pinned-page': pinnedPage(120),
   'ds:pinned-short': pinnedPage(20),

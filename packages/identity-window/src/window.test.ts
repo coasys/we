@@ -313,6 +313,44 @@ describe('the enter-code screen', () => {
   });
 });
 
+describe('the enter-offer screen', () => {
+  beforeEach(() => document.body.replaceChildren());
+
+  const open = async (first: Screen) => {
+    vi.resetModules();
+    const { runIdentityWindow } = await import('./window');
+    const sent: StepInput[] = [];
+    runIdentityWindow({
+      start: () => Promise.resolve(first),
+      step: (input) => {
+        sent.push(input);
+        return Promise.resolve({ screen: 'failed', message: 'unused' });
+      },
+      cancel: () => Promise.resolve(null),
+      finish: () => Promise.resolve(),
+    });
+    await vi.waitFor(() => expect(document.querySelector('input[type=text]')).not.toBeNull());
+    return sent;
+  };
+
+  it('asks for the link alone, with no host address', async () => {
+    await open({ screen: 'enter-offer', error: null });
+    expect(document.querySelectorAll('input[type=text], input[type=url]')).toHaveLength(1);
+    expect(document.body.textContent).not.toContain('Host address');
+    expect(document.querySelector<HTMLInputElement>('input[type=text]')!.value).toBe('');
+  });
+
+  it('shows the link the person gave again, with the error, and sends it on Continue', async () => {
+    const sent = await open({ screen: 'enter-offer', error: 'that offer has expired', link: 'coasys:offer:1:x' });
+    expect(document.querySelector<HTMLInputElement>('input[type=text]')!.value).toBe('coasys:offer:1:x');
+    expect(document.body.textContent).toContain('that offer has expired');
+    Array.from(document.querySelectorAll('button'))
+      .find((b) => b.textContent === 'Continue')!
+      .click();
+    expect(sent).toEqual([{ kind: 'offer', link: 'coasys:offer:1:x' }]);
+  });
+});
+
 /** The text of the elements `input` names in `attribute`. */
 const describedBy = (input: HTMLInputElement, attribute = 'aria-describedby') =>
   document.getElementById(input.getAttribute(attribute) ?? '')?.textContent;

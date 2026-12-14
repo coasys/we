@@ -7,6 +7,7 @@ import {
   AgentSettings,
   Amendment,
   AudioBlock,
+  BundleListing,
   CalloutBlock,
   CodeBlock,
   CollectionBlock,
@@ -259,6 +260,8 @@ export const SPACE_MODELS = [
   Amendment,
   Template,
   Theme,
+  // An app listed in the marketplace, which is a space: beside the templates and themes listed there.
+  BundleListing,
   WeNode,
   AudioBlock,
   CalloutBlock,

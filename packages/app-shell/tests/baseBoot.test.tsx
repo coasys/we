@@ -100,12 +100,14 @@ describe('what a base screen is drawn with', () => {
     expect(BASE_TIER.slice(0, PRE_SIGN_IN_TIER.length)).toEqual([...PRE_SIGN_IN_TIER]);
   });
 
-  it('is a bag of baseStore alone, holding every member a template may name and none of the wiring', () => {
+  it('is a bag of weApp.start alone, holding every member a template may name and none of the wiring', () => {
     const { store, dispose } = build();
     try {
-      const bag = baseBag(store) as unknown as Record<string, Record<string, unknown>>;
-      const stores = Object.keys(bag).filter((key) => key.endsWith('Store'));
-      expect(stores).toEqual(['baseStore']);
+      const all = baseBag(store) as unknown as Record<string, Record<string, Record<string, unknown>>>;
+      expect(Object.keys(all).filter((key) => key.endsWith('Store'))).toEqual([]);
+      const areas = Object.entries(all.weApp).filter(([, members]) => Object.keys(members).length);
+      expect(areas.map(([area]) => area)).toEqual(['start']);
+      const bag = { baseStore: all.weApp.start };
       const surface = Object.entries(TEMPLATE_SURFACE.baseStore!);
       const named = surface.flatMap(([name, spec]) => (spec === 'wiring' ? [] : [[name, spec] as const]));
       // Nothing of the store is past the tier: a member added outside it would be dropped here.
@@ -182,6 +184,7 @@ describe('deploymentBase', () => {
     pages: [],
     themes: [],
     recordTypes: [],
+    requiredRecordTypes: {},
     workflows: [],
     starters: [],
     operations: {},
@@ -403,7 +406,7 @@ describe('BaseBoot', () => {
     // The press needs a trusted event: what the drawn row invokes is read from the base and invoked.
     const row = findNode(
       deploymentBase(SEED)!.template,
-      (n) => n.type === 'we-button' && JSON.stringify(n.props?.onClick) === '{"$invoke":"baseStore.signIn"}',
+      (n) => n.type === 'we-button' && JSON.stringify(n.props?.onClick) === '{"$invoke":"weApp.start.signIn"}',
     );
     expect(row).toBeTruthy();
     await store().signIn();
@@ -501,7 +504,7 @@ describe('BaseBoot', () => {
     // what the drawn control invokes is read from the deployment's own base, and invoked as a press would.
     const connect = findNode(deploymentBase(SEED)!.template, (n) => n.id === 'base__connect');
     const button = connect && findNode(connect, (n) => n.type === 'we-button' && n.children?.[0] === 'Try again');
-    expect(button?.props?.onClick).toEqual({ $invoke: 'baseStore.retry' });
+    expect(button?.props?.onClick).toEqual({ $invoke: 'weApp.start.retry' });
     const before = reads;
     await store.retry();
     expect(reads).toBeGreaterThan(before);
@@ -533,7 +536,7 @@ describe('BaseBoot', () => {
     expect(screen.queryByText('Connecting…')).toBeNull();
     expect(screen.getByText('Connect to This computer').closest('we-button')).toBeTruthy();
     expect(fallbackButton('Connect to')?.props?.onClick).toEqual({
-      $invoke: 'baseStore.choose',
+      $invoke: 'weApp.start.choose',
       args: [{ $: 'place.id' }],
     });
     refuse = false;
@@ -553,7 +556,7 @@ describe('BaseBoot', () => {
     await until(() => screen.queryByText("Couldn't load the list: the shell did not answer") !== null);
     expect(store().stage()).toBe('connect');
     expect(screen.getByText('Try again').closest('we-button')).toBeTruthy();
-    expect(fallbackButton('Try again')?.props?.onClick).toEqual({ $invoke: 'baseStore.retry' });
+    expect(fallbackButton('Try again')?.props?.onClick).toEqual({ $invoke: 'weApp.start.retry' });
     fail = false;
     await store().retry();
     await until(() => mounted.apps === 1);

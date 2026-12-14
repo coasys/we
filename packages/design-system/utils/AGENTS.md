@@ -231,7 +231,7 @@ the item is never asked to be narrower than its content in the first place.
 | Prop | Type | Description |
 |------|------|-------------|
 | bg | ColorValue | Background color (token) |
-| bgImage | string | Background image — a URL, or a CSS gradient (linear-, radial- or conic-gradient, including several comma-separated for a mesh). Sets background-image, defaults background-size to cover, background-position to center, background-repeat to no-repeat. Composes with bg, which paints beneath it — one element's own picture. A surface role in `bg` (`page`, `surface`, `surface-raised`, …) already wears the theme's image for that kind of surface, if its theme sets one; bgImage replaces it there |
+| bgImage | string | Background image — a URL, or a CSS gradient (linear-, radial- or conic-gradient, including several comma-separated for a mesh). A role named inside a gradient is the theme's colour — `radial-gradient(circle at 70% 0%, accent-soft, transparent 70%)`, or a share of one with `color-mix(in oklch, accent 14%, transparent)` — so a wash follows the theme, a scoped `theme` included; a bare palette word (`red`) keeps CSS's meaning there. Sets background-image, defaults background-size to cover, background-position to center, background-repeat to no-repeat. Composes with bg, which paints beneath it — one element's own picture. A surface role in `bg` (`page`, `surface`, `surface-raised`, …) already wears the theme's image for that kind of surface, if its theme sets one; bgImage replaces it there |
 | bgFit | "cover" \| "contain" | Background image sizing (default: "cover") — only meaningful with bgImage |
 | bgPosition | string | Background image position (default: "center", e.g. "top", "50% 20%") — only meaningful with bgImage |
 | bgImageOpacity | number | Fades bgImage only (0–1), independent of the element's own content/opacity — only meaningful with bgImage |
@@ -252,6 +252,9 @@ the item is never asked to be narrower than its content in the first place.
 | x | number \| string | Horizontal offset from where the element would otherwise sit. A bare number is px; a string carries its own unit. Composes into `transform` |
 | y | number \| string | Vertical offset, same rules |
 | rotate | number \| string | Degrees clockwise about the element's own centre. A bare number is degrees |
+| filter | string | CSS filter functions: `'grayscale(1)'`, `'sepia(0.4) contrast(1.2)'`, `'blur(4px)'`, `'drop-shadow(…)'`, or `'none'`. No `url()` — a value with one is dropped |
+| blend | "normal" \| "multiply" \| "screen" \| "overlay" \| "soft-light" \| "darken" \| "lighten" \| "difference" \| … | How it mixes with what is behind it (mix-blend-mode). `multiply` lays ink on paper |
+| clip | string | Where it is cut (clip-path): one basic shape — `'polygon(…)'`, `'inset(… round 8px)'`, `'circle(50%)'`, `'ellipse(…)'`, `"path('M…')"` — or `'none'`. No `url()` |
 | transition | string | CSS transition. Durations may be animation tokens (`'0'`–`'500'`): `'width 300 ease-in-out'`. Prefer the token — a theme's animationSpeed preset overrides those, so `300` respects a reduced-motion setting where `300ms` overrides it. Use for a property whose *value* changes in place (a width bound to a local); for something appearing and disappearing use `$if`/`$animate` transitions instead |
 | r | RadiusValue | Border radius (all corners) |
 | rt | RadiusValue | Border radius top |
@@ -283,6 +286,22 @@ descendants, as any transform does.
 
 They are meaningful anywhere, and they are *coordinates* inside a `Canvas`, whose `artboard`
 declares what space those numbers are in.
+
+**Treating a picture: `filter`, `blend`, `clip`.** They are `transform`'s neighbours, so they take
+`hoverProps` and `*UpProps` and can be bound to a record:
+
+```json
+{ "type": "we-image", "props": {
+  "src": { "$": "row.image" },
+  "filter": { "$": "row.mono ? 'grayscale(1) contrast(1.1)' : 'none'" },
+  "blend": "multiply",
+  "hoverProps": { "filter": "none" } } }
+```
+
+A photograph printed in grey that comes up in colour under the pointer; `blend: 'multiply'` sits it in
+the page like ink. `clip` cuts a box to a shape — a die-cut header is a `Row` with
+`clip: 'polygon(0 0, 100% 0, 100% 72%, 62% 72%, 58% 100%, 0 100%)'` — and what is cut away takes no
+pointer.
 
 ### Flex (Container)
 

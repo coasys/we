@@ -25,20 +25,26 @@
  * be interpreted, what the generate button would do, what a hint editor opens on — are plain
  * functions beside it in `shared/shapes/`; this file decides when they are asked.
  */
+import type { ModelDefinition } from '@we/agent-tools';
 import {
+  CORE_RECORD_NAMESPACE,
   type DatasetHandle,
+  type EntityManifest,
   ModuleSchemasRefused,
   type ShapeInput,
+  shapeNamespace,
   type ShapeStore as ShapeStorage,
   trace,
   validateManifest,
 } from '@we/backend-shared';
 import { createJsonShapeStore, getRegisteredEntityNames, Shape } from '@we/entities';
+import { CORE_MANIFEST } from '@we/entities/manifest';
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { BundleRecordType } from '@we/schema-shared';
 
 import { generateShapeDraft as runShapeGeneration, type ShapeGenerationTransport } from '../ai/shapeGeneration';
+import { bundleTypeIri, requiredRecordTypeProblems, storedTypeIri } from '../bundles/requiredRecordTypes';
 import { distinctSignal } from '../distinctSignal';
 import { hostSlot } from '../hostSlot';
 import { interpretationCandidatesOf } from '../kernels/recordCatalog';
@@ -53,6 +59,7 @@ import {
 import {
   additiveViolations,
   authoredFields,
+  draftFromDefinition,
   draftToManifest,
   emptyDraftProperty,
   emptyDraftRelationship,
@@ -89,23 +96,23 @@ import type { SessionStore } from './SessionStore';
 export interface ShapeStore {
   // State
   /** The models this space carries, adoption problems included. */
-  spaceShapes: Accessor<SpaceShapeView[]>;
+  spaceDefined: Accessor<SpaceShapeView[]>;
   /** The backend has answered for the current space — empty means "none", not "not asked yet". */
   shapesLoaded: Accessor<boolean>;
   /** The wizard's draft, null while the wizard is closed. */
-  shapeDraft: Accessor<ShapeDraft | null>;
+  draft: Accessor<ShapeDraft | null>;
   /** The Shape record being edited, null when the draft is a new model. */
-  editingShapeId: Accessor<string | null>;
+  editingId: Accessor<string | null>;
   /** Wizard-facing validation errors from the last save attempt. */
   draftErrors: Accessor<string[]>;
   /** A save is in flight. */
-  savingShape: Accessor<boolean>;
+  savingDraft: Accessor<boolean>;
   /** AI generation is available — the agent has a Claude API key configured. */
   aiAvailable: Accessor<boolean>;
   /** A generation is in flight. */
   generating: Accessor<boolean>;
   /** Entities offering hint tuning here: core interpretable vocabulary plus this space's shapes. */
-  hintEntities: Accessor<HintEntityView[]>;
+  hintableTypes: Accessor<HintEntityView[]>;
   /**
    * What an interpretation pass could write in a dataset that may not be the one on screen — the
    * candidacy `recordStore.interpretable` lists for the space on screen: its shapes and
@@ -158,10 +165,10 @@ export interface ShapeStore {
 
   // Actions — wizard
   /** Open the wizard: empty for a new model, or pre-filled from a stored shape's definition. */
-  openModelEditor: (shapeRecordId?: string) => void;
-  cancelShapeWizard: () => void;
+  openRecordTypeEditor: (shapeRecordId?: string) => void;
+  cancelWizard: () => void;
   /** Set a top-level draft field: 'name' | 'description' | 'icon' | 'classHint'. */
-  setShapeField: (field: 'name' | 'description' | 'icon' | 'classHint', value: string) => void;
+  setDraftField: (field: 'name' | 'description' | 'icon' | 'classHint', value: string) => void;
   /** Choose which member is the interpretation dedup key; 'none' (or '') clears it. */
   setIdentityMember: (rowId: string) => void;
   /**
@@ -174,7 +181,7 @@ export interface ShapeStore {
   setNameMember: (rowId: string) => void;
   /**
    * Whether an AI extraction pass may write instances of the open draft — its own action rather
-   * than a `setShapeField` case because the value is a boolean and the field takes strings.
+   * than a `setDraftField` case because the value is a boolean and the field takes strings.
    */
   setInterpretable: (on: boolean) => void;
   /**
@@ -221,7 +228,7 @@ export interface ShapeStore {
    */
   /**
    * Generate a whole draft from free prose — every field, name and hints included. No wizard
-   * control is wired to this any more (the typed route is {@link generateShapeFields}); it stays
+   * control is wired to this any more (the typed route is {@link generateFields}); it stays
    * because it is the engine a spoken route needs: transcription in, the same review form out.
    */
   generateShapeDraft: (description: string) => Promise<void>;
@@ -230,7 +237,7 @@ export interface ShapeStore {
    * The complement of {@link generateShapeDraft}: that flow starts from prose and replaces the
    * whole draft; this one respects the fields the author typed and fills in the structure.
    */
-  generateShapeFields: () => Promise<void>;
+  generateFields: () => Promise<void>;
   /**
    * What the generate button would do right now — label it from this, and disable it on 'none'.
    *
@@ -259,17 +266,30 @@ export interface ShapeStore {
   /** Validate, store and adopt the draft. Errors land in `draftErrors`; success closes the wizard. */
   saveShapeDraft: () => Promise<void>;
   /**
-   * Write record types a bundle brings into a space — the one on screen, or the joined dataset
-   * `datasetId` names — and adopt them, skipping any the space already has from the same bundle.
-   * Resolves with why each could not be added (empty when all were). The caller decides who may: this
-   * is wiring, not template API.
+   * Define a new kind of record in the space on screen, from a plain definition rather than the
+   * wizard's draft — what the assistant's `define_model` calls. The same checks and the same save
+   * as the wizard's; answers the model's name, and throws with the reasons where it cannot.
    */
-  addRecordTypes: (bundleId: string, types: readonly BundleRecordType[], datasetId?: string) => Promise<string[]>;
+  defineModel: (definition: ModelDefinition) => Promise<string>;
+  /**
+   * Write record types a bundle brings into a space — the one on screen, or the joined dataset
+   * `datasetId` names — and adopt them, skipping any the space already has under the same IRI.
+   * `required` is what the bundle's templates name by IRI and do not bring (`meta.requires.recordTypes`):
+   * a space that does not hold each under its name is refused before anything is written. Resolves
+   * with why each could not be added (empty when all were). The caller decides who may: this is
+   * wiring, not template API.
+   */
+  addRecordTypes: (
+    bundleId: string,
+    types: readonly BundleRecordType[],
+    datasetId?: string,
+    required?: Readonly<Record<string, string>>,
+  ) => Promise<string[]>;
   /** Delete a shape record. Its installed shape and data remain in the space (uninstall semantics are deliberate). */
-  deleteModel: (shapeRecordId: string) => Promise<void>;
+  deleteRecordType: (shapeRecordId: string) => Promise<void>;
 
   // Actions — hints
-  openModelHints: (entity: string) => Promise<void>;
+  openRecordTypeHints: (entity: string) => Promise<void>;
   closeHintEditor: () => void;
   /**
    * Whether the open hint editor holds unsaved edits — what a discard guard reads.
@@ -324,7 +344,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
   const [shapesReadFor, setShapesReadFor] = signal<string | null>(null);
   const NO_SHAPES: SpaceShapeView[] = [];
   const readForCurrent = () => shapesReadFor() === (datasetStore.currentDataset()?.id ?? null);
-  const spaceShapes = memo<SpaceShapeView[]>(() => (readForCurrent() ? loadedShapes() : NO_SHAPES));
+  const spaceDefined = memo<SpaceShapeView[]>(() => (readForCurrent() ? loadedShapes() : NO_SHAPES));
   const shapesLoaded = memo(() => shapesDone() && readForCurrent());
   /** Publish what a load found, for the dataset it was read in. */
   const setSpaceShapes = (views: SpaceShapeView[], uuid: string | undefined) =>
@@ -344,7 +364,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
   let openedDraft: string | null = null;
   const [editingShapeId, setEditingShapeId] = signal<string | null>(null);
   const [draftErrors, setDraftErrors] = signal<string[]>([]);
-  const [savingShape, setSavingShape] = signal(false);
+  const [savingDraft, setSavingShape] = signal(false);
   const [hintEditor, setHintEditor] = signal<HintEditorState | null>(null);
 
   /** The hint editor as it was when it opened, serialised — see `hintEditorDirty`. */
@@ -412,7 +432,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
   });
   const storage = (): ShapeStorage => schemas()?.shapes ?? jsonShapes;
 
-  const hintEntities = memo<HintEntityView[]>(() => hintEntitiesOf(spaceShapes()));
+  const hintableTypes = memo<HintEntityView[]>(() => hintEntitiesOf(spaceDefined()));
 
   /*
     The same rule read through a handle rather than the signals a switch fills — SpaceStore's
@@ -450,7 +470,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
   }
 
   const relationshipTargets = memo<RelationshipTargetOption[]>(() =>
-    relationshipTargetOptions(spaceShapes(), datasetStore.currentDatasetEntities()),
+    relationshipTargetOptions(spaceDefined(), datasetStore.currentDatasetEntities()),
   );
 
   /** Every named property of the open draft — what both member pickers choose from. */
@@ -467,7 +487,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   /** Entity names a shape may legitimately reference: core + foreign + this space's other shapes. */
   const knownEntityNames = (excludeShapeRecordId?: string) =>
-    knownEntityNamesOf(spaceShapes(), datasetStore.currentDatasetEntities(), excludeShapeRecordId);
+    knownEntityNamesOf(spaceDefined(), datasetStore.currentDatasetEntities(), excludeShapeRecordId);
 
   // ── The adoption rail ─────────────────────────────────────────────────────────
 
@@ -488,7 +508,10 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     const view = { name: shape.name, shapeId: shape.shapeId.replace('we://shapes/', '') };
     const manifest = shape.manifest;
     const started = platform.elapsed();
-    const classes = ports.declareInDataset(dataset, manifest, { moduleId: `shape/${view.shapeId}` });
+    const classes = ports.declareInDataset(dataset, manifest, {
+      moduleId: `shape/${view.shapeId}`,
+      namespace: shapeNamespace(shape.shapeId),
+    });
     const declared = platform.elapsed();
     try {
       if (install) await ports.installModules(dataset, Object.values(classes));
@@ -586,7 +609,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   // ── Wizard actions ────────────────────────────────────────────────────────────
 
-  function openModelEditor(shapeRecordId?: string): void {
+  function openRecordTypeEditor(shapeRecordId?: string): void {
     // A schema $invoke with no declared args passes the DOM event as the first argument, so
     // anything but a real id means "new model" — without this, the New button arrived carrying a
     // MouseEvent and the wizard refused to open.
@@ -607,7 +630,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       });
       return;
     }
-    const view = untrack(spaceShapes).find((s) => s.id === recordId);
+    const view = untrack(spaceDefined).find((s) => s.id === recordId);
     if (!view?.manifest) {
       resetGenerationState();
       toasts.error('This model has no readable definition to edit.');
@@ -639,17 +662,17 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   function requestCloseWizard(): void {
     // Evaluated on the click rather than memoised: rows are mutated in place without touching the
-    // signal (see the note below `cancelShapeWizard`), so nothing would notify a memo.
+    // signal (see the note below `cancelWizard`), so nothing would notify a memo.
     const work = untrack(() => draftHasWork(shapeDraft(), editingShapeId() ? { opened: openedDraft } : null));
     if (work) setConfirmDiscard(true);
-    else cancelShapeWizard();
+    else cancelWizard();
   }
 
   function cancelDiscard(): void {
     setConfirmDiscard(false);
   }
 
-  function cancelShapeWizard(): void {
+  function cancelWizard(): void {
     batch(() => {
       setConfirmDiscard(false);
       setConfirmReplaceFields(false);
@@ -671,7 +694,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     row *renders* (type, switches, reference target) and for structural edits (add/remove rows),
     which replace objects and accept the remount — there is no caret to lose in a select.
   */
-  function setShapeField(field: 'name' | 'description' | 'icon' | 'classHint', value: string): void {
+  function setDraftField(field: 'name' | 'description' | 'icon' | 'classHint', value: string): void {
     const draft = untrack(shapeDraft);
     /*
       Published, not mutated in place. In-place mutation is the *member rows'* concession — they
@@ -854,14 +877,14 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     // Computed fresh rather than read from the memo: member rows mutate in place (the focus
     // concession), so the memo can be a keystroke stale.
     if (untrack(() => generateIntentOf(shapeDraft(), lastGenerated())) === 'replace') setConfirmReplaceFields(true);
-    else void generateShapeFields();
+    else void generateFields();
   }
 
   function cancelReplaceFields(): void {
     setConfirmReplaceFields(false);
   }
 
-  async function generateShapeFields(): Promise<void> {
+  async function generateFields(): Promise<void> {
     const draft = untrack(shapeDraft);
     // Computed fresh rather than read from the memo, as above — and a stale intent here decides
     // whether rows somebody just typed are replaced without asking.
@@ -880,12 +903,75 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     });
   }
 
+  /**
+   * Validate, store and adopt a draft — the wizard's save and the assistant's `define_model` alike,
+   * so a kind of record an agent defines meets exactly the rules one a person defines does. Answers
+   * the model's name, or why it could not be saved (and which rows the reasons are about).
+   */
+  async function storeDraft(
+    draft: ShapeDraft,
+    dataset: DatasetHandle,
+    existing: SpaceShapeView | undefined,
+    known: string[],
+  ): Promise<{ ok: true; name: string } | { ok: false; errors: string[]; rows?: string[] }> {
+    const shapeUuid = existing?.shapeId.replace('we://shapes/', '') || platform.randomId();
+    const lowered = draftToManifest(draft, shapeUuid);
+    if (!lowered.ok) return { ok: false, errors: lowered.errors, rows: lowered.rows };
+    const entityName = Object.keys(lowered.manifest.entities)[0];
+    if (!existing && known.includes(entityName)) {
+      return { ok: false, errors: [`"${entityName}" already names a model here — pick another name.`] };
+    }
+    if (existing && entityName !== existing.name) {
+      return { ok: false, errors: ['Renaming a model is not supported yet — its name is how existing data is found.'] };
+    }
+    const gate = validateManifest(lowered.manifest, { externalEntities: known });
+    if (!gate.valid) return { ok: false, errors: gate.errors.map((e) => `${e.path}: ${e.message}`) };
+    if (existing?.manifest) {
+      const violations = additiveViolations(existing.manifest, gate.manifest);
+      if (violations.length) return { ok: false, errors: violations };
+    }
+
+    const shape: ShapeInput = {
+      name: entityName,
+      description: draft.description,
+      icon: draft.icon,
+      shapeId: `we://shapes/${shapeUuid}`,
+      version: existing ? existing.version + 1 : 1,
+      forkedFrom: existing?.forkedFrom ?? '',
+      manifest: gate.manifest,
+    };
+    // Installed before the record is saved, so a model the backend refuses leaves no record that
+    // every later visit would fail to adopt.
+    await adoptShape(shape, dataset);
+    await storage().save(dataset, shape, existing?.id);
+    /*
+      Ticking the switch is the space's decision, so it does not need making twice.
+
+      `extractable` on the entity is candidacy — it travels with the definition, so a fork of this
+      model lands elsewhere as something that space may switch on. Enrolling it in *this* space's
+      defaults is a separate fact, and asking for it separately would be the two-affordances-for-
+      one-intent problem: whoever ticked the box in this wizard is the community, saying yes, now.
+
+      Best-effort. The model is saved and adopted by this point, so a failure here is one setting
+      that did not stick, not a lost definition — and the space's own settings can fix it.
+    */
+    if (draft.extractable) {
+      try {
+        await interpretationEnroller.get()?.(entityName);
+      } catch (err) {
+        console.warn('ShapeStore: could not add the new model to this space’s extraction targets', err);
+      }
+    }
+    await loadShapes();
+    return { ok: true, name: entityName };
+  }
+
   async function saveShapeDraft(): Promise<void> {
     const draft = untrack(shapeDraft);
     const dataset = untrack(handle);
     if (!draft || !dataset) return;
     const editingId = untrack(editingShapeId);
-    const existing = editingId ? untrack(spaceShapes).find((s) => s.id === editingId) : undefined;
+    const existing = editingId ? untrack(spaceDefined).find((s) => s.id === editingId) : undefined;
     const known = untrack(() => knownEntityNames(editingId ?? undefined));
 
     batch(() => {
@@ -893,73 +979,18 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       setDraftErrors([]);
     });
     try {
-      const shapeUuid = existing?.shapeId.replace('we://shapes/', '') || platform.randomId();
-      const lowered = draftToManifest(draft, shapeUuid);
-      if (!lowered.ok) {
+      const saved = await storeDraft(draft, dataset, existing, known);
+      if (!saved.ok) {
         batch(() => {
-          setDraftErrors(lowered.errors);
+          setDraftErrors(saved.errors);
           // Open whatever the complaint is about: a message naming a field the reader cannot see
           // reads as a bug in the form rather than a mistake in the model.
-          setExpandedMembers([...new Set([...untrack(expandedMembers), ...lowered.rows])]);
+          if (saved.rows?.length) setExpandedMembers([...new Set([...untrack(expandedMembers), ...saved.rows])]);
         });
         return;
       }
-      const entityName = Object.keys(lowered.manifest.entities)[0];
-      if (!existing && known.includes(entityName)) {
-        setDraftErrors([`"${entityName}" already names a model here — pick another name.`]);
-        return;
-      }
-      if (existing && entityName !== existing.name) {
-        setDraftErrors(['Renaming a model is not supported yet — its name is how existing data is found.']);
-        return;
-      }
-      const gate = validateManifest(lowered.manifest, { externalEntities: known });
-      if (!gate.valid) {
-        setDraftErrors(gate.errors.map((e) => `${e.path}: ${e.message}`));
-        return;
-      }
-      if (existing?.manifest) {
-        const violations = additiveViolations(existing.manifest, gate.manifest);
-        if (violations.length) {
-          setDraftErrors(violations);
-          return;
-        }
-      }
-
-      const shape: ShapeInput = {
-        name: entityName,
-        description: draft.description,
-        icon: draft.icon,
-        shapeId: `we://shapes/${shapeUuid}`,
-        version: existing ? existing.version + 1 : 1,
-        forkedFrom: existing?.forkedFrom ?? '',
-        manifest: gate.manifest,
-      };
-      // Installed before the record is saved, so a model the backend refuses leaves no record that
-      // every later visit would fail to adopt.
-      await adoptShape(shape, dataset);
-      await storage().save(dataset, shape, existing?.id);
-      /*
-        Ticking the switch is the space's decision, so it does not need making twice.
-
-        `extractable` on the entity is candidacy — it travels with the definition, so a fork of this
-        model lands elsewhere as something that space may switch on. Enrolling it in *this* space's
-        defaults is a separate fact, and asking for it separately would be the two-affordances-for-
-        one-intent problem: whoever ticked the box in this wizard is the community, saying yes, now.
-
-        Best-effort. The model is saved and adopted by this point, so a failure here is one setting
-        that did not stick, not a lost definition — and the space's own settings can fix it.
-      */
-      if (draft.extractable) {
-        try {
-          await interpretationEnroller.get()?.(entityName);
-        } catch (err) {
-          console.warn('ShapeStore: could not add the new model to this space’s extraction targets', err);
-        }
-      }
-      cancelShapeWizard();
-      toasts.success(existing ? `Model "${entityName}" updated` : `Model "${entityName}" created`);
-      await loadShapes();
+      cancelWizard();
+      toasts.success(existing ? `Model "${saved.name}" updated` : `Model "${saved.name}" created`);
     } catch (err) {
       console.error('ShapeStore: saving shape failed', err);
       setDraftErrors([err instanceof Error ? err.message : String(err)]);
@@ -968,10 +999,24 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     }
   }
 
+  async function defineModel(definition: ModelDefinition): Promise<string> {
+    const dataset = untrack(handle);
+    if (!dataset) throw new Error('There is no space open to add a kind of record to.');
+    const saved = await storeDraft(
+      draftFromDefinition(definition),
+      dataset,
+      undefined,
+      untrack(() => knownEntityNames()),
+    );
+    if (!saved.ok) throw new Error(saved.errors.join(' '));
+    return saved.name;
+  }
+
   async function addRecordTypes(
     bundleId: string,
     types: readonly BundleRecordType[],
     datasetId?: string,
+    required: Readonly<Record<string, string>> = {},
   ): Promise<string[]> {
     const current = untrack(datasetStore.currentDataset);
     const target = datasetId ? untrack(datasetStore.datasets).find((d) => d.id === datasetId) : current;
@@ -986,12 +1031,12 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       reads as empty until its read lands, which would save a second record of a type it holds.
     */
     const loaded = onScreen && untrack(shapesLoaded);
-    let present: Map<string, { shapeId?: string }>;
-    // With nothing to add there is nothing to compare, and no read to make.
-    if (!types.length) {
+    let present: Map<string, { name: string; shapeId?: string; manifest?: EntityManifest | null }>;
+    // With nothing to add or check there is nothing to compare, and no read to make.
+    if (!types.length && !Object.keys(required).length) {
       present = new Map();
     } else if (loaded) {
-      present = new Map(untrack(spaceShapes).map((shape) => [shape.name, shape]));
+      present = new Map(untrack(spaceDefined).map((shape) => [shape.name, shape]));
     } else {
       present = new Map((await storage().list(dataset)).map((shape) => [shape.name, shape]));
     }
@@ -1003,6 +1048,17 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       the space's `Message` was refused as naming an unknown class.
     */
     const ownClasses = loaded || !types.length ? [] : ((await ports.foreignEntries(dataset).catch(() => [])) ?? []);
+    /*
+      What the app's templates name by IRI and do not bring (`meta.requires.recordTypes`): the space must
+      hold each under its name, or the app's sections would read another kind of record. Checked
+      before anything is adopted, so a space that cannot hold the app is left exactly as it was.
+    */
+    const missing = requiredRecordTypeProblems(required, {
+      core: new Map(Object.keys(CORE_MANIFEST.entities).map((name) => [name, `${CORE_RECORD_NAMESPACE}${name}`])),
+      space: new Map([...present.values()].map((shape) => [shape.name, storedTypeIri(shape)])),
+      bundle: new Map(types.map((type) => [type.name, bundleTypeIri(bundleId, type)])),
+    });
+    if (missing.length) return missing;
     const adopted: ShapeInput[] = [];
     let refused = false;
     for (const type of types) {
@@ -1010,7 +1066,8 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       const shapeId = `we://shapes/bundle/${bundleId}/${type.name}`;
       const already = present.get(type.name);
       if (already) {
-        if (already.shapeId !== shapeId)
+        // One type when the IRIs agree, whoever brought it: two apps using one vocabulary share it.
+        if (already.shapeId !== shapeId && storedTypeIri(already) !== bundleTypeIri(bundleId, type))
           problems.push(`it already has a kind of record called "${type.name}" that this app did not bring`);
         continue;
       }
@@ -1057,7 +1114,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     return problems;
   }
 
-  async function deleteModel(shapeRecordId: string): Promise<void> {
+  async function deleteRecordType(shapeRecordId: string): Promise<void> {
     const dataset = untrack(handle);
     if (!dataset) return;
     try {
@@ -1072,13 +1129,13 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
 
   // ── Hint editor actions ───────────────────────────────────────────────────────
 
-  async function openModelHints(entity: string): Promise<void> {
+  async function openRecordTypeHints(entity: string): Promise<void> {
     const ports = untrack(schemas);
     const dataset = untrack(handle);
     if (!ports || !dataset) return;
     setHintBusy(true);
     try {
-      const declared = declaredHintsOf(entity, untrack(spaceShapes));
+      const declared = declaredHintsOf(entity, untrack(spaceDefined));
       const editor = hintEditorStateOf(entity, declared, await ports.interpretationHints(dataset, entity));
       // What it looked like on open, so closing can tell an edit from a read. See `hintEditorDirty`.
       openedHints = JSON.stringify(editor);
@@ -1121,7 +1178,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
   }
 
   function setHintDraft(key: string, value: string): void {
-    // In-place for the same reason as setShapeField: every hint is a typed textarea, and nothing
+    // In-place for the same reason as setDraftField: every hint is a typed textarea, and nothing
     // rendered derives from hint text — save() reads the mutated editor state.
     const editor = untrack(hintEditor);
     if (!editor) return;
@@ -1163,7 +1220,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     try {
       await ports.resetInterpretationHints(dataset, editor.entity);
       toasts.success(`Hints for ${editor.entity} reset to defaults`);
-      await openModelHints(editor.entity);
+      await openRecordTypeHints(editor.entity);
     } catch (err) {
       console.error('ShapeStore: resetting hints failed', err);
       toasts.error('Resetting hints failed.');
@@ -1173,15 +1230,15 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
   }
 
   const store: ShapeStore = {
-    spaceShapes,
+    spaceDefined,
     shapesLoaded,
-    shapeDraft,
-    editingShapeId,
+    draft: shapeDraft,
+    editingId: editingShapeId,
     draftErrors,
-    savingShape,
+    savingDraft,
     aiAvailable,
     generating,
-    hintEntities,
+    hintableTypes,
     interpretationCandidatesFor,
     provideInterpretationEnroller: interpretationEnroller.provide,
     relationshipTargets,
@@ -1190,9 +1247,9 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     draftNameMember,
     hintEditor,
     hintBusy,
-    openModelEditor,
-    cancelShapeWizard,
-    setShapeField,
+    openRecordTypeEditor,
+    cancelWizard,
+    setDraftField,
     setIdentityMember,
     setNameMember,
     setInterpretable,
@@ -1208,7 +1265,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     commitDraft,
     replaceDraft,
     generateShapeDraft,
-    generateShapeFields,
+    generateFields,
     generateIntent,
     requestGenerateFields,
     confirmReplaceFields,
@@ -1217,9 +1274,10 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     confirmDiscard,
     cancelDiscard,
     saveShapeDraft,
+    defineModel,
     addRecordTypes,
-    deleteModel,
-    openModelHints,
+    deleteRecordType,
+    openRecordTypeHints,
     closeHintEditor,
     hintEditorDirty,
     setHintDraft,

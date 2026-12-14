@@ -286,7 +286,7 @@ either invisible or dangerous.
 
 > Classification is a security decision, not bookkeeping. Before the allowlist existed, every member
 > of every store was in the bag a template rendered against — 388 of them, including
-> `runtimeStore.trustAgent`, `accountStore.removeAccount` and the agent settings holding the API key.
+> `weApp.runtime.trustAgent`, `accountStore.removeAccount` and the agent settings holding the API key.
 > A template that merely _painted_ could log you out or trust an attacker's DID. Put a new member in
 > the narrowest group that works.
 

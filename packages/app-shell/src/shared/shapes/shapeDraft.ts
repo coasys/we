@@ -14,6 +14,7 @@
  * when editing so a rename can never re-mint the storage key existing data lives under) and the
  * type flag.
  */
+import type { ModelDefinition } from '@we/agent-tools';
 import type { Cardinality, EntityManifest, EntitySchema, PropertySchema } from '@we/backend-shared';
 
 /**
@@ -200,20 +201,45 @@ export const emptyShapeDraft = (): ShapeDraft => ({
   members: [],
 });
 
+/**
+ * A draft from a plain definition — a name, a description, its fields and its links to other kinds —
+ * which is what an agent's `define_model` gives. A draft rather than a manifest so it goes through
+ * the wizard's own save: the same names refused, the same predicates minted, the same checks.
+ */
+export function draftFromDefinition(definition: ModelDefinition): ShapeDraft {
+  const typeOf = (type: ModelDefinition['properties'][number]['type']): ShapeDraftPropertyType =>
+    type === 'string' ? 'text' : type;
+  return {
+    ...emptyShapeDraft(),
+    name: toIdentifier(definition.name, 'Pascal') || definition.name,
+    description: definition.description ?? '',
+    members: [
+      ...definition.properties.map((p) =>
+        draftMember({
+          name: toIdentifier(p.name, 'camel') || p.name,
+          type: typeOf(p.type),
+          required: !!p.required,
+          options: p.type === 'select' ? (p.options ?? []).join(', ') : '',
+        }),
+      ),
+      ...(definition.links ?? []).map((link) =>
+        draftMember({
+          kind: 'relationship',
+          name: toIdentifier(link.name, 'camel') || link.name,
+          target: link.to,
+          many: !!link.many,
+        }),
+      ),
+    ],
+  };
+}
+
 /** The declared option list a draft row's comma-separated `options` means. */
 export const parseOptions = (raw: string): string[] =>
   raw
     .split(',')
     .map((o) => o.trim())
     .filter(Boolean);
-
-/** camelCase / PascalCase → snake_case, matching WE's predicate style (mirrors the compiler's rule). */
-export function snakeCase(name: string): string {
-  return name
-    .replace(/([a-z0-9])([A-Z])/g, '$1_$2')
-    .replace(/([A-Z]+)([A-Z][a-z])/g, '$1_$2')
-    .toLowerCase();
-}
 
 const IDENTIFIER = /^[A-Za-z][A-Za-z0-9]*$/;
 
@@ -381,7 +407,9 @@ export function draftToManifest(draft: ShapeDraft, shapeUuid: string): DraftLowe
       continue;
     }
     seen.add(lower);
-    const predicate = row.predicate ?? `${prefix}${snakeCase(memberName)}`;
+    // A new field's IRI by the Records spec's rule (the model's namespace and the field's name),
+    // written out so a later rename keeps the IRI its data is stored under.
+    const predicate = row.predicate ?? `${prefix}${memberName}`;
 
     if (row.kind === 'relationship') {
       if (!row.target) {
@@ -462,7 +490,8 @@ export function draftToManifest(draft: ShapeDraft, shapeUuid: string): DraftLowe
     extends: 'WeNode',
     properties,
     relations,
-    flag: { predicate: 'we://flag', value: `${prefix}${snakeCase(name)}` },
+    // The type marker is the class's own IRI, `<namespace><Name>`.
+    flag: { predicate: 'we://flag', value: `${prefix}${name}` },
     ...(draft.classHint.trim() ? { interpretationHint: draft.classHint.trim() } : {}),
     // `display.title` is the declared half of `namePropertyOf`, and the only key of `display` the
     // wizard authors: what a card *lists* is a surface's business, and a shape says nothing about

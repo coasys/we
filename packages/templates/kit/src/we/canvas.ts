@@ -30,7 +30,7 @@ import type { SchemaProp } from '@we/schema-shared';
 import { CHANGED, UNCONFIRMED } from './suggestions.ts';
 
 /** The kinds of record extraction can make — what an unplaced card on a canvas can be. */
-export const INTERPRETABLE = 'entities.interpretable';
+export const INTERPRETABLE = 'recordTypes.interpretable';
 
 /**
  * How many cards a space's canvas draws at most — its graph's `expansion.maxNodes`, placed and
@@ -234,13 +234,12 @@ export function canvasUndo(canvas: SchemaProp, treeOn?: string) {
   const press = (direction: 'undo' | 'redo'): SchemaProp => {
     const keyed = { $invoke: `history.${direction}`, args: [{ $: key }] };
     if (!treeOn) return keyed;
-    const store = { $invoke: `recordStore.${direction}Canvas`, args: [canvas] };
+    const store = { $invoke: `weApp.content.${direction}Canvas`, args: [canvas] };
     return { $if: { condition: { $: treeOn }, then: store, else: keyed } };
   };
+  // What the buttons show reads the keyed history alone: the tree's own stack is pressed, not read.
   const state = (field: 'canUndo' | 'canRedo' | 'undoLabel' | 'redoLabel', empty: string) =>
-    treeOn
-      ? `(${treeOn} ? recordStore.canvasHistory.${field} : (history.of[${key}].${field} ?? ${empty}))`
-      : `(history.of[${key}].${field} ?? ${empty})`;
+    `(history.of[${key}].${field} ?? ${empty})`;
   return {
     undo: press('undo'),
     redo: press('redo'),
@@ -261,24 +260,20 @@ export function canvasUndo(canvas: SchemaProp, treeOn?: string) {
  * gone. Deleted any other way (`record.delete`), the canvas's undo kept its entries, and "undo move
  * card" moved the placement of a card nobody could see. So every delete a canvas offers goes through
  * here, the inspector's beside it included (`InspectorPanelOptions.deleteRecords`). While the canvas
- * is read as a tree, undo is the record store's own stack, which its `deleteRecords` forgets instead.
+ * is read as a tree its drops are undone by the host's own stack, which the host forgets after any
+ * delete.
  */
-export function canvasDelete(canvas: SchemaProp, treeOn?: string): (records: string) => SchemaProp {
+export function canvasDelete(canvas: SchemaProp): (records: string) => SchemaProp {
   const key = canvasUndoKey(canvas);
-  return (records) => {
-    const keyed = {
-      $invoke: 'ops.core.deleteRecords',
-      args: [
-        {
-          $: `{ records: ${records}.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }`,
-        },
-        { $: `{ history: ${key}, label: 'delete' }` },
-      ],
-    };
-    if (!treeOn) return keyed;
-    const store = { $invoke: 'recordStore.deleteRecords', args: [{ $: records }] };
-    return { $if: { condition: { $: treeOn }, then: store, else: keyed } };
-  };
+  return (records) => ({
+    $invoke: 'ops.core.deleteRecords',
+    args: [
+      {
+        $: `{ records: ${records}.filter(r, r.recordId && r.recordType).map(r, { entity: r.recordType, id: r.recordId }) }`,
+      },
+      { $: `{ history: ${key}, label: 'delete' }` },
+    ],
+  });
 }
 
 /** A connection drawn on a canvas, as `ops.core.connectRecords` takes it: its ends, and their titles for its key. */
@@ -300,7 +295,7 @@ export function canvasEditing({
   const C = expressionOf(canvas);
   const KEY = canvasUndoKey(canvas);
   const undo = canvasUndo(canvas, treeOn);
-  const deleteNow = canvasDelete(canvas, treeOn);
+  const deleteNow = canvasDelete(canvas);
   /** A card's look, previewed while a control moves and written once it settles, under one key per card and field. */
   const STYLE_FIELDS_OF = (nodes: string, field: string, value: string) =>
     `{ canvas: ${C}, nodes: ${nodes}, fields: put({}, ${field}, ${value} ? ${value} : null) }`;
@@ -371,11 +366,11 @@ export function canvasEditing({
             through. Both land on an `EdgeRoute` parented to this canvas — how a claim is drawn is a fact
             about a view. Dropping an end on another card re-attaches the line, which changes the claim.
           */
-          onEdgeAnchor: { $invoke: 'recordStore.anchorOnCanvas', args: [canvas, { $: 'event' }] },
-          onEdgeReroute: { $invoke: 'recordStore.rerouteOnCanvas', args: [canvas, { $: 'event' }] },
-          onEdgeRetarget: { $invoke: 'recordStore.retargetOnCanvas', args: [canvas, { $: 'event' }] },
+          onEdgeAnchor: { $invoke: 'weApp.content.anchorOnCanvas', args: [canvas, { $: 'event' }] },
+          onEdgeReroute: { $invoke: 'weApp.content.rerouteOnCanvas', args: [canvas, { $: 'event' }] },
+          onEdgeRetarget: { $invoke: 'weApp.content.retargetOnCanvas', args: [canvas, { $: 'event' }] },
           // Something dragged in from the Pocket, or from anywhere else, lands where it was dropped.
-          onDrop: { $invoke: 'recordStore.dropOnCanvas', args: [canvas, { $: 'event' }] },
+          onDrop: { $invoke: 'weApp.content.dropOnCanvas', args: [canvas, { $: 'event' }] },
           // Cards can be carried off the canvas — into the Pocket, and from there into any other space.
           carry: true,
         }),

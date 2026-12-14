@@ -47,7 +47,7 @@ const channelQueries = {
  * announced as what it does. It lights under the pointer — an accent border and a glow, as a
  * highlighted card is in Nico's design; how bright the glow is, is the theme's.
  */
-const hint = (icon: string, title: string, body: string, onClick?: SchemaProp, disabled?: SchemaProp): SchemaNode => {
+const hint = (icon: string, title: string, body: string, onClick?: SchemaProp): SchemaNode => {
   const card: SchemaNode = {
     type: 'Card',
     props: {
@@ -68,7 +68,7 @@ const hint = (icon: string, title: string, body: string, onClick?: SchemaProp, d
   if (!onClick) return { type: 'Column', props: { flex: '1 1 200px' }, children: [card] };
   return {
     type: 'we-button',
-    props: { variant: 'bare', label: title, flex: '1 1 200px', onClick, ...(disabled ? { disabled } : {}) },
+    props: { variant: 'bare', label: title, flex: '1 1 200px', onClick },
     children: [card],
   };
 };
@@ -77,7 +77,7 @@ const firstSteps: SchemaNode = {
   type: '$if',
   props: {
     condition: {
-      $: `(${IN_ROOT_EXPR}) && local.anyCallLoaded && !count(local.anyCall)`,
+      $: `(${IN_ROOT_EXPR}) && answered(local.anyCallStatus) && !count(local.anyCall)`,
     },
     then: {
       type: 'Column',
@@ -105,13 +105,20 @@ const firstSteps: SchemaNode = {
           type: 'Row',
           props: { gap: '300', wrap: true },
           children: [
-            hint(
-              'phone',
-              'Start a call',
-              'Everyone here can join. What is said is written down, and what is decided becomes work you can see.',
-              { $invoke: 'modules.call.goToCall' },
-              { $: '!modules.call.canCall' },
-            ),
+            // Only once a call can start here: a card for something not yet possible is not offered,
+            // not shown dimmed. A new shared space gains it when its publish lands.
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'modules.call.canCall' },
+                then: hint(
+                  'phone',
+                  'Start a call',
+                  'Everyone here can join. What is said is written down, and what is decided becomes work you can see.',
+                  { $invoke: 'modules.call.goToCall' },
+                ),
+              },
+            },
             hint('chat-circle', 'Say hello', 'Write in the box below. Everyone in the space reads the Feed.'),
           ],
         },

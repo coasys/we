@@ -28,7 +28,7 @@ const messageCard: SchemaNode = {
                 maxWidth: '220px',
                 truncate: true,
               },
-              children: [{ $: "find(spaceStore.members, { did: message.author }).name ?? 'Someone'" }],
+              children: [{ $: "find(identity.profiles, { did: message.author }).name ?? 'Someone'" }],
             },
             {
               type: 'we-timestamp',

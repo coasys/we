@@ -36,7 +36,7 @@ const CLOSE_INSPECTOR = [
   { $invoke: 'viewState.closeTemplatePanel', args: [INSPECTOR_PANEL] },
 ];
 export const coasysSpace: TemplateSchema & { id: string } = {
-  schemaVersion: 1,
+  schemaVersion: 2,
   id: 'coasys-space',
   meta: {
     name: 'Coasys',
@@ -45,21 +45,32 @@ export const coasysSpace: TemplateSchema & { id: string } = {
     // Drawn inside the Coasys app, whose chrome is the host's `shell`: its gear and module launchers
     // open the host's views, so it needs a host that draws one.
     requires: {
-      contracts: [
-        'navigation',
-        'view-state',
-        'layout',
-        'identity',
-        'space-settings',
-        'appearance',
-        'vocabulary',
-        'entities',
-        'workflows',
-        'history',
-        'shell',
-      ],
-      functions: ['reactions', 'involvements', 'requirements', 'permissions', 'records'],
-      modules: ['call', 'feed', 'transcribe', 'graph'],
+      catalogs: { core: '^1' },
+      contracts: {
+        navigation: '^0.5',
+        'view-state': '^0.2',
+        layout: '^0.2',
+        identity: '^0.5',
+        'space-settings': '^0.5',
+        appearance: '^0.4',
+        vocabulary: '^0.2',
+        'record-types': '^0.6',
+        workflows: '^0.3',
+        history: '^0.1',
+        shell: '^0.7',
+        'we://app/content': '^0.1',
+        'we://app/recordTypes': '^0.1',
+        'we://app/spaces': '^0.1',
+        'we://app/themes': '^0.1',
+      },
+      functions: {
+        reactions: '^0.1',
+        involvements: '^0.1',
+        requirements: '^0.3',
+        permissions: '^0.2',
+        records: '^0.1',
+      },
+      modules: { call: '*', feed: '*', transcribe: '*', graph: '*' },
     },
     // `grow` so the tree takes the lane's whole length and scrolls inside it, rather than stopping
     // where its rows do. `fixed`: see above.

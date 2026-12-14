@@ -44,9 +44,24 @@ export function unregisterEntity(name: string): void {
   delete entityRegistry[name];
 }
 
-export function getEntity(name: string): EntityClass {
-  const model = entityRegistry[name];
-  if (!model) throw new Error(`Model "${name}" not found in registry. Did you call registerEntity()?`);
+/**
+ * The class a record of `name` is written through, or a throw naming what is missing.
+ *
+ * Give the dataset wherever the name can be one of a space's own models. Those are registered for
+ * their space alone (see {@link mergeDynamicEntities}), so a lookup without it finds WE's own classes
+ * and modules' and nothing else: on a backend that keeps a model to its space, a write naming one
+ * through the bare name fails, while the read of the same records, which goes through the dataset,
+ * works.
+ */
+export function getEntity(name: string, dataset?: unknown): EntityClass {
+  const model = dataset === undefined ? entityRegistry[name] : getEntityForDataset(name, dataset);
+  if (!model) {
+    throw new Error(
+      dataset === undefined
+        ? `Model "${name}" not found in registry. Did you call registerEntity()?`
+        : `Model "${name}" is neither one of WE's own nor one this space defines.`,
+    );
+  }
   return model;
 }
 

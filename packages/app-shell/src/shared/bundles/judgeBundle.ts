@@ -20,22 +20,15 @@ import { effectSummary, getOperation, validateOperations } from '@we/entities';
 import {
   type Bundle,
   bundleThemes,
+  catalogsNamedBy,
   declaredModules,
-  hostOnlyUses,
   type SchemaNode,
   TEMPLATE_SCHEMA_VERSION,
   type TemplateSchema,
 } from '@we/schema-shared';
 
 import { operationSurface } from '../registries/operationGroups';
-import {
-  APP_TIER,
-  BASE_TIER,
-  type CapabilityGroup,
-  PRE_SIGN_IN_TIER,
-  SPACE_TIER,
-  WE_HOST_ONLY_MEMBERS,
-} from '../registries/templateSurface';
+import { APP_TIER, BASE_TIER, type CapabilityGroup, PRE_SIGN_IN_TIER, SPACE_TIER } from '../registries/templateSurface';
 import { acceptTemplate, describeCapabilities } from '../templateAcceptance';
 
 /** What the judge needs to know about this build and this agent. */
@@ -212,7 +205,8 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
   const blocked = new Set<string>();
   const modules = new Set<string>();
   /** Every member outside every host contract a piece names. */
-  const hostOnly = new Set<string>();
+  // WE's own app contracts the bundle names (`weApp.*`): what makes it need WE.
+  const weApp = new Set<string>();
 
   const ownOperations = bundle.operations ?? {};
   const ownLookup = ownOperationLookup(bundle);
@@ -229,7 +223,7 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
     accepted.blocked.forEach((reference) => blocked.add(reference.path));
     accepted.refusedElements.forEach((tag) => blocked.add(`<${tag}>`));
     for (const id of [...deps.requiredBy(accepted.schema), ...modulesNamedBy(accepted.schema)]) modules.add(id);
-    for (const use of hostOnlyUses(accepted.schema, WE_HOST_ONLY_MEMBERS)) hostOnly.add(use.member);
+    for (const id of catalogsNamedBy(accepted.schema).contracts.keys()) if (id.startsWith('we://app/')) weApp.add(id);
   };
 
   const spaceTemplatesIn = (bundle.templates ?? []).filter((t) => t.meta?.role !== 'view');
@@ -324,9 +318,12 @@ export function judgeBundle(bundle: Bundle, deps: BundleJudgeDeps): BundleJudgem
       .filter((id) => deps.hasModule(id) && !deps.moduleInstalled(id))
       .map((id) => ({ id, name: deps.moduleName(id) })),
     modulesNotInBuild: needed.filter((id) => !deps.hasModule(id)),
-    ...(hostOnly.size
+    ...(weApp.size
       ? {
-          weOnly: `Works only in WE: uses ${hostOnly.size} member${hostOnly.size === 1 ? '' : 's'} no other host has`,
+          weOnly: `Needs WE: uses ${weApp.size} of WE's own app contract${weApp.size === 1 ? '' : 's'} (${[...weApp]
+            .map((id) => id.slice('we://app/'.length))
+            .sort()
+            .join(', ')})`,
         }
       : {}),
   };

@@ -13,7 +13,7 @@ import { sectionCard, SOCIAL_DNA_LABELS } from '@we/template-kit';
  */
 
 /** Whether the template on screen has a page at `/dna` — where a space's Social DNA is drawn and edited. */
-const HAS_DNA_PAGE = { $: "count(filter(templateStore.currentTemplate.routes, { path: '/dna' }))" };
+const HAS_DNA_PAGE = { $: "count(filter(weApp.templates.currentTemplate.routes, { path: '/dna' }))" };
 
 /** One space-defined model in the list. */
 const shapeRow: SchemaNode = {
@@ -73,7 +73,7 @@ const shapeRow: SchemaNode = {
               props: {
                 variant: 'ghost',
                 size: 'sm',
-                onClick: { $invoke: 'shell.openModelHints', args: [{ $: 'shape.name' }] },
+                onClick: { $invoke: 'shell.openRecordTypeHints', args: [{ $: 'shape.name' }] },
               },
               children: [
                 { type: 'we-icon', props: { name: 'sparkle' } },
@@ -89,7 +89,7 @@ const shapeRow: SchemaNode = {
                 size: 'sm',
                 square: true,
                 label: { $: "'Edit ' + shape.name" },
-                onClick: { $invoke: 'shell.openModelEditor', args: [{ $: 'shape.id' }] },
+                onClick: { $invoke: 'shell.openRecordTypeEditor', args: [{ $: 'shape.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'pencil-simple' } }],
             },
@@ -106,7 +106,7 @@ const shapeRow: SchemaNode = {
                   does not have, since it is handed the arguments of the call it is guarding.
                   See DestructivePrompt.schema.ts.
                 */
-                onClick: { $invoke: 'shell.deleteModel', args: [{ $: 'shape.id' }] },
+                onClick: { $invoke: 'shell.deleteRecordType', args: [{ $: 'shape.id' }] },
               },
               children: [{ type: 'we-icon', props: { name: 'trash' } }],
             },
@@ -148,7 +148,7 @@ const hintEntityRow: SchemaNode = {
       props: {
         variant: 'ghost',
         size: 'sm',
-        onClick: { $invoke: 'shell.openModelHints', args: [{ $: 'entity.entity' }] },
+        onClick: { $invoke: 'shell.openRecordTypeHints', args: [{ $: 'entity.entity' }] },
       },
       children: [
         { type: 'we-icon', props: { name: 'sparkle' } },
@@ -163,18 +163,18 @@ const modelList: SchemaNode[] = [
   {
     type: '$if',
     props: {
-      condition: { $: 'shapeStore.shapesLoaded' },
+      condition: { $: 'answered(weApp.recordTypes.spaceDefinedStatus)' },
       then: {
         type: '$if',
         props: {
-          condition: { $: 'count(shapeStore.spaceShapes)' },
+          condition: { $: 'count(weApp.recordTypes.spaceDefined)' },
           then: {
             type: 'Column',
             props: { gap: '100' },
             children: [
               {
                 type: '$each',
-                props: { items: { $: 'shapeStore.spaceShapes' }, as: 'shape' },
+                props: { items: { $: 'weApp.recordTypes.spaceDefined' }, as: 'shape' },
                 children: [shapeRow],
               },
             ],
@@ -221,7 +221,7 @@ const builtInHints: SchemaNode[] = [
       {
         type: '$each',
         props: {
-          items: { $: "filter(shapeStore.hintEntities, { source: 'core' })" },
+          items: { $: "filter(weApp.recordTypes.hintableTypes, { source: 'core' })" },
           as: 'entity',
         },
         children: [hintEntityRow],
@@ -257,7 +257,7 @@ export const modelsSection: SchemaNode = sectionCard({
       },
       else: {
         type: 'we-button',
-        props: { variant: 'soft', size: 'sm', onClick: { $invoke: 'shell.openModelEditor' } },
+        props: { variant: 'soft', size: 'sm', onClick: { $invoke: 'shell.openRecordTypeEditor' } },
         children: [
           { type: 'we-icon', props: { name: 'plus' } },
           { type: 'we-text', children: ['New model'] },

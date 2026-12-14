@@ -56,6 +56,7 @@ import uniffi.ad4m_phone_custody.StoreConfig
  *   create()                        → {sign, enc, didKey, protection}
  *   join({link, hint?})             → {did, matchCode, progress}
  *   waitJoined({seconds?})          → {progress}
+ *   cancelJoin()                    → {}   (drops the pending claim; none pending is fine)
  *   signSession({purpose, executor, url, challenge, grant?}) → {statement, sig}   (one prompt, naming the address)
  *
  * The identity through the store (every call needs a joined phone):
@@ -198,7 +199,9 @@ class DeviceKeyPlugin : Plugin() {
     val prepared = keys.prepareClaim(link, call.getString("hint"))
     val progress = try {
       val answer = StoreHttp.post(prepared.claimUrl, prepared.body)
-      keys.claimAnswer(answer.status.toUShort(), answer.body)
+      // For this claim only: a later claim that replaced it (Cancel, then a new join) is not
+      // told this one's answer.
+      keys.claimAnswer(prepared.offerId, answer.status.toUShort(), answer.body)
     } catch (e: IOException) {
       // Not sent, or not answered: the claim stays pending, and waitJoined asks again.
       ClaimProgress.Waiting("unreachable")
@@ -220,13 +223,23 @@ class DeviceKeyPlugin : Plugin() {
       val left = ((deadline - System.nanoTime()) / 1_000_000_000L).coerceIn(0, STATE_WAIT_SECONDS)
       progress = try {
         val answer = StoreHttp.get("${pending.stateUrl}&wait=$left")
-        keys.claimAnswer(answer.status.toUShort(), answer.body)
+        // The offer this turn read: if the claim was cancelled or replaced while the GET was in
+        // flight, the crate refuses the answer and the wait ends like a missing claim.
+        keys.claimAnswer(pending.offerId, answer.status.toUShort(), answer.body)
       } catch (e: IOException) {
         Thread.sleep(1_000)
         ClaimProgress.Waiting("unreachable")
+      } catch (e: PhoneKeyException.NoClaim) {
+        throw Refusal("NoClaim", "This phone isn't waiting to join. Start again.")
       }
     } while (progress is ClaimProgress.Waiting && System.nanoTime() < deadline)
     JSObject().put("progress", progressJson(progress))
+  }
+
+  @PluginMethod
+  fun cancelJoin(call: PluginCall) = run(call, Caller.IDENTITY_PAGE) {
+    keys().cancelClaim()
+    JSObject()
   }
 
   /**

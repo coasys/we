@@ -33,7 +33,7 @@ function walk(node: unknown, out: Node[] = []): Node[] {
 /** The `$if`s whose `then` is an alert showing `runtimeStore.error`. */
 const errorAlerts = walk(settingsTemplate).filter((node) => {
   const then = (node.props as Node | undefined)?.then as Node | undefined;
-  return then?.type === 'we-alert' && JSON.stringify(then.children).includes('runtimeStore.error');
+  return then?.type === 'we-alert' && JSON.stringify(then.children).includes('weApp.runtime.error');
 });
 
 describe('Settings → runtime error alerts', () => {
@@ -44,7 +44,7 @@ describe('Settings → runtime error alerts', () => {
 
   it('shows the error while another call is still running', () => {
     for (const alert of errorAlerts) {
-      expect(JSON.stringify((alert.props as Node).condition)).not.toContain('count(runtimeStore.pending)');
+      expect(JSON.stringify((alert.props as Node).condition)).not.toContain('count(weApp.runtime.pending)');
     }
   });
 });

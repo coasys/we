@@ -33,13 +33,19 @@ function args(member: ContractMember): string {
 
 const events = (member: ContractMember) => (member.events.length ? member.events.map(code).join(', ') : '—');
 
+/** A link to a spec section, from this listing in `docs/spec/host-contracts/`. */
+const specLink = (definedBy: string) => `[${definedBy}](../${definedBy})`;
+const definedBy = (member: ContractMember) => (member.definedBy ? specLink(member.definedBy) : '—');
+
 function renderMarkdown(contracts: readonly HostContract[]): string {
   const lines: string[] = [
     '# Host contracts: members',
     '',
     'Every member of every contract, with its shape, its arguments, its capability group and the change',
     'events it is part of, and for state how fresh it is: `Own` for the person’s own change and `Peers`',
-    'for somebody else’s ([Freshness](README.md#freshness)), `—` where the contract promises no timing.',
+    'for somebody else’s ([Freshness](README.md#freshness)), `—` where the contract promises no timing;',
+    'and whether it `Loads`: answers later than a template first draws, so its status reads `loading` until',
+    'it has ([Read status](README.md#read-status)).',
     'The normative rules for reading this listing are in [the README](README.md); the same data, for',
     'tooling, is [`contracts.json`](contracts.json).',
     '',
@@ -57,11 +63,25 @@ function renderMarkdown(contracts: readonly HostContract[]): string {
       '',
       `**${contract.title}, version ${contract.version}, written under ${code(contract.namespace)}.** ${contract.description}`,
     );
+    if (contract.definedBy)
+      lines.push('', `Defined by ${specLink(contract.definedBy)}: each member names its section.`);
+    // A column for where each member is defined, only where some member says.
+    const specColumn = contract.members.some((m) => m.definedBy);
     if (state.length) {
       lines.push('', '### State', '');
       lines.push(
         ...table(
-          ['Member', 'Shape', 'Group', 'Events', 'Own', 'Peers', 'Holds'],
+          [
+            'Member',
+            'Shape',
+            'Group',
+            'Events',
+            'Own',
+            'Peers',
+            'Loads',
+            ...(specColumn ? ['Defined by'] : []),
+            'Holds',
+          ],
           state.map((m) => [
             code(m.path),
             code(m.shape ?? ''),
@@ -69,6 +89,8 @@ function renderMarkdown(contracts: readonly HostContract[]): string {
             events(m),
             m.freshness ? code(m.freshness.own) : '—',
             m.freshness ? code(m.freshness.peers) : '—',
+            m.loads ? 'yes' : '—',
+            ...(specColumn ? [definedBy(m)] : []),
             cell(m.description),
           ]),
         ),
@@ -78,13 +100,14 @@ function renderMarkdown(contracts: readonly HostContract[]): string {
       lines.push('', '### Actions', '');
       lines.push(
         ...table(
-          ['Member', 'Arguments', 'Group', 'Ambient', 'Events', 'Does'],
+          ['Member', 'Arguments', 'Group', 'Ambient', 'Events', ...(specColumn ? ['Defined by'] : []), 'Does'],
           actions.map((m) => [
             code(m.path),
             args(m),
             code(m.group),
             m.ambient ? 'yes' : 'no',
             events(m),
+            ...(specColumn ? [definedBy(m)] : []),
             cell(m.description),
           ]),
         ),
@@ -97,6 +120,19 @@ function renderMarkdown(contracts: readonly HostContract[]): string {
         contract.events.map((e) => [code(e.name), e.changes.map(code).join(', '), cell(e.description)]),
       ),
     );
+    if (contract.elements?.length) {
+      lines.push('', '### Elements', '');
+      lines.push(
+        ...table(
+          ['Element', 'Props', 'Is'],
+          contract.elements.map((e) => [
+            code(e.type),
+            e.props.map((p) => `${code(p.name)}: ${cell(p.description)}`).join(' '),
+            cell(e.description),
+          ]),
+        ),
+      );
+    }
   }
 
   lines.push(

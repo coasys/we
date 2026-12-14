@@ -149,11 +149,12 @@ export function devCursorAnchors(count: number, surface: string, kind: LiveAncho
  * explicit `color` is what the primitive offers for a mark that stands for something other than a
  * person, and a fake cursor is precisely that.
  */
-export function devCursorMarks(anchors: LiveAnchor[]): LiveDecoration[] {
+export function devCursorMarks(anchors: LiveAnchor[], trail = true): LiveDecoration[] {
   return anchors.map((at, index) => ({
     id: `fake-cursor-${index}`,
     at,
     ease: true,
+    trail,
     node: {
       type: 'we-live-cursor',
       props: {

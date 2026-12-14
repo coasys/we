@@ -27,7 +27,7 @@ const UNSELECTED: string[] = [
   'template discord › categoryRows',
   'template discord › channelRows',
   'template discord › messageRows',
-  'template events › eventRows',
+  'template events › meetupRows',
   'template instagram › mediaRows',
   'template instagram › threadRows',
   'template trello › boardRows',

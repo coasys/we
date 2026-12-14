@@ -1,10 +1,12 @@
 /**
  * The renderer's own functions: the form-state readers — `error()`, `valid()`, `touched()`,
- * `formValid()` — and `formatJson()`, registered into the expression library by every renderer.
+ * `formValid()` — `answered()` and `formatJson()`, registered into the expression library by every
+ * renderer.
  *
  * They are not the expression language's core. The form readers answer the renderer's form state,
  * the `$localMeta` a drawn `$localState` scope carries, which exists only where a template is
- * rendered; `formatJson` lays text out for a person to read, which nothing but a drawing needs. An
+ * rendered; `answered` reads a read's status, which only a drawing has; `formatJson` lays text out
+ * for a person to read, which nothing but a drawing needs. An
  * expression that must mean the same on every host (one checked with `functions: 'core'`) cannot
  * call them, and that is the point of keeping them out of the core library. Nor are they in a
  * function catalog: every renderer provides them, so a template never declares them.
@@ -108,6 +110,15 @@ export function defineRendererFunctions(): void {
   });
 
   defineFunction({
+    name: 'answered',
+    category: 'display',
+    params: ['status'],
+    doc: "Whether a read has answered: its status (`<name>Status`, beside every query and contract state member) is anything but `loading`. A failed first read has answered, with nothing; tell it apart with `status.state == 'error'`. Anything that is not a status: false.",
+    example: 'answered(local.tasksStatus) && !count(local.tasks)',
+    impl: ([status]) => answered(status),
+  });
+
+  defineFunction({
     name: 'formatJson',
     category: 'display',
     params: ['options'],
@@ -139,4 +150,11 @@ export function formatJson(options: unknown): string {
   } catch {
     return text;
   }
+}
+
+/** Whether `status` is a read status other than `loading`. See `ReadStatus`. */
+export function answered(status: unknown): boolean {
+  if (status === null || typeof status !== 'object') return false;
+  const state = (status as { state?: unknown }).state;
+  return state === 'ready' || state === 'stale' || state === 'error';
 }

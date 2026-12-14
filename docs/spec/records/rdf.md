@@ -22,13 +22,23 @@ until the family's shared namespace is decided, when every IRI here moves with i
 
 ## IRIs
 
-- **A record type** is the IRI of its `namespace` (the type's own, else its document's) followed by
-  its name. A document with no namespace is read under `model:`, so a type `Task` is `model:Task`.
+- **A record type** is the IRI of its `namespace` (the type's own, else its document's, else its
+  author's: see [Choosing a namespace](record-types.md#choosing-a-namespace)) followed by its name. A
+  document read with no namespace and no known author is read under `model:`, so a type `Task` is
+  `model:Task`.
 - **A property or relation** is its `predicate` where it declares one, otherwise the namespace of the
   type that declares it followed by the field's name: `model:title`. A field keeps the IRI of the
   type that declares it in every type extending that one.
 - **An interface field** keeps the interface's IRI; a type implementing the interface maps its own
   field onto it ([Interfaces](#interfaces)).
+
+These rules are pinned by the
+[record IRI vectors](../../../packages/backend-system/conformance/vectors/records/iris.json): each
+manifest, the author's namespace it was declared under, and every IRI it means. An implementation that
+stores IRIs MUST name every type and field as they do.
+
+A record-type document reads as JSON-LD through [`context.jsonld`](context.jsonld), so a manifest is
+linked data without a separate mapping.
 
 ### Ids
 

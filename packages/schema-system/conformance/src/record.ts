@@ -46,8 +46,8 @@ import {
   resolveQueryProp,
   scopeIsAnchored,
   validateSchema,
-  withHostOnlyBaseline,
 } from '../../shared/src/index.ts';
+import { recordAuthorship } from './authorship';
 import { EXPRESSION_CASES, EXPRESSION_ENVS } from './cases/expressions';
 import { FUNCTION_CATALOG_CASES } from './cases/functionCatalogs';
 import { FUNCTION_CASES } from './cases/functions';
@@ -254,12 +254,20 @@ export function recordFunctionCatalogs() {
   return {
     version: 1,
     cases: FUNCTION_CATALOG_CASES.map((c) => {
-      const persons = c.host?.persons;
-      const bag = persons ? hostSourceBag({ personOf: (did) => persons[did] ?? did }) : plain;
+      const { persons, languages, messages } = c.host ?? {};
+      const bag =
+        persons || languages
+          ? hostSourceBag({
+              personOf: (did) => persons?.[did] ?? did,
+              ...(languages ? { languages: () => languages } : {}),
+            })
+          : plain;
       const fn = bag[c.name];
+      // The tables come from the place of the call, as a renderer lends them, not from the host.
+      const site = messages ? { messages: messages as never } : undefined;
       let result: unknown;
       try {
-        result = fn ? atInstant(c.now, () => fn(decodeValue(c.options))) : undefined;
+        result = fn ? atInstant(c.now, () => fn(decodeValue(c.options), site)) : undefined;
       } catch (error) {
         result = { $error: String((error as Error).message) };
       }
@@ -352,7 +360,6 @@ export function recordValidate() {
     cases: VALIDATE_CASES.map((c) => {
       if (c.retired) return { id: c.id, note: c.note, retired: c.retired };
       let judged = c.modules ? buildValidationContext(withModules(catalog, c.modules)) : context;
-      if (c.baseline) judged = withHostOnlyBaseline(judged, c.baseline);
       if (c.builtIn) judged = asBuiltIn(judged);
       const result = validateSchema(structuredClone(c.document), judged);
       const errors = result.errors
@@ -366,7 +373,6 @@ export function recordValidate() {
         note: c.note,
         document: c.document,
         ...(c.modules ? { modules: c.modules } : {}),
-        ...(c.baseline ? { baseline: c.baseline } : {}),
         ...(c.builtIn ? { builtIn: c.builtIn } : {}),
         valid: errors.length === 0,
         errors,
@@ -407,4 +413,5 @@ if (import.meta.url === `file://${process.argv[1]}`) {
   write('panels.json', recordPanels());
   write('surface.json', recordSurface());
   write('rdf.json', await recordRdf());
+  write('authorship.json', await recordAuthorship());
 }
