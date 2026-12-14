@@ -376,22 +376,36 @@ async function writeCarried(
     to-many link as a foreign key on the target row, so the target must exist before the link does —
     the same reason `arranges` is deferred.
   */
+  /*
+    A relation whose targets are all written already goes in with the create, as part of the record:
+    an append-only record (a holding, a revocation) refuses any relation added after it is written.
+    The rest wait for the second pass.
+  */
   const instances = new Map<string, RecordInstance & Record<string, unknown>>();
+  const later = new Map<string, Record<string, string | string[]>>();
   for (const record of fixture.records ?? []) {
+    const now: Record<string, string | string[]> = {};
+    const rest: Record<string, string | string[]> = {};
+    for (const [relation, targets] of Object.entries(record.relations ?? {})) {
+      const ready = (Array.isArray(targets) ? targets : [targets]).every((target) => instances.has(target));
+      (ready ? now : rest)[relation] = targets;
+    }
     const instance = await getEntity(record.entity).create(
       dataset,
       {
         ...(record.fields ?? {}),
+        ...now,
         ...(record.author ? { author: record.author } : {}),
         ...(record.createdAt ? { createdAt: record.createdAt, timestamp: record.createdAt } : {}),
       },
       { id: record.id },
     );
     instances.set(record.id, instance as RecordInstance & Record<string, unknown>);
+    if (Object.keys(rest).length) later.set(record.id, rest);
   }
   for (const record of fixture.records ?? []) {
     const instance = instances.get(record.id)!;
-    for (const [relation, targets] of Object.entries(record.relations ?? {})) {
+    for (const [relation, targets] of Object.entries(later.get(record.id) ?? {})) {
       const add = instance[`add${relation.charAt(0).toUpperCase()}${relation.slice(1)}`];
       if (typeof add !== 'function') {
         throw new Error(
