@@ -30,9 +30,10 @@ export const CHANNELS = [
   'size',
   'text',
   'key',
+  'detail',
   'tooltip',
 ] as const;
-export const TRANSFORMS = ['filter', 'calculate', 'aggregate', 'bin', 'quantile', 'waffle', 'treemap'] as const;
+export const TRANSFORMS = ['filter', 'calculate', 'aggregate', 'fold', 'bin', 'quantile', 'waffle', 'treemap'] as const;
 export const AGGREGATES = ['count', 'sum', 'mean', 'min', 'max', 'median', 'q1', 'q3', 'distinct'] as const;
 export const FIELD_TYPES = ['quantitative', 'nominal', 'ordinal', 'temporal'] as const;
 export const SCALE_TYPES = [
@@ -154,7 +155,6 @@ const KNOWN_GAPS: Record<string, string> = {
   transform_timeUnit: 'time units are not applied; use calculate, or a calendar on spec.time',
   transform_window: 'window transforms are not done',
   transform_joinaggregate: 'joinaggregate is not done; aggregate into a separate layer',
-  transform_fold: 'fold is not done; reshape the data before it reaches the chart',
   transform_pivot: 'pivot is not done; reshape the data before it reaches the chart',
   transform_lookup: 'lookup is not done; join the data before it reaches the chart',
   transform_density: 'density estimates are not done',
@@ -336,6 +336,9 @@ function unit(u: unknown, path: string, problems: VisProblem[], root: boolean) {
               if (typeof a?.as !== 'string')
                 problems.push({ path: `${at}.aggregate[${j}].as`, message: 'names the field the result goes in' });
             });
+        } else if ('fold' in tr) {
+          if (!Array.isArray(tr.fold))
+            problems.push({ path: `${at}.fold`, message: 'lists the fields to fold into rows' });
         } else if ('bin' in tr) {
           if (typeof tr.field !== 'string') problems.push({ path: `${at}.field`, message: 'names the field to bin' });
           if (typeof tr.as !== 'string' && !Array.isArray(tr.as))

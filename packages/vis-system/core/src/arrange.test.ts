@@ -320,3 +320,47 @@ describe('mark options', () => {
     expect(total).toBeCloseTo(300 * 200, 0);
   });
 });
+
+describe('fold, count and detail', () => {
+  it('folds fields into rows and lets an expression find the last row', () => {
+    const rows = applyTransforms(
+      [{ t: 'a', before: 1, after: 2 }],
+      [{ fold: ['before', 'after'], as: ['when', 'v'] }, { filter: 'index == count - 1' }],
+    );
+    expect(rows).toEqual([{ t: 'a', before: 1, after: 2, when: 'after', v: 2 }]);
+  });
+  it('draws a line per detail value', () => {
+    const scene = layout({
+      width: 200,
+      height: 200,
+      data: {
+        values: [
+          { k: 'a', p: 'x', v: 1 },
+          { k: 'a', p: 'y', v: 2 },
+          { k: 'b', p: 'x', v: 3 },
+          { k: 'b', p: 'y', v: 1 },
+        ],
+      },
+      mark: 'line',
+      encoding: { x: { field: 'p', type: 'ordinal' }, y: { field: 'v', type: 'quantitative' }, detail: { field: 'k' } },
+    });
+    expect(scene.marks.filter((m) => m.layer === 'layer-0' && m.kind === 'path')).toHaveLength(2);
+  });
+  it('draws a rule upright across a band of y', () => {
+    const scene = layout({
+      width: 200,
+      height: 200,
+      data: {
+        values: [
+          { k: 'a', v: 1 },
+          { k: 'b', v: 3 },
+        ],
+      },
+      mark: { type: 'rule', thickness: 20 },
+      encoding: { x: { field: 'v', type: 'quantitative' }, y: { field: 'k', type: 'nominal' } },
+    });
+    const rule = scene.marks.find((m) => m.layer === 'layer-0' && m.kind === 'line') as SceneMark;
+    expect(rule.x1).toBe(rule.x2);
+    expect(Math.abs((rule.y2 as number) - (rule.y1 as number))).toBeCloseTo(20, 0);
+  });
+});

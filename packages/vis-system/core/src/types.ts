@@ -193,6 +193,7 @@ export type Channel =
   | 'size'
   | 'text'
   | 'key'
+  | 'detail'
   | 'tooltip';
 
 export type Encoding = Partial<Record<Channel, ChannelDef>>;
@@ -204,6 +205,7 @@ export type Transform =
       aggregate: { op: AggregateOp; field?: string; as: string }[];
       groupby?: string[];
     }
+  | { fold: string[]; as?: [string, string] }
   | BinTransform
   | QuantileTransform
   | WaffleTransform

@@ -468,7 +468,17 @@ function buildPosScale(
         if (def?.field) leaf.rows.forEach((row, i) => take(read(channelValue(def, row, i))));
         if (def2?.field) leaf.rows.forEach((row, i) => take(read(channelValue(def2, row, i))));
       }
-      if (kind === 'linear' && def?.field && STACKABLE.has(leaf.mark.type) && !def2) zero = true;
+      // Bars and areas rise from zero — unless stacked round a moving centre, which zero would squash.
+      const offset = stack?.channel === channel ? def?.stack : undefined;
+      if (
+        kind === 'linear' &&
+        def?.field &&
+        STACKABLE.has(leaf.mark.type) &&
+        !def2 &&
+        offset !== 'center' &&
+        offset !== 'wiggle'
+      )
+        zero = true;
     }
     if (!Number.isFinite(lo)) [lo, hi] = isTime ? [Date.now() - 864e5 * 30, Date.now()] : [0, 1];
     if (kind === 'log') {
@@ -935,7 +945,22 @@ function layoutCartesian(
     const def = leaf.encoding[ch];
     const def2 = leaf.encoding[`${ch}2` as Channel];
     const whole: [number, number] = ch === 'x' ? [plot.x, plot.x + plot.width] : [plot.y + plot.height, plot.y];
-    if (!def?.field || !s) return whole;
+    const origin = ch === 'x' ? plot.x : plot.y;
+    // Constants are pixels from the plot's origin: a tick from 3px to 19px down a bullet.
+    if (!def?.field && typeof def?.value === 'number')
+      return [origin + def.value, typeof def2?.value === 'number' ? origin + def2.value : origin + def.value];
+    if (!def?.field || !s) {
+      // No scale across this axis: a bar's thickness is centred in the plot, else it fills it.
+      const th = leaf.mark.thickness;
+      if (th === undefined || (leaf.mark.type !== 'bar' && leaf.mark.type !== 'rect')) return whole;
+      const mid = (whole[0] + whole[1]) / 2;
+      return [mid - th / 2, mid + th / 2];
+    }
+    if ((s.kind === 'band' || s.kind === 'point') && def2?.field) {
+      // From one band to another: a stem from an axis lane to a label's lane, a bar across lanes.
+      const half = s.bandwidth / 2;
+      return [s.at(channelValue(def, datum, i)) + half, s.at(channelValue(def2, datum, i)) + half];
+    }
     if (s.kind === 'band' || s.kind === 'point') {
       const a = s.at(channelValue(def, datum, i));
       // A thickness narrower than the band is centred in it: a slim span in a tall lane.
@@ -964,11 +989,14 @@ function layoutCartesian(
 
     if (m.type === 'line' || m.type === 'area') {
       const series = new Map<string, { rows: { d: Datum; i: number }[] }>();
-      const seriesDef = leaf.encoding.color?.field
-        ? leaf.encoding.color
-        : leaf.encoding.stroke?.field
-          ? leaf.encoding.stroke
-          : leaf.encoding.fill;
+      // One line per value of `detail`, or of the colour field: a slope per topic, a line per series.
+      const seriesDef = leaf.encoding.detail?.field
+        ? leaf.encoding.detail
+        : leaf.encoding.color?.field
+          ? leaf.encoding.color
+          : leaf.encoding.stroke?.field
+            ? leaf.encoding.stroke
+            : leaf.encoding.fill;
       leaf.rows.forEach((d, i) => {
         const k = seriesDef?.field ? String(readField(d, seriesDef.field)) : '';
         if (!series.has(k)) series.set(k, { rows: [] });
@@ -1053,8 +1081,9 @@ function layoutCartesian(
       const opacity = opacityOf(d, i) ?? m.opacity;
       const base = baseMark(leaf, d, i);
       if (m.type === 'bar' || m.type === 'rect') {
-        const [xa, xb] = intervalOf(xs, leaf, 'x', d, i, discreteY);
-        const [ya, yb] = intervalOf(ys, leaf, 'y', d, i, discreteX);
+        // A bar spanning an interval along one axis (a bin, a span) rises from zero along the other.
+        const [xa, xb] = intervalOf(xs, leaf, 'x', d, i, discreteY || !!leaf.encoding.y2);
+        const [ya, yb] = intervalOf(ys, leaf, 'y', d, i, discreteX || !!leaf.encoding.x2);
         if (![xa, xb, ya, yb].every(Number.isFinite)) return;
         let x = Math.min(xa, xb);
         let y = Math.min(ya, yb);
@@ -1152,7 +1181,8 @@ function layoutCartesian(
         const hasX = !!leaf.encoding.x;
         const hasY = !!leaf.encoding.y;
         let x1: number, x2: number, y1: number, y2: number;
-        if (hasX && (!hasY || leaf.encoding.y2)) {
+        // Upright when only x is placed, when it runs to a y2, or across a band of y (a median tick in a row).
+        if (hasX && (!hasY || leaf.encoding.y2 || discreteY)) {
           x1 = x2 = centreOf(xs, leaf, 'x', d, i);
           [y1, y2] = hasY ? intervalOf(ys, leaf, 'y', d, i, false) : [plot.y, plot.y + plot.height];
         } else {
