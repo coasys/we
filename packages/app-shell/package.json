@@ -12,7 +12,7 @@
     "generate-bundles": "node scripts/generateBundleRegistry.mjs",
     "publish-templates": "tsx scripts/publishTemplates.mjs",
     "record:kernels": "tsx scripts/recordKernelVectors.ts",
-    "build:steps": "node scripts/generateTemplateRegistry.mjs && node scripts/generateViewRegistry.mjs && node scripts/generateModuleRegistry.mjs && node scripts/generateElementRegistry.mjs && node scripts/generateBundleRegistry.mjs && tsup",
+    "build:steps": "node scripts/generateRegistries.mjs && tsup",
     "build": "we-build",
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
