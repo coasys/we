@@ -4961,7 +4961,7 @@ export const seedBundles: Bundle[] = [
                                                                 },
                                                                 children: [
                                                                   {
-                                                                    $: "row.extractedFrom || row.id in first(local.inspectedCall).extracted ? `Interpreted from the conversation · run by ${author.name} · ` : (row.generatedBy.id ?? row.generatedBy) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did in identity.ownDids ? 'you' : author.name} · `",
+                                                                    $: "row.extractedFrom ? `Interpreted · run by ${author.name} · ` : row.id in first(local.inspectedCall).extracted ? `Interpreted from the conversation · run by ${author.name} · ` : (row.generatedBy.id ?? row.generatedBy) ? `Written by AI · run by ${author.name} · ` : `Added by ${author.did in identity.ownDids ? 'you' : author.name} · `",
                                                                   },
                                                                   {
                                                                     type: 'we-timestamp',
@@ -4976,6 +4976,112 @@ export const seedBundles: Bundle[] = [
                                                             ],
                                                           },
                                                         ],
+                                                      },
+                                                    ],
+                                                  },
+                                                },
+                                              },
+                                              {
+                                                type: '$if',
+                                                props: {
+                                                  condition: {
+                                                    $: "row.extractedFrom && !(navigation.params.cardType == 'Relationship')",
+                                                  },
+                                                  then: {
+                                                    type: 'Column',
+                                                    props: { width: '100%' },
+                                                    $queries: {
+                                                      fromCall: {
+                                                        entity: 'CollectionBlock',
+                                                        where: { id: { $: 'row.extractedFrom' }, kind: 'call' },
+                                                        select: ['id', 'title'],
+                                                        limit: 1,
+                                                        when: { $: 'row.extractedFrom' },
+                                                      },
+                                                      fromMessage: {
+                                                        entity: 'TextBlock',
+                                                        where: { id: { $: 'row.extractedFrom' } },
+                                                        select: ['id', 'author'],
+                                                        limit: 1,
+                                                        when: { $: 'row.extractedFrom' },
+                                                      },
+                                                    },
+                                                    children: [
+                                                      {
+                                                        type: '$if',
+                                                        props: {
+                                                          condition: { $: 'count(local.fromCall)' },
+                                                          then: {
+                                                            type: 'we-button',
+                                                            props: {
+                                                              variant: 'bare',
+                                                              size: 'sm',
+                                                              ax: 'start',
+                                                              onClick: {
+                                                                $invoke: 'navigation.navigate',
+                                                                args: [
+                                                                  {
+                                                                    $: "navigation.spacePath + '/record/CollectionBlock?kind=call&id=' + (first(local.fromCall).id) + '&call=' + (first(local.fromCall).id)",
+                                                                  },
+                                                                ],
+                                                              },
+                                                            },
+                                                            children: [
+                                                              {
+                                                                type: 'we-text',
+                                                                props: { variant: 'footnote', color: 'accent-text' },
+                                                                children: [
+                                                                  {
+                                                                    $: "first(local.fromCall).title ? 'From ' + first(local.fromCall).title : 'From the call'",
+                                                                  },
+                                                                ],
+                                                              },
+                                                            ],
+                                                          },
+                                                          else: {
+                                                            type: '$if',
+                                                            props: {
+                                                              condition: { $: 'count(local.fromMessage)' },
+                                                              then: {
+                                                                type: '$agent',
+                                                                props: {
+                                                                  did: { $: 'first(local.fromMessage).author' },
+                                                                  as: 'sender',
+                                                                },
+                                                                children: [
+                                                                  {
+                                                                    type: 'we-button',
+                                                                    props: {
+                                                                      variant: 'bare',
+                                                                      size: 'sm',
+                                                                      ax: 'start',
+                                                                      onClick: {
+                                                                        $invoke: 'navigation.navigate',
+                                                                        args: [
+                                                                          {
+                                                                            $: "navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root)",
+                                                                          },
+                                                                        ],
+                                                                      },
+                                                                    },
+                                                                    children: [
+                                                                      {
+                                                                        type: 'we-text',
+                                                                        props: {
+                                                                          variant: 'footnote',
+                                                                          color: 'accent-text',
+                                                                        },
+                                                                        children: [
+                                                                          { $: "'From a message by ' + sender.name" },
+                                                                        ],
+                                                                      },
+                                                                    ],
+                                                                  },
+                                                                ],
+                                                              },
+                                                            },
+                                                          },
+                                                        },
                                                       },
                                                     ],
                                                   },
@@ -6304,7 +6410,7 @@ export const seedBundles: Bundle[] = [
                                                                         args: [
                                                                           { $: '`${navigation.spacePath}/workflows`' },
                                                                           {
-                                                                            $: '{ query: { flow: inWorkflow.workflow } }',
+                                                                            $: '{ query: { flow: inWorkflow.workflow, card: navigation.params.card, cardType: navigation.params.cardType } }',
                                                                           },
                                                                         ],
                                                                       },
@@ -30055,6 +30161,13 @@ export const seedBundles: Bundle[] = [
                                                                           onClick: [
                                                                             {
                                                                               $invoke: 'navigation.setParam',
+                                                                              args: [
+                                                                                'cardType',
+                                                                                { $: 'rec.recordType' },
+                                                                              ],
+                                                                            },
+                                                                            {
+                                                                              $invoke: 'navigation.setParam',
                                                                               args: ['card', { $: 'rec.record' }],
                                                                             },
                                                                             {
@@ -34172,6 +34285,13 @@ export const seedBundles: Bundle[] = [
                                                                             props: {
                                                                               variant: 'bare',
                                                                               onClick: [
+                                                                                {
+                                                                                  $invoke: 'navigation.setParam',
+                                                                                  args: [
+                                                                                    'cardType',
+                                                                                    { $: 'rec.recordType' },
+                                                                                  ],
+                                                                                },
                                                                                 {
                                                                                   $invoke: 'navigation.setParam',
                                                                                   args: ['card', { $: 'rec.record' }],

@@ -212,12 +212,25 @@ const activity: SchemaNode = {
       props: { gap: '200', ay: 'center', width: '100%' },
       children: [
         { type: 'we-icon', props: { name: { $: "row.origin ? 'sparkle' : 'plus-circle'" }, color: 'text-muted' } },
+        // The summary opens the list as the caret does, so the words are not a dead target.
         {
-          type: 'we-text',
-          props: { variant: 'body', flex: '1', minWidth: '0', truncate: true },
+          type: 'we-button',
+          props: {
+            variant: 'bare',
+            flex: '1',
+            minWidth: '0',
+            ax: 'start',
+            onClick: { $setLocal: 'expanded', value: { $: '!local.expanded' } },
+          },
           children: [
             {
-              $: "row.origin ? row.summary + ' found in ' + row.originTitle : row.summary + ' added'",
+              type: 'we-text',
+              props: { variant: 'body', truncate: true },
+              children: [
+                {
+                  $: "row.origin ? row.summary + ' found in ' + row.originTitle : row.summary + ' added'",
+                },
+              ],
             },
           ],
         },
@@ -251,8 +264,24 @@ const activity: SchemaNode = {
               props: { items: { $: 'row.items' }, as: 'item' },
               children: [
                 {
-                  type: 'Row',
-                  props: { gap: '200', ay: 'center', opacity: { $: 'item.pending ? 0.6 : 1' } },
+                  type: 'we-button',
+                  props: {
+                    variant: 'bare',
+                    ax: 'start',
+                    gap: '200',
+                    opacity: { $: 'item.pending ? 0.6 : 1' },
+                    label: { $: "'Open ' + item.title" },
+                    /*
+                      The three writes `openRecord` makes (`@we/template-kit`, `we/inspector.ts`): type, then id,
+                      then where it was opened from (none, so no canvas is named). Written out because a module
+                      does not depend on the template kit, which depends on modules.
+                    */
+                    onClick: [
+                      { $invoke: 'navigation.setParam', args: ['cardType', { $: 'item.entity' }] },
+                      { $invoke: 'navigation.setParam', args: ['card', { $: 'item.id' }] },
+                      { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
+                    ],
+                  },
                   children: [
                     { type: 'we-badge', props: { size: 'sm' }, children: [{ $: 'item.entity' }] },
                     { type: 'we-text', props: { variant: 'body', truncate: true }, children: [{ $: 'item.title' }] },

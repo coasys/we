@@ -29,7 +29,7 @@
 import { foldingBody, foldingSectionLabel, formModal } from '@we/schema-kit';
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
-import { CARD_ON_PARAM } from './cardOnParam.ts';
+import { openRecord } from './cardOnParam.ts';
 import { evidenceModal, stepRequirementFields } from './stepRequirements.ts';
 import { WORKFLOW, WORKFLOW_LANES, WORKFLOW_MOVES } from './workflowView.ts';
 
@@ -666,11 +666,8 @@ const recordRow = (f: FlowChoice): SchemaNode => ({
           type: 'we-button',
           props: {
             variant: 'bare',
-            onClick: [
-              { $invoke: 'navigation.setParam', args: ['card', { $: 'rec.record' }] },
-              // A way in with no canvas to say, as `openRecord` has it.
-              { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, ''] },
-            ],
+            // The one way a record opens: type, id and no canvas, so the inspector has what it asks with.
+            onClick: openRecord('rec.record', { $: 'rec.recordType' }),
           },
           // What the record is, which workflow it is going through and where it stands in it.
           children: [
@@ -1689,7 +1686,13 @@ export function workflowsSection(opts: {
       onClick: opts.workflowsPath
         ? {
             $invoke: 'navigation.navigate',
-            args: [opts.workflowsPath, { $: '{ query: { flow: inWorkflow.workflow } }' }],
+            // The record the inspector shows goes too, so the page opens with it chosen and the inspector still on it.
+            args: [
+              opts.workflowsPath,
+              {
+                $: '{ query: { flow: inWorkflow.workflow, card: navigation.params.card, cardType: navigation.params.cardType } }',
+              },
+            ],
           }
         : { $invoke: 'shell.openSpaceSettings', args: ['workflows', { $: 'inWorkflow.workflow' }] },
     },

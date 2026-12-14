@@ -287,6 +287,8 @@ export interface RecordView {
   title: string;
   /** What kind of record it is ("Task"), or empty where that is not known yet. */
   kind: string;
+  /** The record's class name ("Task" as stored), which opening it in the inspector asks with; empty where not known yet. */
+  recordType: string;
   /** When it entered the workflow, as an ISO date for a timestamp; empty where the backend cannot say. */
   startedAt: string;
   state: string | null;
@@ -340,6 +342,7 @@ export function recordView(
     record: item.record,
     title: subjectLabel(subject, item.record),
     kind: subject.entity ? modelLabel(subject.entity) : '',
+    recordType: subject.entity,
     startedAt: isoOf(item.since),
     state: item.state,
     stateLabel: item.state ? labels.state(item.state) : '',
