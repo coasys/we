@@ -526,9 +526,10 @@ final class DeviceKeysTests: XCTestCase {
             .restoreNotLinked(did: "did:webvh:x", revoked: ["d1"], reason: "offline"))
         XCTAssertEqual(notLinked["screen"] as? String, "restore-not-linked")
 
-        let replaced = IdentityStepsJson.screenJson(.masterReplaced(index: 2, revoked: [], note: "sent"))
-        XCTAssertEqual(replaced["index"] as? Int, 2)
-        XCTAssertEqual(replaced["note"] as? String, "sent")
+        let rotated = IdentityStepsJson.screenJson(.masterRotated(index: 2, revoked: [], note: "sent"))
+        XCTAssertEqual(rotated["screen"] as? String, "master-rotated")
+        XCTAssertEqual(rotated["index"] as? Int, 2)
+        XCTAssertEqual(rotated["note"] as? String, "sent")
 
         let notKept = IdentityStepsJson.screenJson(
             .masterNotKept(index: 2, revoked: [], reason: "the prompt", note: nil))

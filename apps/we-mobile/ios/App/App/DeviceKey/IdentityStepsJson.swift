@@ -45,8 +45,8 @@ enum IdentityStepsJson {
                 "index": Int(index), "keyIds": keyIds, "names": names.map { orNull($0) }, "reason": reason,
                 "needsWords": false,
             ])
-        case .masterReplaced(let index, let revoked, let note):
-            return named("master-replaced", ["index": Int(index), "revoked": revoked, "note": orNull(note)])
+        case .masterRotated(let index, let revoked, let note):
+            return named("master-rotated", ["index": Int(index), "revoked": revoked, "note": orNull(note)])
         case .masterNotKept(let index, let revoked, let reason, let note):
             return named("master-not-kept", [
                 "index": Int(index), "revoked": revoked, "reason": reason, "note": orNull(note),
