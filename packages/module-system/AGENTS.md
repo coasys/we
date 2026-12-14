@@ -328,6 +328,34 @@ Needs: backends ad4m.
 - Actions (`{ "$invoke": "modules.flux.<name>" }`):
   - subgroupMessages — The messages in one of Flux’s conversation subgroups, oldest first — { id, author, timestamp, body }. Read when asked, since a subgroup’s messages are not a relation a $query can follow.
 
+### Capture (`capture`)
+Record voice, take photos and films, and attach files — kept on this device until they are sent.
+Needs: kernels media, files, records; permissions microphone, camera.
+- State (read in an expression as `modules.capture.<name>`):
+  - drafts — Recordings that were interrupted and kept, waiting for somebody to send or discard them.
+  - elapsedMs — How long the running recording has been going, in milliseconds.
+  - error — Why the last capture could not start or was not kept, in a sentence; empty otherwise.
+  - items — Everything captured on this device and not yet sent, plus what was sent this session.
+  - lapProgress — How far into the current moment the recording is, 0 to 1.
+  - laps — How many whole moments the running recording has filled.
+  - level — The microphone level now, 0 to 1.
+  - levels — The recent levels, oldest first, for a wave to draw.
+  - locked — Whether the running recording is hands-free: it carries on until sent or cancelled.
+  - maxMs — The length the running recording stops at, or 0 for none.
+  - momentMs — The moment length the running recording was started with, or 0.
+  - recording — Whether a voice recording is running.
+  - waiting — How many items are still waiting to be sent.
+- Actions (`{ "$invoke": "modules.capture.<name>" }`):
+  - attach — Send files: a bar files event, or a list of files. Options: submit, kind.
+  - cancel — Stop the running recording and keep nothing.
+  - discard — Remove an item from the device without sending it.
+  - lock — Make the running recording hands-free.
+  - retry — Send an item now: a draft, or one that failed.
+  - send — Stop the running recording and send it.
+  - start — Start recording voice. Options: maxMs, momentMs, locked, submit (the record to make).
+- Parts: `capture.item` (needs row — an item from modules.capture.items)
+- Panels (`meta.panels[].dock`): `outbox` "Outbox"
+
 ### Polls (`polls`)
 Ask the space a question and watch the answer arrive.
 - State (read in an expression as `modules.polls.<name>`):
