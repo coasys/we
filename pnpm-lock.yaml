@@ -863,9 +863,6 @@ importers:
 
   packages/backend-system/ad4m:
     dependencies:
-      '@coasys/ad4m':
-        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@b5efaf6ae871815b2d8b5dd82513a5a5e553b270
-        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@b5efaf6ae871815b2d8b5dd82513a5a5e553b270
       '@we/backend-shared':
         specifier: workspace:*
         version: link:../shared
@@ -876,6 +873,9 @@ importers:
         specifier: workspace:*
         version: link:../../query
     devDependencies:
+      '@coasys/ad4m':
+        specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@b5efaf6ae871815b2d8b5dd82513a5a5e553b270
+        version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@b5efaf6ae871815b2d8b5dd82513a5a5e553b270
       '@types/node':
         specifier: ^26.6.6
         version: 26.6.6
@@ -1835,11 +1835,10 @@ importers:
         version: 5.0.5(@types/node@26.6.6)(@vitest/coverage-v8@5.0.5)(happy-dom@21.0.4)(jsdom@30.0.1(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@26.6.6)(esbuild@0.28.2)(jiti@2.7.0)(sass@1.107.1)(tsx@4.23.15)(yaml@2.9.1))
 
   packages/module-system/flux:
-    dependencies:
+    devDependencies:
       '@coasys/ad4m':
         specifier: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@b5efaf6ae871815b2d8b5dd82513a5a5e553b270
         version: https://pkg.pr.new/coasys/ad4m/@coasys/ad4m@b5efaf6ae871815b2d8b5dd82513a5a5e553b270
-    devDependencies:
       '@we/cli':
         specifier: workspace:*
         version: link:../../cli

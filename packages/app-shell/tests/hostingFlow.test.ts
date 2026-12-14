@@ -1,0 +1,189 @@
+import type { HostingAdminPort, HostingSnapshot } from '@we/backend-shared';
+import type { ReactivityPort } from '@we/reactivity';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+
+import { createCredential } from '../src/shared/credential';
+import { HostingIndexClient } from '../src/shared/hosting/indexClient';
+import { createHosting } from '../src/shared/stores/runtime/hosting';
+import { reactivityPorts } from './support/engines';
+
+const snapshot: HostingSnapshot = {
+  joined: false,
+  installedVersion: null,
+  bundledVersion: '0.5.0',
+  installError: null,
+  agentKey: null,
+  networkSeed: 'test',
+  networkHash: null,
+  expectedNetworkHash: null,
+  peers: null,
+  balance: null,
+  balanceError: null,
+};
+function port(): HostingAdminPort {
+  return {
+    snapshot: vi.fn(async () => snapshot),
+    agentKey: vi.fn(async () => 'node-key'),
+    join: vi.fn(async () => ({ agentKey: 'node-key', networkHash: 'hash', networkSeed: 'test', reinstalling: false })),
+    freeAccess: vi.fn(async () => false),
+    setFreeAccess: vi.fn(async () => {}),
+    rates: vi.fn(async () => []),
+    setRates: vi.fn(async () => {}),
+    users: vi.fn(async () => []),
+    setUserCredits: vi.fn(async () => {}),
+    setUserFreeAccess: vi.fn(async () => {}),
+    wallet: vi.fn(async () => {
+      throw new Error('Ledger not installed');
+    }),
+    history: vi.fn(async () => ({ entries: [], readable: '[]' })),
+  };
+}
+const terms = { version: 'beta-v1', text: 'Beta terms verbatim.' };
+const proof = { roles: { alliance: { membrane_proof: 'proof' } } };
+const session = {
+  index: 'https://hosting.ad4m.dev',
+  hostId: 'host-id',
+  authToken: 'SECRET',
+  email: 'host@example.org',
+};
+function client() {
+  const index = new HostingIndexClient();
+  vi.spyOn(index, 'terms').mockResolvedValue(terms);
+  vi.spyOn(index, 'signup').mockResolvedValue(session);
+  vi.spyOn(index, 'login').mockResolvedValue(session);
+  vi.spyOn(index, 'status').mockResolvedValue({ emailVerified: false });
+  vi.spyOn(index, 'verify').mockResolvedValue();
+  vi.spyOn(index, 'resend').mockResolvedValue();
+  vi.spyOn(index, 'delete').mockResolvedValue();
+  vi.spyOn(index, 'requestProof').mockResolvedValue(proof);
+  return index;
+}
+const cleanups: (() => void)[] = [];
+afterEach(() => {
+  cleanups.splice(0).forEach((fn) => fn());
+  vi.restoreAllMocks();
+});
+
+describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
+  function mount(desktop = true) {
+    const r: ReactivityPort = makePort();
+    const node = port();
+    const index = client();
+    const credential = createCredential(r);
+    const [active, setActive] = r.signal<HostingAdminPort | undefined>(node);
+    let flow!: ReturnType<typeof createHosting>;
+    cleanups.push(
+      r.root(() => {
+        flow = createHosting({ reactivity: r, port: active, desktop, credential, index });
+      }),
+    );
+    return { flow, node, index, credential, setActive };
+  }
+  it('hides and refuses every operation on web or without an operator port', async () => {
+    const { flow, node, index, setActive } = mount(false);
+    expect(flow.canManageHosting()).toBe(false);
+    await flow.hostingLoad();
+    await flow.hostingLogin('a@b.c');
+    expect(node.snapshot).not.toHaveBeenCalled();
+    expect(index.login).not.toHaveBeenCalled();
+    const local = mount();
+    local.setActive(undefined);
+    expect(local.flow.canManageHosting()).toBe(false);
+    setActive(undefined);
+  });
+  it('requires displayed terms and explicit acceptance; keeps the password out of the store', async () => {
+    const { flow, credential, index } = mount();
+    credential.set('password');
+    await flow.hostingSignup('host@example.org', true);
+    expect(index.signup).not.toHaveBeenCalled();
+    await flow.hostingLoad();
+    expect(flow.hostingTerms()).toBe(terms.text);
+    await flow.hostingSignup('host@example.org', false);
+    expect(index.signup).not.toHaveBeenCalled();
+    await flow.hostingSignup('host@example.org', true);
+    expect(index.signup).toHaveBeenCalledWith('host@example.org', 'password', terms);
+    expect(credential.read()).toBe('');
+    expect(flow.hostingAccountStage()).toBe('verify');
+    expect(JSON.stringify(flow)).not.toContain('SECRET');
+  });
+  it('verifies, resends, and joins without trying an uninstalled ledger', async () => {
+    const { flow, node, index, credential } = mount();
+    credential.set('password');
+    await flow.hostingLogin(session.email);
+    await flow.hostingJoin();
+    expect(node.join).not.toHaveBeenCalled();
+    await flow.hostingResend();
+    expect(index.resend).toHaveBeenCalledWith(session);
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    await flow.hostingVerify('1234');
+    expect(flow.hostingAccountStage()).toBe('ready');
+    await flow.hostingJoin();
+    expect(node.wallet).not.toHaveBeenCalled();
+    expect(index.requestProof).toHaveBeenCalledWith(session, 'node-key');
+    expect(node.join).toHaveBeenCalledWith(proof, false);
+    await flow.hostingJoin('REPLACE');
+    expect(node.join).toHaveBeenLastCalledWith(proof, true);
+    await flow.hostingJoin('yes');
+    expect(flow.hostingError()).toMatch('Type REPLACE');
+  });
+  it('shows proof errors without installing, and clears a failed login password', async () => {
+    const { flow, node, index, credential } = mount();
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    credential.set('password');
+    await flow.hostingLogin(session.email);
+    vi.mocked(index.requestProof).mockRejectedValue(new Error('Proof refused'));
+    await flow.hostingJoin();
+    expect(node.join).not.toHaveBeenCalled();
+    expect(flow.hostingError()).toBe('Proof refused');
+    flow.hostingSignOut();
+    vi.mocked(index.login).mockRejectedValue(new Error('Wrong password'));
+    credential.set('bad');
+    await flow.hostingLogin(session.email);
+    expect(credential.read()).toBe('');
+  });
+  it('requires typed deletion and preserves the local wallet', async () => {
+    const { flow, index, credential, node } = mount();
+    credential.set('password');
+    await flow.hostingLogin(session.email);
+    await flow.hostingDelete('yes');
+    expect(index.delete).not.toHaveBeenCalled();
+    await flow.hostingDelete('DELETE');
+    expect(index.delete).toHaveBeenCalledWith(session);
+    expect(flow.hostingAccountStage()).toBe('signed-out');
+    expect(node.join).not.toHaveBeenCalled();
+  });
+  it('clears credentials on port change and discards late login results', async () => {
+    const { flow, index, credential, setActive } = mount();
+    let finish!: (value: typeof session) => void;
+    vi.mocked(index.login).mockReturnValue(
+      new Promise((resolve) => {
+        finish = resolve;
+      }),
+    );
+    credential.set('password');
+    const login = flow.hostingLogin(session.email);
+    setActive(undefined);
+    finish(session);
+    await login;
+    expect(flow.hostingAccountStage()).toBe('signed-out');
+    expect(flow.hostingAccountEmail()).toBe('');
+    expect(credential.read()).toBe('');
+  });
+  it('does not let concurrent submissions duplicate external effects', async () => {
+    const { flow, index, credential } = mount();
+    credential.set('password');
+    await Promise.all([flow.hostingLogin(session.email), flow.hostingLogin(session.email)]);
+    expect(index.login).toHaveBeenCalledTimes(1);
+  });
+  it('loads independent host settings despite an unavailable Unyt status', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.snapshot).mockRejectedValue(new Error('Old executor'));
+    await flow.hostingLoad();
+    expect(flow.hostingTerms()).toBe(terms.text);
+    expect(flow.hostingError()).toMatch('Old executor');
+    await flow.hostingSetRate('query', '-1');
+    expect(node.setRates).not.toHaveBeenCalled();
+    await flow.hostingSetRate('query', '0.5');
+    expect(node.setRates).toHaveBeenCalledWith([{ description: 'query', price: 0.5 }]);
+  });
+});

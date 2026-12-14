@@ -63,6 +63,7 @@ import { viewBar } from '../../../templates/cartridges/src/coasys/space/bar.ts';
 import { treeSection } from '../../../templates/cartridges/src/coasys/space/tree.ts';
 import { callBarAside, spaceRoutes } from '../../../templates/cartridges/src/coasys/space/views.ts';
 import { devicesPage } from '../../../templates/shell/src/AccountSettingsPages.ts';
+import { hostingLocalState, hostingSection } from '../../../templates/shell/src/HostingSettings.schema.ts';
 import { channelList } from '../../../templates/views/src/views/FluxView/ChannelList.ts';
 import { custodyDevice, deviceRows, servingDevice, UNNAMED_DEVICE } from '../../src/shared/identityRows';
 import { overlaySurfaceStyle } from '../../src/shared/overlaySurface';
@@ -3934,7 +3935,49 @@ const overlayScroll = (): Scenario => ({
   stores: {},
 });
 
+/** Real hosting settings with deterministic operator answers; no node or account is changed. */
+const hostingSettings = (joined = false, allowed = true): Scenario => ({
+  registry: 'chrome',
+  node: {
+    type: 'Column',
+    props: { p: '500', maxWidth: '900px', width: '100%', bg: 'chrome' },
+    $localState: hostingLocalState,
+    children: [hostingSection],
+  },
+  tables: {},
+  stores: {
+    runtimeStore: {
+      canManageHosting: allowed,
+      hostingBusy: false,
+      hostingError: '',
+      hostingProgress: '',
+      hostingAccountStage: joined ? 'ready' : 'signed-out',
+      hostingAccountEmail: joined ? 'operator@example.org' : '',
+      hostingSnapshot: {
+        installedVersion: joined ? '0.5.0' : null,
+        bundledVersion: '0.5.0',
+        agentKey: joined ? 'uhCAkExampleLocalHostingAgentKey' : null,
+        networkSeed: 'unyt-mainnet',
+        joined,
+        balance: joined ? { readable: '{"HOT": "12.50"}' } : null,
+        installError: null,
+        balanceError: null,
+      },
+      hostingTerms:
+        '# Beta terms (fixture)\nHosting is experimental. Read the terms served by the index before signing up.',
+      hostingFreeAccess: false,
+      hostingRates: [{ description: 'compute', price: 0.001 }],
+      hostingUsers: joined ? [{ email: 'tenant@example.org', credits: '25.00', freeAccess: false }] : [],
+      hostingWallet: joined ? '{"HOT": "12.50"}' : '',
+      hostingHistory: joined ? '[{"amount": "1.00", "direction": "incoming"}]' : '',
+    },
+  },
+});
+
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'hosting:signup': () => hostingSettings(),
+  'hosting:joined': () => hostingSettings(true),
+  'hosting:hidden': () => hostingSettings(false, false),
   'overlay:scroll': overlayScroll,
   'devices:phone': devicesOnPhone,
   'coasys:about': coasysAbout,

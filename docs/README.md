@@ -38,6 +38,8 @@ How WE is designed and why.
 
 How to build with WE.
 
+- [Desktop hosting](guides/hosting.md) — Run this computer as a HoloFuel host from Settings
+
 - [Embedding External Apps](guides/embedding-external-apps.md) — The postMessage contract for embedding apps like Flux in the launcher
 
 Per-system docs live with the code — every `packages/<system>/` directory has a README

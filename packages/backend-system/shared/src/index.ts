@@ -231,6 +231,16 @@ export type {
   UnsupportedCapability,
 } from './runtimeAdmin';
 export type {
+  HostingAdminPort,
+  HostingBalance,
+  HostingHistory,
+  HostingJoinResult,
+  HostingRate,
+  HostingSnapshot,
+  HostingUser,
+  HostingWallet,
+} from './hosting';
+export type {
   CreateOptions,
   IncludeExtras,
   IncludeOf,

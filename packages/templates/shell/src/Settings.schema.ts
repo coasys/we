@@ -19,6 +19,7 @@ import {
 } from './AccountSettingsPages.ts';
 import { aiSection, modelAdminError } from './AiSettings.schema.ts';
 import { spaceChecklist } from './BundlePrompt.schema.ts';
+import { hostingLocalState, hostingSection } from './HostingSettings.schema.ts';
 import { keyLogPage } from './IdentitySettingsPages.ts';
 import { languagesLocalState, languagesSection } from './LanguageSettings.schema.ts';
 import {
@@ -1687,6 +1688,7 @@ export const settingsTemplate: TemplateSchema = {
         ]),
       ]),
     },
+    { path: '/hosting', $localState: hostingLocalState, ...page([hostingSection]) },
     { path: '/connections', ...page([runtimeError, connectedApps]) },
     // This app — how it looks and what it does here.
     // How things look — and only that. What you run is its own page, below.
@@ -1805,6 +1807,13 @@ export const settingsTemplate: TemplateSchema = {
                   navItem('Plan & usage', 'credit-card', '/plan'),
                 ]),
                 navGroup('Devices and access', [
+                  {
+                    type: '$if',
+                    props: {
+                      condition: { $: 'weApp.runtime.canManageHosting' },
+                      then: navItem('Hosting', 'hard-drives', '/hosting'),
+                    },
+                  },
                   navItem('Devices', 'devices', '/devices'),
                   /*
                     The models the backend on this device runs — language and transcription — which

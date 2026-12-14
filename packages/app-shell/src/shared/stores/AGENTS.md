@@ -382,6 +382,19 @@ weApp.devices (WE's own we://app/devices contract, 0.1.0; needs WE):
 
 weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
 - State:
+  - canManageHosting: boolean — desktop local operator only; gate the hosting route and nav on this
+  - hostingBusy: boolean — one hosting action is in flight; disable forms until it settles
+  - hostingError: string — the last hosting/index error, cleared on the next action
+  - hostingProgress: string — the current join/account step or last result
+  - hostingSnapshot: HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger
+  - hostingTerms: string — exact index beta terms; empty blocks signup
+  - hostingAccountEmail: string — signed-in index email; empty after sign-out
+  - hostingAccountStage: 'signed-out' | 'verify' | 'ready' — the index-account step, not the executor login
+  - hostingFreeAccess: boolean — global free hosting; bypasses billing for every hosted user
+  - hostingRates: HostingRate[] — operation descriptions and HOT rates
+  - hostingUsers: HostingUser[] — hosted accounts and their credits, not the index account
+  - hostingWallet: string — original operator ledger as indented JSON
+  - hostingHistory: string — original operator history as indented JSON
   - canManageTrust: boolean — gate the trusted-agents section on this
   - canManageNetwork: boolean — gate the peer-network section on this
   - canRestartNetwork: boolean — the backend can restart its networking layer, and the restart does something. Gate a restart control on this, not on canManageNetwork
@@ -411,6 +424,17 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - pendingConsent: ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)
   - consentSecret: string — a code an approval returned, to be relayed to the asking app
 - Actions:
+  - hostingSignup(email: string, accepted: boolean): registers with displayed beta terms; reads the protected credential, never a password argument
+  - hostingLogin(email: string): signs in with the protected credential; index bearer token stays private in host memory
+  - hostingVerify(code: string): verifies the index email code
+  - hostingResend(): resends the verification code
+  - hostingSignOut(): discards index session and protected password
+  - hostingSetFreeAccess(enabled: boolean): sets global free hosting
+  - hostingSetRate(description: string, price: string): adds or updates an operation HOT rate
+  - hostingLoadWallet(): reads operator wallet and history
+  - hostingLoad(): reads status, terms, rates and users independently
+  - hostingDelete(confirmation: string): requires DELETE; removes index account, not local wallet
+  - hostingJoin(replaceConfirmation?: string): requests proof for this node key and joins locally; REPLACE explicitly destroys a foreign network source chain
   - loadLanguages(): fetches the installed languages
   - installLanguage(address: string): installs a language by content address, then reloads the list
   - removeLanguage(address: string): removes an installed language. Refuses the backend own system languages

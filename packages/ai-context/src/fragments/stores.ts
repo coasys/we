@@ -78,6 +78,38 @@ export const storeEntries: StoreEntry[] = [
   {
     name: 'runtimeStore',
     state: {
+      canManageHosting: { type: 'boolean' },
+      hostingBusy: { type: 'boolean' },
+      hostingError: { type: 'string' },
+      hostingProgress: { type: 'string' },
+      hostingTerms: { type: 'string' },
+      hostingAccountEmail: { type: 'string' },
+      hostingAccountStage: { type: 'string' },
+      hostingFreeAccess: { type: 'boolean' },
+      hostingWallet: { type: 'string' },
+      hostingHistory: { type: 'string' },
+      hostingSnapshot: {
+        type: 'object',
+        properties: [
+          'joined',
+          'installedVersion',
+          'bundledVersion',
+          'agentKey',
+          'networkSeed',
+          'networkHash',
+          'expectedNetworkHash',
+          'peers',
+          'balance',
+          'balanceError',
+          'installError',
+        ],
+      },
+      hostingRates: { type: 'array', properties: ['description', 'price'] },
+      hostingUsers: {
+        type: 'array',
+        properties: ['id', 'email', 'credits', 'freeAccess', 'lastSeen', 'walletAddress'],
+      },
+
       canManageTrust: { type: 'boolean' },
       canManageNetwork: { type: 'boolean' },
       canRestartNetwork: { type: 'boolean' },
@@ -111,6 +143,18 @@ export const storeEntries: StoreEntry[] = [
       consentSecret: { type: 'string' },
     },
     actions: [
+      'hostingLoad',
+      'hostingSignup',
+      'hostingLogin',
+      'hostingVerify',
+      'hostingResend',
+      'hostingSignOut',
+      'hostingDelete',
+      'hostingJoin',
+      'hostingSetFreeAccess',
+      'hostingSetRate',
+      'hostingLoadWallet',
+
       'setMcpEnabled',
       'setMcpPort',
       'setLogLevel',
@@ -1258,6 +1302,21 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
   },
   runtimeStore: {
     state: {
+      canManageHosting: 'boolean — desktop local operator only; gate the hosting route and nav on this',
+      hostingBusy: 'boolean — one hosting action is in flight; disable forms until it settles',
+      hostingError: 'string — the last hosting/index error, cleared on the next action',
+      hostingProgress: 'string — the current join/account step or last result',
+      hostingTerms: 'string — exact index beta terms; empty blocks signup',
+      hostingAccountEmail: 'string — signed-in index email; empty after sign-out',
+      hostingAccountStage: "'signed-out' | 'verify' | 'ready' — the index-account step, not the executor login",
+      hostingFreeAccess: 'boolean — global free hosting; bypasses billing for every hosted user',
+      hostingWallet: 'string — original operator ledger as indented JSON',
+      hostingHistory: 'string — original operator history as indented JSON',
+      hostingSnapshot:
+        'HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger',
+      hostingRates: 'HostingRate[] — operation descriptions and HOT rates',
+      hostingUsers: 'HostingUser[] — hosted accounts and their credits, not the index account',
+
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',
       canRestartNetwork:
@@ -1305,6 +1364,21 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
     },
     actions: {
+      hostingLoad: '(): reads status, terms, rates and users independently',
+      hostingSignup:
+        '(email: string, accepted: boolean): registers with displayed beta terms; reads the protected credential, never a password argument',
+      hostingLogin:
+        '(email: string): signs in with the protected credential; index bearer token stays private in host memory',
+      hostingVerify: '(code: string): verifies the index email code',
+      hostingResend: '(): resends the verification code',
+      hostingSignOut: '(): discards index session and protected password',
+      hostingDelete: '(confirmation: string): requires DELETE; removes index account, not local wallet',
+      hostingJoin:
+        '(replaceConfirmation?: string): requests proof for this node key and joins locally; REPLACE explicitly destroys a foreign network source chain',
+      hostingSetFreeAccess: '(enabled: boolean): sets global free hosting',
+      hostingSetRate: '(description: string, price: string): adds or updates an operation HOT rate',
+      hostingLoadWallet: '(): reads operator wallet and history',
+
       setMcpEnabled: '(enabled: boolean): turns MCP on or off for the backend next start',
       setMcpPort: '(port: number): sets the MCP port. The host refuses one outside 1024-65535',
       setLogLevel:

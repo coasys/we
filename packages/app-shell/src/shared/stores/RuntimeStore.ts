@@ -24,9 +24,18 @@
  *
  * Written against the reactivity port.
  */
-import type { AuthorizedApp, ConsentRequest, InstalledLanguage, UnsupportedCapability } from '@we/backend-shared';
+import type {
+  AuthorizedApp,
+  ConsentRequest,
+  HostingRate,
+  HostingSnapshot,
+  HostingUser,
+  InstalledLanguage,
+  UnsupportedCapability,
+} from '@we/backend-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 
+import type { Credential } from '../credential';
 import { distinctSignal } from '../distinctSignal';
 import type { PlatformAdapter } from '../platform/types';
 import type { Toasts } from '../toasts';
@@ -35,10 +44,38 @@ import { createRuntimeAccess } from './runtime/access';
 import { createRuntimeCalls } from './runtime/calls';
 import { createRuntimeConsent } from './runtime/consent';
 import { createExecutorAdmin, type ExecutorConfigRow } from './runtime/executor';
+import { createHosting } from './runtime/hosting';
 import { createNetworkDiagnostics } from './runtime/network';
 import type { SessionStore } from './SessionStore';
 
 export interface RuntimeStore {
+  // Local desktop operator hosting. Index credentials never enter these members.
+
+  canManageHosting: Accessor<boolean>;
+  hostingBusy: Accessor<boolean>;
+  hostingError: Accessor<string>;
+  hostingProgress: Accessor<string>;
+  hostingSnapshot: Accessor<HostingSnapshot | null>;
+  hostingTerms: Accessor<string>;
+  hostingAccountEmail: Accessor<string>;
+  hostingAccountStage: Accessor<'signed-out' | 'verify' | 'ready'>;
+  hostingFreeAccess: Accessor<boolean>;
+  hostingRates: Accessor<HostingRate[]>;
+  hostingUsers: Accessor<HostingUser[]>;
+  hostingWallet: Accessor<string>;
+  hostingHistory: Accessor<string>;
+  hostingLoad: () => Promise<void>;
+  hostingSignup: (email: string, accepted: boolean) => Promise<void>;
+  hostingLogin: (email: string) => Promise<void>;
+  hostingVerify: (code: string) => Promise<void>;
+  hostingResend: () => Promise<void>;
+  hostingSignOut: () => void;
+  hostingDelete: (confirmation: string) => Promise<void>;
+  hostingJoin: (replaceConfirmation?: string) => Promise<void>;
+  hostingSetFreeAccess: (enabled: boolean) => Promise<void>;
+  hostingSetRate: (description: string, price: string) => Promise<void>;
+  hostingLoadWallet: () => Promise<void>;
+
   // ── Capability flags (schemas gate sections on these) ────────────────────────
   /** True when this backend exposes any runtime administration at all. */
   canAdminister: Accessor<boolean>;
@@ -186,7 +223,8 @@ export interface RuntimeStoreDeps {
   reactivity: ReactivityPort;
   toasts: Pick<Toasts, 'success' | 'error'>;
   /** The host's hold on the backend it starts, where it starts one, and the clipboard. */
-  platform: Pick<PlatformAdapter, 'executor' | 'copyText'>;
+  platform: Pick<PlatformAdapter, 'executor' | 'copyText'> & Partial<Pick<PlatformAdapter, 'platform'>>;
+  credential?: Credential;
   sessionStore: RuntimeSession;
   shellStore: RuntimeShell;
   /** The host's safety prompts, where the consent dialog's state is held. */
@@ -232,6 +270,12 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   const access = createRuntimeAccess({ reactivity, calls, runtime });
   const executor = createExecutorAdmin({ reactivity, calls, runtime, platform });
   const network = createNetworkDiagnostics({ reactivity, toasts, calls, runtime, platform });
+  const hosting = createHosting({
+    reactivity,
+    port: () => runtime()?.hosting,
+    desktop: platform.platform === 'electron' || platform.platform === 'tauri',
+    credential: deps.credential,
+  });
   const consent = createRuntimeConsent({ reactivity, calls, runtime, prompts, access });
 
   // ── On-demand loading ────────────────────────────────────────────────────────
@@ -245,12 +289,14 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     // A new backend is read afresh; the reads themselves are not what the effect follows.
     void session.backendPorts();
     const wanted = {
+      hosting: hosting.canManageHosting(),
       trust: access.canManageTrust(),
       apps: access.canManageApps(),
       languages: access.canManageLanguages(),
       executor: executor.members.canConfigureExecutor(),
     };
     untrack(() => {
+      if (wanted.hosting) void hosting.hostingLoad();
       if (wanted.trust) void access.loadTrustedAgents();
       if (wanted.apps) void access.loadAuthorizedApps();
       if (wanted.languages) void access.loadLanguages();
@@ -260,6 +306,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
 
   return {
     ...access,
+    ...hosting,
     ...executor.members,
     ...network,
     ...consent,

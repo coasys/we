@@ -300,6 +300,104 @@
     "accountStore.syncDisplay": {
       "wiring": true
     },
+    "runtimeStore.canManageHosting": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingBusy": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingError": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingProgress": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingSnapshot": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingTerms": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingAccountEmail": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingAccountStage": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingFreeAccess": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingRates": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingUsers": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingWallet": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingHistory": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingSignup": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingLogin": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingVerify": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingResend": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSignOut": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSetFreeAccess": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingSetRate": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingLoadWallet": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingLoad": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingDelete": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
+    "runtimeStore.hostingJoin": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
+    },
     "runtimeStore.canAdminister": {
       "wiring": true
     },
