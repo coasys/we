@@ -127,6 +127,7 @@ const themeParameterShape = {
           src: z.string(),
           weight: z.string().optional(),
           style: z.enum(['normal', 'italic']).optional(),
+          stretch: z.string().optional(),
           unicodeRange: z.string().optional(),
         })
         .strict(),

@@ -21,6 +21,11 @@ export interface FontFaceSetting {
   /** `400`, `700`, or a range for a variable font: `100 900`. */
   weight?: string;
   style?: 'normal' | 'italic';
+  /**
+   * The widths a face with a width axis covers, as `@font-face`'s `font-stretch` reads it: `62% 125%`.
+   * Without it a browser takes the file as one width, and `fontStretch` never reaches the axis.
+   */
+  stretch?: string;
   /** Which characters the file covers, as `@font-face`'s `unicode-range` reads it. */
   unicodeRange?: string;
 }
@@ -46,7 +51,7 @@ const inUse = new Map<FontFace, number>();
 const registered = new Map<string, FontFace>();
 
 const keyOf = (face: FontFaceSetting) =>
-  `${face.family}|${face.weight ?? ''}|${face.style ?? ''}|${face.src.length}|${face.src.slice(-32)}`;
+  `${face.family}|${face.weight ?? ''}|${face.style ?? ''}|${face.stretch ?? ''}|${face.src.length}|${face.src.slice(-32)}`;
 
 /** Register the faces `theme` carries for `root`, and withdraw the ones its last theme carried. */
 export function applyFontFaces(root: HTMLElement, theme: ThemeOverrides): void {
@@ -61,6 +66,7 @@ export function applyFontFaces(root: HTMLElement, theme: ThemeOverrides): void {
       loaded = new FontFace(face.family, `url(${face.src})`, {
         weight: face.weight ?? 'normal',
         style: face.style ?? 'normal',
+        ...(face.stretch ? { stretch: face.stretch } : {}),
         ...(face.unicodeRange ? { unicodeRange: face.unicodeRange } : {}),
       });
       registered.set(key, loaded);
