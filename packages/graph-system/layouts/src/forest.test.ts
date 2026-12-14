@@ -482,11 +482,9 @@ describe('forest layout — relation edges', () => {
  */
 describe('forest layout — card sizes', () => {
   it('allots each card the box its data names, `card` for the rest', () => {
-    const result = run(
-      [node('p'), node('a', { w: 300 }), node('b')],
-      [edge('p', 'a'), edge('p', 'b')],
-      { widthField: 'w' },
-    );
+    const result = run([node('p'), node('a', { w: 300 }), node('b')], [edge('p', 'a'), edge('p', 'b')], {
+      widthField: 'w',
+    });
 
     // 'a' fills 300 where 'b' fills 100 — half of each plus the sibling gap between their
     // centres — and the parent still centres over the pair, wherever the span put them.
@@ -495,11 +493,9 @@ describe('forest layout — card sizes', () => {
   });
 
   it('paces each rank by its tallest card rather than by one height for all', () => {
-    const result = run(
-      [node('a'), node('tall', { h: 200 }), node('c')],
-      [edge('a', 'tall'), edge('tall', 'c')],
-      { heightField: 'h' },
-    );
+    const result = run([node('a'), node('tall', { h: 200 }), node('c')], [edge('a', 'tall'), edge('tall', 'c')], {
+      heightField: 'h',
+    });
 
     // Rank 1's band is 200 tall: a centre-to-centre step is half each card with the gap between.
     expect(yOf(result, 'a')).toBe(0);
@@ -516,22 +512,21 @@ describe('forest layout — card sizes', () => {
 
   it('packs the unconnected zone to the cards in it, not to one size for all', () => {
     // Three dots: the column pitch is a dot's width plus the gap rather than the card's 100.
-    const dots = run(
-      [node('a', { w: 24, h: 24 }), node('b', { w: 24, h: 24 }), node('c', { w: 24, h: 24 })],
-      [],
-      { widthField: 'w', heightField: 'h' },
-    );
+    const dots = run([node('a', { w: 24, h: 24 }), node('b', { w: 24, h: 24 }), node('c', { w: 24, h: 24 })], [], {
+      widthField: 'w',
+      heightField: 'h',
+    });
 
     expect(xOf(dots, 'b')! - xOf(dots, 'a')!).toBeCloseTo(12 + 20 + 12, 6);
     expect(yOf(dots, 'c')).toBe(0);
 
     // Sorted [a, b, big] across two columns: a and big share column 0 (200 wide), b is column 1
     // (24 wide) in the row above — the grid is per column and row, not per card.
-    const mixed = run(
-      [node('a', { w: 24, h: 24 }), node('b', { w: 24, h: 24 }), node('big', { w: 200, h: 200 })],
-      [],
-      { widthField: 'w', heightField: 'h', unattachedColumns: 2 },
-    );
+    const mixed = run([node('a', { w: 24, h: 24 }), node('b', { w: 24, h: 24 }), node('big', { w: 200, h: 200 })], [], {
+      widthField: 'w',
+      heightField: 'h',
+      unattachedColumns: 2,
+    });
 
     // The zone keeps its gutter even with no trees beside it, so the first column starts at 120.
     expect(xOf(mixed, 'a')).toBeCloseTo(120 + 100, 6);

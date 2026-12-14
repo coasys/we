@@ -419,7 +419,9 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
         const columns = Math.max(1, Math.floor(options.unattachedColumns ?? DEFAULTS.unattachedColumns));
         const pitchX = card.width + siblingGap;
         const maxDepth = drawn.depthOf.size ? Math.max(...drawn.depthOf.values()) : 0;
-        const forestBottom = drawn.depthOf.size ? (rankMid.get(maxDepth) ?? 0) + (rankHeight.get(maxDepth) ?? card.height) / 2 : 0;
+        const forestBottom = drawn.depthOf.size
+          ? (rankMid.get(maxDepth) ?? 0) + (rankHeight.get(maxDepth) ?? card.height) / 2
+          : 0;
 
         // A clear run between the trees and the zone, so the divider is read as a boundary rather than
         // as one more gap between siblings.
