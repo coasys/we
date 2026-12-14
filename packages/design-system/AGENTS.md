@@ -616,8 +616,9 @@ VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer,
 - `area` — A filled band under a line, or between y and y2; stacks by color. Cartesian only.
   - interpolate: 'linear' | 'step'
   - Example: `{ "mark": "area", "encoding": { "x": { "field": "day", "type": "temporal" }, "y": { "field": "count", "type": "quantitative" }, "color": { "field": "kind" } } }`
-- `rule` — A line: across the whole plot at an x (or a y) — a now line, a target — or from y to y2 at x. In a polar chart, a hand from innerRadius to outerRadius at theta.
+- `rule` — A line: across the whole plot at an x (or a y) — a now line, a target — or from y to y2 at x, or x to x2 at y. With a bend, the line from x to x2 arcs: an arc diagram joining an answer to what it answers. In a polar chart, a hand from innerRadius to outerRadius at theta.
   - strokeDash: number[]
+  - bend: number — Arc the line: its middle lifted by this share of its length (positive bows up).
   - innerRadius: number | "N%" — Polar: where the hand starts.
   - Example: `{ "data": [{}], "transform": [{ "calculate": "now", "as": "at" }], "mark": { "type": "rule", "color": "danger" }, "encoding": { "x": { "field": "at", "type": "temporal" } } }`
 - `arc` — A ring segment or pie slice. theta nominal: equal segments, one per value. theta quantitative alone: a pie, each datum its share. theta with theta2 (or a scale domain): a span of the circle. radius nominal: one ring per value. Rings of one chart share its centre; layers with different innerRadius/outerRadius nest.
