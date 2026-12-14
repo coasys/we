@@ -2230,6 +2230,17 @@ export function GraphView(props: GraphViewProps) {
     return props.host?.nodeContent?.[visual.content];
   };
 
+  /**
+   * Whether a node's label is drawn — at or above the zoom its style keeps it for, or while the
+   * reader is pointing at it or has it selected. A mark whose name is the whole of what it shows
+   * never keeps it from the one asking.
+   */
+  const labelShown = (entry: { node: GraphNode; visual: NodeVisual; selected?: boolean }): boolean =>
+    entry.visual.labelMinZoom === undefined ||
+    zoom() >= entry.visual.labelMinZoom ||
+    entry.selected === true ||
+    hovered() === entry.node.id;
+
   // ─── Culling ─────────────────────────────────────────────────────────────────
 
   /**
@@ -4333,7 +4344,9 @@ export function GraphView(props: GraphViewProps) {
                           <span class="we-graph__more">+</span>
                         </Show>
                       </div>
-                      <span class="we-graph__label">{entry.visual.label}</span>
+                      <Show when={labelShown(entry)}>
+                        <span class="we-graph__label">{entry.visual.label}</span>
+                      </Show>
                     </>
                   }
                 >
@@ -4426,7 +4439,9 @@ export function GraphView(props: GraphViewProps) {
                                 <Show when={entry.visual.icon}>
                                   <we-icon class="we-graph__card-icon" name={entry.visual.icon} />
                                 </Show>
-                                <span class="we-graph__card-label">{entry.visual.label}</span>
+                                <Show when={labelShown(entry)}>
+                                  <span class="we-graph__card-label">{entry.visual.label}</span>
+                                </Show>
                               </span>
                             }
                           >

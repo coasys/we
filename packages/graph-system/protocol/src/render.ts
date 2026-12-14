@@ -32,6 +32,8 @@ export interface NodeVisual {
   label?: string;
   labelColor?: string;
   labelSize?: number;
+  /** Zoom below which the label is hidden — except while the node is hovered or selected. See `NodeStyle.labelMinZoom`. */
+  labelMinZoom?: number;
   /** False pins the label to a constant on-screen size. See `NodeStyle.scaleLabelWithZoom`. */
   scaleLabelWithZoom?: boolean;
   icon?: string;
