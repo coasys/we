@@ -185,10 +185,25 @@ export interface Padding {
 }
 
 /** One drawable unit: a mark with its data, encoding and transforms, or a layer of them. */
+/**
+ * Generated rows: one per number from `start` up to (not including) `stop`, `step` apart, each
+ * `{ [as]: n }` (`as` defaults to `data`). Vega-Lite's word for it. For marks that come from a count
+ * rather than from records: ticks round a dial, grains in a disc, a year's weeks. At most 10 000.
+ */
+export interface SequenceDef {
+  start: number;
+  stop: number;
+  step?: number;
+  as?: string;
+}
+
+/** A layer's rows: a list, `{ values }`, or `{ sequence }`. */
+export type DataDef = { values: Datum[] } | { sequence: SequenceDef } | Datum[];
+
 export interface UnitSpec {
   /** Names the layer, for slots, selections and hit tests. */
   name?: string;
-  data?: { values: Datum[] } | Datum[];
+  data?: DataDef;
   mark?: MarkType | MarkDef;
   encoding?: Encoding;
   transform?: Transform[];

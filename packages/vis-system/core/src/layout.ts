@@ -45,6 +45,7 @@ import type {
   Scene,
   SceneMark,
   SceneScale,
+  SequenceDef,
   UnitSpec,
   VisSpec,
 } from './types';
@@ -73,10 +74,30 @@ export interface Leaf {
 
 // ─── Flattening ───────────────────────────────────────────────────────────────
 
+/** The most rows a `sequence` makes. */
+export const SEQUENCE_LIMIT = 10_000;
+
 function rowsOf(data: UnitSpec['data']): Datum[] | undefined {
   if (!data) return undefined;
   if (Array.isArray(data)) return data;
+  if ('sequence' in data) return sequenceRows(data.sequence);
   return Array.isArray(data.values) ? data.values : undefined;
+}
+
+/** The rows a `sequence` stands for; none for one that does not read or would never end. */
+export function sequenceRows(seq: SequenceDef | undefined): Datum[] {
+  if (!seq) return [];
+  const start = Number(seq.start);
+  const stop = Number(seq.stop);
+  const step = seq.step === undefined ? 1 : Number(seq.step);
+  if (![start, stop, step].every(Number.isFinite) || step === 0 || (stop - start) / step < 0) return [];
+  const as = seq.as ?? 'data';
+  const rows: Datum[] = [];
+  for (let n = start; step > 0 ? n < stop : n > stop; n += step) {
+    if (rows.length >= SEQUENCE_LIMIT) break;
+    rows.push({ [as]: +n.toFixed(10) });
+  }
+  return rows;
 }
 
 export function markDef(mark: UnitSpec['mark']): MarkDef | null {

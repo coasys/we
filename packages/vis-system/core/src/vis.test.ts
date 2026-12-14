@@ -1,7 +1,7 @@
 import { MEMENTER } from '@we/calendar';
 import { describe as group, expect, it } from 'vitest';
 
-import { describe, layout, validateSpec } from './index';
+import { describe, layout, SEQUENCE_LIMIT, sequenceRows, validateSpec } from './index';
 import { arcPath, linePath } from './paths';
 import {
   bandScale,
@@ -287,6 +287,29 @@ group('check cases', () => {
     expect(data(scene, 'seasons')[2].fill).toBe('orange-500');
   });
 
+  it('a sequence makes the rows: ticks round a dial', () => {
+    const s = layout(
+      {
+        width: 200,
+        height: 200,
+        data: { sequence: { start: 0, stop: 90, as: 'year' } },
+        mark: { type: 'rule', innerRadius: '94%', outerRadius: '100%' },
+        encoding: { theta: { field: 'year', type: 'quantitative', scale: { domain: [0, 90] } } },
+      },
+      {},
+    );
+    expect(data(s)).toHaveLength(90);
+    expect(data(s)[0].datum).toEqual({ year: 0 });
+    expect(sequenceRows({ start: 1, stop: 0 })).toEqual([]);
+    expect(sequenceRows({ start: 0, stop: 1, step: 0.25, as: 't' })).toEqual([
+      { t: 0 },
+      { t: 0.25 },
+      { t: 0.5 },
+      { t: 0.75 },
+    ]);
+    expect(sequenceRows({ start: 0, stop: 1e9 })).toHaveLength(SEQUENCE_LIMIT);
+  });
+
   it('a pie stacks theta by share', () => {
     const scene = layout(
       { width: 100, height: 100, padding: 0, mark: 'arc', encoding: { theta: { field: 'n', type: 'quantitative' } } },
@@ -484,6 +507,17 @@ group('validateSpec', () => {
     );
     expect(problems.find((p) => p.path === 'spec.mark')?.message).toMatch(/globe/);
     expect(problems.find((p) => p.path === 'spec.transform[0]')?.message).toMatch(/window/);
+  });
+
+  it('checks a sequence: numbers, a step towards stop, a field name', () => {
+    expect(validateSpec({ data: { sequence: { start: 0, stop: 90 } }, mark: 'point' })).toEqual([]);
+    const paths = validateSpec({
+      data: { sequence: { start: 0, stop: 10, step: -1, as: 3, extra: true } as never },
+      mark: 'point',
+    }).map((p) => p.path);
+    expect(paths).toEqual(
+      expect.arrayContaining(['spec.data.sequence.extra', 'spec.data.sequence', 'spec.data.sequence.as']),
+    );
   });
 
   it('says a line has no polar form', () => {

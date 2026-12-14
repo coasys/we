@@ -5,6 +5,7 @@
  */
 import { parseCached } from '@we/expressions';
 
+import { SEQUENCE_LIMIT } from './layout';
 import type { VisSpec } from './types';
 
 export interface VisProblem {
@@ -148,7 +149,6 @@ const KNOWN_GAPS: Record<string, string> = {
   transform_stack: 'stacking is set on the channel (stack: zero or normalize), not as a transform',
   data_url: 'data is not fetched; the template hands it to the chart (data prop or data.values)',
   data_name: 'named data is not read; the template hands it to the chart',
-  data_sequence: 'generated data is not made; hand the chart its values',
   data_format: 'data formats are not parsed; hand the chart parsed values',
 };
 
@@ -193,6 +193,30 @@ function keys(
   }
 }
 
+function sequence(seq: unknown, path: string, problems: VisProblem[]) {
+  if (!seq || typeof seq !== 'object' || Array.isArray(seq)) {
+    problems.push({ path, message: 'should be { start, stop, step?, as? }' });
+    return;
+  }
+  const s = seq as Record<string, unknown>;
+  keys(s, new Set(['start', 'stop', 'step', 'as']), path, problems);
+  for (const k of ['start', 'stop', 'step'] as const) {
+    if (s[k] !== undefined && typeof s[k] !== 'number')
+      problems.push({ path: `${path}.${k}`, message: 'should be a number' });
+  }
+  if (typeof s.start !== 'number' || typeof s.stop !== 'number') return;
+  const step = typeof s.step === 'number' ? s.step : 1;
+  if (step === 0 || (s.stop - s.start) / step < 0)
+    problems.push({ path, message: 'never reaches stop: step must be non-zero and point from start towards stop' });
+  else if ((s.stop - s.start) / step > SEQUENCE_LIMIT)
+    problems.push({
+      path,
+      message: `makes more than ${SEQUENCE_LIMIT} rows; only the first ${SEQUENCE_LIMIT} are drawn`,
+    });
+  if (s.as !== undefined && typeof s.as !== 'string')
+    problems.push({ path: `${path}.as`, message: 'should be a field name' });
+}
+
 function unit(u: unknown, path: string, problems: VisProblem[], root: boolean) {
   if (!u || typeof u !== 'object' || Array.isArray(u)) {
     problems.push({ path, message: 'should be an object' });
@@ -205,7 +229,10 @@ function unit(u: unknown, path: string, problems: VisProblem[], root: boolean) {
     const data = spec.data as Record<string, unknown>;
     if (!data || typeof data !== 'object')
       problems.push({ path: `${path}.data`, message: 'should be a list of rows or { values: [...] }' });
-    else keys(data, new Set(['values']), `${path}.data`, problems, 'data');
+    else {
+      keys(data, new Set(['values', 'sequence']), `${path}.data`, problems, 'data');
+      if (data.sequence !== undefined) sequence(data.sequence, `${path}.data.sequence`, problems);
+    }
   }
 
   const mark = spec.mark;

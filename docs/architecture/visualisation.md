@@ -50,7 +50,9 @@ of dependencies.
 - **Layers:** `layer: [...]` draws several units over one another. A layer inherits its parent's data
   and encoding, and the parent's transforms run first.
 - **Data:** the template's `data` prop for the top of the spec, or `data` (a list, or `{ values }`) on
-  the spec or any layer. A `{ $: ... }` expression anywhere in the spec is resolved by the template
+  the spec or any layer. `{ sequence: { start, stop, step, as } }` generates one row per number
+  (`{ [as]: n }`, at most 10 000), for marks that come from a count rather than from records: the
+  ticks round a dial, grains scattered in a disc. A `{ $: ... }` expression anywhere in the spec is resolved by the template
   renderer before the chart sees it.
 
 Expressions are WE's, not Vega's: `"datum.kind == 'voice' && datum.count > 0"`. `now` is the current
