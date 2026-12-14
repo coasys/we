@@ -6,6 +6,7 @@ const TITLES = {
   join: 'Step 3 of 5 · Join HoloFuel',
   prices: 'Step 4 of 5 · Set your prices',
   dashboard: 'Step 5 of 5 · Hosting dashboard',
+  reachability: 'Connect your host to the internet',
   free: 'Free hosting is ready',
 };
 /** Exactly the wanted step card is drawn; every other step stays collapsed. */
@@ -41,6 +42,6 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
     ))
   )
     problems.push('verify explanation missing');
-  await screenshot('hosting-verify');
+  await screenshot('harness-fixture-hosting-verify');
   return problems;
 }

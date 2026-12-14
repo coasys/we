@@ -6,6 +6,7 @@ const TITLES = {
   join: 'Step 3 of 5 · Join HoloFuel',
   prices: 'Step 4 of 5 · Set your prices',
   dashboard: 'Step 5 of 5 · Hosting dashboard',
+  reachability: 'Connect your host to the internet',
   free: 'Free hosting is ready',
 };
 /** Exactly the wanted step card is drawn; every other step stays collapsed. */
@@ -33,8 +34,12 @@ export const widths = [390, 1280];
 export async function check({ evaluate, measureText, screenshot, click, type }) {
   const problems = [...(await onlyStep(evaluate, 'mode')), ...(await noOverflow(evaluate))];
 
-  await screenshot('hosting-mode');
+  await screenshot('harness-fixture-hosting-mode');
   await click('we-button:text-is("Free for everyone")');
-  problems.push(...(await onlyStep(evaluate, 'free')).map((p) => `free + continue: ${p}`));
+  problems.push(...(await onlyStep(evaluate, 'reachability')).map((p) => `free + continue: ${p}`));
+  await screenshot('harness-fixture-free-reachability');
+  await click('we-button:text-is("Hosting mode")');
+  await click('we-button:text-is("Paid with HoloFuel")');
+  problems.push(...(await onlyStep(evaluate, 'account')).map((p) => `paid choice: ${p}`));
   return problems;
 }

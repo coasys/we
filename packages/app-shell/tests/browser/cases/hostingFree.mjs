@@ -6,6 +6,7 @@ const TITLES = {
   join: 'Step 3 of 5 · Join HoloFuel',
   prices: 'Step 4 of 5 · Set your prices',
   dashboard: 'Step 5 of 5 · Hosting dashboard',
+  reachability: 'Connect your host to the internet',
   free: 'Free hosting is ready',
 };
 /** Exactly the wanted step card is drawn; every other step stays collapsed. */
@@ -38,6 +39,6 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
     /Wallet & earnings|Transfer out|HoloFuel · details/.test(document.getElementById('mount').textContent),
   );
   if (paid) problems.push('paid-only cards shown in free mode');
-  await screenshot('hosting-free');
+  await screenshot('harness-fixture-hosting-free');
   return problems;
 }

@@ -6,6 +6,7 @@ const TITLES = {
   join: 'Step 3 of 5 · Join HoloFuel',
   prices: 'Step 4 of 5 · Set your prices',
   dashboard: 'Step 5 of 5 · Hosting dashboard',
+  reachability: 'Connect your host to the internet',
   free: 'Free hosting is ready',
 };
 /** Exactly the wanted step card is drawn; every other step stays collapsed. */
@@ -37,7 +38,7 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
     [...document.querySelectorAll('we-button')].some((b) => b.textContent.trim() === 'Replace network and join'),
   );
   if (replaceVisible) problems.push('network replacement visible outside Advanced');
-  await screenshot('hosting-join');
+  await screenshot('harness-fixture-hosting-join');
   await click('we-button:text-is("Advanced · network replacement")');
   await type('we-input input', 'REPLACE');
   const replaceEnabled = await evaluate(
@@ -46,6 +47,6 @@ export async function check({ evaluate, measureText, screenshot, click, type }) 
         ?.disabled === false,
   );
   if (!replaceEnabled) problems.push('typed REPLACE does not enable replacement for a verified account');
-  await screenshot('hosting-join-advanced');
+  await screenshot('harness-fixture-hosting-join-advanced');
   return problems;
 }

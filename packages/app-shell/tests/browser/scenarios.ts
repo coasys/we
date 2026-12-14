@@ -3971,8 +3971,8 @@ const HOSTING_FIXTURE_HISTORY = {
   readable: '',
 };
 
-type HostingStep = 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'dashboard';
-const HOSTING_STEP_ORDER: HostingStep[] = ['mode', 'account', 'verify', 'join', 'prices', 'dashboard'];
+type HostingStep = 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard';
+const HOSTING_STEP_ORDER: HostingStep[] = ['mode', 'account', 'verify', 'join', 'prices', 'reachability', 'dashboard'];
 
 /**
  * Real hosting settings with deterministic operator answers; no node or account is changed.
@@ -3987,20 +3987,34 @@ const hostingSettings = (
     initial !== 'off' && HOSTING_STEP_ORDER.indexOf(initial) >= HOSTING_STEP_ORDER.indexOf(target);
   const [step, setStep] = createSignal<HostingStep>(initial);
   const [freeAccess, setFreeAccess] = createSignal(free);
-  const accountStage = reached('join') ? 'ready' : initial === 'verify' ? 'verify' : 'signed-out';
+  const accountStage = free ? 'signed-out' : reached('join') ? 'ready' : initial === 'verify' ? 'verify' : 'signed-out';
   const joined = reached('prices');
   const record =
     (name: string) =>
     (...args: unknown[]) =>
       document.body.setAttribute(`data-hosting-${name}`, JSON.stringify(args));
   const next = (): HostingStep => {
-    if (freeAccess() && step() === 'mode') return 'dashboard';
+    if (freeAccess() && step() === 'mode') return 'reachability';
     const at = HOSTING_STEP_ORDER.indexOf(step());
     return HOSTING_STEP_ORDER[Math.min(at + 1, HOSTING_STEP_ORDER.length - 1)];
   };
+  // Exercise the real URL invalidation/probe state, not a second implementation of that gate.
+  const connectivityPort = {} as HostingAdminPort; // Probe does not invoke an operator RPC.
+  const connectivity = createHosting({ reactivity: solidReactivity, desktop: true, port: () => connectivityPort });
   const runtimeStore = {
+    hostingPublicUrlChanged: connectivity.hostingPublicUrlChanged,
+    hostingVerifyReachability: connectivity.hostingVerifyReachability,
+    hostingUpdateListingUrl: record('listing'),
+    get hostingReachabilityStatus() {
+      return connectivity.hostingReachabilityStatus();
+    },
+    get hostingReachabilityVerified() {
+      return initial === 'dashboard' || connectivity.hostingReachabilityVerified();
+    },
     canManageHosting: allowed,
-    hostingBusy: false,
+    get hostingBusy() {
+      return connectivity.hostingBusy();
+    },
     hostingError: failed ? 'Could not reach the hosting index. Check your connection and try again.' : '',
     hostingErrorStep: failed ? initial : '',
     hostingStepErrors: failed
@@ -4050,9 +4064,12 @@ const hostingSettings = (
     hostingSetFreeAccess: (on: boolean) => {
       record('free')(on);
       setFreeAccess(on);
-      setStep(on ? 'dashboard' : 'account');
+      setStep(on ? 'reachability' : 'account');
     },
-    hostingWizardContinue: () => setStep(next()),
+    hostingWizardContinue: () => {
+      if (step() === 'reachability' && !connectivity.hostingReachabilityVerified()) return;
+      setStep(next());
+    },
     hostingWizardEdit: (target: HostingStep) => setStep(target),
     hostingLoad: record('load'),
     hostingSignup: record('signup'),
@@ -4188,6 +4205,8 @@ const hostingShell = (): Scenario => {
 };
 
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'hosting:reachability': () => hostingSettings('reachability'),
+  'hosting:reachability-free': () => hostingSettings('reachability', { free: true }),
   'hosting:blocked': hostingBlocked,
   'hosting:off': () => hostingSettings('off'),
   'hosting:mode': () => hostingSettings('mode'),

@@ -18,15 +18,15 @@ export async function check({ click, evaluate, screenshot, measureText }) {
   });
   if (state.checked || !state.disabled) problems.push(`switch did not roll back and lock: ${JSON.stringify(state)}`);
   if (state.raw) problems.push('raw RPC error shown outside Details');
-  if (!(await measureText('Hosting from the desktop app needs a design decision — see PR')))
-    problems.push('next-step placeholder missing');
+  if (!(await measureText('Update the AD4M executor, then reconnect and enable hosting again.')))
+    problems.push('update guidance missing');
   if (
     !(await measureText(
-      "This desktop app keeps your identity's master key on this computer (custody channel). Hosting other people needs multi-user mode, which the executor refuses while that channel is open, so another person's session could never reach your key.",
+      'This older AD4M executor cannot enable hosting while the desktop custody channel is open. Update AD4M to host other people here. Only your own master key may stay in custody on this computer; hosted users never put theirs in its custody.',
     ))
   )
     problems.push('plain-language custody explanation missing');
-  await screenshot('hosting-blocked');
+  await screenshot('harness-fixture-hosting-blocked');
   await click('we-button:text-is("Details")');
   const raw = await evaluate(() => document.getElementById('mount').textContent.includes('RPC 403'));
   if (!raw) problems.push('Details does not disclose the original refusal');

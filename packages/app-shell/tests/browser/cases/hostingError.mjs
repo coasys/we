@@ -13,6 +13,6 @@ export async function check({ measureText, screenshot, evaluate }) {
     );
   });
   if (!inCard) problems.push('failure not shown inside the verify step');
-  await screenshot('hosting-error');
+  await screenshot('harness-fixture-hosting-error');
   return problems;
 }

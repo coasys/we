@@ -6,6 +6,7 @@ const TITLES = {
   join: 'Step 3 of 5 · Join HoloFuel',
   prices: 'Step 4 of 5 · Set your prices',
   dashboard: 'Step 5 of 5 · Hosting dashboard',
+  reachability: 'Connect your host to the internet',
   free: 'Free hosting is ready',
 };
 /** Exactly the wanted step card is drawn; every other step stays collapsed. */
@@ -33,10 +34,12 @@ export const widths = [390, 1280];
 export async function check({ evaluate, measureText, screenshot, click, type }) {
   const problems = [...(await onlyStep(evaluate, 'prices')), ...(await noOverflow(evaluate))];
 
-  for (const t of ['Local LLM (LLM)', 'Continue to dashboard'])
+  for (const t of ['Local LLM (LLM)', 'Continue to connectivity'])
     if (!(await measureText(t))) problems.push(`${t} missing`);
-  await screenshot('hosting-prices');
+  await screenshot('harness-fixture-hosting-prices');
   await click('we-button:text-is("Edit")');
   if (!(await measureText('Rate for link write'))) problems.push('metered rate Edit does not open its editor');
+  await click('we-button:text-is("Continue to connectivity")');
+  problems.push(...(await onlyStep(evaluate, 'reachability')).map((p) => `paid connectivity: ${p}`));
   return problems;
 }
