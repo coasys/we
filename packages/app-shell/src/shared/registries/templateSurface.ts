@@ -1618,6 +1618,7 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     marketplaceLoading: state('library'),
     examples: state('library'),
     exampleDetails: state('library'),
+    moduleParts: state('library'),
     installExample: action('library'),
   },
 
@@ -2244,6 +2245,7 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
       'marketplaceLoading',
       'examples',
       'exampleDetails',
+      'moduleParts',
       'installExample',
     ],
   },

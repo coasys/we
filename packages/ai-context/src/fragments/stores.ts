@@ -2312,6 +2312,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         "{ id, name, description, icon, labels: { archetype[], community[], mood[], density }, contents: { views[], themes[], parts[], kinds[] } }[] — WE's examples this deployment offers: whole designs (a space template with its views, themes, parts and kinds of record) to learn from and take pieces of. `density` is 'airy', 'balanced' or 'dense'. Enough for a card; the rest is in exampleDetails",
       exampleDetails:
         "{ id, name, …everything in examples, note, credit, parts: TemplateSchema[], bundle: { templates, themes, recordTypes, … }, sample: { route, agents, records } }[] — the examples whole, empty until they have been read. Reading it is what asks for them (they are kept off the app's first load), so a list or detail page bound to it fills in a moment after it first draws. Find one with `find(weApp.bundles.exampleDetails, { id: … })`; a part's `meta.sample` rows draw it on a card (TemplateRecordPreview), and a theme's `overrides` draw anything in it (a node's `theme`)",
+      moduleParts:
+        "{ id, name, description, module: { id, name, icon }, inputs: { name, description }[], schema }[] — the parts the modules in this deployment publish, by module then name: what the editor's parts palette offers, and the library's Parts shelf beside the examples' parts. `id` is what a `$part` names (`vis.streamgraph`); `schema` is the part opened, its module's own node, to draw on a card with TemplateRecordPreview. A space needs `module` on to draw one where it is placed",
     },
     actions: {
       installFromFile:

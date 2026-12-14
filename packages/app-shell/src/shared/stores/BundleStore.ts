@@ -60,6 +60,7 @@ import { type FileTable, isFileToken, type PickedFile } from '../fileTable';
 import type { PlatformPort } from '../platform/port';
 import { exampleSummaries, loadExamples } from '../registries/examples';
 import { moduleRegistry } from '../registries/moduleRegistry';
+import { type CatalogPart, catalogParts } from '../registries/partCatalog';
 import { seedBundlePieces } from '../registries/seedBundles';
 import type { Toasts } from '../toasts';
 import { explain } from '../userMessage';
@@ -186,6 +187,11 @@ export interface BundleStore {
    * first load, and the Examples shelf is the first thing that wants one.
    */
   exampleDetails: Accessor<readonly ExampleEntry[]>;
+  /**
+   * The parts the modules here publish, each opened to draw on a card: the library's Parts shelf shows
+   * them beside the examples' parts, and the editor's parts palette offers the same list.
+   */
+  moduleParts: Accessor<readonly CatalogPart[]>;
   /** Raise the install prompt for an example's design, as for an app from a file. */
   installExample: (exampleId: string) => Promise<void>;
 }
@@ -1048,6 +1054,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       readExamples();
       return exampleDetails();
     },
+    moduleParts: catalogParts,
     installExample,
   };
 

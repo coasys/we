@@ -19,6 +19,7 @@ import { describeMissing, fixFor, whyMissing } from '../../../shared/partAvailab
 import { HOST_PARTS } from '../../../shared/registries/hostParts';
 import { openPart, openPartPath } from '../../../shared/registries/moduleParts';
 import { moduleRegistry, type RegisteredPart } from '../../../shared/registries/moduleRegistry';
+import { catalogParts } from '../../../shared/registries/partCatalog';
 import { viewRegistry } from '../../../shared/registries/viewRegistry';
 
 /** Template data is JSON; copied that way because a store hands over proxies `structuredClone` refuses. */
@@ -111,13 +112,19 @@ export function createOwnersPort(deps: {
   return {
     part: (id) => describe(id, moduleRegistry.parts()[id]),
 
-    parts: () =>
-      Object.values(moduleRegistry.parts())
-        .map((part) => describe(part.id, part))
-        // Only what can be placed and seen here: a palette offering a piece that draws a placeholder
-        // the moment it lands would be offering the problem rather than the part.
-        .filter((part) => !part.missing)
-        .sort((a, b) => a.moduleName.localeCompare(b.moduleName) || a.label.localeCompare(b.label)),
+    // The library's Parts shelf reads the same list (`weApp.bundles.moduleParts`), so what can be
+    // placed and what can be found are one set.
+    parts: () => {
+      const registered = moduleRegistry.parts();
+      return (
+        catalogParts()
+          .map((part) => describe(part.id, registered[part.id]))
+          // Only what can be placed and seen here: a palette offering a piece that draws a placeholder
+          // the moment it lands would be offering the problem rather than the part.
+          .filter((part) => !part.missing)
+          .sort((a, b) => a.moduleName.localeCompare(b.moduleName) || a.label.localeCompare(b.label))
+      );
+    },
 
     openPart: (placement, depth) => openPart(placement, depth),
 
