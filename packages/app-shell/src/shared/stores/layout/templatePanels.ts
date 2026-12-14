@@ -327,6 +327,17 @@ export function createLayoutTemplatePanels(deps: {
   const instanceIdOf = (panel: string, inputs: Record<string, unknown>, options: { key?: string }): string =>
     instanceDockId(panel, options.key ?? instanceKeyOf(inputs));
 
+  /** Show an instance in front: its dock if it has one yet, else its panel raised from wherever panels are hidden. */
+  const bringForward = (id: string) => {
+    if (dockRequests().some((request) => request.id === id)) {
+      revealDock(id);
+    } else {
+      if (panelsHiddenByUser()) setPanelsHiddenByUser(false);
+      if (activeView()) closeView();
+      raise(id);
+    }
+  };
+
   /** Whether a call may open an instance of `panel`, saying why in the console when it may not. */
   const mayOpen = (panel: string, options: { viaTemplate?: boolean }): boolean => {
     const declared = declaredPanels().find((entry) => entry.id === panel && entry.node && !entry.module);
@@ -427,21 +438,17 @@ export function createLayoutTemplatePanels(deps: {
         or the hidden dock back up is nobody's click. `hasGesture`, not `claimGesture`: the
         ambient call must not spend the press another action in the same handler may need.
       */
-      const reveal = !options.viaTemplate || hasGesture();
-      if (!reveal) return id;
-      if (dockRequests().some((request) => request.id === id)) {
-        revealDock(id);
-      } else {
-        if (panelsHiddenByUser()) setPanelsHiddenByUser(false);
-        if (activeView()) closeView();
-        raise(id);
-      }
+      if (!options.viaTemplate || hasGesture()) bringForward(id);
       return id;
     },
 
-    revealPanel: (panel, inputs = {}, options = {}) =>
-      // Opening what is open brings it forward and writes nothing, so that is how it is revealed.
-      instancesHere()[instanceIdOf(panel, inputs, options)] ? members.openPanel(panel, inputs, options) : '',
+    revealPanel: (panel, inputs = {}, options = {}) => {
+      // Brought forward as it is: its record is not written again, so a page in it keeps where it has gone.
+      const id = instanceIdOf(panel, inputs, options);
+      if (!instancesHere()[id]) return '';
+      bringForward(id);
+      return id;
+    },
 
     dragPanel: (panel, inputs = {}, pointer, options = {}) => {
       /*
@@ -476,11 +483,11 @@ export function createLayoutTemplatePanels(deps: {
 
         if (open) {
           /*
-            One page in one place: an instance already open is moved, never opened a second time. It is
-            opened again only to be brought forward, which writes nothing. Its dock exists, so the
-            move begins at once.
+            One page in one place: an instance already open is moved, never opened a second time, and
+            its record is not written. Its dock exists, so the move begins at once.
           */
-          const id = members.openPanel(panel, inputs, options);
+          const id = instanceIdOf(panel, inputs, options);
+          bringForward(id);
           beginDockMove(id, pointer.x, pointer.y, false);
           moveDock(id, last.x - pointer.x, last.y - pointer.y);
           const finish = () => {

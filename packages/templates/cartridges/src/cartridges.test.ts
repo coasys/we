@@ -663,6 +663,12 @@ describe('the Coasys cartridge', () => {
           )!;
           const then = select.$if.then as Handler;
           const evaluate = at(['feed'], {}, { event: { detail: { value: 'group|calls' } } });
+          // Social DNA's rows have a step of their own (a focus over the canvas): this one leaves them be.
+          const pressed = (value: string) => rowAt(value)(select.$if.condition);
+          expect(pressed('group|calls')).toBe(true);
+          expect(pressed('dna|model|SignalType')).toBe(false);
+          expect(pressed('group|dna')).toBe(false);
+          expect(pressed('theme|x')).toBe(false);
           expect(then.$invoke).toBe('viewState.revealPanel');
           expect(then.args[0]).toBe('page');
           expect(evaluate(then.args[1])).toEqual({ path: '/space/s1/calls', query: {} });

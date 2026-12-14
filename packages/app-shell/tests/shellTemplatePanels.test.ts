@@ -62,12 +62,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     warn.mockRestore();
   });
 
-  it('reveals an instance that is open, and says there is none when it is not', () => {
-    const { templatePanels } = build();
+  it('reveals an instance that is open without writing it, and says there is none when it is not', () => {
+    const { templatePanels, arrangement } = build();
     const press = <T>(fn: () => T): T => runWithGesture({ at: {} as Event }, fn);
     expect(press(() => templatePanels.members.revealPanel('inspector', { name: 'Ada' }))).toBe('');
     const ada = templatePanels.members.openPanel('inspector', { name: 'Ada' });
+    // The record stays the same object: a page in the panel keeps where it has gone since.
+    const record = arrangement.members.panelInstances()[0];
     expect(press(() => templatePanels.members.revealPanel('inspector', { name: 'Ada' }))).toBe(ada);
+    expect(arrangement.members.panelInstances()[0]).toBe(record);
     expect(press(() => templatePanels.members.revealPanel('inspector', { name: 'Bo' }))).toBe('');
   });
 
@@ -149,7 +152,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     it('moves a page that is already open instead of opening a second', async () => {
       const parts = build();
       const open = parts.templatePanels.members.openPanel('page', { path: '/a' });
+      const record = parts.arrangement.members.panelInstances()[0];
       const done = press(() => parts.templatePanels.members.dragPanel('page', { path: '/a' }, pointer));
+      expect(parts.arrangement.members.panelInstances()[0]).toBe(record);
       const at = centreOf(parts, 'bottom-left');
       expect(parts.drag.members.movingDock()).toBe(open);
       platform.emit('pointermove', event({ clientX: at.x, clientY: at.y, pointerId: 7 }));

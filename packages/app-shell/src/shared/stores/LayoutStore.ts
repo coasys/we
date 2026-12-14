@@ -361,7 +361,8 @@ export interface LayoutStore {
   /**
    * Bring forward an instance `openPanel` opened with these inputs, and answer its dock id — or answer
    * '' and do nothing where there is none. How a template asks "is this page already open somewhere?"
-   * and shows it when it is, as one question: the instance is the one `openPanel` would open.
+   * and shows it when it is, as one question: the instance is the one `openPanel` would open. Its record
+   * is not written again, so a page in it keeps where it has gone since.
    */
   revealPanel: (
     panel: string,

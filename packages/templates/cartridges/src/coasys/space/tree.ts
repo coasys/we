@@ -749,7 +749,7 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: {
-        $: `${ROW_PAGE} != '' && event.detail.value != 'group|dna' && !startsWith(event.detail.value, 'dna|')`,
+        $: `(${ROW_PAGE}) != '' && event.detail.value != 'group|dna' && !startsWith(event.detail.value, 'dna|')`,
       },
       // A page already open in the dock is brought forward; only a page that is not goes to the main view.
       then: {
@@ -814,7 +814,7 @@ export const MAIN_AFTER_DOCKING = [
  */
 const onRowDrag: SchemaProp = {
   $if: {
-    condition: { $: `${ROW_PAGE} != ''` },
+    condition: { $: `(${ROW_PAGE}) != ''` },
     then: {
       $invoke: 'viewState.dragPanel',
       onSuccess: [
