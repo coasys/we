@@ -36,17 +36,26 @@ A successful HoloFuel join does not publish a host profile. Configure/publish th
 HTTPS endpoint on the hosting index separately. Neither a public listing nor a saved URL proves
 connectivity. Verification itself does not change the listing; the explicit save button updates only its URL.
 
-## Desktop custody-channel refusal
+## Owner-only custody and older executor builds
 
-The executor refuses multi-user mode while `--custody-channel` is active. Do not bypass that
-protection or change a desktop executor's custody flags to make the switch work. Use a separate
-hosting executor with its own data directory and a non-empty admin credential. Hosting directly
-from the desktop application needs an explicit design decision. Saved `runtime.config` values
-are next-start configuration, not authoritative evidence of the current custody-channel state.
+Supported executor builds allow the host owner's main agent to use its custody channel while
+multi-user hosting is enabled. Custody belongs only on that owner's executor: managed users and
+tenants must never use custody on the host. Do not turn off your own identity protection or expose
+custody credentials to enable hosting.
+
+Older builds refuse multi-user mode while `--custody-channel` is active. Update the executor,
+reconnect WE, and enable hosting again; alternatively use a separate **test hosting executor** with
+its own data directory and a non-empty admin credential. Do not bypass the older build's refusal.
+Saved `runtime.config` values are next-start configuration, not authoritative evidence of the current
+custody-channel state.
+
+The live connectivity/free-hosting test used AD4M #2224 at `84093b26c`, an older build without
+host-owner custody coexistence. That test does not verify the newer owner-only custody policy.
 
 ## Runnable setup: temporary tunnel (no TLS certificate files)
 
-Use a separate hosting executor, not the desktop custody executor. Start its HTTP RPC listener
+The following fallback uses a separate test hosting executor, leaving the desktop identity and
+custody protection unchanged. Start its HTTP RPC listener
 on port 12000 with a non-empty admin credential, multi-user enabled, and its own data directory.
 For current `ad4m-executor` builds, in a terminal on the hosting computer:
 

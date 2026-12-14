@@ -70,7 +70,7 @@ export const hostingReachabilityStep: SchemaNode = {
           'Index listing: joining HoloFuel does not publish this endpoint. Configure and publish the host profile on the hosting index separately; use this verified HTTPS origin as its endpoint. Public listing does not prove connectivity, and a connectivity check does not create a listing.',
         ),
         text(
-          'Desktop custody-channel refusal: the executor deliberately rejects multi-user hosting while its custody channel is active. Do not bypass this protection or expose custody credentials. Use a separately configured hosting executor with its own data directory and a non-empty admin credential. Hosting directly from the desktop app still needs a design decision.',
+          'Owner-only custody: supported executor builds allow the host owner’s main agent to use its custody channel while hosting. Managed users and tenants must never use custody on the host. Older builds refuse this combination: update the executor and reconnect, or use a separate test hosting executor with its own data directory and non-empty admin credential. Do not turn off your own identity protection or expose custody credentials.',
         ),
       ],
     },
