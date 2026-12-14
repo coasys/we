@@ -33,8 +33,8 @@ const GENERATORS = [
   'generateBundleRegistry.mjs',
 ];
 
-function run(command, args, cwd) {
-  const result = spawnSync(command, args, { cwd, stdio: 'inherit', env: process.env });
+function run(command, args, cwd, env = process.env) {
+  const result = spawnSync(command, args, { cwd, stdio: 'inherit', env });
   if (result.error) throw result.error;
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
@@ -43,6 +43,12 @@ function run(command, args, cwd) {
 if (!seedFile.isDefaultSeed()) {
   // The bundle registry reads `bundles/`, a build output of the cartridges: build them, and what they need, first.
   run('pnpm', ['--filter', '@we/template-cartridges...', 'build'], seedFile.REPO_ROOT);
+  /*
+    WE's own registries first: the shell's source imports them, so its build needs them whatever the
+    seed, and they are build outputs, not checked in. Then this seed's, under `.seed-build/`.
+  */
+  const { WE_SEED: _seed, ...weSeed } = process.env;
+  for (const generator of GENERATORS) run(process.execPath, [join('scripts', generator)], shell, weSeed);
   for (const generator of GENERATORS) run(process.execPath, [join('scripts', generator)], shell);
 }
 

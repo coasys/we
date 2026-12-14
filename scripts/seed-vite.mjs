@@ -7,7 +7,7 @@
  *   Apps import it under that name rather than by a path, so the path is decided in one place.
  * - For any seed but WE's own, the shell's `*.generated.ts` registries resolve to that seed's copies
  *   under `packages/app-shell/.seed-build/<name>/`, which the generators wrote there instead of over
- *   the checked-in ones. See `scripts/seed.cjs`.
+ *   WE's own. See `scripts/seed.cjs`.
  * - The page's `<title>` is the seed's desktop product name where it sets one. A cartridge's brand
  *   names the window at runtime as well; this is the name before anything has run.
  * - In development, for a seed that builds bundles in, an edit to a cartridge reaches the page (see
@@ -73,7 +73,7 @@ const run = promisify(execFile);
  * Keeps a dev server's built-in bundles in step with the cartridges they are written from.
  *
  * A bundle reaches the page through two generated files, and nothing regenerated either: the
- * cartridge is written out as `bundles/<id>.bundle.json` (checked in), and the seed's bundles are
+ * cartridge is written out as `bundles/<id>.bundle.json` (a build output), and the seed's bundles are
  * copied from there into the shell's `seedBundles.generated.ts`. An edit to a cartridge therefore
  * showed nothing until both were run by hand, and a reload after only the first still drew the old
  * chrome. So, as a chain, each step triggered by the file the one before it writes:
