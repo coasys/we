@@ -927,6 +927,7 @@ await Recipe.register(perspective);`,
       language: 'turtle',
       // From the ad4m repository: core/src/shacl/SHACLShape.ts:411
       code: `@prefix sh: <http://www.w3.org/ns/shacl#> .
+@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .
 @prefix ad4m: <ad4m://> .
 
 <recipe://RecipeShape>
@@ -936,7 +937,7 @@ await Recipe.register(perspective);`,
     a sh:PropertyShape ;
     sh:name "name" ;
     sh:path <recipe://name> ;
-    sh:datatype <xsd://string> ;
+    sh:datatype xsd:string ;
     sh:maxCount 1 ;
     ad4m:setter "[{\\"action\\":\\"setSingleTarget\\",…}]"
   ] ;
@@ -1184,16 +1185,17 @@ await perspective.addFlow("Todo", todoFlow);`,
       // with the names of the shape registered above.
       code: `[
   { "source": "todo://Todo",
-    "predicate": "rdf://type",
+    "predicate":
+      "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
     "target": "ad4m://SubjectClass" },
   { "source": "todo://Todo",
     "predicate": "ad4m://shape",
     "target": "todo://TodoShape" },
   { "source": "todo://TodoShape",
-    "predicate": "sh://property",
+    "predicate": "http://www.w3.org/ns/shacl#property",
     "target": "todo://Todo.state" },
   { "source": "todo://Todo.state",
-    "predicate": "sh://path",
+    "predicate": "http://www.w3.org/ns/shacl#path",
     "target": "todo://state" }
 ]`,
     },

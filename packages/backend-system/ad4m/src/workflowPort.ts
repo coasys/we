@@ -74,6 +74,7 @@ import type {
 import { approvalsFor, evidenceFor, trace, tracing, validateWorkflowDefinition } from '@we/backend-shared';
 
 import { type EngineProposal, ENTRY_STATE, itemOf, openMoves, type Run, runFor, stateOf, stepsOf } from './flowRuns';
+import { RDF_TYPE } from './iris';
 import { recordMissingMethod } from './missingMethods';
 import { coreEntities, predicateOfRelation, relationOfPredicate } from './relationPredicates';
 import { rpcStatus } from './rpcStatus';
@@ -106,7 +107,7 @@ const BASE = '$flow.base';
  * wrote and the new one does not (a hint since cleared) is exactly the kind that must go.
  */
 const DEFINITION_PREDICATES = new Set([
-  'rdf://type',
+  RDF_TYPE,
   'ad4m://flowName',
   'ad4m://interpretationHint',
   'ad4m://inputTypes',
@@ -398,7 +399,7 @@ async function heldElsewhere(
   ]);
   candidates.delete(flowUri);
   for (const uri of candidates) {
-    const types = await perspective.get(new LinkQuery({ source: uri, predicate: 'rdf://type' }));
+    const types = await perspective.get(new LinkQuery({ source: uri, predicate: RDF_TYPE }));
     if (types.some((l) => l.data.target === 'ad4m://Flow')) return uri;
   }
   return undefined;

@@ -535,7 +535,7 @@ final class DeviceKeysTests: XCTestCase {
             .masterNotKept(index: 2, revoked: [], reason: "the prompt", note: nil))
         XCTAssertEqual(notKept["screen"] as? String, "master-not-kept")
 
-        for screen in [shown, confirm, enter, devices, ready, stopped, restored, notRevoked, notLinked, replaced, notKept] {
+        for screen in [shown, confirm, enter, devices, ready, stopped, restored, notRevoked, notLinked, rotated, notKept] {
             XCTAssertTrue(JSONSerialization.isValidJSONObject(screen))
         }
     }

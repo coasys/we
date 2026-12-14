@@ -131,7 +131,7 @@ export class TaskBlock extends WeNode {
 
   @Property({
     through: 'we://version',
-    datatype: 'xsd://decimal',
+    datatype: 'http://www.w3.org/2001/XMLSchema#decimal',
     interpretationHint: 'Bookkeeping. Never set this — WE maintains it.',
   })
   version: number = 0;

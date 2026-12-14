@@ -14,6 +14,6 @@ export class Signal extends Ad4mModel {
   @Property({ through: 'we://signal_type_id' })
   signalTypeId: string = '';
 
-  @Property({ through: 'we://value', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://value', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   value: number = 0;
 }

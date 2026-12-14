@@ -101,9 +101,9 @@ export class RelationshipType extends WeNode {
    * them asserts an asymmetry the author did not intend. The renderer reads this to choose
    * between `arrow: 'target'` and `arrow: 'none'`.
    */
-  @Property({ through: 'we://directed', datatype: 'xsd://boolean' })
+  @Property({ through: 'we://directed', datatype: 'http://www.w3.org/2001/XMLSchema#boolean' })
   directed: boolean = true;
 
-  @Property({ through: 'we://schema_version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://schema_version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   schemaVersion: number = 1;
 }
