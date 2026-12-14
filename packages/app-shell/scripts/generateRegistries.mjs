@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 /**
- * Writes the shell's generated registries, as the shell's `build:steps` and `scripts/seeded.mjs` need
- * them: WE's own seed's, which the shell's source imports whatever the seed, and — for a build for
+ * Writes the shell's generated registries, as the shell's `build:steps`, `scripts/seeded.mjs`, a dev
+ * server as it starts (`scripts/seed-vite.mjs`) and the shell's own `test` and `typecheck` (through
+ * `generate-registries`, after the cartridges' bundles) need them: WE's own seed's, which the shell's source imports whatever the seed, and — for a build for
  * another seed (`WE_SEED`) — that seed's as well, under `.seed-build/` (see `scripts/seed.cjs`).
  *
  * The registries are build outputs, not checked in, so a build for another seed on a clean checkout

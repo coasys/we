@@ -10,8 +10,9 @@
  *   WE's own. See `scripts/seed.cjs`.
  * - The page's `<title>` is the seed's desktop product name where it sets one. A cartridge's brand
  *   names the window at runtime as well; this is the name before anything has run.
- * - In development, for a seed that builds bundles in, an edit to a cartridge reaches the page (see
- *   `rebuildBundlesOnChange`).
+ * - In development, the bundles and the shell's registries are written as the server starts (see
+ *   `writeGeneratedOnStart`), and for a seed that builds bundles in, an edit to a cartridge reaches
+ *   the page (see `rebuildBundlesOnChange`).
  * - `__WE_DEV_FEATURES__` is `true` when Vite is serving, or when the build is made with
  *   `WE_DEV_FEATURES=true`, and `false` otherwise. Every app takes this plugin, so this is the one
  *   place that decides whether a build has developer features. See `devFeatures.ts` in
@@ -62,12 +63,38 @@ export function weSeed() {
     },
     // Awaited, so the start-up rebuild is done before the first page is served — see below.
     async configureServer(server) {
-      if (seed.bundles?.length || seed.examples?.length) await rebuildBundlesOnChange(server);
+      await writeGeneratedOnStart(server.config.logger);
+      if (seed.bundles?.length || seed.examples?.length) rebuildBundlesOnChange(server);
     },
   };
 }
 
 const run = promisify(execFile);
+
+/** The cartridges written out as `bundles/`, which the shell's bundle registry reads. */
+const writeBundles = () => run('pnpm', ['--filter', '@we/template-cartridges', 'build'], { cwd: seedFile.REPO_ROOT });
+
+/**
+ * Writes the bundles and every one of the shell's registries once, before anything is served.
+ *
+ * They are build outputs, not checked in, so a pull that adds or removes a template, a view, a module
+ * or a cartridge leaves the last build's copies in place: the app drew without the new one, or failed
+ * to import the one that had gone. A full `pnpm build` is not something to need after every pull, and
+ * the generators take a couple of seconds, so a dev server runs them as it starts, for every seed. The
+ * bundles come first because the bundle registry reads them, WE's own seed's included.
+ *
+ * And before anything is served: Vite waits for this before it listens. A registry rewritten while
+ * the app was booting hot-swapped the stores that import it mid-start, and the new TemplateStore
+ * looked for a ThemeStore context the old provider never made — the app failed to start.
+ */
+async function writeGeneratedOnStart(log) {
+  try {
+    await writeBundles();
+    await run(process.execPath, [join(SHELL_DIR, 'scripts/generateRegistries.mjs')], { cwd: SHELL_DIR });
+  } catch (error) {
+    log.error(`[we-seed] start-up rebuild failed:\n${error.stderr || error.message}`, { timestamp: true });
+  }
+}
 
 /**
  * Keeps a dev server's built-in bundles in step with the cartridges they are written from.
@@ -115,7 +142,6 @@ function rebuildBundlesOnChange(server) {
     );
   };
 
-  const writeBundles = () => run('pnpm', ['--filter', '@we/template-cartridges', 'build'], { cwd: root });
   const registry = seedFile.generatedPath(join(REGISTRIES_DIR, 'seedBundles.generated.ts'), SHELL_DIR);
   const read = () => (existsSync(registry) ? readFileSync(registry, 'utf8') : '');
   /*
@@ -132,30 +158,13 @@ function rebuildBundlesOnChange(server) {
     server.ws.send({ type: 'full-reload' });
   };
 
-  /*
-    Once at start as well. The watcher only sees what changes while the server runs, so a cartridge
-    edited, committed or pulled while it was down left the last run's registry in place — a restart
-    drew the old app and looked like the edit had not happened. The bundles are written first and the
-    registry after, so both are current before anybody has a reason to reload.
-
-    And before anything is served: Vite waits for this before it listens. A registry rewritten while
-    the app was booting hot-swapped the stores that import it mid-start, and the new TemplateStore
-    looked for a ThemeStore context the old provider never made — the app failed to start.
-  */
-  const startUp = (queue = queue
-    .then(writeBundles)
-    .then(regenerate)
-    .catch((error) => {
-      log.error(`[we-seed] start-up rebuild failed:\n${error.stderr || error.message}`, { timestamp: true });
-    }));
-
+  // What changed while the server was down is caught by `writeGeneratedOnStart`, before this watches.
   server.watcher.add([...CARTRIDGE_SOURCES, BUNDLES_DIR]);
   const onFile = (file) => {
     if (isBundle(file)) schedule('regenerate', regenerate);
     else if (isSource(file)) schedule('bundle', writeBundles);
   };
   for (const event of ['change', 'add', 'unlink']) server.watcher.on(event, onFile);
-  return startUp;
 }
 
 /**
