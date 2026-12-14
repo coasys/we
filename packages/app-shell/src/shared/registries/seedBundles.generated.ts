@@ -6678,6 +6678,10 @@ export const seedBundles: Bundle[] = [
                                                               args: ['card', { $: 'end.id' }],
                                                             },
                                                             { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
+                                                            {
+                                                              $invoke: 'viewState.openTemplatePanel',
+                                                              args: ['inspector'],
+                                                            },
                                                           ],
                                                         },
                                                         children: [
@@ -6883,6 +6887,10 @@ export const seedBundles: Bundle[] = [
                                                                           $invoke: 'navigation.setParam',
                                                                           args: ['cardOn', ''],
                                                                         },
+                                                                        {
+                                                                          $invoke: 'viewState.openTemplatePanel',
+                                                                          args: ['inspector'],
+                                                                        },
                                                                       ],
                                                                     },
                                                                     children: [
@@ -6960,6 +6968,10 @@ export const seedBundles: Bundle[] = [
                                                                             {
                                                                               $invoke: 'navigation.setParam',
                                                                               args: ['cardOn', ''],
+                                                                            },
+                                                                            {
+                                                                              $invoke: 'viewState.openTemplatePanel',
+                                                                              args: ['inspector'],
                                                                             },
                                                                           ],
                                                                         },
@@ -30174,6 +30186,10 @@ export const seedBundles: Bundle[] = [
                                                                               $invoke: 'navigation.setParam',
                                                                               args: ['cardOn', ''],
                                                                             },
+                                                                            {
+                                                                              $invoke: 'viewState.openTemplatePanel',
+                                                                              args: ['inspector'],
+                                                                            },
                                                                           ],
                                                                         },
                                                                         children: [
@@ -34299,6 +34315,11 @@ export const seedBundles: Bundle[] = [
                                                                                 {
                                                                                   $invoke: 'navigation.setParam',
                                                                                   args: ['cardOn', ''],
+                                                                                },
+                                                                                {
+                                                                                  $invoke:
+                                                                                    'viewState.openTemplatePanel',
+                                                                                  args: ['inspector'],
                                                                                 },
                                                                               ],
                                                                             },

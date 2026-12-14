@@ -1,5 +1,5 @@
 import type { SchemaNode, SchemaProp, ViewDraws } from '@we/schema-shared';
-import { CARD_ON_PARAM, openRecord } from '@we/template-kit';
+import { CARD_ON_PARAM, INSPECTOR_PANEL, openRecord } from '@we/template-kit';
 
 import { VOCABULARY_NAMES } from './vocabulary.ts';
 
@@ -74,7 +74,7 @@ export const dnaPage = (focus: string): SchemaProp => ({
 });
 
 /** The inspector's panel id, as the space declares it — see `template.ts`. */
-export const INSPECTOR_PANEL = 'inspector';
+export { INSPECTOR_PANEL };
 
 /**
  * `CARD_ON_PARAM` is the canvas the inspected card was opened from, where it was not the space's own,
@@ -92,10 +92,8 @@ export const openedOn = (otherwise: string): string =>
  * reads, and open the inspector's panel, which starts closed. `canvas` is an expression for the canvas
  * the record was pressed on, where that is not the space's own — see `CARD_ON_PARAM`.
  */
-export const inspect = (id: string, type: SchemaProp, canvas?: string): SchemaProp[] => [
-  ...openRecord(id, type, canvas ? { $: `(${canvas}) + '|' + ${id}` } : ''),
-  { $invoke: 'viewState.openTemplatePanel', args: [INSPECTOR_PANEL] },
-];
+export const inspect = (id: string, type: SchemaProp, canvas?: string): SchemaProp[] =>
+  openRecord(id, type, canvas ? { $: `(${canvas}) + '|' + ${id}` } : '');
 
 /** A definition read in the inspector beside a page lights its class's row. */
 const INSPECTED_DNA = `navigation.params.cardType in ${VOCABULARY_NAMES}`;

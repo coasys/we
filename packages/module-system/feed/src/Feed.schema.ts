@@ -272,14 +272,15 @@ const activity: SchemaNode = {
                     opacity: { $: 'item.pending ? 0.6 : 1' },
                     label: { $: "'Open ' + item.title" },
                     /*
-                      The three writes `openRecord` makes (`@we/template-kit`, `we/inspector.ts`): type, then id,
-                      then where it was opened from (none, so no canvas is named). Written out because a module
-                      does not depend on the template kit, which depends on modules.
+                      What `openRecord` does (`@we/template-kit`, `we/cardOnParam.ts`): type, then id, then where
+                      it was opened from (none, so no canvas is named), then the inspector's panel opened.
+                      Written out because a module does not depend on the template kit, which depends on modules.
                     */
                     onClick: [
                       { $invoke: 'navigation.setParam', args: ['cardType', { $: 'item.entity' }] },
                       { $invoke: 'navigation.setParam', args: ['card', { $: 'item.id' }] },
                       { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
+                      { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
                     ],
                   },
                   children: [

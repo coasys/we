@@ -392,10 +392,11 @@ disagreed — which is how a rail asked to clear a 74px bar ended up parked half
 
 Every list that names a record opens it in the inspector through `openRecord`
 (`packages/templates/kit/src/we/cardOnParam.ts`), which writes `cardType`, `card` and `cardOn`
-to the address in that order; the inspector asks for the record by the first two, so a row that writes
-only `card` opens nothing. A row therefore carries the record's class name beside its label
-(`recordType` on the Flows page's rows; `entity` on what the Feed found). The Feed's rows are in a
-module, which does not depend on the template kit, so they write the same three parameters inline. The
+to the address in that order and then opens the inspector's panel (`INSPECTOR_PANEL`, `'inspector'`),
+which starts closed. The inspector asks for the record by the first two, so a row that writes only
+`card` opens nothing. A row therefore carries the record's class name beside its label (`recordType` on
+the Flows page's rows; `entity` on what the Feed found). The Feed's rows are in a module, which does not
+depend on the template kit, so they make the same four calls inline. The
 inspector says where a record came from, from its `extractedFrom`: "From" and the call's title ("From
 the call" when it has none), which opens the call's page, or "From a message by" and the author, which
 opens the Feed. The line above it then says only "Interpreted", since this line names the source. A flow's "Open" in the

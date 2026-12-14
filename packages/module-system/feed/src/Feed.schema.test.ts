@@ -316,6 +316,7 @@ describe('what was found, in an activity row', () => {
       { $invoke: 'navigation.setParam', args: ['cardType', { $: 'item.entity' }] },
       { $invoke: 'navigation.setParam', args: ['card', { $: 'item.id' }] },
       { $invoke: 'navigation.setParam', args: ['cardOn', ''] },
+      { $invoke: 'viewState.openTemplatePanel', args: ['inspector'] },
     ]);
   });
 

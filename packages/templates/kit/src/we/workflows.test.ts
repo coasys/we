@@ -40,6 +40,7 @@ describe('a record going through a workflow, on the Flows page', () => {
       ['navigation.setParam', 'cardType'],
       ['navigation.setParam', 'card'],
       ['navigation.setParam', 'cardOn'],
+      ['viewState.openTemplatePanel', 'inspector'],
     ]);
     expect(writes[0].args[1]).toEqual({ $: 'rec.recordType' });
     expect(writes[1].args[1]).toEqual({ $: 'rec.record' });

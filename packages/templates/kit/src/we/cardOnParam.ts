@@ -6,6 +6,9 @@ import type { SchemaProp } from '@we/schema-shared';
  */
 export const CARD_ON_PARAM = 'cardOn';
 
+/** The id a template gives the panel its inspector sits in. The Coasys space and the workshop both use it. */
+export const INSPECTOR_PANEL = 'inspector';
+
 /**
  * Open a record in this panel — by writing the address, which is also what the canvas follows.
  *
@@ -20,6 +23,9 @@ export const CARD_ON_PARAM = 'cardOn';
  * `from` is written to `CARD_ON_PARAM`. Every way in writes it, so what one way said is not left to be
  * read after another, even back to the same record.
  *
+ * And the inspector's panel is opened, since it starts closed: a row that names a record and leaves
+ * its panel shut shows nothing. A template without a panel of that id ignores it.
+ *
  * Here rather than in the inspector, which imports the workflows whose rows open records through it.
  */
 export function openRecord(id: string, type: SchemaProp, from: SchemaProp = ''): SchemaProp[] {
@@ -27,5 +33,6 @@ export function openRecord(id: string, type: SchemaProp, from: SchemaProp = ''):
     { $invoke: 'navigation.setParam', args: ['cardType', type] },
     { $invoke: 'navigation.setParam', args: ['card', { $: id }] },
     { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, from] },
+    { $invoke: 'viewState.openTemplatePanel', args: [INSPECTOR_PANEL] },
   ];
 }

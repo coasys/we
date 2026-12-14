@@ -125,7 +125,7 @@ export {
   treeLayout,
   treeStrip,
 } from './we/canvasTree.ts';
-export { CARD_ON_PARAM } from './we/cardOnParam.ts';
+export { CARD_ON_PARAM, INSPECTOR_PANEL } from './we/cardOnParam.ts';
 export { fieldEditor, inspectorPanel, kindIcon, kindLabel, openRecord, vocabularyEditLink } from './we/inspector.ts';
 export type { InspectorPanelOptions } from './we/inspector.ts';
 export {

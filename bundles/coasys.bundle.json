@@ -6849,7 +6849,11 @@
                                                             "$invoke": "navigation.setParam",
                                                             "args": ["card", { "$": "end.id" }]
                                                           },
-                                                          { "$invoke": "navigation.setParam", "args": ["cardOn", ""] }
+                                                          { "$invoke": "navigation.setParam", "args": ["cardOn", ""] },
+                                                          {
+                                                            "$invoke": "viewState.openTemplatePanel",
+                                                            "args": ["inspector"]
+                                                          }
                                                         ]
                                                       },
                                                       "children": [
@@ -7058,6 +7062,10 @@
                                                                       {
                                                                         "$invoke": "navigation.setParam",
                                                                         "args": ["cardOn", ""]
+                                                                      },
+                                                                      {
+                                                                        "$invoke": "viewState.openTemplatePanel",
+                                                                        "args": ["inspector"]
                                                                       }
                                                                     ]
                                                                   },
@@ -7136,6 +7144,10 @@
                                                                           {
                                                                             "$invoke": "navigation.setParam",
                                                                             "args": ["cardOn", ""]
+                                                                          },
+                                                                          {
+                                                                            "$invoke": "viewState.openTemplatePanel",
+                                                                            "args": ["inspector"]
                                                                           }
                                                                         ]
                                                                       },
@@ -28002,6 +28014,10 @@
                                                                           {
                                                                             "$invoke": "navigation.setParam",
                                                                             "args": ["cardOn", ""]
+                                                                          },
+                                                                          {
+                                                                            "$invoke": "viewState.openTemplatePanel",
+                                                                            "args": ["inspector"]
                                                                           }
                                                                         ]
                                                                       },
@@ -32269,6 +32285,10 @@
                                                                               {
                                                                                 "$invoke": "navigation.setParam",
                                                                                 "args": ["cardOn", ""]
+                                                                              },
+                                                                              {
+                                                                                "$invoke": "viewState.openTemplatePanel",
+                                                                                "args": ["inspector"]
                                                                               }
                                                                             ]
                                                                           },
