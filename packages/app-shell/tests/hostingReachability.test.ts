@@ -1,0 +1,130 @@
+import { describe, expect, it, vi } from 'vitest';
+
+import { hostingReachabilityStep } from '../../templates/shell/src/HostingReachability.schema';
+import { hostingPublicEndpoint, verifyHostingReachability } from '../src/shared/hosting/reachability';
+
+function socket(answer: 'result' | 'error' | 'close' | 'silent' = 'result') {
+  const ws = {
+    onopen: null,
+    onmessage: null,
+    onerror: null,
+    onclose: null,
+    close: vi.fn(),
+    send: vi.fn(() =>
+      queueMicrotask(() => {
+        if (answer === 'close') ws.onclose?.({} as CloseEvent);
+        else if (answer !== 'silent')
+          ws.onmessage?.({ data: JSON.stringify({ id: 'hosting-reachability', [answer]: {} }) } as MessageEvent);
+      }),
+    ),
+  } as unknown as WebSocket;
+  queueMicrotask(() => ws.onopen?.({} as Event));
+  return ws;
+}
+const fetchOk = () => vi.fn(async () => new Response(JSON.stringify({ name: 'AD4M Executor', ws: '/api/v1/ws' })));
+
+describe('public hosting endpoint', () => {
+  it('normalizes HTTPS and the actual WSS RPC route', () => {
+    const expected = { https: 'https://host.example:12001', wss: 'wss://host.example:12001/api/v1/ws' };
+    expect(hostingPublicEndpoint(' https://host.example:12001/ ')).toEqual(expected);
+    expect(hostingPublicEndpoint('wss://host.example:12001/api/v1/ws')).toEqual(expected);
+  });
+  it.each([
+    'http://host.example',
+    'ws://host.example',
+    'https://a:b@host.example',
+    'https://host.example?token=secret',
+    'https://host.example/#secret',
+    'https://localhost',
+    'https://127.0.0.1',
+    'https://10.1.1.1',
+    'https://192.168.1.2',
+    'https://172.31.0.1',
+    'https://169.254.169.254',
+    'https://100.64.0.1',
+    'https://[::1]',
+    'https://host.local',
+    'https://host.internal',
+    'https://host.example/proxy',
+    'not a url',
+  ])('refuses unsafe/non-public input: %s', (input) => {
+    expect(() => hostingPublicEndpoint(input)).toThrow();
+  });
+});
+
+describe('actual HTTPS + WSS verification', () => {
+  it.each(['result', 'error'] as const)('accepts a correlated RPC %s without sending credentials', async (answer) => {
+    const fetch = fetchOk();
+    let ws: WebSocket;
+    const openSocket = vi.fn(() => (ws = socket(answer)));
+    const result = await verifyHostingReachability('https://host.example', { fetch, openSocket });
+    expect(result.scope).toBe('this-browser');
+    expect(fetch).toHaveBeenCalledWith(
+      'https://host.example/',
+      expect.objectContaining({ credentials: 'omit', redirect: 'error' }),
+    );
+    expect(openSocket).toHaveBeenCalledWith('wss://host.example/api/v1/ws');
+    expect(ws!.send).toHaveBeenCalledWith(
+      JSON.stringify({ id: 'hosting-reachability', type: 'runtime.info', params: {} }),
+    );
+    expect(ws!.close).toHaveBeenCalledOnce();
+  });
+  it('does not accept an unrelated HTTPS page or start its socket', async () => {
+    const openSocket = vi.fn();
+    await expect(
+      verifyHostingReachability('https://host.example', {
+        fetch: vi.fn(async () => new Response('{}')),
+        openSocket,
+      }),
+    ).rejects.toThrow('did not identify an AD4M executor');
+    expect(openSocket).not.toHaveBeenCalled();
+  });
+  it('reports certificate/network/CORS failure', async () => {
+    await expect(
+      verifyHostingReachability('https://host.example', {
+        fetch: vi.fn(async () => {
+          throw new Error('Failed to fetch');
+        }),
+      }),
+    ).rejects.toThrow('certificate, DNS, firewall and browser CORS');
+  });
+  it('does not mistake upgrade followed by immediate rejection for success', async () => {
+    await expect(
+      verifyHostingReachability('https://host.example', {
+        fetch: fetchOk(),
+        openSocket: () => socket('close'),
+      }),
+    ).rejects.toThrow('closed before an RPC answer');
+  });
+  it('times out a silent socket and closes it', async () => {
+    vi.useFakeTimers();
+    try {
+      let ws: WebSocket;
+      const result = verifyHostingReachability('https://host.example', {
+        fetch: fetchOk(),
+        openSocket: () => (ws = socket('silent')),
+        timeoutMs: 20,
+      });
+      const rejected = expect(result).rejects.toThrow('WSS check timed out');
+      await vi.runAllTimersAsync();
+      await rejected;
+      expect(ws!.close).toHaveBeenCalledOnce();
+    } finally {
+      vi.useRealTimers();
+    }
+  });
+  it('explains prerequisites and invokes verification rather than a pretend success button', () => {
+    const schema = JSON.stringify(hostingReachabilityStep);
+    for (const phrase of [
+      'hostingVerifyReachability',
+      'SMTP',
+      'custody',
+      'tunnel',
+      'Index listing',
+      'this browser',
+      '/api/v1/ws',
+    ])
+      expect(schema).toContain(phrase);
+    expect(schema).not.toContain('hostingWizardContinue');
+  });
+});
