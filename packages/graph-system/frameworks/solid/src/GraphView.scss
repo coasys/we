@@ -549,7 +549,7 @@
   // of thing, the label carries the meaning, and both stay legible in either theme.
   background: color-mix(in srgb, var(--node-color) 11%, var(--we-role-surface));
   border: 1px solid color-mix(in srgb, var(--node-color) 40%, var(--we-role-surface));
-  box-shadow: 0 1px 1.5px rgb(30 30 40 / 8%);
+  box-shadow: var(--we-shadow-sm);
   color: var(--node-label-color, var(--we-role-text));
   font-size: var(--node-label-size);
   line-height: 1;
