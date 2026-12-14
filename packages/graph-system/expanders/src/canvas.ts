@@ -502,8 +502,11 @@ export function canvasSeed(): SeedSource {
       `hiddenTypes` is deliberately NOT here, and the difference is the whole point of the list: a
       hidden type is never asked for, so putting a kind away really does change which records the
       canvas is made of.
+
+      `sizeBy` reads a count and a box onto cards that are already there — the same kind of change as
+      `weigh`, and the same reason the toggle must not throw the graph away.
     */
-    refreshOptions: ['pending', 'changed', 'hidden', 'weigh', 'hideWhere'],
+    refreshOptions: ['pending', 'changed', 'hidden', 'weigh', 'hideWhere', 'sizeBy'],
     /*
       Applied to answers already on the cards — see `derive` below. A reader re-weighing voices with a
       slider changes these many times a second, and none of it needs a read.
@@ -953,6 +956,7 @@ export function canvasSeed(): SeedSource {
         row: Record<string, unknown>,
         node: GraphNode,
         at?: Placed,
+        sized = true,
       ): Record<string, GraphValue> => {
         const typeColor = typeColors.get(entity);
         const counts = countsOf(row);
@@ -966,7 +970,7 @@ export function canvasSeed(): SeedSource {
             (a card, or a dot for one holding nothing); a card's own placed size still lands in front
             of this in the style rules, since a size somebody chose is the narrower fact.
           */
-          ...(options.sizeBy ? weightFields(Number(counts[`${options.sizeBy}Count`])) : {}),
+          ...(options.sizeBy && sized ? weightFields(Number(counts[`${options.sizeBy}Count`])) : {}),
           // Beside the counts, and for the same reason they are before the canvas's own fields: a
           // weight is a fact about the record rather than about this canvas's arrangement of it.
           // What each person answered, weighed by `derive` — see `answersOn`.
@@ -1317,7 +1321,12 @@ export function canvasSeed(): SeedSource {
             type: GROUP_TYPE,
             label: (typeof title === 'string' && title) || group.untitled || node.label,
             data: {
-              ...cardData(group.entity, row, node, positions.get(record)),
+              /*
+                No `sizeBy` stamp on a stand-in: what the node holds is a different claim from the
+                record's own children — `holds` below already says it — and a stamped 'dot' would
+                draw a call as a leaf.
+              */
+              ...cardData(group.entity, row, node, positions.get(record), false),
               // Its own origin, so a lens scoped to this record keeps the node that stands for it.
               origin: record,
               holds: cards.length,

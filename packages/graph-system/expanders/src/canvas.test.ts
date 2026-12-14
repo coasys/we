@@ -408,6 +408,79 @@ describe('canvasSeed', () => {
     expect(nodes.find((n) => n.type === 'Sighting')).toBeDefined();
   });
 
+  /*
+    `sizeBy` — a card's box from what it holds. Three children lands on the 1.5x step of the
+    180x135 base, rounded; a card whose count never arrived is a dot.
+  */
+  it('stamps the box a card’s children imply, at the step the count earns', async () => {
+    const { context: ctx } = context({
+      Placement: [{ id: 'p1', node: 'c1', nodeType: 'CollectionBlock', x: 0, y: 0 }],
+      CollectionBlock: [{ id: 'c1', title: 'Idea', $childrenCount: 3 }],
+    });
+
+    const { nodes } = await canvasSeed().seed({ canvas: 'b1', sizeBy: 'children' }, ctx);
+
+    expect(nodes[0].data).toMatchObject({ sizeForm: 'card', sizeWidth: 270, sizeHeight: 203, sizeScale: 1.5 });
+  });
+
+  it('stamps a dot on a card holding nothing', async () => {
+    const { context: ctx } = context({
+      Placement: [{ id: 'p1', node: 'c1', nodeType: 'CollectionBlock', x: 0, y: 0 }],
+      CollectionBlock: [{ id: 'c1', title: 'Idea' }],
+    });
+
+    const { nodes } = await canvasSeed().seed({ canvas: 'b1', sizeBy: 'children' }, ctx);
+
+    expect(nodes[0].data).toMatchObject({ sizeForm: 'dot', sizeWidth: 24, sizeHeight: 24 });
+  });
+
+  it('reads the count it sizes by, whether or not `counts` asks for it', async () => {
+    // `sizeBy` unions its relation into the projections `counts` builds — the stamp asks for no
+    // read of its own, which is what keeps a sized canvas as cheap as the unsized one.
+    const asked: ExpanderQuery[] = [];
+    const { context: ctx } = context({
+      Placement: [{ id: 'p1', node: 'c1', nodeType: 'CollectionBlock', x: 0, y: 0 }],
+      CollectionBlock: [{ id: 'c1', title: 'Idea' }],
+    });
+    const query = ctx.query;
+    ctx.query = async (request: ExpanderQuery) => {
+      asked.push(request);
+      return query(request);
+    };
+
+    await canvasSeed().seed({ canvas: 'b1', sizeBy: 'children' }, ctx);
+
+    const furniture = asked.find((q) => Array.isArray(q.entity) && q.entity.includes('Placement'));
+    expect(furniture?.include).toMatchObject({
+      node: { include: { $childrenCount: { from: 'children', count: true } } },
+    });
+  });
+
+  it('stamps no box on a call’s stand-in — what it holds is a different claim from the record’s children', async () => {
+    const { context: ctx } = context({
+      Placement: [{ id: 'p1', node: 'call1', nodeType: 'CollectionBlock', x: 0, y: 0 }],
+      CollectionBlock: [
+        { id: 'call1', kind: 'call', title: 'Weekly sync' },
+        { id: 'found1', title: 'Book the hall', extractedFrom: 'call1' },
+      ],
+    });
+
+    const { nodes } = await canvasSeed().seed(
+      {
+        canvas: 'b1',
+        contains: ['CollectionBlock'],
+        origin: 'extractedFrom',
+        group: { entity: 'CollectionBlock', where: { kind: 'call' } },
+        sizeBy: 'children',
+      },
+      ctx,
+    );
+
+    const call = nodes.find((n) => n.kind === 'cluster');
+    expect(call).toBeDefined();
+    expect(call?.data?.sizeForm).toBeUndefined();
+  });
+
   it('never draws a placement as a node', async () => {
     // A dot per card, saying nothing and doubling the node count.
     const { context: ctx } = context({
