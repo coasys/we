@@ -20,6 +20,7 @@ policy as [Policy](../policy/README.md) does.
 | [Permissions](#permissions) `permissions` | 0.2.0 | `can`, `why` |
 | [Records](#records) `records` | 0.1.0 | `recordForm`, `recordFormArgs`, `recordFormChanged`, `placedValues`, `placeEntry` |
 | [Messages](#messages) `messages` | 0.1.0 | `t` |
+| [Places](#places) `places` | 0.1.0 | `inArea` |
 
 ## calendar
 
@@ -465,6 +466,22 @@ Answers `string`. For example, `t({ key: 'welcome', args: { name: identity.ownPr
 | --- | --- | --- | --- |
 | `key` | `string` | no | The message to draw: a key of the template’s `meta.messages` tables. |
 | `args` | `Record<string, unknown>` | yes | Values for its `{name}` placeholders; a numeric `count` picks a plural form. |
+
+## places
+
+**Places, version 0.1.0.** Where a row is on the earth, against an area a map is showing or a template names.
+
+### inArea
+
+Whether a place is inside an area, edges included. False when the place or the area is not one, so a list filtered by a map that has not yet reported its view is empty: write `local.view ? inArea(…) : true` to show every row until it has. Keep a list to the map with `rows.filter(r, inArea({ … }))`.
+
+Answers `boolean`. For example, `inArea({ latitude: r.location.latitude, longitude: r.location.longitude, area: local.view })`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `latitude` | `number` | no | The row’s latitude, in degrees. |
+| `longitude` | `number` | no | The row’s longitude, in degrees. |
+| `area` | `{ west, south, east, north }` | no | An area in degrees — what a globe’s `onView` hands over, kept in local state. `east` less than `west` crosses the antimeridian. |
 
 ---
 

@@ -509,6 +509,21 @@ const CASES: FunctionCatalogCase[] = [
   ...RECORD_FORM_CASES(),
   /* ---- t: a template's own words in the viewer's language ---- */
   ...MESSAGE_CASES(),
+
+  /* ---- inArea: whether a place is inside an area ---- */
+  H('inArea', { latitude: 51.5, longitude: -0.12, area: { west: -1, south: 51, east: 1, north: 52 } }),
+  H('inArea', { latitude: 48.85, longitude: 2.35, area: { west: -1, south: 51, east: 1, north: 52 } }),
+  // Edges are inside; latitudes and longitudes as text are numbers.
+  H('inArea', { latitude: '51', longitude: '1', area: { west: -1, south: 51, east: 1, north: 52 } }),
+  // An area across the antimeridian is the two stretches either side of it.
+  H('inArea', { latitude: -17.7, longitude: 178.1, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  H('inArea', { latitude: -14.3, longitude: -170.7, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  H('inArea', { latitude: -14.3, longitude: 0, area: { west: 170, south: -30, east: -170, north: 0 } }),
+  // No area yet, or no place: false.
+  H('inArea', { latitude: 51.5, longitude: -0.12 }),
+  H('inArea', { latitude: 91, longitude: 0, area: { west: -180, south: -90, east: 180, north: 90 } }),
+  H('inArea', { longitude: 0, area: { west: -180, south: -90, east: 180, north: 90 } }),
+  H('inArea', U),
 ];
 
 /** The tables the `t` cases are written against: English as the template's own, Welsh, and a regional English. */

@@ -968,6 +968,37 @@
           "example": "t({ key: 'welcome', args: { name: identity.ownProfile.name } })"
         }
       ]
+    },
+    {
+      "id": "places",
+      "version": "0.1.0",
+      "title": "Places",
+      "description": "Where a row is on the earth, against an area a map is showing or a template names.",
+      "functions": [
+        {
+          "name": "inArea",
+          "options": [
+            {
+              "name": "latitude",
+              "type": "number",
+              "doc": "The row’s latitude, in degrees."
+            },
+            {
+              "name": "longitude",
+              "type": "number",
+              "doc": "The row’s longitude, in degrees."
+            },
+            {
+              "name": "area",
+              "type": "{ west, south, east, north }",
+              "doc": "An area in degrees — what a globe’s `onView` hands over, kept in local state. `east` less than `west` crosses the antimeridian."
+            }
+          ],
+          "answers": "boolean",
+          "doc": "Whether a place is inside an area, edges included. False when the place or the area is not one, so a list filtered by a map that has not yet reported its view is empty: write `local.view ? inArea(…) : true` to show every row until it has. Keep a list to the map with `rows.filter(r, inArea({ … }))`.",
+          "example": "inArea({ latitude: r.location.latitude, longitude: r.location.longitude, area: local.view })"
+        }
+      ]
     }
   ]
 }

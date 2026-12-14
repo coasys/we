@@ -15368,6 +15368,162 @@
         "key": "welcome"
       },
       "result": "welcome"
+    },
+    {
+      "id": "places.inArea.1",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": 51.5,
+        "longitude": -0.12,
+        "area": {
+          "west": -1,
+          "south": 51,
+          "east": 1,
+          "north": 52
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "places.inArea.2",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": 48.85,
+        "longitude": 2.35,
+        "area": {
+          "west": -1,
+          "south": 51,
+          "east": 1,
+          "north": 52
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "places.inArea.3",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": "51",
+        "longitude": "1",
+        "area": {
+          "west": -1,
+          "south": 51,
+          "east": 1,
+          "north": 52
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "places.inArea.4",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": -17.7,
+        "longitude": 178.1,
+        "area": {
+          "west": 170,
+          "south": -30,
+          "east": -170,
+          "north": 0
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "places.inArea.5",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": -14.3,
+        "longitude": -170.7,
+        "area": {
+          "west": 170,
+          "south": -30,
+          "east": -170,
+          "north": 0
+        }
+      },
+      "result": true
+    },
+    {
+      "id": "places.inArea.6",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": -14.3,
+        "longitude": 0,
+        "area": {
+          "west": 170,
+          "south": -30,
+          "east": -170,
+          "north": 0
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "places.inArea.7",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": 51.5,
+        "longitude": -0.12
+      },
+      "result": false
+    },
+    {
+      "id": "places.inArea.8",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "latitude": 91,
+        "longitude": 0,
+        "area": {
+          "west": -180,
+          "south": -90,
+          "east": 180,
+          "north": 90
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "places.inArea.9",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "longitude": 0,
+        "area": {
+          "west": -180,
+          "south": -90,
+          "east": 180,
+          "north": 90
+        }
+      },
+      "result": false
+    },
+    {
+      "id": "places.inArea.10",
+      "note": "inArea, from the places catalog",
+      "catalog": "places",
+      "fn": "inArea",
+      "options": {
+        "$undefined": true
+      },
+      "result": false
     }
   ]
 }
