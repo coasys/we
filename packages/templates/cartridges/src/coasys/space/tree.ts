@@ -32,7 +32,6 @@ import {
   ROW_ID,
   SELECTED_EXPR,
   showDna,
-  VIEW_PARAM,
 } from './paths.ts';
 
 /**
@@ -326,7 +325,7 @@ const flowDefinitions = group(
   Values are `dnagroup|<group>` for the record types (`models`), the flows (`dnagroup|flows`) and the
   blocks (`dnagroup|blocks`), `group|templates`, `group|themes` and `group|views` for the rest of
   Templates, and `dna|model|<name>` for a class — any class, whoever wrote it. A class is a
-  leaf: its records are on its page (or on the vocabulary map, in Canvas mode), never rows under it
+  leaf: its records are on its page (or on the vocabulary map, over the canvas), never rows under it
   here, since a class can hold thousands.
 */
 
@@ -451,7 +450,7 @@ export const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => (
  * dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
  */
 /** Where each part of the space that has a page of its own is, for a view row to go to. */
-const SLOT_PAGES = `{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
+const SLOT_PAGES = `{ canvas: '/canvas', channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
 
 /**
  * Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions.
@@ -467,26 +466,14 @@ export const showViewIn = (slot: string, view: string, toggle = false): SchemaPr
   },
   {
     $if: {
-      condition: { $: `${slot} == 'canvas'` },
-      then: { $invoke: 'navigation.setParam', args: [VIEW_PARAM, 'canvas'] },
-    },
-  },
-  {
-    $if: {
       condition: { $: `${SLOT_PAGES}[${slot}]` },
-      then: [
-        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
-        { $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + ${SLOT_PAGES}[${slot}]` }] },
-      ],
+      then: { $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + ${SLOT_PAGES}[${slot}]` }] },
     },
   },
   {
     $if: {
       condition: { $: `${slot} == 'channel'` },
-      then: [
-        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
-        { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceSettings.currentSpace.root') }] },
-      ],
+      then: { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceSettings.currentSpace.root') }] },
     },
   },
 ];
@@ -682,6 +669,36 @@ const shutOnPhone = closeWhenCompact(
 );
 
 /**
+ * Where a row of the tree goes, as `{ path, query? }` — `path` an address in the space, `query` the
+ * parameters it is opened with — or `''` for a row that goes nowhere (a group's caret, a template or
+ * theme being worn, a view chosen for a part).
+ *
+ * The one answer, asked by both ways of using a row: a press goes there in the main view
+ * (`onSelect`), and dragging it out opens a page there in a panel of its own (`onRowDrag`). Social
+ * DNA's rows are the exception on a press — over the canvas they focus it rather than leave — and the
+ * page they open anywhere else is this one.
+ *
+ * `query` holds the ids, never pasted after a `?`: an interpreted record's id carries its source
+ * already encoded (`we://interpreted/ad4m%3A%2F%2Fobj…`), and pasted raw it was decoded on the way
+ * back, so the `card` read back was not the record's id and neither its row here nor its card on the
+ * page was lit.
+ */
+export const ROW_PAGE = [
+  `event.detail.value == '${CANVAS_ROW}' ? { path: navigation.spacePath + '/canvas' }`,
+  `: event.detail.value in [${GROUP_PAGES.map((p) => `'group|${p}'`).join(', ')}] ? { path: navigation.spacePath + '/' + ${ROW_ID} }`,
+  `: event.detail.value == 'group|dna' ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: 'all' } }`,
+  `: startsWith(event.detail.value, 'dna|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: ${DEF_KIND} + '|' + ${DEF_ID} } }`,
+  `: startsWith(event.detail.value, 'channel|') ? { path: ${channelPath(ROW_ID)} }`,
+  `: startsWith(event.detail.value, 'call|') ? { path: ${callPath(ROW_ID)} }`,
+  `: startsWith(event.detail.value, 'workflow|') ? { path: ${FLOWS_PAGE}, query: { flow: ${ROW_ID} } }`,
+  `: startsWith(event.detail.value, 'run|') ? { path: ${FLOWS_PAGE}, query: { flow: ${RUN_WORKFLOW}, card: ${RUN_RECORD} } }`,
+  `: event.detail.value == 'dnagroup|models' ? { path: navigation.spacePath + '/record-types' }`,
+  `: event.detail.value in ['group|templates', 'group|themes', 'group|views', 'dnagroup|blocks'] ? { path: navigation.spacePath + '/templates' }`,
+  `: event.detail.value == 'dnagroup|flows' ? { path: ${FLOWS_PAGE}, query: { flow: '' } }`,
+  `: ''`,
+].join(' ');
+
+/**
  * What choosing a row does, by the kind its value names.
  *
  * Every row is a place. A group's row opens its page — Channels, Calls, Flows and People are full
@@ -690,22 +707,6 @@ const shutOnPhone = closeWhenCompact(
  * page is the vocabulary map (`showDna`).
  */
 const onSelect: SchemaProp = [
-  /*
-    The canvas is a place of its own, as the Feed is: its row goes there, and every other row that goes
-    somewhere leaves it first. Wearing a template or a theme goes nowhere, so it stays where it is.
-  */
-  {
-    $if: {
-      condition: { $: `event.detail.value == '${CANVAS_ROW}'` },
-      then: [{ $invoke: 'navigation.setParam', args: [VIEW_PARAM, 'canvas'] }, shutOnPhone],
-      else: {
-        $if: {
-          condition: { $: "!startsWith(event.detail.value, 'template|') && !startsWith(event.detail.value, 'theme|')" },
-          then: { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
-        },
-      },
-    },
-  },
   {
     $if: {
       // Social DNA opens and closes as `holding` says.
@@ -715,61 +716,24 @@ const onSelect: SchemaProp = [
   },
   {
     $if: {
-      condition: {
-        $: `event.detail.value in [${GROUP_PAGES.map((p) => `'group|${p}'`).join(', ')}]`,
-      },
-      then: [{ $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + '/' + ${ROW_ID}` }] }, shutOnPhone],
+      condition: { $: "startsWith(event.detail.value, 'dnagroup|') && event.detail.value != 'dnagroup|flows'" },
+      then: { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
     },
   },
-  // Social DNA is the vocabulary map: over the canvas in Canvas mode, its own page in Page mode.
+  // Flow types opens as Social DNA's group does, and lists every flow: see `ROW_PAGE`.
+  {
+    $if: { condition: { $: "event.detail.value == 'dnagroup|flows'" }, then: FLOWS_HELD.press },
+  },
+  // Social DNA is the vocabulary map: over the canvas when the address is the canvas, its own page elsewhere.
   {
     $if: {
       condition: { $: "event.detail.value == 'group|dna'" },
       then: [SOCIAL_DNA_HELD.press, showDna("'all'"), shutOnPhone],
     },
   },
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'channel|')" },
-      then: [{ $invoke: 'navigation.navigate', args: [{ $: channelPath(ROW_ID) }] }, shutOnPhone],
-    },
-  },
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'call|')" },
-      then: [{ $invoke: 'navigation.navigate', args: [{ $: callPath(ROW_ID) }] }, shutOnPhone],
-    },
-  },
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'workflow|')" },
-      then: [
-        {
-          $invoke: 'navigation.navigate',
-          args: [{ $: FLOWS_PAGE }, { $: `{ query: { flow: ${ROW_ID} } }` }],
-        },
-        shutOnPhone,
-      ],
-    },
-  },
   /*
-    A running record opens its flow on the flows page, with the record chosen there. The id goes in
-    `query`, never pasted after a `?`: an interpreted record's id carries its source already encoded
-    (`we://interpreted/ad4m%3A%2F%2Fobj…`), and pasted raw it was decoded on the way back, so the `card`
-    read back was not the record's id and neither its row here nor its card on the page was lit.
-  */
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'run|')" },
-      then: {
-        $invoke: 'navigation.navigate',
-        args: [{ $: FLOWS_PAGE }, { $: `{ query: { flow: ${RUN_WORKFLOW}, card: ${RUN_RECORD} } }` }],
-      },
-    },
-  },
-  /*
-    A class is lit on the vocabulary map in Canvas mode and is its page in Page mode, where its records
-    are. A group of classes opens as a group does.
+    A class is lit on the vocabulary map when the address is the canvas and is its page elsewhere,
+    where its records are.
   */
   {
     $if: {
@@ -777,36 +741,17 @@ const onSelect: SchemaProp = [
       then: [showDna(`${DEF_KIND} + '|' + ${DEF_ID}`), shutOnPhone],
     },
   },
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'dnagroup|') && event.detail.value != 'dnagroup|flows'" },
-      then: { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
-    },
-  },
-  // Each area of Social DNA has a page of its own, as Flow types does: Record types, and Templates
-  // with its Themes, Views and Blocks.
-  {
-    $if: {
-      condition: { $: "event.detail.value == 'dnagroup|models'" },
-      then: [{ $invoke: 'navigation.navigate', args: [{ $: "navigation.spacePath + '/record-types'" }] }, shutOnPhone],
-    },
-  },
+  // Every other row that is a page goes to it — the page a drag of the row would keep open.
   {
     $if: {
       condition: {
-        $: "event.detail.value in ['group|templates', 'group|themes', 'group|views', 'dnagroup|blocks']",
+        $: `${ROW_PAGE} != '' && event.detail.value != 'group|dna' && !startsWith(event.detail.value, 'dna|')`,
       },
-      then: [{ $invoke: 'navigation.navigate', args: [{ $: "navigation.spacePath + '/templates'" }] }, shutOnPhone],
-    },
-  },
-  // Flow types opens the flow designs, every one listed: the address names none, so the page does not
-  // give back the flow last open there.
-  {
-    $if: {
-      condition: { $: "event.detail.value == 'dnagroup|flows'" },
       then: [
-        FLOWS_HELD.press,
-        { $invoke: 'navigation.navigate', args: [{ $: FLOWS_PAGE }, { $: "{ query: { flow: '' } }" }] },
+        {
+          $invoke: 'navigation.navigate',
+          args: [{ $: `(${ROW_PAGE}).path` }, { $: `(${ROW_PAGE}).query ? { query: (${ROW_PAGE}).query } : {}` }],
+        },
         shutOnPhone,
       ],
     },
@@ -831,6 +776,29 @@ const onSelect: SchemaProp = [
     },
   },
 ];
+
+/**
+ * A row pulled out of the tree: a page of it, opened in a panel (`page`) under the pointer, which lands
+ * on the snap point or lane edge it is released over — or stays where it was let go. The panel is
+ * titled by the row's own words. The press that began the drag is what allows it.
+ */
+const onRowDrag: SchemaProp = {
+  $if: {
+    condition: { $: `${ROW_PAGE} != ''` },
+    then: {
+      $invoke: 'viewState.dragPanel',
+      args: [
+        'page',
+        { $: `{ path: (${ROW_PAGE}).path, query: (${ROW_PAGE}).query ?? {} }` },
+        {
+          $: '{ x: event.detail.clientX, y: event.detail.clientY, pointerId: event.detail.pointerId }',
+        },
+        // Titled as its row reads: the tree sends the row's label.
+        { $: "{ title: event.detail.label ? event.detail.label : 'Page' }" },
+      ],
+    },
+  },
+};
 
 /**
  * The space's face, its name and what it is for, the way to its settings, and the way to fold the
@@ -1102,7 +1070,14 @@ export const treeSection: SchemaNode = {
             The caret at the end: a row is a place, pressed to go there, and the caret beside its count
             is the one thing that folds. Guides drop from each row's glyph, so a lead's width is given.
           */
-          props: { label: 'This space', selected: { $: SELECTED_EXPR }, onSelect, caret: 'end', lead: TREE_LEAD },
+          props: {
+            label: 'This space',
+            selected: { $: SELECTED_EXPR },
+            onSelect,
+            onRowDrag,
+            caret: 'end',
+            lead: TREE_LEAD,
+          },
           children: [feedRow, canvasRow, calls, activeFlows, socialDna],
         },
       ],

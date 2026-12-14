@@ -22,7 +22,9 @@
  * A module-scoped lender rather than a context, for the same reason `hostDockStores` is one: the
  * consumer is reached through the slot registry, which is not a descendant of anything.
  */
+import type { RouteStore } from '@shared/stores/RouteStore';
 import type { Stores } from '@shared/stores/storeBag';
+import type { RouteSchema } from '@we/schema-shared';
 
 let lent: Stores | null = null;
 
@@ -43,6 +45,39 @@ export function provideTemplateBag(bag: Stores): () => void {
  */
 export function templateBag(): Stores | null {
   return lent;
+}
+
+/**
+ * What a `$page` needs of the template it draws a page of: its routes, and its bag over another
+ * address.
+ *
+ * `bag` is the template's own bag made again over the host's stores with `routeStore` in the route
+ * store's place, so a page's `navigation.params`, `navigate` and `setParam` are its own while its
+ * grants, its undo stacks and its `navigation.spacePath` are the template's. `routes` is the route
+ * table the main router is built from — the same one, `$views` and `$part` already expanded.
+ * Lent for the reason the bag is: the page is drawn inside a panel, which is not a descendant of the
+ * provider.
+ */
+export interface TemplatePages {
+  bag: (routeStore: RouteStore) => Stores;
+  routes: () => RouteSchema[];
+  /** Let go of what a bag made by `bag` holds — its previews. */
+  release: (bag: Stores) => void;
+}
+
+let pages: TemplatePages | null = null;
+
+/** Publish what a page needs. Returns the take-back, which the provider calls on unmount. */
+export function provideTemplatePages(host: TemplatePages): () => void {
+  pages = host;
+  return () => {
+    if (pages === host) pages = null;
+  };
+}
+
+/** What a page needs, or `null` before a template is mounted. */
+export function templatePages(): TemplatePages | null {
+  return pages;
 }
 
 /*

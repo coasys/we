@@ -10,22 +10,23 @@ import { VOCABULARY_NAMES } from './vocabulary.ts';
  * same few expressions, so they are written here rather than twice.
  */
 
+/** Which part of the page the address is on — '' for a channel's chat. */
+export const PAGE_EXPR = "navigation.templateSegments[0] ?? ''";
+
 /**
- * The canvas: a place in the space of its own, as the Feed is, which the tree's Canvas row goes to.
+ * The canvas: a page of the space like the Feed, at `/canvas`, which the tree's Canvas row goes to.
  *
- * In the address (`?view=canvas`), so a link to somebody's work on the canvas opens on the canvas.
- * Not kept across navigation: going anywhere else in the space leaves it. What the canvas focuses
- * (`dna`, `card`) is set beside it, so that stays on the canvas.
+ * A route, so a link to somebody's work on the canvas opens on the canvas and a docked page can be
+ * the canvas. What the canvas focuses (`dna`, `card`) is set beside it, so that stays on the canvas.
  */
-export const VIEW_PARAM = 'view';
-export const IN_CANVAS = `navigation.params.${VIEW_PARAM} == 'canvas'`;
+export const IN_CANVAS = `(${PAGE_EXPR}) == 'canvas'`;
 /** The tree's Canvas row, which goes there. */
 export const CANVAS_ROW = 'canvas|space';
 
 /**
  * The Social DNA in focus — `all`, a class (`model|<name>`), one of its records (`model|<name>|<id>`),
- * the policy (`policy`) or one rule of it (`policy|<rule>`) — drawn as the vocabulary map: over the canvas in Canvas mode, as its own
- * page (`/dna`) in Page mode. A definition is read in the inspector as well, which follows `card`.
+ * the policy (`policy`) or one rule of it (`policy|<rule>`) — drawn as the vocabulary map: over the canvas when the address is the canvas, as its own
+ * page (`/dna`) elsewhere. A definition is read in the inspector as well, which follows `card`.
  */
 export const DNA_PARAM = 'dna';
 export const DNA_FOCUS = `navigation.params.${DNA_PARAM}`;
@@ -52,13 +53,13 @@ const LEGACY_AT = `{ ${LEGACY_CLASSES.map(([k, v]) => `${k}: '${v}'`).join(', ')
  */
 export const DNA_AT = `(${DNA_FOCUS} ? [split(${DNA_FOCUS}, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? ${DNA_FOCUS} : [p[0] == 'class' ? p[1] : ${LEGACY_AT}[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all')`;
 
-/** The vocabulary map is being shown, in either mode. */
+/** The vocabulary map is being shown: over the canvas, or as its own page. */
 export const ON_DNA_PAGE = "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna'";
 export const DNA_SHOWN = `((${IN_CANVAS}) || ${ON_DNA_PAGE}) && ${DNA_FOCUS}`;
 
 /**
- * Show a focus of Social DNA: on the canvas in Canvas mode, which stays where it is; on the Social DNA
- * page otherwise, as every other group row opens its page. `focus` is an expression.
+ * Show a focus of Social DNA: on the canvas when the address is the canvas, which stays where it is; on
+ * the Social DNA page otherwise, as every other group row opens its page. `focus` is an expression.
  */
 export const showDna = (focus: string): SchemaProp => ({
   $if: {
@@ -68,7 +69,7 @@ export const showDna = (focus: string): SchemaProp => ({
   },
 });
 
-/** The Social DNA page, with `focus` in the address — and nothing else, so it is in Page mode. */
+/** The Social DNA page, with `focus` in the address. */
 export const dnaPage = (focus: string): SchemaProp => ({
   $invoke: 'navigation.navigate',
   args: [{ $: "navigation.spacePath + '/dna'" }, { $: `{ query: { ${DNA_PARAM}: ${focus} } }` }],
@@ -142,9 +143,6 @@ export const callPath = (idExpr: string): string =>
 
 /** A person's address: their profile, drawn as the view. */
 export const personPath = (didExpr: string): string => `navigation.spacePath + '/person?did=' + (${didExpr})`;
-
-/** Which part of the page the address is on — '' for a channel's chat. */
-export const PAGE_EXPR = "navigation.templateSegments[0] ?? ''";
 
 /**
  * A channel's chat covering the whole window: on a phone, once the tree lane is folded, the thread

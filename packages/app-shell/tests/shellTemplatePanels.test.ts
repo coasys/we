@@ -3,7 +3,7 @@
  * opens by its id, opens once per set of inputs, goes when the interface stops declaring it, and the
  * arrangement on screen can be saved back as a template. Under each reactivity port.
  */
-import type { TemplateSchema } from '@we/schema-shared';
+import { runWithGesture, type TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { createTestPlatform, type TestPlatform } from '../src/shared/platform/testPlatform';
@@ -60,6 +60,52 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
     expect(templatePanels.members.openPanel('nowhere')).toBe('');
     warn.mockRestore();
+  });
+
+  describe('dragged out by a press', () => {
+    const pointer = { x: 10, y: 20, pointerId: 7 };
+    const press = <T>(fn: () => T): T => runWithGesture({ at: {} as Event }, fn);
+    const event = (init: { clientX: number; clientY: number; pointerId: number }) => init as unknown as PointerEvent;
+
+    it('opens an instance and hands it the pointer, until the pointer is let go', () => {
+      const { templatePanels, arrangement, drag } = build();
+      const id = press(() => templatePanels.members.dragPanel('inspector', { name: 'Ada' }, pointer));
+      expect(id).not.toBe('');
+      expect(arrangement.members.panelInstances().map((instance) => instance.id)).toEqual([id]);
+      expect(drag.members.movingDock()).toBe(id);
+
+      platform.emit('pointermove', event({ clientX: 60, clientY: 70, pointerId: 7 }));
+      expect(drag.members.movingDock()).toBe(id);
+
+      platform.emit('pointerup', event({ clientX: 60, clientY: 70, pointerId: 7 }));
+      expect(drag.members.movingDock()).toBe(null);
+      // Dropped outside every snap, it stays where it was dropped: the instance is still open.
+      expect(arrangement.members.panelInstances().map((instance) => instance.id)).toEqual([id]);
+      // And nothing is left listening.
+      expect(platform.listeners('pointermove')).toBe(0);
+      expect(platform.listeners('pointerup')).toBe(0);
+    });
+
+    it('lets go when its pointer is cancelled, and stops listening', () => {
+      const { templatePanels, drag } = build();
+      const id = press(() => templatePanels.members.dragPanel('inspector', {}, pointer));
+      expect(drag.members.movingDock()).toBe(id);
+      // Another finger's cancel is not this drag's.
+      platform.emit('pointercancel', event({ clientX: 0, clientY: 0, pointerId: 99 }));
+      expect(platform.listeners('pointermove')).toBeGreaterThan(0);
+      platform.emit('pointercancel', event({ clientX: 0, clientY: 0, pointerId: 7 }));
+      expect(drag.members.movingDock()).toBe(null);
+      expect(platform.listeners('pointercancel')).toBe(0);
+    });
+
+    it('opens nothing for a call nobody pressed', () => {
+      const { templatePanels, arrangement, drag } = build();
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+      expect(templatePanels.members.dragPanel('inspector', {}, pointer)).toBe('');
+      warn.mockRestore();
+      expect(arrangement.members.panelInstances()).toEqual([]);
+      expect(drag.members.movingDock()).toBe(null);
+    });
   });
 
   it('saves the arrangement on screen over the declaration, and nothing else of it', async () => {

@@ -2592,6 +2592,18 @@
         }
       }
     },
+    "layoutStore.dragPanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true,
+      "options": {
+        "at": 3,
+        "drop": ["scope"],
+        "set": {
+          "viaTemplate": true
+        }
+      }
+    },
     "layoutStore.closePanel": {
       "group": "view-state",
       "kind": "action",
@@ -3652,7 +3664,14 @@
       "spaceStore": ["spacePath", "viewNav", "navigateToSpace", "openRecordRef", "joinSpace"]
     },
     "viewState": {
-      "layoutStore": ["panelInstances", "openTemplatePanel", "closeTemplatePanel", "openPanel", "closePanel"],
+      "layoutStore": [
+        "panelInstances",
+        "openTemplatePanel",
+        "closeTemplatePanel",
+        "openPanel",
+        "dragPanel",
+        "closePanel"
+      ],
       "shellStore": ["scrollToId"],
       "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
       "spaceStore": ["reactionOrders", "holdReactionOrder"]

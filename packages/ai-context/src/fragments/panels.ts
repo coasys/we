@@ -219,6 +219,26 @@ ordinary panel: it can be docked, folded, stacked, saved in a layout — and its
 - **A lane is not a Column.** Reach for one when a region should be movable by the reader. Two
   Columns side by side that nobody will ever rearrange are two Columns.
 
+### A page of the template, in a panel
+
+\`$page\` draws the template's own routes at \`path\` (and \`query\`, an object of address parameters), under an address of its own, and belongs in a
+panel's node (refused elsewhere — the template's own flow draws its routes with \`$routes\`). Inside
+it \`navigation.params\`, \`segments\`, \`templateSegments\`, \`navigate\` and \`setParam\` are the page's:
+a link moves the page and leaves the main view where it was, so several pages can sit open side by
+side. \`navigation.spacePath\` is still the space's. The page opens at \`path\` each time its panel is
+opened; where it had got to is not kept.
+
+\`\`\`json
+{ "id": "page", "closable": true, "snap": "right",
+  "node": { "type": "$page", "props": { "path": { "$": "panel.inputs.path" } } }, "title": { "$": "panel.inputs.title" } }
+\`\`\`
+
+\`viewState.dragPanel(panelId, inputs, pointer)\` opens a new instance of such a panel and hands it the
+live pointer, so it follows the pointer as a dock does and a release over a snap point locks it there.
+It is for the drag of something in the page — \`we-tree\`'s \`onRowDrag\`, whose \`event.detail\` has
+\`clientX\`, \`clientY\` and \`pointerId\` — and works only inside the gesture that began it. A release
+over no snap point leaves the panel where it was dropped.
+
 ### Placing a module's own pieces
 
 A module publishes **named parts** and composes its own panel out of them, so an interface that

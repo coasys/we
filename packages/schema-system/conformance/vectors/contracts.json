@@ -8239,6 +8239,33 @@
       }
     },
     {
+      "id": "view-state.drag-panel-unpressed",
+      "contract": "view-state",
+      "note": "A panel is dragged out by a press: called with none held, it opens no instance and follows no pointer.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["viewState.panelInstances"],
+      "action": "viewState.dragPanel",
+      "args": [
+        "inspector",
+        {
+          "record": "urn:example:post"
+        },
+        {
+          "x": 10,
+          "y": 20,
+          "pointerId": 1
+        }
+      ],
+      "before": {
+        "viewState.panelInstances": []
+      },
+      "after": {
+        "viewState.panelInstances": []
+      },
+      "events": {}
+    },
+    {
       "id": "view-state.scroll-to-id",
       "contract": "view-state",
       "note": "Scrolling is not state: nothing a contract reads changes.",
@@ -11094,17 +11121,6 @@
           {
             "accepts": {
               "entity": "CollectionBlock",
-              "kind": "canvas",
-              "subject": "record"
-            },
-            "chosen": "",
-            "id": "canvas",
-            "label": "Canvas",
-            "options": []
-          },
-          {
-            "accepts": {
-              "entity": "CollectionBlock",
               "kind": "channel",
               "subject": "record"
             },
@@ -11120,6 +11136,17 @@
             "chosen": "",
             "id": "flows",
             "label": "Flows",
+            "options": []
+          },
+          {
+            "accepts": {
+              "entity": "CollectionBlock",
+              "kind": "canvas",
+              "subject": "record"
+            },
+            "chosen": "",
+            "id": "canvas",
+            "label": "Canvas",
             "options": []
           },
           {
@@ -11145,8 +11172,26 @@
               "subject": "space"
             },
             "chosen": "",
+            "id": "runs",
+            "label": "Flows",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
             "id": "people",
             "label": "People",
+            "options": []
+          },
+          {
+            "accepts": {
+              "subject": "space"
+            },
+            "chosen": "",
+            "id": "record-types",
+            "label": "Record types",
             "options": []
           },
           {

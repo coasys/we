@@ -26,8 +26,8 @@ import { detail, glyph, grid, tile } from './groups.ts';
 import { dnaPage, inspect, SPACE_SUBJECT, viewSlot } from './paths.ts';
 
 /**
- * Social DNA as a page — what the tree's Social DNA rows open in Page mode, as every other group row
- * opens its page. Canvas mode draws the same classes as the vocabulary map, trees that open one at a
+ * Social DNA as a page — what the tree's Social DNA rows open, as every other group row
+ * opens its page. On the canvas the same classes are the vocabulary map, trees that open one at a
  * time.
  *
  * The page itself is the graph of the space's flows, models and templates, edited from the graph (see

@@ -358,6 +358,28 @@ export interface LayoutStore {
       viaTemplate?: boolean;
     },
   ) => string;
+  /**
+   * Open an instance as `openPanel` does, and hand it the pointer that is dragging it: the panel
+   * follows the pointer through the dock's own drag (`beginDockMove`, `moveDock`) and lands on the snap
+   * point or lane edge under it when the pointer is released (`endDockMove`). `pointer` is where the
+   * drag began, in viewport pixels, and the pointer's id, which the drag follows alone.
+   *
+   * Only while a person is pressing — a template cannot start a drag unasked; without one nothing
+   * opens and it answers ''. Released over no snap point, the panel stays where it was dropped, as a
+   * moved panel does. Released before the instance has docked, it stays where it opened.
+   */
+  dragPanel: (
+    panel: string,
+    inputs: Record<string, unknown> | undefined,
+    pointer: { x: number; y: number; pointerId?: number },
+    options?: {
+      key?: string;
+      title?: string;
+      /** As on `openPanel`. */
+      scope?: string;
+      viaTemplate?: boolean;
+    },
+  ) => string;
   /** Close an instance `openPanel` opened. Its placement goes with it. */
   closePanel: (instance: string) => void;
   /** The instances open in the interface on screen — which panel each is of, and its inputs. */
@@ -618,7 +640,7 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
   const arrangement = createLayoutArrangement({ reactivity, platform, host });
   const docks = createLayoutDocks({ reactivity, platform, host, views, arrangement });
   const drag = createLayoutDockDrag({ reactivity, platform, arrangement, host, docks });
-  const templatePanels = createLayoutTemplatePanels({ reactivity, platform, views, arrangement, docks });
+  const templatePanels = createLayoutTemplatePanels({ reactivity, platform, views, arrangement, docks, drag });
   const narrowViewport = reactivity.memo(() => docks.viewport().width < NARROW_VIEWPORT_PX);
 
   return {

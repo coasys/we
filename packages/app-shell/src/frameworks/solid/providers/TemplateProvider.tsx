@@ -19,6 +19,7 @@ import {
   provideModuleCardBags,
   provideSignInBag,
   provideTemplateBag,
+  provideTemplatePages,
 } from '@shared/registries/templateBag';
 import {
   buildTemplateBag,
@@ -849,6 +850,32 @@ export default function TemplateProvider() {
   onCleanup(provideSignInBag(strangerBag(PRE_SIGN_IN_TIER)));
 
   onCleanup(provideTemplateBag(templateBag));
+  /*
+    And what a `$page` draws a page of the template with: the same routes, and this bag over a route
+    store of the page's own. The stores are the host's with that one replaced — and the router binding
+    behind `syncParam` with it, so a page's view state is in its own address and not the window's.
+  */
+  onCleanup(
+    provideTemplatePages({
+      routes: () => routesWithViews(),
+      bag: (pageRoutes) =>
+        buildStrangerBag(
+          {
+            ...stores,
+            routeStore: pageRoutes,
+            $routeParams: {
+              get: (name: string) => pageRoutes.params()[name],
+              set: (name: string, value: string | null, options?: { push?: boolean }) =>
+                pageRoutes.setParam(name, value, options),
+            },
+          },
+          SPACE_TIER,
+          { destructive: confirmDestructive, join: confirmJoin },
+          templateOwner,
+        ),
+      release: dropPreviews,
+    }),
+  );
   onCleanup(provideBuiltInBag(builtInBag));
   // And the chrome bag, for WE's own parts an app places. See `templateBag.ts`.
   onCleanup(provideChromeBag(chromeBag));

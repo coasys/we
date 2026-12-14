@@ -820,6 +820,15 @@ export const CONTRACT_CASES: ContractCase[] = [
     args: [{ $read: ['viewState.panelInstances', 0, 'id'] }],
   }),
   c({
+    id: 'view-state.drag-panel-unpressed',
+    contract: 'view-state',
+    note: 'A panel is dragged out by a press: called with none held, it opens no instance and follows no pointer.',
+    address: '/space/garden',
+    observe: PANELS,
+    action: 'viewState.dragPanel',
+    args: ['inspector', { record: 'urn:example:post' }, { x: 10, y: 20, pointerId: 1 }],
+  }),
+  c({
     id: 'view-state.scroll-to-id',
     contract: 'view-state',
     note: 'Scrolling is not state: nothing a contract reads changes.',

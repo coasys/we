@@ -10,6 +10,7 @@ import {
 } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
+import { canvasPane } from './canvas.ts';
 import { groupRoutes } from './groups.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
 import {
@@ -27,8 +28,8 @@ import { dnaRoute } from './socialDna.ts';
 import { LATEST_CALLS } from './tree.ts';
 
 /**
- * The pages beside the tree: the Feed, the space's workflows, and — as its own page — a call. Each is
- * what a row of the tree shows in Page mode; Canvas mode is `canvas.ts`.
+ * The pages beside the tree: the Feed, the space's workflows, the canvas (`canvas.ts`), and — as its
+ * own page — a call. Each is what a row of the tree shows, in the main view or docked.
  */
 
 /** The channel record, for its title. The root channel is the space's own collection: the Feed. */
@@ -356,9 +357,13 @@ const workflowsRoute: RouteSchema = {
   ],
 };
 
+/** The space's canvas, a page like the others: the tree's Canvas row goes to it, and a dock can hold it. */
+const canvasRoute: RouteSchema = { ...canvasPane, path: '/canvas' };
+
 export const spaceRoutes: RouteSchema[] = [
   chatRoute,
   workflowsRoute,
+  canvasRoute,
   ...groupRoutes,
   dnaRoute,
   personRoute,
@@ -394,7 +399,7 @@ const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}
  *
  * The way in is for somebody not in the call: Join while it runs, Pick it back up once it has ended.
  * Somebody in it has the call's own controls instead. The button and the badge are `sm` so they
- * stand the height of the Page / Canvas switch beside them rather than over it. The export is
+ * stand the height of the bar's other buttons beside them rather than over them. The export is
  * offered whether the call is running or over, to everyone — see `exportTranscriptButton`.
  *
  * The Interpretation button does what the panel's rail entry does in WE — `launchModule` on the

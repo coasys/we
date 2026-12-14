@@ -1558,6 +1558,17 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       ...ambient('view-state'),
       options: { at: 2, drop: ['scope'], set: { viaTemplate: true } },
     },
+    /*
+      Taking a page out of the space to dock it: `openPanel`, then the dock's own drag handed the
+      pointer that is pressing. Ambient like `openPanel` and for the same reason, and it checks for a
+      press itself (`dragPanel` opens nothing without one) rather than spending it, since `openPanel`
+      reads the same press to reveal the instance. The pointer's start and id are the caller's; the
+      options are `openPanel`'s, with the same two struck and set (`at: 3`).
+    */
+    dragPanel: {
+      ...ambient('view-state'),
+      options: { at: 3, drop: ['scope'], set: { viaTemplate: true } },
+    },
     closePanel: ambient('view-state'),
     panelInstances: state('view-state'),
     // The frames, the panel instances and the outlets the host's own components declare and read.
@@ -2015,7 +2026,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     spaceStore: ['spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef', 'joinSpace'],
   },
   viewState: {
-    layoutStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'closePanel'],
+    layoutStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'dragPanel', 'closePanel'],
     shellStore: ['scrollToId'],
     clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
     spaceStore: ['reactionOrders', 'holdReactionOrder'],

@@ -11,6 +11,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 
 interface ItemEl extends HTMLElement {
   value: string;
+  label: string;
   open: boolean;
   expandable: boolean;
   selected: boolean;
@@ -169,6 +170,92 @@ describe('a tree', () => {
     // The rest of the row is still the row's.
     rowOf(byValue(tree, 'people')).click();
     expect(chosen).toEqual(['people']);
+  });
+
+  describe('dragging a row out', () => {
+    /** A pointer event: jsdom has no `PointerEvent`, so a mouse event carrying the pointer's id stands in. */
+    const pointer = (type: string, x: number, y: number, target: EventTarget, pointerId = 1) => {
+      const event = new MouseEvent(type, { bubbles: true, composed: true, clientX: x, clientY: y, button: 0 });
+      Object.defineProperty(event, 'pointerId', { value: pointerId });
+      target.dispatchEvent(event);
+    };
+
+    const watch = (tree: TreeEl) => {
+      const log: string[] = [];
+      const drags: unknown[] = [];
+      tree.addEventListener('select', (e) => log.push((e as CustomEvent<{ value: string }>).detail.value));
+      tree.addEventListener('rowdrag', (e) => drags.push((e as CustomEvent).detail));
+      return { log, drags };
+    };
+
+    it('says a press that travels past the threshold is a drag, once, and the click that ends it does not select', async () => {
+      const tree = await makeTree(rows);
+      const { log, drags } = watch(tree);
+      const row = rowOf(byValue(tree, 'people'));
+      pointer('pointerdown', 10, 10, row);
+      pointer('pointermove', 12, 11, window);
+      expect(drags).toEqual([]);
+      pointer('pointermove', 30, 40, window);
+      pointer('pointermove', 60, 80, window);
+      expect(drags).toEqual([{ value: 'people', label: 'People', clientX: 30, clientY: 40, pointerId: 1 }]);
+      pointer('pointerup', 60, 80, window);
+      row.click();
+      expect(log).toEqual([]);
+      // Once the gesture is over, a click is a choice again.
+      await new Promise((resolve) => setTimeout(resolve, 0));
+      row.click();
+      expect(log).toEqual(['people']);
+    });
+
+    // A row's text holds the rows under it, its badges and its controls: "CallsCall one" named nothing.
+    it('names the row by its label, not by all the text under it', async () => {
+      const tree = await makeTree(rows);
+      const { drags } = watch(tree);
+      const calls = byValue(tree, 'calls');
+      calls.label = 'Calls';
+      pointer('pointerdown', 10, 10, rowOf(calls));
+      pointer('pointermove', 30, 40, window);
+      pointer('pointerup', 30, 40, window);
+      expect(drags).toEqual([{ value: 'calls', label: 'Calls', clientX: 30, clientY: 40, pointerId: 1 }]);
+    });
+
+    it('leaves a press that stays put to the click', async () => {
+      const tree = await makeTree(rows);
+      const { log, drags } = watch(tree);
+      const row = rowOf(byValue(tree, 'people'));
+      pointer('pointerdown', 10, 10, row);
+      pointer('pointermove', 11, 11, window);
+      pointer('pointerup', 11, 11, window);
+      row.click();
+      expect(drags).toEqual([]);
+      expect(log).toEqual(['people']);
+    });
+
+    it('does not start a drag from a control in the row, or from another pointer', async () => {
+      const tree = await makeTree(rows);
+      const { drags } = watch(tree);
+      const button = document.createElement('we-button');
+      const glyph = document.createElement('span');
+      button.attachShadow({ mode: 'open' }).appendChild(glyph);
+      byValue(tree, 'people').appendChild(button);
+      pointer('pointerdown', 10, 10, glyph);
+      pointer('pointermove', 90, 90, window);
+      pointer('pointerup', 90, 90, window);
+      expect(drags).toEqual([]);
+      pointer('pointerdown', 10, 10, rowOf(byValue(tree, 'people')), 1);
+      pointer('pointermove', 90, 90, window, 2);
+      expect(drags).toEqual([]);
+      pointer('pointercancel', 90, 90, window, 1);
+    });
+
+    it('ends a press that was cancelled, as a touch the browser took to scroll is', async () => {
+      const tree = await makeTree(rows);
+      const { drags } = watch(tree);
+      pointer('pointerdown', 10, 10, rowOf(byValue(tree, 'people')));
+      pointer('pointercancel', 10, 10, window);
+      pointer('pointermove', 90, 90, window);
+      expect(drags).toEqual([]);
+    });
   });
 
   it('moves to the next row starting with what is typed', async () => {

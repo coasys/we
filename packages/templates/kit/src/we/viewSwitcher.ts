@@ -27,9 +27,8 @@ const DEFAULT = '$default';
 const NEW_VIEW = '$new';
 
 /**
- * `label` names the menu on its trigger, for a bar where it stands in a control's place: the Flows
- * page, whose own Steps and Graph toggle leaves its bar no Page or Canvas switch. Without it the
- * trigger is a glyph among the bar's other glyphs.
+ * `label` names the menu on its trigger ("Change view"), for a page whose bar has room to say it: a
+ * group's page and the Flows page. Without it the trigger is a glyph among the bar's other glyphs.
  */
 export function viewSwitcher(slot: string, label?: string): SchemaNode {
   const options = `${SLOT(slot)}.options`;

@@ -22,9 +22,9 @@ file in Settings.
 | `space/vocabulary.ts`                   | WE's vocabulary classes as Social DNA shows them — labels, glyphs, the store list two of them are read from                         |
 | `space/socialDna.ts`                    | The Social DNA page: the graph, a class's records, the policy                                                                       |
 | `space/dnaGraph.ts`                     | The graph of the space's flows, models and templates, and the editor beside it                                                      |
-| `space/views.ts`                        | The pages: the Feed, the flows, and a call's own page                                                                               |
-| `space/canvas.ts`                       | Canvas mode: the space's canvas, dimmed to what the tree has chosen, and the vocabulary map                                         |
-| `space/bar.ts`                          | The bar over every view, with the Page / Canvas switch at its end                                                                   |
+| `space/views.ts`                        | The pages: the Feed, the flows, the canvas, and a call's own page                                                                   |
+| `space/canvas.ts`                       | The canvas page (`/canvas`): the space's canvas, and the vocabulary map over it                                                     |
+| `space/bar.ts`                          | The bar over every view, with its trail                                                                                             |
 | `space/lockup.ts`                       | The mark and name, where the rail and the sign-in screen both draw them                                                             |
 | `space/paths.ts`                        | The addresses the tree and the views share                                                                                          |
 | `space/marks.ts`                        | The live dot and the count pill the tree and the views share                                                                        |
@@ -74,11 +74,16 @@ the card at the end of a band makes a new flow or model. The settings' Models se
 template has this page. WE's vocabulary and the policy are edited in the settings, and read from the tree.
 The graph is the default of the `dna` view slot, so another view of the space can take its place.
 
-The mode is `?view=canvas`, which the space template names in `meta.keepParams`, so the host carries
-it on every navigation inside the space and it stays on while somebody moves around the tree. The canvas is drawn beside the
-pages rather than as a route, so a change of focus restyles it rather than drawing it again. The focus
+The canvas is a page like the others, at `/canvas`: the tree's Canvas row goes there, and a link to it
+opens on it. Its Social DNA focus is the `dna` parameter on that address. The focus
 rules and the vocabulary map are the kit's (`focusDim`, `focusDimWhere`, `vocabularyMap`), shared with the
 workshop.
+
+Any row of the tree that is a page can be dragged out of it: pressing and moving past a few pixels
+opens a `page` panel (`$page`, with an address of its own) under the pointer, and releasing over a
+snap point or lane edge locks it there; released anywhere else it stays where it was let go. A plain
+click still goes to the page in the main view, and both ask the same mapping (`ROW_PAGE` in
+`space/tree.ts`). Rows that go nowhere, such as a template or a theme being worn, do not drag out.
 
 On the space's canvas each interpreted call is one closed node saying what was found in it. What was
 found is drawn in a view of its own, a second graph in a frame over the canvas, where the call is the

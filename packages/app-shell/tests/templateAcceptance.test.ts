@@ -320,7 +320,7 @@ describe('the console lines a blocked template is reported with', () => {
   });
 
   it("finds the equivalent under a contract namespace, WE's own or neutral, or as a host value", () => {
-    expect(templateApiEquivalent('routeStore.params.view')).toBe('navigation.params.view');
+    expect(templateApiEquivalent('routeStore.params.card')).toBe('navigation.params.card');
     expect(templateApiEquivalent('sessionStore.bootState')).toBe('weApp.session.bootState');
     expect(templateApiEquivalent('datasetStore.currentDataset.id')).toBe('weApp.spaces.currentDataset.id');
     expect(templateApiEquivalent('shellStore.provideAppPages')).toBeUndefined();

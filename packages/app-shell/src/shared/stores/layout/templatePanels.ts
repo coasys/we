@@ -19,6 +19,9 @@ import type { ShellStore } from '../ShellStore';
 import { type LayoutArrangement } from './arrangement';
 import { type LayoutDocks } from './docks';
 
+/** How many frames a dragged-out panel is waited for to dock before the drag is given up. */
+const DRAG_BEGIN_FRAMES = 60;
+
 /** Module ids already reported, so a memo re-running does not repeat itself every frame. */
 const ambiguousSupply = new Set<string>();
 
@@ -56,7 +59,7 @@ function warnAmbiguousSupply(moduleId: string, count: number): void {
 export function createLayoutTemplatePanels(deps: {
   reactivity: ReactivityPort;
   /** The clock a panel's opening is stamped with. */
-  platform: Pick<PlatformPort, 'now'>;
+  platform: Pick<PlatformPort, 'now' | 'listen' | 'frame'>;
   views: Pick<ShellStore, 'activeView' | 'closeView'>;
   arrangement: Pick<
     LayoutArrangement,
@@ -75,6 +78,8 @@ export function createLayoutTemplatePanels(deps: {
   > & {
     members: Pick<LayoutDocks['members'], 'revealDock'>;
   };
+  /** The dock drag a panel taken out of a page is handed to. */
+  drag: { members: Pick<LayoutStore, 'beginDockMove' | 'moveDock' | 'endDockMove'> };
 }) {
   const { reactivity } = deps;
   const { signal, memo, effect, untrack, onCleanup } = reactivity;
@@ -91,6 +96,7 @@ export function createLayoutTemplatePanels(deps: {
   } = deps.arrangement;
   const { dockRegistryVersion, dockRequests, panelsHiddenByUser, placementOf, setPanelsHiddenByUser } = deps.docks;
   const { revealDock } = deps.docks.members;
+  const { beginDockMove, moveDock, endDockMove } = deps.drag.members;
   /**
    * What "save this arrangement as a template" needs and this store cannot see: the schema on
    * screen, and a library to put a copy in. Injected, for the reason `moduleGate` is.
@@ -317,6 +323,7 @@ export function createLayoutTemplatePanels(deps: {
     | 'provideTemplateSaver'
     | 'saveArrangementAsTemplate'
     | 'openPanel'
+    | 'dragPanel'
     | 'openTemplatePanel'
     | 'panelSupplied'
     | 'closeModulePanel'
@@ -413,6 +420,62 @@ export function createLayoutTemplatePanels(deps: {
         if (activeView()) closeView();
         raise(id);
       }
+      return id;
+    },
+
+    dragPanel: (panel, inputs = {}, pointer, options = {}) => {
+      /*
+        A drag is a person's: the pointer is theirs, and so is the press that is still down. Without one
+        there is nothing to follow, and an instance would be opened under nobody's hand.
+      */
+      if (!hasGesture()) {
+        console.warn('[layoutStore] dragPanel: a panel is dragged out by a press, and none is held.');
+        return '';
+      }
+      const id = members.openPanel(panel, inputs, options);
+      if (!id) return '';
+      let last = { x: pointer.x, y: pointer.y };
+      let begun = false;
+      let frames = 0;
+      let cancelFrame: (() => void) | undefined;
+      const stops: (() => void)[] = [];
+      const finish = () => {
+        cancelFrame?.();
+        for (const stop of stops.splice(0)) stop();
+        // Let go before the dock took hold of it: the panel stays where it opened.
+        if (begun) endDockMove(id);
+      };
+      const mine = (event: { pointerId?: number }) =>
+        pointer.pointerId === undefined || event.pointerId === pointer.pointerId;
+      stops.push(
+        deps.platform.listen('pointermove', (event) => {
+          if (!mine(event)) return;
+          last = { x: event.clientX, y: event.clientY };
+          if (begun) moveDock(id, last.x - pointer.x, last.y - pointer.y);
+        }),
+        deps.platform.listen('pointerup', (event) => mine(event) && finish()),
+        deps.platform.listen('pointercancel', (event) => mine(event) && finish()),
+      );
+      /*
+        The instance's dock is registered by an effect that runs after this call, so the move begins
+        on the frame it exists. Asked for too long without one (a panel with nowhere to dock), the
+        drag is given up and the instance stays as opened.
+      */
+      const begin = () => {
+        if (dockRequests().some((request) => request.id === id)) {
+          begun = true;
+          beginDockMove(id, pointer.x, pointer.y, false);
+          moveDock(id, last.x - pointer.x, last.y - pointer.y);
+          return;
+        }
+        if (++frames > DRAG_BEGIN_FRAMES) {
+          console.warn(`[layoutStore] dragPanel: "${id}" never docked, so it cannot be dragged.`);
+          finish();
+          return;
+        }
+        cancelFrame = deps.platform.frame(begin);
+      };
+      begin();
       return id;
     },
 

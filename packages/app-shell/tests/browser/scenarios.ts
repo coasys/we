@@ -2626,8 +2626,8 @@ const coasysBar = (): Scenario => {
     tables: {},
     stores: {
       routeStore: {
-        params: { view: 'canvas' },
-        templateSegments: [],
+        params: {},
+        templateSegments: ['canvas'],
         setParam: () => {},
         navigate: (to: string) => ((globalThis as { __navigated?: string }).__navigated = to),
       },

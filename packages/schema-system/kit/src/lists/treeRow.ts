@@ -67,6 +67,11 @@ export function treeRow(opts: TreeRowOptions): SchemaNode {
     ...(opts.nested ? { slot: 'children' } : {}),
     props: {
       value: opts.value,
+      // What the row is called in words, for type-to-find and a page dragged out of it: a label that is
+      // text or an expression, never a node.
+      ...(typeof opts.label === 'string' || (opts.label && typeof opts.label === 'object' && '$' in opts.label)
+        ? { label: opts.label }
+        : {}),
       ...(opts.open !== undefined ? { open: opts.open } : {}),
       ...(opts.onOpenChange ? { onOpenChange: opts.onOpenChange } : {}),
       ...(opts.expandable !== undefined ? { expandable: opts.expandable } : nested.length ? { expandable: true } : {}),
