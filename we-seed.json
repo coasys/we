@@ -27,6 +27,7 @@
     "graph",
     "vis",
     "flux",
+    "capture",
     {
       "id": "polls",
       "enabled": false

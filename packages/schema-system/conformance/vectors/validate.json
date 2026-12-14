@@ -1871,7 +1871,7 @@
       "errors": [
         {
           "at": ["meta", "requires", "modules", "nowhere"],
-          "message": "Requires module \"nowhere\", which this deployment does not ship. This deployment ships: call, transcribe, feed, live, pocket, notes, globe, graph, vis, flux, polls"
+          "message": "Requires module \"nowhere\", which this deployment does not ship. This deployment ships: call, transcribe, feed, live, pocket, notes, globe, graph, vis, flux, capture, polls"
         },
         {
           "at": ["meta", "requires", "catalogs"],
