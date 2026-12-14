@@ -1738,7 +1738,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
 
                       /*
                     Advanced — what only somebody building the space needs: Social DNA's built-in
-                    classes and policy, the templates, themes and views. See `SpaceAdvanced.ts`.
+                    vocabulary and policy. See `SpaceAdvanced.ts`.
                   */
                       tabPanel('advanced', [spaceAdvancedSection], fill),
 

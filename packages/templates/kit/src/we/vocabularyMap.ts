@@ -31,6 +31,35 @@ export const SOCIAL_DNA_LABELS = {
   policy: 'Policy',
 } as const;
 
+/** One of WE's vocabulary classes, as Social DNA shows it. */
+export interface WeVocabularyClass {
+  name: string;
+  /** The vocabulary map's bucket for it. */
+  bucket: keyof typeof SOCIAL_DNA_LABELS;
+  label: string;
+  icon: string;
+  /**
+   * The list a store keeps of its records, read in place of a query of the class: the store keeps one
+   * record a slug, in the community's order, where the raw records are neither.
+   */
+  list?: string;
+}
+
+/**
+ * WE's vocabulary classes — what the vocabulary settings list — in their order and words. Display
+ * data: every other class is shown as the record lists know it. The tree's Social DNA does not list
+ * them (they are not blocks); the space settings' Advanced tab opens each.
+ */
+export const WE_VOCABULARY: WeVocabularyClass[] = (
+  [
+    { name: 'SignalType', bucket: 'signals', icon: 'heart' },
+    { name: 'RelationshipType', bucket: 'connections', icon: 'arrows-left-right' },
+    { name: 'TaskState', bucket: 'states', icon: 'circle-half', list: 'vocabulary.taskStates' },
+    { name: 'InvolvementType', bucket: 'kinds', icon: 'hand-waving', list: 'vocabulary.involvementKinds' },
+    { name: 'Topic', bucket: 'topics', icon: 'hash' },
+  ] as const
+).map((cls) => ({ ...cls, label: SOCIAL_DNA_LABELS[cls.bucket] }));
+
 const L = SOCIAL_DNA_LABELS;
 
 /** How many uses a definition opens into — the latest few, not everything it was ever used for. */

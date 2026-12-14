@@ -64,7 +64,14 @@ vertical('V1 space: create, invite, join', (v) => {
     for (const group of [/^Social DNA$/, /^Record types \d+/]) {
       await treeRow(page, group).first().press('ArrowRight', { timeout: 60_000 });
     }
-    // WE's built-in classes are not in the tree; the page of one is opened by its address.
+    // Social DNA's third area is Templates, holding Themes, Views and Blocks.
+    await treeRow(page, /^Templates\b/)
+      .first()
+      .press('ArrowRight', { timeout: 60_000 });
+    for (const row of [/^Themes\b/, /^Views\b/, /^Blocks\b/]) {
+      await treeRow(page, row).first().waitFor({ timeout: 30_000 });
+    }
+    // WE's vocabulary classes are not in the tree; the page of one is opened by its address.
     await openSpacePath(page, shared, '/dna?dna=model%7CTaskState');
     await page.waitForURL((url) => url.searchParams.get('dna') === 'model|TaskState');
     for (const row of ['To do', 'Doing', 'Done']) {

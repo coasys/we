@@ -4967,7 +4967,7 @@
           "states": {}
         },
         "saved": null,
-        "refused": "There is no such lane."
+        "refused": "There is no such line."
       }
     },
     {
@@ -5306,7 +5306,7 @@
           "states": {}
         },
         "saved": null,
-        "refused": "A workflow needs at least one step on its main line."
+        "refused": "A flow needs at least one step on its main line."
       }
     },
     {
@@ -7013,7 +7013,7 @@
           }
         },
         "saved": null,
-        "refused": "Both ends of a move must be steps of this workflow."
+        "refused": "A next step must go between two steps of this flow."
       }
     },
     {
@@ -7100,7 +7100,7 @@
           }
         },
         "saved": null,
-        "refused": "A move from a step to itself goes nowhere."
+        "refused": "A step cannot lead to itself."
       }
     },
     {

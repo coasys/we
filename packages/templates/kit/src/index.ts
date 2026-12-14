@@ -143,8 +143,9 @@ export {
   VOCABULARY_BUCKETS,
   VOCABULARY_OPENS,
   vocabularyMap,
+  WE_VOCABULARY,
 } from './we/vocabularyMap.ts';
-export type { VocabularyMapOptions } from './we/vocabularyMap.ts';
+export type { VocabularyMapOptions, WeVocabularyClass } from './we/vocabularyMap.ts';
 export { askWhatGoesHere, BACK_TO_CHOOSER, CARD_LOCALS, newNoteModal, newThingChooser } from './we/canvasCards.ts';
 export {
   KIND_CARD_RULES,

@@ -58,7 +58,7 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
   v.step('Tab goes from card to card, bringing each into view', async () => {
     const { page } = alice;
     const names = DNA.classes.map((c) => c.name);
-    await page.getByRole('button', { name: new RegExp(`^${names[0]} model\\b`) }).waitFor({ timeout: 60_000 });
+    await page.getByRole('button', { name: new RegExp(`^${names[0]} record type\\b`) }).waitFor({ timeout: 60_000 });
     // The first flow's card: the graph's first, so Tab from it passes through every other.
     await page.getByRole('button', { name: /^Build \d+ steps/ }).focus();
     // The card focus is on, or null past the last one: whether it is in view and ringed, and how far
@@ -140,7 +140,7 @@ vertical('V3 social DNA: install, shapes, targets, wizard', (v) => {
     // its label only, and focusing one brings it into view.
     await card.focus();
     await page
-      .getByRole('button', { name: new RegExp(`^${cls.name} model\\b.*\\b${FIELD}\\b`) })
+      .getByRole('button', { name: new RegExp(`^${cls.name} record type\\b.*\\b${FIELD}\\b`) })
       .waitFor({ timeout: 60_000 });
     const shacl = await until(
       async () => JSON.stringify((await perspective.shapes([cls.name]))[0]?.shape),

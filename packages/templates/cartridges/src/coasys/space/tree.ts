@@ -1,16 +1,23 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
+  type Choice,
+  chooseTemplate,
+  chooseTheme,
   closeWhenCompact,
   field,
   formModal,
   MEMBERS,
   peopleTooltip,
+  SPACE_TEMPLATE_CHOICES,
+  SPACE_THEME_CHOICES,
   spaceFace,
+  templateChoice,
+  themeChoice,
   TREE_LEAD,
   treeRow,
 } from '@we/template-kit';
 
-import { CLASS_GROUPS, FLOW_DEFINITIONS, MODEL } from './dna.ts';
+import { BLOCK_CLASSES, CLASS_GROUPS, FLOW_DEFINITIONS, MODEL } from './dna.ts';
 import { countPill, liveDot } from './marks.ts';
 import {
   callPath,
@@ -24,11 +31,12 @@ import {
   ROW_ID,
   SELECTED_EXPR,
   showDna,
+  VIEW_PARAM,
 } from './paths.ts';
 
 /**
- * The space as a tree: its Feed, its calls, its running flows, its people and its Social DNA,
- * under the space's name and what it is for. Nico's d12 inner sidebar, built on `we-tree`.
+ * The space as a tree: its Feed, its calls, its running flows, its people and its Social DNA (its
+ * Record types, Flows and Templates), under the space's name and what it is for. Nico's d12 inner sidebar, built on `we-tree`.
  *
  * Each group is a query, not a list somebody keeps: a call held, a workflow written, a member joining
  * — each appears here because it exists. Choosing a row navigates; the view beside the tree draws
@@ -323,12 +331,14 @@ const people = group(
 
 /*
   Social DNA: what the space has defined about itself — its Record types (its own and other apps'
-  classes) and its Flows. Three levels — the group, each group in it, each class or flow — so the tree
-  is the space's own graph read as an outline. What only a builder needs (WE's built-in classes, the
-  policy, templates, views, themes) is in the space's settings, under Advanced.
+  classes), its Flows and its Templates. Three levels — the group, each group in it, each class, flow or
+  template — so the tree is the space's own graph read as an outline. Templates holds the space's
+  templates, then its Themes, Views and Blocks. WE's vocabulary classes and the policy are what only a
+  builder needs: they are in the space's settings, under Advanced.
 
-  Values are `dnagroup|<group>` for the record types (`models`) and for the flows (`dnagroup|flows`),
-  and `dna|model|<name>` for a class — any class, whoever wrote it. A class is a
+  Values are `dnagroup|<group>` for the record types (`models`), the flows (`dnagroup|flows`) and the
+  blocks (`dnagroup|blocks`), `group|templates`, `group|themes` and `group|views` for the rest of
+  Templates, and `dna|model|<name>` for a class — any class, whoever wrote it. A class is a
   leaf: its records are on its page (or on the vocabulary map, in Canvas mode), never rows under it
   here, since a class can hold thousands.
 */
@@ -410,6 +420,236 @@ const classGroupRows = (items: string): SchemaNode => ({
   ],
 });
 
+/*
+  Templates: how the space looks and is made — the templates and the themes somebody would switch
+  between here, each with the star on the space's default. What a row *is* is the template kit's
+  (`templateChoice`, `themeChoice`), shared with the rail's pickers; this only draws it as a tree row.
+  The one in use is ticked, since the tree's own selection follows the address. The row's actions
+  (reset the layout, edit, fork) stay in the pickers: three levels down, their buttons would leave the
+  name no room.
+*/
+
+/** A template or theme as a row of the tree, by what the kit says the row is. */
+const choiceRow = (kind: 'template' | 'theme', choice: Choice): SchemaNode =>
+  treeRow({
+    nested: true,
+    value: { $: `'${kind}|' + ${kind}.id` },
+    label: choice.label,
+    icon: choice.icon,
+    isDefault: choice.isDefault,
+    badge: {
+      type: '$if',
+      props: { condition: choice.selected, then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } } },
+    },
+  });
+
+/** The + beside a group's count: make another. */
+const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
+  type: 'we-tooltip',
+  props: { content: tooltip, placement: 'top' },
+  children: [
+    {
+      type: 'we-button',
+      props: { size: 'xs', variant: 'ghost', square: true, label: tooltip, onClick },
+      children: [{ type: 'we-icon', props: { name: 'plus' } }],
+    },
+  ],
+});
+
+/**
+ * The views this space can show in place of one of its own parts — a flow builder, a map of the
+ * calls, another person page — under the part they would take. Pressing one shows it there for this
+ * reader, and goes there; pressing it again goes back to the space's default. Making one the default
+ * for everyone is in the space's settings. The + makes a new one for a part, named in the host's
+ * dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
+ */
+/** Where each part of the space that has a page of its own is, for a view row to go to. */
+const SLOT_PAGES = `{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
+
+/**
+ * Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions.
+ * With `toggle`, a view already shown there goes back to the space's default instead.
+ */
+const showViewIn = (slot: string, view: string, toggle = false): SchemaProp[] => [
+  {
+    $invoke: 'navigation.setParam',
+    args: [
+      { $: `'view-' + ${slot}` },
+      { $: toggle ? `navigation.params['view-' + ${slot}] == ${view} ? null : ${view}` : view },
+    ],
+  },
+  {
+    $if: {
+      condition: { $: `${slot} == 'canvas'` },
+      then: { $invoke: 'navigation.setParam', args: [VIEW_PARAM, 'canvas'] },
+    },
+  },
+  {
+    $if: {
+      condition: { $: `${SLOT_PAGES}[${slot}]` },
+      then: [
+        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
+        { $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + ${SLOT_PAGES}[${slot}]` }] },
+      ],
+    },
+  },
+  {
+    $if: {
+      condition: { $: `${slot} == 'channel'` },
+      then: [
+        { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
+        { $invoke: 'navigation.navigate', args: [{ $: channelPath('spaceSettings.currentSpace.root') }] },
+      ],
+    },
+  },
+];
+
+const SLOTS_WITH_VIEWS = 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)';
+const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
+const VIEW_OF = "split(event.detail.value, '|')[2]";
+
+const viewsGroup = group(
+  'views',
+  'Views',
+  'squares-four',
+  [
+    {
+      type: '$each',
+      props: { items: { $: SLOTS_WITH_VIEWS }, as: 'slot' },
+      children: [
+        {
+          type: '$each',
+          props: { items: { $: 'slot.options' }, as: 'option' },
+          children: [
+            treeRow({
+              nested: true,
+              value: { $: "'view|' + slot.id + '|' + option.id" },
+              label: { $: "option.name + ' · ' + slot.label" },
+              icon: { $: 'option.icon' },
+              /*
+                Edit it where it is drawn: shown in its part, then the editor opened on it there — as
+                a template's row offers its edit. Only a stored copy, and one of the space's own only
+                for whoever runs the space; editing needs the host's editor (`shell`).
+              */
+              actions: [
+                {
+                  icon: 'pencil-simple',
+                  tooltip: 'Edit this view',
+                  when: {
+                    $: 'shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
+                  },
+                  onClick: [
+                    ...showViewIn('slot.id', 'option.id'),
+                    { $invoke: 'shell.editView', args: [{ $: 'option.id' }] },
+                  ],
+                },
+              ],
+              badge: {
+                type: '$if',
+                props: {
+                  condition: { $: "navigation.params['view-' + slot.id] == option.id" },
+                  then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } },
+                },
+              },
+            }),
+          ],
+        },
+      ],
+    },
+  ],
+  {
+    nested: true,
+    count: `sum(${SLOTS_WITH_VIEWS}.map(s, count(s.options)))`,
+    // Which part the new view is for, then the host's dialog names it — see `shell.startView`.
+    action: {
+      type: '$if',
+      props: {
+        condition: { $: 'shell && count(spaceSettings.viewSlots) > 0' },
+        then: {
+          type: 'DropdownMenu',
+          props: {
+            triggerIcon: 'plus',
+            triggerVariant: 'ghost',
+            triggerTitle: 'New view',
+            size: 'xs',
+            itemSize: 'sm',
+            placement: 'bottom-end',
+            items: { $: "spaceSettings.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })" },
+            onSelect: { $invoke: 'shell.startView', args: [{ $: 'find(spaceSettings.viewSlots, { id: arg.id })' }] },
+          },
+        },
+      },
+    },
+  },
+);
+
+/** Pressing a view: show it in its part, or go back to the default, and go to that part. */
+const chooseView: SchemaProp[] = showViewIn(VIEW_SLOT_OF, VIEW_OF, true);
+
+const themesGroup = group(
+  'themes',
+  'Themes',
+  'palette',
+  [
+    {
+      type: '$each',
+      props: { items: { $: SPACE_THEME_CHOICES }, as: 'theme' },
+      children: [choiceRow('theme', themeChoice())],
+    },
+  ],
+  {
+    nested: true,
+    count: `count(${SPACE_THEME_CHOICES})`,
+    action: newButton('New theme', { $invoke: 'shell.startThemeFork' }),
+  },
+);
+
+/**
+ * WE's built-in blocks, one row a class like Record types': a leaf each, opening its page on the
+ * vocabulary map. Open while a block is in focus. They have no + — a block is made where it is used.
+ * WE's vocabulary classes are not blocks, and are not here (they are under Advanced in the settings).
+ */
+const blocksGroup = treeRow({
+  nested: true,
+  value: 'dnagroup|blocks',
+  label: 'Blocks',
+  icon: 'cube',
+  ...revealing("'dnagroup|blocks'", holdsFocus(BLOCK_CLASSES), "'all'"),
+  expandable: { $: `count(${BLOCK_CLASSES}) > 0` },
+  badge: countPill(`count(${BLOCK_CLASSES})`),
+  children: [classRows(BLOCK_CLASSES)],
+});
+
+/**
+ * Templates: the templates the space can wear, then its Themes, Views and Blocks. Counted by its
+ * templates. It always holds its three groups, so it always opens; it is open while a block is in
+ * focus, so a block lit on the map is seen lit rather than inside a closed row.
+ */
+const templatesGroup = group(
+  'templates',
+  'Templates',
+  'layout',
+  [
+    {
+      type: '$each',
+      props: { items: { $: SPACE_TEMPLATE_CHOICES }, as: 'template' },
+      children: [choiceRow('template', templateChoice())],
+    },
+    themesGroup,
+    viewsGroup,
+    blocksGroup,
+  ],
+  {
+    nested: true,
+    count: `count(${SPACE_TEMPLATE_CHOICES})`,
+    expandable: true,
+    openness: {
+      ...revealing("'group|templates'", holdsFocus(BLOCK_CLASSES), "'all'"),
+    },
+    action: newButton('New template', { $invoke: 'shell.startFresh' }),
+  },
+);
+
 /**
  * Social DNA is open while saved open, or while something in it is in focus or chosen — a definition
  * on the vocabulary map, a flow on the flows page. Closing it then shows all of it.
@@ -423,11 +663,11 @@ const SOCIAL_DNA_HELD = holding('group|dna', [
 ]);
 
 /**
- * What the space has defined about itself — see above: its Record types and its Flows. Record types
- * is listed even when empty, so it always opens. What only a space's builder needs (WE's built-in
- * classes, the policy, templates, views, themes) is in the space's settings, under Advanced.
+ * What the space has defined about itself — see above: its Record types, its Flows and its Templates,
+ * in that order. It always opens, and shows no count. What only a space's builder needs (WE's
+ * vocabulary classes and the policy) is in the space's settings, under Advanced.
  */
-const socialDna = group('dna', 'Social DNA', 'dna', [classGroupRows(CLASS_GROUPS), flowDefinitions], {
+const socialDna = group('dna', 'Social DNA', 'dna', [classGroupRows(CLASS_GROUPS), flowDefinitions, templatesGroup], {
   expandable: true,
   openness: SOCIAL_DNA_HELD,
 });
@@ -556,6 +796,25 @@ const onSelect: SchemaProp = [
     },
   },
   { $if: { condition: { $: "event.detail.value == 'dnagroup|flows'" }, then: FLOWS_HELD.press } },
+  {
+    $if: {
+      condition: { $: "startsWith(event.detail.value, 'view|')" },
+      then: [...chooseView, shutOnPhone],
+    },
+  },
+  // A template or a theme is worn by choosing it, as in the rail's pickers.
+  {
+    $if: {
+      condition: { $: "startsWith(event.detail.value, 'template|')" },
+      then: chooseTemplate(ROW_ID),
+    },
+  },
+  {
+    $if: {
+      condition: { $: "startsWith(event.detail.value, 'theme|')" },
+      then: chooseTheme(ROW_ID),
+    },
+  },
 ];
 
 /**

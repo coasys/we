@@ -3,7 +3,7 @@ import { OTHER_APP_CLASS_NAMES, SOCIAL_DNA_LABELS } from '@we/template-kit';
 
 import type { Crumb } from './bar.ts';
 import { DNA_AT, showDna } from './paths.ts';
-import { WE_VOCABULARY } from './vocabulary.ts';
+import { VOCABULARY_NAMES, WE_VOCABULARY } from './vocabulary.ts';
 
 /**
  * The space's Social DNA, named once for the three places that draw it: the tree lists it, the Social
@@ -35,6 +35,15 @@ const asClass = 'k, { id: k.value, label: k.label, icon: k.icon }';
 
 /** The space's own models, as the record lists know them. */
 export const SPACE_CLASSES = `recordTypes.creatable.filter(k, k.group == 'This space').map(${asClass})`;
+
+/**
+ * WE's built-in blocks, listed under Templates in the tree. Every built-in class `recordTypes.creatable`
+ * lists is a block, since only a block has a way to be made (`creationPath`), so no list of block names
+ * is kept here. A vocabulary class is left out all the same: it is not a block (it is reached from the
+ * space's settings, under Advanced), and the rule that keeps one out of `recordTypes.creatable` comes
+ * from another package, where a change would otherwise list it twice.
+ */
+export const BLOCK_CLASSES = `recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ${VOCABULARY_NAMES})).map(${asClass})`;
 
 /**
  * Another app's classes, flat and by name: every class the space carries that nothing here declares —

@@ -1829,6 +1829,86 @@
                                 }
                               }
                             }
+                          },
+                          {
+                            "$if": {
+                              "condition": { "$": "startsWith(event.detail.value, 'view|')" },
+                              "then": [
+                                {
+                                  "$invoke": "navigation.setParam",
+                                  "args": [
+                                    { "$": "'view-' + split(event.detail.value, '|')[1]" },
+                                    {
+                                      "$": "navigation.params['view-' + split(event.detail.value, '|')[1]] == split(event.detail.value, '|')[2] ? null : split(event.detail.value, '|')[2]"
+                                    }
+                                  ]
+                                },
+                                {
+                                  "$if": {
+                                    "condition": { "$": "split(event.detail.value, '|')[1] == 'canvas'" },
+                                    "then": { "$invoke": "navigation.setParam", "args": ["view", "canvas"] }
+                                  }
+                                },
+                                {
+                                  "$if": {
+                                    "condition": {
+                                      "$": "{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[split(event.detail.value, '|')[1]]"
+                                    },
+                                    "then": [
+                                      { "$invoke": "navigation.setParam", "args": ["view", null] },
+                                      {
+                                        "$invoke": "navigation.navigate",
+                                        "args": [
+                                          {
+                                            "$": "navigation.spacePath + { channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[split(event.detail.value, '|')[1]]"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "$if": {
+                                    "condition": { "$": "split(event.detail.value, '|')[1] == 'channel'" },
+                                    "then": [
+                                      { "$invoke": "navigation.setParam", "args": ["view", null] },
+                                      {
+                                        "$invoke": "navigation.navigate",
+                                        "args": [
+                                          {
+                                            "$": "navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root)"
+                                          }
+                                        ]
+                                      }
+                                    ]
+                                  }
+                                },
+                                {
+                                  "$if": {
+                                    "condition": { "$": "surface.tier == 'base'" },
+                                    "then": { "$invoke": "layout.setLaneCollapsed", "args": ["tree", true] }
+                                  }
+                                }
+                              ]
+                            }
+                          },
+                          {
+                            "$if": {
+                              "condition": { "$": "startsWith(event.detail.value, 'template|')" },
+                              "then": {
+                                "$invoke": "appearance.switchTemplate",
+                                "args": [{ "$": "split(event.detail.value, '|')[1]" }]
+                              }
+                            }
+                          },
+                          {
+                            "$if": {
+                              "condition": { "$": "startsWith(event.detail.value, 'theme|')" },
+                              "then": {
+                                "$invoke": "appearance.applyTheme",
+                                "args": [{ "$": "split(event.detail.value, '|')[1]" }]
+                              }
+                            }
                           }
                         ],
                         "caret": "end",
@@ -2501,6 +2581,663 @@
                                               "type": "we-text",
                                               "props": { "truncate": true, "flex": "1", "minWidth": "0" },
                                               "children": [{ "$": "workflow.label" }]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                }
+                              ]
+                            },
+                            {
+                              "type": "we-tree-item",
+                              "slot": "children",
+                              "props": {
+                                "value": "group|templates",
+                                "open": {
+                                  "$": "(('group|templates') in local.openRows) || ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') && recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }).exists(c, c.id == split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])))"
+                                },
+                                "onOpenChange": {
+                                  "$if": {
+                                    "condition": {
+                                      "$": "!event.detail.open && ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') && recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }).exists(c, c.id == split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])))"
+                                    },
+                                    "then": [
+                                      { "$invoke": "navigation.setParam", "args": ["dna", { "$": "'all'" }] },
+                                      {
+                                        "$if": {
+                                          "condition": { "$": "('group|templates') in local.openRows" },
+                                          "then": {
+                                            "$toggleLocalIn": "openRows",
+                                            "value": { "$": "'group|templates'" }
+                                          }
+                                        }
+                                      }
+                                    ],
+                                    "else": { "$toggleLocalIn": "openRows", "value": { "$": "'group|templates'" } }
+                                  }
+                                },
+                                "expandable": true
+                              },
+                              "children": [
+                                {
+                                  "type": "Row",
+                                  "props": { "gap": "200", "ay": "center", "minWidth": "0", "width": "100%" },
+                                  "children": [
+                                    {
+                                      "type": "we-icon",
+                                      "props": { "name": "layout", "size": "sm", "color": "text-faint" }
+                                    },
+                                    {
+                                      "type": "we-text",
+                                      "props": { "truncate": true, "flex": "1", "minWidth": "0" },
+                                      "children": ["Templates"]
+                                    },
+                                    {
+                                      "type": "Row",
+                                      "props": { "gap": "100", "ay": "center" },
+                                      "children": [
+                                        {
+                                          "type": "$if",
+                                          "props": {
+                                            "condition": {
+                                              "$": "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))"
+                                            },
+                                            "then": {
+                                              "type": "we-badge",
+                                              "props": { "variant": "soft", "size": "xs" },
+                                              "children": [
+                                                {
+                                                  "$": "count(distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items))"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        },
+                                        {
+                                          "type": "we-tooltip",
+                                          "props": { "content": "New template", "placement": "top" },
+                                          "children": [
+                                            {
+                                              "type": "we-button",
+                                              "props": {
+                                                "size": "xs",
+                                                "variant": "ghost",
+                                                "square": true,
+                                                "label": "New template",
+                                                "onClick": { "$invoke": "shell.startFresh" }
+                                              },
+                                              "children": [{ "type": "we-icon", "props": { "name": "plus" } }]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "$each",
+                                  "props": {
+                                    "items": {
+                                      "$": "distinct(find(appearance.switcherGroups, { label: 'Built-in' }).items.filter(t, t.id == spaceSettings.currentSpace.defaultTemplateId || t.id == appearance.currentSwitcherId), find(appearance.switcherGroups, { label: 'Space templates' }).items, find(appearance.switcherGroups, { label: 'My templates' }).items)"
+                                    },
+                                    "as": "template"
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "we-tree-item",
+                                      "slot": "children",
+                                      "props": { "value": { "$": "'template|' + template.id" } },
+                                      "children": [
+                                        {
+                                          "type": "Row",
+                                          "props": { "gap": "200", "ay": "center", "minWidth": "0", "width": "100%" },
+                                          "children": [
+                                            {
+                                              "type": "we-icon",
+                                              "props": {
+                                                "name": { "$": "template.icon" },
+                                                "size": "sm",
+                                                "color": "text-faint"
+                                              }
+                                            },
+                                            {
+                                              "type": "we-text",
+                                              "props": { "truncate": true, "flex": "1", "minWidth": "0" },
+                                              "children": [{ "$": "template.name" }]
+                                            },
+                                            {
+                                              "type": "$if",
+                                              "props": {
+                                                "condition": { "$": "template.id == appearance.currentSwitcherId" },
+                                                "then": {
+                                                  "type": "we-icon",
+                                                  "props": { "name": "check", "color": "accent-text" }
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "type": "$if",
+                                              "props": {
+                                                "condition": {
+                                                  "$": "template.id == spaceSettings.currentSpace.defaultTemplateId"
+                                                },
+                                                "then": {
+                                                  "type": "we-tooltip",
+                                                  "props": { "content": "This space's default", "placement": "top" },
+                                                  "children": [
+                                                    {
+                                                      "type": "we-icon",
+                                                      "props": {
+                                                        "name": "star",
+                                                        "weight": "fill",
+                                                        "color": "warning-text"
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "we-tree-item",
+                                  "slot": "children",
+                                  "props": {
+                                    "value": "group|themes",
+                                    "open": { "$": "'group|themes' in local.openRows" },
+                                    "onOpenChange": { "$toggleLocalIn": "openRows", "value": "group|themes" },
+                                    "expandable": {
+                                      "$": "count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)) > 0"
+                                    }
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "Row",
+                                      "props": { "gap": "200", "ay": "center", "minWidth": "0", "width": "100%" },
+                                      "children": [
+                                        {
+                                          "type": "we-icon",
+                                          "props": { "name": "palette", "size": "sm", "color": "text-faint" }
+                                        },
+                                        {
+                                          "type": "we-text",
+                                          "props": { "truncate": true, "flex": "1", "minWidth": "0" },
+                                          "children": ["Themes"]
+                                        },
+                                        {
+                                          "type": "Row",
+                                          "props": { "gap": "100", "ay": "center" },
+                                          "children": [
+                                            {
+                                              "type": "$if",
+                                              "props": {
+                                                "condition": {
+                                                  "$": "count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))"
+                                                },
+                                                "then": {
+                                                  "type": "we-badge",
+                                                  "props": { "variant": "soft", "size": "xs" },
+                                                  "children": [
+                                                    {
+                                                      "$": "count(distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes))"
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "type": "we-tooltip",
+                                              "props": { "content": "New theme", "placement": "top" },
+                                              "children": [
+                                                {
+                                                  "type": "we-button",
+                                                  "props": {
+                                                    "size": "xs",
+                                                    "variant": "ghost",
+                                                    "square": true,
+                                                    "label": "New theme",
+                                                    "onClick": { "$invoke": "shell.startThemeFork" }
+                                                  },
+                                                  "children": [{ "type": "we-icon", "props": { "name": "plus" } }]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "$each",
+                                      "props": {
+                                        "items": {
+                                          "$": "distinct(appearance.builtInThemes.filter(t, t.id == spaceSettings.currentSpace.defaultThemeId || t.id == appearance.currentThemeId), appearance.spaceThemes, appearance.installedThemes)"
+                                        },
+                                        "as": "theme"
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "we-tree-item",
+                                          "slot": "children",
+                                          "props": { "value": { "$": "'theme|' + theme.id" } },
+                                          "children": [
+                                            {
+                                              "type": "Row",
+                                              "props": {
+                                                "gap": "200",
+                                                "ay": "center",
+                                                "minWidth": "0",
+                                                "width": "100%"
+                                              },
+                                              "children": [
+                                                {
+                                                  "type": "we-icon",
+                                                  "props": {
+                                                    "name": { "$": "theme.icon ? theme.icon : 'paint-bucket'" },
+                                                    "size": "sm",
+                                                    "color": "text-faint"
+                                                  }
+                                                },
+                                                {
+                                                  "type": "we-text",
+                                                  "props": { "truncate": true, "flex": "1", "minWidth": "0" },
+                                                  "children": [{ "$": "theme.name" }]
+                                                },
+                                                {
+                                                  "type": "$if",
+                                                  "props": {
+                                                    "condition": { "$": "theme.id == appearance.currentThemeId" },
+                                                    "then": {
+                                                      "type": "we-icon",
+                                                      "props": { "name": "check", "color": "accent-text" }
+                                                    }
+                                                  }
+                                                },
+                                                {
+                                                  "type": "$if",
+                                                  "props": {
+                                                    "condition": {
+                                                      "$": "theme.id == spaceSettings.currentSpace.defaultThemeId"
+                                                    },
+                                                    "then": {
+                                                      "type": "we-tooltip",
+                                                      "props": {
+                                                        "content": "This space's default",
+                                                        "placement": "top"
+                                                      },
+                                                      "children": [
+                                                        {
+                                                          "type": "we-icon",
+                                                          "props": {
+                                                            "name": "star",
+                                                            "weight": "fill",
+                                                            "color": "warning-text"
+                                                          }
+                                                        }
+                                                      ]
+                                                    }
+                                                  }
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "we-tree-item",
+                                  "slot": "children",
+                                  "props": {
+                                    "value": "group|views",
+                                    "open": { "$": "'group|views' in local.openRows" },
+                                    "onOpenChange": { "$toggleLocalIn": "openRows", "value": "group|views" },
+                                    "expandable": {
+                                      "$": "sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options))) > 0"
+                                    }
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "Row",
+                                      "props": { "gap": "200", "ay": "center", "minWidth": "0", "width": "100%" },
+                                      "children": [
+                                        {
+                                          "type": "we-icon",
+                                          "props": { "name": "squares-four", "size": "sm", "color": "text-faint" }
+                                        },
+                                        {
+                                          "type": "we-text",
+                                          "props": { "truncate": true, "flex": "1", "minWidth": "0" },
+                                          "children": ["Views"]
+                                        },
+                                        {
+                                          "type": "Row",
+                                          "props": { "gap": "100", "ay": "center" },
+                                          "children": [
+                                            {
+                                              "type": "$if",
+                                              "props": {
+                                                "condition": {
+                                                  "$": "sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))"
+                                                },
+                                                "then": {
+                                                  "type": "we-badge",
+                                                  "props": { "variant": "soft", "size": "xs" },
+                                                  "children": [
+                                                    {
+                                                      "$": "sum(spaceSettings.viewSlots.filter(s, count(s.options) > 0).map(s, count(s.options)))"
+                                                    }
+                                                  ]
+                                                }
+                                              }
+                                            },
+                                            {
+                                              "type": "$if",
+                                              "props": {
+                                                "condition": { "$": "shell && count(spaceSettings.viewSlots) > 0" },
+                                                "then": {
+                                                  "type": "DropdownMenu",
+                                                  "props": {
+                                                    "triggerIcon": "plus",
+                                                    "triggerVariant": "ghost",
+                                                    "triggerTitle": "New view",
+                                                    "size": "xs",
+                                                    "itemSize": "sm",
+                                                    "placement": "bottom-end",
+                                                    "items": {
+                                                      "$": "spaceSettings.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })"
+                                                    },
+                                                    "onSelect": {
+                                                      "$invoke": "shell.startView",
+                                                      "args": [{ "$": "find(spaceSettings.viewSlots, { id: arg.id })" }]
+                                                    }
+                                                  }
+                                                }
+                                              }
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "$each",
+                                      "props": {
+                                        "items": { "$": "spaceSettings.viewSlots.filter(s, count(s.options) > 0)" },
+                                        "as": "slot"
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "$each",
+                                          "props": { "items": { "$": "slot.options" }, "as": "option" },
+                                          "children": [
+                                            {
+                                              "type": "we-tree-item",
+                                              "slot": "children",
+                                              "props": { "value": { "$": "'view|' + slot.id + '|' + option.id" } },
+                                              "children": [
+                                                {
+                                                  "type": "Row",
+                                                  "props": {
+                                                    "gap": "200",
+                                                    "ay": "center",
+                                                    "minWidth": "0",
+                                                    "width": "100%"
+                                                  },
+                                                  "children": [
+                                                    {
+                                                      "type": "we-icon",
+                                                      "props": {
+                                                        "name": { "$": "option.icon" },
+                                                        "size": "sm",
+                                                        "color": "text-faint"
+                                                      }
+                                                    },
+                                                    {
+                                                      "type": "we-text",
+                                                      "props": { "truncate": true, "flex": "1", "minWidth": "0" },
+                                                      "children": [{ "$": "option.name + ' · ' + slot.label" }]
+                                                    },
+                                                    {
+                                                      "type": "$if",
+                                                      "props": {
+                                                        "condition": {
+                                                          "$": "navigation.params['view-' + slot.id] == option.id"
+                                                        },
+                                                        "then": {
+                                                          "type": "we-icon",
+                                                          "props": { "name": "check", "color": "accent-text" }
+                                                        }
+                                                      }
+                                                    },
+                                                    {
+                                                      "type": "$if",
+                                                      "props": {
+                                                        "condition": {
+                                                          "$": "shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)"
+                                                        },
+                                                        "then": {
+                                                          "type": "we-tooltip",
+                                                          "props": { "content": "Edit this view", "placement": "top" },
+                                                          "children": [
+                                                            {
+                                                              "type": "we-button",
+                                                              "props": {
+                                                                "variant": "ghost",
+                                                                "square": true,
+                                                                "size": "sm",
+                                                                "color": "text-faint",
+                                                                "hoverProps": { "color": "text" },
+                                                                "onClick": [
+                                                                  {
+                                                                    "$invoke": "navigation.setParam",
+                                                                    "args": [
+                                                                      { "$": "'view-' + slot.id" },
+                                                                      { "$": "option.id" }
+                                                                    ]
+                                                                  },
+                                                                  {
+                                                                    "$if": {
+                                                                      "condition": { "$": "slot.id == 'canvas'" },
+                                                                      "then": {
+                                                                        "$invoke": "navigation.setParam",
+                                                                        "args": ["view", "canvas"]
+                                                                      }
+                                                                    }
+                                                                  },
+                                                                  {
+                                                                    "$if": {
+                                                                      "condition": {
+                                                                        "$": "{ channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[slot.id]"
+                                                                      },
+                                                                      "then": [
+                                                                        {
+                                                                          "$invoke": "navigation.setParam",
+                                                                          "args": ["view", null]
+                                                                        },
+                                                                        {
+                                                                          "$invoke": "navigation.navigate",
+                                                                          "args": [
+                                                                            {
+                                                                              "$": "navigation.spacePath + { channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }[slot.id]"
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  },
+                                                                  {
+                                                                    "$if": {
+                                                                      "condition": { "$": "slot.id == 'channel'" },
+                                                                      "then": [
+                                                                        {
+                                                                          "$invoke": "navigation.setParam",
+                                                                          "args": ["view", null]
+                                                                        },
+                                                                        {
+                                                                          "$invoke": "navigation.navigate",
+                                                                          "args": [
+                                                                            {
+                                                                              "$": "navigation.spacePath + '?channel=' + (spaceSettings.currentSpace.root)"
+                                                                            }
+                                                                          ]
+                                                                        }
+                                                                      ]
+                                                                    }
+                                                                  },
+                                                                  {
+                                                                    "$invoke": "shell.editView",
+                                                                    "args": [{ "$": "option.id" }]
+                                                                  }
+                                                                ]
+                                                              },
+                                                              "children": [
+                                                                {
+                                                                  "type": "we-icon",
+                                                                  "props": {
+                                                                    "name": "pencil-simple",
+                                                                    "weight": "regular"
+                                                                  }
+                                                                }
+                                                              ]
+                                                            }
+                                                          ]
+                                                        }
+                                                      }
+                                                    }
+                                                  ]
+                                                }
+                                              ]
+                                            }
+                                          ]
+                                        }
+                                      ]
+                                    }
+                                  ]
+                                },
+                                {
+                                  "type": "we-tree-item",
+                                  "slot": "children",
+                                  "props": {
+                                    "value": "dnagroup|blocks",
+                                    "open": {
+                                      "$": "(('dnagroup|blocks') in local.openRows) || ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') && recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }).exists(c, c.id == split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])))"
+                                    },
+                                    "onOpenChange": {
+                                      "$if": {
+                                        "condition": {
+                                          "$": "!event.detail.open && ((((navigation.params.view == 'canvas') || (navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna') && navigation.params.dna) && (startsWith((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), 'model|') && recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }).exists(c, c.id == split((navigation.params.dna ? [split(navigation.params.dna, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? navigation.params.dna : [p[0] == 'class' ? p[1] : { signal: 'SignalType', connection: 'RelationshipType', relationship: 'RelationshipType', taskstate: 'TaskState', involvement: 'InvolvementType', topic: 'Topic' }[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all'), '|')[1])))"
+                                        },
+                                        "then": [
+                                          { "$invoke": "navigation.setParam", "args": ["dna", { "$": "'all'" }] },
+                                          {
+                                            "$if": {
+                                              "condition": { "$": "('dnagroup|blocks') in local.openRows" },
+                                              "then": {
+                                                "$toggleLocalIn": "openRows",
+                                                "value": { "$": "'dnagroup|blocks'" }
+                                              }
+                                            }
+                                          }
+                                        ],
+                                        "else": { "$toggleLocalIn": "openRows", "value": { "$": "'dnagroup|blocks'" } }
+                                      }
+                                    },
+                                    "expandable": {
+                                      "$": "count(recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })) > 0"
+                                    }
+                                  },
+                                  "children": [
+                                    {
+                                      "type": "Row",
+                                      "props": { "gap": "200", "ay": "center", "minWidth": "0", "width": "100%" },
+                                      "children": [
+                                        {
+                                          "type": "we-icon",
+                                          "props": { "name": "cube", "size": "sm", "color": "text-faint" }
+                                        },
+                                        {
+                                          "type": "we-text",
+                                          "props": { "truncate": true, "flex": "1", "minWidth": "0" },
+                                          "children": ["Blocks"]
+                                        },
+                                        {
+                                          "type": "$if",
+                                          "props": {
+                                            "condition": {
+                                              "$": "count(recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }))"
+                                            },
+                                            "then": {
+                                              "type": "we-badge",
+                                              "props": { "variant": "soft", "size": "xs" },
+                                              "children": [
+                                                {
+                                                  "$": "count(recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon }))"
+                                                }
+                                              ]
+                                            }
+                                          }
+                                        }
+                                      ]
+                                    },
+                                    {
+                                      "type": "$each",
+                                      "props": {
+                                        "items": {
+                                          "$": "recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ['SignalType', 'RelationshipType', 'TaskState', 'InvolvementType', 'Topic'])).map(k, { id: k.value, label: k.label, icon: k.icon })"
+                                        },
+                                        "as": "cls"
+                                      },
+                                      "children": [
+                                        {
+                                          "type": "we-tree-item",
+                                          "slot": "children",
+                                          "props": { "value": { "$": "'dna|model|' + cls.id" } },
+                                          "children": [
+                                            {
+                                              "type": "Row",
+                                              "props": {
+                                                "gap": "200",
+                                                "ay": "center",
+                                                "minWidth": "0",
+                                                "width": "100%"
+                                              },
+                                              "children": [
+                                                {
+                                                  "type": "we-icon",
+                                                  "props": {
+                                                    "name": { "$": "cls.icon" },
+                                                    "size": "sm",
+                                                    "color": "text-faint"
+                                                  }
+                                                },
+                                                {
+                                                  "type": "we-text",
+                                                  "props": { "truncate": true, "flex": "1", "minWidth": "0" },
+                                                  "children": [{ "$": "cls.label" }]
+                                                },
+                                                {
+                                                  "type": "$if",
+                                                  "props": {
+                                                    "condition": { "$": "cls.namespace" },
+                                                    "then": {
+                                                      "type": "we-text",
+                                                      "props": {
+                                                        "variant": "footnote",
+                                                        "color": "text-faint",
+                                                        "truncate": true,
+                                                        "maxWidth": "96px"
+                                                      },
+                                                      "children": [{ "$": "cls.namespace" }]
+                                                    }
+                                                  }
+                                                }
+                                              ]
                                             }
                                           ]
                                         }

@@ -38,7 +38,15 @@ import { coasysApp } from './coasys/app.ts';
 import { coasysBase } from './coasys/base.ts';
 import { coasysFirstRun } from './coasys/firstRun.ts';
 import { canvasPane } from './coasys/space/canvas.ts';
-import { CLASS_GROUPS, CLASS_ROWS, CLASS_ROWS_COUNT, DNA_AT, dnaCrumbs, OTHER_CLASSES } from './coasys/space/dna.ts';
+import {
+  BLOCK_CLASSES,
+  CLASS_GROUPS,
+  CLASS_ROWS,
+  CLASS_ROWS_COUNT,
+  DNA_AT,
+  dnaCrumbs,
+  OTHER_CLASSES,
+} from './coasys/space/dna.ts';
 import { callPath, groupPath, INSPECTOR_PANEL, personPath, SELECTED_EXPR, VIEW_PARAM } from './coasys/space/paths.ts';
 import { coasysSpace } from './coasys/space/template.ts';
 import { treeSection } from './coasys/space/tree.ts';
@@ -524,13 +532,14 @@ describe('the Coasys cartridge', () => {
       expect(ids).toEqual(['coasys-space', 'space::ours', 'mine']);
     });
 
-    // They are in the space's settings, under Advanced (`spaceSettingsAdvanced.test.ts`), not in the tree.
-    it('keeps templates and themes out of the tree', () => {
+    // They are the tree's: Social DNA's Templates holds the templates, then Themes, Views and Blocks.
+    it('has the templates and themes in the tree, without the actions their pickers offer', () => {
       const tree = JSON.stringify(treeSection);
+      expect(tree).toContain(JSON.stringify(templateChoice().selected));
+      expect(tree).toContain(JSON.stringify(themeChoice().selected));
       for (const action of [...templateChoice().actions, ...themeChoice().actions]) {
         expect(tree).not.toContain(JSON.stringify(action.onClick));
       }
-      expect(tree).not.toContain('layout.resetTemplateLayout');
     });
   });
 
@@ -1084,10 +1093,11 @@ describe('the Coasys cartridge', () => {
 
     /*
       The sidebar has five groups: the Feed, Calls, Flows, People and Social DNA. Flows lists the records
-      still running; Social DNA holds the Record types and the flows written, and no count. What only a
-      builder needs — built-in classes, policy, templates, views, themes — is in the space's settings.
+      still running; Social DNA holds the Record types, the flows written and Templates, and no count.
+      Templates holds the templates, then Themes, Views and Blocks. What only a builder needs — WE's
+      vocabulary classes and the policy — is in the space's settings.
     */
-    it('has five groups, with Social DNA holding Record types and Flows, and no builder rows', () => {
+    it('has five groups, with Social DNA holding Record types, Flows and Templates, and no builder rows', () => {
       type Node = { type?: string; slot?: string; props?: Record<string, unknown>; children?: unknown[] };
       const label = (row: Node) =>
         ((row.children?.[0] as Node).children as Node[]).find((c) => c.type === 'we-text')?.children?.[0];
@@ -1110,16 +1120,39 @@ describe('the Coasys cartridge', () => {
 
       const dna = top.find((row) => row.props?.value === 'group|dna')!;
       const inside = (dna.children as Node[]).slice(1);
-      expect(inside.map(describe)).toEqual(['Record types', 'Flows']);
+      expect(inside.map(describe)).toEqual(['Record types', 'Flows', 'Templates']);
       // Every row inside Social DNA is nested in its children slot.
       for (const row of inside)
         expect(row.type === '$each' ? (row.children?.[0] as Node).slot : row.slot).toBe('children');
       // Social DNA carries no count.
       expect(JSON.stringify(dna.props?.badge ?? null)).not.toContain('count(');
-      // None of the builder rows is in the tree any more.
+      // The policy and WE's vocabulary classes are not in the tree; they are in the settings.
       const whole = JSON.stringify(treeSection);
-      for (const gone of ['group|templates', 'group|views', 'group|themes', 'dnakind|policy', 'Built in'])
+      for (const gone of ['dnakind|policy', 'dnaprop|policy|', 'Built in', 'dnagroup|we'])
         expect(whole, gone).not.toContain(gone);
+
+      // Templates: its templates, then Themes, Views and Blocks, each nested, in that order.
+      const templates = inside[2];
+      expect(templates.props?.value).toBe('group|templates');
+      expect(templates.slot).toBe('children');
+      expect(JSON.stringify(templates.children?.[0])).toContain(`count(${SPACE_TEMPLATE_CHOICES})`);
+      expect(JSON.stringify(templates.children?.[0])).toContain('New template');
+      const held = (templates.children as Node[]).filter((c) => c.slot === 'children' || c.type === '$each');
+      const kinds = held.map((c) => (c.type === '$each' ? '$each' : String(c.props?.value)));
+      expect(kinds).toEqual(['$each', 'group|themes', 'group|views', 'dnagroup|blocks']);
+      expect(JSON.stringify(held[0])).toContain("'template|' + template.id");
+      const [themes, views, blocks] = held.slice(1);
+      for (const sub of [themes, views, blocks]) expect(sub.slot).toBe('children');
+      expect(JSON.stringify(themes.children?.[0])).toContain('New theme');
+      expect(JSON.stringify(themes)).toContain("'theme|' + theme.id");
+      expect(JSON.stringify(views.children?.[0])).toContain('New view');
+      expect(JSON.stringify(views)).toContain("'view|' + slot.id + '|' + option.id");
+      // Blocks: WE's built-in blocks, opening on the Social DNA map like any class, and no + to make one.
+      expect(JSON.stringify(blocks.children?.[0])).not.toContain('"name":"plus"');
+      expect(JSON.stringify(blocks)).toContain(BLOCK_CLASSES);
+      expect(JSON.stringify(blocks)).toContain("'dna|model|' + cls.id");
+      // A vocabulary class is not a block: the list leaves it out.
+      expect(BLOCK_CLASSES).toContain('!(k.value in [');
 
       // Social DNA's Flows lists the flows written, each opening as before, with the + that writes one.
       const flows = inside[1];
