@@ -69,6 +69,14 @@ export const arkhiveTheme: FixtureTheme = {
     borderWidth: '2px',
     focusRingWidth: '3px',
     shadowIntensity: 'flat',
+    // Every control that frames itself is framed in ink: an outline pill, a text box, a select.
+    // The `border` role stays the faint row rule for everything else.
+    components: {
+      button: { variants: { outline: { border: 'border-strong', hover: { border: 'border-strong' } } } },
+      input: { border: 'border-strong' },
+      textarea: { border: 'border-strong' },
+      select: { border: 'border-strong' },
+    },
     roles: {
       page: PAPER,
       chrome: PAPER,
