@@ -11,8 +11,8 @@ import {
 } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
-import { exportTranscriptButton, liveDot } from './marks.ts';
 import { BLOCK_CLASSES, MODEL_CLASSES } from './dna.ts';
+import { exportTranscriptButton, liveDot } from './marks.ts';
 import { callPath, channelPath, personPath, showDna, SPACE_SUBJECT, viewSlot } from './paths.ts';
 import { CALLS, LIVE, newButton, showViewIn, SLOTS_WITH_VIEWS, SUB_CHANNELS } from './tree.ts';
 

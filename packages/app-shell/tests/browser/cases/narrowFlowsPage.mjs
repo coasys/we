@@ -57,8 +57,6 @@ export async function check({ evaluate, screenshot }) {
   if (!found) return ['no "In use" heading'];
   const problems = found.past.map((t) => `"${t}" runs past the page's right edge`);
   if (found.width + 1 < found.word)
-    problems.push(
-      `"In use" is ${Math.round(found.width)}px wide, its longest word ${Math.round(found.word)}px`,
-    );
+    problems.push(`"In use" is ${Math.round(found.width)}px wide, its longest word ${Math.round(found.word)}px`);
   return problems;
 }
