@@ -32,6 +32,7 @@ import type {
   Peer,
   TranscriptionPort,
 } from '@we/backend-shared';
+import { getFileStore } from '@we/entities';
 import type {
   AgentDataKernel,
   CallKernel,
@@ -390,6 +391,7 @@ export const HOST_KERNELS: readonly KernelName[] = [
   'interpretation',
   'secrets',
   'clocks',
+  'files',
 ];
 
 /**
@@ -719,6 +721,28 @@ export function createModuleStoreDeps(
     // of them. Nothing to bind late: a clock needs no store and no backend.
     clocks: {
       clock: (id) => appClocks().get(id),
+    },
+
+    // The store block saves upload file-format fields to, so a file a module stores reads back the
+    // way an uploaded image does. With no store registered the bytes stay inline as a data URI, which
+    // is what the block save path does in the same case.
+    files: {
+      store: async (file, target) => {
+        const store = getFileStore();
+        if (!store) return `data:${file.mimeType};base64,${file.dataBase64}`;
+        const dataset = targeted(target);
+        if (!dataset) throw new Error('files: no dataset to store the file in');
+        return store.store(dataset, { data_base64: file.dataBase64, file_type: file.mimeType, name: file.name });
+      },
+      fetch: async (address, target) => {
+        const inline = /^data:([^;,]+)?(?:;[^,]*)?;base64,(.*)$/s.exec(address);
+        if (inline) return { mimeType: inline[1] ?? 'application/octet-stream', dataBase64: inline[2] };
+        const store = getFileStore();
+        const dataset = targeted(target);
+        if (!store || !dataset) return null;
+        const found = await store.fetch(dataset, address).catch(() => null);
+        return found ? { dataBase64: found.data_base64, mimeType: found.file_type, name: found.name } : null;
+      },
     },
   };
 
