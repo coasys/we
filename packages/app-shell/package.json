@@ -13,7 +13,7 @@
     "publish-templates": "tsx scripts/publishTemplates.mjs",
     "record:kernels": "tsx scripts/recordKernelVectors.ts",
     "generate-registries": "pnpm --filter @we/template-cartridges build && node scripts/generateRegistries.mjs",
-    "build:steps": "node scripts/generateRegistries.mjs && tsup",
+    "build:steps": "pnpm generate-registries && tsup",
     "build": "we-build",
     "pretest": "pnpm generate-registries",
     "test": "vitest run",

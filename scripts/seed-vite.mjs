@@ -61,10 +61,14 @@ export function weSeed() {
       if (!productName) return html;
       return html.replace(/<title>[^<]*<\/title>/, `<title>${escapeHtml(productName)}</title>`);
     },
-    // Awaited, so the start-up rebuild is done before the first page is served — see below.
+    /*
+      Awaited, so the start-up rebuild is done before the first page is served — see below. The
+      watcher starts first and queues behind it, so a cartridge saved while it runs is built after it.
+    */
     async configureServer(server) {
-      await writeGeneratedOnStart(server.config.logger);
-      if (seed.bundles?.length || seed.examples?.length) rebuildBundlesOnChange(server);
+      const startUp = writeGeneratedOnStart(server.config.logger);
+      if (seed.bundles?.length || seed.examples?.length) rebuildBundlesOnChange(server, startUp);
+      await startUp;
     },
   };
 }
@@ -88,11 +92,30 @@ const writeBundles = () => run('pnpm', ['--filter', '@we/template-cartridges', '
  * looked for a ThemeStore context the old provider never made — the app failed to start.
  */
 async function writeGeneratedOnStart(log) {
+  /*
+    A cartridge that does not build is logged, not fatal: the registries are written from the bundles
+    already on disk, so a typo in one cartridge does not stop the whole app, and saving the fix
+    rebuilds it through the watcher.
+  */
   try {
     await writeBundles();
+  } catch (error) {
+    log.error(
+      `[we-seed] the cartridges did not build; the registries are written from the bundles on disk:\n${error.stderr || error.message}`,
+      { timestamp: true },
+    );
+  }
+  /*
+    The registries are fatal. The shell's source imports them, so a server started without them serves
+    an app that cannot load, and fixing the cause would not write them until a restart. Refusing to
+    start says what is wrong at once.
+  */
+  try {
     await run(process.execPath, [join(SHELL_DIR, 'scripts/generateRegistries.mjs')], { cwd: SHELL_DIR });
   } catch (error) {
-    log.error(`[we-seed] start-up rebuild failed:\n${error.stderr || error.message}`, { timestamp: true });
+    throw new Error(
+      `[we-seed] the shell's registries could not be written, so the app cannot start:\n${error.stderr || error.message}`,
+    );
   }
 }
 
@@ -113,7 +136,7 @@ async function writeGeneratedOnStart(log) {
  * the last change, so saving several files builds once. Development only: a build runs the
  * generators itself.
  */
-function rebuildBundlesOnChange(server) {
+function rebuildBundlesOnChange(server, startUp) {
   const log = server.config.logger;
   const root = seedFile.REPO_ROOT;
   const inside = (file, dir) => file === dir || file.startsWith(dir + sep);
@@ -127,7 +150,8 @@ function rebuildBundlesOnChange(server) {
     (dirname(file) === BUNDLES_DIR && file.endsWith('.bundle.json')) ||
     (dirname(file) === resolve(BUNDLES_DIR, 'examples') && file.endsWith('.example.json'));
 
-  let queue = Promise.resolve();
+  // Behind the start-up rebuild, so a save during it runs after it. Its failure is reported there.
+  let queue = startUp.catch(() => {});
   const timers = new Map();
   /** One step, debounced by name and run after whatever is already running. */
   const schedule = (name, step) => {
@@ -158,7 +182,7 @@ function rebuildBundlesOnChange(server) {
     server.ws.send({ type: 'full-reload' });
   };
 
-  // What changed while the server was down is caught by `writeGeneratedOnStart`, before this watches.
+  // What changed while the server was down is caught by `writeGeneratedOnStart`.
   server.watcher.add([...CARTRIDGE_SOURCES, BUNDLES_DIR]);
   const onFile = (file) => {
     if (isBundle(file)) schedule('regenerate', regenerate);
