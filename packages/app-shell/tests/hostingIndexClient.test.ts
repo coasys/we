@@ -25,6 +25,17 @@ const call = (f: ReturnType<typeof client>['fetch'], n = 0) => ({
 });
 
 describe('HostingIndexClient', () => {
+  it('updates only the normalized profile URL using authenticated multipart', async () => {
+    const { c, fetch } = client(json(200, { url: 'https://host.example' }));
+    await c.updateUrl(s, 'wss://host.example/api/v1/ws');
+    const { url, init } = call(fetch);
+    expect(url).toBe('https://hosting.ad4m.dev/hosts/h1');
+    expect(init.method).toBe('PUT');
+    expect(init.headers).toEqual({ Accept: 'application/json', Authorization: 'Bearer tok' });
+    expect(Array.from((init.body as FormData).entries())).toEqual([['url', 'https://host.example']]);
+    expect(init.credentials).toBe('omit');
+  });
+
   it('defaults to hosting.ad4m.dev and validates URLs', () => {
     expect(new HostingIndexClient({ fetch: vi.fn() }).baseUrl).toBe(DEFAULT_HOSTING_INDEX);
     expect(validateIndexUrl('http://localhost:8080/')).toBe('http://localhost:8080');

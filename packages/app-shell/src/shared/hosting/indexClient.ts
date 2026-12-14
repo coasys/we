@@ -4,6 +4,8 @@
  * passwords and auth tokens are passed per call and never persisted here.
  */
 
+import { hostingPublicEndpoint } from './reachability';
+
 export const DEFAULT_HOSTING_INDEX = 'https://hosting.ad4m.dev';
 
 /** Beta terms as served by `GET /terms`. The exact text is index-owned; show it verbatim. */
@@ -231,6 +233,22 @@ export class HostingIndexClient {
       );
     }
     return body as MembraneProofAnswer;
+  }
+
+  /** Update only the endpoint; multipart preserves the index's other profile fields. */
+  async updateUrl(s: SessionAuth, input: string): Promise<void> {
+    const path = `/hosts/${encodeURIComponent(s.hostId)}`;
+    const body = new FormData();
+    body.set('url', hostingPublicEndpoint(input).https);
+    const res = await this.fetchImpl(this.baseUrl + path, {
+      method: 'PUT',
+      headers: { Accept: 'application/json', Authorization: `Bearer ${s.authToken}` },
+      body,
+      credentials: 'omit',
+      cache: 'no-store',
+      signal: AbortSignal.timeout(30_000),
+    });
+    await jsonOrError(res, 'update host URL', path);
   }
 
   /** `DELETE /hosts/:id` (bearer). 204 or 2xx JSON = ok. */

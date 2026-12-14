@@ -30,7 +30,10 @@ export const hostingReachabilityStep: SchemaNode = {
                 placeholder: 'https://host.example:12001',
                 value: { $: 'local.hostingPublicUrl' },
                 disabled: { $: 'weApp.runtime.hostingBusy' },
-                onInput: { $setLocal: 'hostingPublicUrl', value: { $: 'event.detail' } },
+                onInput: [
+                  { $setLocal: 'hostingPublicUrl', value: { $: 'event.detail' } },
+                  { $invoke: 'weApp.runtime.hostingPublicUrlChanged', args: [{ $: 'event.detail' }] },
+                ],
               },
             },
           ],
@@ -40,6 +43,12 @@ export const hostingReachabilityStep: SchemaNode = {
         ),
         text(
           'Reverse proxy or tunnel: terminate trusted TLS at your public hostname and forward HTTP plus WebSocket upgrades to the executor. A tunnel can work behind NAT without router port forwarding. Keep the executor’s unencrypted listener private; never publish admin, custody or Holochain admin ports.',
+        ),
+        text(
+          'Temporary tunnel (on the executor computer): cloudflared tunnel --url http://127.0.0.1:12000. Keep it running and paste its printed https://…trycloudflare.com URL above. No certificate files are required; the URL changes on restart. Protect privileged RPCs with a non-empty admin credential before opening the tunnel.',
+        ),
+        text(
+          'Direct TLS CLI: append --tls-cert-file /path/fullchain.pem --tls-key-file /path/privkey.pem --tls-port 12001 to your existing ad4m-executor run command. Certificate provisioning and renewal are operator-managed; runtime.tlsDomain does not obtain a certificate.',
         ),
         {
           type: 'we-button',

@@ -34,7 +34,7 @@ codes. Never enter SMTP passwords into the public URL or a template local-state 
 
 A successful HoloFuel join does not publish a host profile. Configure/publish the profile and its
 HTTPS endpoint on the hosting index separately. Neither a public listing nor a saved URL proves
-connectivity. Connectivity verification does not create or update an index listing.
+connectivity. Verification itself does not change the listing; the explicit save button updates only its URL.
 
 ## Desktop custody-channel refusal
 
@@ -43,3 +43,69 @@ protection or change a desktop executor's custody flags to make the switch work.
 hosting executor with its own data directory and a non-empty admin credential. Hosting directly
 from the desktop application needs an explicit design decision. Saved `runtime.config` values
 are next-start configuration, not authoritative evidence of the current custody-channel state.
+
+## Runnable setup: temporary tunnel (no TLS certificate files)
+
+Use a separate hosting executor, not the desktop custody executor. Start its HTTP RPC listener
+on port 12000 with a non-empty admin credential, multi-user enabled, and its own data directory.
+For current `ad4m-executor` builds, in a terminal on the hosting computer:
+
+```sh
+umask 077
+mkdir -p "$HOME/.local/share/ad4m-hosting"
+# Generate a host-only admin secret; never paste its value into a URL or the wizard.
+test -s "$HOME/.local/share/ad4m-hosting/admin-credential" || \
+  openssl rand -hex 32 > "$HOME/.local/share/ad4m-hosting/admin-credential"
+export AD4M_ADMIN_CREDENTIAL_FILE="$HOME/.local/share/ad4m-hosting/admin-credential"
+ad4m-executor run --app-data-path "$HOME/.local/share/ad4m-hosting/data" \
+  --port 12000 --localhost true --enable-multi-user true
+```
+
+Generate the secret once, not on every restart. Keep the executor terminal running, complete any
+first-run identity setup it requests, then connect WE to this separate executor with its admin
+credential and enable hosting/free access as appropriate. Do not copy the desktop custody directory.
+In a second terminal, confirm locally:
+
+```sh
+curl --fail http://127.0.0.1:12000/
+# Expected root JSON: name = "AD4M Executor", ws = "/api/v1/ws"
+cloudflared tunnel --url http://127.0.0.1:12000
+```
+
+Install `cloudflared` using Cloudflare's official package/download instructions first. The command
+prints an `https://…trycloudflare.com` origin. It requires no origin certificate or Cloudflare login;
+Cloudflare terminates public TLS and forwards HTTPS and WSS to the HTTP executor. Keep that process
+running. Paste the printed origin into **Hosting → Connect your host to the internet**, then press
+**Verify HTTPS and WSS**. Check failures inline (including CORS); do not disable certificate checks.
+Open that origin from another network and test a hosted-user login before inviting people.
+
+Quick tunnels are temporary and change URL on restart. They send traffic through Cloudflare and
+are for testing, not stable production listings. Stop the process to remove exposure. Use a named
+tunnel and your own hostname, or direct TLS, for ongoing service. Explicitly protect privileged RPCs
+with the executor's admin credential before opening any tunnel. Never expose custody/admin ports.
+
+## Runnable setup: direct TLS
+
+Obtain a trusted certificate for your DNS hostname using your ACME client; the executor does not
+currently obtain one for you (`runtime.tlsDomain` returning null is not provisioning). Point DNS at
+the host, allow/forward TCP 12001, then append these flags to the existing separate executor launch:
+
+```sh
+ad4m-executor run --tls-cert-file /absolute/path/fullchain.pem \
+  --tls-key-file /absolute/path/privkey.pem --tls-port 12001
+```
+
+These CLI flags are parsed by `cli/src/run_config.rs`. Retain the launch's other required options;
+use `ad4m-executor run --help` on your installed version. Keep keys private and arrange certificate renewal
+and executor certificate reload/restart as required by that version. Verify
+`https://your-hostname:12001` in the wizard. HTTP 12000 remains private; TLS is a separate listener.
+
+## Updating the index endpoint
+
+After successful verification, a signed-in verified index account can press **Save verified URL to
+index profile**. This sends authenticated `PUT /hosts/:id` with multipart `url` only, using the
+in-memory index session. Other profile fields are untouched. It does not create a full listing or
+claim connectivity on the index's behalf. `set_host_registration` is only local persistence and is
+not a substitute for this HTTP update. URL changes immediately discard this browser's success.
+Free hosting needs neither a listing nor HoloFuel funding. Paid setup can join with an empty ledger;
+funding is not a prerequisite for connectivity verification.

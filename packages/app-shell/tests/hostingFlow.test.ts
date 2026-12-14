@@ -4,6 +4,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { createCredential } from '../src/shared/credential';
 import { HostingIndexClient, HostingIndexError } from '../src/shared/hosting/indexClient';
+import * as reachability from '../src/shared/hosting/reachability';
 import { createHosting, deriveWizardStep, EMAIL_UNVERIFIED_MESSAGE } from '../src/shared/stores/runtime/hosting';
 import { reactivityPorts } from './support/engines';
 
@@ -89,6 +90,73 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     );
     return { flow, node, index, credential, setActive };
   }
+  it('requires a real successful probe and invalidates on URL change', async () => {
+    const { flow } = mount();
+    const probe = vi.spyOn(reachability, 'verifyHostingReachability').mockResolvedValue({
+      https: 'https://host.example',
+      wss: 'wss://host.example/api/v1/ws',
+      checkedAt: 1,
+      scope: 'this-browser',
+    });
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    flow.hostingWizardContinue();
+    expect(flow.hostingWizardStep()).toBe('reachability');
+    await flow.hostingVerifyReachability('https://host.example');
+    expect(probe).toHaveBeenCalledWith('https://host.example');
+    expect(flow.hostingWizardStep()).toBe('reachability');
+    flow.hostingWizardContinue();
+    expect(flow.hostingWizardStep()).toBe('dashboard');
+    flow.hostingPublicUrlChanged('https://other.example');
+    expect(flow.hostingReachabilityVerified()).toBe(false);
+    expect(flow.hostingWizardStep()).toBe('reachability');
+    expect(flow.hostingReachabilityStatus()).toContain('URL changed');
+    probe.mockRejectedValue(new Error('TLS failed'));
+    await flow.hostingVerifyReachability('https://other.example');
+    expect(flow.hostingReachabilityVerified()).toBe(false);
+    expect(flow.hostingReachabilityStatus()).toContain('TLS failed');
+  });
+  it('does not accept an obsolete in-flight probe after the URL changes', async () => {
+    const { flow } = mount();
+    let complete!: (value: Awaited<ReturnType<typeof reachability.verifyHostingReachability>>) => void;
+    vi.spyOn(reachability, 'verifyHostingReachability').mockImplementation(
+      () =>
+        new Promise((resolve) => {
+          complete = resolve;
+        }),
+    );
+    await flow.hostingSetEnabled(true);
+    await flow.hostingSetFreeAccess(true);
+    const pending = flow.hostingVerifyReachability('https://old.example');
+    flow.hostingPublicUrlChanged('https://new.example');
+    complete({ https: 'https://old.example', wss: 'wss://old.example/api/v1/ws', checkedAt: 1, scope: 'this-browser' });
+    await pending;
+    expect(flow.hostingReachabilityVerified()).toBe(false);
+    expect(flow.hostingWizardStep()).toBe('reachability');
+  });
+  it('saves only a verified endpoint through the existing index session', async () => {
+    const { flow, index, credential } = mount();
+    const update = vi.spyOn(index, 'updateUrl').mockResolvedValue();
+    await flow.hostingUpdateListingUrl();
+    expect(update).not.toHaveBeenCalled();
+    vi.spyOn(reachability, 'verifyHostingReachability').mockResolvedValue({
+      https: 'https://host.example',
+      wss: 'wss://host.example/api/v1/ws',
+      checkedAt: 1,
+      scope: 'this-browser',
+    });
+    await flow.hostingVerifyReachability('https://host.example');
+    await flow.hostingUpdateListingUrl();
+    expect(update).not.toHaveBeenCalled();
+    vi.mocked(index.status).mockResolvedValue({ emailVerified: true });
+    credential.set('password');
+    await flow.hostingLogin('host@example.org');
+    await flow.hostingUpdateListingUrl();
+    expect(update).toHaveBeenCalledWith(session, 'https://host.example');
+    flow.hostingPublicUrlChanged('https://other.example');
+    await flow.hostingUpdateListingUrl();
+    expect(update).toHaveBeenCalledTimes(1);
+  });
   it('hides and refuses every operation on web or without an operator port', async () => {
     const { flow, node, index, setActive } = mount(false);
     expect(flow.canManageHosting()).toBe(false);
@@ -311,7 +379,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     await flow.hostingSetEnabled(true);
     await flow.hostingSetFreeAccess(true);
     expect(node.setFreeAccess).toHaveBeenCalledWith(true);
-    expect(flow.hostingWizardStep()).toBe('dashboard');
+    expect(flow.hostingWizardStep()).toBe('reachability');
     expect(node.join).not.toHaveBeenCalled();
     flow.hostingWizardEdit('mode');
     await flow.hostingSetFreeAccess(false);
@@ -325,7 +393,7 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingStepErrors().off).toBeUndefined();
     await flow.hostingSetEnabled(true);
     await flow.hostingSetFreeAccess(true);
-    expect(flow.hostingWizardStep()).toBe('dashboard');
+    expect(flow.hostingWizardStep()).toBe('reachability');
     expect(flow.hostingStepErrors().join).toContain('Update the AD4M client');
   });
   it('rolls back a custody refusal, re-reads the executor and disables further enabling', async () => {
@@ -380,11 +448,11 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingRatesUnsaved()).toBe(true);
     expect(flow.hostingWizardStep()).toBe('prices');
     flow.hostingWizardContinue();
-    expect(flow.hostingWizardStep()).toBe('dashboard');
+    expect(flow.hostingWizardStep()).toBe('reachability');
     flow.hostingWizardEdit('mode');
     expect(flow.hostingWizardStep()).toBe('mode');
     flow.hostingWizardContinue();
-    expect(flow.hostingWizardStep()).toBe('dashboard');
+    expect(flow.hostingWizardStep()).toBe('reachability');
     await flow.hostingSetEnabled(false);
     expect(flow.hostingWizardStep()).toBe('off');
     setActive(undefined);
@@ -408,12 +476,12 @@ describe('deriveWizardStep', () => {
     expect(deriveWizardStep({ ...base, enabled: false, editing: 'prices' })).toBe('off');
   });
   it('free mode bypasses account, verification, join and prices', () => {
-    expect(deriveWizardStep({ ...base, free: true, ratesUnsaved: true })).toBe('dashboard');
+    expect(deriveWizardStep({ ...base, free: true, ratesUnsaved: true })).toBe('reachability');
     expect(deriveWizardStep({ ...base, joined: true, stage: 'verify' })).toBe('verify');
   });
   it('skips setup for a joined node and asks for prices only while some are unsaved', () => {
-    expect(deriveWizardStep({ ...base, modeConfirmed: false, joined: true })).toBe('dashboard');
+    expect(deriveWizardStep({ ...base, modeConfirmed: false, joined: true })).toBe('reachability');
     expect(deriveWizardStep({ ...base, joined: true, ratesUnsaved: true })).toBe('prices');
-    expect(deriveWizardStep({ ...base, joined: true, ratesUnsaved: true, pricesConfirmed: true })).toBe('dashboard');
+    expect(deriveWizardStep({ ...base, joined: true, ratesUnsaved: true, pricesConfirmed: true })).toBe('reachability');
   });
 });

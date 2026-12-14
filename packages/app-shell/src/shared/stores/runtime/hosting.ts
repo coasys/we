@@ -16,6 +16,7 @@ import {
   type HostSession,
   isEmailUnverifiedError,
 } from '../../hosting/indexClient';
+import { verifyHostingReachability } from '../../hosting/reachability';
 import type { RuntimeStore } from '../RuntimeStore';
 import { summarizeEarnings } from './hostingEarnings';
 import { formatHostingHistory, formatHostingWallet } from './hostingLedgerFormat';
@@ -25,6 +26,11 @@ import { describeTransfer, reviewTransfer, TRANSFER_CONFIRMATION, type TransferR
 export type HostingMembers = Pick<
   RuntimeStore,
   | 'canManageHosting'
+  | 'hostingReachabilityStatus'
+  | 'hostingReachabilityVerified'
+  | 'hostingPublicUrlChanged'
+  | 'hostingVerifyReachability'
+  | 'hostingUpdateListingUrl'
   | 'hostingBusy'
   | 'hostingError'
   | 'hostingProgress'
@@ -68,7 +74,8 @@ export type HostingMembers = Pick<
   | 'hostingConfirmTransfer'
 >;
 
-export type HostingWizardStep = 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'dashboard';
+export type HostingWizardStep =
+  'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard';
 
 export const HOSTING_CUSTODY_BLOCK =
   "This desktop app keeps your identity's master key on this computer (custody channel). Hosting other people needs multi-user mode, which the executor refuses while that channel is open, so another person's session could never reach your key.";
@@ -91,18 +98,19 @@ export function deriveWizardStep(s: {
   pricesConfirmed: boolean;
   ratesUnsaved: boolean;
   editing: HostingWizardStep | null;
+  reachabilityVerified?: boolean;
 }): HostingWizardStep {
   if (s.enabled !== true) return 'off';
-  if (s.editing && s.editing !== 'off') return s.editing;
+  if (s.editing && s.editing !== 'off' && (s.editing !== 'dashboard' || s.reachabilityVerified)) return s.editing;
   if (!s.modeConfirmed && !s.joined) return 'mode';
-  if (s.free) return 'dashboard';
+  if (s.free) return s.reachabilityVerified ? 'dashboard' : 'reachability';
   if (s.stage === 'verify') return 'verify';
   if (!s.joined) {
     if (s.stage === 'signed-out') return 'account';
     return 'join';
   }
   if (!s.pricesConfirmed && s.ratesUnsaved) return 'prices';
-  return 'dashboard';
+  return s.reachabilityVerified ? 'dashboard' : 'reachability';
 }
 
 export interface HostingDeps {
@@ -119,6 +127,11 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const index = deps.index ?? new HostingIndexClient();
   const [blockReason, setBlockReason] = r.signal('');
   const [blockDetails, setBlockDetails] = r.signal('');
+  const [publicUrl, setPublicUrl] = r.signal('');
+  const [verifiedUrl, setVerifiedUrl] = r.signal('');
+  const [reachabilityStatus, setReachabilityStatus] = r.signal('Not verified.');
+  const reachabilityVerified = r.memo(() => !!verifiedUrl() && verifiedUrl() === publicUrl());
+  let probeGeneration = 0;
   const [busy, setBusy] = r.signal(false);
   const [error, setError] = r.signal('');
   const [progress, setProgress] = r.signal('');
@@ -144,6 +157,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   const ratesUnsaved = r.memo(() => rateRows().some((row) => row.saved === null));
   const wizardStep = r.memo(() =>
     deriveWizardStep({
+      reachabilityVerified: reachabilityVerified(),
       enabled: enabled(),
       joined: snapshot()?.joined === true,
       free: free(),
@@ -173,6 +187,9 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     if (port === heldPort) return;
     heldPort = port;
     signOut();
+    probeGeneration++;
+    setVerifiedUrl('');
+    setReachabilityStatus('Not verified.');
     setSnapshot(null);
     setTerms(null);
     setRates([]);
@@ -316,6 +333,44 @@ export function createHosting(deps: HostingDeps): HostingMembers {
   }
   return {
     canManageHosting: allowed,
+    hostingReachabilityStatus: reachabilityStatus,
+    hostingReachabilityVerified: reachabilityVerified,
+    hostingPublicUrlChanged: (input) => {
+      if (input === publicUrl()) return;
+      probeGeneration++;
+      setPublicUrl(input);
+      setVerifiedUrl('');
+      setReachabilityStatus('URL changed. Verify HTTPS and WSS again.');
+    },
+    hostingVerifyReachability: (input) =>
+      run('Checking public HTTPS and WSS…', async (_, current) => {
+        setEditing('reachability');
+        setPublicUrl(input);
+        setVerifiedUrl('');
+        setReachabilityStatus('Checking HTTPS and WSS…');
+        const attempt = ++probeGeneration;
+        try {
+          const result = await verifyHostingReachability(input);
+          if (!current() || attempt !== probeGeneration || publicUrl() !== input) return;
+          setVerifiedUrl(input);
+          setReachabilityStatus(
+            `Verified HTTPS and WSS from this browser: ${result.https}. Also test from another network.`,
+          );
+          setProgress('Connectivity verified. Continue to your dashboard.');
+        } catch (error) {
+          if (current() && attempt === probeGeneration)
+            setReachabilityStatus(error instanceof Error ? error.message : String(error));
+          throw error;
+        }
+      }),
+    hostingUpdateListingUrl: () =>
+      run('Updating index profile URL…', async (_, current) => {
+        if (!reachabilityVerified()) throw new Error('Verify the current public URL first.');
+        if (stage() !== 'ready') throw new Error('Sign in to a verified index account first.');
+        await index.updateUrl(account(), publicUrl());
+        if (current())
+          setProgress('Index profile URL saved. This does not certify public routing or publish other profile fields.');
+      }),
     hostingBusy: busy,
     hostingError: error,
     hostingProgress: progress,
@@ -363,6 +418,7 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     },
     hostingWizardContinue: () => {
       const step = r.untrack(wizardStep);
+      if (step === 'reachability' && !reachabilityVerified()) return;
       if (step === 'mode') setModeConfirmed(true);
       if (step === 'prices') setPricesConfirmed(true);
       setEditing(null);

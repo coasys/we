@@ -55,6 +55,11 @@ export interface RuntimeStore {
   // Local desktop operator hosting. Index credentials never enter these members.
 
   canManageHosting: Accessor<boolean>;
+  hostingReachabilityStatus: Accessor<string>;
+  hostingReachabilityVerified: Accessor<boolean>;
+  hostingPublicUrlChanged: (input: string) => void;
+  hostingVerifyReachability: (input: string) => Promise<void>;
+  hostingUpdateListingUrl: () => Promise<void>;
   hostingBusy: Accessor<boolean>;
   hostingError: Accessor<string>;
   hostingProgress: Accessor<string>;

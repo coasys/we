@@ -1,6 +1,8 @@
 /** This computer's hosting operator area. Schema stays data; the host holds credentials and effects. */
 import type { ExpressionToken, SchemaNode, SchemaProp } from '@we/schema-shared';
 
+import { hostingReachabilityLocalState, hostingReachabilityStep } from './HostingReachability.schema';
+
 const value = (name: string): ExpressionToken => ({ $: `weApp.runtime.${name}` });
 const text = (content: string | ExpressionToken): SchemaNode => ({
   type: 'we-text',
@@ -61,6 +63,7 @@ const pre = (content: string | ExpressionToken): SchemaNode => ({
 });
 
 export const hostingLocalState = {
+  ...hostingReachabilityLocalState,
   hostingTermsOpen: { type: 'boolean' as const, initial: false },
   hostingBlockDetailsOpen: { type: 'boolean' as const, initial: false },
   hostingAdvanced: { type: 'boolean' as const, initial: false },
@@ -178,6 +181,24 @@ export const hostingSection: SchemaNode = when(
             ),
           ],
         },
+        step('reachability', 'Connect your host to the internet', [
+          hostingReachabilityStep,
+          button('Save verified URL to index profile', 'hostingUpdateListingUrl', [], {
+            disabled: {
+              $: "weApp.runtime.hostingBusy || !weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingAccountStage != 'ready'",
+            },
+          }),
+          text(
+            'Saving to the index is optional. Sign in to your verified index account first; free hosting does not require an index account.',
+          ),
+          button('Continue to dashboard', 'hostingWizardContinue', [], {
+            disabled: { $: 'weApp.runtime.hostingBusy || !weApp.runtime.hostingReachabilityVerified' },
+          }),
+        ]),
+        when(
+          "weApp.runtime.hostingWizardStep == 'dashboard'",
+          button('Public URL · edit', 'hostingWizardEdit', ['reachability']),
+        ),
         step('mode', 'How would you like to host?', [
           text(
             'Free hosting lets everyone use this computer without paying. Paid hosting meters their usage in HoloFuel (HOT).',
@@ -391,7 +412,7 @@ export const hostingSection: SchemaNode = when(
                 ]),
               ),
 
-              button('Continue to dashboard', 'hostingWizardContinue'),
+              button('Continue to connectivity', 'hostingWizardContinue'),
             ]),
             when(
               "weApp.runtime.hostingWizardStep == 'dashboard'",
