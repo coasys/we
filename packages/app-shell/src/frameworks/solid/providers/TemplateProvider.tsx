@@ -1160,7 +1160,7 @@ export default function TemplateProvider() {
     },
   ]);
 
-  /** Their first path segment — what the redirect compares a URL against. */
+  /** Their first path segment — what the redirects compare a URL against. */
   const HOST_ROUTE_SEGMENTS = new Set([RECORD_ROUTE_PATH.split('/')[1]]);
 
   /*
@@ -1433,6 +1433,7 @@ export default function TemplateProvider() {
         previous,
         current: id,
         routes,
+        hostSegments: HOST_ROUTE_SEGMENTS,
         segments: routeStore.segments(),
         templateSegments: routeStore.templateSegments(),
       });

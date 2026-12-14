@@ -245,8 +245,21 @@ for (const [topology, mode] of [
         { timeout: 10_000, what: 'the call link on the clipboard' },
       );
       assert.match(link, /\/record\/CollectionBlock\?kind=call&id=.+&call=/);
-      await phoneTab.goto(link);
-      await phoneTab.getByRole('button', { name: 'Join', exact: true }).first().waitFor({ timeout: 60_000 });
+      // Opened where somebody sent the link would open it: a device that has not been in this call.
+      const tablet = await h.device(browser, executor, account, { name: `${topology}-tablet` });
+      opened.push(tablet);
+      const sent = await tablet.tab('D');
+      await sent.goto(link);
+      /*
+        The call's page, with its way in. "Pick it back up" when this device does not yet see the call
+        as running, which it joins all the same: after another device of this agent hung up and this
+        tab reloaded, a device opening the space sees the call as over for up to a minute.
+      */
+      await sent
+        .getByRole('button', { name: /^(Join|Pick it back up)$/ })
+        .first()
+        .waitFor({ timeout: 30_000 });
+      assert.match(sent.url(), /\/record\/CollectionBlock\?kind=call&id=/);
     });
 
     step('a reload after leaving does not join again', async () => {
