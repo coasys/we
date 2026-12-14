@@ -205,7 +205,7 @@
     {
       "id": "view-state",
       "namespace": "viewState",
-      "version": "0.2.0",
+      "version": "0.3.0",
       "title": "View state",
       "description": "What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.",
       "members": [

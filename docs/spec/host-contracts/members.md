@@ -11,7 +11,7 @@ tooling, is [`contracts.json`](contracts.json).
 | Contract | Namespace | Version | Members |
 | --- | --- | --- | --- |
 | [Navigation](#navigation) | `navigation` | 0.5.0 | 12 |
-| [View state](#view-state) | `viewState` | 0.2.0 | 19 |
+| [View state](#view-state) | `viewState` | 0.3.0 | 19 |
 | [Session](#session) | `session` | 0.2.0 | 3 |
 | [Layout](#layout) | `layout` | 0.2.0 | 6 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
@@ -59,7 +59,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## view-state
 
-**View state, version 0.2.0, written under `viewState`.** What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.
+**View state, version 0.3.0, written under `viewState`.** What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.
 
 ### State
 
