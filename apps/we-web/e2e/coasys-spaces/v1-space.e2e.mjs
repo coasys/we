@@ -26,9 +26,11 @@ vertical('V1 space: create, invite, join', (v) => {
     await page.getByText('A space starts with a conversation').first().waitFor();
     await page.getByText('Nothing said here yet.', { exact: false }).first().waitFor();
     // Flows at the top is what is running; the flows written are under Social DNA, which has no count.
-    for (const row of [/^Feed/, /^Calls/, /^Flows/, /^People 1/, /^Social DNA$/]) {
+    for (const row of [/^Feed/, /^Canvas$/, /^Calls/, /^Flows/, /^Social DNA$/]) {
       await treeRow(page, row).first().waitFor({ timeout: 30_000 });
     }
+    // The members are a strip of faces above the search, not a group of the tree.
+    await page.getByRole('button', { name: 'People', exact: true }).first().waitFor({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Send to the space' }).waitFor();
   });
 
@@ -128,12 +130,12 @@ vertical('V1 space: create, invite, join', (v) => {
     for (const who of [alice, bob]) {
       const { app } = await world();
       await who.page.goto(`${app.url}/space/${shared.replace('neighbourhood://', '')}/people`);
-      await treeRow(who.page, /^People 2/).waitFor({ timeout: 180_000 });
+      // The People page lists each member as a card.
       for (const name of ['Alice', 'Bob']) {
         await who.page
           .getByRole('button', { name: new RegExp(`${name}$`) })
           .first()
-          .waitFor({ timeout: 120_000 });
+          .waitFor({ timeout: 180_000 });
       }
     }
     const others = await until(

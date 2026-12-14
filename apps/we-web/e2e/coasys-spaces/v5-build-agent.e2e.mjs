@@ -15,7 +15,7 @@ import { signUp } from '@we/e2e/executor';
 import { mcpSession } from '@we/e2e/mcp';
 
 import { createSpace } from '../steps/space.mjs';
-import { openCall } from './canvas.mjs';
+import { openCall, showCanvas } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical, world } from './context.mjs';
 import { DNA, installDnaThroughUi, expectWorkflows, records, spacePerspective } from './dna.mjs';
 import { untilItem } from './flows.mjs';
@@ -332,7 +332,7 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
         .waitFor({ state: 'detached', timeout: 120_000 });
       // The record's card on the canvas names its workflow and the state it is in: "Build · Shipped".
       await openSpacePath(alice.page, shared);
-      await alice.page.getByRole('button', { name: 'Canvas', exact: true }).click();
+      await showCanvas(alice.page);
       // The Feed's canvas draws the call as one node; what it found is in the call's own view.
       const canvas = await openCall(alice.page);
       await canvas.getByText(task.title).first().waitFor({ timeout: SLOW });
