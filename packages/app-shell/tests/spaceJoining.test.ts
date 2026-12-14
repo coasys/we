@@ -81,6 +81,8 @@ describe('shareLinkOf', () => {
   it('is that page of the space when one is named, its query kept as written', () => {
     expect(shareLinkOf(ds, web, callPage)).toBe(`https://we.example/space/abc123/${callPage}`);
     expect(shareLinkOf(ds, web, `/${callPage}`)).toBe(`https://we.example/space/abc123/${callPage}`);
+    // `~/`, a template's way to name the space's root, is the same page.
+    expect(shareLinkOf(ds, web, `~/${callPage}`)).toBe(`https://we.example/space/abc123/${callPage}`);
   });
 
   it('is the backend URI off the web, with no page — the desktop link form is not decided', () => {

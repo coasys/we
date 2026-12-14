@@ -2096,6 +2096,15 @@ describe('transport and device lifetime', () => {
       expect(remembered()).toEqual(entry('inmemory://other'));
     });
 
+    it('forgets a call waiting for another space when the agent signs out', async () => {
+      kept.set(KEY, JSON.stringify(entry('inmemory://other')));
+      const { signOut } = callable();
+      await settleResume();
+      signOut();
+
+      expect(remembered()).toBeNull();
+    });
+
     it('does nothing for an entry it cannot read', async () => {
       kept.set(KEY, 'not json');
       const { store } = callable();

@@ -86,7 +86,8 @@ export function shareLinkOf(
 ): string {
   if (!ds.sharedId) return '';
   if (!location.protocol.startsWith('http')) return ds.sharedUri ?? ds.sharedId;
-  const inside = page?.replace(/^\/+/, '');
+  // `~/` is how a template names the space's root, so it is the same page as `/` here.
+  const inside = page?.replace(/^~?\/+/, '');
   return `${location.origin}/space/${ds.sharedId}${inside ? `/${inside}` : ''}`;
 }
 

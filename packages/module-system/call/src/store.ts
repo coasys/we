@@ -2018,7 +2018,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
       hadIdentity = true;
       return;
     }
-    if (hadIdentity && callId()) teardown();
+    if (!hadIdentity) return;
+    if (callId()) teardown();
+    // A call remembered for another space is this agent's too, and is not the next one's to join.
+    else clearResume();
   });
 
   /*
