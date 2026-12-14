@@ -128,14 +128,29 @@ const dayPlay: SchemaNode = {
               type: 'Column',
               props: { gap: '2px', py: '200', px: '300', my: '6px', borderLeft: '4px solid accent', width: '100%' },
               children: [
-                text([{ $: `(${FLOW}) + ' · ' + (${RUN_LENGTH})` }], { fontWeight: '700' }),
+                // Words and pictures have no length: a run of only them is put in, not played.
+                text([{ $: `run.end > run.start ? (${FLOW}) + ' · ' + (${RUN_LENGTH}) : 'Put in, no length'` }], {
+                  fontWeight: '700',
+                }),
                 {
                   type: 'Row',
                   props: { gap: '4px', ay: 'baseline', wrap: true },
                   children: [
                     clockTime('iso(run.start)'),
-                    pencil([' to '], { fontSize: '17px', fontWeight: '400' }),
-                    clockTime('iso(run.end)'),
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: 'run.end > run.start' },
+                        then: {
+                          type: 'Row',
+                          props: { gap: '4px', ay: 'baseline' },
+                          children: [
+                            pencil([' to '], { fontSize: '17px', fontWeight: '400' }),
+                            clockTime('iso(run.end)'),
+                          ],
+                        },
+                      },
+                    },
                     pencil([{ $: "' · ' + count(run.items) + (count(run.items) == 1 ? ' zome' : ' zomes')" }], {
                       fontSize: '17px',
                       fontWeight: '400',
