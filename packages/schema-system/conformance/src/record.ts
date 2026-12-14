@@ -39,6 +39,7 @@ import {
   asBuiltIn,
   buildValidationContext,
   type ContextData,
+  contextData,
   isRelativePath,
   type ModuleCatalogEntry,
   pruneUnresolvedWhere,
@@ -351,9 +352,7 @@ function withModules(catalog: ContextData, modules: { id: string; functions: str
  * Only errors are recorded: a warning is advice, which a validator may word or withhold as it likes.
  */
 export function recordValidate() {
-  const catalog = JSON.parse(
-    readFileSync(join(HERE, '..', '..', '..', 'ai-context', 'context.json'), 'utf8'),
-  ) as ContextData;
+  const catalog: ContextData = contextData;
   const context = buildValidationContext(catalog);
   return {
     version: 1,

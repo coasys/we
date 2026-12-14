@@ -1,11 +1,12 @@
 /**
  * Write each cartridge as a bundle file, under `bundles/` at the repository root.
  *
- *   pnpm --filter @we/template-cartridges bundle
+ *   pnpm --filter @we/template-cartridges build
  *
- * The files are checked in: they are what a deployment names in its seed (`bundles`) and what
- * somebody installs from a file to try the install flow. `cartridges.test.ts` fails when one has
- * drifted from its cartridge, so a change here is made by running this, not by hand.
+ * This is the package's `build`, so `pnpm build` writes the files, and `@we/app-shell` depends on
+ * this package so its registry step finds them. They are not checked in (see `.gitignore`): they are
+ * what a deployment names in its seed (`bundles`) and what somebody installs from a file to try the
+ * install flow, and a change is made to the cartridge, not to the file.
  */
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';

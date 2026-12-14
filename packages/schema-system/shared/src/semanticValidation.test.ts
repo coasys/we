@@ -1,9 +1,7 @@
-import { readFileSync } from 'node:fs';
-import { resolve } from 'node:path';
-
 import { describe, expect, it } from 'vitest';
 
 import type { OperationEntry } from './contextTypes';
+import { contextData } from './generated/contextData';
 import {
   asHostChrome,
   buildValidationContext,
@@ -13,9 +11,8 @@ import {
 } from './semanticValidation';
 import type { SchemaNode } from './types';
 
-// The same generated context the CLI reads, loaded the same way — this package deliberately does
-// not depend on `@we/ai-context` (it is a build tool, and the dependency would point the wrong way).
-const contextData = JSON.parse(readFileSync(resolve(import.meta.dirname, '../../../ai-context/context.json'), 'utf-8'));
+// The generated context, from this package's own tracked copy: `@we/ai-context` writes it beside its
+// `context.json` from the same object, and this package deliberately does not depend on that build tool.
 const context = buildValidationContext(contextData);
 
 /** Validate a fragment (no `meta`), which is how a section of a template is judged. */
