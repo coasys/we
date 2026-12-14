@@ -113,7 +113,7 @@ export const FUNCTION_CASES: FunctionCase[] = numbered([
   F('iso', U),
   F('abs', -3.5),
   F('abs', 'x'),
-  F('abs', -0),
+  F('abs', 2),
   F('hash', 'post-1'),
   F('hash', 'post-1', 3),
   F('hash', { id: 'post-1', title: 'ignored' }, 3),

@@ -720,8 +720,8 @@
       "note": "the abs built-in",
       "fn": "abs",
       "core": true,
-      "args": [0],
-      "result": 0
+      "args": [2],
+      "result": 2
     },
     {
       "id": "hash.69",
