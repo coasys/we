@@ -597,6 +597,8 @@ VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer,
 
 - `bar` — Bars: from zero to the value along the quantitative axis, across a band of the other. With x and x2 on a time axis and y on lanes, a span (a roadmap task, a project). Stacks when a color field splits a band.
   - cornerRadius: number — Rounded corners, px.
+  - cornerRadiusEnd: number — Round only the data end (the top of a stack), leaving the baseline end square.
+  - gap: number — px cut between touching fills: stacked segments, histogram bins.
   - thickness: number — Across the axis, px: on a time axis, or narrower than a lane band (centred in it).
   - color: string — A theme role (accent, text-muted, green, blue), a palette position (green-500) or CSS.
   - Example: `{ "mark": "bar", "encoding": { "x": { "field": "day", "type": "nominal" }, "y": { "field": "posts", "type": "quantitative", "aggregate": "sum" } } }`
@@ -606,15 +608,17 @@ VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer,
   - Example: `{ "mark": { "type": "rect", "color": "accent-soft", "decorative": true }, "encoding": { "x": { "field": "from", "type": "temporal" }, "x2": { "field": "to" } } }`
 - `point` — A dot at x, y (or at theta, radius in a polar chart).
   - size: number — Area in square px; default 48.
+  - shape: 'circle' | 'square' | 'diamond' — Default circle.
+  - dodge: true | { padding?, side?: 'both' | 'up' | 'down' } — A beeswarm: each point moved off its row’s line the least it can until none overlap.
   - shape: 'circle' | 'square'
   - Example: `{ "mark": "point", "encoding": { "x": { "field": "at", "type": "temporal" }, "y": { "field": "lane", "type": "nominal" } } }`
 - `line` — A line through the data sorted along x, one per color value. Cartesian only.
-  - interpolate: 'linear' | 'step'
+  - interpolate: 'linear' | 'step' | 'monotone' | 'basis'
   - strokeWidth: number
   - strokeDash: number[]
   - Example: `{ "mark": "line", "encoding": { "x": { "field": "day", "type": "temporal" }, "y": { "field": "count", "type": "quantitative" } } }`
 - `area` — A filled band under a line, or between y and y2; stacks by color. Cartesian only.
-  - interpolate: 'linear' | 'step'
+  - interpolate: 'linear' | 'step' | 'monotone' | 'basis'
   - Example: `{ "mark": "area", "encoding": { "x": { "field": "day", "type": "temporal" }, "y": { "field": "count", "type": "quantitative" }, "color": { "field": "kind" } } }`
 - `rule` — A line: across the whole plot at an x (or a y) — a now line, a target — or from y to y2 at x, or x to x2 at y. With a bend, the line from x to x2 arcs: an arc diagram joining an answer to what it answers. In a polar chart, a hand from innerRadius to outerRadius at theta.
   - strokeDash: number[]
@@ -625,10 +629,15 @@ VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer,
   - innerRadius: number | "N%" — px, or a share of the chart radius.
   - outerRadius: number | "N%"
   - padAngle: number — Gap between neighbours, radians.
+  - cornerRadius: number — Rounded corners, px.
   - Example: `{ "mark": { "type": "arc", "innerRadius": "60%", "padAngle": 0.01 }, "encoding": { "theta": { "field": "season", "type": "nominal" }, "color": { "field": "season" } } }`
 - `text` — A label at x, y, or in a polar chart at the middle of theta and at mark.radius.
   - text: string — The text when no text channel gives it.
   - radius: number | "N%" — Polar: how far out the label sits.
+  - avoid: { axis?: 'x' | 'y', gap?, leader? } — Push this layer’s labels apart, keeping their order; leader draws a line back from a moved one.
+  - halo: boolean | string — A band of the surface behind the glyphs, for labels over ink.
+  - fit: boolean — Hide a label that does not fit its x–x2, y–y2 box (a tile).
+  - clip: boolean — false draws in the margin: an end label beside the last point.
   - fontSize: number
   - fontWeight: number | string
   - align: 'left' | 'center' | 'right'
@@ -640,7 +649,7 @@ VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer,
 **channel**
 
 - `x` — Horizontal position. temporal makes a time axis (bound to spec.time when given); nominal/ordinal a band axis; quantitative a linear one.
-- `y` — Vertical position. A nominal y lists lanes from the top down.
+- `y` — Vertical position. A nominal y lists lanes from the top down. stack: zero, normalize (100%), center or wiggle (a streamgraph); stackOrder: insideOut.
 - `x2` — Where a bar, rect or rule ends along x: a span from x to x2.
 - `y2` — Where a bar, rect, rule or area ends along y.
 - `theta` — Angle, clockwise from twelve o’clock. Makes the chart polar.
@@ -654,27 +663,60 @@ VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer,
 - `size` — Point area; a quantitative field scales from 12 to 320 square px.
 - `text` — A text mark’s text; format applies to numbers.
 - `key` — A datum’s identity, so selection survives the data changing.
+- `detail` — Splits lines and areas into one per value without colouring them: a slope per topic.
 - `tooltip` — What hovering a mark (and its row in the text alternative) shows; by default every encoded field.
 
 **transform**
 
 - `filter` — Keep the rows a WE expression over datum holds for (WE expressions, not Vega’s).
   - Example: `{ "transform": [{ "filter": "datum.kind == 'voice' && datum.count > 0" }] }`
-- `calculate` — Add a field computed by a WE expression over datum, index and now (the current time, ms).
+- `calculate` — Add a field computed by a WE expression over datum, index, count (the rows given; index == count - 1 is the last) and now (the current time, ms).
   - as: string — The new field.
   - Example: `{ "transform": [{ "calculate": "datum.minutes / 60", "as": "hours" }] }`
-- `aggregate` — Group by fields and summarise: count, sum, mean, min, max, median, distinct. A channel may also aggregate itself (y: { field, aggregate: "sum" }).
+- `aggregate` — Group by fields and summarise: count, sum, mean, min, max, median, q1, q3, distinct. A channel may also aggregate itself (y: { field, aggregate: "sum" }).
   - aggregate: { op, field?, as }[]
   - groupby: string[]
   - Example: `{ "transform": [{ "aggregate": [{ "op": "count", "as": "n" }], "groupby": ["author"] }] }`
+- `bin` — Bin a quantity into equal steps: each row gains its bin’s start and end. Count per bin with an aggregate after it. clamp folds values past the extent into the end bins (a "40+" bin).
+  - bin: true | { step?, maxbins?, extent?, clamp? }
+  - field: string
+  - as: string | [start, end]
+  - Example: `{ "transform": [{ "bin": { "step": 2, "extent": [0, 40], "clamp": true }, "field": "days", "as": ["from", "to"] }, { "aggregate": [{ "op": "count", "as": "n" }], "groupby": ["from", "to"] }], "mark": "bar", "encoding": { "x": { "field": "from", "type": "quantitative" }, "x2": { "field": "to" }, "y": { "field": "n", "type": "quantitative" } } }`
+- `quantile` — Quantiles of a field, one row per probability ({ prob, value }): a median or 90th percentile line.
+  - quantile: string
+  - probs: number[]
+  - as: [string, string]
+  - Example: `{ "transform": [{ "quantile": "days", "probs": [0.5] }], "mark": "rule", "encoding": { "x": { "field": "value", "type": "quantitative" } } }`
+- `fold` — Turn several fields into rows: each row becomes one per field, with its name and value (key, value by default).
+  - fold: string[]
+  - as: [string, string]
+  - Example: `{ "transform": [{ "fold": ["before", "after"], "as": ["period", "share"] }] }`
+- `waffle` — Share cells (100 by default) out by a field, by largest remainder so they sum exactly, laid in columns: one row per cell with col and row. Draw with a rect on two ordinal axes.
+  - waffle: string
+  - cells: number
+  - columns: number
+  - order: 'column' | 'row'
+  - Example: `{ "transform": [{ "waffle": "members", "cells": 100, "columns": 10 }] }`
+- `treemap` — A squarified treemap: rows are leaves sized by the field, grouped by groupby (outermost first). Emits leaves and groups with x0 y0 x1 y1 in pixels across the plot, depth, rank and leaf; encode with scale type identity.
+  - treemap: string
+  - groupby: string[]
+  - paddingInner: number | number[]
+  - paddingTop: number | number[]
+  - ratio: number
+  - round: boolean
+  - Example: `{ "transform": [{ "treemap": "posts", "groupby": ["area"], "paddingTop": [0, 20] }] }`
 
 **scale**
 
 - `linear` — Numbers. Options on a channel’s scale: domain, range, zero, nice, clamp, reverse.
+- `log` — Numbers spanning orders of magnitude; ticks at 1, 2 and 5 a decade.
+- `sqrt` — Read by area: for sizes, and for radial bars (radius) so a wedge’s area tracks its value.
 - `band` — Categories as bands (bars); padding sets the gap.
 - `point` — Categories as points (lines, dots).
 - `ordinal` — Categories to colours, by scale.range.
 - `time` — Instants on a time axis; ticks come from spec.time.calendar’s units when one is named, else from the gregorian calendar.
+- `threshold` — Numbers to colours in steps: domain lists the breaks, range one more colour than breaks.
+- `identity` — The value is pixels from the plot’s origin, for a layout transform (treemap) that placed the mark.
 
 **slot**
 
