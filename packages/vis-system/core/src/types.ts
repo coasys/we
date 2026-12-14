@@ -81,8 +81,13 @@ export interface MarkDef {
    * Text marks: push labels of this layer apart along an axis until they are `gap` pixels apart
    * (default the font size plus 3), keeping their order — direct labels at the ends of lines that
    * would otherwise overprint. `leader` draws a short line from a moved label back to where it was.
+   *
+   * With `tiers` (pixel offsets from the label's anchor, nearest first: `[30, 58, 86]`), labels are
+   * taken left to right and each drops to the first tier where its box clears every label already on
+   * that tier — the stems of an events timeline. `leader` then draws the stem from the anchor down to
+   * the label. Negative tiers rise above the anchor.
    */
-  avoid?: { axis?: 'x' | 'y'; gap?: number; leader?: boolean };
+  avoid?: { axis?: 'x' | 'y'; gap?: number; leader?: boolean; tiers?: number[] };
   /**
    * Text marks: a band of the surface colour (or the colour named) behind the glyphs' outline, so a
    * label stays legible where it crosses other ink. `true` is a 4px halo in `surface`.
@@ -90,6 +95,38 @@ export interface MarkDef {
   halo?: boolean | string;
   /** Text marks: hide a label that would not fit inside its mark's box (a treemap tile, a stream). */
   fit?: boolean;
+  /**
+   * Text marks: keep the label inside the plot. A label that would run past an edge moves to the
+   * other side of its anchor (its `dx` mirrored, its alignment flipped), and is shifted in if it still
+   * would not fit — the last label on a timeline, a milestone's name near the end of a roadmap.
+   */
+  contain?: boolean;
+  /**
+   * Text marks: a filled pill behind the label — a badge, like "Today" at the foot of a now line.
+   * `color` names the fill; `padding` and `radius` are in pixels (defaults 6 and fully round). The
+   * label's own colour should read on the fill (`on-accent`).
+   */
+  background?: string | { color: string; padding?: number; radius?: number };
+  /**
+   * Bars and rects: a solid strip along one side, drawn at full opacity whatever the mark's own —
+   * the accent edge of a soft span. `side` defaults to `left`, `width` to 3 pixels.
+   */
+  edge?: { side?: 'left' | 'right' | 'top' | 'bottom'; width?: number; color?: string };
+  /**
+   * Areas: label each series inside itself at its thickest point, where the label fits. `minSize` is
+   * the least thickness in pixels to label (default 16); `inset` skips that many points at each end
+   * (default 3), so a label is not crammed against the edge. `color` is the label's ink (default
+   * `on-accent`), or a map from series value to ink, for a fill a light label would not read on.
+   */
+  label?:
+    | boolean
+    | {
+        minSize?: number;
+        inset?: number;
+        color?: string | Record<string, string>;
+        fontSize?: number;
+        fontWeight?: number | string;
+      };
   /** Text marks: size, weight, alignment and offset. */
   fontSize?: number;
   fontWeight?: number | string;
@@ -138,14 +175,39 @@ export interface ScaleDef {
 }
 
 export interface AxisDef {
+  /**
+   * The axis's name: under the tick labels at the right end of an x axis, over the top of a y axis,
+   * reading left to right (no rotated text).
+   */
   title?: string;
   /** How many ticks to aim for. */
   tickCount?: number;
   /** Draw grid lines across the chart at each tick. */
   grid?: boolean;
-  /** A format for numbers (`d`, `.1f`, `%`) or for time when no calendar names the ticks. */
+  /**
+   * A format for numbers (`d`, `.1f`, `%`), or for time when no calendar names the ticks, as a
+   * pattern: `%b` (Sep), `%B` (September), `%e` (day, 28), `%d` (day, 08), `%Y` (2026), `%y` (26),
+   * `%a` (Mon), `%H:%M`. `%b %e` reads "Sep 28", `%e %b` "28 Sep". Absent, the format follows the
+   * span: month names for months (with the year marked where it turns), day and month for days.
+   */
   format?: string;
   labels?: boolean;
+  /**
+   * Text to show for some tick values: `{ "40": "40+" }`, keyed by the value as the axis would
+   * otherwise label it.
+   */
+  labelOverrides?: Record<string, string>;
+  /** A y axis: labels right-aligned against the plot (default) or left-aligned in the margin. */
+  labelAlign?: 'left' | 'right';
+  /** Pixels between the axis line and its labels (default 6): room for dots sitting on the line. */
+  labelPadding?: number;
+  /** An x axis: under the plot (default) or over it. */
+  orient?: 'bottom' | 'top';
+  /**
+   * Move the axis line this many pixels out from the plot's edge; negative moves it in — an axis
+   * through the middle of a timeline, its labels over the line. Grid lines still span the plot.
+   */
+  offset?: number;
 }
 
 /** What a channel holds when one value is drawn for one datum. */
@@ -173,6 +235,12 @@ export interface ChannelDef {
   axis?: AxisDef | null;
   /** Sort a band axis: `ascending`, `descending`, or by another channel (`-y`). */
   sort?: 'ascending' | 'descending' | string | null;
+  /**
+   * Band axes: group the categories by another field, each group under a header row naming it —
+   * the workstreams of a roadmap. `header` is the header row's height and `gap` the space after each
+   * group, in pixels (defaults 20 and 4); categories keep their order within a group.
+   */
+  group?: string | { field: string; header?: number; gap?: number };
   /** A WE number format for a text channel. */
   format?: string;
 }
@@ -192,6 +260,7 @@ export type Channel =
   | 'opacity'
   | 'size'
   | 'text'
+  | 'text2'
   | 'key'
   | 'detail'
   | 'tooltip';

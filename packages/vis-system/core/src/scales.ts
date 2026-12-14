@@ -157,6 +157,58 @@ export function bandScale(
   return scale;
 }
 
+/**
+ * A band scale with its categories in groups, each group under a header `header` pixels tall and
+ * followed by `gap` pixels: the workstreams of a roadmap. The rest of the range is shared out in
+ * equal rows, each band centred in its row, `padding` of the row left empty.
+ */
+export function groupedBandScale(
+  groups: { name: string; members: string[] }[],
+  range: [number, number],
+  padding: number,
+  header: number,
+  gap: number,
+): BandScale & { headers: { name: string; at: number; size: number }[] } {
+  const [r0, r1] = range;
+  const dir = r1 >= r0 ? 1 : -1;
+  const rows = groups.reduce((n, g) => n + g.members.length, 0);
+  const fixed = groups.length * header + Math.max(0, groups.length - 1) * gap;
+  const step = rows ? Math.max(0, Math.abs(r1 - r0) - fixed) / rows : 0;
+  const bandwidth = step * (1 - padding);
+  const starts = new Map<string, number>();
+  const order: string[] = [];
+  const headers: { name: string; at: number; size: number }[] = [];
+  let cursor = 0;
+  for (const [gi, g] of groups.entries()) {
+    headers.push({ name: g.name, at: r0 + dir * cursor, size: header });
+    cursor += header;
+    for (const m of g.members) {
+      starts.set(m, cursor);
+      order.push(m);
+      cursor += step;
+    }
+    if (gi < groups.length - 1) cursor += gap;
+  }
+  const scale = ((value: unknown) => {
+    const c = starts.get(String(value));
+    return c === undefined ? Number.NaN : r0 + dir * (c + (step - bandwidth) / 2) - (dir < 0 ? bandwidth : 0);
+  }) as BandScale & { headers: typeof headers };
+  scale.type = 'band';
+  scale.domain = order;
+  scale.range = range;
+  scale.bandwidth = bandwidth;
+  scale.step = step;
+  scale.headers = headers;
+  scale.invert = (pixel: number) => {
+    const off = (pixel - r0) * dir;
+    return order.find((m) => {
+      const c = starts.get(m) as number;
+      return off >= c && off < c + step;
+    });
+  };
+  return scale;
+}
+
 // ─── Time ─────────────────────────────────────────────────────────────────────
 
 const SECOND = 1000;
@@ -176,6 +228,7 @@ const TIME_STEPS: [unit: 'second' | 'minute' | 'hour' | 'day' | 'month' | 'year'
   ['hour', 12, 12 * HOUR],
   ['day', 1, DAY],
   ['day', 7, 7 * DAY],
+  ['day', 14, 14 * DAY],
   ['month', 1, 30 * DAY],
   ['month', 3, 91 * DAY],
   ['year', 1, 365 * DAY],
@@ -195,30 +248,92 @@ export interface TimeTick {
 }
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+const MONTH_NAMES = [
+  'January',
+  'February',
+  'March',
+  'April',
+  'May',
+  'June',
+  'July',
+  'August',
+  'September',
+  'October',
+  'November',
+  'December',
+];
+const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 
-function timeLabel(at: number, unit: string): string {
+/**
+ * An instant as a pattern names it, in UTC: `%b` Sep, `%B` September, `%e` 28, `%d` 08, `%Y` 2026,
+ * `%y` 26, `%a` Mon, `%H` 09, `%M` 05, `%%` a percent sign. Anything else is kept as written.
+ */
+export function formatTime(at: number, pattern: string): string {
   const d = new Date(at);
   const pad = (n: number) => String(n).padStart(2, '0');
+  return pattern.replace(/%([bBedYyaHM%])/g, (_, k: string) => {
+    switch (k) {
+      case 'b':
+        return MONTHS[d.getUTCMonth()];
+      case 'B':
+        return MONTH_NAMES[d.getUTCMonth()];
+      case 'e':
+        return String(d.getUTCDate());
+      case 'd':
+        return pad(d.getUTCDate());
+      case 'Y':
+        return String(d.getUTCFullYear());
+      case 'y':
+        return pad(d.getUTCFullYear() % 100);
+      case 'a':
+        return WEEKDAYS[d.getUTCDay()];
+      case 'H':
+        return pad(d.getUTCHours());
+      case 'M':
+        return pad(d.getUTCMinutes());
+      default:
+        return '%';
+    }
+  });
+}
+
+/**
+ * The label a tick gets when no format is given, chosen by the step: years by number; months by
+ * name, with the year marked where it turns (`Jan '27`) unless the axis starts there; days as
+ * `28 Sep`; finer steps as a clock time.
+ */
+function timeLabel(at: number, unit: string, first: boolean): string {
   switch (unit) {
     case 'year':
-      return String(d.getUTCFullYear());
+      return formatTime(at, '%Y');
     case 'month':
-      return d.getUTCMonth() === 0 ? String(d.getUTCFullYear()) : MONTHS[d.getUTCMonth()];
+      return new Date(at).getUTCMonth() === 0 && !first ? formatTime(at, "%b '%y") : formatTime(at, '%b');
     case 'day':
-      return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]}`;
+      return formatTime(at, '%e %b');
     default:
-      return `${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}`;
+      return formatTime(at, '%H:%M');
   }
 }
 
-/** Gregorian ticks (in UTC) between two instants, about `count` of them. */
-export function gregorianTicks(from: number, to: number, count = 6): TimeTick[] {
+/**
+ * Gregorian ticks (in UTC) between two instants, about `count` of them: the calendar step whose
+ * count comes nearest (by ratio) to the one asked for — months over a year, fortnights over a
+ * quarter. `format` names them by pattern (see {@link formatTime}); absent, by the step.
+ */
+export function gregorianTicks(from: number, to: number, count = 6, format?: string): TimeTick[] {
   if (!(to > from)) return [];
   const target = (to - from) / count;
-  const [unit, step] = (TIME_STEPS.find(([, , ms]) => ms >= target) ?? TIME_STEPS[TIME_STEPS.length - 1]).slice(
-    0,
-    2,
-  ) as [(typeof TIME_STEPS)[number][0], number];
+  let best = TIME_STEPS[TIME_STEPS.length - 1];
+  for (const s of TIME_STEPS) {
+    if (Math.abs(Math.log(s[2] / target)) < Math.abs(Math.log(best[2] / target))) best = s;
+  }
+  const [unit, step] = best.slice(0, 2) as [(typeof TIME_STEPS)[number][0], number];
+  const named = (ticks: TimeTick[]): TimeTick[] =>
+    ticks.map((t, i) => ({ ...t, label: format ? formatTime(t.at, format) : timeLabel(t.at, unit, i === 0) }));
+  return named(stepTicks(from, to, unit, step));
+}
+
+function stepTicks(from: number, to: number, unit: (typeof TIME_STEPS)[number][0], step: number): TimeTick[] {
   const ticks: TimeTick[] = [];
   const start = new Date(from);
   let cursor: Date;
@@ -227,7 +342,7 @@ export function gregorianTicks(from: number, to: number, count = 6): TimeTick[] 
     cursor = new Date(Date.UTC(y, 0, 1));
     if (cursor.getTime() < from) cursor = new Date(Date.UTC(y + step, 0, 1));
     while (cursor.getTime() <= to && ticks.length < 500) {
-      ticks.push({ at: cursor.getTime(), label: timeLabel(cursor.getTime(), 'year'), unit });
+      ticks.push({ at: cursor.getTime(), label: '', unit });
       cursor = new Date(Date.UTC(cursor.getUTCFullYear() + step, 0, 1));
     }
     return ticks;
@@ -239,7 +354,7 @@ export function gregorianTicks(from: number, to: number, count = 6): TimeTick[] 
       const at = Date.UTC(Math.floor(m / 12), m % 12, 1);
       if (at < from) continue;
       if (at > to) break;
-      ticks.push({ at, label: timeLabel(at, 'month'), unit });
+      ticks.push({ at, label: '', unit });
     }
     return ticks;
   }
@@ -247,12 +362,12 @@ export function gregorianTicks(from: number, to: number, count = 6): TimeTick[] 
     unit === 'day' ? step * DAY : unit === 'hour' ? step * HOUR : unit === 'minute' ? step * MINUTE : step * SECOND;
   // Days and coarser start at midnight UTC; a week starts on a Monday.
   let at = Math.ceil(from / stepMs) * stepMs;
-  if (unit === 'day' && step === 7) {
+  if (unit === 'day' && step % 7 === 0) {
     const monday = Math.ceil(from / DAY) * DAY;
     const dow = (new Date(monday).getUTCDay() + 6) % 7;
     at = monday + ((7 - dow) % 7) * DAY;
   }
-  for (; at <= to && ticks.length < 500; at += stepMs) ticks.push({ at, label: timeLabel(at, unit), unit });
+  for (; at <= to && ticks.length < 500; at += stepMs) ticks.push({ at, label: '', unit });
   return ticks;
 }
 

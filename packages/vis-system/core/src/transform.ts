@@ -8,6 +8,7 @@
 import { evaluateExpression, getFunction, parseCached } from '@we/expressions';
 
 import { binRows, quantileRows, quantileSorted, treemapRows, waffleRows } from './arrange';
+import { formatTime } from './scales';
 import type { AggregateOp, Datum, Transform } from './types';
 
 /** A field of a datum by dotted path: `location.lat`. A literal dot is written `\\.`. */
@@ -41,7 +42,12 @@ export function evalOver(source: string, datum: Datum, index = 0, now: number = 
               : name === 'count' && count !== undefined
                 ? { bound: true, value: count }
                 : { bound: false, value: undefined },
-      call: (name, args) => getFunction(name)?.impl(args, { context: {}, stores: {} }),
+      // `timeFormat(t, '%b %e')` names an instant by pattern (see `formatTime`): Vega-Lite's word,
+      // offered inside a chart's own transforms, where labels are made.
+      call: (name, args) =>
+        name === 'timeFormat'
+          ? formatTime(toTime(args[0]), typeof args[1] === 'string' ? args[1] : '%e %b')
+          : getFunction(name)?.impl(args, { context: {}, stores: {} }),
     });
   } catch {
     return undefined;

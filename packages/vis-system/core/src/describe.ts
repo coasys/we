@@ -14,9 +14,35 @@ export interface VisTable {
   rows: string[][];
 }
 
+/** A run of a sentence: plain, or emphasised (a number the reader should catch). */
+export interface TextRun {
+  text: string;
+  strong?: boolean;
+}
+
 export interface VisDescription {
+  /** The summary as plain text, emphasis marks dropped: for an `aria-label`. */
   summary: string;
+  /** The same summary as runs, emphasis kept: for a paragraph that can set them in bold. */
+  runs: TextRun[];
   tables: VisTable[];
+}
+
+/**
+ * A sentence's emphasis, as runs: `**…**` marks an emphasised run, as in Markdown — "grew from
+ * **59** to **89**". A lone `**` with no partner is kept as written.
+ */
+export function emphasisRuns(text: string): TextRun[] {
+  const runs: TextRun[] = [];
+  const re = /\*\*(.+?)\*\*/g;
+  let at = 0;
+  for (let m = re.exec(text); m; m = re.exec(text)) {
+    if (m.index > at) runs.push({ text: text.slice(at, m.index) });
+    runs.push({ text: m[1], strong: true });
+    at = m.index + m[0].length;
+  }
+  if (at < text.length) runs.push({ text: text.slice(at) });
+  return runs;
 }
 
 const MARK_NOUN: Record<string, string> = {
@@ -86,6 +112,14 @@ export function describe(spec: VisSpec, data?: readonly Datum[], now?: number): 
   const top = markDef(spec.mark);
   const shape = kinds.length ? `${kinds.join(' and ')} chart` : top ? `${MARK_NOUN[top.type]} chart` : 'chart';
   const counts = leaves.map((l) => `${l.rows.length} in ${l.name}`).join(', ');
-  const lead = spec.description ?? spec.title ?? `A ${shape}`;
-  return { summary: counts ? `${lead} (${counts}).` : `${lead}.`, tables };
+  const lead = emphasisRuns(spec.description ?? spec.title ?? `A ${shape}`);
+  // The counts follow the author's sentence; a sentence that already ends in a stop keeps it.
+  const last = lead[lead.length - 1]?.text ?? '';
+  const stop = /[.!?]$/.test(last.trim()) ? '' : '.';
+  const runs: TextRun[] = [...lead, { text: counts ? ` (${counts})${stop ? '.' : ''}` : stop }].filter((r) => r.text);
+  if (counts && !stop) {
+    // "…the August break. (22 in events)" reads oddly: put the counts in a sentence of their own.
+    runs[runs.length - 1] = { text: ` Drawn from ${counts}.` };
+  }
+  return { summary: runs.map((r) => r.text).join(''), runs, tables };
 }

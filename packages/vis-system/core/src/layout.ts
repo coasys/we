@@ -18,6 +18,7 @@ import {
   CATEGORY_COLOURS,
   formatNumber,
   gregorianTicks,
+  groupedBandScale,
   type LinearScale,
   linearScale,
   logTicks,
@@ -38,6 +39,7 @@ import {
   toTime,
 } from './transform';
 import type {
+  AxisDef,
   Channel,
   ChannelDef,
   Datum,
@@ -223,7 +225,7 @@ interface PosScale {
   /** The pixel for a value: a band's start for band scales. */
   at(value: unknown): number;
   bandwidth: number;
-  ticks: { at: number; label: string; rest?: boolean; end?: number }[];
+  ticks: { at: number; label: string; rest?: boolean; end?: number; header?: boolean }[];
   scene: SceneScale;
   linear?: LinearScale;
   band?: BandScale;
@@ -412,6 +414,51 @@ function buildPosScale(
     }
     // A vertical band axis lists from the top down.
     const bandRange: [number, number] = channel === 'y' ? [Math.min(...r), Math.max(...r)] : r;
+    const group = typeof first.group === 'string' ? { field: first.group } : first.group;
+    if (group && kind === 'band') {
+      // Categories under their groups' headers, groups in order of first appearance.
+      const groupOf = new Map<string, string>();
+      for (const leaf of leaves) {
+        const def = leaf.encoding[channel];
+        if (!def?.field) continue;
+        for (const row of leaf.rows) {
+          const cat = readField(row, def.field);
+          const g = readField(row, group.field);
+          if (cat !== undefined && cat !== null && g !== undefined && g !== null && !groupOf.has(asText(cat)))
+            groupOf.set(asText(cat), asText(g));
+        }
+      }
+      const groups: { name: string; members: string[] }[] = [];
+      for (const d of domain) {
+        const name = groupOf.get(d) ?? '';
+        let g = groups.find((x) => x.name === name);
+        if (!g) groups.push((g = { name, members: [] }));
+        g.members.push(d);
+      }
+      const band = groupedBandScale(
+        groups,
+        scaleDef?.reverse ? [bandRange[1], bandRange[0]] : bandRange,
+        scaleDef?.padding ?? 0.1,
+        group.header ?? 20,
+        group.gap ?? 4,
+      );
+      const half = band.bandwidth / 2;
+      const ticks: PosScale['ticks'] =
+        axis?.labels === false
+          ? []
+          : [
+              ...band.headers.map((h) => ({ at: h.at + h.size / 2, label: h.name, header: true })),
+              ...band.domain.map((d) => ({ at: band(d) + half, label: d })),
+            ];
+      return {
+        kind,
+        at: (v) => band(v),
+        bandwidth: band.bandwidth,
+        band,
+        ticks: overridden(ticks, axis),
+        scene: { channel, type: kind, domain: band.domain, range: bandRange },
+      };
+    }
     const band = bandScale(
       domain,
       scaleDef?.reverse ? [bandRange[1], bandRange[0]] : bandRange,
@@ -425,7 +472,7 @@ function buildPosScale(
       at: (v) => band(v),
       bandwidth: band.bandwidth,
       band,
-      ticks: axis?.labels === false ? [] : domain.map((d) => ({ at: band(d) + half, label: d })),
+      ticks: overridden(axis?.labels === false ? [] : domain.map((d) => ({ at: band(d) + half, label: d })), axis),
       scene: { channel, type: kind, domain, range: bandRange },
     };
   }
@@ -494,7 +541,12 @@ function buildPosScale(
       if (lo === hi) {
         if (isTime) [lo, hi] = [lo - 864e5, hi + 864e5];
         else [lo, hi] = lo === 0 ? [0, 1] : [Math.min(0, lo), Math.max(0, hi)];
-      } else if (isTime) [lo, hi] = padTime(lo, hi);
+      } else if (
+        isTime &&
+        leaves.some((l) => l.encoding[channel]?.field && l.mark.type !== 'line' && l.mark.type !== 'area')
+      )
+        // Dots and bars are padded in so the first and last are drawn whole; lines and areas run edge to edge.
+        [lo, hi] = padTime(lo, hi);
       domain = !isTime && (scaleDef?.nice ?? true) ? niceDomain(lo, hi, tickCount) : [lo, hi];
     }
   }
@@ -508,7 +560,7 @@ function buildPosScale(
       const cal = calendarOf(spec.time?.calendar);
       const raw = cal
         ? calendarTicks(cal, spec.time?.units, domain[0], domain[1], Math.max(4, tickCount * 2))
-        : gregorianTicks(domain[0], domain[1], tickCount);
+        : gregorianTicks(domain[0], domain[1], tickCount, axis?.format);
       ticks = raw.map((t) => ({
         at: linear(t.at),
         label: t.label,
@@ -529,9 +581,15 @@ function buildPosScale(
     at: (v) => linear(read(v)),
     bandwidth: 0,
     linear,
-    ticks,
+    ticks: overridden(ticks, axis),
     scene: { channel, type: kind, domain, range: r },
   };
+}
+
+/** An axis's ticks with the labels it overrides (`labelOverrides`) swapped in. */
+function overridden(ticks: PosScale['ticks'], axis: AxisDef | undefined): PosScale['ticks'] {
+  const o = axis?.labelOverrides;
+  return o ? ticks.map((t) => (t.label in o ? { ...t, label: o[t.label] } : t)) : ticks;
 }
 
 /**
@@ -814,7 +872,11 @@ function layoutCartesian(
   if (xs?.kind === 'time') scene.timeDomain = xs.scene.domain as [number, number];
 
   // Axes and grid, behind the data.
-  const axisDef = (ch: 'x' | 'y') => leaves.map((l) => l.encoding[ch]).find((d) => d?.field)?.axis;
+  // The axis as the first layer to say anything about it says it; else as the first to place the channel.
+  const axisDef = (ch: 'x' | 'y') => {
+    const defs = leaves.map((l) => l.encoding[ch]).filter((d) => d?.field);
+    return (defs.find((d) => d?.axis !== undefined) ?? defs[0])?.axis;
+  };
   const furnitureMark = (m: Partial<SceneMark> & Pick<SceneMark, 'kind' | 'role'>): SceneMark => ({
     layer: `axis`,
     index: -1,
@@ -825,7 +887,27 @@ function layoutCartesian(
   });
   if (ys && axisDef('y') !== null) {
     const grid = axisDef('y')?.grid ?? ys.kind === 'linear';
+    const left = axisDef('y')?.labelAlign === 'left';
     for (const t of ys.ticks) {
+      if (t.header) {
+        // A group's header row: its name in small capitals, against the margin's left edge.
+        marks.push(
+          furnitureMark({
+            kind: 'text',
+            role: 'axis',
+            x: left ? 0 : plot.x - 6,
+            y: t.at,
+            text: t.label.toUpperCase(),
+            fontSize: 10.5,
+            fontWeight: 600,
+            anchor: left ? 'start' : 'end',
+            baseline: 'middle',
+            fill: furniture.muted,
+            centre: { x: left ? 0 : plot.x - 6, y: t.at },
+          }),
+        );
+        continue;
+      }
       if (grid)
         marks.push(
           furnitureMark({
@@ -843,20 +925,44 @@ function layoutCartesian(
         furnitureMark({
           kind: 'text',
           role: 'axis',
-          x: plot.x - 6,
+          x: left ? 0 : plot.x - 6,
           y: t.at,
           text: t.label,
-          fontSize: 11,
-          anchor: 'end',
+          fontSize: ys.kind === 'band' && left ? 12 : 11,
+          anchor: left ? 'start' : 'end',
           baseline: 'middle',
-          fill: furniture.muted,
-          centre: { x: plot.x - 6, y: t.at },
+          fill: ys.kind === 'band' && left ? resolve('text') : furniture.muted,
+          centre: { x: left ? 0 : plot.x - 6, y: t.at },
         }),
       );
     }
+    const title = axisDef('y')?.title;
+    if (title)
+      // Over the top of the axis, inside the plot, reading across: no rotated text to tilt a head for.
+      marks.push(
+        furnitureMark({
+          kind: 'text',
+          role: 'axis',
+          x: plot.x + 2,
+          y: plot.y + 2,
+          text: `↑ ${title}`,
+          fontSize: 11,
+          anchor: 'start',
+          baseline: 'hanging',
+          fill: furniture.muted,
+          halo: resolve('surface'),
+          haloWidth: 4,
+          centre: { x: plot.x + 2, y: plot.y + 2 },
+        }),
+      );
   }
   if (xs && axisDef('x') !== null) {
-    const bottom = plot.y + plot.height;
+    // The axis line: under the plot (default) or over it, moved out by `offset` (negative moves it in).
+    const top = axisDef('x')?.orient === 'top';
+    const offset = axisDef('x')?.offset ?? 0;
+    const bottom = top ? plot.y - offset : plot.y + plot.height + offset;
+    const gapToLabels = axisDef('x')?.labelPadding ?? 6;
+    const labelY = top ? bottom - gapToLabels : bottom + gapToLabels;
     const grid = axisDef('x')?.grid ?? xs.kind === 'time';
     marks.push(
       furnitureMark({
@@ -894,7 +1000,7 @@ function layoutCartesian(
             x1: t.at,
             x2: t.at,
             y1: plot.y,
-            y2: bottom,
+            y2: plot.y + plot.height,
             stroke: furniture.border,
             strokeWidth: 1,
           }),
@@ -911,16 +1017,33 @@ function layoutCartesian(
           kind: 'text',
           role: 'axis',
           x,
-          y: bottom + 6,
+          y: labelY,
           text: t.label,
           fontSize: 11,
           anchor: time ? 'start' : 'middle',
-          baseline: 'hanging',
+          baseline: top ? 'alphabetic' : 'hanging',
           fill: furniture.muted,
-          centre: { x, y: bottom + 6 },
+          centre: { x, y: labelY },
         }),
       );
     }
+    const title = axisDef('x')?.title;
+    if (title)
+      // Under the tick labels at the axis's far end, pointing the way the values grow.
+      marks.push(
+        furnitureMark({
+          kind: 'text',
+          role: 'axis',
+          x: plot.x + plot.width,
+          y: top ? bottom - 24 : bottom + 24,
+          text: `${title} →`,
+          fontSize: 11,
+          anchor: 'end',
+          baseline: top ? 'alphabetic' : 'hanging',
+          fill: furniture.muted,
+          centre: { x: plot.x + plot.width, y: top ? bottom - 24 : bottom + 24 },
+        }),
+      );
   }
 
   // Where a datum sits along one channel: an interval (bars, rects, spans) or a point.
@@ -988,6 +1111,8 @@ function layoutCartesian(
     const discreteY = ys?.kind === 'band' || ys?.kind === 'point';
 
     if (m.type === 'line' || m.type === 'area') {
+      // Labels inside areas are drawn after every area of the layer, so no later fill covers one.
+      const areaLabels: SceneMark[] = [];
       const series = new Map<string, { rows: { d: Datum; i: number }[] }>();
       // One line per value of `detail`, or of the colour field: a slope per topic, a line per series.
       const seriesDef = leaf.encoding.detail?.field
@@ -1052,6 +1177,12 @@ function layoutCartesian(
             opacity: m.opacity ?? 0.85,
             centre: { x: mid[0], y: mid[1] },
           });
+          if (m.label) {
+            const name = seriesDef?.field ? display(readField(d0, seriesDef.field)) : leaf.name;
+            const label = thickestLabel(top, bottom, name, m, plot, resolve);
+            if (label)
+              areaLabels.push({ ...label, layer: leaf.name, index: -1, datum: null, role: 'label', selectable: false });
+          }
         }
         // Each point of a line is still a datum: invisible hit targets let it be hovered and selected.
         if (!m.decorative) {
@@ -1071,11 +1202,13 @@ function layoutCartesian(
           });
         }
       }
+      marks.push(...areaLabels);
       continue;
     }
 
     const dodged = m.type === 'point' && m.dodge ? dodgeLeaf(leaf, xs, ys, centreOf, sizeOf) : null;
-    const textStart = marks.length;
+    // Text marks are gathered first: placing them (tiers, pushing apart) needs all of a layer's labels.
+    const labels: Label[] = [];
     leaf.rows.forEach((d, i) => {
       const paint = paintFor(leaf, d, i, colour, resolve);
       const opacity = opacityOf(d, i) ?? m.opacity;
@@ -1136,6 +1269,24 @@ function layoutCartesian(
           opacity,
           centre: { x: x + w / 2, y: y + h / 2 },
         });
+        if (m.edge) {
+          // A solid strip along one side, at full strength whatever the bar's own opacity.
+          const side = m.edge.side ?? 'left';
+          const ew = Math.min(m.edge.width ?? 3, side === 'left' || side === 'right' ? w : h);
+          marks.push({
+            ...base,
+            selectable: false,
+            title: undefined,
+            kind: 'rect',
+            x: side === 'right' ? x + w - ew : x,
+            y: side === 'bottom' ? y + h - ew : y,
+            width: side === 'left' || side === 'right' ? ew : w,
+            height: side === 'top' || side === 'bottom' ? ew : h,
+            rx: Math.min(m.cornerRadius ?? 0, ew / 2),
+            fill: m.edge.color ? resolve(m.edge.color) : paint.fill,
+            centre: { x: x + w / 2, y: y + h / 2 },
+          });
+        }
       } else if (m.type === 'point') {
         const cx = centreOf(xs, leaf, 'x', d, i);
         const cy = centreOf(ys, leaf, 'y', d, i) + (dodged?.[i] ?? 0);
@@ -1226,7 +1377,8 @@ function layoutCartesian(
           : (m.text ?? '');
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
         if (m.fit && !fitsBox(leaf, xs, ys, d, i, text, m, x, y, intervalOf)) return;
-        marks.push({
+        const sub = leaf.encoding.text2 ? display(channelValue(leaf.encoding.text2, d, i), leaf.encoding.text2) : '';
+        const label: Label = {
           ...base,
           kind: 'text',
           x,
@@ -1240,10 +1392,17 @@ function layoutCartesian(
           opacity,
           ...haloOf(m, resolve),
           centre: { x, y },
-        });
+        };
+        if (sub) label.sub = sub;
+        if (m.contain) contain(label, m, plot);
+        labels.push(label);
       }
     });
-    if (m.type === 'text' && m.avoid) avoidOverlap(marks, textStart, m, resolve);
+    if (m.type === 'text') {
+      if (m.avoid?.tiers?.length) placeOnTiers(labels, m, plot, resolve, marks);
+      else if (m.avoid) avoidOverlap(labels, m, resolve, marks);
+      for (const label of labels) marks.push(...withParts(label, m, resolve));
+    }
   }
 }
 
@@ -1299,10 +1458,9 @@ function fitsBox(
  * Push a layer's labels apart along one axis, keeping their order, until neighbours are `gap` apart:
  * sweep down then up, so a crowd spreads around where it was rather than only one way.
  */
-function avoidOverlap(marks: SceneMark[], from: number, m: MarkDef, resolve: (n: string) => string) {
+function avoidOverlap(labels: SceneMark[], m: MarkDef, resolve: (n: string) => string, marks: SceneMark[]) {
   const axis = m.avoid?.axis ?? 'y';
   const gap = m.avoid?.gap ?? (m.fontSize ?? 11) + 3;
-  const labels = marks.slice(from).filter((k) => k.kind === 'text');
   const key = (k: SceneMark) => (axis === 'y' ? (k.y as number) : (k.x as number));
   const sorted = [...labels].sort((a, b) => key(a) - key(b));
   const was = sorted.map(key);
@@ -1343,6 +1501,201 @@ function avoidOverlap(marks: SceneMark[], from: number, m: MarkDef, resolve: (n:
       });
     }
   });
+}
+
+/**
+ * A label inside an area at its thickest point (skipping `inset` points at each end), kept inside
+ * the plot, or nothing when even that point is thinner than `minSize`.
+ */
+function thickestLabel(
+  top: [number, number][],
+  bottom: [number, number][],
+  name: string,
+  m: MarkDef,
+  plot: Scene['plot'],
+  resolve: (n: string) => string,
+): Omit<SceneMark, 'layer' | 'index' | 'datum' | 'role' | 'selectable'> | null {
+  const opts = typeof m.label === 'object' ? m.label : {};
+  const inset = opts.inset ?? 3;
+  let best = -1;
+  let thick = 0;
+  for (let j = inset; j < top.length - inset; j++) {
+    const t = Math.abs(bottom[j][1] - top[j][1]);
+    if (Number.isFinite(t) && t > thick) {
+      thick = t;
+      best = j;
+    }
+  }
+  if (best < 0 || thick < (opts.minSize ?? 16)) return null;
+  const fontSize = opts.fontSize ?? 11;
+  const fontWeight = opts.fontWeight ?? 600;
+  const half = textWidth(name, fontSize, fontWeight) / 2 + 6;
+  const x = Math.min(plot.x + plot.width - half, Math.max(plot.x + half, top[best][0]));
+  const y = (top[best][1] + bottom[best][1]) / 2;
+  const ink = typeof opts.color === 'object' ? (opts.color[name] ?? 'on-accent') : (opts.color ?? 'on-accent');
+  return {
+    kind: 'text',
+    x,
+    y,
+    text: name,
+    fontSize,
+    fontWeight,
+    anchor: 'middle',
+    baseline: 'middle',
+    fill: resolve(ink),
+    centre: { x, y },
+  };
+}
+
+/** A text mark while its layer's labels are placed: with its second line, laid out as its own mark after. */
+type Label = SceneMark & { sub?: string };
+
+/** How wide and tall a label is drawn, its second line included. */
+function labelBox(k: Label): { left: number; right: number; top: number; bottom: number } {
+  const fs = k.fontSize ?? 11;
+  const w = Math.max(textWidth(k.text ?? '', fs, k.fontWeight), k.sub ? textWidth(k.sub, fs - 1) : 0);
+  const h = fs * 1.2 + (k.sub ? (fs - 1) * 1.25 : 0);
+  const x = k.x as number;
+  const y = k.y as number;
+  const left = k.anchor === 'end' ? x - w : k.anchor === 'middle' ? x - w / 2 : x;
+  const top = k.baseline === 'hanging' ? y : k.baseline === 'alphabetic' ? y - fs : y - fs * 0.6;
+  return { left, right: left + w, top, bottom: top + h };
+}
+
+/**
+ * Keep a label inside the plot: past the right edge it moves to the left of its anchor (its `dx`
+ * mirrored, its alignment flipped), past the left edge to the right; still out, it is shifted in.
+ */
+function contain(k: Label, m: MarkDef, plot: Scene['plot']) {
+  const dx = m.dx ?? 0;
+  const right = plot.x + plot.width;
+  let box = labelBox(k);
+  if (box.right > right && k.anchor !== 'end') {
+    k.x = (k.x as number) - 2 * dx;
+    k.anchor = 'end';
+  } else if (box.left < plot.x && k.anchor !== 'start') {
+    k.x = (k.x as number) - 2 * dx;
+    k.anchor = 'start';
+  }
+  box = labelBox(k);
+  if (box.right > right) k.x = (k.x as number) - (box.right - right);
+  else if (box.left < plot.x) k.x = (k.x as number) + (plot.x - box.left);
+  k.centre = { x: k.x as number, y: k.y as number };
+}
+
+/**
+ * Labels on tiers below (or above) their anchors: taken left to right, each drops to the first tier
+ * where its box clears every label already there — the next tier down when it would hit its
+ * neighbour — and a leader draws the stem from the anchor to it. Past the last tier it takes the
+ * one where it overlaps least.
+ */
+function placeOnTiers(
+  labels: Label[],
+  m: MarkDef,
+  plot: Scene['plot'],
+  resolve: (n: string) => string,
+  marks: SceneMark[],
+) {
+  const tiers = m.avoid?.tiers ?? [];
+  const pad = m.avoid?.gap ?? 4;
+  const placed: { left: number; right: number; top: number; bottom: number }[][] = tiers.map(() => []);
+  const order = [...labels].sort((a, b) => (a.x as number) - (b.x as number));
+  for (const k of order) {
+    const anchor = { x: (k.x as number) - (m.dx ?? 0), y: (k.y as number) - (m.dy ?? 0) };
+    let best = 0;
+    let bestOverlap = Infinity;
+    for (let t = 0; t < tiers.length; t++) {
+      k.y = anchor.y + tiers[t] + (m.dy ?? 0);
+      if (m.contain) contain(k, m, plot);
+      const box = labelBox(k);
+      const overlap = placed[t].reduce(
+        (sum, b) => sum + Math.max(0, Math.min(box.right + pad, b.right) - Math.max(box.left - pad, b.left)),
+        0,
+      );
+      if (overlap === 0) {
+        best = t;
+        bestOverlap = 0;
+        break;
+      }
+      if (overlap < bestOverlap) {
+        best = t;
+        bestOverlap = overlap;
+      }
+    }
+    k.y = anchor.y + tiers[best] + (m.dy ?? 0);
+    if (m.contain) contain(k, m, plot);
+    placed[best].push(labelBox(k));
+    k.centre = { x: k.x as number, y: k.y };
+    if (m.avoid?.leader)
+      marks.push({
+        layer: k.layer,
+        index: -1,
+        datum: null,
+        role: 'label',
+        kind: 'line',
+        x1: anchor.x,
+        y1: anchor.y,
+        x2: anchor.x,
+        // Down to the label's first line, or up to its foot when it sits above.
+        y2: tiers[best] >= 0 ? labelBox(k).top + (k.fontSize ?? 11) * 0.9 : labelBox(k).bottom,
+        stroke: resolve('border-strong'),
+        strokeWidth: 1,
+        centre: { x: anchor.x, y: anchor.y },
+        selectable: false,
+        ...(k.unclipped ? { unclipped: true } : {}),
+      });
+  }
+}
+
+/**
+ * A label as drawn: a badge's pill behind it, the text, and its second line in smaller, muted type
+ * under the first.
+ */
+function withParts(k: Label, m: MarkDef, resolve: (n: string) => string): SceneMark[] {
+  const out: SceneMark[] = [];
+  const bg = typeof m.background === 'string' ? { color: m.background } : m.background;
+  if (bg) {
+    const box = labelBox(k);
+    const pad = bg.padding ?? 6;
+    const h = box.bottom - box.top + 4;
+    out.push({
+      layer: k.layer,
+      index: k.index,
+      datum: k.datum,
+      role: 'label',
+      kind: 'rect',
+      x: box.left - pad,
+      y: box.top - 2,
+      width: box.right - box.left + pad * 2,
+      height: h,
+      rx: bg.radius ?? h / 2,
+      fill: resolve(bg.color),
+      centre: k.centre,
+      selectable: false,
+      ...(k.unclipped ? { unclipped: true } : {}),
+    });
+  }
+  const { sub, ...main } = k;
+  out.push(main);
+  if (sub) {
+    const fs = (k.fontSize ?? 11) - 1;
+    const box = labelBox(k);
+    const y = box.top + (k.fontSize ?? 11) * 1.2;
+    out.push({
+      ...main,
+      role: 'label',
+      selectable: false,
+      title: undefined,
+      text: sub,
+      fontSize: fs,
+      fontWeight: undefined,
+      baseline: 'hanging',
+      y,
+      fill: resolve('text-muted'),
+      centre: { x: k.x as number, y },
+    });
+  }
+  return out;
 }
 
 /**

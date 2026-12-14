@@ -29,6 +29,7 @@ export const CHANNELS = [
   'opacity',
   'size',
   'text',
+  'text2',
   'key',
   'detail',
   'tooltip',
@@ -84,6 +85,10 @@ const MARK_KEYS = new Set([
   'avoid',
   'halo',
   'fit',
+  'contain',
+  'background',
+  'edge',
+  'label',
   'clip',
   'size',
   'shape',
@@ -113,11 +118,23 @@ const CHANNEL_KEYS = new Set([
   'title',
   'axis',
   'sort',
+  'group',
   'format',
   'legend',
 ]);
 const SCALE_KEYS = new Set(['type', 'domain', 'range', 'zero', 'nice', 'padding', 'paddingOuter', 'clamp', 'reverse']);
-const AXIS_KEYS = new Set(['title', 'tickCount', 'grid', 'format', 'labels']);
+const AXIS_KEYS = new Set([
+  'title',
+  'tickCount',
+  'grid',
+  'format',
+  'labels',
+  'labelOverrides',
+  'labelAlign',
+  'orient',
+  'offset',
+  'labelPadding',
+]);
 const TIME_KEYS = new Set(['clock', 'calendar', 'units', 'interactive', 'minSpan', 'maxSpan', 'view']);
 
 /** What the full grammar has and this one does not, with what to do instead. */

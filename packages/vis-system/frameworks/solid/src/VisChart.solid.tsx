@@ -464,7 +464,9 @@ export function VisChart(props: VisChartProps) {
         {focusedTitle()}
       </div>
       <div id={`${id}-table`} style={props.showTable ? { 'margin-top': `${scene().height + 8}px` } : VISUALLY_HIDDEN}>
-        <p>{text().summary}</p>
+        <p>
+          <For each={text().runs}>{(run) => (run.strong ? <strong>{run.text}</strong> : run.text)}</For>
+        </p>
         <For each={text().tables}>
           {(table) => (
             <table>
