@@ -61,26 +61,26 @@ export class Placement extends Ad4mModel {
   @Property({ through: 'we://node_type' })
   nodeType: string = '';
 
-  @Property({ through: 'we://x', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://x', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   x: number = 0;
 
-  @Property({ through: 'we://y', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://y', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   y: number = 0;
 
-  @Property({ through: 'we://width', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://width', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   width: number = 0;
 
-  @Property({ through: 'we://height', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://height', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   height: number = 0;
 
   /** Multiplier on the content drawn inside the card. 0 is unset; see `NodeStyle.contentScale`. */
-  @Property({ through: 'we://content_scale', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://content_scale', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   contentScale: number = 0;
 
-  @Property({ through: 'we://rotation', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://rotation', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   rotation: number = 0;
 
-  @Property({ through: 'we://z', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://z', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   z: number = 0;
 
   /** Design token or CSS colour. Empty is unset, so the canvas's own rules decide. */
@@ -91,7 +91,7 @@ export class Placement extends Ad4mModel {
   @Property({ through: 'we://card_shape' })
   cardShape: string = '';
 
-  @Property({ through: 'we://rank', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://rank', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   rank: number = 0;
 
   /**

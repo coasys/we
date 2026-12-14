@@ -59,6 +59,6 @@ export class EmbedBlock extends WeNode {
   @Property({ through: 'we://display_mode' })
   displayMode: string = 'card';
 
-  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   version: number = 0;
 }

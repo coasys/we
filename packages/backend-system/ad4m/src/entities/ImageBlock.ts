@@ -20,12 +20,12 @@ export class ImageBlock extends WeNode {
   @Property({ through: 'we://altText' })
   altText: string = '';
 
-  @Property({ through: 'we://width', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://width', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   width: number = 0;
 
-  @Property({ through: 'we://height', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://height', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   height: number = 0;
 
-  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   version: number = 0;
 }

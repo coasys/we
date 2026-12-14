@@ -27,6 +27,6 @@ export class CalloutBlock extends WeNode {
   @Property({ through: 'we://icon' })
   icon: string = '';
 
-  @Property({ through: 'we://version', datatype: 'xsd://decimal' })
+  @Property({ through: 'we://version', datatype: 'http://www.w3.org/2001/XMLSchema#decimal' })
   version: number = 0;
 }
