@@ -1,6 +1,6 @@
 /**
  * The Coasys tree's Social DNA: Record types (the space's own classes, then other apps', each with its
- * namespace), Flows (the flows written) and Templates, which holds the space's templates and then its
+ * namespace), Flow types (the flows written) and Templates, which holds the space's templates and then its
  * Themes, Views and Blocks. A class is a leaf: its records are on its page, not rows under it. At the
  * top, Flows lists each record still running, latest first. Built in and Policy are not in the tree;
  * they are on the Social DNA page.
@@ -12,7 +12,7 @@ export const name = "the Coasys tree's Social DNA";
 export const scenario = 'coasys:tree-dna';
 export const widths = [320];
 
-const ROWS = ['Flows', 'Social DNA', 'Record types', 'Templates'];
+const ROWS = ['Flows', 'Social DNA', 'Record types', 'Flow types', 'Templates'];
 
 export async function check({ evaluate, screenshot }) {
   const problems = [];
@@ -65,10 +65,10 @@ export async function check({ evaluate, screenshot }) {
     'Old process',
   ])
     if (has(row)) problems.push(`a "${row}" row`);
-  // Social DNA's rows, in order: Record types, Flows, Templates; and Templates' own, after it: Themes, Views, Blocks.
+  // Social DNA's rows, in order: Record types, Flow types, Templates; and Templates' own, after it: Themes, Views, Blocks.
   const dna = shown.findIndex((row) => /^Social DNA$/.test(row));
   if (dna < 0) problems.push('no Social DNA row without a count');
-  const order = ['Record types', 'Flows', 'Templates', 'Themes', 'Views', 'Blocks'].map((t) =>
+  const order = ['Record types', 'Flow types', 'Templates', 'Themes', 'Views', 'Blocks'].map((t) =>
     shown.findIndex((row, i) => i > dna && new RegExp(`^${t}\\d*$`).test(row)),
   );
   if (order.some((i, n) => i < 0 || (n > 0 && i < order[n - 1])))
@@ -81,9 +81,9 @@ export async function check({ evaluate, screenshot }) {
   else if (roof > gate) problems.push('the running records are not latest first');
   if (roof >= 0 && !shown[roof].endsWith('Checking'))
     problems.push(`a running record does not show its step: ${shown[roof]}`);
-  // Two Flows rows: the running ones at the top, and the flows written inside Social DNA.
+  // One Flows row, the running ones at the top; the flows written are Flow types, inside Social DNA.
   const flows = shown.filter((row) => /^Flows\d*$/.test(row));
-  if (flows.length !== 2) problems.push(`${flows.length} Flows rows, not two`);
+  if (flows.length !== 1) problems.push(`${flows.length} Flows rows, not one`);
   // A flow is a definition, so its own row carries no count, as a class's does not.
   if (!shown.includes('Review'))
     problems.push(`the flow written carries a count: ${shown.find((r) => r.startsWith('Review'))}`);

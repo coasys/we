@@ -986,8 +986,8 @@ describe('the Coasys cartridge', () => {
         });
       });
 
-      // Page and Canvas swap the whole pane, and the call somebody opened is theirs to find again.
-      it('stays open across a switch of mode', () => {
+      // The call somebody opened on the canvas is theirs to find again when they come back to it.
+      it('stays open after leaving the canvas', () => {
         expect((canvasPane.$localState as Record<string, { persist?: string }>).callView.persist).toBe(
           'coasys.canvas.callOpen',
         );

@@ -2599,8 +2599,7 @@ const borderWithHover = (): Scenario => ({
 });
 
 /**
- * A Coasys view's bar, with the Page / Canvas switch at its end, in Glow — on the Canvas side — and a
- * trail three steps long, the first two ways back up.
+ * A Coasys view's bar in Glow, with a trail three steps long, the first two ways back up.
  */
 const coasysBar = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -2638,7 +2637,7 @@ const coasysBar = (): Scenario => {
 
 /**
  * A running call's bar: Live, the way to the interpretation panel and the transcript export at its end,
- * beside Page and Canvas, in Glow.
+ * in Glow.
  */
 const coasysCallBar = (live = true): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -2674,10 +2673,6 @@ const coasysCallBar = (live = true): Scenario => {
   };
 };
 
-/**
- * The Coasys flows page, from the bundle itself, under Glow: one flow shown (`?flow=`) with three
- * records going through it, the second chosen (`?card=`) as a row under Flows chooses it.
- */
 /** The Coasys spec map: the page as the bundle carries it, in the theme it is seen in. */
 const coasysSpecMap = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -2737,7 +2732,11 @@ function hostStandIns(): Record<string, unknown> {
   return Object.fromEntries(keys.map((key) => [key, store()]));
 }
 
-const coasysFlowsPage = (): Scenario => {
+/**
+ * The Coasys flows page, from the bundle itself, under Glow: one flow shown (`?flow=`) with three
+ * records going through it, and `card` the one chosen (`?card=`), as a row under Flows chooses it.
+ */
+const coasysFlowsPage = (card = ''): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   const find = (node: unknown): SchemaNode | undefined => {
     if (!node || typeof node !== 'object') return undefined;
@@ -2779,7 +2778,7 @@ const coasysFlowsPage = (): Scenario => {
     tables: {},
     stores: {
       routeStore: {
-        params: { flow: 'review', card: 'r2' },
+        params: { flow: 'review', card },
         templateSegments: ['workflows'],
         setParam: () => {},
         navigate: () => {},
@@ -3947,7 +3946,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-bar': () => coasysCallBar(),
   'coasys:call-bar-ended': () => coasysCallBar(false),
   'coasys:calls-page': coasysCallsPage,
-  'coasys:flows-page': coasysFlowsPage,
+  'coasys:flows-page': () => coasysFlowsPage(),
+  'coasys:flows-record': () => coasysFlowsPage('r2'),
   'coasys:spec-map': coasysSpecMap,
   'viewSlot:own': () => viewSlotScenario('own'),
   'viewSlot:reader': () => viewSlotScenario('reader'),

@@ -56,13 +56,12 @@ The mint bar on the selected tree row is the tree's `selected` variant, which Gl
 (`components.tree.variants.selected`). Not reachable yet: the d12 flow diagrams and proposal cards,
 which are features of their own rather than a look.
 
-## Page and Canvas
+## The canvas
 
-The tree chooses what is in focus; the switch at the end of every bar says where to see it. Page opens
-the chosen thing's page. Canvas shows the space's canvas with that focus applied — a call dims what
-was not found in it, a person what they did not make, a flow what is not in use —
-or, for anything of Social DNA, the vocabulary map with that lit. The two maps stay apart: the canvas
-is what the space holds, arranged by people; the vocabulary is what it has defined, laid out by itself.
+The canvas is a page like the others: the tree's Canvas row opens it, and a dock can hold it. Over the
+canvas, a press on a Social DNA row does not leave it: the canvas draws the vocabulary map with that
+row lit. The two maps stay apart: the canvas is what the space holds, arranged by people; the
+vocabulary is what it has defined, laid out by itself.
 
 Social DNA's page is a graph in three bands, flows, models and templates (the `social-dna` seed in the
 `bands` layout). A line is drawn only for what the data says: a flow applies to the models it names, the
