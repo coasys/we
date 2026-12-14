@@ -7,7 +7,15 @@
  * is far easier to read, click and screenshot — and for a hierarchy, force layout is actively worse
  * than arithmetic.
  */
-import type { Layout, LayoutInput, LayoutRegion, LayoutResult, Placement, Point } from '@we/graph-protocol';
+import type {
+  Layout,
+  LayoutInput,
+  LayoutRegion,
+  LayoutResult,
+  LayoutRoute,
+  Placement,
+  Point,
+} from '@we/graph-protocol';
 import { CONTAINMENT_EDGE_TYPES } from '@we/graph-protocol';
 
 /** Roots are nodes nothing points at; failing that, the first node, so a cycle still draws. */
@@ -86,6 +94,11 @@ export interface TreeLayoutOptions {
    * centring them, using their drawn sizes — chips of different widths then read as a column.
    */
   align?: 'centre' | 'start';
+  /**
+   * `spread`: every line leaves its source's far face and enters its target's near face, lines that
+   * share a face spread along it rather than meeting at one point. Pair with `curve: 'smooth'`.
+   */
+  ports?: 'spread';
 }
 
 /** Ranks by the longest path from a root: a node comes after everything that leads to it. */
@@ -199,46 +212,103 @@ export function treeLayout(rawOptions?: Record<string, unknown>): Layout {
         return size ? (right ? size.width : size.height) : 0;
       };
       const regions: LayoutRegion[] = [];
+      const across = (id: string) => {
+        const size = input.sizes?.get(id);
+        return size ? (right ? size.height : size.width) : 0;
+      };
+      // With named levels the ranks are columns, so a rank is as far from the next as its widest box
+      // needs: a band holds its boxes with room to spare, and the gap between bands stays clear.
+      const pad = 10;
+      const bandGap = 10;
+      const broadest = Math.max(0, ...[...levels.values()].flat().map(extent));
+      const step = options.levelLabel ? Math.max(options.levelGap, broadest + pad * 2 + bandGap) : options.levelGap;
+      const sorted = [...levels].sort((a, b) => a[0] - b[0]);
 
-      for (const [level, unordered] of [...levels].sort((a, b) => a[0] - b[0])) {
+      for (const [level, unordered] of sorted) {
         const row = groupByParent(unordered, input.containment);
-        const along = level * options.levelGap;
+        const along = level * step;
         const deepest = Math.max(0, ...row.map(extent));
         row.forEach((id, index) => {
           // Centre each row against the widest, so the tree is symmetrical rather than left-ragged.
           const offset = (index - (row.length - 1) / 2) * options.siblingGap + (widest * options.siblingGap) / 2;
-          const shift = options.align === 'start' ? (extent(id) - deepest) / 2 : 0;
+          const shift = options.align === 'start' && !options.levelLabel ? (extent(id) - deepest) / 2 : 0;
           positions.set(id, right ? { x: along + shift, y: offset } : { x: offset, y: along + shift });
         });
-        if (options.levelLabel) {
-          const pad = 16;
-          const spread = (widest * options.siblingGap) / 2 + options.siblingGap;
-          // Equal bands, one per rank and a gap apart, so they read as columns rather than as boxes
-          // drawn round whatever each rank happens to hold.
-          const band = Math.min(
-            options.levelGap - 12,
-            Math.max(0, ...[...levels.values()].flat().map(extent)) + pad * 2,
-          );
-          const start = options.align === 'start' ? along - pad : along - band / 2;
-          const from = start;
-          const to = start + band;
-          const across = {
-            min: (widest * options.siblingGap) / 2 - spread,
-            max: (widest * options.siblingGap) / 2 + spread,
-          };
+      }
+      if (options.levelLabel) {
+        // Equal bands, one per rank and a gap apart, each centred on its rank and as deep as the boxes
+        // in all of them reach, with room above for the name.
+        const header = 26;
+        let min = Infinity;
+        let max = -Infinity;
+        for (const [id, at] of positions) {
+          const centre = right ? at.y : at.x;
+          min = Math.min(min, centre - across(id) / 2);
+          max = Math.max(max, centre + across(id) / 2);
+        }
+        const band = broadest + pad * 2;
+        for (const [level] of sorted) {
+          const from = level * step - band / 2;
+          const to = from + band;
+          const span = { min: min - pad - header, max: max + pad };
           regions.push({
             id: `level:${level}`,
             label: options.levelLabel.replace('{n}', String(level + 1)),
             caption: 'header',
             bounds: right
-              ? { minX: from, maxX: to, minY: across.min, maxY: across.max }
-              : { minX: across.min, maxX: across.max, minY: from, maxY: to },
+              ? { minX: from, maxX: to, minY: span.min, maxY: span.max }
+              : { minX: span.min, maxX: span.max, minY: from, maxY: to },
           });
         }
       }
-      return { positions: keepFixed(positions, input), ...(regions.length ? { regions } : {}) };
+      const routes = options.ports === 'spread' ? spreadPorts(input, positions, right, across) : undefined;
+      return {
+        positions: keepFixed(positions, input),
+        ...(regions.length ? { regions } : {}),
+        ...(routes ? { routes } : {}),
+      };
     },
   };
+}
+
+/**
+ * Each line leaves its source's far face and enters its target's near face, and where several share a
+ * face they are spread along it in the order of the nodes at their other ends, so none cross at the
+ * face and none share a point on it.
+ */
+function spreadPorts(
+  input: LayoutInput,
+  positions: Map<string, Placement>,
+  right: boolean,
+  across: (id: string) => number,
+): Map<string, LayoutRoute> {
+  const routes = new Map<string, LayoutRoute>();
+  const lateral = (id: string) => {
+    const at = positions.get(id);
+    return at ? (right ? at.y : at.x) : 0;
+  };
+  const spread = (ids: { edge: string; other: string }[], node: string) => {
+    const sorted = [...ids].sort((a, b) => lateral(a.other) - lateral(b.other));
+    const room = Math.max(0, across(node) - 12);
+    const pitch = sorted.length > 1 ? Math.min(7, room / (sorted.length - 1)) : 0;
+    return new Map(sorted.map((s, i) => [s.edge, (i - (sorted.length - 1) / 2) * pitch]));
+  };
+  const outgoing = new Map<string, { edge: string; other: string }[]>();
+  const incoming = new Map<string, { edge: string; other: string }[]>();
+  for (const edge of input.edges) {
+    outgoing.set(edge.source, [...(outgoing.get(edge.source) ?? []), { edge: edge.id, other: edge.target }]);
+    incoming.set(edge.target, [...(incoming.get(edge.target) ?? []), { edge: edge.id, other: edge.source }]);
+  }
+  const leave = new Map([...outgoing].flatMap(([node, ids]) => [...spread(ids, node)]));
+  const enter = new Map([...incoming].flatMap(([node, ids]) => [...spread(ids, node)]));
+  for (const edge of input.edges) {
+    routes.set(edge.id, {
+      source: right ? 'e' : 's',
+      target: right ? 'w' : 'n',
+      shift: { source: leave.get(edge.id) ?? 0, target: enter.get(edge.id) ?? 0 },
+    });
+  }
+  return routes;
 }
 
 export interface RadialLayoutOptions {

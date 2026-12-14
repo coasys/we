@@ -102,6 +102,7 @@ export const GRAPH_LIBRARY_PARTS: Record<string, GraphLibraryPart> = {
       key: [
         { label: 'Stewards', color: 'purple', kind: 'square' },
         { label: 'Garden WG', color: 'green', kind: 'square' },
+        { label: 'open seat', kind: 'outline' },
       ],
     }),
   },
@@ -115,7 +116,7 @@ export const GRAPH_LIBRARY_PARTS: Record<string, GraphLibraryPart> = {
       statuses: {
         done: { label: 'Done', color: 'green', mark: 'check' },
         doing: { label: 'In progress', color: 'blue', mark: 'half' },
-        todo: { label: 'To do', color: 'neutral', mark: 'dashed' },
+        todo: { label: 'To do', color: 'text-muted', mark: 'dashed' },
         blocked: { label: 'Blocked', color: 'red', mark: 'cross' },
       },
     }),

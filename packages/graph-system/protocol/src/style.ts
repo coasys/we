@@ -222,6 +222,15 @@ export interface NodeStyle {
   meta?: StyleValue<string>;
   /** Letters in a small disc at a chip's trailing end — who holds it. A field reference per node. */
   trailing?: StyleValue<string>;
+  /**
+   * A chip's people, drawn as overlapping discs of their first letters at the start of its second
+   * line — who holds a role. A list of names, or one name. A field reference per node.
+   */
+  avatars?: StyleValue<string | string[]>;
+  /** `edge`: a bar of the chip's colour down its left side — the colour names the group, quietly. */
+  accent?: 'edge';
+  /** A chip's label weight: 600 sets a card's title. Default 400 (600 on a solid chip). */
+  labelWeight?: number;
   /** Card width in world units. Only meaningful for `shape: 'card'`; defaults to a readable box. */
   width?: StyleValue<number>;
   /** Card height. Defaults to `width` × 0.75, roughly a post-it. */

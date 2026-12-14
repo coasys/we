@@ -67,7 +67,8 @@ import { boundsOf, Viewport } from './viewport';
 const FRAME_MARGIN = 16;
 
 /** A point moved across by `by`, which is how a layout shifts a line's end along a card's face. */
-const across = (point: Point, by = 0): Point => ({ x: point.x + by, y: point.y });
+const across = (point: Point, by = 0, side?: string): Point =>
+  side === 'e' || side === 'w' ? { x: point.x, y: point.y + by } : { x: point.x + by, y: point.y };
 
 /**
  * The id the connect gesture's preview is routed under.
@@ -2227,7 +2228,10 @@ export class GraphEngine {
       if (!from || !to) continue;
       const style = resolveStyle(edge, this.spec.edgeStyle);
       const route = this.routeOf(edge, patch, style);
-      const ends = { source: across(from, route.shift?.source), target: across(to, route.shift?.target) };
+      const ends = {
+        source: across(from, route.shift?.source, route.anchors.source),
+        target: across(to, route.shift?.target, route.anchors.target),
+      };
       const destination = routeEdge(
         edge.id,
         ends.source,
@@ -2767,8 +2771,8 @@ export class GraphEngine {
           card and wrong under everything else — a translucent one has a line running through its
           text, and a round node has one crossing it.
         */
-        const start = across(from, route.shift?.source);
-        const end = across(to, route.shift?.target);
+        const start = across(from, route.shift?.source, route.anchors.source);
+        const end = across(to, route.shift?.target, route.anchors.target);
         const routeThrough = (waypoints: Point[]) =>
           routeEdge(
             edge.id,
@@ -2875,7 +2879,7 @@ export class GraphEngine {
       // Drawn leg by leg: a spline through the layout's points would swing back over what they steer round.
       return { anchors, waypoints, bend: 1, curve: 'straight', shift: route.shift };
     }
-    return { anchors, waypoints: stored, bend: ignore ? 0 : 1, curve };
+    return { anchors, waypoints: stored, bend: ignore ? 0 : 1, curve, ...(route?.shift ? { shift: route.shift } : {}) };
   }
 
   /**

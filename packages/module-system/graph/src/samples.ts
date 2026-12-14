@@ -1708,6 +1708,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'purple',
         detail: '4 people',
+        holders: ['Aiko Tanaka', 'Noor Haddad', 'Jonas Berg', 'Maya Okafor'],
+        order: 0,
       },
     },
     {
@@ -1718,6 +1720,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'purple',
         detail: 'Aiko Tanaka',
+        holders: ['Aiko Tanaka'],
+        order: 1,
       },
     },
     {
@@ -1728,6 +1732,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'purple',
         detail: 'Aiko Tanaka',
+        holders: ['Aiko Tanaka'],
+        order: 2,
       },
     },
     {
@@ -1738,6 +1744,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'purple',
         detail: 'Hana Novak',
+        holders: ['Hana Novak'],
+        order: 3,
       },
     },
     {
@@ -1748,6 +1756,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'purple',
         detail: 'Noor Haddad',
+        holders: ['Noor Haddad'],
+        order: 4,
       },
     },
     {
@@ -1758,6 +1768,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'purple',
         detail: 'Noor Haddad',
+        holders: ['Noor Haddad'],
+        order: 5,
       },
     },
     {
@@ -1768,6 +1780,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'purple',
         detail: 'Lena Fischer',
+        holders: ['Lena Fischer'],
+        order: 6,
       },
     },
     {
@@ -1778,6 +1792,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'purple',
         detail: 'Jonas Berg',
+        holders: ['Jonas Berg'],
+        order: 7,
       },
     },
     {
@@ -1788,6 +1804,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'purple',
         detail: 'Jonas Berg',
+        holders: ['Jonas Berg'],
+        order: 8,
       },
     },
     {
@@ -1799,6 +1817,8 @@ export const ROLES: SampleGraph = {
         color: 'purple',
         detail: 'Open seat',
         open: true,
+        holders: [],
+        order: 9,
       },
     },
     {
@@ -1809,6 +1829,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'green',
         detail: '3 people',
+        holders: ['Maya Okafor', 'Tomás Reyes', 'Dev Patel'],
+        order: 10,
       },
     },
     {
@@ -1819,6 +1841,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'green',
         detail: 'Tomás Reyes',
+        holders: ['Tomás Reyes'],
+        order: 11,
       },
     },
     {
@@ -1829,6 +1853,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'green',
         detail: 'Tomás Reyes',
+        holders: ['Tomás Reyes'],
+        order: 12,
       },
     },
     {
@@ -1838,7 +1864,9 @@ export const ROLES: SampleGraph = {
       label: 'Water rota',
       data: {
         color: 'green',
-        detail: 'Kofi Mensah, Leila Farah',
+        detail: '2 people',
+        holders: ['Kofi Mensah', 'Leila Farah'],
+        order: 13,
       },
     },
     {
@@ -1849,6 +1877,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'green',
         detail: 'Leila Farah',
+        holders: ['Leila Farah'],
+        order: 14,
       },
     },
     {
@@ -1859,6 +1889,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'green',
         detail: 'Dev Patel',
+        holders: ['Dev Patel'],
+        order: 15,
       },
     },
     {
@@ -1869,6 +1901,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'green',
         detail: 'Dev Patel',
+        holders: ['Dev Patel'],
+        order: 16,
       },
     },
     {
@@ -1879,6 +1913,8 @@ export const ROLES: SampleGraph = {
       data: {
         color: 'green',
         detail: '3 people',
+        holders: ['Iris Chen', 'Hana Novak', 'Owen Price'],
+        order: 17,
       },
     },
   ],

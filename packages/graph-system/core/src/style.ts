@@ -270,7 +270,7 @@ const DEFAULT_NODE: Required<Pick<NodeVisual, 'shape' | 'size' | 'color' | 'labe
 };
 
 /** A chip's measures: half its height, its label size, and the room either side of the label. */
-const CHIP = { size: 11, labelSize: 11, pad: 10, dotPad: 19, markPad: 29 };
+const CHIP = { size: 11, labelSize: 11, pad: 10, dotPad: 19, markPad: 32 };
 
 /**
  * Advance widths of a sans-serif face, in ems, by character class — enough to size a box to its text
@@ -363,7 +363,14 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
     if (style.lead === 'initials') visual.initials = resolveName(style.initials, node) ?? initialsOf(label);
     if (style.lead === 'mark') visual.mark = resolveName(style.mark, node) ?? 'ring';
     if (style.fill === 'solid' || style.fill === 'surface') visual.fill = style.fill;
-    const weight = style.fill === 'solid' ? 600 : 400;
+    const weight = style.labelWeight ?? (style.fill === 'solid' ? 600 : 400);
+    if (style.labelWeight) visual.labelWeight = style.labelWeight;
+    if (style.accent === 'edge') visual.accent = 'edge';
+    const people = isFieldRef(style.avatars) ? readField(node, style.avatars.from) : style.avatars;
+    const avatars = (Array.isArray(people) ? people : typeof people === 'string' && people ? [people] : [])
+      .filter((p): p is string => typeof p === 'string' && p.length > 0)
+      .map((p) => p.trim().charAt(0).toUpperCase());
+    if (avatars.length) visual.avatars = avatars;
     const lead =
       style.lead === 'initials'
         ? height + 2
@@ -379,8 +386,13 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
     const trailing = resolveCaption(style.trailing, node);
     if (trailing) visual.trailing = trailing;
     const line = textWidth(label, labelSize, weight) + (meta ? 5 + textWidth(meta, labelSize - 1) : 0);
-    const text = Math.max(line, detail ? textWidth(detail, labelSize - 1) : 0);
-    visual.width = Math.ceil(lead + text + CHIP.pad + (trailing ? 20 : 0));
+    // Discs 14 across, each overlapping the last by 4, then a gap before the text.
+    const discs = avatars.length ? avatars.length * 10 + 4 + 5 : 0;
+    const text = Math.max(line, detail || discs ? discs + textWidth(detail ?? '', labelSize - 1) : 0);
+    const edge = style.accent === 'edge' ? 3 : 0;
+    // `width` is a least width for a chip: cards in one column read as a set when they match.
+    const least = style.width === undefined ? 0 : resolveNumber(style.width, node, metrics, 0);
+    visual.width = Math.max(least, Math.ceil(edge + lead + text + CHIP.pad + (trailing ? 20 : 0)));
     visual.height = height;
   }
   if (style.z !== undefined) {

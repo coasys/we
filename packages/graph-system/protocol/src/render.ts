@@ -38,6 +38,12 @@ export interface NodeVisual {
   meta?: string;
   /** Letters at a chip's trailing end. See `NodeStyle.badge`. */
   trailing?: string;
+  /** First letters of a chip's people. See `NodeStyle.avatars`. */
+  avatars?: string[];
+  /** See `NodeStyle.accent`. */
+  accent?: 'edge';
+  /** See `NodeStyle.labelWeight`. */
+  labelWeight?: number;
   color: string;
   borderColor?: string;
   borderWidth?: number;

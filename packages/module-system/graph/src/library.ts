@@ -30,7 +30,7 @@ export interface GraphKeyItem {
   label: string;
   color?: string;
   /** How the swatch is drawn: a dot (default), a rounded square for a group, or a line for an edge kind. */
-  kind?: 'dot' | 'square' | 'line' | 'dash' | 'dots';
+  kind?: 'dot' | 'square' | 'line' | 'dash' | 'dots' | 'outline';
 }
 
 /** A key: a swatch and a name for each kind, in a row. */
@@ -54,6 +54,12 @@ function swatch(item: GraphKeyItem): SchemaNode {
     return {
       type: 'Column',
       props: { width: '16px', height: '0', borderTop: `1.5px ${kind === 'dash' ? 'dashed' : 'dotted'} ${color}` },
+    };
+  // A dashed square: something present but empty — an open seat.
+  if (kind === 'outline')
+    return {
+      type: 'Column',
+      props: { width: '8px', height: '8px', border: `1px dashed ${item.color ?? 'border-strong'}`, r: '100' },
     };
   return { type: 'Column', props: { width: '8px', height: '8px', bg: color, r: kind === 'square' ? '100' : 'full' } };
 }
@@ -374,12 +380,14 @@ export function rolesChart(o: RolesChartOptions): SchemaNode {
       layout: {
         type: 'forest',
         options: {
-          card: { width: 116, height: 36 },
-          siblingGap: 12,
-          levelGap: 30,
-          treeGap: 48,
+          card: { width: 120, height: 40 },
+          siblingGap: 34,
+          levelGap: 48,
+          treeGap: 40,
           unattached: 'trees',
           stack: 'leaves',
+          // Circles and roles in the order the space keeps them, not by name.
+          sortBy: 'order',
         },
       },
       nodeStyle: [
@@ -387,16 +395,21 @@ export function rolesChart(o: RolesChartOptions): SchemaNode {
           style: {
             shape: 'chip',
             color: { from: 'data.color', fallback: 'neutral' },
-            size: 17,
+            fill: 'surface',
+            accent: 'edge',
+            width: 120,
+            size: 20,
             labelSize: 11.5,
-            lead: 'dot',
+            labelWeight: 600,
             detail: { from: 'data.detail' },
+            avatars: { from: 'data.holders' },
           },
         },
-        { when: { type: 'circle' }, style: { size: 20, labelSize: 12.5 } },
-        { when: { 'data.open': true }, style: { borderStyle: 'dashed', opacity: 0.8 } },
+        { when: { type: 'circle' }, style: { fill: 'tint', width: 200, size: 23, labelSize: 12.5 } },
+        { when: { 'data.open': true }, style: { borderStyle: 'dashed', accent: undefined } },
       ],
       edgeStyle: [{ style: { ...EDGE, curve: 'step' } }],
+      height: '350px',
     }),
   });
 }
@@ -426,8 +439,10 @@ export function taskDependencies(o: TaskDependenciesOptions): SchemaNode {
         shape: 'chip',
         lead: 'mark',
         fill: 'surface',
-        size: 17,
-        labelSize: 11.5,
+        width: 100,
+        size: 21,
+        labelSize: 12.5,
+        labelWeight: 600,
         detail: { from: 'data.due' },
         trailing: { from: 'data.assignee' },
         color: 'neutral',
@@ -450,10 +465,10 @@ export function taskDependencies(o: TaskDependenciesOptions): SchemaNode {
         options: {
           direction: 'right',
           rank: 'longest',
-          levelGap: 140,
-          siblingGap: 52,
+          levelGap: 120,
+          siblingGap: 62,
           levelLabel: 'Step {n}',
-          align: 'start',
+          ports: 'spread',
         },
       },
       nodeStyle,

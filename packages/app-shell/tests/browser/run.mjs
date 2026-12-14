@@ -195,7 +195,8 @@ async function main() {
     executablePath: CHROME,
     args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
   });
-  const page = await browser.newPage();
+  // `WE_BROWSER_DPR=2` photographs at a retina density, for side-by-sides against targets shot so.
+  const page = await browser.newPage({ deviceScaleFactor: Number(process.env.WE_BROWSER_DPR ?? 1) });
   // The window a case did not move is put back this way — see `setViewport` below.
   const defaultViewport = page.viewportSize();
   const pageErrors = [];

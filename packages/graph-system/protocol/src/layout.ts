@@ -163,8 +163,9 @@ export interface LayoutRoute extends EdgeAnchors {
   /** World points the line runs through, joined straight. */
   through?: Point[];
   /**
-   * How far across from the middle of its node's face each end of a line with `through` points sits, in
-   * world units — so lines that share a face do not share a point on it. For ends on an `n` or `s` side.
+   * How far along its node's face each end sits from the face's middle, in world units — so lines that
+   * share a face do not share a point on it. Across for an end on `n` or `s`, down for one on `e` or `w`.
+   * Holds with or without `through` points.
    */
   shift?: { source: number; target: number };
 }

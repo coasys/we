@@ -11,7 +11,11 @@
  * Wraps a downward layout (the forest), so the tree it stacks is still that layout's tree: the order of
  * siblings, the components side by side, the unattached zone.
  */
-import type { Layout, LayoutInput, LayoutResult, Placement } from '@we/graph-protocol';
+import type { Layout, LayoutInput, LayoutResult, LayoutRoute, Placement } from '@we/graph-protocol';
+
+/** How far a hung leaf sits in from its parent's left edge, and where the rail runs. */
+const INDENT = 24;
+const RAIL = 11;
 
 export function stacked(make: (options?: Record<string, unknown>) => Layout, id: string) {
   return (rawOptions?: Record<string, unknown>): Layout => {
@@ -50,10 +54,46 @@ export function stacked(make: (options?: Record<string, unknown>) => Layout, id:
           kids.forEach((kid, index) => {
             const width = input.sizes?.get(kid)?.width ?? card.width;
             const parentWidth = input.sizes?.get(parent)?.width ?? card.width;
-            positions.set(kid, { x: at.x - parentWidth / 2 + 12 + width / 2, y: at.y + (index + 1) * pitch });
+            positions.set(kid, { x: at.x - parentWidth / 2 + INDENT + width / 2, y: at.y + (index + 1) * pitch });
           });
         }
-        return { ...result, positions };
+        // A box above the columns was given a column's height too; it comes down to sit just over the
+        // row it heads, so the gap under it is the layout's own, not a column's worth of nothing.
+        for (const [nodeId, at] of positions)
+          if (!held.has(nodeId) && !hung.has(nodeId) && childrenOf.get(nodeId)?.length)
+            positions.set(nodeId, { ...at, y: at.y + deepest * pitch });
+        // One rail per column: down from just inside the parent's left edge, then in to each leaf.
+        const routes = new Map<string, LayoutRoute>(result.routes ?? []);
+        for (const edge of input.edges) {
+          const parent = positions.get(edge.source);
+          const leaf = positions.get(edge.target);
+          if (!parent || !leaf) continue;
+          if (!held.get(edge.source)?.includes(edge.target)) {
+            // A parent over a row: an elbow — down from its middle to halfway, across, and down into the
+            // top of the child, so siblings share one bar as an org chart's do.
+            const bottom = parent.y + (input.sizes?.get(edge.source)?.height ?? card.height) / 2;
+            const top = leaf.y - (input.sizes?.get(edge.target)?.height ?? card.height) / 2;
+            if (top <= bottom) continue;
+            const mid = (bottom + top) / 2;
+            routes.set(edge.id, {
+              source: 's',
+              target: 'n',
+              through: [
+                { x: parent.x, y: mid },
+                { x: leaf.x, y: mid },
+              ],
+            });
+            continue;
+          }
+          const inset = (input.sizes?.get(edge.source)?.width ?? card.width) / 2 - RAIL;
+          routes.set(edge.id, {
+            source: 's',
+            target: 'w',
+            shift: { source: -inset, target: 0 },
+            through: [{ x: parent.x - inset, y: leaf.y }],
+          });
+        }
+        return { ...result, positions, routes };
       },
       stop: () => inner?.stop?.(),
     };

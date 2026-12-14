@@ -4429,10 +4429,17 @@ export function GraphView(props: GraphViewProps) {
                       */}
                       <div
                         class="we-graph__chip"
+                        style={
+                          entry.visual.labelWeight
+                            ? { '--chip-label-weight': String(entry.visual.labelWeight) }
+                            : undefined
+                        }
                         classList={{
                           'we-graph__chip--solid': entry.visual.fill === 'solid',
                           'we-graph__chip--surface': entry.visual.fill === 'surface',
                           'we-graph__chip--bordered': (entry.visual.borderWidth ?? 0) > 0,
+                          'we-graph__chip--edge': entry.visual.accent === 'edge',
+                          'we-graph__chip--dashed': entry.visual.borderStyle === 'dashed',
                         }}
                       >
                         <Show when={entry.visual.lead === 'dot'}>
@@ -4462,7 +4469,18 @@ export function GraphView(props: GraphViewProps) {
                                 <span class="we-graph__chip-meta">{entry.visual.meta}</span>
                               </Show>
                             </span>
-                            <span class="we-graph__chip-detail">{entry.visual.detail}</span>
+                            <span class="we-graph__chip-detail">
+                              <Show when={entry.visual.avatars}>
+                                {(people) => (
+                                  <span class="we-graph__chip-avatars">
+                                    <For each={people()}>
+                                      {(letter) => <span class="we-graph__chip-avatar">{letter}</span>}
+                                    </For>
+                                  </span>
+                                )}
+                              </Show>
+                              {entry.visual.detail}
+                            </span>
                           </span>
                         </Show>
                         <Show when={entry.visual.trailing}>
