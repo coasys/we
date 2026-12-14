@@ -16,6 +16,7 @@
     }
   },
   "dependencies": {
+    "@we/calendar": "workspace:*",
     "@we/schema-shared": "workspace:*",
     "@we/template-fixtures": "workspace:*",
     "@we/template-kit": "workspace:*"

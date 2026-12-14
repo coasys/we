@@ -2651,6 +2651,9 @@ importers:
 
   packages/templates/cartridges:
     dependencies:
+      '@we/calendar':
+        specifier: workspace:*
+        version: link:../../calendar
       '@we/schema-shared':
         specifier: workspace:*
         version: link:../../schema-system/shared
