@@ -98,7 +98,7 @@ const CHANNEL_KEYS = new Set([
 ]);
 const SCALE_KEYS = new Set(['type', 'domain', 'range', 'zero', 'nice', 'padding', 'clamp', 'reverse']);
 const AXIS_KEYS = new Set(['title', 'tickCount', 'grid', 'format', 'labels']);
-const TIME_KEYS = new Set(['clock', 'calendar', 'units', 'interactive', 'minSpan', 'maxSpan']);
+const TIME_KEYS = new Set(['clock', 'calendar', 'units', 'interactive', 'minSpan', 'maxSpan', 'view']);
 
 /** What the full grammar has and this one does not, with what to do instead. */
 const KNOWN_GAPS: Record<string, string> = {
@@ -360,7 +360,16 @@ export function validateSpec(spec: unknown): VisProblem[] {
   unit(spec, 'spec', problems, true);
   if (!spec || typeof spec !== 'object') return problems;
   const s = spec as VisSpec & Record<string, unknown>;
-  if (s.time && typeof s.time === 'object') keys(s.time as Record<string, unknown>, TIME_KEYS, 'spec.time', problems);
+  if (s.time && typeof s.time === 'object') {
+    keys(s.time as Record<string, unknown>, TIME_KEYS, 'spec.time', problems);
+    const view = (s.time as Record<string, unknown>).view;
+    if (view !== undefined && view !== null) {
+      const v = view as Record<string, unknown>;
+      if (typeof view !== 'object' || Array.isArray(view) || !('from' in v) || !('to' in v))
+        problems.push({ path: 'spec.time.view', message: 'should be { from, to }, in ms or ISO dates' });
+      else keys(v, new Set(['from', 'to']), 'spec.time.view', problems);
+    }
+  }
   if (Array.isArray(s.slots)) {
     s.slots.forEach((slot, i) => {
       const at = slot?.at as unknown;

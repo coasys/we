@@ -235,6 +235,12 @@ const time: PluginEntry = {
     { name: 'interactive', type: 'boolean', description: 'Pan and zoom; default true.' },
     { name: 'minSpan', type: 'number', description: 'The narrowest view a zoom reaches, ms.' },
     { name: 'maxSpan', type: 'number', description: 'The widest, ms.' },
+    {
+      name: 'view',
+      type: '{ from, to }',
+      description:
+        'The range to open at, ms or ISO: put into the clock’s view when the chart opens and whenever it changes, never on an unrelated redraw.',
+    },
   ],
   example: '{ "time": { "clock": "main", "calendar": "mementer", "units": ["game", "spin", "play"] } }',
 };

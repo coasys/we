@@ -520,6 +520,15 @@ group('validateSpec', () => {
     );
   });
 
+  it('checks time.view: a from and a to', () => {
+    expect(validateSpec({ time: { clock: 'tale', view: { from: '2026-01-01', to: 1e12 } }, mark: 'point' })).toEqual(
+      [],
+    );
+    expect(validateSpec({ time: { view: { from: 1 } as never }, mark: 'point' }).map((p) => p.path)).toEqual([
+      'spec.time.view',
+    ]);
+  });
+
   it('says a line has no polar form', () => {
     expect(validateSpec({ mark: 'line', encoding: { theta: { field: 'a' } } }).map((p) => p.message)).toEqual([
       expect.stringMatching(/no polar form/),

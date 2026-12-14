@@ -695,4 +695,5 @@ VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer,
   - interactive: boolean — Pan and zoom; default true.
   - minSpan: number — The narrowest view a zoom reaches, ms.
   - maxSpan: number — The widest, ms.
+  - view: { from, to } — The range to open at, ms or ISO: put into the clock’s view when the chart opens and whenever it changes, never on an unrelated redraw.
   - Example: `{ "time": { "clock": "main", "calendar": "mementer", "units": ["game", "spin", "play"] } }`

@@ -87,13 +87,16 @@ scales are shared by every layer, with axes and grid drawn for them. Bars and ar
 
 ### Time
 
-`time: { clock, calendar, units, interactive, minSpan, maxSpan }` makes the x axis a time axis bound
+`time: { clock, calendar, units, interactive, minSpan, maxSpan, view }` makes the x axis a time axis bound
 to a clock. The axis is the clock's range in view, or its playing range when nothing has narrowed
 it, and dragging, the wheel, `+`/`-` and shift+arrows move the view. A globe or list on the same clock
 moves with the chart. The chart also contributes its data's span to the clock's range, leaving out
 decorative layers, so a scrubber on the clock reaches every datum. With `calendar` (a shipped id such
 as `mementer`, or a calendar document), ticks are named by the finest of `units` that fits. Without
-one, the ticks are gregorian. Without a clock the view belongs to the chart.
+one, the ticks are gregorian. Without a clock the view belongs to the chart. `view: { from, to }`
+is the range to open at. It goes into the clock's view when the chart opens and again whenever the
+value changes (compared by content), never on an unrelated redraw, so a timeline can open on a year
+or on the record the address names, and a drag after that stays where it was put.
 
 ## Interaction and access
 

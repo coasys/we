@@ -11,7 +11,7 @@
  * moves with the chart and the chart with them. Without a clock the view is the chart's own.
  */
 import { colorValueCss } from '@we/design-utils';
-import { describe, isPolarSpec, layout, type Scene, type SceneMark, timeExtent } from '@we/vis-core';
+import { describe, isPolarSpec, layout, type Scene, type SceneMark, timeExtent, toTime } from '@we/vis-core';
 import {
   children as resolveChildren,
   createEffect,
@@ -109,6 +109,24 @@ export function VisChart(props: VisChartProps) {
     if (c) c.setView(a, b);
     else setLocalView([a, b]);
   };
+
+  // The range the spec asks to open at: applied when it changes, compared by content, so a redraw
+  // that hands the same range again does not undo a drag.
+  const asked = createMemo(
+    () => {
+      const v = spec().time?.view;
+      if (!v) return null;
+      const [from, to] = [toTime(v.from), toTime(v.to)];
+      return Number.isFinite(from) && Number.isFinite(to) && to > from ? ([from, to] as const) : null;
+    },
+    null,
+    { equals: (a, b) => a?.[0] === b?.[0] && a?.[1] === b?.[1] },
+  );
+  createEffect(
+    on([asked, clock], ([range]) => {
+      if (range) setView(range[0], range[1]);
+    }),
+  );
 
   const scene = createMemo<Scene>(() => {
     const { width, height } = box();

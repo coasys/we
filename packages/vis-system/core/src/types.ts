@@ -175,6 +175,12 @@ export interface TimeDef {
   /** The narrowest and widest range a zoom may reach, in ms. */
   minSpan?: number;
   maxSpan?: number;
+  /**
+   * The range to show, ms or ISO dates: put into the clock's view (or the chart's own) when the chart
+   * opens and again whenever this value changes, never on an unrelated redraw — so a timeline opens
+   * on a year, or on the record the address names, and a drag after that is left alone.
+   */
+  view?: { from: number | string; to: number | string } | null;
 }
 
 export interface Padding {
@@ -184,7 +190,6 @@ export interface Padding {
   left?: number;
 }
 
-/** One drawable unit: a mark with its data, encoding and transforms, or a layer of them. */
 /**
  * Generated rows: one per number from `start` up to (not including) `stop`, `step` apart, each
  * `{ [as]: n }` (`as` defaults to `data`). Vega-Lite's word for it. For marks that come from a count
@@ -200,6 +205,7 @@ export interface SequenceDef {
 /** A layer's rows: a list, `{ values }`, or `{ sequence }`. */
 export type DataDef = { values: Datum[] } | { sequence: SequenceDef } | Datum[];
 
+/** One drawable unit: a mark with its data, encoding and transforms, or a layer of them. */
 export interface UnitSpec {
   /** Names the layer, for slots, selections and hit tests. */
   name?: string;

@@ -4,6 +4,7 @@
  */
 import { ClockRegistry } from '@we/clock';
 import type { Datum, VisSpec } from '@we/vis-core';
+import { createSignal } from 'solid-js';
 import { render } from 'solid-js/web';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
@@ -110,6 +111,30 @@ describe('VisChart', () => {
     const cartesian = (chart.querySelector('.we-vis') as HTMLElement).style;
     expect(cartesian.aspectRatio).toBe('');
     expect(cartesian.minHeight).toBe('120px');
+  });
+
+  it('opens at time.view, and applies it again only when it changes', () => {
+    const clocks = new ClockRegistry({ now: () => 0, frame: () => () => undefined });
+    const clock = clocks.get('tale');
+    const spec = (from: string, to: string): VisSpec => ({
+      width: 400,
+      height: 100,
+      time: { clock: 'tale', view: { from, to } },
+      mark: 'point',
+      encoding: { x: { field: 'at', type: 'temporal' } },
+    });
+    const [current, setCurrent] = createSignal(spec('2026-01-01', '2027-01-01'));
+    const host = document.createElement('div');
+    document.body.append(host);
+    dispose = render(() => <VisChart spec={current()} data={[{ at: '2026-07-01' }]} clocks={clocks} />, host);
+    expect(clock.get().viewFrom).toBe(Date.UTC(2026, 0, 1));
+    // A drag moves the view; the same range handed again (a redraw) leaves it where the drag put it.
+    clock.setView(Date.UTC(2026, 3, 1), Date.UTC(2027, 3, 1));
+    setCurrent(spec('2026-01-01', '2027-01-01'));
+    expect(clock.get().viewFrom).toBe(Date.UTC(2026, 3, 1));
+    // A different range is applied.
+    setCurrent(spec('2020-01-01', '2021-01-01'));
+    expect(clock.get().viewFrom).toBe(Date.UTC(2020, 0, 1));
   });
 
   it('follows a clock’s range in view, and pans it', () => {
