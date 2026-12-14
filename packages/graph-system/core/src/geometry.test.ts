@@ -1344,7 +1344,8 @@ describe('a spike in a blended outline', () => {
             if (now.length !== previous.length) broken.push(`${at}: ${now.length} samples, was ${previous.length}`);
             for (let i = 0; i < Math.min(now.length, previous.length); i += 1) {
               // Same direction, frame to frame — the set cannot shift under the blend (`toBeCloseTo(…, 9)`).
-              if (Math.abs(now[i].ux - previous[i].ux) >= 5e-10 || Math.abs(now[i].uy - previous[i].uy) >= 5e-10) {
+              // Written as "not close", so a NaN counts as moved.
+              if (!(Math.abs(now[i].ux - previous[i].ux) < 5e-10) || !(Math.abs(now[i].uy - previous[i].uy) < 5e-10)) {
                 broken.push(`${at}: direction ${i} moved`);
               }
               // And a tenth of the way is at most a tenth of the distance between the two shapes, which for
