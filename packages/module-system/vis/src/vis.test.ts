@@ -3,7 +3,7 @@ import { describe, expect, it } from 'vitest';
 
 import { VIS_CATALOG } from './catalog';
 import { eventsTimeline, ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from './fragments';
-import { createVisModule } from './index';
+import { createVisModule, LIBRARY_PARTS } from './index';
 
 const specOf = (node: { props?: Record<string, unknown> }) => node.props?.spec as VisSpec;
 
@@ -18,6 +18,7 @@ describe('the vis module', () => {
       'eventsTimeline',
       'activityChart',
       'roadmap',
+      ...Object.keys(LIBRARY_PARTS),
     ]);
     const fn = module.contributes?.functions?.find((f) => f.name === 'visProblems')?.fn as (o: {
       spec: unknown;
@@ -99,5 +100,19 @@ describe('eventsTimeline', () => {
     const lived = scene.marks.find((m) => m.layer === 'lived');
     expect(rule?.x1).toBeCloseTo((lived?.x ?? 0) + (lived?.width ?? 0));
     expect(rule?.x1).toBeGreaterThan(scene.plot.x + scene.plot.width * 0.9);
+  });
+
+  it('draws every library chart in the grammar as written', () => {
+    const charts = (node: unknown): Record<string, unknown>[] => {
+      if (!node || typeof node !== 'object') return [];
+      const n = node as { type?: string; props?: { spec?: Record<string, unknown> }; children?: unknown[] };
+      return [...(n.type === 'VisChart' && n.props?.spec ? [n.props.spec] : []), ...(n.children ?? []).flatMap(charts)];
+    };
+    expect(Object.keys(LIBRARY_PARTS)).toHaveLength(16);
+    for (const [id, part] of Object.entries(LIBRARY_PARTS)) {
+      const specs = charts(part.node);
+      expect(specs.length, id).toBeGreaterThan(0);
+      for (const spec of specs) expect(validateSpec(spec), id).toEqual([]);
+    }
   });
 });

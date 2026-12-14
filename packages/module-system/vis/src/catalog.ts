@@ -23,6 +23,12 @@ const marks: PluginEntry[] = [
     options: [
       { name: 'cornerRadius', type: 'number', description: 'Rounded corners, px.' },
       {
+        name: 'cornerRadiusEnd',
+        type: 'number',
+        description: 'Round only the data end (the top of a stack), leaving the baseline end square.',
+      },
+      { name: 'gap', type: 'number', description: 'px cut between touching fills: stacked segments, histogram bins.' },
+      {
         name: 'thickness',
         type: 'number',
         description: 'Across the axis, px: on a time axis, or narrower than a lane band (centred in it).',
@@ -49,6 +55,12 @@ const marks: PluginEntry[] = [
     description: 'A dot at x, y (or at theta, radius in a polar chart).',
     options: [
       { name: 'size', type: 'number', description: 'Area in square px; default 48.' },
+      { name: 'shape', type: "'circle' | 'square' | 'diamond'", description: 'Default circle.' },
+      {
+        name: 'dodge',
+        type: "true | { padding?, side?: 'both' | 'up' | 'down' }",
+        description: 'A beeswarm: each point moved off its row’s line the least it can until none overlap.',
+      },
       { name: 'shape', type: "'circle' | 'square'" },
     ],
     example:
@@ -59,7 +71,7 @@ const marks: PluginEntry[] = [
     category: 'mark',
     description: 'A line through the data sorted along x, one per color value. Cartesian only.',
     options: [
-      { name: 'interpolate', type: "'linear' | 'step'" },
+      { name: 'interpolate', type: "'linear' | 'step' | 'monotone' | 'basis'" },
       { name: 'strokeWidth', type: 'number' },
       { name: 'strokeDash', type: 'number[]' },
     ],
@@ -70,7 +82,7 @@ const marks: PluginEntry[] = [
     id: 'area',
     category: 'mark',
     description: 'A filled band under a line, or between y and y2; stacks by color. Cartesian only.',
-    options: [{ name: 'interpolate', type: "'linear' | 'step'" }],
+    options: [{ name: 'interpolate', type: "'linear' | 'step' | 'monotone' | 'basis'" }],
     example:
       '{ "mark": "area", "encoding": { "x": { "field": "day", "type": "temporal" }, "y": { "field": "count", "type": "quantitative" }, "color": { "field": "kind" } } }',
   },
@@ -100,6 +112,7 @@ const marks: PluginEntry[] = [
       { name: 'innerRadius', type: 'number | "N%"', description: 'px, or a share of the chart radius.' },
       { name: 'outerRadius', type: 'number | "N%"' },
       { name: 'padAngle', type: 'number', description: 'Gap between neighbours, radians.' },
+      { name: 'cornerRadius', type: 'number', description: 'Rounded corners, px.' },
     ],
     example:
       '{ "mark": { "type": "arc", "innerRadius": "60%", "padAngle": 0.01 }, "encoding": { "theta": { "field": "season", "type": "nominal" }, "color": { "field": "season" } } }',
@@ -111,6 +124,18 @@ const marks: PluginEntry[] = [
     options: [
       { name: 'text', type: 'string', description: 'The text when no text channel gives it.' },
       { name: 'radius', type: 'number | "N%"', description: 'Polar: how far out the label sits.' },
+      {
+        name: 'avoid',
+        type: "{ axis?: 'x' | 'y', gap?, leader? }",
+        description: 'Push this layer’s labels apart, keeping their order; leader draws a line back from a moved one.',
+      },
+      {
+        name: 'halo',
+        type: 'boolean | string',
+        description: 'A band of the surface behind the glyphs, for labels over ink.',
+      },
+      { name: 'fit', type: 'boolean', description: 'Hide a label that does not fit its x–x2, y–y2 box (a tile).' },
+      { name: 'clip', type: 'boolean', description: 'false draws in the margin: an end label beside the last point.' },
       { name: 'fontSize', type: 'number' },
       { name: 'fontWeight', type: 'number | string' },
       { name: 'align', type: "'left' | 'center' | 'right'" },
@@ -130,7 +155,10 @@ const channels: PluginEntry[] = [
     'x',
     'Horizontal position. temporal makes a time axis (bound to spec.time when given); nominal/ordinal a band axis; quantitative a linear one.',
   ),
-  channel('y', 'Vertical position. A nominal y lists lanes from the top down.'),
+  channel(
+    'y',
+    'Vertical position. A nominal y lists lanes from the top down. stack: zero, normalize (100%), center or wiggle (a streamgraph); stackOrder: insideOut.',
+  ),
   channel('x2', 'Where a bar, rect or rule ends along x: a span from x to x2.'),
   channel('y2', 'Where a bar, rect, rule or area ends along y.'),
   channel('theta', 'Angle, clockwise from twelve o’clock. Makes the chart polar.'),
@@ -150,6 +178,7 @@ const channels: PluginEntry[] = [
   channel('size', 'Point area; a quantitative field scales from 12 to 320 square px.'),
   channel('text', 'A text mark’s text; format applies to numbers.'),
   channel('key', 'A datum’s identity, so selection survives the data changing.'),
+  channel('detail', 'Splits lines and areas into one per value without colouring them: a slope per topic.'),
   channel(
     'tooltip',
     'What hovering a mark (and its row in the text alternative) shows; by default every encoded field.',
@@ -166,7 +195,8 @@ const transforms: PluginEntry[] = [
   {
     id: 'calculate',
     category: 'transform',
-    description: 'Add a field computed by a WE expression over datum, index and now (the current time, ms).',
+    description:
+      'Add a field computed by a WE expression over datum, index, count (the rows given; index == count - 1 is the last) and now (the current time, ms).',
     options: [{ name: 'as', type: 'string', description: 'The new field.' }],
     example: '{ "transform": [{ "calculate": "datum.minutes / 60", "as": "hours" }] }',
   },
@@ -174,28 +204,110 @@ const transforms: PluginEntry[] = [
     id: 'aggregate',
     category: 'transform',
     description:
-      'Group by fields and summarise: count, sum, mean, min, max, median, distinct. A channel may also aggregate itself (y: { field, aggregate: "sum" }).',
+      'Group by fields and summarise: count, sum, mean, min, max, median, q1, q3, distinct. A channel may also aggregate itself (y: { field, aggregate: "sum" }).',
     options: [
       { name: 'aggregate', type: '{ op, field?, as }[]' },
       { name: 'groupby', type: 'string[]' },
     ],
     example: '{ "transform": [{ "aggregate": [{ "op": "count", "as": "n" }], "groupby": ["author"] }] }',
   },
+  {
+    id: 'bin',
+    category: 'transform',
+    description:
+      'Bin a quantity into equal steps: each row gains its bin’s start and end. Count per bin with an aggregate after it. clamp folds values past the extent into the end bins (a "40+" bin).',
+    options: [
+      { name: 'bin', type: 'true | { step?, maxbins?, extent?, clamp? }' },
+      { name: 'field', type: 'string' },
+      { name: 'as', type: 'string | [start, end]' },
+    ],
+    example:
+      '{ "transform": [{ "bin": { "step": 2, "extent": [0, 40], "clamp": true }, "field": "days", "as": ["from", "to"] }, { "aggregate": [{ "op": "count", "as": "n" }], "groupby": ["from", "to"] }], "mark": "bar", "encoding": { "x": { "field": "from", "type": "quantitative" }, "x2": { "field": "to" }, "y": { "field": "n", "type": "quantitative" } } }',
+  },
+  {
+    id: 'quantile',
+    category: 'transform',
+    description: 'Quantiles of a field, one row per probability ({ prob, value }): a median or 90th percentile line.',
+    options: [
+      { name: 'quantile', type: 'string' },
+      { name: 'probs', type: 'number[]' },
+      { name: 'as', type: '[string, string]' },
+    ],
+    example:
+      '{ "transform": [{ "quantile": "days", "probs": [0.5] }], "mark": "rule", "encoding": { "x": { "field": "value", "type": "quantitative" } } }',
+  },
+  {
+    id: 'fold',
+    category: 'transform',
+    description:
+      'Turn several fields into rows: each row becomes one per field, with its name and value (key, value by default).',
+    options: [
+      { name: 'fold', type: 'string[]' },
+      { name: 'as', type: '[string, string]' },
+    ],
+    example: '{ "transform": [{ "fold": ["before", "after"], "as": ["period", "share"] }] }',
+  },
+  {
+    id: 'waffle',
+    category: 'transform',
+    description:
+      'Share cells (100 by default) out by a field, by largest remainder so they sum exactly, laid in columns: one row per cell with col and row. Draw with a rect on two ordinal axes.',
+    options: [
+      { name: 'waffle', type: 'string' },
+      { name: 'cells', type: 'number' },
+      { name: 'columns', type: 'number' },
+      { name: 'order', type: "'column' | 'row'" },
+    ],
+    example: '{ "transform": [{ "waffle": "members", "cells": 100, "columns": 10 }] }',
+  },
+  {
+    id: 'treemap',
+    category: 'transform',
+    description:
+      'A squarified treemap: rows are leaves sized by the field, grouped by groupby (outermost first). Emits leaves and groups with x0 y0 x1 y1 in pixels across the plot, depth, rank and leaf; encode with scale type identity.',
+    options: [
+      { name: 'treemap', type: 'string' },
+      { name: 'groupby', type: 'string[]' },
+      { name: 'paddingInner', type: 'number | number[]' },
+      { name: 'paddingTop', type: 'number | number[]' },
+      { name: 'ratio', type: 'number' },
+      { name: 'round', type: 'boolean' },
+    ],
+    example: '{ "transform": [{ "treemap": "posts", "groupby": ["area"], "paddingTop": [0, 20] }] }',
+  },
 ];
 
-const scales: PluginEntry[] = ['linear', 'band', 'point', 'ordinal', 'time'].map((id) => ({
+const scales: PluginEntry[] = [
+  'linear',
+  'log',
+  'sqrt',
+  'band',
+  'point',
+  'ordinal',
+  'time',
+  'threshold',
+  'identity',
+].map((id) => ({
   id,
   category: 'scale',
   description:
-    id === 'time'
-      ? 'Instants on a time axis; ticks come from spec.time.calendar’s units when one is named, else from the gregorian calendar.'
-      : id === 'linear'
-        ? 'Numbers. Options on a channel’s scale: domain, range, zero, nice, clamp, reverse.'
-        : id === 'band'
-          ? 'Categories as bands (bars); padding sets the gap.'
-          : id === 'point'
-            ? 'Categories as points (lines, dots).'
-            : 'Categories to colours, by scale.range.',
+    id === 'log'
+      ? 'Numbers spanning orders of magnitude; ticks at 1, 2 and 5 a decade.'
+      : id === 'sqrt'
+        ? 'Read by area: for sizes, and for radial bars (radius) so a wedge’s area tracks its value.'
+        : id === 'threshold'
+          ? 'Numbers to colours in steps: domain lists the breaks, range one more colour than breaks.'
+          : id === 'identity'
+            ? 'The value is pixels from the plot’s origin, for a layout transform (treemap) that placed the mark.'
+            : id === 'time'
+              ? 'Instants on a time axis; ticks come from spec.time.calendar’s units when one is named, else from the gregorian calendar.'
+              : id === 'linear'
+                ? 'Numbers. Options on a channel’s scale: domain, range, zero, nice, clamp, reverse.'
+                : id === 'band'
+                  ? 'Categories as bands (bars); padding sets the gap.'
+                  : id === 'point'
+                    ? 'Categories as points (lines, dots).'
+                    : 'Categories to colours, by scale.range.',
 }));
 
 const slots: PluginEntry[] = [

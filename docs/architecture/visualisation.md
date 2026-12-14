@@ -41,12 +41,23 @@ of dependencies.
 ```
 
 - **Marks:** `bar`, `rect`, `point`, `line`, `area`, `rule`, `text`, `arc`.
+- **Mark options** a designer reaches for: `cornerRadiusEnd` (round the data end of a bar, the top of
+  a stack), `gap` (pixels cut between touching fills), `interpolate` (`linear`, `step`, `monotone`,
+  `basis`), `cornerRadius` on arcs, a `diamond` point, `dodge` (a deterministic beeswarm), and for
+  labels `avoid` (push apart, with leaders), `halo`, `fit` (hide what does not fit its box) and
+  `clip: false` (draw in the margin, beside a line's end).
 - **Channels:** `x`, `y`, `x2`, `y2` (cartesian); `theta`, `theta2`, `radius`, `radius2` (polar);
-  `color`, `fill`, `stroke`, `opacity`, `size`, `text`, `key`, `tooltip`. A channel holds a `field`
-  with a `type` (`quantitative`, `nominal`, `ordinal`, `temporal`), or a constant `value`, and may
-  carry `aggregate`, `scale`, `stack`, `axis`, `sort`, `format` and a `condition`.
-- **Transforms:** `filter` and `calculate` (WE expressions over `datum`, `index` and `now`), and
-  `aggregate` with `groupby`.
+  `color`, `fill`, `stroke`, `opacity`, `size`, `text`, `key`, `detail`, `tooltip`. A channel holds a
+  `field` with a `type` (`quantitative`, `nominal`, `ordinal`, `temporal`), or a constant `value`, and
+  may carry `aggregate`, `scale`, `stack` (`zero`, `normalize`, `center`, `wiggle`) with
+  `stackOrder` (`insideOut`), `axis`, `sort`, `format` and a `condition`. Scales are `linear`, `log`,
+  `sqrt` (area-true radii), `band`, `point`, `time`, `threshold` (colour steps) and `identity`
+  (pixels a layout transform already placed). Constant `x`/`y` values are pixels from the plot's
+  origin.
+- **Transforms:** `filter` and `calculate` (WE expressions over `datum`, `index`, `count` and `now`),
+  `aggregate` with `groupby` (including `q1`, `median`, `q3`), `fold`, `bin` (with `clamp` for a
+  "40+" bin), `quantile`, `waffle` (cells by largest remainder) and `treemap` (squarified, with header
+  room and gaps per depth). Each is a page of maths in `vis-core` whose output is fixed by its input.
 - **Layers:** `layer: [...]` draws several units over one another. A layer inherits its parent's data
   and encoding, and the parent's transforms run first.
 - **Data:** the template's `data` prop for the top of the spec, or `data` (a list, or `{ values }`) on
@@ -132,13 +143,41 @@ and editable:
 Each ships as a part with sample data (`vis.seasonsWheel`, `vis.eventsTimeline`, `vis.activityChart`,
 `vis.roadmap`).
 
+### The chart library
+
+Sixteen everyday charts, each a fragment (in `library.ts`) that emits a card around a plain
+`VisChart`: a title, a line saying what it shows, a key, the chart and a summary. They take their
+data and field names, so a template binds one to its own records and keeps the drawing:
+
+| Part                  | Fragment                     | What it shows                                                 |
+| --------------------- | ---------------------------- | ------------------------------------------------------------- |
+| `vis.stackedBars`     | `stackedBars`                | Counts per period by series, stacked (or grouped)             |
+| `vis.rangeLine`       | `rangeLine`                  | A measure with its low–high band and an earlier period dashed |
+| `vis.sparklineList`   | `sparklineList`, `sparkline` | A row per item with a small line, each on its own scale       |
+| `vis.donut`           | `donutChart`, `progressRing` | Parts of a whole, and steps as progress rings                 |
+| `vis.activityHeatmap` | `activityHeatmap`            | A year of days as weeks × weekdays, in colour steps           |
+| `vis.scatter`         | `scatterChart`               | Two measures, sized by a third, with a ratio line             |
+| `vis.histogram`       | `histogram`                  | A spread in bins, the median and 90th percentile marked       |
+| `vis.gantt`           | `gantt`                      | Work in streams, progress solid over a pale track, milestones |
+| `vis.yearTimeline`    | `yearTimeline`               | Events sized by turnout on stems, programmes in lanes         |
+| `vis.cycleWheel`      | `cycleWheel`                 | A cycle as radial bars (area-true), grouped by an outer ring  |
+| `vis.streamgraph`     | `streamgraph`                | Series as layers round a moving centre (or stacked, or 100%)  |
+| `vis.slopeChart`      | `slopeChart`                 | Two periods, a line per item, the risers in the accent        |
+| `vis.kpiTiles`        | `kpiTiles`, `bulletChart`    | A tile per measure with a bullet against bands and a target   |
+| `vis.waffle`          | `waffleChart`                | A whole as a hundred squares                                  |
+| `vis.treemap`         | `treemapChart`               | A two-level whole as nested tiles                             |
+| `vis.beeswarm`        | `beeswarm`                   | Every value a dot, swarmed per group, medians marked          |
+
+Each was matched against a hand-built reference chart; what each needed and the engine lacked
+became engine vocabulary above rather than a special case in the chart.
+
 ## Limits
 
 - **The grammar is closed to authors.** A marketplace author composes specs. A new mark, transform or
   coordinate system is engine code in `vis-core`. That is deliberate: every mark gets theming,
   selection, the text alternative and canvas fallback, which an author-supplied renderer would not.
   `validateSpec()` and `visProblems()` name everything a spec uses outside the subset: facets,
-  concatenation, declared selections, maps, log scales, binning, time units and the other Vega-Lite
+  concatenation, declared selections, maps, pow scales, time units and the other Vega-Lite
   transforms. Each comes with what to do instead.
 - **Performance.** SVG draws comfortably to a couple of thousand marks. Past `canvasAbove` the chart
   switches to a canvas with geometric hit tests. Layout runs in full on every change (a pan re-lays

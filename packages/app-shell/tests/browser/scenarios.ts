@@ -11,7 +11,7 @@ import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/modu
 import { feedView } from '@we/module-feed';
 import { markAction, markState } from '@we/module-shared';
 import { transcriptLines } from '@we/module-transcribe';
-import { ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
+import { LIBRARY_PARTS, ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
 import {
   cardFace,
   cardShell,
@@ -1133,6 +1133,24 @@ const visCharts = (): Scenario => {
     tables: {},
   };
 };
+/**
+ * The chart library's sixteen parts, each in its card, under the light theme (`scale` 0) or the dark
+ * one (1) — the side-by-side against the hand-built targets. Each card carries `vis-<part>` as its id.
+ */
+const visLibrary = (index = 0): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: THEME_PRESETS[index === 1 ? 'dark' : 'light'].parameters,
+    props: { bg: 'page', p: '500', gap: '500', ax: 'start' },
+    children: Object.entries(LIBRARY_PARTS).map(([id, part]) => ({
+      type: 'Column',
+      props: { id: `vis-${id}`, ax: 'start' },
+      children: [part.node],
+    })),
+  },
+  tables: {},
+});
+
 /** The dial's centre: a pie of where the week went, itself a chart. */
 const activityRing: SchemaNode = ringChart({
   rings: [
@@ -4489,6 +4507,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'capture:bar': captureBarScenario,
   'capture:uses': captureBarUses,
   'vis:charts': visCharts,
+  'vis:library': visLibrary,
   'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
   'ds:pinned-page': pinnedPage(120),

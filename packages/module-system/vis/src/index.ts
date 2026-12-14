@@ -16,8 +16,11 @@ import { defineModule, type ModuleDefinition, type ModuleHost } from '@we/module
 import { validateSpec } from '@we/vis-core';
 
 import { sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from './fragments';
+import { LIBRARY_PARTS } from './parts';
 
 export { VIS_CATALOG } from './catalog';
+export * from './library';
+export { LIBRARY_PARTS, type LibraryPart } from './parts';
 export {
   activityChart,
   eventsTimeline,
@@ -78,6 +81,7 @@ export function createVisModule(visChartComponent: unknown): ModuleDefinition {
           label: 'Roadmap',
           description: 'Work in lanes on a time axis, coloured by state.',
         },
+        ...LIBRARY_PARTS,
       },
     },
   });
