@@ -12,7 +12,14 @@
  * carries a dependency far larger than the app around it. This is code-splitting inside one build —
  * Rollup still gives every chunk the same `solid-js`, so the single-instance guarantee holds.
  */
-import { deviceHints, engineChoiceFrom, imageryChoiceFrom, ionTokenFrom, resolveEngine } from '@we/module-globe';
+import {
+  deviceHints,
+  engineChoiceFrom,
+  imageryChoiceFrom,
+  ionTokenFrom,
+  resolveEngine,
+  streetsStyleFrom,
+} from '@we/module-globe';
 import { createMemo, lazy, Show } from 'solid-js';
 
 import { appClocks } from '../../../shared/clocks';
@@ -61,18 +68,27 @@ const MapLibreEngine = lazy(async () => {
         layerKinds={maplibreLayerKinds}
         clocks={appClocks()}
         imagery={imageryChoiceFrom(globeSettings())}
+        streetsStyle={streetsStyleFrom(globeSettings())}
       />
     ),
   };
 });
 
+/**
+ * A street map, `base: "streets"`, is always MapLibre's, whatever the setting: Cesium has no street
+ * style to draw. And the globe reads `base` once, so a change of base draws a new one — keyed here on
+ * the base, as the engine is keyed on the setting.
+ */
 export function GlobeOnDemand(props: Record<string, unknown>) {
   // The device does not change under a mounted globe; the setting can, and switches the engine.
   const device = deviceHints();
-  const engine = createMemo(() => resolveEngine(engineChoiceFrom(globeSettings()), device));
+  const streets = createMemo(() => props.base === 'streets');
+  const engine = createMemo(() => resolveEngine(engineChoiceFrom(globeSettings()), device, props.base));
+  /** Changes when the globe must be drawn anew: the engine, or the base within MapLibre. */
+  const drawing = createMemo(() => `${engine()}:${streets() ? 'streets' : 'earth'}`);
   return (
-    <Show when={engine() === 'maplibre'} fallback={<CesiumEngine {...props} />}>
-      <MapLibreEngine {...props} />
+    <Show when={drawing()} keyed>
+      {(key) => (key.startsWith('maplibre') ? <MapLibreEngine {...props} /> : <CesiumEngine {...props} />)}
     </Show>
   );
 }

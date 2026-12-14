@@ -11,11 +11,13 @@
  */
 import {
   createGlobeModule,
+  DEFAULT_STREETS_STYLE,
   engineChoiceFrom,
   GLOBE_LAYER_CATALOG,
   imageryChoiceFrom,
   ionTokenFrom,
   resolveEngine,
+  streetsStyleFrom,
 } from '@we/module-globe';
 import { layerKinds } from '@we/module-globe/layers';
 import { maplibreLayerKinds } from '@we/module-globe/layers-maplibre';
@@ -111,6 +113,12 @@ describe('globe module — which engine', () => {
     expect(resolveEngine('auto', { ...desktop, cores: 4 })).toBe('maplibre');
     // A browser that does not say is not assumed small.
     expect(resolveEngine('auto', {})).toBe('cesium');
+  });
+
+  it('draws a street map with MapLibre whatever the setting, since Cesium has no street style', () => {
+    expect(resolveEngine('cesium', {}, 'streets')).toBe('maplibre');
+    expect(resolveEngine('auto', { cores: 16 }, 'streets')).toBe('maplibre');
+    expect(resolveEngine('cesium', {}, 'earth')).toBe('cesium');
   });
 
   it('reads anything but a known engine as automatic', () => {
@@ -245,5 +253,23 @@ describe('globe module — imagery from settings', () => {
 
   it('still offers the ion token to layers that need one, whatever the imagery', () => {
     expect(ionTokenFrom({ imagery: 'nasa', ionAccessToken: ' ion-key ' })).toBe('ion-key');
+  });
+});
+
+describe('globe module — the street map style', () => {
+  it('is OpenFreeMap until somebody chooses another, at the deployment or for themselves', () => {
+    const setting = createGlobeModule(() => null).contributes?.settings?.find((s) => s.key === 'streetsStyle');
+    expect(setting?.levels).toEqual(['deployment', 'agent']);
+    expect(setting?.default).toBe(DEFAULT_STREETS_STYLE);
+    expect(streetsStyleFrom({})).toBe(DEFAULT_STREETS_STYLE);
+    expect(streetsStyleFrom({ streetsStyle: ' https://example.org/style.json ' })).toBe(
+      'https://example.org/style.json',
+    );
+  });
+
+  it("is none — the fallback drawn from the app's own imagery — when set empty or not a web address", () => {
+    for (const streetsStyle of ['', '  ', 'javascript:alert(1)', 'tiles.example.org/style', 4]) {
+      expect(streetsStyleFrom({ streetsStyle }), String(streetsStyle)).toBeUndefined();
+    }
   });
 });

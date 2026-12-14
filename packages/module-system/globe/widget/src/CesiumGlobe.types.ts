@@ -28,6 +28,29 @@ export interface GlobeClockOptions extends ClockSettings {
  */
 export type GlobeView = { longitude: number; latitude: number; zoom?: number } | GeoBounds;
 
+/**
+ * What a globe is showing, handed to `onView` as it moves: the area in view, in degrees, and the
+ * centre and zoom it is seen from, counted as `GlobeView.zoom` counts them. `east` is less than `west`
+ * when the view crosses the antimeridian. Pass the area to `inArea` to keep only the rows in view.
+ */
+export interface GlobeViewEvent extends GeoBounds {
+  longitude: number;
+  latitude: number;
+  zoom: number;
+}
+
+/**
+ * What the earth is drawn as. `earth` is the globe, from space down to the ground. `streets` is a flat
+ * street map, the kind a person reads to find a place: roads, names, parks, no curvature.
+ */
+export type GlobeBase = 'earth' | 'streets';
+
+/** Controls drawn over the globe. */
+export interface GlobeControls {
+  /** Buttons to zoom in and out, for a mouse with no wheel and a person who has not found pinching. */
+  zoom?: boolean;
+}
+
 /** A commercial imagery provider and the key to reach it. See `imagery.ts`. */
 export interface ImageryChoice {
   provider: 'ion' | 'esri' | 'mapbox';
@@ -75,4 +98,24 @@ export interface CesiumGlobeProps {
    * country its events are in. Once: turning the globe afterwards is left alone.
    */
   fit?: boolean;
+  /**
+   * What the earth is drawn as: `earth`, the globe (the default), or `streets`, a flat street map. A
+   * street map is always drawn by MapLibre, whichever engine is set, since Cesium has no street style;
+   * it is flat, north up, and cannot be tilted or turned. Read once: the host draws a new globe when
+   * it changes.
+   */
+  base?: GlobeBase;
+  /**
+   * The street map's style, a MapLibre style URL. Injected by the host from the globe module's
+   * `streetsStyle` setting. Unreachable, the street map is drawn from the imagery the globe always
+   * has, so it is never blank.
+   */
+  streetsStyle?: string;
+  /** Controls drawn over the globe. Absent: none, as before. */
+  controls?: GlobeControls;
+  /**
+   * Runs whenever the globe stops moving, and once when it opens, with what is in view — for a list
+   * beside the map that keeps to the area shown. See {@link GlobeViewEvent}.
+   */
+  onView?: (view: GlobeViewEvent) => void;
 }

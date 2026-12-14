@@ -8,7 +8,7 @@ import { indexAreas } from './areas';
 import { clusterCellDegrees, ClusterLevels, clusterPoints } from './cluster';
 import { FeatureDiffer } from './diff';
 import { areaFeatures, hexFeatures, pathFeatures, pointFeatures } from './features';
-import { arcPositions, distance } from './geo';
+import { arcPositions, distance, normaliseArea } from './geo';
 import { flattenRow, readNumber } from './rows';
 
 const members = [
@@ -331,5 +331,24 @@ describe('diffing', () => {
     );
     expect(recoloured.changed.map((f) => f.id)).toEqual(['b']);
     expect(recoloured.removed).toEqual(['a']);
+  });
+});
+
+describe('normaliseArea', () => {
+  it('keeps an ordinary area as it is', () => {
+    expect(normaliseArea(-1, 51, 1, 52)).toEqual({ west: -1, south: 51, east: 1, north: 52 });
+  });
+
+  it('wraps an area a web map panned past 180, crossing the antimeridian as east < west', () => {
+    expect(normaliseArea(170, -30, 190, 0)).toEqual({ west: 170, south: -30, east: -170, north: 0 });
+    expect(normaliseArea(190, -30, 200, 0)).toEqual({ west: -170, south: -30, east: -160, north: 0 });
+  });
+
+  it('is the whole way round when the view spans it all, and clamps the poles', () => {
+    expect(normaliseArea(-300, -100, 300, 100)).toEqual({ west: -180, south: -90, east: 180, north: 90 });
+  });
+
+  it('ends at 180 rather than -180 when the area stops at the antimeridian', () => {
+    expect(normaliseArea(170, 0, 180, 10)).toEqual({ west: 170, south: 0, east: 180, north: 10 });
   });
 });

@@ -1,2 +1,10 @@
 export { CesiumGlobe } from './CesiumGlobe.solid';
-export type { CesiumGlobeProps, GlobeClockOptions, GlobeView, ImageryChoice } from './CesiumGlobe.types';
+export type {
+  CesiumGlobeProps,
+  GlobeBase,
+  GlobeClockOptions,
+  GlobeControls,
+  GlobeView,
+  GlobeViewEvent,
+  ImageryChoice,
+} from './CesiumGlobe.types';

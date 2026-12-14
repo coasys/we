@@ -21,6 +21,7 @@
 import { defineModule, type ModuleDefinition, type ModuleHost } from '@we/module-shared';
 
 import { createGlobeStore } from './store';
+import { DEFAULT_STREETS_STYLE } from './streets';
 
 /**
  * Build the module definition.
@@ -48,6 +49,7 @@ export function createGlobeModule(cesiumGlobeComponent: unknown): ModuleDefiniti
           'network:cesium-ion',
           'network:arcgis.com',
           'network:mapbox.com',
+          'network:tiles.openfreemap.org',
         ],
       },
     },
@@ -133,6 +135,18 @@ export function createGlobeModule(cesiumGlobeComponent: unknown): ModuleDefiniti
           default: '',
           levels: ['deployment', 'agent'],
         },
+        {
+          key: 'streetsStyle',
+          label: 'Street map style',
+          description:
+            'What a street map is drawn with, for templates that show streets rather than the globe: a MapLibre ' +
+            "style URL. The default is OpenFreeMap's Positron, from OpenStreetMap data, which needs no account. " +
+            'Leave it empty, or offline, and the street map is drawn from the imagery the app carries, without ' +
+            'street detail.',
+          type: 'string',
+          default: DEFAULT_STREETS_STYLE,
+          levels: ['deployment', 'agent'],
+        },
       ],
     },
     createStore: createGlobeStore,
@@ -145,3 +159,4 @@ export const createModule = (host: ModuleHost): ModuleDefinition => createGlobeM
 export { GLOBE_LAYER_CATALOG } from './catalog';
 export { type DeviceHints, deviceHints, engineChoiceFrom, type GlobeEngineChoice, resolveEngine } from './engine';
 export { type ImageryChoice, imageryChoiceFrom, ionTokenFrom } from './imagery';
+export { DEFAULT_STREETS_STYLE, streetsStyleFrom } from './streets';

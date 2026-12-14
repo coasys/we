@@ -51,6 +51,21 @@ MapLibre's own lines lie on the ground, so a `pathsLayer` arc is drawn there by 
 (`src/maplibre/arcs.ts`) projected by MapLibre's own shader code, rather than by deck.gl, which would
 be several hundred kilobytes on the engine that exists to be light.
 
+## Street maps
+
+`base: "streets"` on the globe draws a flat street map instead of the earth from space: roads,
+names, parks, north up, no tilt or turn, for finding a place rather than seeing the world. It is
+always MapLibre's, whatever the `engine` setting — Cesium has no vector street style — and the same
+planet layers draw on it. The style is the globe module's `streetsStyle` setting, a MapLibre style
+URL, by default OpenFreeMap's Positron (OpenStreetMap data, no account). It is fetched before the map
+is made; unreachable, empty or not a style, the street map is drawn from the Natural Earth imagery the
+app serves, so it is blurry close in but never blank.
+
+Beside a map, `onView` reports what is shown — `{ west, south, east, north, longitude, latitude,
+zoom }`, when the map stops moving and once as it opens — and the `places` function catalog's
+`inArea` keeps a list to it. `controls: { zoom: true }` adds zoom buttons on either engine, drawn in
+the theme's roles.
+
 ## Time
 
 A globe can follow a **clock** (`@we/clock`): `clock: "events"` names one of the app's clocks, the
