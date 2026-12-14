@@ -94,13 +94,20 @@ export function VisChart(props: VisChartProps) {
   );
 
   // The chart's data reaches into the clock's range, so a scrubber on the same clock covers it.
+  // Compared by value and withdrawn only when the clock changes or the chart goes: data that reads
+  // the clock (a stack as wide as the view) redraws on every clock change, and withdrawing and
+  // re-adding the same span each time would be two more changes, and so on without end.
+  const extent = createMemo(() => timeExtent(spec(), props.data, now()), null, {
+    equals: (a, b) => (a === null ? b === null : b !== null && a[0] === b[0] && a[1] === b[1]),
+  });
+  let contributed: ReturnType<typeof clock>;
   createEffect(() => {
     const c = clock();
-    if (!c) return;
-    const extent = timeExtent(spec(), props.data, now());
-    c.contribute(`vis:${id}`, extent);
-    onCleanup(() => c.contribute(`vis:${id}`, null));
+    if (contributed && contributed !== c) contributed.contribute(`vis:${id}`, null);
+    contributed = c;
+    c?.contribute(`vis:${id}`, extent());
   });
+  onCleanup(() => contributed?.contribute(`vis:${id}`, null));
 
   const view = () => (clock() ? clockView() : localView()) ?? undefined;
   const setView = (from: number, to: number) => {

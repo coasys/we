@@ -137,6 +137,35 @@ describe('VisChart', () => {
     expect(clock.get().viewFrom).toBe(Date.UTC(2020, 0, 1));
   });
 
+  it('tells the clock its span only when the span changes', () => {
+    const clocks = new ClockRegistry({ now: () => 0, frame: () => () => undefined });
+    const clock = clocks.get('tale');
+    const spec: VisSpec = {
+      width: 400,
+      height: 100,
+      time: { clock: 'tale' },
+      mark: 'point',
+      encoding: { x: { field: 'at', type: 'temporal' } },
+    };
+    const [data, setData] = createSignal<Datum[]>([{ at: '2026-01-01' }, { at: '2026-06-01' }]);
+    const host = document.createElement('div');
+    document.body.append(host);
+    dispose = render(() => <VisChart spec={spec} data={data()} clocks={clocks} />, host);
+    const first = clock.get().from as number;
+    expect(first).toBeLessThanOrEqual(Date.UTC(2026, 0, 1));
+    const changes: string[] = [];
+    clock.subscribe((_s, cause) => changes.push(cause));
+    // New rows covering the same span: the clock hears nothing (data that reads the clock would loop).
+    setData([{ at: '2026-01-01' }, { at: '2026-03-01' }, { at: '2026-06-01' }]);
+    expect(changes).toEqual([]);
+    setData([{ at: '2025-01-01' }, { at: '2026-06-01' }]);
+    expect(changes).toEqual(['change']);
+    expect(clock.get().from as number).toBeLessThan(first);
+    dispose?.();
+    dispose = undefined;
+    expect(clock.get().from).toBe(null);
+  });
+
   it('follows a clock’s range in view, and pans it', () => {
     const frames: (() => void)[] = [];
     const clocks = new ClockRegistry({ now: () => 0, frame: (cb) => (frames.push(cb), () => undefined) });
