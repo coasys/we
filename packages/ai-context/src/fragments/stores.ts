@@ -1341,6 +1341,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingEarnings:
         'HostingEarnings | null — incoming HOT on the loaded history page (not lifetime revenue; may include gifts/refunds): total, count, recent[{amount, from, date}], perUser[{email, total, count}] when payers match hosted users, scope note',
       hostingTransferReview: 'string — the transfer awaiting typed SEND confirmation; empty when none',
+      hostingReachabilityStatus:
+        'string — result of the last public URL check (empty before any check); shown in the reachability step',
+      hostingReachabilityVerified:
+        'boolean — the entered public URL answered over HTTPS and WSS; gates continuing past the reachability step',
 
       canManageTrust: 'boolean — gate the trusted-agents section on this',
       canManageNetwork: 'boolean — gate the peer-network section on this',
@@ -1411,6 +1415,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingReviewTransfer:
         '(recipient: string, amount: string): checks a transfer (agent key or hosted user email; positive decimal) and holds it for confirmation',
       hostingCancelTransfer: '(): drops the held transfer',
+      hostingPublicUrlChanged: '(input: string): records an edited public URL and clears the previous verification',
+      hostingVerifyReachability: '(input: string): checks that the public URL answers this executor over HTTPS and WSS',
+      hostingUpdateListingUrl:
+        '(name?: string, description?: string, location?: string): publishes the verified URL and optional profile to the hosting-index directory',
       hostingConfirmTransfer:
         "(confirmation: string): sends the held transfer when confirmation is 'SEND'; one send per review",
 
