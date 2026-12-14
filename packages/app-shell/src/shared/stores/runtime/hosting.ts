@@ -33,6 +33,8 @@ export type HostingMembers = Pick<
   | 'hostingAccountEmail'
   | 'hostingAccountStage'
   | 'hostingEnabled'
+  | 'hostingBlockReason'
+  | 'hostingBlockDetails'
   | 'hostingSetEnabled'
   | 'hostingWizardStep'
   | 'hostingWizardEdit'
@@ -67,6 +69,14 @@ export type HostingMembers = Pick<
 >;
 
 export type HostingWizardStep = 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'dashboard';
+
+export const HOSTING_CUSTODY_BLOCK =
+  "This desktop app keeps your identity's master key on this computer (custody channel). Hosting other people needs multi-user mode, which the executor refuses while that channel is open, so another person's session could never reach your key.";
+
+function custodyRefusal(error: unknown): boolean {
+  const message = error instanceof Error ? error.message : String(error);
+  return /CUSTODY_CHANNEL_WITH_MULTI_USER_ERROR|refusing the custody channel with multi-user mode/i.test(message);
+}
 
 export const EMAIL_UNVERIFIED_MESSAGE =
   'The hosting index needs your email verified before this node can join. Enter the code from the email, or send a new one.';
@@ -107,6 +117,8 @@ export interface HostingDeps {
 export function createHosting(deps: HostingDeps): HostingMembers {
   const { reactivity: r, credential } = deps;
   const index = deps.index ?? new HostingIndexClient();
+  const [blockReason, setBlockReason] = r.signal('');
+  const [blockDetails, setBlockDetails] = r.signal('');
   const [busy, setBusy] = r.signal(false);
   const [error, setError] = r.signal('');
   const [progress, setProgress] = r.signal('');
@@ -171,6 +183,8 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     setRawHistory(null);
     setTransfer(null);
     setEnabled(null);
+    setBlockReason('');
+    setBlockDetails('');
     setModeConfirmed(false);
     setPricesConfirmed(false);
     setEditing(null);
@@ -207,7 +221,12 @@ export function createHosting(deps: HostingDeps): HostingMembers {
       }
     } catch (e) {
       if (current()) {
-        if (isEmailUnverifiedError(e)) {
+        if (custodyRefusal(e)) {
+          setBlockReason(HOSTING_CUSTODY_BLOCK);
+          setBlockDetails(e instanceof Error ? e.message : String(e));
+          setError(HOSTING_CUSTODY_BLOCK);
+          setErrorStep('off');
+        } else if (isEmailUnverifiedError(e)) {
           // The index is the authority: drop back to the verify step with a friendly message.
           setStage('verify');
           setEditing(null);
@@ -305,13 +324,35 @@ export function createHosting(deps: HostingDeps): HostingMembers {
     hostingAccountEmail: email,
     hostingAccountStage: stage,
     hostingEnabled: enabled,
+    hostingBlockReason: blockReason,
+    hostingBlockDetails: blockDetails,
     hostingSetEnabled: (on) =>
       run(on ? 'Turning hosting on…' : 'Turning hosting off…', async (port, current) => {
-        await port.setHostingEnabled(on);
-        if (!current()) return;
+        if (on && blockReason()) throw new Error(blockDetails());
+        const previous = r.untrack(enabled);
+        // we-switch changes its own checked property before dispatching. Mirror that optimistic
+        // value so the authoritative read (including rollback) causes a real reactive DOM write.
         setEnabled(on);
+        let failure: unknown;
+        try {
+          await port.setHostingEnabled(on);
+        } catch (e) {
+          failure = e;
+        }
+        let actual = previous;
+        try {
+          actual = await port.hostingEnabled();
+        } catch (e) {
+          failure ??= e;
+        }
+        if (!current()) return;
+        setEnabled(actual);
+        if (failure)
+          throw failure instanceof Error
+            ? failure
+            : new Error(typeof failure === 'string' ? failure : 'The executor could not confirm the hosting setting.');
         setEditing(null);
-        setProgress(on ? 'Hosting is on.' : 'Hosting is off.');
+        setProgress(actual ? 'Hosting is on.' : 'Hosting is off.');
       }),
     hostingWizardStep: wizardStep,
     hostingWizardEdit: (step) => {

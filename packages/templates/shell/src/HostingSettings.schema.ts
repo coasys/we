@@ -62,6 +62,7 @@ const pre = (content: string | ExpressionToken): SchemaNode => ({
 
 export const hostingLocalState = {
   hostingTermsOpen: { type: 'boolean' as const, initial: false },
+  hostingBlockDetailsOpen: { type: 'boolean' as const, initial: false },
   hostingAdvanced: { type: 'boolean' as const, initial: false },
   hostingAccountAdvanced: { type: 'boolean' as const, initial: false },
   hostingEmail: { type: 'string' as const, initial: '' },
@@ -122,7 +123,7 @@ export const hostingSection: SchemaNode = when(
         props: {
           label: 'Host other people on this computer?',
           checked: value('hostingEnabled'),
-          disabled: value('hostingBusy'),
+          disabled: { $: 'weApp.runtime.hostingBusy || weApp.runtime.hostingBlockReason' },
           onChange: { $invoke: 'weApp.runtime.hostingSetEnabled', args: [{ $: 'event.detail' }] },
         },
       },
@@ -130,7 +131,16 @@ export const hostingSection: SchemaNode = when(
         '!weApp.runtime.hostingEnabled',
         text('Hosting is off. This computer is for your own use; other people cannot create hosted accounts.'),
       ),
-      inlineStatus('off'),
+      when('!weApp.runtime.hostingBlockReason', inlineStatus('off')),
+      when(
+        'weApp.runtime.hostingBlockReason',
+        column([
+          text(value('hostingBlockReason')),
+          { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['What you can do'] },
+          text('Hosting from the desktop app needs a design decision — see PR'),
+          disclosure('Details', 'hostingBlockDetailsOpen', [pre(value('hostingBlockDetails'))]),
+        ]),
+      ),
     ]),
     when(
       'weApp.runtime.hostingEnabled',

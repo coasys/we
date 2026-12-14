@@ -384,6 +384,8 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
 - State:
   - canManageHosting: boolean — desktop local operator only; gate the hosting route and nav on this
   - hostingEnabled: boolean | null — executor multi-user setting; null until read; false means personal use only
+  - hostingBlockReason: string — plain custody-channel refusal; disables hosting until the backend connection changes
+  - hostingBlockDetails: string — raw refusal for a collapsed Details disclosure only
   - hostingWizardStep: 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'dashboard' — current expanded hosting decision
   - hostingStepErrors: Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step
   - hostingBusy: boolean — one hosting action is in flight; disable forms until it settles

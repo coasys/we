@@ -3299,6 +3299,8 @@ export const contextData: ContextData = {
       state: {
         canManageHosting: { type: 'boolean' },
         hostingEnabled: { type: 'boolean' },
+        hostingBlockReason: { type: 'string' },
+        hostingBlockDetails: { type: 'string' },
         hostingWizardStep: { type: 'object' },
         hostingStepErrors: { type: 'object' },
         hostingBusy: { type: 'boolean' },
@@ -3419,6 +3421,8 @@ export const contextData: ContextData = {
       homes: {
         canManageHosting: 'runtimeStore',
         hostingEnabled: 'runtimeStore',
+        hostingBlockReason: 'runtimeStore',
+        hostingBlockDetails: 'runtimeStore',
         hostingWizardStep: 'runtimeStore',
         hostingStepErrors: 'runtimeStore',
         hostingSetEnabled: 'runtimeStore',
@@ -3538,6 +3542,8 @@ export const contextData: ContextData = {
         exportDatabase: 'runtime-admin',
         hostingAccountEmail: 'runtime-admin',
         hostingAccountStage: 'runtime-admin',
+        hostingBlockDetails: 'runtime-admin',
+        hostingBlockReason: 'runtime-admin',
         hostingBusy: 'runtime-admin',
         hostingCancelTransfer: 'runtime-admin',
         hostingConfirmTransfer: 'runtime-admin',

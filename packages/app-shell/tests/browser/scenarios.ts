@@ -7,8 +7,11 @@
  */
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
+import { createHosting } from '@shared/stores/runtime/hosting';
+import type { HostingAdminPort } from '@we/backend-shared';
 import { feedView } from '@we/module-feed';
 import { transcriptLines } from '@we/module-transcribe';
+import { solidReactivity } from '@we/reactivity-solid';
 import {
   cardShell,
   lineComposer,
@@ -4094,6 +4097,56 @@ const hostingSettings = (
   };
 };
 
+/** Real hosting store plus an executor that refuses the custody/multi-user combination. */
+const hostingBlocked = (): Scenario => {
+  const scenario = hostingSettings('off');
+  const unexpected = async (): Promise<never> => {
+    throw new Error('Unexpected executor call in custody fixture');
+  };
+  const port: HostingAdminPort = {
+    hostingEnabled: async () => false,
+    setHostingEnabled: async () => {
+      throw new Error(
+        'RPC 403: Refusing the custody channel with multi-user mode: the channel gives a master key to the process that started the executor.',
+      );
+    },
+    snapshot: unexpected,
+    agentKey: unexpected,
+    join: unexpected,
+    freeAccess: unexpected,
+    setFreeAccess: unexpected,
+    rates: unexpected,
+    setRates: unexpected,
+    users: unexpected,
+    setUserCredits: unexpected,
+    setUserFreeAccess: unexpected,
+    wallet: unexpected,
+    history: unexpected,
+    models: unexpected,
+    sendHot: unexpected,
+  };
+  const flow = createHosting({ reactivity: solidReactivity, desktop: true, port: () => port });
+  const runtimeStore: Record<string, unknown> = { ...flow };
+  // The host normally unwraps accessors for the schema. Keep actions callable, state reactive.
+  for (const key of [
+    'canManageHosting',
+    'hostingBusy',
+    'hostingEnabled',
+    'hostingBlockReason',
+    'hostingBlockDetails',
+    'hostingWizardStep',
+    'hostingStepErrors',
+    'hostingProgress',
+  ]) {
+    Object.defineProperty(runtimeStore, key, {
+      configurable: true,
+      enumerable: true,
+      get: () => (flow[key as keyof typeof flow] as () => unknown)(),
+    });
+  }
+  return { ...scenario, stores: { ...scenario.stores, runtimeStore } };
+};
+
 /** The Coasys cartridge's actual app rail beside the host Settings surface. */
 const hostingShell = (): Scenario => {
   const shell = shellSettings(1280);
@@ -4135,6 +4188,7 @@ const hostingShell = (): Scenario => {
 };
 
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
+  'hosting:blocked': hostingBlocked,
   'hosting:off': () => hostingSettings('off'),
   'hosting:mode': () => hostingSettings('mode'),
   'hosting:account': () => hostingSettings('account'),

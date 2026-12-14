@@ -420,6 +420,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
   runtimeStore: {
     canManageHosting: state('runtime-admin'),
     hostingEnabled: state('runtime-admin'),
+    hostingBlockReason: state('runtime-admin'),
+    hostingBlockDetails: state('runtime-admin'),
     hostingWizardStep: state('runtime-admin'),
     hostingStepErrors: state('runtime-admin'),
     hostingErrorStep: WIRING,
@@ -2505,6 +2507,8 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
     runtimeStore: [
       'canManageHosting',
       'hostingEnabled',
+      'hostingBlockReason',
+      'hostingBlockDetails',
       'hostingWizardStep',
       'hostingStepErrors',
       'hostingSetEnabled',

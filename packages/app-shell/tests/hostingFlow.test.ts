@@ -328,6 +328,32 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(flow.hostingWizardStep()).toBe('dashboard');
     expect(flow.hostingStepErrors().join).toContain('Update the AD4M client');
   });
+  it('rolls back a custody refusal, re-reads the executor and disables further enabling', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.setHostingEnabled).mockRejectedValue(
+      new Error('RPC 403: Refusing the custody channel with multi-user mode: keep the key safe'),
+    );
+    await flow.hostingSetEnabled(true);
+    expect(node.hostingEnabled).toHaveBeenCalledOnce();
+    expect(flow.hostingEnabled()).toBe(false);
+    expect(flow.hostingWizardStep()).toBe('off');
+    expect(flow.hostingBlockReason()).toContain('master key on this computer');
+    expect(flow.hostingError()).not.toContain('RPC 403');
+    expect(flow.hostingBlockDetails()).toContain('RPC 403');
+    await flow.hostingSetEnabled(true);
+    expect(node.setHostingEnabled).toHaveBeenCalledOnce();
+  });
+  it('uses the read-back state after successful writes and restores on any refusal', async () => {
+    const { flow, node } = mount();
+    vi.mocked(node.setHostingEnabled).mockResolvedValue();
+    await flow.hostingSetEnabled(true);
+    expect(flow.hostingEnabled()).toBe(false);
+    vi.mocked(node.setHostingEnabled).mockRejectedValue(new Error('not allowed'));
+    await flow.hostingSetEnabled(true);
+    expect(flow.hostingEnabled()).toBe(false);
+    expect(node.hostingEnabled).toHaveBeenCalledTimes(2);
+    expect(flow.hostingError()).toBe('not allowed');
+  });
   it('walks the wizard: off, mode, account, verify, join, prices, dashboard, with edits', async () => {
     const { flow, node, index, credential, setActive } = mount();
     await flow.hostingLoad();

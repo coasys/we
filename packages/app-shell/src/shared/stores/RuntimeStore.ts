@@ -64,6 +64,8 @@ export interface RuntimeStore {
   hostingAccountStage: Accessor<'signed-out' | 'verify' | 'ready'>;
   /** Executor-side hosting switch; null until read (or when the executor cannot tell). */
   hostingEnabled: Accessor<boolean | null>;
+  hostingBlockReason: Accessor<string>;
+  hostingBlockDetails: Accessor<string>;
   hostingSetEnabled: (enabled: boolean) => Promise<void>;
   /** Setup wizard position, derived from node + account state and the operator's confirmations. */
   hostingWizardStep: Accessor<HostingWizardStep>;

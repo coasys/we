@@ -308,6 +308,14 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.hostingBlockReason": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingBlockDetails": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.hostingWizardStep": {
       "group": "runtime-admin",
       "kind": "state"

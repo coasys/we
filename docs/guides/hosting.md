@@ -76,3 +76,15 @@ unsaved executor defaults (0.25 per link, zero per model). No arbitrary/unmetere
 Screenshots are deterministic fixtures of each wizard step inside the real **Settings** layout,
 using the Coasys **Glow** theme and Bricolage Grotesque. No live account or balance is depicted.
 Phone captures are 390px; desktop captures are 1280px. See `docs/images/hosting/` for the step PNGs.
+
+## Desktop custody-channel restriction
+
+The executor refuses multi-user mode while the desktop custody channel is open. Hosting now reads
+back the executor setting after every write (including failures) and rolls the switch back to that
+state. This refusal disables further enabling and shows a plain explanation; the raw RPC message is
+only under **Details**. Hosting from the desktop app needs a design decision — see PR.
+
+Current `runtime.info` does not expose the active custody-channel flag. `runtime.config` reports
+config-file values for the next start, not this CLI-only live flag. The UI therefore cannot safely
+pre-detect this restriction and learns it from the explicit refusal; it does not guess from saved
+config or change the executor. A future authoritative live flag can support upfront gating.
