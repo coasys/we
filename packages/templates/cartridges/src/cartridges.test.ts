@@ -1930,7 +1930,11 @@ describe('the Coasys cartridge', () => {
       });
 
       it('gives every card one box in the tree, and its own on the canvas', () => {
-        expect(graphJson).toContain("local.treeMode ? ((local.cardSize == 'sm'");
+        // In the tree the box is the stamped size step when "size by contents" is on,
+        // the uniform card size otherwise; on the canvas it is the card's own.
+        expect(graphJson).toContain(
+          "local.treeMode ? ((local.sizeByContents) ? { from: 'data.sizeWidth' } : ((local.cardSize == 'sm'",
+        );
         expect(graphJson).toContain("{ from: 'data.canvasWidth' }");
       });
 
