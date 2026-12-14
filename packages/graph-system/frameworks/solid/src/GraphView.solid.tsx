@@ -3866,6 +3866,7 @@ export function GraphView(props: GraphViewProps) {
                 'we-graph__region--hull': !!region.outline && region.outline.length > 2,
                 'we-graph__region--coloured': !!region.color,
                 'we-graph__region--inside': region.caption === 'inside',
+                'we-graph__region--header': region.caption === 'header',
               }}
               style={{
                 ...(region.color ? { '--region-color': color(region.color, '') } : {}),
@@ -4428,7 +4429,11 @@ export function GraphView(props: GraphViewProps) {
                       */}
                       <div
                         class="we-graph__chip"
-                        classList={{ 'we-graph__chip--solid': entry.visual.fill === 'solid' }}
+                        classList={{
+                          'we-graph__chip--solid': entry.visual.fill === 'solid',
+                          'we-graph__chip--surface': entry.visual.fill === 'surface',
+                          'we-graph__chip--bordered': (entry.visual.borderWidth ?? 0) > 0,
+                        }}
                       >
                         <Show when={entry.visual.lead === 'dot'}>
                           <span class="we-graph__chip-dot" />
@@ -4436,14 +4441,32 @@ export function GraphView(props: GraphViewProps) {
                         <Show when={entry.visual.lead === 'initials'}>
                           <span class="we-graph__chip-initials">{entry.visual.initials}</span>
                         </Show>
+                        <Show when={entry.visual.lead === 'mark'}>
+                          <span class="we-graph__chip-mark" data-mark={entry.visual.mark} />
+                        </Show>
                         <Show
                           when={entry.visual.detail}
-                          fallback={<span class="we-graph__chip-label">{entry.visual.label}</span>}
+                          fallback={
+                            <span class="we-graph__chip-label">
+                              {entry.visual.label}
+                              <Show when={entry.visual.meta}>
+                                <span class="we-graph__chip-meta">{entry.visual.meta}</span>
+                              </Show>
+                            </span>
+                          }
                         >
                           <span class="we-graph__chip-text">
-                            <span class="we-graph__chip-label">{entry.visual.label}</span>
+                            <span class="we-graph__chip-label">
+                              {entry.visual.label}
+                              <Show when={entry.visual.meta}>
+                                <span class="we-graph__chip-meta">{entry.visual.meta}</span>
+                              </Show>
+                            </span>
                             <span class="we-graph__chip-detail">{entry.visual.detail}</span>
                           </span>
+                        </Show>
+                        <Show when={entry.visual.trailing}>
+                          <span class="we-graph__chip-badge">{entry.visual.trailing}</span>
                         </Show>
                       </div>
                     </Show>

@@ -15,7 +15,7 @@ const HOVER = {
   conversationTree: 'a1',
   peopleNetwork: 'maya',
   mindMap: 'water',
-  // rolesChart: hovering a role does not reach the engine's hit test yet — a known gap, followed up.
+  rolesChart: 'facil',
   taskDependencies: 'rota',
   timeBands: 'rotadraft',
   topicMap: 'grant',
@@ -41,9 +41,12 @@ export async function check({ evaluate, screenshot, pointTo }, _width, scale) {
       const node = HOVER[id.slice('graph-'.length)];
       if (!node) continue;
       // A node is a zero-size anchor; what it draws is the chip or dot inside it.
+      // Scrolled into view first and measured after: a graph that comes on screen can fit itself
+      // again, and a point measured before that is where the node used to be.
+      await evaluate((sel) => document.querySelector(sel)?.scrollIntoView({ block: 'center' }), `#${id}`);
+      await evaluate(() => new Promise((r) => setTimeout(r, 400)));
       const at = await evaluate((sel) => {
         const drawn = document.querySelector(sel)?.querySelector('.we-graph__chip, .we-graph__dot');
-        drawn?.scrollIntoView({ block: 'center' });
         const box = drawn?.getBoundingClientRect();
         return box ? { x: box.x + box.width / 2, y: box.y + box.height / 2 } : null;
       }, `#${id} .we-graph__node[data-id="${node}"]`);

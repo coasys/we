@@ -213,8 +213,15 @@ export function treeLayout(rawOptions?: Record<string, unknown>): Layout {
         if (options.levelLabel) {
           const pad = 16;
           const spread = (widest * options.siblingGap) / 2 + options.siblingGap;
-          const from = along - deepest / 2 - pad;
-          const to = along + deepest / 2 + pad;
+          // Equal bands, one per rank and a gap apart, so they read as columns rather than as boxes
+          // drawn round whatever each rank happens to hold.
+          const band = Math.min(
+            options.levelGap - 12,
+            Math.max(0, ...[...levels.values()].flat().map(extent)) + pad * 2,
+          );
+          const start = options.align === 'start' ? along - pad : along - band / 2;
+          const from = start;
+          const to = start + band;
           const across = {
             min: (widest * options.siblingGap) / 2 - spread,
             max: (widest * options.siblingGap) / 2 + spread,
@@ -222,6 +229,7 @@ export function treeLayout(rawOptions?: Record<string, unknown>): Layout {
           regions.push({
             id: `level:${level}`,
             label: options.levelLabel.replace('{n}', String(level + 1)),
+            caption: 'header',
             bounds: right
               ? { minX: from, maxX: to, minY: across.min, maxY: across.max }
               : { minX: across.min, maxX: across.max, minY: from, maxY: to },

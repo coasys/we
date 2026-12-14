@@ -366,6 +366,17 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           type: 'boolean',
           description: 'Draw each group as a hull round its members, in its colour, named on its top edge.',
         },
+        {
+          name: 'groupCounts',
+          type: 'boolean',
+          description: 'Follow each hull\'s name with how many nodes it holds: "Garden 6".',
+        },
+        {
+          name: 'hullGap',
+          type: 'number',
+          description:
+            'Clear space kept between two groups once settled; whole groups move apart until no hulls overlap. Default 28.',
+        },
       ],
       example: `{ "type": "force", "options": { "seed": 5, "settle": true, "boxes": { "gapX": 10, "gapY": 12 }, "groupBy": "data.topic", "hulls": true } }`,
     },

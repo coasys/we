@@ -149,7 +149,7 @@ export interface LayoutRegion {
    * Where the caption sits: `above` the area (the default), or `inside` its top-left corner — for
    * areas stacked edge to edge, like the rows of a grid, where there is no room above.
    */
-  caption?: 'above' | 'inside';
+  caption?: 'above' | 'inside' | 'header';
   /**
    * A colour that says which group this is — a design token or CSS colour, like a node's. Absent,
    * the region is drawn in the page's quiet tones. Present where the members are coloured by the same

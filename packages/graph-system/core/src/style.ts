@@ -219,6 +219,18 @@ export function resolveName(value: StyleValue<string> | undefined, subject: Grap
   return typeof read === 'string' && read ? read : value.fallback || undefined;
 }
 
+/** Like {@link resolveName}, but a number read from the field is text too — a count, a size. */
+export function resolveCaption(
+  value: StyleValue<string> | undefined,
+  subject: GraphNode | GraphEdge,
+): string | undefined {
+  if (isFieldRef(value)) {
+    const read = readField(subject, value.from);
+    if (typeof read === 'number' && Number.isFinite(read)) return String(read);
+  }
+  return resolveName(value, subject);
+}
+
 export function resolveColor(
   value: StyleValue<string> | undefined,
   subject: GraphNode | GraphEdge,
@@ -258,7 +270,7 @@ const DEFAULT_NODE: Required<Pick<NodeVisual, 'shape' | 'size' | 'color' | 'labe
 };
 
 /** A chip's measures: half its height, its label size, and the room either side of the label. */
-const CHIP = { size: 11, labelSize: 11, pad: 10, dotPad: 19 };
+const CHIP = { size: 11, labelSize: 11, pad: 10, dotPad: 19, markPad: 29 };
 
 /**
  * Advance widths of a sans-serif face, in ems, by character class — enough to size a box to its text
@@ -349,13 +361,26 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
     const label = visual.label ?? '';
     if (style.lead) visual.lead = style.lead;
     if (style.lead === 'initials') visual.initials = resolveName(style.initials, node) ?? initialsOf(label);
-    if (style.fill === 'solid') visual.fill = 'solid';
+    if (style.lead === 'mark') visual.mark = resolveName(style.mark, node) ?? 'ring';
+    if (style.fill === 'solid' || style.fill === 'surface') visual.fill = style.fill;
     const weight = style.fill === 'solid' ? 600 : 400;
-    const lead = style.lead === 'initials' ? height + 2 : style.lead === 'dot' ? CHIP.dotPad : CHIP.pad;
+    const lead =
+      style.lead === 'initials'
+        ? height + 2
+        : style.lead === 'dot'
+          ? CHIP.dotPad
+          : style.lead === 'mark'
+            ? CHIP.markPad
+            : CHIP.pad;
     const detail = resolveName(style.detail, node);
     if (detail) visual.detail = detail;
-    const text = Math.max(textWidth(label, labelSize, weight), detail ? textWidth(detail, labelSize - 1) : 0);
-    visual.width = Math.ceil(lead + text + CHIP.pad);
+    const meta = resolveCaption(style.meta, node);
+    if (meta) visual.meta = meta;
+    const trailing = resolveCaption(style.trailing, node);
+    if (trailing) visual.trailing = trailing;
+    const line = textWidth(label, labelSize, weight) + (meta ? 5 + textWidth(meta, labelSize - 1) : 0);
+    const text = Math.max(line, detail ? textWidth(detail, labelSize - 1) : 0);
+    visual.width = Math.ceil(lead + text + CHIP.pad + (trailing ? 20 : 0));
     visual.height = height;
   }
   if (style.z !== undefined) {

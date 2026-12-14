@@ -407,8 +407,11 @@ export interface TaskDependenciesOptions {
   seeds: GraphSeeds;
   title?: string;
   subtitle?: string;
-  /** Each status (`data.status`): its name and colour. */
-  statuses: Record<string, { label: string; color: string }>;
+  /**
+   * Each status (`data.status`): its name, colour and the glyph it leads with (`NodeStyle.mark`). A
+   * status coloured `red` is also outlined in red, so the task that holds things up stands out.
+   */
+  statuses: Record<string, { label: string; color: string; mark?: string }>;
 }
 
 /**
@@ -419,11 +422,23 @@ export interface TaskDependenciesOptions {
 export function taskDependencies(o: TaskDependenciesOptions): SchemaNode {
   const nodeStyle: Rule[] = [
     {
-      style: { shape: 'chip', lead: 'dot', size: 16, labelSize: 11.5, detail: { from: 'data.due' }, color: 'neutral' },
+      style: {
+        shape: 'chip',
+        lead: 'mark',
+        fill: 'surface',
+        size: 17,
+        labelSize: 11.5,
+        detail: { from: 'data.due' },
+        trailing: { from: 'data.assignee' },
+        color: 'neutral',
+      },
     },
   ];
-  for (const [status, meta] of Object.entries(o.statuses))
-    nodeStyle.push({ when: { 'data.status': status }, style: { color: meta.color } });
+  for (const [status, meta] of Object.entries(o.statuses)) {
+    const style: Rule['style'] = { color: meta.color, ...(meta.mark ? { mark: meta.mark } : {}) };
+    if (meta.color === 'red') Object.assign(style, { borderColor: 'red', borderWidth: 1.5 });
+    nodeStyle.push({ when: { 'data.status': status }, style });
+  }
   return graphCard({
     title: o.title ?? 'Task dependencies',
     subtitle: o.subtitle,
@@ -442,7 +457,7 @@ export function taskDependencies(o: TaskDependenciesOptions): SchemaNode {
         },
       },
       nodeStyle,
-      edgeStyle: [{ style: { ...EDGE, curve: 'smooth', arrow: 'target' } }],
+      edgeStyle: [{ style: { ...EDGE, color: 'border', width: 1, curve: 'smooth', arrow: 'target' } }],
     }),
   });
 }
@@ -508,7 +523,7 @@ export interface TopicMapOptions {
  * within a topic are solid, across topics dashed.
  */
 export function topicMap(o: TopicMapOptions): SchemaNode {
-  const nodeStyle: Rule[] = [{ style: { shape: 'chip', color: 'neutral', size: 11 } }];
+  const nodeStyle: Rule[] = [{ style: { shape: 'chip', color: 'neutral', size: 11, meta: { from: 'data.replies' } } }];
   for (const [topic, meta] of Object.entries(o.topics))
     nodeStyle.push({ when: { 'data.topic': topic }, style: { color: meta.color } });
   return graphCard({
@@ -533,6 +548,8 @@ export function topicMap(o: TopicMapOptions): SchemaNode {
             centre: 0.01,
             groupBy: 'data.topic',
             groupStrength: 0.18,
+            groupCounts: true,
+            hullGap: 30,
             groups: Object.fromEntries(
               Object.entries(o.topics).map(([id, t]) => [
                 id,

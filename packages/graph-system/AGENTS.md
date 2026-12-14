@@ -113,6 +113,8 @@ Names resolvable inside GraphView props: seed sources (seeds.source), expanders 
   - groupStrength: number — How hard a group pulls its members home, 0–1. Default 0.12.
   - groups: Record<string, { at?: [x, y], label?: string, color?: string }> — Each group's home, name and colour, by the value `groupBy` reads. Homes default to a ring.
   - hulls: boolean — Draw each group as a hull round its members, in its colour, named on its top edge.
+  - groupCounts: boolean — Follow each hull's name with how many nodes it holds: "Garden 6".
+  - hullGap: number — Clear space kept between two groups once settled; whole groups move apart until no hulls overlap. Default 28.
   - Example: `{ "type": "force", "options": { "seed": 5, "settle": true, "boxes": { "gapX": 10, "gapY": 12 }, "groupBy": "data.topic", "hulls": true } }`
 - `tree` — Layered hierarchy from the graph roots. The right choice for containment and org charts.
   - direction: "down" | "right" — Which way the tree grows from its roots. Default "down".

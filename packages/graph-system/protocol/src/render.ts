@@ -25,13 +25,19 @@ export interface NodeVisual {
   width?: number;
   height?: number;
   /** What a chip draws before its label. See `NodeStyle.lead`. Absent is nothing. */
-  lead?: 'dot' | 'initials';
+  lead?: 'dot' | 'initials' | 'mark';
   /** The letters a chip's `initials` lead shows. */
   initials?: string;
+  /** The glyph a `mark` lead draws. See `NodeStyle.mark`. */
+  mark?: string;
   /** How a chip is filled. See `NodeStyle.fill`. Absent is `tint`. */
-  fill?: 'tint' | 'solid';
+  fill?: 'tint' | 'solid' | 'surface';
   /** A chip's second line. See `NodeStyle.detail`. */
   detail?: string;
+  /** Quiet text after a chip's label. See `NodeStyle.meta`. */
+  meta?: string;
+  /** Letters at a chip's trailing end. See `NodeStyle.badge`. */
+  trailing?: string;
   color: string;
   borderColor?: string;
   borderWidth?: number;

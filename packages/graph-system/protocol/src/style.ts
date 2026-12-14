@@ -195,20 +195,33 @@ export interface NodeStyle {
    * in the page, so a layout knows how much room every chip takes before anything is drawn, and the
    * box that is picked, the box lines end on and the box that is painted are one box.
    */
-  lead?: 'dot' | 'initials';
+  lead?: 'dot' | 'initials' | 'mark';
   /** The letters for `lead: 'initials'`. Absent, the first letters of the label's first two words. */
   initials?: StyleValue<string>;
+  /**
+   * The glyph `lead: 'mark'` draws — a state read at a glance: `check` (done), `half` (under way),
+   * `ring` (not started), `dashed` (not yet possible), `cross` (stopped). A field reference gives each
+   * node its own; an unknown value draws a ring.
+   */
+  mark?: StyleValue<string>;
   /**
    * How a chip is filled: `tint` (the default) is a pale wash of its colour with a line of it round
    * the edge, the label in the page's text colour; `solid` fills with the colour itself and the label
    * goes light — for the few chips a map is organised around.
    */
-  fill?: 'tint' | 'solid';
+  fill?: 'tint' | 'solid' | 'surface';
   /**
    * A second, quieter line under a chip's label — who and when, a count, a date. A field reference
    * (`{ from: 'data.when' }`) gives each node its own. Give the chip a larger `size` to make room.
    */
   detail?: StyleValue<string>;
+  /**
+   * Quiet text after a chip's label on the same line — a count, a size: "Compost rota 9". A field
+   * reference gives each node its own.
+   */
+  meta?: StyleValue<string>;
+  /** Letters in a small disc at a chip's trailing end — who holds it. A field reference per node. */
+  trailing?: StyleValue<string>;
   /** Card width in world units. Only meaningful for `shape: 'card'`; defaults to a readable box. */
   width?: StyleValue<number>;
   /** Card height. Defaults to `width` × 0.75, roughly a post-it. */

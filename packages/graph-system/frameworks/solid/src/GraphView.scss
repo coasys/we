@@ -1740,3 +1740,106 @@
   color: var(--we-role-text);
   font-weight: var(--we-font-weight-600);
 }
+
+// A chip on the plain surface, edged in the border ink: the lead glyph carries the state, so the box
+// stays quiet — see `NodeStyle.fill`.
+.we-graph__chip--surface {
+  background: var(--we-role-surface);
+  border-color: var(--we-role-border);
+}
+
+// A rule chose an outline — it replaces the colour's edge, so one state can be called out.
+.we-graph__chip--bordered {
+  border: var(--node-border-width) solid var(--node-border);
+}
+
+.we-graph__chip-meta {
+  margin-inline-start: 5px;
+  color: var(--we-role-text-muted);
+  font-size: calc(var(--node-label-size) - 1px);
+}
+
+// Who holds it, at the trailing end — on the second line when there is one.
+.we-graph__chip-badge {
+  flex: none;
+  align-self: flex-end;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  margin: 0 -3px 5px auto;
+  border-radius: 50%;
+  background: var(--we-role-surface-sunken);
+  color: var(--we-role-text-muted);
+  font-size: 7.5px;
+  font-weight: var(--we-font-weight-700);
+  line-height: 1;
+}
+
+// A state at a glance, drawn in the node's colour — see `NodeStyle.mark`.
+.we-graph__chip-mark {
+  position: relative;
+  flex: none;
+  box-sizing: border-box;
+  width: 12px;
+  height: 12px;
+  margin-inline-end: 7px;
+  border: 1.5px solid var(--node-color);
+  border-radius: 50%;
+}
+
+.we-graph__chip-mark[data-mark='check'] {
+  background: var(--node-color);
+}
+
+.we-graph__chip-mark[data-mark='check']::after {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 1px;
+  width: 2.5px;
+  height: 5px;
+  border: solid var(--we-role-surface);
+  border-width: 0 1.5px 1.5px 0;
+  transform: rotate(45deg);
+}
+
+.we-graph__chip-mark[data-mark='half'] {
+  background: linear-gradient(90deg, var(--node-color) 50%, transparent 50%);
+}
+
+.we-graph__chip-mark[data-mark='dashed'] {
+  border-style: dashed;
+}
+
+.we-graph__chip-mark[data-mark='cross'] {
+  background: var(--node-color);
+}
+
+.we-graph__chip-mark[data-mark='cross']::after {
+  content: '';
+  position: absolute;
+  left: 2px;
+  top: 3.75px;
+  width: 5px;
+  height: 1.5px;
+  background: var(--we-role-surface);
+}
+
+// A column's name, centred in small capitals across its top — see `LayoutRegion.caption`.
+.we-graph__region--header {
+  border: none;
+}
+
+.we-graph__region--header .we-graph__region-label {
+  top: var(--we-space-200);
+  bottom: auto;
+  left: 50%;
+  translate: -50% 0;
+  color: var(--we-role-text-muted);
+  font-size: 10px;
+  font-weight: var(--we-font-weight-600);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}

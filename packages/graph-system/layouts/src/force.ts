@@ -66,6 +66,13 @@ export interface ForceLayoutOptions {
    * spread on a ring — so a map of several communities reads as several places.
    */
   groupBy?: string;
+  /** Follow each hull's caption with how many nodes it holds: "Garden 6". */
+  groupCounts?: boolean;
+  /**
+   * The clear space kept between two groups' hulls once the simulation settles; whole groups move
+   * apart until no two overlap. Default 28. Only with `hulls` and `settle`.
+   */
+  hullGap?: number;
   /** How hard a group pulls its members home, 0–1. */
   groupStrength?: number;
   /** Each group's home, name and colour, by the value `groupBy` reads. */
@@ -278,7 +285,9 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
           const meta = options.groups?.[group];
           regions.push({
             id: `group:${group}`,
-            label: meta?.label ?? group,
+            label: options.groupCounts
+              ? `${meta?.label ?? group} ${data.filter((d) => groupOf.get(d.id) === group).length}`
+              : (meta?.label ?? group),
             bounds: { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) },
             outline,
             ...(meta?.color ? { color: meta.color } : {}),
@@ -314,6 +323,7 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
         ticks = options.iterations;
         // Hard passes after the simulation cools, so no two boxes are left overlapping.
         if (options.boxes) separateBoxes(data, half, options.boxes, 60);
+        if (options.hulls && groupOf.size) separateGroups(data, groupOf, half, options.hullGap ?? 28);
         return withRegions({ positions: snapshot() });
       }
       // One tick immediately, so the first paint has real positions rather than the seed jitter.
@@ -396,4 +406,57 @@ function separateBoxes(nodes: Datum[], half: Half, gap: { gapX?: number; gapY?: 
   for (let pass = 0; pass < passes; pass += 1)
     for (let i = 0; i < nodes.length; i += 1)
       for (let j = i + 1; j < nodes.length; j += 1) pushApart(nodes[i], nodes[j], half, gap, 1);
+}
+
+/**
+ * Move whole groups apart until no two groups' boxes overlap — what keeps two hulls from running into
+ * each other. Each group moves as one, so nothing inside a group changes shape; the push is along the
+ * axis that needs the shorter move, shared between the two.
+ */
+function separateGroups(nodes: Datum[], groupOf: Map<string, string>, half: Half, gap: number): void {
+  const groups = [...new Set(groupOf.values())];
+  const box = (group: string) => {
+    let minX = Infinity;
+    let minY = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    for (const d of nodes) {
+      if (groupOf.get(d.id) !== group) continue;
+      const { w, h } = half(d.id);
+      minX = Math.min(minX, (d.x ?? 0) - w);
+      maxX = Math.max(maxX, (d.x ?? 0) + w);
+      minY = Math.min(minY, (d.y ?? 0) - h);
+      maxY = Math.max(maxY, (d.y ?? 0) + h);
+    }
+    return { minX, minY, maxX, maxY };
+  };
+  const shift = (group: string, dx: number, dy: number) => {
+    for (const d of nodes)
+      if (groupOf.get(d.id) === group) {
+        d.x = (d.x ?? 0) + dx;
+        d.y = (d.y ?? 0) + dy;
+      }
+  };
+  for (let pass = 0; pass < 80; pass += 1) {
+    let moved = false;
+    for (let i = 0; i < groups.length; i += 1)
+      for (let j = i + 1; j < groups.length; j += 1) {
+        const a = box(groups[i]);
+        const b = box(groups[j]);
+        const overlapX = Math.min(a.maxX, b.maxX) - Math.max(a.minX, b.minX) + gap;
+        const overlapY = Math.min(a.maxY, b.maxY) - Math.max(a.minY, b.minY) + gap;
+        if (overlapX <= 0 || overlapY <= 0) continue;
+        moved = true;
+        if (overlapX < overlapY) {
+          const step = (overlapX / 2) * (b.minX + b.maxX >= a.minX + a.maxX ? 1 : -1);
+          shift(groups[i], -step, 0);
+          shift(groups[j], step, 0);
+        } else {
+          const step = (overlapY / 2) * (b.minY + b.maxY >= a.minY + a.maxY ? 1 : -1);
+          shift(groups[i], 0, -step);
+          shift(groups[j], 0, step);
+        }
+      }
+    if (!moved) break;
+  }
 }
