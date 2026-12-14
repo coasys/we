@@ -6,7 +6,7 @@
     {
       "path": "conv://agenda_title",
       "name": "title",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 1,
       "max_count": 1,
       "writable": true,
@@ -19,7 +19,7 @@
     {
       "path": "conv://agenda_order",
       "name": "order",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 0,
       "max_count": 1,
       "writable": true,
@@ -31,7 +31,7 @@
     {
       "path": "conv://agenda_source",
       "name": "source",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 0,
       "max_count": 1,
       "writable": true,
@@ -43,7 +43,7 @@
     {
       "path": "conv://agenda_status",
       "name": "status",
-      "datatype": "xsd://string",
+      "datatype": "http://www.w3.org/2001/XMLSchema#string",
       "min_count": 0,
       "max_count": 1,
       "writable": true,

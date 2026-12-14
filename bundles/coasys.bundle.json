@@ -39276,7 +39276,7 @@
                 {
                   "label": "The SHACL shape it generates (trimmed)",
                   "language": "turtle",
-                  "code": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix ad4m: <ad4m://> .\n\n<recipe://RecipeShape>\n  a sh:NodeShape ;\n  sh:targetClass <recipe://Recipe> ;\n  sh:property [\n    a sh:PropertyShape ;\n    sh:name \"name\" ;\n    sh:path <recipe://name> ;\n    sh:datatype <xsd://string> ;\n    sh:maxCount 1 ;\n    ad4m:setter \"[{\\\"action\\\":\\\"setSingleTarget\\\",…}]\"\n  ] ;\n  sh:property [\n    a <ad4m://CollectionShape> ;\n    sh:name \"ingredients\" ;\n    sh:path <recipe://ingredient> ;\n    ad4m:relationKind \"hasMany\"\n  ] ."
+                  "code": "@prefix sh: <http://www.w3.org/ns/shacl#> .\n@prefix xsd: <http://www.w3.org/2001/XMLSchema#> .\n@prefix ad4m: <ad4m://> .\n\n<recipe://RecipeShape>\n  a sh:NodeShape ;\n  sh:targetClass <recipe://Recipe> ;\n  sh:property [\n    a sh:PropertyShape ;\n    sh:name \"name\" ;\n    sh:path <recipe://name> ;\n    sh:datatype xsd:string ;\n    sh:maxCount 1 ;\n    ad4m:setter \"[{\\\"action\\\":\\\"setSingleTarget\\\",…}]\"\n  ] ;\n  sh:property [\n    a <ad4m://CollectionShape> ;\n    sh:name \"ingredients\" ;\n    sh:path <recipe://ingredient> ;\n    ad4m:relationKind \"hasMany\"\n  ] ."
                 }
               ],
               "why": "Today it restates what a record type is, and holds flows too (§7.8). Proposed, Records says what a record type is once and this binds it, much of it through Records' RDF reading, since a subject class is already a SHACL shape over RDF. Flows (§7.8) and the model query (§7.9) move to chapters of their own, so this is the binding of Records and nothing more.",
@@ -39554,7 +39554,7 @@
                 {
                   "label": "What lands in the graph (trimmed)",
                   "language": "json",
-                  "code": "[\n  { \"source\": \"todo://Todo\",\n    \"predicate\": \"rdf://type\",\n    \"target\": \"ad4m://SubjectClass\" },\n  { \"source\": \"todo://Todo\",\n    \"predicate\": \"ad4m://shape\",\n    \"target\": \"todo://TodoShape\" },\n  { \"source\": \"todo://TodoShape\",\n    \"predicate\": \"sh://property\",\n    \"target\": \"todo://Todo.state\" },\n  { \"source\": \"todo://Todo.state\",\n    \"predicate\": \"sh://path\",\n    \"target\": \"todo://state\" }\n]"
+                  "code": "[\n  { \"source\": \"todo://Todo\",\n    \"predicate\":\n      \"http://www.w3.org/1999/02/22-rdf-syntax-ns#type\",\n    \"target\": \"ad4m://SubjectClass\" },\n  { \"source\": \"todo://Todo\",\n    \"predicate\": \"ad4m://shape\",\n    \"target\": \"todo://TodoShape\" },\n  { \"source\": \"todo://TodoShape\",\n    \"predicate\": \"http://www.w3.org/ns/shacl#property\",\n    \"target\": \"todo://Todo.state\" },\n  { \"source\": \"todo://Todo.state\",\n    \"predicate\": \"http://www.w3.org/ns/shacl#path\",\n    \"target\": \"todo://state\" }\n]"
                 }
               ],
               "why": "A name AD4M uses, with no chapter: what an app installs is spread over Subject Classes and its flows. Proposed, a chapter of its own, with a name and a version, so a later version of a neighbourhood's setup is recognised as an update. AD4M's counterpart of WE's Bundles, for the part AD4M holds.",
