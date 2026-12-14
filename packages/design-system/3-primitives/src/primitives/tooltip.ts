@@ -110,7 +110,11 @@ const CSS_STYLES = css`
 
       (No backticks in here either: this is the same tagged template literal.)
     */
-    border-radius: var(--we-theme-tooltip-radius, var(--we-theme-control-radius, 4px));
+    /*
+      The controls' corner, capped. A theme whose buttons are pills made a bubble that holds a list
+      (the members behind a row of faces) an oval; capped, it stays a rounded rectangle at any height.
+    */
+    border-radius: var(--we-theme-tooltip-radius, min(var(--we-theme-control-radius, 4px), var(--we-radius-500, 12px)));
     /* The floating panels' shadow (panel-style.ts); the inverse fill and the small corner are this
        bubble's own. */
     box-shadow: ${unsafeCSS(FLOATING_PANEL_SHADOW)};
