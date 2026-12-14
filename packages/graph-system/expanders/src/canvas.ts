@@ -42,6 +42,7 @@
 import type { GraphEdge, GraphNode, GraphValue, MatchClause, SeedSource } from '@we/graph-protocol';
 import { entityAddress, heldByChild, matches, NODE_TYPE_KEY, parseAddress, treeEnds } from '@we/graph-protocol';
 
+import { weightFields } from './canvasWeight';
 import { labelProperty, rowToNode } from './nodes';
 import { placementsFor, resolvePlacement } from './placements';
 import { type FollowedRelation, followedRelations, idsAt, readRelations, type RelationLink } from './relations';
@@ -253,6 +254,23 @@ export interface CanvasSeedOptions {
    * whether the field is there rather than comparing it.
    */
   counts?: string[];
+  /**
+   * The relation a card is **sized** by — WE passes `children`, so a card is drawn at a step of the
+   * base card for how much it directly holds: 1.25x, 1.5x and 2x as the count grows, and a card
+   * holding nothing draws as a dot.
+   *
+   * One more entry in `counts`, with a box computed beside it: the count lands as `<name>Count` the
+   * usual way, and the box as `sizeForm` (`card` or `dot`), `sizeWidth`/`sizeHeight` and `sizeScale`
+   * — the step the content is drawn at, so a 2x card's text is 2x. Named apart from `counts` rather
+   * than implied by it, because "how much a card holds" and "how big its card is" are different
+   * facts to a reader counting reactions: a canvas can count `signals` without meaning to draw
+   * them. See `canvasWeight.ts` for the curve and the steps.
+   *
+   * On the node rather than in a style rule, for the same reason `weigh` is: the layout needs the
+   * allotted box (`widthField`/`heightField` read it) and a rule cannot compute one — a `when` ladder
+   * per step would be the arithmetic rewritten as data, and the two would drift.
+   */
+  sizeBy?: string;
   /**
    * How much each card *weighs*, worked out from one kind of reaction on it — read onto its data as
    * `weight`, with how many reactions produced it as `weightCount`.
@@ -600,6 +618,11 @@ export function canvasSeed(): SeedSource {
       const hidden = idSet(options.hidden);
       /** Types left off entirely — see `hiddenTypes`. */
       const hiddenTypes = idSet(options.hiddenTypes);
+      /*
+        The relations counted on each card — `counts`, plus the one a card is sized by, which wants
+        its count beside the box it produces rather than as a second read of the same relation.
+      */
+      const counted = [...new Set([...(options.counts ?? []), ...(options.sizeBy ? [options.sizeBy] : [])])];
 
       /**
        * What a card is read with beyond its own fields: its counts — see `counts` — and, where a
@@ -614,7 +637,7 @@ export function canvasSeed(): SeedSource {
        * both a kind without the relation simply carries no count rather than refusing the read.
        */
       const cardFields = (weighed = true): Record<string, unknown> => ({
-        ...Object.fromEntries((options.counts ?? []).map((name) => [`$${name}Count`, { from: name, count: true }])),
+        ...Object.fromEntries(counted.map((name) => [`$${name}Count`, { from: name, count: true }])),
         ...(weighed && options.weigh?.signalTypeId ? { signals: true } : {}),
       });
       const orNothing = (fields: Record<string, unknown>) => (Object.keys(fields).length ? fields : undefined);
@@ -896,7 +919,7 @@ export function canvasSeed(): SeedSource {
       /** What those projections answered, named as a card reads them, and only where there is any. */
       const countsOf = (row: Record<string, unknown>): Record<string, GraphValue> => {
         const data: Record<string, GraphValue> = {};
-        for (const name of options.counts ?? []) {
+        for (const name of counted) {
           const value = Number(row[`$${name}Count`]);
           if (Number.isFinite(value) && value > 0) data[`${name}Count`] = value;
         }
@@ -932,11 +955,18 @@ export function canvasSeed(): SeedSource {
         at?: Placed,
       ): Record<string, GraphValue> => {
         const typeColor = typeColors.get(entity);
+        const counts = countsOf(row);
         return {
           ...node.data,
           // Before the canvas's own fields: a count is the record's, and nothing a placement
           // carries is named like one, so the order is only a statement of which layer owns what.
-          ...countsOf(row),
+          ...counts,
+          /*
+            The box the count implies — see `sizeBy` in the options. `sizeForm` says what the card IS
+            (a card, or a dot for one holding nothing); a card's own placed size still lands in front
+            of this in the style rules, since a size somebody chose is the narrower fact.
+          */
+          ...(options.sizeBy ? weightFields(Number(counts[`${options.sizeBy}Count`])) : {}),
           // Beside the counts, and for the same reason they are before the canvas's own fields: a
           // weight is a fact about the record rather than about this canvas's arrangement of it.
           // What each person answered, weighed by `derive` — see `answersOn`.
