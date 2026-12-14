@@ -7,6 +7,7 @@ import {
   field,
   formModal,
   MEMBERS,
+  peopleRow,
   peopleTooltip,
   SPACE_TEMPLATE_CHOICES,
   SPACE_THEME_CHOICES,
@@ -21,13 +22,13 @@ import { BLOCK_CLASSES, CLASS_GROUPS, FLOW_DEFINITIONS, MODEL } from './dna.ts';
 import { countPill, liveDot } from './marks.ts';
 import {
   callPath,
+  CANVAS_ROW,
   channelPath,
   DNA_AT,
   DNA_PARAM,
   DNA_SHOWN,
   GROUP_PAGES,
   PAGE_EXPR,
-  personPath,
   ROW_ID,
   SELECTED_EXPR,
   showDna,
@@ -35,8 +36,8 @@ import {
 } from './paths.ts';
 
 /**
- * The space as a tree: its Feed, its calls, its running flows, its people and its Social DNA (its
- * Record types, Flows and Templates), under the space's name and what it is for. Nico's d12 inner sidebar, built on `we-tree`.
+ * The space as a tree: its Feed, its calls, its running flows and its Social DNA (its Record types,
+ * Flow types and Templates), under the space's name, what it is for and who is in it. Nico's d12 inner sidebar, built on `we-tree`.
  *
  * Each group is a query, not a list somebody keeps: a call held, a workflow written, a member joining
  * — each appears here because it exists. Choosing a row navigates; the view beside the tree draws
@@ -163,6 +164,9 @@ const feedRow = treeRow({
   icon: 'chats-circle',
 });
 
+/** The space's canvas: a place of its own, as the Feed is — every other row leaves it. See `canvas.ts`. */
+const canvasRow = treeRow({ value: CANVAS_ROW, label: 'Canvas', icon: 'squares-four' });
+
 /** A call still running carries a Live tag, so the way back into it is on the row. */
 export const LIVE = 'find(modules.call.liveCalls, { recordId: call.id })';
 
@@ -251,11 +255,11 @@ const RUN_RECORD = "split(event.detail.value, '|')[2]";
 /**
  * Flows: what is going on in the space — every record still going through one of its flows,
  * the one with the latest activity first, named by what it is and marked with the step it is at. A
- * record in two flows is two rows. Its row opens the flows page (`group|workflows`); a record's row
- * opens its flow there with the record chosen. What a flow *is* is listed under Social DNA.
+ * record in two flows is two rows. Its row opens the Flows page (`group|flows`), the list of them; a
+ * record's row opens its flow with the record chosen. What a flow *is* is Social DNA's Flow types.
  */
 const activeFlows = group(
-  'workflows',
+  'flows',
   'Flows',
   'flow-arrow',
   [
@@ -280,10 +284,14 @@ const activeFlows = group(
   { count: 'count(workflows.active)' },
 );
 
-/** The flows written for this space, under Social DNA: a row each, opening it, and the + that writes another. */
+/**
+ * The flows written for this space, under Social DNA: a row each, opening it, and the + that writes another.
+ * "Flow types", as "Record types" beside it: Social DNA defines types, and the tree's top-level Flows
+ * lists the flows running on records.
+ */
 const flowDefinitions = group(
   'flows',
-  'Flows',
+  'Flow types',
   'flow-arrow',
   [
     {
@@ -306,27 +314,6 @@ const flowDefinitions = group(
     count: `count(${FLOW_DEFINITIONS})`,
     action: addButton('New flow', { $invoke: 'navigation.navigate', args: [{ $: `${FLOWS_PAGE} + '?new=1'` }] }),
   },
-);
-
-const people = group(
-  'people',
-  'People',
-  'users',
-  [
-    {
-      type: '$each',
-      props: { items: { $: MEMBERS }, as: 'person' },
-      children: [
-        treeRow({
-          nested: true,
-          value: { $: "'person|' + person.did" },
-          label: { $: 'person.name' },
-          avatar: { src: { $: 'person.avatar' }, name: { $: 'person.name' }, hash: { $: 'person.did' } },
-        }),
-      ],
-    },
-  ],
-  { count: `count(${MEMBERS})` },
 );
 
 /*
@@ -444,7 +431,7 @@ const choiceRow = (kind: 'template' | 'theme', choice: Choice): SchemaNode =>
   });
 
 /** The + beside a group's count: make another. */
-const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
+export const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
   type: 'we-tooltip',
   props: { content: tooltip, placement: 'top' },
   children: [
@@ -470,7 +457,7 @@ const SLOT_PAGES = `{ channels: '/channels', calls: '/calls', people: '/people',
  * Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions.
  * With `toggle`, a view already shown there goes back to the space's default instead.
  */
-const showViewIn = (slot: string, view: string, toggle = false): SchemaProp[] => [
+export const showViewIn = (slot: string, view: string, toggle = false): SchemaProp[] => [
   {
     $invoke: 'navigation.setParam',
     args: [
@@ -504,7 +491,7 @@ const showViewIn = (slot: string, view: string, toggle = false): SchemaProp[] =>
   },
 ];
 
-const SLOTS_WITH_VIEWS = 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)';
+export const SLOTS_WITH_VIEWS = 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)';
 const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
 const VIEW_OF = "split(event.detail.value, '|')[2]";
 
@@ -703,6 +690,22 @@ const shutOnPhone = closeWhenCompact(
  * page is the vocabulary map (`showDna`).
  */
 const onSelect: SchemaProp = [
+  /*
+    The canvas is a place of its own, as the Feed is: its row goes there, and every other row that goes
+    somewhere leaves it first. Wearing a template or a theme goes nowhere, so it stays where it is.
+  */
+  {
+    $if: {
+      condition: { $: `event.detail.value == '${CANVAS_ROW}'` },
+      then: [{ $invoke: 'navigation.setParam', args: [VIEW_PARAM, 'canvas'] }, shutOnPhone],
+      else: {
+        $if: {
+          condition: { $: "!startsWith(event.detail.value, 'template|') && !startsWith(event.detail.value, 'theme|')" },
+          then: { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
+        },
+      },
+    },
+  },
   {
     $if: {
       // Social DNA opens and closes as `holding` says.
@@ -713,18 +716,9 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: {
-        $: `event.detail.value in [${GROUP_PAGES.filter((p) => p !== 'workflows')
-          .map((p) => `'group|${p}'`)
-          .join(', ')}]`,
+        $: `event.detail.value in [${GROUP_PAGES.map((p) => `'group|${p}'`).join(', ')}]`,
       },
       then: [{ $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + '/' + ${ROW_ID}` }] }, shutOnPhone],
-    },
-  },
-  // The flows page shows every flow until one is chosen, so choosing the group closes the one open.
-  {
-    $if: {
-      condition: { $: "event.detail.value == 'group|workflows'" },
-      then: [{ $invoke: 'navigation.navigate', args: [{ $: FLOWS_PAGE }] }, shutOnPhone],
     },
   },
   // Social DNA is the vocabulary map: over the canvas in Canvas mode, its own page in Page mode.
@@ -773,12 +767,6 @@ const onSelect: SchemaProp = [
       },
     },
   },
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'person|')" },
-      then: [{ $invoke: 'navigation.navigate', args: [{ $: personPath(ROW_ID) }] }, shutOnPhone],
-    },
-  },
   /*
     A class is lit on the vocabulary map in Canvas mode and is its page in Page mode, where its records
     are. A group of classes opens as a group does.
@@ -795,7 +783,34 @@ const onSelect: SchemaProp = [
       then: { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
     },
   },
-  { $if: { condition: { $: "event.detail.value == 'dnagroup|flows'" }, then: FLOWS_HELD.press } },
+  // Each area of Social DNA has a page of its own, as Flow types does: Record types, and Templates
+  // with its Themes, Views and Blocks.
+  {
+    $if: {
+      condition: { $: "event.detail.value == 'dnagroup|models'" },
+      then: [{ $invoke: 'navigation.navigate', args: [{ $: "navigation.spacePath + '/record-types'" }] }, shutOnPhone],
+    },
+  },
+  {
+    $if: {
+      condition: {
+        $: "event.detail.value in ['group|templates', 'group|themes', 'group|views', 'dnagroup|blocks']",
+      },
+      then: [{ $invoke: 'navigation.navigate', args: [{ $: "navigation.spacePath + '/templates'" }] }, shutOnPhone],
+    },
+  },
+  // Flow types opens the flow designs, every one listed: the address names none, so the page does not
+  // give back the flow last open there.
+  {
+    $if: {
+      condition: { $: "event.detail.value == 'dnagroup|flows'" },
+      then: [
+        FLOWS_HELD.press,
+        { $invoke: 'navigation.navigate', args: [{ $: FLOWS_PAGE }, { $: "{ query: { flow: '' } }" }] },
+        shutOnPhone,
+      ],
+    },
+  },
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'view|')" },
@@ -906,6 +921,26 @@ const purpose: SchemaNode = {
       ],
     },
   },
+};
+
+/**
+ * Who is in the space, as a stack of faces and a count above the search: present, but one line.
+ * Pressing it opens the People page, the full list. A row per person in the tree took a line each.
+ */
+const peopleStrip: SchemaNode = {
+  type: 'Row',
+  props: { px: INSET, pb: '300' },
+  children: [
+    {
+      type: 'we-button',
+      props: {
+        variant: 'bare',
+        label: 'People',
+        onClick: [{ $invoke: 'navigation.navigate', args: [{ $: "navigation.spacePath + '/people'" }] }, shutOnPhone],
+      },
+      children: [peopleRow({ items: { $: MEMBERS }, noun: 'member', size: 'xs', max: 6 })],
+    },
+  ],
 };
 
 /**
@@ -1046,7 +1081,7 @@ export const treeSection: SchemaNode = {
     openRows: {
       type: 'array',
       // Calls and Flows start open: what is going on in the space, before what it has defined.
-      initial: ['group|calls', 'group|workflows'],
+      initial: ['group|calls', 'group|flows'],
       persist: 'coasys.tree.open',
     },
   },
@@ -1054,6 +1089,7 @@ export const treeSection: SchemaNode = {
   children: [
     header,
     purpose,
+    peopleStrip,
     findOrAsk,
     {
       type: 'Column',
@@ -1067,7 +1103,7 @@ export const treeSection: SchemaNode = {
             is the one thing that folds. Guides drop from each row's glyph, so a lead's width is given.
           */
           props: { label: 'This space', selected: { $: SELECTED_EXPR }, onSelect, caret: 'end', lead: TREE_LEAD },
-          children: [feedRow, calls, activeFlows, people, socialDna],
+          children: [feedRow, canvasRow, calls, activeFlows, socialDna],
         },
       ],
     },

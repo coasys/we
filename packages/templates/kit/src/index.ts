@@ -83,6 +83,8 @@ export {
   type FlowChoice,
   FLOWS_LOCALS,
   LOCAL_FLOW,
+  newFlowButton,
+  startFlowButton,
   workflowModals,
   workflowPane,
   workflowsPage,

@@ -640,55 +640,50 @@ const historyList = (f: FlowChoice): SchemaNode => ({
   },
 });
 
-/** The record chosen — from this list, or from a row elsewhere that opened this workflow at it. */
-const CHOSEN = 'rec.record == navigation.params.card';
+/** The record of the shown workflow that the address names (`card`), as a list of one or none. */
+const OPEN_RECORD = (f: FlowChoice) => `(${shown(f)}.records ?? []).filter(r, r.record == navigation.params.card)`;
+
+/** What the record is, which workflow it is going through and where it stands in it. */
+const recordName = (f: FlowChoice, open: boolean): SchemaNode => ({
+  type: 'Column',
+  props: { gap: open ? '100' : '0', ax: 'start' },
+  children: [
+    text({ $: 'rec.title' }, open ? { variant: 'heading-sm' } : { truncate: true, maxWidth: '360px' }),
+    text(
+      {
+        $: `(rec.kind ? rec.kind + ' in ' : 'In ') + ${shown(f)}.label + (rec.stateLabel ? ' · at ' + rec.stateLabel : '')`,
+      },
+      { variant: 'footnote', color: 'text-muted', ...(open ? {} : { truncate: true, maxWidth: '360px' }) },
+    ),
+  ],
+});
 
 /**
- * One record going through the open workflow. The one chosen is marked as a selection is everywhere
- * else: an accent edge on the accent's soft fill. Choosing another record of the same workflow
- * otherwise changed nothing on this page.
+ * One record going through the open workflow: a row of the "In use" list, which opens the record's
+ * own page, or — `open` — that page, with this record and nothing else.
  */
-const recordRow = (f: FlowChoice): SchemaNode => ({
+const recordRow = (f: FlowChoice, open = false): SchemaNode => ({
   type: 'Column',
-  props: {
-    gap: '200',
-    p: '300',
-    r: 'surface',
-    border: { $: `(${CHOSEN}) ? '1px solid accent' : '1px solid border'` },
-    bg: { $: `(${CHOSEN}) ? 'accent-soft' : 'surface'` },
-  },
+  props: open ? { gap: '400', width: '100%' } : { gap: '200', p: '300', r: 'surface', border: '1px solid border' },
   children: [
     {
       type: 'Row',
       props: { gap: '300', ay: 'center', wrap: true },
       children: [
-        {
-          type: 'we-button',
-          props: {
-            variant: 'bare',
-            onClick: [
-              { $invoke: 'navigation.setParam', args: ['card', { $: 'rec.record' }] },
-              // A way in with no canvas to say, as `openRecord` has it.
-              { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, ''] },
-            ],
-          },
-          // What the record is, which workflow it is going through and where it stands in it.
-          children: [
-            {
-              type: 'Column',
-              props: { gap: '0', ax: 'start' },
-              children: [
-                text({ $: 'rec.title' }, { truncate: true, maxWidth: '360px' }),
-                text(
-                  {
-                    $: `(rec.kind ? rec.kind + ' in ' : 'In ') + ${shown(f)}.label + (rec.stateLabel ? ' · at ' + rec.stateLabel : '')`,
-                  },
-                  { variant: 'footnote', color: 'text-muted', truncate: true, maxWidth: '360px' },
-                ),
-              ],
+        open
+          ? recordName(f, true)
+          : {
+              type: 'we-button',
+              props: {
+                variant: 'bare',
+                onClick: [
+                  { $invoke: 'navigation.setParam', args: ['card', { $: 'rec.record' }] },
+                  // A way in with no canvas to say, as `openRecord` has it.
+                  { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, ''] },
+                ],
+              },
+              children: [recordName(f, false)],
             },
-          ],
-        },
         {
           type: '$if',
           props: {
@@ -1416,9 +1411,146 @@ const workflowButton = (f: FlowChoice): SchemaNode => ({
   ],
 });
 
+/**
+ * "New flow", for a page's bar: the Flows page shows one flow at the full width, so the list and its +
+ * are not on screen while a flow is open. Opens `newWorkflowOpen`, a local of `FLOWS_LOCALS`.
+ */
+export const newFlowButton: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: CAN_EDIT },
+    then: {
+      type: 'we-button',
+      props: { size: 'sm', variant: 'soft', onClick: { $setLocal: 'newWorkflowOpen', value: true } },
+      children: [{ type: 'we-icon', props: { name: 'plus', size: 'sm' } }, 'New flow'],
+    },
+  },
+};
+
+/** The flows a record can be started on: not put away, and not the task states' own. */
+const STARTABLE = 'workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)';
+/** The flow chosen in "Start a flow". */
+const START_FLOW = 'find(workflows.list, { name: local.startFlow })';
+/** The kinds of record that flow takes: those it names, or any that can be made when it names none. */
+const startTypes = (flow: string) =>
+  `recordTypes.creatable.filter(k, !count(${flow}.entities) || k.value in ${flow}.entities).map(k, { label: k.label, value: k.value })`;
+
+/**
+ * "Start a flow", for the page of flows in progress: choose a flow, then the record to put through it,
+ * and start it (`workflows.start`, as the inspector's own menu does). The records offered are those of
+ * the chosen kind not already in that flow. Holds its own locals, so any bar can carry it.
+ */
+export const startFlowButton: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `workflows.workflowsAvailable && count(${STARTABLE})` },
+    then: {
+      type: 'Row',
+      $localState: { startFlowOpen: { type: 'boolean', initial: false } },
+      children: [
+        {
+          type: 'we-button',
+          props: { size: 'sm', variant: 'soft', onClick: { $setLocal: 'startFlowOpen', value: true } },
+          children: [{ type: 'we-icon', props: { name: 'play', size: 'sm' } }, 'Start a flow'],
+        },
+        formModal({
+          open: { $: 'local.startFlowOpen' },
+          close: { $setLocal: 'startFlowOpen', value: false },
+          title: 'Start a flow',
+          size: 'sm',
+          localState: {
+            startFlow: { type: 'string', initial: '' },
+            startType: { type: 'string', initial: '' },
+            startRecord: { type: 'string', initial: '' },
+          },
+          children: [
+            {
+              type: 'we-form-field',
+              props: { label: 'Flow' },
+              children: [
+                {
+                  type: 'we-select',
+                  props: {
+                    placeholder: 'Choose a flow…',
+                    value: { $: 'local.startFlow' },
+                    options: { $: `${STARTABLE}.map(f, { label: f.label, value: f.name })` },
+                    onChange: [
+                      { $setLocal: 'startFlow', value: { $: 'event.detail' } },
+                      {
+                        $setLocal: 'startType',
+                        value: {
+                          $: `first(${startTypes('find(workflows.list, { name: event.detail })')}).value ?? ''`,
+                        },
+                      },
+                      { $setLocal: 'startRecord', value: '' },
+                    ],
+                  },
+                },
+              ],
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: `local.startFlow && count(${startTypes(START_FLOW)}) > 1` },
+                then: {
+                  type: 'we-form-field',
+                  props: { label: 'Kind of record' },
+                  children: [
+                    {
+                      type: 'we-select',
+                      props: {
+                        value: { $: 'local.startType' },
+                        options: { $: startTypes(START_FLOW) },
+                        onChange: [
+                          { $setLocal: 'startType', value: { $: 'event.detail' } },
+                          { $setLocal: 'startRecord', value: '' },
+                        ],
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'local.startType' },
+                then: {
+                  type: 'we-form-field',
+                  props: { label: 'Record' },
+                  // One subscription, mounted once there is a kind to read.
+                  $queries: { candidates: { entity: { $: 'local.startType' }, limit: 200 } },
+                  children: [
+                    {
+                      type: 'we-select',
+                      props: {
+                        searchable: true,
+                        placeholder: 'Choose a record…',
+                        value: { $: 'local.startRecord' },
+                        options: {
+                          $: 'local.candidates.filter(c, !(workflows.byRecord[c.id] ?? []).exists(r, r.workflow == local.startFlow)).map(c, { label: c[recordTypes.displays[local.startType].title] ?? c.id, value: c.id })',
+                        },
+                        onChange: { $setLocal: 'startRecord', value: { $: 'event.detail' } },
+                      },
+                    },
+                  ],
+                },
+              },
+            },
+          ],
+          disabled: { $: '!local.startFlow || !local.startRecord' },
+          submitLabel: 'Start',
+          submit: { $invoke: 'workflows.start', args: [{ $: 'local.startFlow' }, { $: 'local.startRecord' }] },
+        }),
+      ],
+    },
+  },
+};
+
+/** Every flow, to choose one: what the Flows page shows while none is chosen. */
 const workflowList = (f: FlowChoice): SchemaNode => ({
   type: 'Column',
-  props: { gap: '200', width: '240px', maxWidth: '100%', flexShrink: '0' },
+  props: { gap: '200', width: '100%', maxWidth: 'var(--we-layout-sm)' },
   children: [
     {
       type: 'Row',
@@ -1503,7 +1635,8 @@ const workflowList = (f: FlowChoice): SchemaNode => ({
 });
 
 /**
- * The draft being written, or the workflow `f` names, or `otherwise` when there is neither. The editor
+ * The draft being written, or the record of the workflow `f` names that the address names (`card`), or
+ * that workflow, or `otherwise` when there is none of them. The editor
  * of one workflow, shared by the Workflows page and the Social DNA page: mount `workflowModals` beside
  * it, on a node declaring `FLOWS_LOCALS`.
  */
@@ -1515,7 +1648,23 @@ export function workflowPane(f: FlowChoice, otherwise?: SchemaNode): SchemaNode 
       then: draftEditor(f),
       else: {
         type: '$if',
-        props: { condition: { $: shown(f) }, then: openWorkflow(f), ...(otherwise ? { else: otherwise } : {}) },
+        props: {
+          condition: { $: shown(f) },
+          // A record of it that the address names has the page to itself; else the workflow.
+          then: {
+            type: '$if',
+            props: {
+              condition: { $: `count(${OPEN_RECORD(f)})` },
+              then: {
+                type: '$each',
+                props: { items: { $: OPEN_RECORD(f) }, as: 'rec' },
+                children: [recordRow(f, true)],
+              },
+              else: openWorkflow(f),
+            },
+          },
+          ...(otherwise ? { else: otherwise } : {}),
+        },
       },
     },
   };
@@ -1534,6 +1683,10 @@ export const workflowModals: SchemaNode[] = [
  * The page. `band` is the route's padding below the pinned chrome, which the workshop owns; `f` is
  * where the page keeps which workflow it shows — its own local by default, or the address for a page
  * that links elsewhere open at a workflow.
+ *
+ * One flow at a time, at the full width: the chosen flow, or the list of flows while none is chosen.
+ * A page that keeps the choice in the address has a bar and a sidebar to go back with; a page that
+ * keeps it in a local gets "All flows", which clears it.
  */
 export function workflowsPage(band: Record<string, string>, f: FlowChoice = LOCAL_FLOW): SchemaNode {
   return {
@@ -1545,17 +1698,34 @@ export function workflowsPage(band: Record<string, string>, f: FlowChoice = LOCA
         props: {
           condition: { $: 'workflows.workflowsAvailable' },
           then: {
-            type: 'Row',
-            // Wraps: when the detail pane would be squeezed under its floor, the list sits above it.
-            props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '600', ay: 'start', wrap: true, ...band },
+            type: 'Column',
+            props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '400', ...band },
             children: [
-              workflowList(f),
-              {
-                type: 'Column',
-                // Never wider than the lane: a docked pane narrower than 16rem still fits.
-                props: { flex: '1', minWidth: 'min(16rem, 100%)', gap: '400' },
-                children: [workflowPane(f, text('Choose a flow to see what is in use.', { color: 'text-faint' }))],
-              },
+              ...(f === ADDRESS_FLOW
+                ? []
+                : [
+                    {
+                      type: '$if',
+                      props: {
+                        condition: { $: `${f.read} || ${EDIT}` },
+                        then: {
+                          type: 'Row',
+                          children: [
+                            {
+                              type: 'we-button',
+                              props: {
+                                size: 'sm',
+                                variant: 'ghost',
+                                onClick: [{ $setLocal: 'workflowEdit', value: null }, f.set('')],
+                              },
+                              children: [{ type: 'we-icon', props: { name: 'arrow-left', size: 'sm' } }, 'All flows'],
+                            },
+                          ],
+                        },
+                      },
+                    },
+                  ]),
+              workflowPane(f, workflowList(f)),
             ],
           },
           else: {
@@ -1694,8 +1864,7 @@ export function workflowsSection(opts: {
     children: [text('Open')],
   };
   const mine = '(workflows.byRecord[row.id] ?? []).filter(c, c.workflow != vocabulary.taskFlow)';
-  /* The workflows a record can be started on: not put away, and not the task states' own. */
-  const startable = 'workflows.list.filter(f, !f.archived && f.name != vocabulary.taskFlow)';
+  const startable = STARTABLE;
   return {
     type: '$if',
     props: {

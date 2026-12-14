@@ -11,15 +11,16 @@ import { VOCABULARY_NAMES } from './vocabulary.ts';
  */
 
 /**
- * Page or Canvas: how whatever the tree has chosen is seen.
+ * The canvas: a place in the space of its own, as the Feed is, which the tree's Canvas row goes to.
  *
- * In the address (`?view=canvas`), so a link to somebody's work on the canvas opens on the canvas. The
- * space template names it in `meta.keepParams`, so the host carries it on every navigation inside the
- * space: in Canvas, choosing one thing after another in the tree shows each on the canvas rather than
- * leaving it, whoever wrote the link.
+ * In the address (`?view=canvas`), so a link to somebody's work on the canvas opens on the canvas.
+ * Not kept across navigation: going anywhere else in the space leaves it. What the canvas focuses
+ * (`dna`, `card`) is set beside it, so that stays on the canvas.
  */
 export const VIEW_PARAM = 'view';
 export const IN_CANVAS = `navigation.params.${VIEW_PARAM} == 'canvas'`;
+/** The tree's Canvas row, which goes there. */
+export const CANVAS_ROW = 'canvas|space';
 
 /**
  * The Social DNA in focus — `all`, a class (`model|<name>`), one of its records (`model|<name>|<id>`),
@@ -143,7 +144,7 @@ export const callPath = (idExpr: string): string =>
 export const personPath = (didExpr: string): string => `navigation.spacePath + '/person?did=' + (${didExpr})`;
 
 /** Which part of the page the address is on — '' for a channel's chat. */
-export const PAGE_EXPR = "navigation.templateSegments[0] ? navigation.templateSegments[0] : ''";
+export const PAGE_EXPR = "navigation.templateSegments[0] ?? ''";
 
 /**
  * A channel's chat covering the whole window: on a phone, once the tree lane is folded, the thread
@@ -165,7 +166,7 @@ export const CHAT_COVERS = "surface.tier == 'base' && ('tree' in layout.collapse
  * the group lists. The key is both the group's row (`group|<key>`) and the page's address segment.
  * Workflows is the one page that was already there.
  */
-export const GROUP_PAGES = ['channels', 'calls', 'workflows', 'people'] as const;
+export const GROUP_PAGES = ['channels', 'calls', 'flows', 'people'] as const;
 export type GroupPage = (typeof GROUP_PAGES)[number];
 
 /** A group's page. */
@@ -180,19 +181,17 @@ export const SELECTED_EXPR = [
   // Social DNA in focus, on the canvas or its page.
   // A class lights its row, with one of its records chosen as well.
   `${DNA_SHOWN} ? (${DNA_AT} == 'all' ? 'group|dna' : startsWith(${DNA_AT}, 'policy|') ? 'dnaprop|' + ${DNA_AT} : startsWith(${DNA_AT}, 'model|') ? 'dna|model|' + split(${DNA_AT}, '|')[1] : 'dnakind|' + ${DNA_AT})`,
-  `:`,
-  `navigation.params.card && ${INSPECTED_DNA} ? 'dna|model|' + navigation.params.cardType`,
+  `: (${IN_CANVAS}) ? '${CANVAS_ROW}'`,
+  `: navigation.params.card && ${INSPECTED_DNA} ? 'dna|model|' + navigation.params.cardType`,
   `: (${PAGE_EXPR}) == 'record' ? 'call|' + navigation.params.id`,
-  `: (${PAGE_EXPR}) == 'person' ? 'person|' + navigation.params.did`,
+  `: (${PAGE_EXPR}) == 'record-types' ? 'dnagroup|models' : (${PAGE_EXPR}) == 'templates' ? 'group|templates'`,
   /*
-    A record chosen on the flows page lights its row under Active flows. One that has finished has no
+    A record opened on the flows page lights its row under Flows. One that has finished has no
     row there, so nothing is lit: asking whether it is still running would take this expression past
     the length an expression may be.
   */
-  `: (${PAGE_EXPR}) == 'workflows' ? (navigation.params.flow ? (navigation.params.card ? 'run|' + navigation.params.flow + '|' + navigation.params.card : 'workflow|' + navigation.params.flow) : 'group|workflows')`,
-  `: (${PAGE_EXPR}) in [${GROUP_PAGES.filter((p) => p !== 'workflows')
-    .map((p) => `'${p}'`)
-    .join(', ')}] ? 'group|' + (${PAGE_EXPR})`,
+  `: (${PAGE_EXPR}) == 'workflows' ? (navigation.params.flow ? (navigation.params.card ? 'run|' + navigation.params.flow + '|' + navigation.params.card : 'workflow|' + navigation.params.flow) : 'dnagroup|flows')`,
+  `: (${PAGE_EXPR}) in [${GROUP_PAGES.map((p) => `'${p}'`).join(', ')}] ? 'group|' + (${PAGE_EXPR})`,
   `: 'channel|' + (${CHANNEL_EXPR})`,
 ].join(' ');
 

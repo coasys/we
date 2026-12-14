@@ -107,7 +107,7 @@ const graph: SchemaNode = {
       type: 'bands',
       options: {
         bands: [
-          { id: 'flows', label: 'Flows' },
+          { id: 'flows', label: 'Flow types' },
           { id: 'models', label: 'Record types' },
           { id: 'templates', label: 'Templates' },
         ],

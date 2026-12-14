@@ -1,5 +1,13 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import { ADDRESS_FLOW, FLOWS_LOCALS, lineComposer, viewSwitcher, WORKFLOW, workflowsPage } from '@we/template-kit';
+import {
+  ADDRESS_FLOW,
+  FLOWS_LOCALS,
+  lineComposer,
+  newFlowButton,
+  viewSwitcher,
+  WORKFLOW,
+  workflowsPage,
+} from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { groupRoutes } from './groups.ts';
@@ -306,11 +314,15 @@ const chatRoute: RouteSchema = {
 };
 
 /**
- * The space's workflows: WE's own Workflows page — every workflow down the left, the one chosen beside it with
- * the records going through it, and the editor for a new or changed one. `?new=1` opens the new-flow
- * dialog, which is what the + on the tree's Flows row, under Social DNA, goes to. Its crumb says Flows, as
- * the tree does.
+ * The space's flows: WE's own Flows page — the chosen flow at the full width, with the records going
+ * through it, or one of those records alone (`card`), or every flow while none is chosen, and the
+ * editor for a new or changed one. The crumb Flow types goes back to the list, the flow's name from a
+ * record back to the flow, and "New flow" is in the bar. `?new=1` opens the new-flow dialog, which
+ * is what the + on the tree's Flow types row, under Social DNA, goes to.
  */
+/** The record of the open flow that the address names (`card`): the page shows it alone. */
+const OPEN_RUN = `find(${WORKFLOW('navigation.params.flow')}.records ?? [], { record: navigation.params.card })`;
+
 const workflowsRoute: RouteSchema = {
   path: '/workflows',
   type: 'Column',
@@ -320,13 +332,21 @@ const workflowsRoute: RouteSchema = {
     viewBar(
       [
         {
-          label: 'Flows',
-          onClick: navigateTo(groupPath('workflows')),
+          label: 'Flow types',
+          onClick: {
+            $invoke: 'navigation.navigate',
+            args: [{ $: "navigation.spacePath + '/workflows'" }, { $: "{ query: { flow: '' } }" }],
+          },
         },
-        { label: { $: `${WORKFLOW('navigation.params.flow')}.label` }, when: WORKFLOW('navigation.params.flow') },
+        {
+          label: { $: `${WORKFLOW('navigation.params.flow')}.label` },
+          when: WORKFLOW('navigation.params.flow'),
+          onClick: { $invoke: 'navigation.setParam', args: ['card', ''] },
+        },
+        { label: { $: `${OPEN_RUN}.title` }, when: OPEN_RUN },
       ],
       'flow-arrow',
-      [viewSwitcher('flows')],
+      [newFlowButton, viewSwitcher('flows', 'Change view')],
     ),
     viewSlot('flows', 'Flows', { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',

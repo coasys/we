@@ -2,7 +2,7 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { canvasDelete, inspectorPanel, landmarksQuery } from '@we/template-kit';
 
 import { CALL, CANVAS, canvasPane } from './canvas.ts';
-import { CARD_ON_PARAM, IN_CANVAS, INSPECTOR_PANEL, openedOn, VIEW_PARAM, viewSlot } from './paths.ts';
+import { CARD_ON_PARAM, IN_CANVAS, INSPECTOR_PANEL, openedOn, viewSlot } from './paths.ts';
 import { treeSection } from './tree.ts';
 import { callPage, spaceRoutes } from './views.ts';
 
@@ -138,8 +138,6 @@ export const coasysSpace: TemplateSchema & { id: string } = {
       },
     ],
     recordViews: { 'CollectionBlock:call': callPage },
-    // Page or Canvas is how the space is being looked at, so it comes along wherever the tree goes.
-    keepParams: [VIEW_PARAM],
   },
   type: 'Row',
   props: { bg: 'page', width: '100%', height: '100%' },

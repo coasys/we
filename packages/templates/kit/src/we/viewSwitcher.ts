@@ -26,7 +26,12 @@ const CHOSEN = (slot: string) => `navigation.params['view-${slot}'] ?? ''`;
 const DEFAULT = '$default';
 const NEW_VIEW = '$new';
 
-export function viewSwitcher(slot: string): SchemaNode {
+/**
+ * `label` names the menu on its trigger, for a bar where it stands in a control's place: the Flows
+ * page, whose own Steps and Graph toggle leaves its bar no Page or Canvas switch. Without it the
+ * trigger is a glyph among the bar's other glyphs.
+ */
+export function viewSwitcher(slot: string, label?: string): SchemaNode {
   const options = `${SLOT(slot)}.options`;
   // What shows when the reader has chosen nothing: the community's choice, else the template's.
   const showing = `(${CHOSEN(slot)}) != '' ? (${CHOSEN(slot)}) : (${SLOT(slot)}.chosen ?? '')`;
@@ -38,7 +43,8 @@ export function viewSwitcher(slot: string): SchemaNode {
         type: 'DropdownMenu',
         props: {
           triggerIcon: 'squares-four',
-          triggerVariant: 'ghost',
+          triggerVariant: label ? 'soft' : 'ghost',
+          ...(label ? { triggerLabel: label } : {}),
           triggerTitle: { $: `'Show ' + ${SLOT(slot)}.label + ' as…'` },
           size: 'sm',
           itemSize: 'sm',

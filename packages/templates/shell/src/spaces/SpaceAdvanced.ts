@@ -57,10 +57,10 @@ const openSpaceFirst: SchemaNode = {
       type: 'Column',
       props: { gap: '100' },
       children: [
-        { type: 'we-text', props: { variant: 'label' }, children: ['Social DNA'] },
+        { type: 'we-text', props: { variant: 'label', tag: 'span' }, children: ['Social DNA'] },
         {
           type: 'we-text',
-          props: { variant: 'footnote', color: 'text-faint' },
+          props: { variant: 'footnote', tag: 'p', color: 'text-faint' },
           children: ["A space's Social DNA is read from the space itself, so this one has to be open to see it."],
         },
       ],
@@ -74,7 +74,7 @@ const openSpaceFirst: SchemaNode = {
         onClick: { $invoke: 'navigation.navigateToSpace', args: [{ $: 'space.id' }] },
       },
       children: [
-        { type: 'we-text', props: { variant: 'label' }, children: ['Open this space'] },
+        { type: 'we-text', props: { variant: 'label', tag: 'span' }, children: ['Open this space'] },
         { type: 'we-icon', props: { name: 'arrow-right' } },
       ],
     },
