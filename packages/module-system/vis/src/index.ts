@@ -45,7 +45,7 @@ export function createVisModule(visChartComponent: unknown): ModuleDefinition {
       name: 'Charts',
       description:
         'Charts drawn from a declarative spec — bars, lines, areas, rings and timelines, with template nodes placed in them and time axes that scroll a clock.',
-      icon: 'chart',
+      icon: 'chart-bar',
       requires: { frameworks: ['solid'] },
     },
     contributes: {
