@@ -9,7 +9,8 @@
  */
 import { EXAMPLE_CALENDARS } from '@we/calendar';
 
-import { arcCentre, arcPath, areaPath, linePath, polarPoint } from './paths';
+import { dodge } from './arrange';
+import { arcCentre, arcPath, areaPath, barPath, curvePath, polarPoint } from './paths';
 import {
   type BandScale,
   bandScale,
@@ -19,10 +20,12 @@ import {
   gregorianTicks,
   type LinearScale,
   linearScale,
+  logTicks,
   niceDomain,
   niceTicks,
   ordinalScale,
   SEQUENTIAL_COLOURS,
+  transformedScale,
 } from './scales';
 import {
   aggregateValues,
@@ -140,11 +143,11 @@ function aggregateEncoding(rows: Datum[], encoding: Encoding): { rows: Datum[]; 
 }
 
 /** The spec's drawable layers, with data, transforms and encoding inherited down the layer tree. */
-export function flatten(spec: VisSpec, data?: readonly Datum[], now?: number): Leaf[] {
+export function flatten(spec: VisSpec, data?: readonly Datum[], now?: number, size?: [number, number]): Leaf[] {
   const leaves: Leaf[] = [];
   const walk = (unit: UnitSpec, inherited: { rows: Datum[]; encoding: Encoding }, isRoot: boolean) => {
     const base = (isRoot && data ? [...data] : undefined) ?? rowsOf(unit.data) ?? inherited.rows;
-    const rows = applyTransforms(base, unit.transform, now);
+    const rows = applyTransforms(base, unit.transform, now, size);
     const encoding = { ...inherited.encoding, ...(unit.encoding ?? {}) };
     const mark = markDef(unit.mark);
     if (mark) {
@@ -213,7 +216,7 @@ function titleOf(leaf: Leaf, datum: Datum, index: number): string {
 
 // ─── Positional scales ────────────────────────────────────────────────────────
 
-type PosKind = 'linear' | 'band' | 'point' | 'time';
+type PosKind = 'linear' | 'log' | 'sqrt' | 'band' | 'point' | 'time' | 'identity';
 
 interface PosScale {
   kind: PosKind;
@@ -230,6 +233,8 @@ interface Stacked {
   channel: 'x' | 'y';
   v0: number[];
   v1: number[];
+  /** Whether the datum is the last of its stack, the one whose end a `cornerRadiusEnd` rounds. */
+  top: boolean[];
 }
 
 const STACKABLE = new Set(['bar', 'area']);
@@ -240,7 +245,7 @@ function posKind(channel: 'x' | 'y', leaves: Leaf[], spec: VisSpec): PosKind | n
     const def = leaf.encoding[channel];
     if (!def?.field) continue;
     const explicit = def.scale?.type;
-    if (explicit) return explicit === 'ordinal' ? 'band' : explicit;
+    if (explicit && explicit !== 'threshold') return explicit === 'ordinal' ? 'band' : explicit;
     if (channel === 'x' && spec.time) return 'time';
     const type = inferType(def, leaf.rows);
     if (type === 'temporal') return 'time';
@@ -260,36 +265,110 @@ function stackFor(leaf: Leaf, kinds: { x: PosKind | null; y: PosKind | null }): 
   if (!channel) return undefined;
   const def = leaf.encoding[channel];
   if (!def?.field || leaf.encoding[`${channel}2` as Channel]) return undefined;
-  const wanted =
-    def.stack === undefined
-      ? leaf.encoding.color?.field || leaf.encoding.fill?.field
-        ? 'zero'
-        : null
-      : def.stack === true
-        ? 'zero'
-        : def.stack;
+  const seriesDef = leaf.encoding.color?.field ? leaf.encoding.color : leaf.encoding.fill;
+  const wanted = def.stack === undefined ? (seriesDef?.field ? 'zero' : null) : def.stack === true ? 'zero' : def.stack;
   if (!wanted) return undefined;
   const other = channel === 'y' ? 'x' : 'y';
   const otherDef = leaf.encoding[other];
+  const value = (row: Datum) => Math.max(0, toNumber(readField(row, def.field as string)) || 0);
+  // A matrix of groups (along the other axis) by series (the colour field, or place in the group).
+  const groupIds: string[] = [];
+  const groupAt = new Map<string, number>();
+  const seriesIds: string[] = [];
+  const seriesAt = new Map<string, number>();
+  const cell: { g: number; s: number }[] = [];
+  const seen = new Map<number, number>();
+  leaf.rows.forEach((row, i) => {
+    const gk = JSON.stringify(otherDef?.field ? readField(row, otherDef.field) : '');
+    if (!groupAt.has(gk)) groupAt.set(gk, groupIds.push(gk) - 1);
+    const g = groupAt.get(gk) as number;
+    const n = seen.get(g) ?? 0;
+    seen.set(g, n + 1);
+    const sk = seriesDef?.field ? JSON.stringify(readField(row, seriesDef.field)) : String(n);
+    if (!seriesAt.has(sk)) seriesAt.set(sk, seriesIds.push(sk) - 1);
+    cell[i] = { g, s: seriesAt.get(sk) as number };
+  });
+  const G = groupIds.length;
+  const S = seriesIds.length;
+  const v: number[][] = Array.from({ length: G }, () => new Array<number>(S).fill(0));
+  leaf.rows.forEach((row, i) => (v[cell[i].g][cell[i].s] += value(row)));
+  // Groups in axis order, so a moving baseline (wiggle) follows the axis rather than the data's order.
+  const along = groupIds.map((id, g) => ({ g, k: toNumber(JSON.parse(id)) }));
+  const sortable = along.every((a) => Number.isFinite(a.k));
+  const groupOrder = sortable ? [...along].sort((a, b) => a.k - b.k).map((a) => a.g) : along.map((a) => a.g);
+  // Series order.
+  let order = seriesIds.map((_, s) => s);
+  if (def.stackOrder === 'insideOut') {
+    const peak = order.map((s) => {
+      let best = 0;
+      groupOrder.forEach((g, j) => {
+        if (v[g][s] > v[groupOrder[best]][s]) best = j;
+      });
+      return best;
+    });
+    const sums = order.map((s) => v.reduce((a, row) => a + row[s], 0));
+    const byPeak = [...order].sort((a, b) => peak[a] - peak[b] || a - b);
+    const tops: number[] = [];
+    const bottoms: number[] = [];
+    let topSum = 0;
+    let bottomSum = 0;
+    for (const s of byPeak) {
+      if (topSum < bottomSum) {
+        tops.push(s);
+        topSum += sums[s];
+      } else {
+        bottoms.push(s);
+        bottomSum += sums[s];
+      }
+    }
+    order = [...bottoms.reverse(), ...tops];
+  }
+  // Baselines per group.
+  const totals = v.map((row) => row.reduce((a, b) => a + b, 0));
+  const base = new Array<number>(G).fill(0);
+  if (wanted === 'center') groupOrder.forEach((g) => (base[g] = -totals[g] / 2));
+  else if (wanted === 'wiggle' && groupOrder.length > 1) {
+    // Byron and Wattenberg's baseline: each step moves it by the weighted mean of the layers' slopes.
+    let y = 0;
+    for (let j = 1; j < groupOrder.length; j++) {
+      const [g0, g1] = [groupOrder[j - 1], groupOrder[j]];
+      let s1 = 0;
+      let s2 = 0;
+      order.forEach((s, i) => {
+        let s3 = (v[g1][s] - v[g0][s]) / 2;
+        for (let k = 0; k < i; k++) s3 += v[g1][order[k]] - v[g0][order[k]];
+        s1 += v[g1][s];
+        s2 += s3 * v[g1][s];
+      });
+      if (s1) y -= s2 / s1;
+      base[g1] = y;
+    }
+  }
+  const start: number[][] = v.map((row, g) => {
+    const out = new Array<number>(S).fill(0);
+    let run = base[g];
+    for (const s of order) {
+      out[s] = run;
+      run += row[s];
+    }
+    return out;
+  });
+  const lastSeries = v.map((row) => {
+    let last = -1;
+    for (const s of order) if (row[s] > 0) last = s;
+    return last;
+  });
   const v0: number[] = [];
   const v1: number[] = [];
-  const totals = new Map<string, number>();
-  const groupKey = (row: Datum) => JSON.stringify(otherDef?.field ? readField(row, otherDef.field) : '');
-  leaf.rows.forEach((row) => {
-    const k = groupKey(row);
-    totals.set(k, (totals.get(k) ?? 0) + Math.max(0, toNumber(readField(row, def.field as string)) || 0));
-  });
-  const running = new Map<string, number>();
+  const top: boolean[] = [];
   leaf.rows.forEach((row, i) => {
-    const k = groupKey(row);
-    const v = Math.max(0, toNumber(readField(row, def.field as string)) || 0);
-    const start = running.get(k) ?? 0;
-    running.set(k, start + v);
-    const total = wanted === 'normalize' ? totals.get(k) || 1 : 1;
-    v0[i] = start / total;
-    v1[i] = (start + v) / total;
+    const { g, s } = cell[i];
+    const total = wanted === 'normalize' ? totals[g] || 1 : 1;
+    v0[i] = start[g][s] / total;
+    v1[i] = (start[g][s] + value(row)) / total;
+    top[i] = lastSeries[g] === s;
   });
-  return { channel, v0, v1 };
+  return { channel, v0, v1, top };
 }
 
 function buildPosScale(
@@ -338,6 +417,7 @@ function buildPosScale(
       scaleDef?.reverse ? [bandRange[1], bandRange[0]] : bandRange,
       scaleDef?.padding ?? (kind === 'band' ? 0.1 : 0.5),
       kind,
+      scaleDef?.paddingOuter,
     );
     const half = band.bandwidth / 2;
     return {
@@ -350,6 +430,17 @@ function buildPosScale(
     };
   }
 
+  if (kind === 'identity') {
+    // Pixels from the plot's origin, as a layout transform (a treemap) placed them.
+    const origin = Math.min(range[0], range[1]);
+    return {
+      kind,
+      at: (v) => origin + toNumber(v),
+      bandwidth: 0,
+      ticks: [],
+      scene: { channel, type: 'identity', domain: [0, Math.abs(range[1] - range[0])], range: r },
+    };
+  }
   const isTime = kind === 'time';
   const read = isTime ? toTime : toNumber;
   let domain: [number, number] | undefined;
@@ -377,20 +468,30 @@ function buildPosScale(
         if (def?.field) leaf.rows.forEach((row, i) => take(read(channelValue(def, row, i))));
         if (def2?.field) leaf.rows.forEach((row, i) => take(read(channelValue(def2, row, i))));
       }
-      if (!isTime && def?.field && STACKABLE.has(leaf.mark.type) && !def2) zero = true;
+      if (kind === 'linear' && def?.field && STACKABLE.has(leaf.mark.type) && !def2) zero = true;
     }
     if (!Number.isFinite(lo)) [lo, hi] = isTime ? [Date.now() - 864e5 * 30, Date.now()] : [0, 1];
-    if (!isTime && (scaleDef?.zero ?? zero)) {
-      lo = Math.min(0, lo);
-      hi = Math.max(0, hi);
+    if (kind === 'log') {
+      // A log scale cannot reach zero: the domain is the data's, or widened to whole decades when nice.
+      lo = lo > 0 ? lo : 1;
+      hi = hi > lo ? hi : lo * 10;
+      domain = scaleDef?.nice === true ? [10 ** Math.floor(Math.log10(lo)), 10 ** Math.ceil(Math.log10(hi))] : [lo, hi];
+    } else {
+      if (!isTime && (scaleDef?.zero ?? zero)) {
+        lo = Math.min(0, lo);
+        hi = Math.max(0, hi);
+      }
+      if (lo === hi) {
+        if (isTime) [lo, hi] = [lo - 864e5, hi + 864e5];
+        else [lo, hi] = lo === 0 ? [0, 1] : [Math.min(0, lo), Math.max(0, hi)];
+      } else if (isTime) [lo, hi] = padTime(lo, hi);
+      domain = !isTime && (scaleDef?.nice ?? true) ? niceDomain(lo, hi, tickCount) : [lo, hi];
     }
-    if (lo === hi) {
-      if (isTime) [lo, hi] = [lo - 864e5, hi + 864e5];
-      else [lo, hi] = lo === 0 ? [0, 1] : [Math.min(0, lo), Math.max(0, hi)];
-    } else if (isTime) [lo, hi] = padTime(lo, hi);
-    domain = !isTime && (scaleDef?.nice ?? true) ? niceDomain(lo, hi, tickCount) : [lo, hi];
   }
-  const linear = linearScale(domain, r, scaleDef?.clamp ?? false, isTime ? 'time' : 'linear');
+  const linear =
+    kind === 'log' || kind === 'sqrt'
+      ? transformedScale(kind, domain, r, scaleDef?.clamp ?? false)
+      : linearScale(domain, r, scaleDef?.clamp ?? false, isTime ? 'time' : 'linear');
   let ticks: PosScale['ticks'] = [];
   if (axis?.labels !== false) {
     if (isTime) {
@@ -405,7 +506,9 @@ function buildPosScale(
         end: t.end === undefined ? undefined : linear(Math.min(t.end, domain[1])),
       }));
     } else {
-      ticks = niceTicks(domain[0], domain[1], tickCount).map((v) => ({
+      ticks = (
+        kind === 'log' ? logTicks(domain[0], domain[1], tickCount) : niceTicks(domain[0], domain[1], tickCount)
+      ).map((v) => ({
         at: linear(v),
         label: formatNumber(v, axis?.format ?? first.format),
       }));
@@ -447,7 +550,16 @@ function buildColour(leaves: Leaf[], resolve: (name: string) => string): Paint {
       const def = users[0].encoding[channel] as ChannelDef;
       const type = inferType(def, users[0].rows);
       const values = users.flatMap((l) => l.rows.map((r) => readField(r, field)));
-      if (type === 'quantitative') {
+      if (def.scale?.type === 'threshold') {
+        // Steps: below the first break the first colour, from the last break on the last.
+        const breaks = (def.scale.domain ?? []).map(toNumber);
+        const range = (def.scale.range as string[] | undefined) ?? SEQUENTIAL_COLOURS;
+        scales.set(`${channel}:${field}`, (v) => {
+          const n = toNumber(v);
+          const i = breaks.filter((b) => n >= b).length;
+          return resolve(String(range[Math.min(i, range.length - 1)]));
+        });
+      } else if (type === 'quantitative') {
         const nums = values.map(toNumber).filter(Number.isFinite);
         const d = def.scale?.domain?.map(toNumber) ?? [Math.min(...nums), Math.max(...nums)];
         const [a, b] = (def.scale?.range as string[] | undefined) ?? SEQUENTIAL_COLOURS;
@@ -539,11 +651,13 @@ export function layout(spec: VisSpec, options: LayoutOptions = {}): Scene {
   const resolve = options.resolveColour ?? ((name: string) => name);
   const width = spec.width ?? options.width ?? DEFAULT_WIDTH;
   const height = spec.height ?? options.height ?? DEFAULT_HEIGHT;
-  const leaves = flatten(spec, options.data, options.now);
+  let leaves = flatten(spec, options.data, options.now, [width, height]);
   const polar = isPolar(leaves);
   const kinds = polar ? { x: null, y: null } : { x: posKind('x', leaves, spec), y: posKind('y', leaves, spec) };
   const axisOn = (ch: 'x' | 'y') =>
-    kinds[ch] !== null && !leaves.every((l) => !l.encoding[ch]?.field || l.encoding[ch]?.axis === null);
+    kinds[ch] !== null &&
+    kinds[ch] !== 'identity' &&
+    !leaves.every((l) => !l.encoding[ch]?.field || l.encoding[ch]?.axis === null);
   const pad = padding(spec, polar, {
     x: axisOn('x'),
     y: axisOn('y'),
@@ -555,6 +669,8 @@ export function layout(spec: VisSpec, options: LayoutOptions = {}): Scene {
     width: Math.max(1, width - pad.left - pad.right),
     height: Math.max(1, height - pad.top - pad.bottom),
   };
+  // A layout transform (a treemap) fills the plot, which is known only now: lay the rows out again.
+  if (hasLayoutTransform(spec)) leaves = flatten(spec, options.data, options.now, [plot.width, plot.height]);
   const marks: SceneMark[] = [];
   const scene: Scene = { width, height, plot, marks, slots: [], scales: [] };
   const colour = buildColour(leaves, resolve);
@@ -588,11 +704,15 @@ export function layout(spec: VisSpec, options: LayoutOptions = {}): Scene {
   return scene;
 }
 
+function hasLayoutTransform(unit: UnitSpec): boolean {
+  return (unit.transform ?? []).some((t) => 'treemap' in t && !t.size) || (unit.layer ?? []).some(hasLayoutTransform);
+}
+
 function baseMark(
   leaf: Leaf,
   datum: Datum,
   index: number,
-): Pick<SceneMark, 'layer' | 'index' | 'datum' | 'role' | 'selectable' | 'title' | 'key'> {
+): Pick<SceneMark, 'layer' | 'index' | 'datum' | 'role' | 'selectable' | 'title' | 'key' | 'unclipped'> {
   const key = leaf.encoding.key ? channelValue(leaf.encoding.key, datum, index) : undefined;
   return {
     layer: leaf.name,
@@ -602,6 +722,7 @@ function baseMark(
     selectable: leaf.mark.decorative ? false : (leaf.mark.selectable ?? true),
     title: leaf.mark.decorative ? undefined : titleOf(leaf, datum, index),
     key: key === undefined || key === null ? undefined : asText(key),
+    ...(leaf.mark.clip === false ? { unclipped: true } : {}),
   };
 }
 
@@ -866,7 +987,7 @@ function layoutCartesian(
         ]);
         const { d: d0, i: i0 } = sorted[0] ?? { d: {}, i: 0 };
         const paint = colour(leaf, d0, i0) ?? (m.color ? resolve(m.color) : resolve('accent'));
-        const step = m.interpolate === 'step';
+        const curve = m.interpolate ?? 'linear';
         const shared = {
           ...baseMark(leaf, d0, i0),
           title: leaf.mark.decorative ? undefined : `${leaf.name}: ${rows.length} points`,
@@ -876,7 +997,7 @@ function layoutCartesian(
           marks.push({
             ...shared,
             kind: 'path',
-            d: linePath(top, step),
+            d: curvePath(top, curve),
             stroke: m.stroke ? resolve(m.stroke) : paint,
             strokeWidth: m.strokeWidth ?? 2,
             strokeDash: m.strokeDash,
@@ -895,10 +1016,11 @@ function layoutCartesian(
           marks.push({
             ...shared,
             kind: 'path',
-            d: areaPath(top, bottom, step),
+            d: areaPath(top, bottom, curve),
             fill: m.fill ? resolve(m.fill) : paint,
-            stroke: m.stroke ? resolve(m.stroke) : undefined,
-            strokeWidth: m.strokeWidth,
+            // A gap between touching areas is the surface drawn along their edge.
+            stroke: m.stroke ? resolve(m.stroke) : m.gap ? resolve('surface') : undefined,
+            strokeWidth: m.strokeWidth ?? m.gap,
             opacity: m.opacity ?? 0.85,
             centre: { x: mid[0], y: mid[1] },
           });
@@ -924,6 +1046,8 @@ function layoutCartesian(
       continue;
     }
 
+    const dodged = m.type === 'point' && m.dodge ? dodgeLeaf(leaf, xs, ys, centreOf, sizeOf) : null;
+    const textStart = marks.length;
     leaf.rows.forEach((d, i) => {
       const paint = paintFor(leaf, d, i, colour, resolve);
       const opacity = opacityOf(d, i) ?? m.opacity;
@@ -932,18 +1056,52 @@ function layoutCartesian(
         const [xa, xb] = intervalOf(xs, leaf, 'x', d, i, discreteY);
         const [ya, yb] = intervalOf(ys, leaf, 'y', d, i, discreteX);
         if (![xa, xb, ya, yb].every(Number.isFinite)) return;
-        const x = Math.min(xa, xb);
-        const y = Math.min(ya, yb);
-        const w = Math.abs(xb - xa);
-        const h = Math.abs(yb - ya);
+        let x = Math.min(xa, xb);
+        let y = Math.min(ya, yb);
+        let w = Math.abs(xb - xa);
+        let h = Math.abs(yb - ya);
+        const stack = stacks.get(leaf);
+        // Which way the bar grows: its end away from the baseline.
+        const vertical = stack
+          ? stack.channel === 'y'
+          : discreteX || (!discreteY && !!leaf.encoding.y && !leaf.encoding.x2);
+        const end: 'top' | 'bottom' | 'left' | 'right' = vertical
+          ? yb <= ya
+            ? 'top'
+            : 'bottom'
+          : xb >= xa
+            ? 'right'
+            : 'left';
+        const last = !stack || stack.top[i];
+        if (m.gap && stack && !last) {
+          // The gap is cut from this segment's data end, so the one above sits clear of it.
+          const g = Math.min(m.gap, vertical ? h : w);
+          if (end === 'top') {
+            y += g;
+            h -= g;
+          } else if (end === 'bottom') h -= g;
+          else if (end === 'right') w -= g;
+          else {
+            x += g;
+            w -= g;
+          }
+        }
+        // A gap between neighbouring bars on a continuous axis (a histogram's bins), cut from each side.
+        if (m.gap && !stack && (leaf.encoding.x2 || leaf.encoding.y2) && !(discreteX || discreteY)) {
+          if (vertical) {
+            x += m.gap / 2;
+            w = Math.max(0, w - m.gap);
+          } else {
+            y += m.gap / 2;
+            h = Math.max(0, h - m.gap);
+          }
+        }
+        const rounded = m.cornerRadiusEnd !== undefined && last;
         marks.push({
           ...base,
-          kind: 'rect',
-          x,
-          y,
-          width: w,
-          height: h,
-          rx: m.cornerRadius,
+          ...(rounded
+            ? { kind: 'path' as const, d: barPath(x, y, w, h, end, m.cornerRadiusEnd as number) }
+            : { kind: 'rect' as const, x, y, width: w, height: h, rx: m.cornerRadius }),
           ...paint,
           strokeWidth: m.strokeWidth,
           opacity,
@@ -951,11 +1109,22 @@ function layoutCartesian(
         });
       } else if (m.type === 'point') {
         const cx = centreOf(xs, leaf, 'x', d, i);
-        const cy = centreOf(ys, leaf, 'y', d, i);
+        const cy = centreOf(ys, leaf, 'y', d, i) + (dodged?.[i] ?? 0);
         if (!Number.isFinite(cx) || !Number.isFinite(cy)) return;
         const area = sizeOf(d, i) ?? m.size ?? 48;
         const r = Math.sqrt(area / Math.PI);
-        if (m.shape === 'square')
+        if (m.shape === 'diamond') {
+          const k = r * 1.25;
+          marks.push({
+            ...base,
+            kind: 'path',
+            d: `M${cx},${cy - k}L${cx + k},${cy}L${cx},${cy + k}L${cx - k},${cy}Z`,
+            ...paint,
+            strokeWidth: m.strokeWidth,
+            opacity,
+            centre: { x: cx, y: cy },
+          });
+        } else if (m.shape === 'square')
           marks.push({
             ...base,
             kind: 'rect',
@@ -1026,6 +1195,7 @@ function layoutCartesian(
           ? display(channelValue(leaf.encoding.text, d, i), leaf.encoding.text)
           : (m.text ?? '');
         if (!Number.isFinite(x) || !Number.isFinite(y)) return;
+        if (m.fit && !fitsBox(leaf, xs, ys, d, i, text, m, x, y, intervalOf)) return;
         marks.push({
           ...base,
           kind: 'text',
@@ -1038,11 +1208,138 @@ function layoutCartesian(
           baseline: baselineOf(m.baseline),
           fill: paint.fill === resolve('accent') && !m.color && !leaf.encoding.color ? resolve('text') : paint.fill,
           opacity,
+          ...haloOf(m, resolve),
           centre: { x, y },
         });
       }
     });
+    if (m.type === 'text' && m.avoid) avoidOverlap(marks, textStart, m, resolve);
   }
+}
+
+/** Text: the halo a mark asks for, resolved. */
+function haloOf(m: MarkDef, resolve: (n: string) => string): Pick<SceneMark, 'halo' | 'haloWidth'> {
+  if (!m.halo) return {};
+  return { halo: resolve(typeof m.halo === 'string' ? m.halo : 'surface'), haloWidth: 4 };
+}
+
+/** About how wide a run of text is drawn: an average glyph is a little over half the font size. */
+export const textWidth = (text: string, fontSize: number, weight?: number | string): number =>
+  text.length * fontSize * (Number(weight) >= 600 || weight === 'bold' ? 0.6 : 0.55);
+
+type IntervalOf = (
+  s: PosScale | null,
+  leaf: Leaf,
+  ch: 'x' | 'y',
+  datum: Datum,
+  i: number,
+  otherDiscrete: boolean,
+) => [number, number];
+
+/** Whether a label fits inside the box its `x`–`x2` and `y`–`y2` give (a tile, a bar). */
+function fitsBox(
+  leaf: Leaf,
+  xs: PosScale | null,
+  ys: PosScale | null,
+  d: Datum,
+  i: number,
+  text: string,
+  m: MarkDef,
+  x: number,
+  y: number,
+  intervalOf: IntervalOf,
+): boolean {
+  const fs = m.fontSize ?? 11;
+  const w = textWidth(text, fs, m.fontWeight);
+  if (leaf.encoding.x2) {
+    const [a, b] = intervalOf(xs, leaf, 'x', d, i, false);
+    const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
+    const left = m.align === 'left' ? x : m.align === 'right' ? x - w : x - w / 2;
+    if (left < lo + 2 || left + w > hi - 2) return false;
+  }
+  if (leaf.encoding.y2) {
+    const [a, b] = intervalOf(ys, leaf, 'y', d, i, false);
+    const [lo, hi] = [Math.min(a, b), Math.max(a, b)];
+    if (y - fs / 2 < lo || y + fs / 2 > hi) return false;
+  }
+  return true;
+}
+
+/**
+ * Push a layer's labels apart along one axis, keeping their order, until neighbours are `gap` apart:
+ * sweep down then up, so a crowd spreads around where it was rather than only one way.
+ */
+function avoidOverlap(marks: SceneMark[], from: number, m: MarkDef, resolve: (n: string) => string) {
+  const axis = m.avoid?.axis ?? 'y';
+  const gap = m.avoid?.gap ?? (m.fontSize ?? 11) + 3;
+  const labels = marks.slice(from).filter((k) => k.kind === 'text');
+  const key = (k: SceneMark) => (axis === 'y' ? (k.y as number) : (k.x as number));
+  const sorted = [...labels].sort((a, b) => key(a) - key(b));
+  const was = sorted.map(key);
+  const pos = [...was];
+  for (let pass = 0; pass < 20; pass++) {
+    let moved = false;
+    for (let j = 1; j < pos.length; j++) {
+      const overlap = gap - (pos[j] - pos[j - 1]);
+      if (overlap > 0.01) {
+        pos[j - 1] -= overlap / 2;
+        pos[j] += overlap / 2;
+        moved = true;
+      }
+    }
+    if (!moved) break;
+  }
+  sorted.forEach((k, j) => {
+    if (axis === 'y') k.y = pos[j];
+    else k.x = pos[j];
+    k.centre = { x: k.x as number, y: k.y as number };
+    if (m.avoid?.leader && Math.abs(pos[j] - was[j]) > 2) {
+      const dir = k.anchor === 'end' ? 1 : k.anchor === 'start' ? -1 : 0;
+      const x0 = (k.x as number) + dir * 3;
+      marks.push({
+        layer: k.layer,
+        index: -1,
+        datum: null,
+        role: 'label',
+        kind: 'line',
+        x1: x0,
+        y1: axis === 'y' ? pos[j] : k.y,
+        x2: x0 + dir * 8,
+        y2: axis === 'y' ? was[j] : k.y,
+        stroke: resolve('border-strong'),
+        strokeWidth: 1,
+        centre: k.centre,
+        selectable: false,
+      });
+    }
+  });
+}
+
+/**
+ * A beeswarm: per row of the y axis (or all, with no y), each point's offset off the row's line,
+ * from its pixel x and radius. See {@link dodge}.
+ */
+function dodgeLeaf(
+  leaf: Leaf,
+  xs: PosScale | null,
+  ys: PosScale | null,
+  centreOf: (s: PosScale | null, leaf: Leaf, ch: 'x' | 'y', datum: Datum, i: number) => number,
+  sizeOf: (datum: Datum, index: number) => number | undefined,
+): number[] {
+  const opts = typeof leaf.mark.dodge === 'object' ? leaf.mark.dodge : {};
+  const rows = new Map<number, number[]>();
+  leaf.rows.forEach((d, i) => {
+    const y = Math.round(centreOf(ys, leaf, 'y', d, i));
+    rows.set(y, [...(rows.get(y) ?? []), i]);
+  });
+  const out = new Array<number>(leaf.rows.length).fill(0);
+  for (const members of rows.values()) {
+    const xsPx = members.map((i) => centreOf(xs, leaf, 'x', leaf.rows[i], i));
+    const rs = members.map((i) => Math.sqrt((sizeOf(leaf.rows[i], i) ?? leaf.mark.size ?? 48) / Math.PI));
+    const ys2 = dodge(xsPx, rs, opts.padding ?? 1, opts.side ?? 'both');
+    members.forEach((i, k) => (out[i] = ys2[k]));
+  }
+  return out;
 }
 
 const anchorOf = (a: MarkDef['align']): SceneMark['anchor'] =>
@@ -1125,7 +1422,14 @@ function radiusOf(leaf: Leaf, R: number): (datum: Datum, index: number) => [numb
     .flatMap((r, i) => [toNumber(channelValue(def, r, i)), def2 ? toNumber(channelValue(def2, r, i)) : 0])
     .filter(Number.isFinite);
   const domain = def.scale?.domain?.map(toNumber) ?? [0, Math.max(...nums)];
-  const s = linearScale([domain[0], domain[1]], [inner, outer], true);
+  // `sqrt` reads by area, as a radial bar should: the radius squared is what grows with the value.
+  const s =
+    def.scale?.type === 'sqrt'
+      ? (v: number) => {
+          const t = Math.min(1, Math.max(0, (v - domain[0]) / (domain[1] - domain[0] || 1)));
+          return Math.sqrt(inner * inner + t * (outer * outer - inner * inner));
+        }
+      : linearScale([domain[0], domain[1]], [inner, outer], true);
   return (d, i) => [def2 ? s(toNumber(channelValue(def2, d, i))) : inner, s(toNumber(channelValue(def, d, i)))];
 }
 
@@ -1153,7 +1457,7 @@ function layoutPolar(scene: Scene, leaves: Leaf[], colour: Paint, resolve: (n: s
         marks.push({
           ...base,
           kind: 'path',
-          d: arcPath(cx, cy, ri, ro, a0, a1, m.padAngle ?? 0),
+          d: arcPath(cx, cy, ri, ro, a0, a1, m.padAngle ?? 0, m.cornerRadius ?? 0),
           ...paint,
           strokeWidth: m.strokeWidth,
           opacity,
@@ -1197,6 +1501,7 @@ function layoutPolar(scene: Scene, leaves: Leaf[], colour: Paint, resolve: (n: s
             baseline: baselineOf(m.baseline),
             fill: m.color || leaf.encoding.color ? paint.fill : resolve('text'),
             opacity,
+            ...haloOf(m, resolve),
             centre: { x, y },
           });
         } else {

@@ -488,7 +488,7 @@ group('validateSpec', () => {
       data: { url: 'x.csv' },
       mark: 'geoshape',
       facet: { field: 'a' },
-      encoding: { x: { field: 'a', bin: true }, shape: { field: 'b' }, y: { field: 'c', scale: { type: 'log' } } },
+      encoding: { x: { field: 'a', bin: true }, shape: { field: 'b' }, y: { field: 'c', scale: { type: 'pow' } } },
       transform: [{ window: [] }, { filter: 'datum.a >' }],
       params: [],
     });

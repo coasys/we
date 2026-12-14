@@ -418,7 +418,7 @@ export function VisChart(props: VisChartProps) {
               <SvgMark
                 mark={mark()}
                 index={i}
-                clip={!scene().polar && mark().role === 'data' ? `url(#${id}-plot)` : undefined}
+                clip={!scene().polar && mark().role === 'data' && !mark().unclipped ? `url(#${id}-plot)` : undefined}
                 emphasis={emphasis(mark(), i)}
               />
             )}
@@ -545,7 +545,10 @@ function SvgMark(props: {
       <Match when={m().kind === 'text'}>
         <text
           {...common()}
-          stroke={undefined}
+          stroke={m().halo}
+          stroke-width={m().halo ? String(m().haloWidth ?? 4) : undefined}
+          stroke-linejoin={m().halo ? 'round' : undefined}
+          paint-order={m().halo ? 'stroke' : undefined}
           x={m().x}
           y={m().y}
           font-size={String(m().fontSize ?? 11)}

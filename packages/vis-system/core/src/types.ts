@@ -19,7 +19,7 @@ export type FieldType = 'quantitative' | 'nominal' | 'ordinal' | 'temporal';
 
 export type MarkType = 'arc' | 'rect' | 'bar' | 'point' | 'line' | 'area' | 'rule' | 'text';
 
-export type AggregateOp = 'count' | 'sum' | 'mean' | 'min' | 'max' | 'median' | 'distinct';
+export type AggregateOp = 'count' | 'sum' | 'mean' | 'min' | 'max' | 'median' | 'q1' | 'q3' | 'distinct';
 
 /** A length: pixels, or a share of what it is measured against (`"40%"` of the chart's radius). */
 export type Length = number | `${number}%`;
@@ -41,12 +41,22 @@ export interface MarkDef {
   outerRadius?: Length;
   /** Arcs: the gap between neighbouring arcs, in radians. */
   padAngle?: number;
-  /** Rects and bars: rounded corners, in pixels. */
+  /** Rects, bars and arcs: rounded corners, in pixels. */
   cornerRadius?: number;
+  /**
+   * Bars: round only the end away from the baseline (the data end), leaving the end on the axis
+   * square — Vega-Lite's word. A stacked segment rounds only when it is the last of its stack.
+   */
+  cornerRadiusEnd?: number;
+  /**
+   * Bars, rects, arcs and areas: a gap of this many pixels where neighbouring fills touch, cut from
+   * the shape rather than stroked round it, so it shows the surface behind whatever that is.
+   */
+  gap?: number;
   /** Points: area in square pixels. Rules and lines: ignored. */
   size?: number;
-  /** Points: `circle` (default) or `square`. */
-  shape?: 'circle' | 'square';
+  /** Points: `circle` (default), `square` or `diamond`. */
+  shape?: 'circle' | 'square' | 'diamond';
   /** Bars and rects: the thickness across the axis in pixels — on a continuous axis, or narrower than a band (centred in it). */
   thickness?: number;
   /**
@@ -56,8 +66,30 @@ export interface MarkDef {
    * answer joined to what it answers along a time axis) is a rule from `x` to `x2` with a bend.
    */
   bend?: number;
-  /** Lines and areas: `linear` (default) or `step`. */
-  interpolate?: 'linear' | 'step';
+  /**
+   * Lines and areas: `linear` (default), `step`, `monotone` (smooth, never overshooting a datum —
+   * for measurements) or `basis` (a B-spline through the points' hull — for flows, a streamgraph).
+   */
+  interpolate?: 'linear' | 'step' | 'monotone' | 'basis';
+  /**
+   * Points: a beeswarm — each point keeps its x and is moved off its row's centre line, the least
+   * it can be, until it overlaps no point placed before it. `padding` is the space between points
+   * in pixels (default 1); `side` keeps them to one side of the line. Placement is deterministic.
+   */
+  dodge?: boolean | { padding?: number; side?: 'both' | 'up' | 'down' };
+  /**
+   * Text marks: push labels of this layer apart along an axis until they are `gap` pixels apart
+   * (default the font size plus 3), keeping their order — direct labels at the ends of lines that
+   * would otherwise overprint. `leader` draws a short line from a moved label back to where it was.
+   */
+  avoid?: { axis?: 'x' | 'y'; gap?: number; leader?: boolean };
+  /**
+   * Text marks: a band of the surface colour (or the colour named) behind the glyphs' outline, so a
+   * label stays legible where it crosses other ink. `true` is a 4px halo in `surface`.
+   */
+  halo?: boolean | string;
+  /** Text marks: hide a label that would not fit inside its mark's box (a treemap tile, a stream). */
+  fit?: boolean;
   /** Text marks: size, weight, alignment and offset. */
   fontSize?: number;
   fontWeight?: number | string;
@@ -73,11 +105,22 @@ export interface MarkDef {
   selectable?: boolean;
   /** Whether this layer is skipped by hit tests and the text alternative (a background). */
   decorative?: boolean;
+  /**
+   * Cartesian marks are clipped to the plot (default true), so a panned time axis never draws past
+   * its edge. `false` lets a layer draw in the margin: end labels beside the last point.
+   */
+  clip?: boolean;
 }
 
 /** A scale's settings, as a channel overrides them. */
 export interface ScaleDef {
-  type?: 'linear' | 'band' | 'point' | 'ordinal' | 'time';
+  /**
+   * `log` and `sqrt` are continuous like `linear`: log for values spanning orders of magnitude,
+   * sqrt for sizes and radii that should read by area. `threshold` maps a number to the `range`
+   * entry for the first `domain` break it is below (a colour key in steps). `identity` reads the
+   * value as pixels from the plot's origin, for layouts that place marks themselves (a treemap).
+   */
+  type?: 'linear' | 'log' | 'sqrt' | 'band' | 'point' | 'ordinal' | 'time' | 'threshold' | 'identity';
   domain?: unknown[];
   range?: unknown[];
   /** Linear scales: include zero in the domain. Default true for bars and areas. */
@@ -86,6 +129,8 @@ export interface ScaleDef {
   nice?: boolean;
   /** Band scales: the share of a band left empty, 0–1. Default 0.1. */
   padding?: number;
+  /** Band scales: the share left empty at the ends, when it differs from between bands. */
+  paddingOuter?: number;
   /** Clamp values outside the domain to its ends. */
   clamp?: boolean;
   /** Reverse the range. */
@@ -111,8 +156,17 @@ export interface ChannelDef {
   value?: unknown;
   aggregate?: AggregateOp;
   scale?: ScaleDef | null;
-  /** Stack values along this channel: `zero` (default for bars and areas with a color), `normalize`, or off. */
-  stack?: 'zero' | 'normalize' | boolean | null;
+  /**
+   * Stack values along this channel: `zero` (default for bars and areas with a color), `normalize`
+   * (each stack sums to one: a 100% chart), `center` (stacks centred on the axis: a silhouette) or
+   * `wiggle` (the baseline that moves the layers least: a streamgraph), or off.
+   */
+  stack?: 'zero' | 'normalize' | 'center' | 'wiggle' | boolean | null;
+  /**
+   * The order layers stack in: `input` (default, data order) or `insideOut` (the largest layers in
+   * the middle, smaller ones outside — what a streamgraph wants).
+   */
+  stackOrder?: 'input' | 'insideOut';
   /** A value used where a WE expression over `datum` holds, the channel's own value otherwise. */
   condition?: { test: string; value: unknown };
   title?: string;
@@ -149,7 +203,73 @@ export type Transform =
   | {
       aggregate: { op: AggregateOp; field?: string; as: string }[];
       groupby?: string[];
-    };
+    }
+  | BinTransform
+  | QuantileTransform
+  | WaffleTransform
+  | TreemapTransform;
+
+/**
+ * Bin a quantity into equal steps: each row gains the start and end of its bin (`as`, `as_end`, or
+ * the two names given). Count the rows per bin with an `aggregate` after it, or a `count` on y.
+ */
+export interface BinTransform {
+  bin: true | BinParams;
+  field: string;
+  as: string | [string, string];
+}
+
+export interface BinParams {
+  /** The bin width. Absent, a 1-2-5 step that gives about `maxbins` bins. */
+  step?: number;
+  maxbins?: number;
+  /** The range binned. Absent, the data's. */
+  extent?: [number, number];
+  /** Fold values beyond the extent into the end bins rather than dropping them ("40+"). */
+  clamp?: boolean;
+}
+
+/** Quantiles of a field: one row per probability, `{ prob, value }` unless `as` names them. */
+export interface QuantileTransform {
+  quantile: string;
+  probs?: number[];
+  groupby?: string[];
+  as?: [string, string];
+}
+
+/**
+ * A waffle: `cells` squares (default 100) shared out by `field` by largest remainder, so they sum to
+ * exactly the whole, laid in `columns` columns. One row per cell, carrying its group's fields, with
+ * `col` and `row` (or the names in `as`). `order: 'column'` (default) fills up each column from the
+ * bottom left, so each group is one block read left to right; `row` fills each row left to right.
+ */
+export interface WaffleTransform {
+  waffle: string;
+  cells?: number;
+  columns?: number;
+  order?: 'column' | 'row';
+  as?: [string, string];
+}
+
+/**
+ * A squarified treemap of a hierarchy given as grouping fields, outermost first: the rows are the
+ * leaves, `field` their size. Output is one row per node, leaves and groups: `x0 y0 x1 y1` in pixels
+ * across `size` (default the chart's plot), `depth` (0 the root, 1 the first group, …), `value`, and
+ * the grouping fields down to its own. Encode it with `scale: { type: 'identity' }`.
+ */
+export interface TreemapTransform {
+  treemap: string;
+  groupby: string[];
+  size?: [number, number];
+  /** Tiles' aim for width over height (default the golden ratio). */
+  ratio?: number;
+  /** The gap between siblings, per depth (a number is the same for all). */
+  paddingInner?: number | number[];
+  /** Room left at the top of a group for its header. */
+  paddingTop?: number | number[];
+  /** Round edges to whole pixels. */
+  round?: boolean;
+}
 
 /** Where a slot places one of the chart's own child nodes. */
 export type SlotAnchor =
@@ -272,6 +392,11 @@ export interface SceneMark {
   strokeWidth?: number;
   strokeDash?: number[];
   opacity?: number;
+  /** Drawn past the plot's edge (the mark's `clip: false`). */
+  unclipped?: boolean;
+  /** Text: a band of this colour behind the glyphs' outline, `haloWidth` wide. */
+  halo?: string;
+  haloWidth?: number;
   /** Where a slot or a tooltip attaches: the mark's middle. */
   centre: { x: number; y: number };
   selectable: boolean;
@@ -295,7 +420,7 @@ export interface PlacedSlot {
 /** A positional scale as laid out, so a renderer can invert a pointer into data terms. */
 export interface SceneScale {
   channel: 'x' | 'y';
-  type: 'linear' | 'band' | 'point' | 'time';
+  type: 'linear' | 'log' | 'sqrt' | 'band' | 'point' | 'time' | 'identity';
   domain: unknown[];
   range: [number, number];
 }

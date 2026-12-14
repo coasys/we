@@ -77,6 +77,44 @@ export function linearScale(
   return scale;
 }
 
+/**
+ * A continuous scale through a transform: `log` (base 10) for values spanning orders of magnitude,
+ * `sqrt` for sizes that should read by area. Values a log cannot take (zero and below) are NaN.
+ */
+export function transformedScale(
+  kind: 'log' | 'sqrt',
+  domain: [number, number],
+  range: [number, number],
+  clamp = false,
+): LinearScale {
+  const f =
+    kind === 'log'
+      ? (v: number) => (v > 0 ? Math.log10(v) : Number.NaN)
+      : (v: number) => Math.sign(v) * Math.sqrt(Math.abs(v));
+  const g = kind === 'log' ? (v: number) => 10 ** v : (v: number) => Math.sign(v) * v * v;
+  const inner = linearScale([f(domain[0]), f(domain[1])], range, clamp);
+  const scale = ((value: number) => inner(f(value))) as LinearScale;
+  scale.type = 'linear';
+  scale.domain = domain;
+  scale.range = range;
+  scale.clamp = clamp;
+  scale.invert = (pixel: number) => g(inner.invert(pixel));
+  return scale;
+}
+
+/** Ticks for a log axis: 1, 2 and 5 in each decade the domain covers, thinned to about `count`. */
+export function logTicks(lo: number, hi: number, count = 6): number[] {
+  if (!(lo > 0) || !(hi > lo)) return [];
+  const out: number[] = [];
+  for (let e = Math.floor(Math.log10(lo)); e <= Math.ceil(Math.log10(hi)); e++)
+    for (const m of [1, 2, 5]) {
+      const v = m * 10 ** e;
+      if (v >= lo - 1e-9 && v <= hi + 1e-9) out.push(Number(v.toPrecision(12)));
+    }
+  if (out.length <= count * 1.5) return out;
+  return out.filter((v) => Math.abs(Math.log10(v) % 1) < 1e-9);
+}
+
 export interface BandScale {
   type: 'band' | 'point';
   domain: string[];
@@ -93,11 +131,12 @@ export function bandScale(
   range: [number, number],
   padding = 0.1,
   type: 'band' | 'point' = 'band',
+  paddingOuter?: number,
 ): BandScale {
   const [r0, r1] = range;
   const n = domain.length;
   const inner = type === 'band' ? padding : 1;
-  const outer = type === 'band' ? padding / 2 : 0.5;
+  const outer = paddingOuter ?? (type === 'band' ? padding / 2 : 0.5);
   const step = n ? (r1 - r0) / Math.max(1, n - inner + outer * 2) : 0;
   const bandwidth = type === 'band' ? step * (1 - inner) : 0;
   const start = r0 + step * outer;

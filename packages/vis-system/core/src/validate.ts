@@ -32,10 +32,20 @@ export const CHANNELS = [
   'key',
   'tooltip',
 ] as const;
-export const TRANSFORMS = ['filter', 'calculate', 'aggregate'] as const;
-export const AGGREGATES = ['count', 'sum', 'mean', 'min', 'max', 'median', 'distinct'] as const;
+export const TRANSFORMS = ['filter', 'calculate', 'aggregate', 'bin', 'quantile', 'waffle', 'treemap'] as const;
+export const AGGREGATES = ['count', 'sum', 'mean', 'min', 'max', 'median', 'q1', 'q3', 'distinct'] as const;
 export const FIELD_TYPES = ['quantitative', 'nominal', 'ordinal', 'temporal'] as const;
-export const SCALE_TYPES = ['linear', 'band', 'point', 'ordinal', 'time'] as const;
+export const SCALE_TYPES = [
+  'linear',
+  'log',
+  'sqrt',
+  'band',
+  'point',
+  'ordinal',
+  'time',
+  'threshold',
+  'identity',
+] as const;
 
 const SPEC_KEYS = new Set([
   'name',
@@ -67,6 +77,13 @@ const MARK_KEYS = new Set([
   'outerRadius',
   'padAngle',
   'cornerRadius',
+  'cornerRadiusEnd',
+  'gap',
+  'dodge',
+  'avoid',
+  'halo',
+  'fit',
+  'clip',
   'size',
   'shape',
   'thickness',
@@ -90,6 +107,7 @@ const CHANNEL_KEYS = new Set([
   'aggregate',
   'scale',
   'stack',
+  'stackOrder',
   'condition',
   'title',
   'axis',
@@ -97,7 +115,7 @@ const CHANNEL_KEYS = new Set([
   'format',
   'legend',
 ]);
-const SCALE_KEYS = new Set(['type', 'domain', 'range', 'zero', 'nice', 'padding', 'clamp', 'reverse']);
+const SCALE_KEYS = new Set(['type', 'domain', 'range', 'zero', 'nice', 'padding', 'paddingOuter', 'clamp', 'reverse']);
 const AXIS_KEYS = new Set(['title', 'tickCount', 'grid', 'format', 'labels']);
 const TIME_KEYS = new Set(['clock', 'calendar', 'units', 'interactive', 'minSpan', 'maxSpan', 'view']);
 
@@ -130,10 +148,9 @@ const KNOWN_GAPS: Record<string, string> = {
   encoding_url: 'images are not drawn; place a template node with a slot',
   encoding_xOffset: 'grouped bars are not drawn; stack them or use one chart per group',
   encoding_yOffset: 'grouped bars are not drawn; stack them or use one chart per group',
-  channel_bin: 'binning is not done; group the data with an aggregate transform instead',
+  channel_bin: 'binning is a transform here: { bin: true, field, as }, then count or aggregate',
   channel_timeUnit: 'time units are not applied; use a calendar on spec.time, or a calculate transform',
   channel_impute: 'imputation is not done',
-  transform_bin: 'binning is not done; use calculate to bucket values, then aggregate',
   transform_timeUnit: 'time units are not applied; use calculate, or a calendar on spec.time',
   transform_window: 'window transforms are not done',
   transform_joinaggregate: 'joinaggregate is not done; aggregate into a separate layer',
@@ -143,11 +160,11 @@ const KNOWN_GAPS: Record<string, string> = {
   transform_density: 'density estimates are not done',
   transform_regression: 'regression is not done',
   transform_loess: 'loess smoothing is not done',
-  transform_quantile: 'quantiles are not done',
   transform_sample: 'sampling is not done',
   transform_flatten: 'flatten is not done',
   transform_impute: 'imputation is not done',
-  transform_stack: 'stacking is set on the channel (stack: zero or normalize), not as a transform',
+  transform_stack:
+    'stacking is set on the channel (stack: zero, normalize, center or wiggle; stackOrder), not as a transform',
   data_url: 'data is not fetched; the template hands it to the chart (data prop or data.values)',
   data_name: 'named data is not read; the template hands it to the chart',
   data_format: 'data formats are not parsed; hand the chart parsed values',
@@ -272,7 +289,7 @@ function unit(u: unknown, path: string, problems: VisProblem[], root: boolean) {
         if (scale.type !== undefined && !(SCALE_TYPES as readonly unknown[]).includes(scale.type))
           problems.push({
             path: `${at}.scale.type`,
-            message: `should be one of ${SCALE_TYPES.join(', ')} (log, pow and sqrt scales are not drawn)`,
+            message: `should be one of ${SCALE_TYPES.join(', ')} (pow and symlog scales are not drawn)`,
           });
       }
       if (def.axis && typeof def.axis === 'object')
@@ -319,6 +336,21 @@ function unit(u: unknown, path: string, problems: VisProblem[], root: boolean) {
               if (typeof a?.as !== 'string')
                 problems.push({ path: `${at}.aggregate[${j}].as`, message: 'names the field the result goes in' });
             });
+        } else if ('bin' in tr) {
+          if (typeof tr.field !== 'string') problems.push({ path: `${at}.field`, message: 'names the field to bin' });
+          if (typeof tr.as !== 'string' && !Array.isArray(tr.as))
+            problems.push({ path: `${at}.as`, message: 'names the bin start field, or [start, end]' });
+        } else if ('quantile' in tr) {
+          if (typeof tr.quantile !== 'string')
+            problems.push({ path: `${at}.quantile`, message: 'names the field to take quantiles of' });
+        } else if ('waffle' in tr) {
+          if (typeof tr.waffle !== 'string')
+            problems.push({ path: `${at}.waffle`, message: 'names the field the cells are shared out by' });
+        } else if ('treemap' in tr) {
+          if (typeof tr.treemap !== 'string')
+            problems.push({ path: `${at}.treemap`, message: 'names the field that sizes each leaf' });
+          if (!Array.isArray(tr.groupby))
+            problems.push({ path: `${at}.groupby`, message: 'lists the grouping fields, outermost first' });
         } else {
           const kind = Object.keys(tr)[0] ?? '';
           const gap = KNOWN_GAPS[`transform_${kind}`];
