@@ -110,8 +110,8 @@ person, the canvas — without anyone forking it. It marks the part as a view sl
   { type: 'record', entity, id, kind? } or { type: 'agent', did, id }.
 - Put only the content in the slot. A bar or a heading above it stays the template's, whichever view
   is drawn — and that is where the switcher goes (the kit's viewSwitcher(slotId)).
-- meta.keepParams: ['view'] names the address parameters the space template keeps across navigation
-  inside the space (a Page or Canvas mode), so no link has to carry them.
+- meta.keepParams: ['view-flow'] names the address parameters the space template keeps across
+  navigation inside the space, so no link has to carry them.
 
 A VIEW for a slot (meta.role: 'view') says what it can be handed in meta.draws, a list:
   "meta": { "role": "view", "draws": [{ "subject": "record", "entity": "Workflow" }], … }

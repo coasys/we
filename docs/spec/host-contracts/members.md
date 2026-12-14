@@ -11,7 +11,7 @@ tooling, is [`contracts.json`](contracts.json).
 | Contract | Namespace | Version | Members |
 | --- | --- | --- | --- |
 | [Navigation](#navigation) | `navigation` | 0.5.0 | 12 |
-| [View state](#view-state) | `viewState` | 0.2.0 | 17 |
+| [View state](#view-state) | `viewState` | 0.2.0 | 19 |
 | [Session](#session) | `session` | 0.2.0 | 3 |
 | [Layout](#layout) | `layout` | 0.2.0 | 6 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
@@ -76,6 +76,8 @@ tooling, is [`contracts.json`](contracts.json).
 | `viewState.openTemplatePanel` | `panelId: string` | `view-state` | yes | — | Puts back a declared panel that was closed. Not an instance of its own, so `panelInstances` does not change; where the host provides layout, the arrangement does (its `layout` event). |
 | `viewState.closeTemplatePanel` | `panelId: string` | `view-state` | yes | — | Closes a panel the template declared, by its id. Not an instance, so `panelInstances` does not change; where the host provides layout, the arrangement does (its `layout` event). |
 | `viewState.openPanel` | `panelId: string`, `inputs?: object`, `options?: { key?: string, title?: string }` | `view-state` | yes | `panels` | Opens another instance of a declared panel with these inputs, or brings forward the one already open with the same inputs (or `key`). |
+| `viewState.dragPanel` | `panelId: string`, `inputs?: object`, `pointer: { x: number, y: number, pointerId?: number }`, `options?: { key?: string, title?: string }` | `view-state` | yes | `panels` | Takes an instance out by the pointer that is dragging it. Nothing opens while the pointer is held: the snap guides and an outline show where it would go, and the instance is opened as `openPanel` does at the snap point or lane edge under the pointer when it is released there. Released over none, or cancelled, nothing opens. An instance already open with these inputs is moved, not opened again. Only while a press is held. Answers when the pointer is let go: the instance id, or an empty string where nothing opened. |
+| `viewState.revealPanel` | `panelId: string`, `inputs?: object`, `options?: { key?: string }` | `view-state` | yes | — | Brings forward the instance `openPanel` opened with these inputs, and answers its id; answers an empty string, and does nothing, where none is open. |
 | `viewState.closePanel` | `instanceId: string` | `view-state` | yes | `panels` | Closes an instance `openPanel` opened. |
 | `viewState.scrollToId` | `id: string` | `view-state` | yes | — | Scrolls the element with that id into view. |
 | `viewState.play` | `name: string` | `view-state` | yes | `clock` | Plays the clock from where it is, or from the start; does nothing with no range to cross. |
