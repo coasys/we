@@ -28,7 +28,7 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
     let identifier = "DeviceKeyPlugin"
     let jsName = "DeviceKey"
     let pluginMethods: [CAPPluginMethod] = [
-        "pageReady", "status", "create", "join", "waitJoined", "signSession", "identityStatus",
+        "pageReady", "status", "create", "join", "waitJoined", "cancelJoin", "signSession", "identityStatus",
         "takeMaster", "askForMaster", "masterWaiting", "requests", "answer", "devices", "rename",
         "revoke", "scanDevice", "linkNext", "linkConfirm", "linkCancel", "startMake", "startRestore",
         "startRotate", "identityStep", "identityCancel", "pendingIdentity", "finishPending",
@@ -115,7 +115,8 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
             do {
                 let answer = try StoreHttp.post(prepared.claimUrl, json: prepared.body)
                 progress = try keys.claimAnswer(
-                    status: UInt16(clamping: answer.status), body: String(decoding: answer.body, as: UTF8.self))
+                    offerId: prepared.offerId, status: UInt16(clamping: answer.status),
+                    body: String(decoding: answer.body, as: UTF8.self))
             } catch is StoreHttp.Failure {
                 // Not sent, or not answered: the claim stays pending, and waitJoined asks again.
                 progress = .waiting(state: "unreachable")
@@ -142,7 +143,8 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
                 do {
                     let answer = try StoreHttp.get("\(pending.stateUrl)&wait=\(left)")
                     progress = try keys.claimAnswer(
-                        status: UInt16(clamping: answer.status), body: String(decoding: answer.body, as: UTF8.self))
+                        offerId: pending.offerId, status: UInt16(clamping: answer.status),
+                        body: String(decoding: answer.body, as: UTF8.self))
                 } catch is StoreHttp.Failure {
                     Thread.sleep(forTimeInterval: 1)
                     progress = .waiting(state: "unreachable")
@@ -150,6 +152,14 @@ final class DeviceKeyPlugin: CAPPlugin, CAPBridgedPlugin, @unchecked Sendable {
                 if case .waiting = progress { waiting = true } else { waiting = false }
             } while waiting && ProcessInfo.processInfo.systemUptime < deadline
             return ["progress": DeviceKeyJson.progress(progress)]
+        }
+    }
+
+    /// Drops the pending claim. None pending is fine.
+    @objc func cancelJoin(_ call: CAPPluginCall) {
+        run(call, .identityPage) { _ in
+            try self.keys().cancelClaim()
+            return [:]
         }
     }
 

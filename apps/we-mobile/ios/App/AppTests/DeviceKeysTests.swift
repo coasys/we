@@ -100,13 +100,17 @@ final class DeviceKeysTests: XCTestCase {
         XCTAssertEqual(claim["encKey"] as? String, made.enc)
         XCTAssertEqual(keys.status().pending?.stateUrl, prepared.stateUrl)
 
+        XCTAssertEqual(prepared.offerId, offer.offerId)
         XCTAssertEqual(
-            try keys.claimAnswer(status: 201, body: #"{"state":"claimed","kind":"node","expires":1}"#),
+            try keys.claimAnswer(
+                offerId: offer.offerId, status: 201, body: #"{"state":"claimed","kind":"node","expires":1}"#),
             .waiting(state: "claimed"))
-        guard case .waiting = try keys.claimAnswer(status: 503, body: "") else {
+        guard case .waiting = try keys.claimAnswer(offerId: offer.offerId, status: 503, body: "") else {
             return XCTFail("a busy store leaves the claim waiting")
         }
-        guard case .joined(let member) = try keys.claimAnswer(status: 200, body: #"{"state":"spent","seq":4}"#) else {
+        guard case .joined(let member) = try keys.claimAnswer(
+            offerId: offer.offerId, status: 200, body: #"{"state":"spent","seq":4}"#)
+        else {
             return XCTFail("a spent offer joins")
         }
         XCTAssertEqual(member.scid, offer.scid)
@@ -133,6 +137,26 @@ final class DeviceKeysTests: XCTestCase {
         let reopened = try deviceKeys(store: sealing)
         XCTAssertEqual(reopened.status().keys, made)
         XCTAssertEqual(reopened.status().identity, member)
+    }
+
+    /// Cancel drops the pending claim, and a late answer for it is not applied to a new claim.
+    func testCancellingAClaimDropsItAndALateAnswerIsRefused() throws {
+        let keys = try deviceKeys()
+        _ = try keys.create()
+        let first = offerString(Self.storeURL)
+        _ = try keys.prepareClaim(link: first.text, hint: "Test phone")
+        try keys.cancelClaim()
+        XCTAssertNil(keys.status().pending)
+        try keys.cancelClaim()
+
+        let second = offerString(Self.storeURL)
+        _ = try keys.prepareClaim(link: second.text, hint: "Test phone")
+        XCTAssertThrowsError(
+            try keys.claimAnswer(offerId: first.offerId, status: 200, body: #"{"state":"spent","seq":1}"#)
+        ) {
+            guard case .NoClaim = $0 as? PhoneKeyError else { return XCTFail("\($0)") }
+        }
+        XCTAssertEqual(keys.status().pending?.offerId, second.offerId)
     }
 
     func testSeedsSealedByOneKeychainKeyDoNotOpenUnderAnother() throws {
@@ -262,7 +286,9 @@ final class DeviceKeysTests: XCTestCase {
         _ = try keys.create()
         let offer = offerString(store)
         _ = try keys.prepareClaim(link: offer.text, hint: "Test phone")
-        guard case .joined(let member) = try keys.claimAnswer(status: 200, body: #"{"state":"spent","seq":1}"#) else {
+        guard case .joined(let member) = try keys.claimAnswer(
+            offerId: offer.offerId, status: 200, body: #"{"state":"spent","seq":1}"#)
+        else {
             throw NotJoined()
         }
         XCTAssertEqual(member.scid, offer.scid)
