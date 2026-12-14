@@ -7,8 +7,8 @@ remote servers, and hosted users do not get this operator area.
 
 1. **Host other people on this computer?** Off keeps the page short. This is the executor's
    persisted multi-user switch (`user.multiUserEnabled` / `user.setMultiUserEnabled`), not a new WE
-   preference. Enabling it requires the executor's operator/admin credential and may be refused
-   when a custody channel is enabled. It controls hosted accounts, not the computer's networking.
+   preference. Enabling it requires the executor's operator/admin credential. The host owner's
+   custody channel may stay open; hosted users never put their master keys in this host's custody. It controls hosted accounts, not the computer's networking.
 2. Choose **Free for everyone** or **Paid with HoloFuel**. This persists through
    `runtime.setFreeHostingEnabled`; free mode bypasses billing. Free hosting ends setup here and
    shows the hosted users — no index account or HoloFuel wallet is required.
@@ -77,14 +77,16 @@ Screenshots are deterministic fixtures of each wizard step inside the real **Set
 using the Coasys **Glow** theme and Bricolage Grotesque. No live account or balance is depicted.
 Phone captures are 390px; desktop captures are 1280px. See `docs/images/hosting/` for the step PNGs.
 
-## Desktop custody-channel restriction
+## Desktop custody with hosting
 
-The executor refuses multi-user mode while the desktop custody channel is open. Hosting now reads
-back the executor setting after every write (including failures) and rolls the switch back to that
-state. This refusal disables further enabling and shows a plain explanation; the raw RPC message is
-only under **Details**. Hosting from the desktop app needs a design decision — see PR.
+The host owner (main agent) may keep their master key through the local desktop custody channel
+while multi-user hosting is enabled. Hosted users must keep custody on their own executor, never
+on this host. Custody credentials remain separate from the operator/admin credential and are
+accepted only over loopback for main-agent custody calls.
 
-Current `runtime.info` does not expose the active custody-channel flag. `runtime.config` reports
-config-file values for the next start, not this CLI-only live flag. The UI therefore cannot safely
-pre-detect this restriction and learns it from the explicit refusal; it does not guess from saved
-config or change the executor. A future authoritative live flag can support upfront gating.
+This requires the AD4M owner-only custody change pinned by this PR (see the repository's AD4M
+snapshot pin). Older executors return `CUSTODY_CHANNEL_WITH_MULTI_USER_ERROR` or “Refusing the
+custody channel with multi-user mode”. Only that legacy refusal triggers the update guidance:
+the switch reads back the executor setting and rolls back, and the raw RPC message stays under
+**Details**. Update the executor, reconnect, then enable hosting again. There is no upfront
+custody-channel disable; a current executor enables hosting normally.

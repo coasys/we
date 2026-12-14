@@ -1321,7 +1321,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       hostingStepErrors:
         'Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step',
       hostingBlockReason:
-        'string — plain custody-channel refusal; disables hosting until the backend connection changes',
+        'string — older-executor custody-channel refusal with update guidance; disables hosting until the backend connection changes',
       hostingBlockDetails: 'string — raw refusal for a collapsed Details disclosure only',
       hostingBusy: 'boolean — one hosting action is in flight; disable forms until it settles',
       hostingProgress: 'string — the current join/account step or last result',

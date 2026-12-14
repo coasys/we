@@ -384,10 +384,12 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
 - State:
   - canManageHosting: boolean — desktop local operator only; gate the hosting route and nav on this
   - hostingEnabled: boolean | null — executor multi-user setting; null until read; false means personal use only
-  - hostingBlockReason: string — plain custody-channel refusal; disables hosting until the backend connection changes
+  - hostingBlockReason: string — older-executor custody-channel refusal with update guidance; disables hosting until the backend connection changes
   - hostingBlockDetails: string — raw refusal for a collapsed Details disclosure only
   - hostingWizardStep: 'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'dashboard' — current expanded hosting decision
   - hostingStepErrors: Partial<Record<HostingWizardStep, string>> — step-local read or action errors; render only with their step
+  - hostingReachabilityStatus: unknown
+  - hostingReachabilityVerified: unknown
   - hostingBusy: boolean — one hosting action is in flight; disable forms until it settles
   - hostingProgress: string — the current join/account step or last result
   - hostingSnapshot: HostingSnapshot | null — installed and bundled DNA, key, joined provision, network, install errors and ledger
@@ -435,6 +437,9 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - hostingSetEnabled(enabled: boolean): sets the executor multi-user switch; operator credential required
   - hostingWizardContinue(): confirms the current mode/prices decision and collapses the edit
   - hostingWizardEdit(step: HostingWizardStep): reopens a completed decision; ignored when hosting is off
+  - hostingPublicUrlChanged(): unknown
+  - hostingVerifyReachability(): unknown
+  - hostingUpdateListingUrl(): unknown
   - hostingSignup(email: string, accepted: boolean): registers with displayed beta terms; reads the protected credential, never a password argument
   - hostingLogin(email: string): signs in with the protected credential; index bearer token stays private in host memory
   - hostingVerify(code: string): verifies the index email code

@@ -140,7 +140,7 @@ export const hostingSection: SchemaNode = when(
         column([
           text(value('hostingBlockReason')),
           { type: 'we-text', props: { fontWeight: 'semibold' }, children: ['What you can do'] },
-          text('Hosting from the desktop app needs a design decision — see PR'),
+          text('Update the AD4M executor, then reconnect and enable hosting again.'),
           disclosure('Details', 'hostingBlockDetailsOpen', [pre(value('hostingBlockDetails'))]),
         ]),
       ),

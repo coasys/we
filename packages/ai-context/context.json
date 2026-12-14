@@ -7807,6 +7807,12 @@
         "hostingStepErrors": {
           "type": "object"
         },
+        "hostingReachabilityStatus": {
+          "type": "string"
+        },
+        "hostingReachabilityVerified": {
+          "type": "boolean"
+        },
         "hostingBusy": {
           "type": "boolean"
         },
@@ -7964,6 +7970,9 @@
         "hostingSetEnabled",
         "hostingWizardContinue",
         "hostingWizardEdit",
+        "hostingPublicUrlChanged",
+        "hostingVerifyReachability",
+        "hostingUpdateListingUrl",
         "hostingSignup",
         "hostingLogin",
         "hostingVerify",
@@ -8017,6 +8026,11 @@
         "hostingSetEnabled": "runtimeStore",
         "hostingWizardContinue": "runtimeStore",
         "hostingWizardEdit": "runtimeStore",
+        "hostingReachabilityStatus": "runtimeStore",
+        "hostingReachabilityVerified": "runtimeStore",
+        "hostingPublicUrlChanged": "runtimeStore",
+        "hostingVerifyReachability": "runtimeStore",
+        "hostingUpdateListingUrl": "runtimeStore",
         "hostingBusy": "runtimeStore",
         "hostingProgress": "runtimeStore",
         "hostingSnapshot": "runtimeStore",
@@ -8146,8 +8160,11 @@
         "hostingLoadWallet": "runtime-admin",
         "hostingLogin": "runtime-admin",
         "hostingProgress": "runtime-admin",
+        "hostingPublicUrlChanged": "runtime-admin",
         "hostingRateRows": "runtime-admin",
         "hostingRatesUnsaved": "runtime-admin",
+        "hostingReachabilityStatus": "runtime-admin",
+        "hostingReachabilityVerified": "runtime-admin",
         "hostingResend": "runtime-admin",
         "hostingReviewTransfer": "runtime-admin",
         "hostingSaveSuggestedRates": "runtime-admin",
@@ -8161,8 +8178,10 @@
         "hostingTerms": "runtime-admin",
         "hostingTransferReview": "runtime-admin",
         "hostingUnmeteredRates": "runtime-admin",
+        "hostingUpdateListingUrl": "runtime-admin",
         "hostingUsers": "runtime-admin",
         "hostingVerify": "runtime-admin",
+        "hostingVerifyReachability": "runtime-admin",
         "hostingWallet": "runtime-admin",
         "hostingWizardContinue": "runtime-admin",
         "hostingWizardEdit": "runtime-admin",

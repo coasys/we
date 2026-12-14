@@ -405,11 +405,20 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     expect(node.hostingEnabled).toHaveBeenCalledOnce();
     expect(flow.hostingEnabled()).toBe(false);
     expect(flow.hostingWizardStep()).toBe('off');
-    expect(flow.hostingBlockReason()).toContain('master key on this computer');
+    expect(flow.hostingBlockReason()).toContain('older AD4M executor');
     expect(flow.hostingError()).not.toContain('RPC 403');
     expect(flow.hostingBlockDetails()).toContain('RPC 403');
     await flow.hostingSetEnabled(true);
     expect(node.setHostingEnabled).toHaveBeenCalledOnce();
+  });
+  it('enables desktop hosting without a custody block when the executor accepts it', async () => {
+    const { flow, node } = mount();
+    await flow.hostingSetEnabled(true);
+    expect(node.setHostingEnabled).toHaveBeenCalledWith(true);
+    expect(flow.hostingEnabled()).toBe(true);
+    expect(flow.hostingWizardStep()).toBe('mode');
+    expect(flow.hostingBlockReason()).toBe('');
+    expect(flow.hostingBlockDetails()).toBe('');
   });
   it('uses the read-back state after successful writes and restores on any refusal', async () => {
     const { flow, node } = mount();

@@ -78,7 +78,7 @@ export type HostingWizardStep =
   'off' | 'mode' | 'account' | 'verify' | 'join' | 'prices' | 'reachability' | 'dashboard';
 
 export const HOSTING_CUSTODY_BLOCK =
-  "This desktop app keeps your identity's master key on this computer (custody channel). Hosting other people needs multi-user mode, which the executor refuses while that channel is open, so another person's session could never reach your key.";
+  'This older AD4M executor cannot enable hosting while the desktop custody channel is open. Update AD4M to host other people here. Only your own master key may stay in custody on this computer; hosted users never put theirs in its custody.';
 
 function custodyRefusal(error: unknown): boolean {
   const message = error instanceof Error ? error.message : String(error);

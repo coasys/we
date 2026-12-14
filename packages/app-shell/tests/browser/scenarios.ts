@@ -4115,14 +4115,19 @@ const hostingSettings = (
 };
 
 /** Real hosting store plus an executor that refuses the custody/multi-user combination. */
-const hostingBlocked = (): Scenario => {
+const hostingBlocked = (legacyRefusal = true): Scenario => {
+  let hostingOn = false;
   const scenario = hostingSettings('off');
   const unexpected = async (): Promise<never> => {
     throw new Error('Unexpected executor call in custody fixture');
   };
   const port: HostingAdminPort = {
-    hostingEnabled: async () => false,
-    setHostingEnabled: async () => {
+    hostingEnabled: async () => hostingOn,
+    setHostingEnabled: async (on: boolean) => {
+      if (!legacyRefusal) {
+        hostingOn = on;
+        return;
+      }
       throw new Error(
         'RPC 403: Refusing the custody channel with multi-user mode: the channel gives a master key to the process that started the executor.',
       );
@@ -4207,7 +4212,8 @@ const hostingShell = (): Scenario => {
 export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'hosting:reachability': () => hostingSettings('reachability'),
   'hosting:reachability-free': () => hostingSettings('reachability', { free: true }),
-  'hosting:blocked': hostingBlocked,
+  'hosting:blocked': () => hostingBlocked(),
+  'hosting:enable': () => hostingBlocked(false),
   'hosting:off': () => hostingSettings('off'),
   'hosting:mode': () => hostingSettings('mode'),
   'hosting:account': () => hostingSettings('account'),
