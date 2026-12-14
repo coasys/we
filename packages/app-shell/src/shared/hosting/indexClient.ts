@@ -235,11 +235,27 @@ export class HostingIndexClient {
     return body as MembraneProofAnswer;
   }
 
-  /** Update only the endpoint; multipart preserves the index's other profile fields. */
-  async updateUrl(s: SessionAuth, input: string): Promise<void> {
+  /** Publish an endpoint and optional public profile; omitted fields stay unchanged. */
+  async updateUrl(
+    s: SessionAuth,
+    input: string,
+    profile?: {
+      name: string;
+      description: string;
+      location: string;
+    },
+  ): Promise<void> {
     const path = `/hosts/${encodeURIComponent(s.hostId)}`;
     const body = new FormData();
     body.set('url', hostingPublicEndpoint(input).https);
+    if (profile) {
+      if (!profile.name.trim()) throw new Error('Enter a public host name before publishing a listing.');
+      body.set('name', profile.name.trim());
+      body.set('description', profile.description.trim());
+      body.set('location', profile.location.trim());
+      // Do not send rates/aiModels: the live index rejects zero-price rates and empty models.
+      // Preserve existing directory-only metadata rather than inventing supported services.
+    }
     const res = await this.fetchImpl(this.baseUrl + path, {
       method: 'PUT',
       headers: { Accept: 'application/json', Authorization: `Bearer ${s.authToken}` },

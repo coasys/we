@@ -39,7 +39,7 @@ function button(
     children: [label],
   };
 }
-function field(label: string, name: string, type = 'text'): SchemaNode {
+function field(label: string, name: string, type = 'text', placeholder = ''): SchemaNode {
   return {
     type: 'we-form-field',
     props: { label },
@@ -48,6 +48,7 @@ function field(label: string, name: string, type = 'text'): SchemaNode {
         type: 'we-input',
         props: {
           type,
+          placeholder,
           value: { $: `local.${name}` },
           disabled: value('hostingBusy'),
           onInput: { $setLocal: name, value: { $: 'event.detail' } },
@@ -68,6 +69,9 @@ export const hostingLocalState = {
   hostingBlockDetailsOpen: { type: 'boolean' as const, initial: false },
   hostingAdvanced: { type: 'boolean' as const, initial: false },
   hostingAccountAdvanced: { type: 'boolean' as const, initial: false },
+  hostingProfileName: { type: 'string' as const, initial: '' },
+  hostingProfileDescription: { type: 'string' as const, initial: '' },
+  hostingProfileLocation: { type: 'string' as const, initial: '' },
   hostingEmail: { type: 'string' as const, initial: '' },
   hostingCode: { type: 'string' as const, initial: '' },
   hostingAccepted: { type: 'boolean' as const, initial: false },
@@ -183,13 +187,25 @@ export const hostingSection: SchemaNode = when(
         },
         step('reachability', 'Connect your host to the internet', [
           hostingReachabilityStep,
-          button('Save verified URL to index profile', 'hostingUpdateListingUrl', [], {
-            disabled: {
-              $: "weApp.runtime.hostingBusy || !weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingAccountStage != 'ready'",
+          field('Public host name (optional listing)', 'hostingProfileName', 'text', 'Host name'),
+          field('Public host description', 'hostingProfileDescription'),
+          field('Public location (optional; do not enter a street address)', 'hostingProfileLocation'),
+          button(
+            'Save verified URL to index profile',
+            'hostingUpdateListingUrl',
+            [
+              { $: 'local.hostingProfileName' },
+              { $: 'local.hostingProfileDescription' },
+              { $: 'local.hostingProfileLocation' },
+            ],
+            {
+              disabled: {
+                $: "weApp.runtime.hostingBusy || !weApp.runtime.hostingReachabilityVerified || weApp.runtime.hostingAccountStage != 'ready' || !local.hostingProfileName",
+              },
             },
-          }),
+          ),
           text(
-            'Saving to the index is optional. Sign in to your verified index account first; free hosting does not require an index account.',
+            'Listing is optional. Give this host a public name so people can recognize it. Saving publishes the verified URL, name, description, coarse location; no private credentials. Executor prices control billing; existing directory price/model metadata is unchanged. Sign in to a verified index account first; free hosting needs no index account.',
           ),
           button('Continue to dashboard', 'hostingWizardContinue', [], {
             disabled: { $: 'weApp.runtime.hostingBusy || !weApp.runtime.hostingReachabilityVerified' },

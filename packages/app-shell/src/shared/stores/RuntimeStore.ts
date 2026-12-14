@@ -59,7 +59,7 @@ export interface RuntimeStore {
   hostingReachabilityVerified: Accessor<boolean>;
   hostingPublicUrlChanged: (input: string) => void;
   hostingVerifyReachability: (input: string) => Promise<void>;
-  hostingUpdateListingUrl: () => Promise<void>;
+  hostingUpdateListingUrl: (name?: string, description?: string, location?: string) => Promise<void>;
   hostingBusy: Accessor<boolean>;
   hostingError: Accessor<string>;
   hostingProgress: Accessor<string>;

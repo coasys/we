@@ -363,13 +363,23 @@ export function createHosting(deps: HostingDeps): HostingMembers {
           throw error;
         }
       }),
-    hostingUpdateListingUrl: () =>
+    hostingUpdateListingUrl: (name, description = '', location = '') =>
       run('Updating index profile URL…', async (_, current) => {
         if (!reachabilityVerified()) throw new Error('Verify the current public URL first.');
         if (stage() !== 'ready') throw new Error('Sign in to a verified index account first.');
-        await index.updateUrl(account(), publicUrl());
+        const profile =
+          name === undefined
+            ? undefined
+            : {
+                name,
+                description,
+                location,
+              };
+        await index.updateUrl(account(), publicUrl(), profile);
         if (current())
-          setProgress('Index profile URL saved. This does not certify public routing or publish other profile fields.');
+          setProgress(
+            'Public index profile saved. Verify the directory entry before inviting users. This does not certify routing.',
+          );
       }),
     hostingBusy: busy,
     hostingError: error,

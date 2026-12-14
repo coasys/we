@@ -36,6 +36,28 @@ describe('HostingIndexClient', () => {
     expect(init.credentials).toBe('omit');
   });
 
+  it('publishes public metadata without inventing directory rates or models', async () => {
+    const { c, fetch } = client(json(200, {}));
+    await c.updateUrl(s, 'https://host.example', {
+      name: ' My host ',
+      description: ' Compute ',
+      location: ' Germany ',
+    });
+    const body = call(fetch).init.body as FormData;
+    expect(body.get('name')).toBe('My host');
+    expect(body.get('description')).toBe('Compute');
+    expect(body.get('location')).toBe('Germany');
+    expect(body.has('rates')).toBe(false);
+    expect(body.has('aiModels')).toBe(false);
+  });
+  it('rejects a blank profile name without publishing', async () => {
+    const { c, fetch } = client();
+    await expect(c.updateUrl(s, 'https://host.example', { name: ' ', description: '', location: '' })).rejects.toThrow(
+      'public host name',
+    );
+    expect(fetch).not.toHaveBeenCalled();
+  });
+
   it('defaults to hosting.ad4m.dev and validates URLs', () => {
     expect(new HostingIndexClient({ fetch: vi.fn() }).baseUrl).toBe(DEFAULT_HOSTING_INDEX);
     expect(validateIndexUrl('http://localhost:8080/')).toBe('http://localhost:8080');

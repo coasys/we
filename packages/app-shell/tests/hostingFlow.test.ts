@@ -152,10 +152,20 @@ describe.each(reactivityPorts)('hosting under %s', (_, makePort) => {
     credential.set('password');
     await flow.hostingLogin('host@example.org');
     await flow.hostingUpdateListingUrl();
-    expect(update).toHaveBeenCalledWith(session, 'https://host.example');
+    expect(update).toHaveBeenCalledWith(session, 'https://host.example', undefined);
+    await flow.hostingUpdateListingUrl('My host', 'Public compute', 'Germany');
+    expect(update).toHaveBeenLastCalledWith(
+      session,
+      'https://host.example',
+      expect.objectContaining({
+        name: 'My host',
+        description: 'Public compute',
+        location: 'Germany',
+      }),
+    );
     flow.hostingPublicUrlChanged('https://other.example');
     await flow.hostingUpdateListingUrl();
-    expect(update).toHaveBeenCalledTimes(1);
+    expect(update).toHaveBeenCalledTimes(2);
   });
   it('hides and refuses every operation on web or without an operator port', async () => {
     const { flow, node, index, setActive } = mount(false);

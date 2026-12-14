@@ -6,7 +6,7 @@ export async function check({ evaluate, click, type, screenshot }) {
   const problems = [];
   const free =
     (await evaluate(() => document.getElementById('mount').textContent)).includes(
-      'free hosting does not require an index account.',
+      'free hosting needs no index account.',
     ) && !(await evaluate(() => document.getElementById('mount').textContent)).includes('✓ Account');
   const shot = (label) => screenshot(`${label}-${free ? 'free' : 'paid'}`);
   const disabled = () =>
@@ -53,13 +53,16 @@ export async function check({ evaluate, click, type, screenshot }) {
       close() {}
     };
   });
-  await type('we-input input', 'https://host.example');
+  await type('we-input[type="url"] input', 'https://host.example');
   if (!(await text()).includes('URL changed. Verify HTTPS and WSS again.'))
     problems.push('input did not invalidate status');
   await click('we-button:text-is("Verify HTTPS and WSS")');
   if (await disabled()) problems.push('successful HTTPS + correlated WSS reply did not enable continue');
+  if (!(await listingDisabled())) problems.push('listing enabled without a public host name');
+  await type('we-input[placeholder="Host name"] input', 'Test community host');
+  if (!free && (await listingDisabled())) problems.push('verified named listing stayed disabled');
   await shot('harness-fixture-hosting-reachability-verified');
-  await type('we-input input', 'https://changed.example');
+  await type('we-input[type="url"] input', 'https://changed.example');
   if (!(await disabled())) problems.push('changed URL retained verified continue');
   if ((await text()).includes('Verified HTTPS and WSS from this browser:'))
     problems.push('stale verified status remains');
@@ -81,7 +84,7 @@ export async function check({ evaluate, click, type, screenshot }) {
   await evaluate(async () => {
     await new Promise((resolve) => setTimeout(resolve, 30));
   });
-  await type('we-input input', 'https://newer.example');
+  await type('we-input[type="url"] input', 'https://newer.example');
   if (!(await disabled())) problems.push('changed URL reused stale successful probe');
   if (!(await text()).includes('URL changed. Verify HTTPS and WSS again.'))
     problems.push('changed URL retained stale success status');
