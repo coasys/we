@@ -114,6 +114,12 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
             'Relations to count on each card, read onto its data as `<name>Count` — `["signals", "responses"]` for "what have people made of this". The projections ride in the read the seed already makes, so a canvas of three hundred cards pays nothing extra; a query per card would be three hundred subscriptions. A type that does not declare the relation carries no count rather than refusing the read, since a refusal would take that whole type off the canvas. Absent for a count of zero, like every other unset field, so a rule can ask whether it is there.',
         },
         {
+          name: 'sizeBy',
+          type: 'string',
+          description:
+            'The relation a card is SIZED by — "children", so a card is drawn at a step of the base card for how much it directly holds: 1.25x, 1.5x and 2x as the count grows, and a card holding nothing draws as a dot. Its count lands as `<name>Count` the usual way, and the box beside it as `sizeForm` ("card" or "dot"), `sizeWidth`/`sizeHeight` and `sizeScale` — the step its content is drawn at, so a 2x card\'s text is 2x. On the node rather than in a style rule because the layout needs the allotted box: a `forest` or `manual` layout reads it with `widthField`/`heightField` set to `sizeWidth`/`sizeHeight`.',
+        },
+        {
           name: 'weigh',
           type: '{ signalTypeId: string; aggregate?: string; mode?: string; rangeMin?: number; rangeMax?: number; step?: number; excludeAuthors?: string[]; me?: string }',
           description:
@@ -384,6 +390,13 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
             'The box every card is allotted — uniform on purpose, since ranks read as significance and cards at the sizes somebody chose on a freeform canvas would claim some the data does not support. What a card is DRAWN as is a style rule.',
         },
         {
+          name: 'widthField',
+          type: 'string',
+          description:
+            "Node data field holding a card's own width where the DATA says how big it is — the canvas seed's `sizeBy` stamps `sizeWidth`/`sizeHeight`, and naming them here allots each card the box it is drawn as: a wider card owns a wider span, and a rank's band is as tall as its tallest card. `card` still answers for a card the field does not cover, and the gaps still derive from it. Kept apart from a placement's size fields on purpose — a rank's meaning is significance, so a size somebody *chose* has no business in it where a *computed* one is the significance itself.",
+        },
+        { name: 'heightField', type: 'string', description: 'The same, for height.' },
+        {
           name: 'siblingGap',
           type: 'number',
           description:
@@ -476,10 +489,11 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         {
           name: 'widthField',
-          type: 'string',
-          description: 'Node data field holding a resized card’s own width, so parking keeps clear of it.',
+          type: 'string | string[]',
+          description:
+            "Node data field holding a resized card's own width, so parking keeps clear of it. Several name a preference order — `['canvasWidth', 'sizeWidth']` keeps a size somebody chose in front of one the seed computed.",
         },
-        { name: 'heightField', type: 'string', description: 'The same, for height.' },
+        { name: 'heightField', type: 'string | string[]', description: 'The same, for height.' },
         { name: 'margin', type: 'number', description: 'Clear space around a parked card. Default 24 with `size`.' },
         {
           name: 'unplacedLabel',
