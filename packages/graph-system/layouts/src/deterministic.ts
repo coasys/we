@@ -257,9 +257,13 @@ export interface ManualLayoutOptions {
    * the tray. Keyed by node kind (`property`, `literal`, …).
    */
   kindSizes?: Record<string, { width: number; height: number }>;
-  /** Data fields holding a node's own size, for a card somebody resized. */
-  widthField?: string;
-  heightField?: string;
+  /**
+   * Data fields holding a node's own size, for a card somebody resized. Several name a preference
+   * order — the first the node can answer wins, so `['canvasWidth', 'sizeWidth']` keeps a size
+   * somebody chose in front of one the seed computed.
+   */
+  widthField?: string | string[];
+  heightField?: string | string[];
   /** Clear space kept between a parked node and anything beside it. Default 0 without `size`, 24 with. */
   margin?: number;
   /**
@@ -347,12 +351,17 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
   const boxed = typeof options.unplacedLabel === 'string' && options.unplacedLabel !== '';
   /** The box a node fills — its own size where its data names one, the option's otherwise. */
   const sizeOf = (node: LayoutInput['nodes'][number]) => {
-    const width = Number(options.widthField ? node.data?.[options.widthField] : undefined);
-    const height = Number(options.heightField ? node.data?.[options.heightField] : undefined);
+    const field = (names: string | string[] | undefined): number | undefined => {
+      for (const name of [names ?? []].flat()) {
+        const value = Number(node.data?.[name]);
+        if (Number.isFinite(value) && value > 0) return value;
+      }
+      return undefined;
+    };
     const base = options.kindSizes?.[node.kind ?? ''] ?? size;
     return {
-      width: Number.isFinite(width) && width > 0 ? width : base.width,
-      height: Number.isFinite(height) && height > 0 ? height : base.height,
+      width: field(options.widthField) ?? base.width,
+      height: field(options.heightField) ?? base.height,
     };
   };
   /*

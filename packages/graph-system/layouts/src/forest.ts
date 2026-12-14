@@ -105,6 +105,16 @@ export interface ForestLayoutOptions {
    * carry. What a card is *drawn* as is a style rule's business; this is the room it is allotted.
    */
   card?: { width: number; height: number };
+  /**
+   * Data fields holding each card's own box, where the *data* says how big it should be — a seed
+   * that sizes cards by what they hold names them here, and the allotment follows the drawing.
+   *
+   * Deliberately distinct from a placement's size fields: a rank's meaning is still significance,
+   * so a *chosen* size has no business in it, while a *computed* one is the significance itself.
+   * `card` still answers for a node the fields do not cover and still derives the gaps.
+   */
+  widthField?: string;
+  heightField?: string;
   /** Clear space between two cards side by side. Defaults to a share of the card's width. */
   siblingGap?: number;
   /** Clear space between the bottom of one rank and the top of the next. A share of the card's height. */
@@ -187,8 +197,6 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
   const levelGap = options.levelGap ?? Math.round(card.height * GAP_OF_CARD.level);
   const treeGap = options.treeGap ?? siblingGap * 3;
   const descending = options.sortDirection === 'desc';
-  /** One rank to the next, centre to centre — the card plus the clear space under it. */
-  const rankPitch = card.height + levelGap;
 
   return {
     id: 'forest',
@@ -198,6 +206,21 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
       const warnings: string[] = [];
       const present = new Set(input.nodes.map((node) => node.id));
       const nodeById = new Map(input.nodes.map((node) => [node.id, node]));
+
+      /*
+        The room each card is given — its own where the seed named one (`widthField`/`heightField`),
+        `card` where it did not. Read per node rather than shared so the allotment follows what the
+        card is drawn as: a tree of weighted cards allots each its step, and a card the fields do
+        not cover keeps the uniform box.
+      */
+      const widthOf = (id: string): number => {
+        const value = Number(options.widthField ? nodeById.get(id)?.data?.[options.widthField] : undefined);
+        return Number.isFinite(value) && value > 0 ? value : card.width;
+      };
+      const heightOf = (id: string): number => {
+        const value = Number(options.heightField ? nodeById.get(id)?.data?.[options.heightField] : undefined);
+        return Number.isFinite(value) && value > 0 ? value : card.height;
+      };
 
       // ─── The spine ─────────────────────────────────────────────────────────
 
@@ -303,14 +326,15 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
       const span = new Map<string, number>();
       const measure = (id: string): number => {
         const kids = orderedChildren(id);
+        const own = widthOf(id);
         if (!kids.length) {
-          span.set(id, card.width);
-          return card.width;
+          span.set(id, own);
+          return own;
         }
         let total = 0;
         for (const kid of kids) total += measure(kid) + siblingGap;
         total -= siblingGap;
-        const width = Math.max(card.width, total);
+        const width = Math.max(own, total);
         span.set(id, width);
         return width;
       };
@@ -320,18 +344,18 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
       const assign = (id: string, left: number): void => {
         const kids = orderedChildren(id);
         if (!kids.length) {
-          centreX.set(id, left + card.width / 2);
+          centreX.set(id, left + widthOf(id) / 2);
           return;
         }
         let kidsTotal = 0;
-        for (const kid of kids) kidsTotal += (span.get(kid) ?? card.width) + siblingGap;
+        for (const kid of kids) kidsTotal += (span.get(kid) ?? widthOf(kid)) + siblingGap;
         kidsTotal -= siblingGap;
         // Centred within the subtree's own span, which matters only when the parent's card is the
         // wider of the two — a single child otherwise hangs off one side of its parent.
-        let cursor = left + ((span.get(id) ?? card.width) - kidsTotal) / 2;
+        let cursor = left + ((span.get(id) ?? widthOf(id)) - kidsTotal) / 2;
         for (const kid of kids) {
           assign(kid, cursor);
-          cursor += (span.get(kid) ?? card.width) + siblingGap;
+          cursor += (span.get(kid) ?? widthOf(kid)) + siblingGap;
         }
         const first = centreX.get(kids[0])!;
         const last = centreX.get(kids[kids.length - 1])!;
@@ -353,18 +377,38 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
       for (const root of roots) {
         measure(root);
         assign(root, cursorX);
-        cursorX += (span.get(root) ?? card.width) + treeGap;
+        cursorX += (span.get(root) ?? widthOf(root)) + treeGap;
       }
       // One trailing gap was added by the last tree; take it back so the zone beside it is not doubly far.
       const forestRight = roots.length ? cursorX - treeGap : 0;
 
+      /*
+        A rank's band is as tall as its tallest card, and each card is centred on the band's midline.
+        The midline's pitch is per rank rather than one card-plus-gap for all of them, so a rank of
+        dots does not stretch a card's height apart and a rank of big cards is not clipped into the
+        next. The first midline sits at 0, as it always has — a one-rank drawing keeps the origin.
+      */
+      const rankMid = new Map<number, number>();
+      const rankHeight = new Map<number, number>();
+      {
+        let midline = 0;
+        let previousHeight: number | undefined;
+        for (const depth of [...new Set(drawn.depthOf.values())].sort((a, b) => a - b)) {
+          const height = Math.max(...[...drawn.depthOf].filter(([, d]) => d === depth).map(([id]) => heightOf(id)));
+          rankHeight.set(depth, height);
+          if (previousHeight !== undefined) midline += previousHeight / 2 + levelGap + height / 2;
+          rankMid.set(depth, midline);
+          previousHeight = height;
+        }
+      }
+
       for (const [id, depth] of drawn.depthOf) {
         const x = centreX.get(id);
         if (x === undefined) continue;
-        positions.set(id, { x, y: depth * rankPitch });
+        positions.set(id, { x, y: rankMid.get(depth) ?? 0 });
       }
-      // A lone card made a tree is a root: on the top rank, where `assign` put it.
-      if (loneAreTrees) for (const id of lone) positions.set(id, { x: centreX.get(id) ?? 0, y: 0 });
+      // A lone card made a tree is a root: on the top rank's midline, where `assign` put it.
+      if (loneAreTrees) for (const id of lone) positions.set(id, { x: centreX.get(id) ?? 0, y: rankMid.get(0) ?? 0 });
 
       // ─── Whatever is on no tree ─────────────────────────────────────────────
 
@@ -374,7 +418,8 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
       if (loose.length) {
         const columns = Math.max(1, Math.floor(options.unattachedColumns ?? DEFAULTS.unattachedColumns));
         const pitchX = card.width + siblingGap;
-        const forestBottom = drawn.depthOf.size ? (Math.max(...drawn.depthOf.values()) + 1) * rankPitch - levelGap : 0;
+        const maxDepth = drawn.depthOf.size ? Math.max(...drawn.depthOf.values()) : 0;
+        const forestBottom = drawn.depthOf.size ? (rankMid.get(maxDepth) ?? 0) + (rankHeight.get(maxDepth) ?? card.height) / 2 : 0;
 
         // A clear run between the trees and the zone, so the divider is read as a boundary rather than
         // as one more gap between siblings.
@@ -384,20 +429,45 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
         const originX = wide ? 0 : forestRight + gutter;
         const originY = wide ? forestBottom + gutter : 0;
 
+        /*
+          The grid's pitch is per column and per row rather than uniform — the tallest and widest card
+          in each sets it — so a column of dots packs tight beside one of cards, exactly as the ranks do.
+        */
+        const colWidths = Array.from({ length: Math.min(perRow, loose.length) }, (_, column) =>
+          Math.max(...loose.filter((_, index) => index % perRow === column).map(widthOf)),
+        );
+        const rowHeights = Array.from({ length: Math.ceil(loose.length / perRow) }, (_, row) =>
+          Math.max(...loose.slice(row * perRow, row * perRow + perRow).map(heightOf)),
+        );
+        // Edges for the columns, midlines for the rows — a card's position is a centre, so the zone
+        // reads the same offsets the ranks do.
+        const colLeft: number[] = [];
+        const rowMid: number[] = [];
+        let across = 0;
+        let down = 0;
+        for (const width of colWidths) {
+          colLeft.push(across);
+          across += width + siblingGap;
+        }
+        rowHeights.forEach((height, index) => {
+          if (index) down += rowHeights[index - 1] / 2 + levelGap + height / 2;
+          rowMid.push(down);
+        });
+
         loose.forEach((id, index) => {
+          const column = index % perRow;
+          const row = Math.floor(index / perRow);
           positions.set(id, {
-            x: originX + (index % perRow) * pitchX + card.width / 2,
-            y: originY + Math.floor(index / perRow) * rankPitch,
+            x: originX + colLeft[column] + colWidths[column] / 2,
+            y: originY + rowMid[row],
           });
         });
 
-        const rows = Math.ceil(loose.length / perRow);
-        const widthOf = Math.min(loose.length, perRow) * pitchX - siblingGap;
         const bounds: Bounds = {
           minX: originX - siblingGap / 2,
-          minY: originY - card.height / 2 - siblingGap / 2,
-          maxX: originX + widthOf + siblingGap / 2,
-          maxY: originY + (rows - 1) * rankPitch + card.height / 2 + siblingGap / 2,
+          minY: originY - rowHeights[0] / 2 - siblingGap / 2,
+          maxX: originX + (across - siblingGap) + siblingGap / 2,
+          maxY: originY + rowMid[rowMid.length - 1] + rowHeights[rowHeights.length - 1] / 2 + siblingGap / 2,
         };
         const label = options.unattachedLabel ?? DEFAULTS.unattachedLabel;
         regions.push({
