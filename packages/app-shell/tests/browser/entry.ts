@@ -16,6 +16,7 @@ import '@we/primitives';
 // The block system's stylesheet, as the app imports it (`@solid/index.ts`): a composer or a
 // renderer measured without it is measured without its padding, its placeholder and its field.
 import '@we/block-solid/styles';
+import '@we/graph-solid/styles';
 
 import { edgeOfSnap, NARROW_WINDOW_PX } from '@shared/kernels/dockLayout';
 import { createLeaveGuards } from '@shared/leaveGuards';
@@ -68,6 +69,7 @@ import {
   ThemePanel,
   ViewOnItsOwnBar,
 } from '@we/editor';
+import { GraphView } from '@we/graph-solid';
 import { solidReactivity } from '@we/reactivity-solid';
 import {
   EDIT_SURFACE_ATTR,
@@ -107,6 +109,12 @@ import { type Scenario, scenarios } from './scenarios';
 // The graph module's view, as the module contributes it when the host registers modules: a page that
 // draws a graph, like Coasys's spec map, needs it to be measured at all.
 registerModuleComponents({ GraphView: GraphViewOnDemand });
+/*
+  The engine's own view, with no host: a graph whose seeds are written out reads no records, so it
+  needs neither the stores nor the host bindings the app's view lends — which a page here composes
+  none of. The graph library's scenario draws its parts through this.
+*/
+registerModuleComponents({ PlainGraphView: GraphView as never });
 /*
   The chart, with clocks of its own: the host's version reads the app's clocks, which only the composed
   stores lend, and a page here composes none. A spec naming a clock still binds to one.

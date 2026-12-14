@@ -24,9 +24,14 @@ import { defineModule, type ModuleDefinition, type ModuleHost } from '@we/module
 
 import { contentTree, knowledgeMap, schemaMap, staticDiagram } from './fragments';
 import { graphFunctions } from './functions';
+import { GRAPH_LIBRARY_PARTS } from './parts';
 
 export { contentTree, knowledgeMap, schemaMap, staticDiagram } from './fragments';
 export { GRAPH_PLUGIN_CATALOG } from './catalog';
+export * from './library';
+export { GRAPH_LIBRARY_PARTS } from './parts';
+export type { GraphLibraryPart } from './parts';
+export * from './samples';
 
 /**
  * Build the module definition.
@@ -70,6 +75,7 @@ export function createGraphModule(graphViewComponent: unknown, functions?: Modul
           label: 'Knowledge map',
           description: 'The posts here and what connects them.',
         },
+        ...GRAPH_LIBRARY_PARTS,
       },
     },
   });

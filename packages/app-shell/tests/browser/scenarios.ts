@@ -9,6 +9,7 @@ import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
 import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
+import { GRAPH_LIBRARY_PARTS } from '@we/module-graph';
 import { markAction, markState } from '@we/module-shared';
 import { transcriptLines } from '@we/module-transcribe';
 import { LIBRARY_PARTS, ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
@@ -1146,6 +1147,37 @@ const visLibrary = (index = 0): Scenario => ({
       type: 'Column',
       props: { id: `vis-${id}`, ax: 'start' },
       children: [part.node],
+    })),
+  },
+  tables: {},
+});
+
+/**
+ * The graph library's parts, each in its card, under the light theme (`scale` 0) or the dark one (1) —
+ * the side-by-side against the hand-built targets. Each card carries `graph-<part>` as its id.
+ */
+/** A part's tree with its graphs drawn by the host-free view — see `PlainGraphView` in the entry. */
+const plainGraphs = (node: SchemaNode): SchemaNode => ({
+  ...node,
+  ...(node.type === 'GraphView' ? { type: 'PlainGraphView' } : {}),
+  ...(Array.isArray(node.children)
+    ? {
+        children: (node.children as SchemaNode[]).map((child) =>
+          typeof child === 'object' && child !== null ? plainGraphs(child) : child,
+        ),
+      }
+    : {}),
+});
+
+const graphLibrary = (index = 0): Scenario => ({
+  node: {
+    type: 'Column',
+    theme: THEME_PRESETS[index === 1 ? 'dark' : 'light'].parameters,
+    props: { bg: 'page', p: '500', gap: '500', ax: 'start' },
+    children: Object.entries(GRAPH_LIBRARY_PARTS).map(([id, part]) => ({
+      type: 'Column',
+      props: { id: `graph-${id}`, ax: 'start' },
+      children: [plainGraphs(part.node)],
     })),
   },
   tables: {},
@@ -4508,6 +4540,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'capture:uses': captureBarUses,
   'vis:charts': visCharts,
   'vis:library': visLibrary,
+  'graph:library': graphLibrary,
   'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,
   'ds:pinned-page': pinnedPage(120),

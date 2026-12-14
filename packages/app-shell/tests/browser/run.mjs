@@ -314,6 +314,8 @@ async function main() {
         // `nth` because a control can be several elements that share a name — a fold is a caret and
         // a line, and which of them answers the pointer is exactly the sort of thing worth asking.
         hover: (sel, nth = 0) => page.locator(sel).nth(nth).hover({ timeout: 3000 }),
+        // The pointer to a page point, over whatever is there — for things with no box of their own to hover.
+        pointTo: (x, y) => page.mouse.move(x, y),
         /*
           How many of something there are, through Playwright's own engine rather than the page's.
 

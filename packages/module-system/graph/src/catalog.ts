@@ -328,8 +328,46 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         { name: 'distance', type: 'number', description: 'Preferred edge length. Default 90.' },
         { name: 'charge', type: 'number', description: 'Repulsion; more negative spreads further. Default -220.' },
         { name: 'collide', type: 'number', description: 'Minimum spacing. Default 28.' },
+        {
+          name: 'seed',
+          type: 'number',
+          description: 'Seed the layout, so the same graph lays out the same way on every load.',
+        },
+        {
+          name: 'settle',
+          type: 'boolean',
+          description: 'Run the simulation to the end before the first paint: a still drawing.',
+        },
+        {
+          name: 'boxes',
+          type: '{ gapX?: number, gapY?: number }',
+          description:
+            'Keep chips and cards apart by their real drawn sizes, with this much clear space. Use with `shape: chip`.',
+        },
+        { name: 'distanceBy', type: 'Record<string, number>', description: 'Preferred edge length by edge type.' },
+        {
+          name: 'groupBy',
+          type: 'string',
+          description:
+            "Dotted field path (`data.topic`) whose value names each node's group; groups gather round their homes.",
+        },
+        {
+          name: 'groupStrength',
+          type: 'number',
+          description: 'How hard a group pulls its members home, 0–1. Default 0.12.',
+        },
+        {
+          name: 'groups',
+          type: 'Record<string, { at?: [x, y], label?: string, color?: string }>',
+          description: "Each group's home, name and colour, by the value `groupBy` reads. Homes default to a ring.",
+        },
+        {
+          name: 'hulls',
+          type: 'boolean',
+          description: 'Draw each group as a hull round its members, in its colour, named on its top edge.',
+        },
       ],
-      example: `{ "type": "force", "options": { "distance": 140 } }`,
+      example: `{ "type": "force", "options": { "seed": 5, "settle": true, "boxes": { "gapX": 10, "gapY": 12 }, "groupBy": "data.topic", "hulls": true } }`,
     },
     {
       id: 'tree',
@@ -343,6 +381,22 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
         },
         { name: 'levelGap', type: 'number', description: 'Distance between one rank and the next.' },
         { name: 'siblingGap', type: 'number', description: 'Distance between neighbours on the same rank.' },
+        {
+          name: 'rank',
+          type: "'shortest' | 'longest'",
+          description:
+            '`longest` puts a node one rank after its slowest predecessor — the order a dependency chain needs.',
+        },
+        {
+          name: 'levelLabel',
+          type: 'string',
+          description: 'Name each rank and draw it as a region: `"Step {n}"` numbers from 1.',
+        },
+        {
+          name: 'align',
+          type: "'centre' | 'start'",
+          description: '`start` lines boxes up by their leading edge on the rank.',
+        },
       ],
       example: `{ "type": "tree", "options": { "direction": "right", "levelGap": 200 } }`,
     },
@@ -413,8 +467,55 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
           description:
             'What the zone is called; the count is appended. Default "Unconnected", and an empty string leaves it unlabelled.',
         },
+        {
+          name: 'direction',
+          type: "'down' | 'right' | 'left' | 'sides'",
+          description:
+            "Which way the trees grow. `sides` puts the root in the middle and its branches out to both sides (a mind map); a branch's `data.side` chooses.",
+        },
+        {
+          name: 'align',
+          type: "'centre' | 'start'",
+          description:
+            'Sideways trees: `start` lines boxes up by the edge nearest their parent and packs each rank to its widest box.',
+        },
+        {
+          name: 'stack',
+          type: "'leaves'",
+          description:
+            "Hang each parent's leaves in a short column beneath it rather than spreading them across — a compact org chart.",
+        },
       ],
       example: `{ "type": "forest", "options": { "spine": { "field": "data.relationshipTypeId", "value": { "$": "local.spine" } }, "sortBy": "weight", "sortDirection": "desc", "card": { "width": 180, "height": 120 } } }`,
+    },
+    {
+      id: 'matrix',
+      category: 'layout',
+      description:
+        'Each node in the row and column two of its fields name — a week and a weekday, a stage and a team — with the rows drawn as named bands and the column names above. For a graph whose places are decided by the data, where the lines between them are the point.',
+      options: [
+        {
+          name: 'rows',
+          type: '{ field: string, labels?: string[], size?: number }',
+          description: 'The field whose value is the row, and what each row is called.',
+        },
+        {
+          name: 'columns',
+          type: '{ field: string, labels?: string[], size?: number }',
+          description: 'The field whose value is the column, and what each column is called.',
+        },
+        {
+          name: 'gutter',
+          type: 'number',
+          description: 'Room left of the first column for the row names. Default 100.',
+        },
+        {
+          name: 'align',
+          type: "'centre' | 'start'",
+          description: "`start` lines each node's left edge up with its column.",
+        },
+      ],
+      example: `{ "type": "matrix", "options": { "rows": { "field": "data.week", "labels": ["Nov 16", "Nov 23"] }, "columns": { "field": "data.day", "labels": ["M", "T", "W", "T", "F", "S", "S"] } } }`,
     },
     {
       id: 'radial',
