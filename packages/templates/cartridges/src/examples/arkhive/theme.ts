@@ -43,7 +43,7 @@ export const MAKER_INKS = [INK, BLUE, '#3f9a10', SUN] as const;
 export const arkhiveTheme: FixtureTheme = {
   id: 'arkhive-paper',
   name: 'Arkhive',
-  icon: 'circle-dot',
+  icon: 'dot-outline',
   overrides: {
     schemaVersion: 7,
     polarity: 'light',
