@@ -6,7 +6,7 @@ import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import { circumpunct } from './marks.ts';
 import { mementer, NOW } from './mementer.ts';
-import { ZOMES_QUERY } from './zomes.ts';
+import { withValue, Z, zomeCard, ZOMES_QUERY } from './zomes.ts';
 
 /** A few zomes of the person looking, around one evening, for the Mementer parts to fill with. */
 const PLAY_SAMPLE = {
@@ -23,6 +23,31 @@ const PLAY_SAMPLE = {
     createdAt: z.at,
     durationMs: z.ms,
   })),
+};
+
+/** Two words zomes, one answering the other, for the card part to draw with its answer as a stamp. */
+const CARD_SAMPLE = {
+  zomes: [
+    {
+      id: 'sample-card-1',
+      author: 'did:preview:me',
+      kind: 'words',
+      title: 'The courtyard sang',
+      written: 'The courtyard sang until the lights came back, and then a little longer.',
+      eventAt: '2026-12-13T18:05:00.000Z',
+      createdAt: '2026-12-13T18:05:00.000Z',
+      responses: ['sample-card-2'],
+    },
+    {
+      id: 'sample-card-2',
+      author: 'did:preview:jonas',
+      kind: 'words',
+      title: 'From the third floor',
+      written: 'We heard it from the third floor and opened every window.',
+      eventAt: '2026-12-13T19:00:00.000Z',
+      createdAt: '2026-12-13T19:00:00.000Z',
+    },
+  ],
 };
 
 const part = (
@@ -48,6 +73,25 @@ export const arkhiveParts: Array<TemplateSchema & { id: string }> = [
     [],
     {},
     { type: 'Column', props: { width: '96px' }, children: [circumpunct()] },
+  ),
+  part(
+    'zome-card',
+    'Zome card',
+    'The newest zome that answers nothing, drawn as its card: a DIN-shaped face with a job in each corner — where it stands, what it holds, who made it — and its answers nested as stamps, three deep.',
+    ['Zome'],
+    CARD_SAMPLE,
+    {
+      type: 'Column',
+      props: { width: '100%', maxWidth: '16rem' },
+      $queries: { zomes: ZOMES_QUERY },
+      children: [
+        withValue(
+          `first(sortBy(${Z}.filter(z, count(${Z}.filter(o, z.id in (o.responses ?? []))) == 0), 'createdAt', 'desc'))`,
+          'zc',
+          zomeCard('zc'),
+        ),
+      ],
+    },
   ),
   part(
     'mementer',
