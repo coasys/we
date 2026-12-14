@@ -2604,6 +2604,18 @@
         }
       }
     },
+    "layoutStore.revealPanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true,
+      "options": {
+        "at": 2,
+        "drop": ["scope"],
+        "set": {
+          "viaTemplate": true
+        }
+      }
+    },
     "layoutStore.closePanel": {
       "group": "view-state",
       "kind": "action",
@@ -3669,6 +3681,7 @@
         "openTemplatePanel",
         "closeTemplatePanel",
         "openPanel",
+        "revealPanel",
         "dragPanel",
         "closePanel"
       ],

@@ -629,6 +629,49 @@ describe('the Coasys cartridge', () => {
         expect(none(onRowDrag.$if.condition)).toBeFalsy();
       });
 
+      describe('with the page of the main view', () => {
+        // `onSuccess` is a list, as the schema has it: here one `$if`.
+        type Handler = {
+          $invoke: string;
+          args: unknown[];
+          onSuccess: [{ $if: { condition: unknown; then: unknown } }];
+        };
+        const root = { spaceSettings: { currentSpace: { root: 'r1' } } };
+        const drag = () => (treeNodeProps().onRowDrag as { $if: { then: Handler } }).$if.then;
+        const after = (value: string, result: string, path: string[], params: Record<string, string>) => {
+          const evaluate = at(path, params, { ...root, result, event: { detail: { value } } });
+          const { condition, then } = drag().onSuccess[0].$if;
+          return evaluate(condition) ? evaluate((then as { args: unknown[] }).args[0]) : undefined;
+        };
+
+        it('sends main to the Feed once the page it shows is docked', () => {
+          expect(after('group|calls', 'template:page~x', ['calls'], {})).toBe('/space/s1?channel=r1');
+        });
+
+        it('sends main to the canvas when the docked page is the Feed', () => {
+          expect(after('channel|r1', 'template:page~x', [], { channel: 'r1' })).toBe('/space/s1/canvas');
+        });
+
+        it('leaves main be when nothing was docked, or the page is not the one main shows', () => {
+          expect(after('group|calls', '', ['calls'], {})).toBeUndefined();
+          expect(after('group|calls', 'template:page~x', ['feed'], {})).toBeUndefined();
+        });
+
+        it('brings an open page forward on a press, and navigates only when there is none', () => {
+          const select = (treeNodeProps().onSelect as { $if: { condition: unknown; then: unknown } }[]).find((step) =>
+            JSON.stringify(step.$if.then).includes('viewState.revealPanel'),
+          )!;
+          const then = select.$if.then as Handler;
+          const evaluate = at(['feed'], {}, { event: { detail: { value: 'group|calls' } } });
+          expect(then.$invoke).toBe('viewState.revealPanel');
+          expect(then.args[0]).toBe('page');
+          expect(evaluate(then.args[1])).toEqual({ path: '/space/s1/calls', query: {} });
+          const result = (value: string) => at(['feed'], {}, { result: value });
+          expect(result('')(then.onSuccess[0].$if.condition)).toBe(true);
+          expect(result('template:page~x')(then.onSuccess[0].$if.condition)).toBe(false);
+        });
+      });
+
       it('is a panel the template declares, drawing the page at the path it is opened with', () => {
         const panel = coasys.spaceTemplate.meta?.panels?.find((p) => p.id === 'page');
         expect(panel).toBeDefined();
@@ -2031,9 +2074,18 @@ describe('the Coasys space on a phone', () => {
       local: { openRows: {} },
       event: { detail: { value } },
     };
-    return onSelect
-      .filter((branch) => Boolean(evaluate(branch.$if.condition.$, stores)))
-      .flatMap((branch) => (Array.isArray(branch.$if.then) ? branch.$if.then : [branch.$if.then]));
+    return (
+      onSelect
+        .filter((branch) => Boolean(evaluate(branch.$if.condition.$, stores)))
+        .flatMap((branch) => (Array.isArray(branch.$if.then) ? branch.$if.then : [branch.$if.then]))
+        // A page row asks the dock first; what it does when no panel holds the page is the `onSuccess` branch.
+        .flatMap((action) => {
+          const reveal = action as { $invoke?: string; onSuccess?: [{ $if: { then: unknown } }] };
+          if (reveal.$invoke !== 'viewState.revealPanel') return [action];
+          const then = reveal.onSuccess![0].$if.then;
+          return Array.isArray(then) ? then : [then];
+        })
+    );
   };
 
   it.each([

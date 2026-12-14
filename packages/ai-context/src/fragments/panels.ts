@@ -233,11 +233,16 @@ opened; where it had got to is not kept.
   "node": { "type": "$page", "props": { "path": { "$": "panel.inputs.path" } } }, "title": { "$": "panel.inputs.title" } }
 \`\`\`
 
-\`viewState.dragPanel(panelId, inputs, pointer)\` opens a new instance of such a panel and hands it the
-live pointer, so it follows the pointer as a dock does and a release over a snap point locks it there.
-It is for the drag of something in the page — \`we-tree\`'s \`onRowDrag\`, whose \`event.detail\` has
-\`clientX\`, \`clientY\` and \`pointerId\` — and works only inside the gesture that began it. A release
-over no snap point leaves the panel where it was dropped.
+\`viewState.dragPanel(panelId, inputs, pointer)\` takes such a panel out by the live pointer. Nothing is
+opened while the pointer is held: the snap guides and an outline of the panel show where it would go,
+as when a tab is torn out of a stack, and the instance is opened at the snap point or lane edge under
+the pointer when it is released there. A release over none, or a cancelled pointer, opens nothing. An
+instance already open with the same inputs is moved instead, never opened a second time. It is for the
+drag of something in the page — \`we-tree\`'s \`onRowDrag\`, whose \`event.detail\` has \`clientX\`,
+\`clientY\` and \`pointerId\` — and works only inside the gesture that began it. It answers once the
+pointer is let go, with the instance's dock id, or '' where nothing opened; \`onSuccess\` can act on that.
+\`viewState.revealPanel(panelId, inputs)\` brings forward the instance open with those inputs and answers
+its id, or answers '' and does nothing where there is none: one page in one place.
 
 ### Placing a module's own pieces
 

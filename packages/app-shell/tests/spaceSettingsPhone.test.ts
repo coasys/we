@@ -113,7 +113,7 @@ function press(button: Node, state: State): State {
   return next;
 }
 
-const LABELS = ['About', 'People', 'Appearance', 'Features', 'Vocabulary', 'Flows', 'Advanced', 'Status'];
+const LABELS = ['About', 'People', 'Appearance', 'Features', 'Vocabulary', 'Flows', 'Status'];
 
 describe("a space's settings on a phone", () => {
   it('opens on the list of its sections, with no tab strip and no section yet', () => {

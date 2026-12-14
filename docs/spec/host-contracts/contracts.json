@@ -274,36 +274,6 @@
           ]
         },
         {
-          "path": "viewState.dragPanel",
-          "kind": "action",
-          "group": "view-state",
-          "args": [
-            {
-              "name": "panelId",
-              "type": "string"
-            },
-            {
-              "name": "inputs",
-              "type": "object",
-              "optional": true
-            },
-            {
-              "name": "pointer",
-              "type": "{ x: number, y: number, pointerId?: number }"
-            },
-            {
-              "name": "options",
-              "type": "{ key?: string, title?: string }",
-              "optional": true
-            }
-          ],
-          "description": "Opens an instance as `openPanel` does and hands it the pointer that is dragging it, so it follows the pointer and lands on the dock snap point or lane edge under it when the pointer is released. Only while a press is held; released over no snap point it stays where it was dropped.",
-          "ambient": true,
-          "events": [
-            "panels"
-          ]
-        },
-        {
           "path": "viewState.closePanel",
           "kind": "action",
           "group": "view-state",

@@ -270,9 +270,23 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           { name: 'options', type: '{ key?: string, title?: string }', optional: true },
         ],
         description:
-          'Opens an instance as `openPanel` does and hands it the pointer that is dragging it, so it follows the pointer and lands on the dock snap point or lane edge under it when the pointer is released. Only while a press is held; released over no snap point it stays where it was dropped.',
+          'Takes an instance out by the pointer that is dragging it. Nothing opens while the pointer is held: the snap guides and an outline show where it would go, and the instance is opened as `openPanel` does at the snap point or lane edge under the pointer when it is released there. Released over none, or cancelled, nothing opens. An instance already open with these inputs is moved, not opened again. Only while a press is held. Answers when the pointer is let go: the instance id, or an empty string where nothing opened.',
         ambient: true,
         events: ['panels'],
+      },
+      {
+        path: 'viewState.revealPanel',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          { name: 'panelId', type: 'string' },
+          { name: 'inputs', type: 'object', optional: true },
+          { name: 'options', type: '{ key?: string }', optional: true },
+        ],
+        description:
+          'Brings forward the instance `openPanel` opened with these inputs, and answers its id; answers an empty string, and does nothing, where none is open.',
+        ambient: true,
+        events: [],
       },
       {
         path: 'viewState.closePanel',

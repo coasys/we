@@ -1559,15 +1559,21 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
       options: { at: 2, drop: ['scope'], set: { viaTemplate: true } },
     },
     /*
-      Taking a page out of the space to dock it: `openPanel`, then the dock's own drag handed the
-      pointer that is pressing. Ambient like `openPanel` and for the same reason, and it checks for a
-      press itself (`dragPanel` opens nothing without one) rather than spending it, since `openPanel`
-      reads the same press to reveal the instance. The pointer's start and id are the caller's; the
-      options are `openPanel`'s, with the same two struck and set (`at: 3`).
+      Taking a page out of the space to dock it: the guides and an outline follow the pointer that is
+      pressing, and `openPanel` runs only when it is released over a target. Ambient like `openPanel`
+      and for the same reason, and it checks for a press itself (`dragPanel` does nothing without one)
+      rather than spending it, since `openPanel` reads the same press to reveal the instance. The
+      pointer's start and id are the caller's; the options are `openPanel`'s, with the same two struck
+      and set (`at: 3`).
     */
     dragPanel: {
       ...ambient('view-state'),
       options: { at: 3, drop: ['scope'], set: { viaTemplate: true } },
+    },
+    // "Is this page already open, and show it" as one question: opens nothing, so the options are `openPanel`'s.
+    revealPanel: {
+      ...ambient('view-state'),
+      options: { at: 2, drop: ['scope'], set: { viaTemplate: true } },
     },
     closePanel: ambient('view-state'),
     panelInstances: state('view-state'),
@@ -2026,7 +2032,15 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
     spaceStore: ['spacePath', 'viewNav', 'navigateToSpace', 'openRecordRef', 'joinSpace'],
   },
   viewState: {
-    layoutStore: ['panelInstances', 'openTemplatePanel', 'closeTemplatePanel', 'openPanel', 'dragPanel', 'closePanel'],
+    layoutStore: [
+      'panelInstances',
+      'openTemplatePanel',
+      'closeTemplatePanel',
+      'openPanel',
+      'revealPanel',
+      'dragPanel',
+      'closePanel',
+    ],
     shellStore: ['scrollToId'],
     clockStore: ['clocks', 'play', 'pause', 'toggle', 'seek', 'seekProgress', 'setSpeed', 'setLoop', 'configure'],
     spaceStore: ['reactionOrders', 'holdReactionOrder'],

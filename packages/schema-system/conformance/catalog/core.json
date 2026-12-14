@@ -1,6 +1,6 @@
 {
   "catalog": "core",
-  "version": "1.2.0",
+  "version": "1.1.0",
   "note": "The core catalog: every element a template may name and its props, the design-system props, token names, theme parameters and transitions. Generated from the design system’s declarations; the version is stepped by what changed. Do not edit.",
   "elements": {
     "AudioDisplay": {
@@ -1053,7 +1053,6 @@
       "props": {
         "caretAt": { "type": "string", "values": ["start", "end"] },
         "expandable": { "type": "boolean" },
-        "label": { "type": "string" },
         "level": { "type": "number" },
         "open": { "type": "boolean" },
         "scope": { "type": "boolean" },

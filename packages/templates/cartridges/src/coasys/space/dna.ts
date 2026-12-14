@@ -39,8 +39,8 @@ export const SPACE_CLASSES = `recordTypes.creatable.filter(k, k.group == 'This s
 /**
  * WE's built-in blocks, listed under Templates in the tree. Every built-in class `recordTypes.creatable`
  * lists is a block, since only a block has a way to be made (`creationPath`), so no list of block names
- * is kept here. A vocabulary class is left out all the same: it is not a block (it is reached from the
- * space's settings, under Advanced), and the rule that keeps one out of `recordTypes.creatable` comes
+ * is kept here. A vocabulary class is left out all the same: it is not a block (it is on the Social DNA
+ * page, and edited in the space's Vocabulary settings), and the rule that keeps one out of `recordTypes.creatable` comes
  * from another package, where a change would otherwise list it twice.
  */
 export const BLOCK_CLASSES = `recordTypes.creatable.filter(k, k.group != 'This space' && !(k.value in ${VOCABULARY_NAMES})).map(${asClass})`;

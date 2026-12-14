@@ -122,10 +122,11 @@ export const coasysSpace: TemplateSchema & { id: string } = {
       },
       /*
         A page of this space, kept open where it was dropped. A row of the tree dragged out of it opens
-        one (`viewState.dragPanel('page', { path, query }, pointer, { title })`), which lands on the snap point or lane
-        edge under the pointer. Its `$page` has an address of its own, so what is done inside it moves
-        it and leaves the main view where it was; several can be open at once. No `home`: it starts
-        wherever the drag drops it.
+        one on release (`viewState.dragPanel('page', { path, query }, pointer, { title })`), at the snap
+        point or lane edge under the pointer; released over none, nothing opens. One instance per page:
+        dragging or pressing a page already here moves or raises it. Its `$page` has an address of its
+        own, so what is done inside it moves it and leaves the main view where it was. No `home`: it
+        starts wherever the drag drops it.
       */
       {
         id: 'page',

@@ -62,46 +62,120 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     warn.mockRestore();
   });
 
+  it('reveals an instance that is open, and says there is none when it is not', () => {
+    const { templatePanels } = build();
+    const press = <T>(fn: () => T): T => runWithGesture({ at: {} as Event }, fn);
+    expect(press(() => templatePanels.members.revealPanel('inspector', { name: 'Ada' }))).toBe('');
+    const ada = templatePanels.members.openPanel('inspector', { name: 'Ada' });
+    expect(press(() => templatePanels.members.revealPanel('inspector', { name: 'Ada' }))).toBe(ada);
+    expect(press(() => templatePanels.members.revealPanel('inspector', { name: 'Bo' }))).toBe('');
+  });
+
   describe('dragged out by a press', () => {
     const pointer = { x: 10, y: 20, pointerId: 7 };
     const press = <T>(fn: () => T): T => runWithGesture({ at: {} as Event }, fn);
     const event = (init: { clientX: number; clientY: number; pointerId: number }) => init as unknown as PointerEvent;
+    // A panel declared closed, as the page panel is: nothing of it is on screen until it is dropped.
+    const page = { id: 'page', title: 'Page', snap: 'right' as const, open: false, node: { type: 'div' } };
+    const STAND_IN = 'template:page';
+    beforeEach(() => setTemplatePanels([...panels, page], SCOPE));
+    const instances = (parts: ReturnType<typeof build>) =>
+      parts.arrangement.members.panelInstances().map((instance) => instance.id);
+    const release = (x: number, y: number) => {
+      platform.emit('pointerup', event({ clientX: x, clientY: y, pointerId: 7 }));
+      platform.flushFrames();
+    };
 
-    it('opens an instance and hands it the pointer, until the pointer is let go', () => {
-      const { templatePanels, arrangement, drag } = build();
-      const id = press(() => templatePanels.members.dragPanel('inspector', { name: 'Ada' }, pointer));
+    // The middle of a snap point's target, read from what the drag offers.
+    const centreOf = (parts: ReturnType<typeof build>, snap: string) => {
+      const target = parts.drag.members.snapTargets().find((entry) => entry.id === snap)!;
+      const px = (value: string) => Number.parseFloat(value);
+      return { x: px(target.left) + px(target.width) / 2, y: px(target.top) + px(target.height) / 2 };
+    };
+    it('opens nothing while the pointer is held, and shows the guides and an outline named as the drag asks', () => {
+      const parts = build();
+      void press(() => parts.templatePanels.members.dragPanel('page', { path: '/a' }, pointer, { title: 'A' }));
+      platform.emit('pointermove', event({ clientX: 1430, clientY: 450, pointerId: 7 }));
+      platform.flushFrames();
+      expect(instances(parts)).toEqual([]);
+      expect(parts.drag.members.movingDock()).toBe(STAND_IN);
+      expect(parts.drag.members.dragGhost()).toMatchObject({ title: 'A' });
+      expect(parts.drag.members.snapTargets().length).toBeGreaterThan(0);
+      release(1430, 450);
+    });
+
+    it('opens the instance at the snap point under the pointer when it is released there', async () => {
+      const parts = build();
+      const done = press(() => parts.templatePanels.members.dragPanel('page', { path: '/a' }, pointer, { title: 'A' }));
+      const at = centreOf(parts, 'bottom-left');
+      platform.emit('pointermove', event({ clientX: at.x, clientY: at.y, pointerId: 7 }));
+      expect(parts.drag.members.activeSnap()).toBe('bottom-left');
+      release(at.x, at.y);
+      const id = await done;
       expect(id).not.toBe('');
-      expect(arrangement.members.panelInstances().map((instance) => instance.id)).toEqual([id]);
-      expect(drag.members.movingDock()).toBe(id);
-
-      platform.emit('pointermove', event({ clientX: 60, clientY: 70, pointerId: 7 }));
-      expect(drag.members.movingDock()).toBe(id);
-
-      platform.emit('pointerup', event({ clientX: 60, clientY: 70, pointerId: 7 }));
-      expect(drag.members.movingDock()).toBe(null);
-      // Dropped outside every snap, it stays where it was dropped: the instance is still open.
-      expect(arrangement.members.panelInstances().map((instance) => instance.id)).toEqual([id]);
-      // And nothing is left listening.
+      expect(instances(parts)).toEqual([id]);
+      const request = parts.docks.dockRequests().find((entry) => entry.id === id)!;
+      expect(parts.docks.placementOf(request).snap).toBe('bottom-left');
+      expect(parts.drag.members.movingDock()).toBe(null);
       expect(platform.listeners('pointermove')).toBe(0);
+    });
+
+    it('opens nothing when it is released over no target', async () => {
+      const parts = build();
+      // Nothing else floats, so the middle of the screen offers no stack to join.
+      parts.arrangement.members.closeTemplatePanel('inspector');
+      const done = press(() => parts.templatePanels.members.dragPanel('page', { path: '/a' }, pointer));
+      platform.emit('pointermove', event({ clientX: 720, clientY: 450, pointerId: 7 }));
+      release(720, 450);
+      await expect(done).resolves.toBe('');
+      expect(instances(parts)).toEqual([]);
+      expect(parts.drag.members.movingDock()).toBe(null);
+      expect(parts.drag.members.dragGhost()).toBe(null);
       expect(platform.listeners('pointerup')).toBe(0);
     });
 
-    it('lets go when its pointer is cancelled, and stops listening', () => {
+    it('opens nothing when the pointer is cancelled over a target', async () => {
+      const parts = build();
+      const done = press(() => parts.templatePanels.members.dragPanel('page', { path: '/a' }, pointer));
+      const at = centreOf(parts, 'bottom-left');
+      platform.emit('pointermove', event({ clientX: at.x, clientY: at.y, pointerId: 7 }));
+      platform.emit('pointercancel', event({ clientX: at.x, clientY: at.y, pointerId: 7 }));
+      platform.flushFrames();
+      await expect(done).resolves.toBe('');
+      expect(instances(parts)).toEqual([]);
+      expect(parts.drag.members.movingDock()).toBe(null);
+    });
+
+    it('moves a page that is already open instead of opening a second', async () => {
+      const parts = build();
+      const open = parts.templatePanels.members.openPanel('page', { path: '/a' });
+      const done = press(() => parts.templatePanels.members.dragPanel('page', { path: '/a' }, pointer));
+      const at = centreOf(parts, 'bottom-left');
+      expect(parts.drag.members.movingDock()).toBe(open);
+      platform.emit('pointermove', event({ clientX: at.x, clientY: at.y, pointerId: 7 }));
+      release(at.x, at.y);
+      await expect(done).resolves.toBe(open);
+      expect(instances(parts)).toEqual([open]);
+      const request = parts.docks.dockRequests().find((entry) => entry.id === open)!;
+      expect(parts.docks.placementOf(request).snap).toBe('bottom-left');
+    });
+
+    it("lets go when its pointer is cancelled, and ignores another finger's", async () => {
       const { templatePanels, drag } = build();
-      const id = press(() => templatePanels.members.dragPanel('inspector', {}, pointer));
-      expect(drag.members.movingDock()).toBe(id);
-      // Another finger's cancel is not this drag's.
+      const done = press(() => templatePanels.members.dragPanel('page', {}, pointer));
+      expect(drag.members.movingDock()).toBe(STAND_IN);
       platform.emit('pointercancel', event({ clientX: 0, clientY: 0, pointerId: 99 }));
-      expect(platform.listeners('pointermove')).toBeGreaterThan(0);
+      expect(drag.members.movingDock()).toBe(STAND_IN);
       platform.emit('pointercancel', event({ clientX: 0, clientY: 0, pointerId: 7 }));
+      await expect(done).resolves.toBe('');
       expect(drag.members.movingDock()).toBe(null);
       expect(platform.listeners('pointercancel')).toBe(0);
     });
 
-    it('opens nothing for a call nobody pressed', () => {
+    it('opens nothing for a call nobody pressed', async () => {
       const { templatePanels, arrangement, drag } = build();
       const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
-      expect(templatePanels.members.dragPanel('inspector', {}, pointer)).toBe('');
+      await expect(templatePanels.members.dragPanel('page', {}, pointer)).resolves.toBe('');
       warn.mockRestore();
       expect(arrangement.members.panelInstances()).toEqual([]);
       expect(drag.members.movingDock()).toBe(null);

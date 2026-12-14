@@ -3,7 +3,6 @@ import { expr } from '@we/schema-shared';
 import { attributeRow, FLOWS_LOCALS, workflowsPage } from '@we/template-kit';
 
 import { onSpace } from './onSpace.ts';
-import { spaceAdvancedSection } from './SpaceAdvanced.ts';
 import { spaceDefaultsSection } from './SpaceDefaults.ts';
 import { spacePeopleSection } from './SpacePeople.ts';
 import { spaceStatusSection } from './SpaceStatus.ts';
@@ -1337,7 +1336,6 @@ const TABS = [
   { key: 'features', label: 'Features', icon: 'puzzle-piece' },
   { key: 'vocabulary', label: 'Vocabulary', icon: 'book-open-text' },
   { key: 'workflows', label: 'Flows', icon: 'flow-arrow' },
-  { key: 'advanced', label: 'Advanced', icon: 'sliders-horizontal' },
   { key: 'status', label: 'Status', icon: 'pulse' },
 ];
 
@@ -1735,12 +1733,6 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                         ],
                         fill,
                       ),
-
-                      /*
-                    Advanced — what only somebody building the space needs: Social DNA's built-in
-                    vocabulary and policy. See `SpaceAdvanced.ts`.
-                  */
-                      tabPanel('advanced', [spaceAdvancedSection], fill),
 
                       /*
                     Status — how sync of the space is going on this device, and the log of the code

@@ -8241,7 +8241,7 @@
     {
       "id": "view-state.drag-panel-unpressed",
       "contract": "view-state",
-      "note": "A panel is dragged out by a press: called with none held, it opens no instance and follows no pointer.",
+      "note": "A panel is dragged out by a press and opened where the pointer is released: called with none held, it opens no instance and follows no pointer.",
       "world": "community",
       "address": "/space/garden",
       "observe": ["viewState.panelInstances"],
@@ -8255,6 +8255,28 @@
           "x": 10,
           "y": 20,
           "pointerId": 1
+        }
+      ],
+      "before": {
+        "viewState.panelInstances": []
+      },
+      "after": {
+        "viewState.panelInstances": []
+      },
+      "events": {}
+    },
+    {
+      "id": "view-state.reveal-panel-none",
+      "contract": "view-state",
+      "note": "Revealing a page that is not open opens nothing: a second page is only ever opened by openPanel or a drag.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["viewState.panelInstances"],
+      "action": "viewState.revealPanel",
+      "args": [
+        "inspector",
+        {
+          "record": "urn:example:post"
         }
       ],
       "before": {

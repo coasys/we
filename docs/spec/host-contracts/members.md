@@ -11,7 +11,7 @@ tooling, is [`contracts.json`](contracts.json).
 | Contract | Namespace | Version | Members |
 | --- | --- | --- | --- |
 | [Navigation](#navigation) | `navigation` | 0.5.0 | 12 |
-| [View state](#view-state) | `viewState` | 0.2.0 | 18 |
+| [View state](#view-state) | `viewState` | 0.2.0 | 17 |
 | [Session](#session) | `session` | 0.2.0 | 3 |
 | [Layout](#layout) | `layout` | 0.2.0 | 6 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
@@ -76,7 +76,6 @@ tooling, is [`contracts.json`](contracts.json).
 | `viewState.openTemplatePanel` | `panelId: string` | `view-state` | yes | — | Puts back a declared panel that was closed. Not an instance of its own, so `panelInstances` does not change; where the host provides layout, the arrangement does (its `layout` event). |
 | `viewState.closeTemplatePanel` | `panelId: string` | `view-state` | yes | — | Closes a panel the template declared, by its id. Not an instance, so `panelInstances` does not change; where the host provides layout, the arrangement does (its `layout` event). |
 | `viewState.openPanel` | `panelId: string`, `inputs?: object`, `options?: { key?: string, title?: string }` | `view-state` | yes | `panels` | Opens another instance of a declared panel with these inputs, or brings forward the one already open with the same inputs (or `key`). |
-| `viewState.dragPanel` | `panelId: string`, `inputs?: object`, `pointer: { x: number, y: number, pointerId?: number }`, `options?: { key?: string, title?: string }` | `view-state` | yes | `panels` | Opens an instance as `openPanel` does and hands it the pointer that is dragging it, so it follows the pointer and lands on the dock snap point or lane edge under it when the pointer is released. Only while a press is held; released over no snap point it stays where it was dropped. |
 | `viewState.closePanel` | `instanceId: string` | `view-state` | yes | `panels` | Closes an instance `openPanel` opened. |
 | `viewState.scrollToId` | `id: string` | `view-state` | yes | — | Scrolls the element with that id into view. |
 | `viewState.play` | `name: string` | `view-state` | yes | `clock` | Plays the clock from where it is, or from the start; does nothing with no range to cross. |

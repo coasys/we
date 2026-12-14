@@ -3,7 +3,7 @@
  * namespace), Flows (the flows written) and Templates, which holds the space's templates and then its
  * Themes, Views and Blocks. A class is a leaf: its records are on its page, not rows under it. At the
  * top, Flows lists each record still running, latest first. Built in and Policy are not in the tree;
- * they are in the space's settings, under Advanced.
+ * they are on the Social DNA page.
  *
  * Rows are opened by setting `open` on them, as the tree's own state would; choosing one would also
  * navigate, which this case has nowhere to do.

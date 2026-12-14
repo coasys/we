@@ -319,8 +319,8 @@ const flowDefinitions = group(
   Social DNA: what the space has defined about itself — its Record types (its own and other apps'
   classes), its Flows and its Templates. Three levels — the group, each group in it, each class, flow or
   template — so the tree is the space's own graph read as an outline. Templates holds the space's
-  templates, then its Themes, Views and Blocks. WE's vocabulary classes and the policy are what only a
-  builder needs: they are in the space's settings, under Advanced.
+  templates, then its Themes, Views and Blocks. WE's vocabulary classes and the policy are not rows: a
+  member edits them in the space's settings (Vocabulary, People) and sees them on the Social DNA page.
 
   Values are `dnagroup|<group>` for the record types (`models`), the flows (`dnagroup|flows`) and the
   blocks (`dnagroup|blocks`), `group|templates`, `group|themes` and `group|views` for the rest of
@@ -581,7 +581,7 @@ const themesGroup = group(
 /**
  * WE's built-in blocks, one row a class like Record types': a leaf each, opening its page on the
  * vocabulary map. Open while a block is in focus. They have no + — a block is made where it is used.
- * WE's vocabulary classes are not blocks, and are not here (they are under Advanced in the settings).
+ * WE's vocabulary classes are not blocks, and are not here (they are on the Social DNA page).
  */
 const blocksGroup = treeRow({
   nested: true,
@@ -638,8 +638,8 @@ const SOCIAL_DNA_HELD = holding('group|dna', [
 
 /**
  * What the space has defined about itself — see above: its Record types, its Flows and its Templates,
- * in that order. It always opens, and shows no count. What only a space's builder needs (WE's
- * vocabulary classes and the policy) is in the space's settings, under Advanced.
+ * in that order. It always opens, and shows no count. WE's vocabulary classes and the policy are on
+ * the Social DNA page its row opens, and are edited in the space's settings (Vocabulary, People).
  */
 const socialDna = group('dna', 'Social DNA', 'dna', [classGroupRows(CLASS_GROUPS), flowDefinitions, templatesGroup], {
   expandable: true,
@@ -674,7 +674,8 @@ const shutOnPhone = closeWhenCompact(
  * theme being worn, a view chosen for a part).
  *
  * The one answer, asked by both ways of using a row: a press goes there in the main view
- * (`onSelect`), and dragging it out opens a page there in a panel of its own (`onRowDrag`). Social
+ * (`onSelect`, unless that page is already in a panel, which comes forward instead), and dropping a drag
+ * of it on the dock opens a page there in a panel of its own (`onRowDrag`). Social
  * DNA's rows are the exception on a press — over the canvas they focus it rather than leave — and the
  * page they open anywhere else is this one.
  *
@@ -697,6 +698,9 @@ export const ROW_PAGE = [
   `: event.detail.value == 'dnagroup|flows' ? { path: ${FLOWS_PAGE}, query: { flow: '' } }`,
   `: ''`,
 ].join(' ');
+
+/** The inputs of a row's `page` panel: one instance per page, so the same page is the same panel. */
+const PAGE_INPUTS = `{ path: (${ROW_PAGE}).path, query: (${ROW_PAGE}).query ?? {} }`;
 
 /**
  * What choosing a row does, by the kind its value names.
@@ -747,13 +751,28 @@ const onSelect: SchemaProp = [
       condition: {
         $: `${ROW_PAGE} != '' && event.detail.value != 'group|dna' && !startsWith(event.detail.value, 'dna|')`,
       },
-      then: [
-        {
-          $invoke: 'navigation.navigate',
-          args: [{ $: `(${ROW_PAGE}).path` }, { $: `(${ROW_PAGE}).query ? { query: (${ROW_PAGE}).query } : {}` }],
-        },
-        shutOnPhone,
-      ],
+      // A page already open in the dock is brought forward; only a page that is not goes to the main view.
+      then: {
+        $invoke: 'viewState.revealPanel',
+        args: ['page', { $: PAGE_INPUTS }],
+        onSuccess: [
+          {
+            $if: {
+              condition: { $: "result == ''" },
+              then: [
+                {
+                  $invoke: 'navigation.navigate',
+                  args: [
+                    { $: `(${ROW_PAGE}).path` },
+                    { $: `(${ROW_PAGE}).query ? { query: (${ROW_PAGE}).query } : {}` },
+                  ],
+                },
+                shutOnPhone,
+              ],
+            },
+          },
+        ],
+      },
     },
   },
   {
@@ -778,18 +797,37 @@ const onSelect: SchemaProp = [
 ];
 
 /**
- * A row pulled out of the tree: a page of it, opened in a panel (`page`) under the pointer, which lands
- * on the snap point or lane edge it is released over — or stays where it was let go. The panel is
- * titled by the row's own words. The press that began the drag is what allows it.
+ * Where the main view goes once the row it shows is in the dock: the Feed, or the canvas when the
+ * docked page is the Feed itself.
+ */
+export const MAIN_AFTER_DOCKING = [
+  `event.detail.value == 'channel|' + spaceSettings.currentSpace.root`,
+  `? navigation.spacePath + '/canvas' : ${channelPath('spaceSettings.currentSpace.root')}`,
+].join(' ');
+
+/**
+ * A row pulled out of the tree: a page of it, shown as an outline under the pointer while it is held.
+ * Released over a snap point or lane edge it opens there in a panel (`page`) titled by the row's own
+ * words; released over nothing it opens nothing. A page already in a panel is moved, never opened
+ * twice. If the row is the page the main view shows, the main view then goes elsewhere
+ * (`MAIN_AFTER_DOCKING`). The press that began the drag is what allows it.
  */
 const onRowDrag: SchemaProp = {
   $if: {
     condition: { $: `${ROW_PAGE} != ''` },
     then: {
       $invoke: 'viewState.dragPanel',
+      onSuccess: [
+        {
+          $if: {
+            condition: { $: `result != '' && (${SELECTED_EXPR}) == event.detail.value` },
+            then: { $invoke: 'navigation.navigate', args: [{ $: MAIN_AFTER_DOCKING }] },
+          },
+        },
+      ],
       args: [
         'page',
-        { $: `{ path: (${ROW_PAGE}).path, query: (${ROW_PAGE}).query ?? {} }` },
+        { $: PAGE_INPUTS },
         {
           $: '{ x: event.detail.clientX, y: event.detail.clientY, pointerId: event.detail.pointerId }',
         },

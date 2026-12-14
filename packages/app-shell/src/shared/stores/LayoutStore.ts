@@ -359,14 +359,34 @@ export interface LayoutStore {
     },
   ) => string;
   /**
-   * Open an instance as `openPanel` does, and hand it the pointer that is dragging it: the panel
-   * follows the pointer through the dock's own drag (`beginDockMove`, `moveDock`) and lands on the snap
-   * point or lane edge under it when the pointer is released (`endDockMove`). `pointer` is where the
-   * drag began, in viewport pixels, and the pointer's id, which the drag follows alone.
+   * Bring forward an instance `openPanel` opened with these inputs, and answer its dock id — or answer
+   * '' and do nothing where there is none. How a template asks "is this page already open somewhere?"
+   * and shows it when it is, as one question: the instance is the one `openPanel` would open.
+   */
+  revealPanel: (
+    panel: string,
+    inputs?: Record<string, unknown>,
+    options?: {
+      key?: string;
+      /** As on `openPanel`. */
+      scope?: string;
+      viaTemplate?: boolean;
+    },
+  ) => string;
+  /**
+   * Take an instance out by the pointer that is pressing. `pointer` is where the drag began, in
+   * viewport pixels, and the pointer's id, which the drag follows alone.
+   *
+   * Nothing opens while the pointer is held: the snap guides and an outline of what is carried show
+   * where it would go (the tab drag's own), and the instance is opened — as `openPanel` does — at the
+   * snap point or lane edge under the pointer when it is released there. Released over none, or
+   * cancelled, nothing opens and nothing changes. An instance already open with these inputs is not
+   * opened again: that one is moved, by the dock's own drag (`beginDockMove`, `moveDock`,
+   * `endDockMove`), wherever it is released.
    *
    * Only while a person is pressing — a template cannot start a drag unasked; without one nothing
-   * opens and it answers ''. Released over no snap point, the panel stays where it was dropped, as a
-   * moved panel does. Released before the instance has docked, it stays where it opened.
+   * opens. Answers when the pointer is let go, with the instance's dock id, or '' where nothing was
+   * opened or moved.
    */
   dragPanel: (
     panel: string,
@@ -379,7 +399,7 @@ export interface LayoutStore {
       scope?: string;
       viaTemplate?: boolean;
     },
-  ) => string;
+  ) => Promise<string>;
   /** Close an instance `openPanel` opened. Its placement goes with it. */
   closePanel: (instance: string) => void;
   /** The instances open in the interface on screen — which panel each is of, and its inputs. */
