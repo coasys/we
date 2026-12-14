@@ -7,7 +7,7 @@
  * Everything here is an expression over `local.zomes`, so a page that draws cards declares
  * {@link ZOMES_QUERY} as `zomes` and nothing else.
  */
-import type { SchemaNode, SchemaProp } from '@we/schema-shared';
+import type { SchemaNode } from '@we/schema-shared';
 import { cardFace, stampFrame } from '@we/template-kit';
 
 import { circumpunct, holdingGlyph, keyGlyph, makerSeal, standingGlyph } from './marks.ts';
@@ -161,7 +161,7 @@ export function zomeCard(z: string, opts: ZomeCardOptions = {}): SchemaNode {
       depth > 0
         ? withValue(answerOf(z), answer, stampFrame(zomeCard(answer, { depth: depth - 1, mini: true })))
         : undefined,
-    label: mini ? undefined : ({ $: `${z}.title` } as SchemaProp),
+    label: mini ? undefined : { $: `${z}.title` },
   });
 }
 
@@ -180,7 +180,8 @@ export const keyStamp: SchemaNode = {
 };
 
 /** Under a card in a row: its title, then who · when · how long. */
-export const caption = (z: string): SchemaNode => ({
+/** `why` is an expression for a reason it is shown (`'New in the tale'`), added to the meta line. */
+export const caption = (z: string, why?: string): SchemaNode => ({
   type: 'Column',
   props: { gap: '4px', pt: '200', width: '100%' },
   children: [
@@ -190,41 +191,104 @@ export const caption = (z: string): SchemaNode => ({
       children: [{ $: `${z}.title` }],
     },
     {
-      type: 'Row',
-      props: { gap: '4px', wrap: true },
+      type: 'we-text',
+      props: { fontSize: '13px', fontWeight: '400', color: 'text-muted', lineHeight: '1.45' },
       children: [
-        {
-          type: 'we-text',
-          props: { tag: 'span', fontSize: '13px', color: 'text-muted' },
-          children: [{ $: `${firstName(`${z}.author`)} + ' · '` }],
-        },
+        { $: `${firstName(`${z}.author`)} + ' · '` },
         {
           type: 'we-timestamp',
-          props: {
-            value: { $: when(z) },
-            locale: 'en-GB',
-            day: 'numeric',
-            month: 'long',
-            year: 'numeric',
-            fontSize: '13px',
-            color: 'text-muted',
-          },
+          props: { value: { $: when(z) }, locale: 'en-GB', day: 'numeric', month: 'long', year: 'numeric' },
         },
-        {
-          type: 'we-text',
-          props: { tag: 'span', fontSize: '13px', color: 'text-muted' },
-          children: [{ $: `' · ' + ${lengthWord(z)}` }],
-        },
+        { $: `' · ' + ${lengthWord(z)}${why ? ` + ' · ' + (${why})` : ''}` },
       ],
     },
   ],
 });
 
 /** A card with its caption, opening the zome when pressed: one item of a row or a deck. */
-export const cardItem = (z: string, opts: ZomeCardOptions = {}): SchemaNode => ({
+export const cardItem = (z: string, opts: ZomeCardOptions & { why?: string; above?: SchemaNode } = {}): SchemaNode => ({
   type: 'we-button',
-  props: { variant: 'bare', onClick: openZome(z), width: '100%', ax: 'stretch', label: { $: `${z}.title` } },
-  children: [{ type: 'Column', props: { width: '100%', gap: '0' }, children: [zomeCard(z, opts), caption(z)] }],
+  props: {
+    variant: 'bare',
+    onClick: openZome(z),
+    width: '100%',
+    ax: 'stretch',
+    ay: 'start',
+    alignSelf: 'start',
+    label: { $: `${z}.title` },
+  },
+  children: [
+    {
+      type: 'Column',
+      props: { width: '100%', gap: '0' },
+      children: [zomeCard(z, opts), ...(opts.above ? [opts.above] : []), caption(z, opts.why)],
+    },
+  ],
+});
+
+/** An ask's terms, on a blue-ruled label above its caption: `Asks · voice · 90 s · until 10 January 2027`. */
+export const askLabel = (z: string): SchemaNode => ({
+  type: '$if',
+  props: {
+    condition: { $: `${z}.ask == true` },
+    then: {
+      type: 'Column',
+      props: { mt: '200', px: '200', py: '4px', border: '1px solid blue-600', bg: 'surface' },
+      children: [
+        {
+          type: 'we-text',
+          props: { fontSize: '12px', fontWeight: '700', color: 'blue-600', lineHeight: '1.35' },
+          children: [
+            {
+              $: `'Asks' + (count(${z}.askKinds ?? []) > 0 ? ' · ' + join(${z}.askKinds, ' or ') : '') + (${z}.askMaxMs ? ' · ' + round(${z}.askMaxMs / 1000) + ' s' : '') + (${askUntil(z)} != '' ? ' · until ' : '')`,
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: `${askUntil(z)} != ''` },
+                then: {
+                  type: 'we-timestamp',
+                  props: { value: { $: askUntil(z) }, locale: 'en-GB', day: 'numeric', month: 'long', year: 'numeric' },
+                },
+              },
+            },
+          ],
+        },
+      ],
+    },
+  },
+});
+
+/** A face-down pile: three cards' edges behind one lying face down. */
+export const facedownPile = (width: string): SchemaNode => ({
+  type: 'Column',
+  props: { position: 'relative', width, flex: '0 0 auto', pr: '6px', pb: '6px' },
+  children: [
+    ...[6, 3].map((d) => ({
+      type: 'Column',
+      props: {
+        position: 'absolute',
+        top: `${d}px`,
+        left: `${d}px`,
+        right: `${6 - d}px`,
+        bottom: `${6 - d}px`,
+        bg: 'surface',
+        border: '1.5px solid text',
+      },
+    })),
+    {
+      type: 'Column',
+      props: {
+        position: 'relative',
+        aspectRatio: '1 / 1.4142',
+        bg: 'surface',
+        border: '2px solid text',
+        ax: 'center',
+        ay: 'center',
+      },
+      children: [circumpunct({ width: '44%' })],
+    },
+  ],
 });
 
 /** The sentence a list ends with. */
