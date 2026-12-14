@@ -111,6 +111,7 @@
     "@we/cli": "workspace:*",
     "@we/csp": "workspace:*",
     "@we/e2e": "workspace:*",
+    "@we/template-cartridges": "workspace:*",
     "esbuild": "^0.28.2",
     "esbuild-plugin-solid": "^0.6.0",
     "jsdom": "~30.0.1",

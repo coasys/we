@@ -79,7 +79,7 @@ const run = promisify(execFile);
  * chrome. So, as a chain, each step triggered by the file the one before it writes:
  *
  * 1. A change under the cartridges' sources writes the bundles again
- *    (`pnpm --filter @we/template-cartridges bundle`).
+ *    (`pnpm --filter @we/template-cartridges build`).
  * 2. A change to a bundle file regenerates the shell's registry for this seed, and reloads the page.
  *
  * Step 2 also catches a bundle file edited or pulled on its own. Runs one at a time, a moment after
@@ -115,7 +115,7 @@ function rebuildBundlesOnChange(server) {
     );
   };
 
-  const writeBundles = () => run('pnpm', ['--filter', '@we/template-cartridges', 'bundle'], { cwd: root });
+  const writeBundles = () => run('pnpm', ['--filter', '@we/template-cartridges', 'build'], { cwd: root });
   const registry = seedFile.generatedPath(join(REGISTRIES_DIR, 'seedBundles.generated.ts'), SHELL_DIR);
   const read = () => (existsSync(registry) ? readFileSync(registry, 'utf8') : '');
   /*

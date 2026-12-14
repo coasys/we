@@ -13,8 +13,9 @@ Generates WE's AI/schema reference from the code itself — the package behind t
 | `packages/ai-context/context.json`                                        | Structured form of the same reference                  |
 | `packages/schema-system/shared/src/generated/` and `conformance/catalog/` | The schema validator's and renderer's component facts  |
 
-All of them are tracked; CI regenerates them in `pnpm build` and fails on a dirty tree, so changing
-an input without committing the regenerated output fails the build.
+`schemaContext.ts`, `context.json` and `catalog/node-props.json` are gitignored build outputs:
+`pnpm build` writes them and nothing is committed. The rest are tracked; CI regenerates them in `pnpm build` and
+fails on a dirty tree, so changing an input without committing the regenerated output fails the build.
 
 ```bash
 pnpm --filter @we/ai-context generate-context   # regenerate everything

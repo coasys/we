@@ -30,13 +30,12 @@ file in Settings.
 | `space/marks.ts`                        | The live dot and the count pill the tree and the views share                                                  |
 | `conversation.ts`                       | What a call is read into (agenda, topics, positions, questions, action items) and the flows they move through |
 
-After any change, write the bundle again and check it in:
+The bundle is a build output (`bundles/coasys.bundle.json`, gitignored). `pnpm build` writes it; after a
+change, write it again on its own with:
 
 ```bash
-pnpm --filter @we/template-cartridges bundle
+pnpm --filter @we/template-cartridges build
 ```
-
-`cartridges.test.ts` fails when the checked-in bundle has drifted from this source.
 
 ## Glow and the space
 

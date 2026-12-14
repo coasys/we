@@ -83,7 +83,7 @@ export const generatedFiles = `
 ## Auto-generated files — never edit directly
 
 \`pnpm --filter @we/ai-context generate-context\` writes all of these. Edit the source, regenerate and
-commit both together.
+commit both together. \`schemaContext.ts\`, \`context.json\` and \`node-props.json\` are gitignored build outputs: regenerate them, never commit them.
 
 | File | Source to edit instead |
 |---|---|
