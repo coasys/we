@@ -17,6 +17,7 @@
  * across the canvas.
  */
 import type { Layout, LayoutInput, LayoutResult, Placement, Point } from '@we/graph-protocol';
+import type { GraphNode, LayoutRegion } from '@we/graph-protocol';
 import {
   forceCenter,
   forceCollide,
@@ -43,6 +44,36 @@ export interface ForceLayoutOptions {
   containment?: number;
   /** Ticks before the simulation is considered settled. */
   iterations?: number;
+  /**
+   * Seed the layout, so the same graph lays out the same way every time — what a map that is read
+   * by where things are, or photographed, needs. Absent, it starts from fresh jitter each run.
+   */
+  seed?: number;
+  /**
+   * Run the whole simulation before the first paint and stop: a still drawing rather than one that
+   * settles in front of the reader. With `seed`, the same picture on every load.
+   */
+  settle?: boolean;
+  /**
+   * Keep the boxes of chips and cards apart, by their real sizes (`LayoutInput.sizes`), with this much
+   * clear space between them across and down. Without it, collision treats every node as a circle
+   * `collide` across, which lets two long labels overlap and keeps two short ones needlessly far.
+   */
+  boxes?: { gapX?: number; gapY?: number };
+  /**
+   * Hold nodes that share a value together: the dotted path of a field (`data.topic`) whose value
+   * names each node's group. Groups gather round homes — `groups[value].at` where given, otherwise
+   * spread on a ring — so a map of several communities reads as several places.
+   */
+  groupBy?: string;
+  /** How hard a group pulls its members home, 0–1. */
+  groupStrength?: number;
+  /** Each group's home, name and colour, by the value `groupBy` reads. */
+  groups?: Record<string, { at?: [number, number]; label?: string; color?: string }>;
+  /** Draw each group as a region round its members — a hull in its colour, named by its label. */
+  hulls?: boolean;
+  /** Preferred edge length by edge type, for a map where some kinds of link are closer than others. */
+  distanceBy?: Record<string, number>;
 }
 
 interface Datum extends SimulationNodeDatum {
@@ -56,13 +87,57 @@ const DEFAULTS = {
   collide: 28,
   containment: 0.08,
   iterations: 220,
-} satisfies Required<ForceLayoutOptions>;
+};
+
+/** A small seeded generator (mulberry32): the same seed, the same sequence. */
+export function seededRandom(seed: number): () => number {
+  let a = seed >>> 0;
+  return () => {
+    a = (a + 0x6d2b79f5) >>> 0;
+    let t = a;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+/** A dotted path read off a node: `data.topic`, `type`. */
+function readPath(node: GraphNode, path: string): unknown {
+  let at: unknown = node;
+  for (const key of path.split('.'))
+    at = at && typeof at === 'object' ? (at as Record<string, unknown>)[key] : undefined;
+  return at;
+}
+
+/** Convex hull of a point set (monotone chain), counter-clockwise. */
+export function convexHull(points: Point[]): Point[] {
+  const sorted = [...points].sort((a, b) => a.x - b.x || a.y - b.y);
+  if (sorted.length < 3) return sorted;
+  const cross = (o: Point, a: Point, b: Point) => (a.x - o.x) * (b.y - o.y) - (a.y - o.y) * (b.x - o.x);
+  const lower: Point[] = [];
+  for (const p of sorted) {
+    while (lower.length >= 2 && cross(lower[lower.length - 2], lower[lower.length - 1], p) <= 0) lower.pop();
+    lower.push(p);
+  }
+  const upper: Point[] = [];
+  for (const p of [...sorted].reverse()) {
+    while (upper.length >= 2 && cross(upper[upper.length - 2], upper[upper.length - 1], p) <= 0) upper.pop();
+    upper.push(p);
+  }
+  return [...lower.slice(0, -1), ...upper.slice(0, -1)];
+}
 
 export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
   const options = { ...DEFAULTS, ...(rawOptions as ForceLayoutOptions | undefined) };
   let simulation: Simulation<Datum, SimulationLinkDatum<Datum>> | undefined;
   let data: Datum[] = [];
   let ticks = 0;
+  let regionsFor: () => LayoutRegion[] | undefined = () => undefined;
+  let half: (id: string) => { w: number; h: number } = () => ({ w: 0, h: 0 });
+  const withRegions = (result: LayoutResult): LayoutResult => {
+    const regions = regionsFor();
+    return regions ? { ...result, regions } : result;
+  };
 
   function snapshot(): Map<string, Placement> {
     const positions = new Map<string, Placement>();
@@ -95,13 +170,35 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
         return undefined;
       };
 
+      const random = options.seed !== undefined ? seededRandom(options.seed) : Math.random;
+      const groupOf = new Map<string, string>();
+      if (options.groupBy)
+        for (const node of input.nodes) {
+          const value = readPath(node, options.groupBy);
+          if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+            groupOf.set(node.id, String(value));
+        }
+      const groupIds = [...new Set(groupOf.values())];
+      const homes = new Map<string, Point>();
+      groupIds.forEach((id, index) => {
+        const given = options.groups?.[id]?.at;
+        const angle = (index / Math.max(1, groupIds.length)) * Math.PI * 2 - Math.PI / 2;
+        homes.set(
+          id,
+          given
+            ? { x: given[0], y: given[1] }
+            : { x: width / 2 + Math.cos(angle) * width * 0.28, y: height / 2 + Math.sin(angle) * height * 0.28 },
+        );
+      });
+
       data = input.nodes.map((node) => {
         const at = previous?.get(node.id);
         if (at) {
           return { id: node.id, x: at.x, y: at.y, vx: 0, vy: 0, ...(at.fixed ? { fx: at.x, fy: at.y } : {}) };
         }
-        const anchor = placedNeighbour(node.id);
-        const jitter = () => (Math.random() - 0.5) * 60;
+        const home = groupOf.has(node.id) ? homes.get(groupOf.get(node.id)!) : undefined;
+        const anchor = placedNeighbour(node.id) ?? home;
+        const jitter = () => (random() - 0.5) * 60;
         return anchor
           ? { id: node.id, x: anchor.x + jitter(), y: anchor.y + jitter() }
           : { id: node.id, x: width / 2 + jitter(), y: height / 2 + jitter() };
@@ -110,7 +207,20 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
       const byId = new Map(data.map((datum) => [datum.id, datum]));
       const links = input.edges
         .filter((edge) => byId.has(edge.source) && byId.has(edge.target))
-        .map((edge) => ({ source: edge.source, target: edge.target }));
+        .map((edge) => ({ source: edge.source, target: edge.target, type: edge.type }));
+      const sizes = input.sizes;
+      half = (id: string) => {
+        const size = sizes?.get(id);
+        return size ? { w: size.width / 2, h: size.height / 2 } : { w: options.collide / 2, h: options.collide / 2 };
+      };
+      const lengthOf = (link: { source: unknown; target: unknown; type?: string }) => {
+        const base = (link.type ? options.distanceBy?.[link.type] : undefined) ?? options.distance;
+        if (!options.boxes) return base;
+        // Measured between box edges rather than centres, so a long label does not swallow its line.
+        const a = typeof link.source === 'object' ? (link.source as Datum).id : (link.source as string);
+        const b = typeof link.target === 'object' ? (link.target as Datum).id : (link.target as string);
+        return base + (half(a).w + half(b).w) / 2;
+      };
 
       simulation?.stop();
       simulation = forceSimulation<Datum>(data)
@@ -119,11 +229,63 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
           'link',
           forceLink<Datum, SimulationLinkDatum<Datum>>(links)
             .id((datum) => datum.id)
-            .distance(options.distance),
+            .distance(lengthOf),
         )
         .force('centre', forceCenter(width / 2, height / 2).strength(options.centre))
-        .force('collide', forceCollide(options.collide))
+        .force('collide', options.boxes ? null : forceCollide(options.collide))
         .stop();
+      if (options.seed !== undefined) simulation.randomSource(random);
+      if (options.boxes) simulation.force('boxes', boxCollide(data, half, options.boxes, 0.8));
+      if (groupOf.size) {
+        const strength = options.groupStrength ?? 0.12;
+        const homeOf = (d: Datum, axis: 'x' | 'y') => {
+          const group = groupOf.get(d.id);
+          const at = group ? homes.get(group) : undefined;
+          return at ? at[axis] : axis === 'x' ? width / 2 : height / 2;
+        };
+        simulation
+          .force(
+            'groupX',
+            forceX<Datum>((d) => homeOf(d, 'x')).strength((d) => (groupOf.has(d.id) ? strength : 0)),
+          )
+          .force(
+            'groupY',
+            forceY<Datum>((d) => homeOf(d, 'y')).strength((d) => (groupOf.has(d.id) ? strength : 0)),
+          );
+      }
+      regionsFor = () => {
+        if (!options.hulls || !groupOf.size) return undefined;
+        const regions: LayoutRegion[] = [];
+        for (const group of groupIds) {
+          const corners: Point[] = [];
+          for (const datum of data) {
+            if (groupOf.get(datum.id) !== group) continue;
+            const { w, h } = half(datum.id);
+            const pad = 14;
+            const x = datum.x ?? 0;
+            const y = datum.y ?? 0;
+            corners.push(
+              { x: x - w - pad, y: y - h - pad },
+              { x: x + w + pad, y: y - h - pad },
+              { x: x + w + pad, y: y + h + pad },
+              { x: x - w - pad, y: y + h + pad },
+            );
+          }
+          if (!corners.length) continue;
+          const outline = convexHull(corners);
+          const xs = outline.map((p) => p.x);
+          const ys = outline.map((p) => p.y);
+          const meta = options.groups?.[group];
+          regions.push({
+            id: `group:${group}`,
+            label: meta?.label ?? group,
+            bounds: { minX: Math.min(...xs), minY: Math.min(...ys), maxX: Math.max(...xs), maxY: Math.max(...ys) },
+            outline,
+            ...(meta?.color ? { color: meta.color } : {}),
+          });
+        }
+        return regions;
+      };
 
       if (input.containment?.size && options.containment > 0) {
         const parentOf = new Map<string, string>();
@@ -147,9 +309,16 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
       }
 
       ticks = 0;
+      if (options.settle) {
+        simulation.tick(options.iterations);
+        ticks = options.iterations;
+        // Hard passes after the simulation cools, so no two boxes are left overlapping.
+        if (options.boxes) separateBoxes(data, half, options.boxes, 60);
+        return withRegions({ positions: snapshot() });
+      }
       // One tick immediately, so the first paint has real positions rather than the seed jitter.
       simulation.tick();
-      return { positions: snapshot(), running: data.length > 1 };
+      return withRegions({ positions: snapshot(), running: data.length > 1 });
     },
 
     tick(): LayoutResult {
@@ -158,7 +327,9 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
       // a graph of any size, and the cost is linear.
       simulation.tick(3);
       ticks += 3;
-      return { positions: snapshot(), running: ticks < options.iterations };
+      const running = ticks < options.iterations;
+      if (!running && options.boxes) separateBoxes(data, half, options.boxes, 30);
+      return withRegions({ positions: snapshot(), running });
     },
 
     fix(id: string, at: Point | null): void {
@@ -184,4 +355,45 @@ export function forceLayout(rawOptions?: Record<string, unknown>): Layout {
       simulation = undefined;
     },
   };
+}
+
+type Half = (id: string) => { w: number; h: number };
+
+/** Push two boxes apart along the axis they overlap least on, each by half, unless one is pinned. */
+function pushApart(a: Datum, b: Datum, half: Half, gap: { gapX?: number; gapY?: number }, strength: number) {
+  const ha = half(a.id);
+  const hb = half(b.id);
+  const dx = (b.x ?? 0) - (a.x ?? 0);
+  const dy = (b.y ?? 0) - (a.y ?? 0);
+  const overlapX = ha.w + hb.w + (gap.gapX ?? 16) - Math.abs(dx);
+  const overlapY = ha.h + hb.h + (gap.gapY ?? 20) - Math.abs(dy);
+  if (overlapX <= 0 || overlapY <= 0) return;
+  const aFixed = a.fx != null;
+  const bFixed = b.fx != null;
+  if (aFixed && bFixed) return;
+  const share = aFixed ? [0, 1] : bFixed ? [1, 0] : [0.5, 0.5];
+  if (overlapX / (ha.w + hb.w) < overlapY / (ha.h + hb.h)) {
+    const move = overlapX * strength * (dx < 0 ? -1 : 1);
+    a.x = (a.x ?? 0) - move * share[0];
+    b.x = (b.x ?? 0) + move * share[1];
+  } else {
+    const move = overlapY * strength * (dy < 0 ? -1 : 1);
+    a.y = (a.y ?? 0) - move * share[0];
+    b.y = (b.y ?? 0) + move * share[1];
+  }
+}
+
+/** A d3 force keeping rectangular boxes apart — chips are as wide as their labels, not round. */
+function boxCollide(nodes: Datum[], half: Half, gap: { gapX?: number; gapY?: number }, strength: number) {
+  return () => {
+    for (let i = 0; i < nodes.length; i += 1)
+      for (let j = i + 1; j < nodes.length; j += 1) pushApart(nodes[i], nodes[j], half, gap, strength * 0.5);
+  };
+}
+
+/** Hard separation, after the simulation: full-strength passes until no two boxes overlap. */
+function separateBoxes(nodes: Datum[], half: Half, gap: { gapX?: number; gapY?: number }, passes: number) {
+  for (let pass = 0; pass < passes; pass += 1)
+    for (let i = 0; i < nodes.length; i += 1)
+      for (let j = i + 1; j < nodes.length; j += 1) pushApart(nodes[i], nodes[j], half, gap, 1);
 }

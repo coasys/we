@@ -70,6 +70,43 @@ export interface TreeLayoutOptions {
   /** Gap between siblings on a level. */
   siblingGap?: number;
   direction?: 'down' | 'right';
+  /**
+   * How a node's rank is found. `shortest` (the default) puts it on the first rank a root reaches it
+   * by; `longest` puts it after the last thing that leads to it — the rank a dependency chain needs,
+   * where a task belongs after its slowest prerequisite, not its quickest.
+   */
+  rank?: 'shortest' | 'longest';
+  /**
+   * Name each rank, and draw it as a region behind its nodes: `"Step {n}"` numbers them from 1. For a
+   * layered drawing whose ranks mean something — steps, stages, generations.
+   */
+  levelLabel?: string;
+  /**
+   * `start` lines boxes up by their leading edge on the rank (`right`: their left edge) rather than
+   * centring them, using their drawn sizes — chips of different widths then read as a column.
+   */
+  align?: 'centre' | 'start';
+}
+
+/** Ranks by the longest path from a root: a node comes after everything that leads to it. */
+function longestRanks(input: LayoutInput): Map<string, number> {
+  const incoming = new Map<string, string[]>();
+  for (const edge of input.edges) incoming.set(edge.target, [...(incoming.get(edge.target) ?? []), edge.source]);
+  const depth = new Map<string, number>();
+  const visiting = new Set<string>();
+  const rankOf = (id: string): number => {
+    const known = depth.get(id);
+    if (known !== undefined) return known;
+    if (visiting.has(id)) return 0; // a cycle: break it here rather than recurse forever
+    visiting.add(id);
+    const parents = incoming.get(id) ?? [];
+    const rank = parents.length ? Math.max(...parents.map((parent) => rankOf(parent) + 1)) : 0;
+    visiting.delete(id);
+    depth.set(id, rank);
+    return rank;
+  };
+  for (const node of input.nodes) rankOf(node.id);
+  return depth;
 }
 
 /**
@@ -152,20 +189,46 @@ export function treeLayout(rawOptions?: Record<string, unknown>): Layout {
     id: 'tree',
     description: 'Layered hierarchy with barycentre crossing reduction; groups children under their parent.',
     init(input): LayoutResult {
-      const levels = reduceCrossings(groupByLevel(levelise(input, findRoots(input))), input);
+      const ranks = options.rank === 'longest' ? longestRanks(input) : levelise(input, findRoots(input));
+      const levels = reduceCrossings(groupByLevel(ranks), input);
       const positions = new Map<string, Placement>();
       const widest = Math.max(1, ...[...levels.values()].map((row) => row.length));
+      const right = options.direction === 'right';
+      const extent = (id: string) => {
+        const size = input.sizes?.get(id);
+        return size ? (right ? size.width : size.height) : 0;
+      };
+      const regions: LayoutRegion[] = [];
 
-      for (const [level, unordered] of levels) {
+      for (const [level, unordered] of [...levels].sort((a, b) => a[0] - b[0])) {
         const row = groupByParent(unordered, input.containment);
+        const along = level * options.levelGap;
+        const deepest = Math.max(0, ...row.map(extent));
         row.forEach((id, index) => {
           // Centre each row against the widest, so the tree is symmetrical rather than left-ragged.
           const offset = (index - (row.length - 1) / 2) * options.siblingGap + (widest * options.siblingGap) / 2;
-          const along = level * options.levelGap;
-          positions.set(id, options.direction === 'right' ? { x: along, y: offset } : { x: offset, y: along });
+          const shift = options.align === 'start' ? (extent(id) - deepest) / 2 : 0;
+          positions.set(id, right ? { x: along + shift, y: offset } : { x: offset, y: along + shift });
         });
+        if (options.levelLabel) {
+          const pad = 16;
+          const spread = (widest * options.siblingGap) / 2 + options.siblingGap;
+          const from = along - deepest / 2 - pad;
+          const to = along + deepest / 2 + pad;
+          const across = {
+            min: (widest * options.siblingGap) / 2 - spread,
+            max: (widest * options.siblingGap) / 2 + spread,
+          };
+          regions.push({
+            id: `level:${level}`,
+            label: options.levelLabel.replace('{n}', String(level + 1)),
+            bounds: right
+              ? { minX: from, maxX: to, minY: across.min, maxY: across.max }
+              : { minX: across.min, maxX: across.max, minY: from, maxY: to },
+          });
+        }
       }
-      return { positions: keepFixed(positions, input) };
+      return { positions: keepFixed(positions, input), ...(regions.length ? { regions } : {}) };
     },
   };
 }
