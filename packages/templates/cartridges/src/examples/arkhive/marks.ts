@@ -28,6 +28,13 @@ export interface CircumpunctOptions {
   bead?: string;
   /** How many moments are finished, as an expression: up to twelve beads outside the ring. */
   laps?: string;
+  /**
+   * How far round the current moment is, 0–1, as an expression: drawn as a sweep over the ring from
+   * twelve o'clock, so a recording shows where it is in its ninety seconds.
+   */
+  sweep?: string;
+  /** The sweep's colour. Default `accent`. */
+  sweepInk?: string;
   /** What is being recorded, drawn in the centre in place of the dot. */
   mode?: 'voice' | 'video' | 'photo';
   /** How wide it is drawn. Default `100%` of where it is placed. */
@@ -35,6 +42,9 @@ export interface CircumpunctOptions {
   /** 0–1. */
   opacity?: number;
 }
+
+/** How long the ring is, in the 100-unit box: a sweep is dashed this far round when complete. */
+const SWEEP_LENGTH = +(2 * Math.PI * 48).toFixed(2);
 
 /** The twelve places a bead can sit, at r56 outside the ring, the first one twelfth past the top. */
 export const BEADS = Array.from({ length: 12 }, (_, i) => {
@@ -77,13 +87,20 @@ export function circumpunct(opts: CircumpunctOptions = {}): SchemaNode {
     ...(opts.mode ? MODE_GLYPHS[opts.mode](ink) : [{ cx: 50, cy: 50, r: 4, fill: ink }]),
   ];
   const beads = BEADS.map(({ n, cx, cy, r }) => ({ n, cx, cy, r, fill: opts.bead ?? 'accent' }));
+  // The ring as one path from twelve o'clock, clockwise, dashed as far as the moment has gone.
+  const sweep = opts.sweep
+    ? `[{ d: 'M50 2A48 48 0 1 1 49.99 2', stroke: ${lit(opts.sweepInk ?? 'accent')}, strokeWidth: 4, cap: 'butt', dash: '' + round(min(max(${opts.sweep}, 0), 1) * ${SWEEP_LENGTH}, 2) + ' ${SWEEP_LENGTH + 1}' }]`
+    : '[]';
+  const dynamic = opts.laps || opts.sweep;
   return {
     type: 'we-shape',
     props: {
       width: opts.width ?? '100%',
       aspectRatio: '1',
       ...(opts.opacity !== undefined ? { opacity: opts.opacity } : {}),
-      marks: opts.laps ? { $: `concat(${lit(base)}, ${lit(beads)}.filter(b, b.n <= (${opts.laps})))` } : base,
+      marks: dynamic
+        ? { $: `concat(${lit(base)}, ${sweep}, ${lit(beads)}.filter(b, b.n <= (${opts.laps ?? 0})))` }
+        : base,
     },
   };
 }
