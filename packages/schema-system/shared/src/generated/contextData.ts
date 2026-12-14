@@ -6233,7 +6233,18 @@ export const contextData: ContextData = {
         },
         { name: 'waiting', kind: 'state', doc: 'How many items are still waiting to be sent.' },
       ],
-      parts: [{ name: 'item', inputs: [{ name: 'row', description: 'an item from modules.capture.items' }] }],
+      parts: [
+        {
+          name: 'bar',
+          inputs: [
+            {
+              name: 'parent',
+              description: 'optional: { id, relation, entity } — the record each capture is put under',
+            },
+          ],
+        },
+        { name: 'item', inputs: [{ name: 'row', description: 'an item from modules.capture.items' }] },
+      ],
       panels: [{ name: 'outbox', title: 'Outbox', icon: 'tray-arrow-up', hostOwned: true }],
       launchers: [],
       settings: [],

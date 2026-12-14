@@ -353,7 +353,7 @@ Needs: kernels media, files, records; permissions microphone, camera.
   - retry — Send an item now: a draft, or one that failed.
   - send — Stop the running recording and send it.
   - start — Start recording voice. Options: maxMs, momentMs, locked, submit (the record to make).
-- Parts: `capture.item` (needs row — an item from modules.capture.items)
+- Parts: `capture.bar` (needs parent — optional: { id, relation, entity } — the record each capture is put under), `capture.item` (needs row — an item from modules.capture.items)
 - Panels (`meta.panels[].dock`): `outbox` "Outbox"
 
 ### Polls (`polls`)
