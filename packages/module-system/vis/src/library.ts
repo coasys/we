@@ -13,7 +13,7 @@
  * chart of that kind is a spec too.
  */
 import type { SchemaNode } from '@we/schema-shared';
-import type { Datum, UnitSpec, VisSpec } from '@we/vis-core';
+import { type Datum, emphasisRuns, type UnitSpec, type VisSpec } from '@we/vis-core';
 
 type Data = Datum[] | Record<string, unknown>;
 
@@ -70,9 +70,42 @@ export interface ChartCardOptions {
   key?: KeyItem[];
   /** The chart and anything drawn beside it. */
   body: SchemaNode | SchemaNode[];
-  /** A sentence or two saying what the chart shows. */
+  /**
+   * A sentence or two saying what the chart shows. `**…**` emphasises a run ("grew from **59**"),
+   * set in bold on the card and kept as emphasis in the chart's text alternative, which leads with it.
+   */
   summary?: string | SchemaNode;
   width?: string;
+}
+
+/** A sentence as text whose `**…**` runs are set in bold. */
+export function emphasised(sentence: string, props: Record<string, unknown> = {}): SchemaNode {
+  return {
+    type: 'we-text',
+    props: props as Record<string, never>,
+    children: emphasisRuns(sentence).map((run) =>
+      run.strong
+        ? { type: 'we-text', props: { inline: true, fontWeight: '700', color: 'text' }, children: [run.text] }
+        : run.text,
+    ),
+  };
+}
+
+/** A card's chart says what its summary says, first, in its text alternative. */
+function describedBy(body: SchemaNode | SchemaNode[], summary: ChartCardOptions['summary']) {
+  if (typeof summary !== 'string') return body;
+  const nodes = Array.isArray(body) ? body : [body];
+  const visit = (n: SchemaNode): SchemaNode => {
+    if (n.type === 'VisChart') {
+      const spec = (n.props as { spec?: Record<string, unknown> } | undefined)?.spec;
+      if (spec && !spec.description) return { ...n, props: { ...n.props, spec: { ...spec, description: summary } } };
+      return n;
+    }
+    return n.children
+      ? { ...n, children: n.children.map((c) => (c && typeof c === 'object' ? visit(c as SchemaNode) : c)) }
+      : n;
+  };
+  return nodes.map(visit);
 }
 
 /** The card every chart in the library sits in. */
@@ -105,7 +138,7 @@ export function chartCard(o: ChartCardOptions): SchemaNode {
     children: [
       header,
       ...(o.key ? [chartKey(o.key)] : []),
-      ...(Array.isArray(o.body) ? o.body : [o.body]),
+      ...(describedBy(o.body, o.summary) as SchemaNode[]),
       ...(o.summary
         ? [
             {
@@ -113,7 +146,7 @@ export function chartCard(o: ChartCardOptions): SchemaNode {
               props: { borderTop: '1px solid border', pt: '300' },
               children: [
                 typeof o.summary === 'string'
-                  ? text(o.summary, { fontSize: '12px', color: 'text-muted', lineHeight: '17px' })
+                  ? emphasised(o.summary, { fontSize: '12.5px', color: 'text', lineHeight: '18px' })
                   : o.summary,
               ],
             },
@@ -196,6 +229,8 @@ export interface StackedBarsOptions {
   mode?: 'stacked' | 'grouped';
   height?: number;
   onSelect?: unknown;
+  /** How the weeks are named on the axis: a time pattern, `%b %e` (Sep 28) by default. */
+  dateFormat?: string;
 }
 
 /** Counts per period split by series: stacked by default, or grouped side by side. */
@@ -213,7 +248,7 @@ export function stackedBars(o: StackedBarsOptions): SchemaNode {
         ? { type: 'bar', cornerRadiusEnd: 3, thickness: 7 }
         : { type: 'bar', cornerRadiusEnd: 4, gap: 2, thickness: 24 },
       encoding: {
-        x: { field: x, type: 'temporal', axis: { grid: false, tickCount: 12 } },
+        x: { field: x, type: 'temporal', axis: { grid: false, tickCount: 6, format: o.dateFormat ?? '%b %e' } },
         y: { field: y, type: 'quantitative', axis: { tickCount: 4 } },
         color: colour,
         tooltip: { field: series },
@@ -794,6 +829,8 @@ export interface ScatterOptions {
   label?: string;
   /** A ratio line y = k·x, with its label. */
   ratio?: { k: number; label: string };
+  /** The axes' names, x then y. */
+  axisTitles?: [string, string];
   title?: string;
   subtitle?: string;
   summary?: string;
@@ -823,8 +860,8 @@ export function scatterChart(o: ScatterOptions): SchemaNode {
       transform: [{ calculate: `-datum.${size}`, as: '__order' }],
       mark: { type: 'point', opacity: 0.85, stroke: 'surface', strokeWidth: 1.5 },
       encoding: {
-        x: { field: x, type: 'quantitative' },
-        y: { field: y, type: 'quantitative' },
+        x: { field: x, type: 'quantitative', axis: { title: o.axisTitles?.[0] ?? 'Posts' } },
+        y: { field: y, type: 'quantitative', axis: { title: o.axisTitles?.[1] ?? 'Replies received' } },
         size: { field: size, type: 'quantitative', scale: { range: [38, 530] } },
         color: { field: group, scale: o.groups ? { domain: o.groups, range: colours } : { range: colours } },
       },
@@ -846,8 +883,8 @@ export function scatterChart(o: ScatterOptions): SchemaNode {
     key: (o.groups ?? []).map((label, i) => ({ label, color: colours[i] })),
     body: chart({
       width: PLOT_WIDTH,
-      height: 270,
-      padding: { top: 14, right: 12, bottom: 28, left: 32 },
+      height: 286,
+      padding: { top: 14, right: 12, bottom: 42, left: 32 },
       data: values(o.data),
       layer,
     }),
@@ -870,6 +907,8 @@ export interface HistogramOptions {
   title?: string;
   subtitle?: string;
   summary?: string;
+  /** The x axis's name. */
+  axisTitle?: string;
 }
 
 export function histogram(o: HistogramOptions): SchemaNode {
@@ -886,7 +925,17 @@ export function histogram(o: HistogramOptions): SchemaNode {
       ],
       mark: { type: 'bar', color: o.colour ?? 'blue', cornerRadiusEnd: 3, gap: 2 },
       encoding: {
-        x: { field: 'from', type: 'quantitative', scale: { domain: extent, nice: false }, axis: { tickCount: 8 } },
+        x: {
+          field: 'from',
+          type: 'quantitative',
+          scale: { domain: extent, nice: false },
+          // The last bin holds everything past the end: its tick says so.
+          axis: {
+            tickCount: 8,
+            title: o.axisTitle ?? 'Days to close',
+            labelOverrides: { [String(extent[1])]: `${extent[1]}+` },
+          },
+        },
         x2: { field: 'to' },
         y: { field: 'count', type: 'quantitative', axis: { tickCount: 4 } },
         opacity: { value: 1, condition: { test: `datum.to >= ${extent[1]}`, value: 0.55 } },
@@ -913,8 +962,8 @@ export function histogram(o: HistogramOptions): SchemaNode {
     subtitle: o.subtitle ?? 'Days from opened to done, 268 tasks closed in 2026',
     body: chart({
       width: PLOT_WIDTH,
-      height: 268,
-      padding: { top: 26, right: 6, bottom: 34, left: 32 },
+      height: 276,
+      padding: { top: 26, right: 6, bottom: 42, left: 32 },
       data: values(o.data),
       layer,
     }),
@@ -951,7 +1000,22 @@ export function gantt(o: GanttOptions): SchemaNode {
   const progress = o.progress ?? 'progress';
   const colours = o.colours ?? SERIES_COLOURS;
   const colour = { field: stream, scale: o.streams ? { domain: o.streams, range: colours } : { range: colours } };
-  const y = { field: name, type: 'nominal' as const, scale: { padding: 0.44 }, axis: { title: '' } };
+  // Tasks under their workstream's header row, names left-aligned in the margin.
+  const y = {
+    field: name,
+    type: 'nominal' as const,
+    group: { field: stream, header: 20, gap: 4 },
+    scale: { padding: 0.44 },
+    axis: { labelAlign: 'left' as const },
+  };
+  const x = {
+    field: from,
+    type: 'temporal' as const,
+    ...(o.view ? { scale: { domain: [o.view.from, o.view.to] } } : {}),
+  };
+  const rows = Array.isArray(o.tasks) ? o.tasks.length : 8;
+  const groups = o.streams?.length ?? 3;
+  const plotHeight = groups * 20 + (groups - 1) * 4 + rows * 25;
   return chartCard({
     title: o.title ?? 'Roadmap',
     subtitle: o.subtitle ?? 'Workspace projects, Nov 2026 – May 2027 · filled part = progress',
@@ -961,8 +1025,8 @@ export function gantt(o: GanttOptions): SchemaNode {
     ],
     body: chart({
       width: PLOT_WIDTH,
-      height: 240,
-      padding: { top: 6, right: 8, bottom: 26, left: 150 },
+      height: plotHeight + 30,
+      padding: { top: 22, right: 10, bottom: 8, left: 156 },
       time: { ...(o.clock ? { clock: o.clock } : {}), ...(o.view ? { view: o.view } : {}), interactive: !!o.clock },
       data: values(o.tasks),
       encoding: { y },
@@ -970,7 +1034,7 @@ export function gantt(o: GanttOptions): SchemaNode {
         {
           name: 'track',
           mark: { type: 'bar', cornerRadius: 4, thickness: 14, opacity: 0.28, decorative: true },
-          encoding: { x: { field: from, type: 'temporal', axis: { tickCount: 8 } }, x2: { field: to }, color: colour },
+          encoding: { x: { ...x, axis: { tickCount: 7, orient: 'top' } }, x2: { field: to }, color: colour },
         },
         {
           name: 'done',
@@ -982,7 +1046,7 @@ export function gantt(o: GanttOptions): SchemaNode {
           ],
           mark: { type: 'bar', cornerRadius: 4, thickness: 14 },
           encoding: {
-            x: { field: from, type: 'temporal' },
+            x,
             x2: { field: '__done' },
             color: colour,
             tooltip: { field: name },
@@ -1012,11 +1076,13 @@ export function gantt(o: GanttOptions): SchemaNode {
                 mark: {
                   type: 'text' as const,
                   align: 'left' as const,
-                  dx: 9,
+                  dx: 11,
                   fontSize: 11,
                   color: 'text',
                   halo: true,
                   decorative: true,
+                  // Near the end of the range a name sits left of its diamond rather than run off.
+                  contain: true,
                 },
                 encoding: {
                   x: { field: 'date', type: 'temporal' as const },
@@ -1032,6 +1098,22 @@ export function gantt(o: GanttOptions): SchemaNode {
           transform: [{ calculate: 'now', as: 'at' }],
           mark: { type: 'rule', color: 'accent', strokeWidth: 1.5, decorative: true },
           encoding: { x: { field: 'at', type: 'temporal' }, y: undefined },
+        },
+        {
+          name: 'today-label',
+          data: [{}] as never,
+          transform: [{ calculate: 'now', as: 'at' }],
+          mark: {
+            type: 'text',
+            text: 'Today',
+            fontSize: 10.5,
+            fontWeight: 600,
+            color: 'on-accent',
+            background: { color: 'accent', padding: 7 },
+            clip: false,
+            decorative: true,
+          },
+          encoding: { x: { field: 'at', type: 'temporal' }, y: { value: plotHeight - 2 } },
         },
       ],
     }),
@@ -1068,19 +1150,26 @@ export function yearTimeline(o: YearTimelineOptions): SchemaNode {
   const name = o.name ?? 'name';
   const colours = o.colours ?? SERIES_COLOURS;
   const colour = { field: type, scale: o.types ? { domain: o.types, range: colours } : { range: colours } };
-  const lanes = ['0', '1', 'axis', 'a', 'b', 'c'];
+  // Rows in pixels from the plot's top: programme lanes, then the axis the events sit on.
+  const LANE = 22;
+  const AXIS = 74;
+  const x = {
+    field: date,
+    type: 'temporal' as const,
+    ...(o.view ? { scale: { domain: [o.view.from, o.view.to] } } : {}),
+  };
   const layer: UnitSpec[] = [];
   if (o.programmes)
     layer.push(
       {
         name: 'programmes',
         data: values(o.programmes),
-        transform: [{ calculate: "'' + datum.lane", as: '__lane' }],
-        mark: { type: 'bar', cornerRadius: 3, thickness: 16, opacity: 0.18 },
+        transform: [{ calculate: `datum.lane * ${LANE} + ${LANE / 2}`, as: '__y' }],
+        mark: { type: 'bar', cornerRadius: 3, thickness: 18, opacity: 0.16, edge: { width: 3 } },
         encoding: {
-          x: { field: 'from', type: 'temporal' },
+          x: { ...x, field: 'from' },
           x2: { field: 'to' },
-          y: { field: '__lane', type: 'nominal', scale: { domain: lanes }, axis: null },
+          y: { field: '__y', type: 'quantitative', scale: { type: 'identity' }, axis: null },
           color: { value: 'accent', condition: { test: 'datum.quiet == true', value: 'border-strong' } },
           tooltip: { field: 'name' },
         },
@@ -1088,45 +1177,23 @@ export function yearTimeline(o: YearTimelineOptions): SchemaNode {
       {
         name: 'programme-names',
         data: values(o.programmes),
-        transform: [{ calculate: "'' + datum.lane", as: '__lane' }],
-        mark: { type: 'text', align: 'left', dx: 7, fontSize: 11, color: 'text', decorative: true },
+        transform: [{ calculate: `datum.lane * ${LANE} + ${LANE / 2}`, as: '__y' }],
+        mark: { type: 'text', align: 'left', dx: 9, fontSize: 11, color: 'text', decorative: true, contain: true },
         encoding: {
-          x: { field: 'from', type: 'temporal' },
-          y: { field: '__lane', type: 'nominal', scale: { domain: lanes } },
+          x: { ...x, field: 'from' },
+          y: { field: '__y', type: 'quantitative', scale: { type: 'identity' } },
           text: { field: 'name' },
         },
       },
     );
   layer.push(
     {
-      name: 'axis',
-      data: [{ lane: 'axis' }] as never,
-      mark: { type: 'rule', color: 'border-strong', strokeWidth: 1, decorative: true },
-      encoding: { y: { field: 'lane', type: 'nominal', scale: { domain: lanes } } },
-    },
-    {
-      name: 'stems',
-      data: values(o.events),
-      transform: [
-        { filter: `datum.${name} != null` },
-        { calculate: "'axis'", as: '__lane' },
-        { calculate: "['a', 'b', 'c'][index % 3]", as: '__tier' },
-      ],
-      mark: { type: 'rule', color: 'border-strong', strokeWidth: 1, decorative: true },
-      encoding: {
-        x: { field: date, type: 'temporal' },
-        y: { field: '__lane', type: 'nominal', scale: { domain: lanes } },
-        y2: { field: '__tier' },
-      },
-    },
-    {
       name: 'events',
       data: values(o.events),
-      transform: [{ calculate: "'axis'", as: '__lane' }],
-      mark: { type: 'point', stroke: 'surface', strokeWidth: 2 },
+      mark: { type: 'point', stroke: 'surface', strokeWidth: 2, clip: false },
       encoding: {
-        x: { field: date, type: 'temporal', axis: { tickCount: 12 } },
-        y: { field: '__lane', type: 'nominal', scale: { domain: lanes } },
+        x: { ...x, axis: { tickCount: 12, orient: 'top', offset: -AXIS, labelPadding: 16 } },
+        y: { value: AXIS },
         size: { field: size, type: 'quantitative', scale: { domain: [0, 220], range: [50, 380] } },
         color: colour,
         tooltip: { field: name },
@@ -1135,22 +1202,29 @@ export function yearTimeline(o: YearTimelineOptions): SchemaNode {
     {
       name: 'event-names',
       data: values(o.events),
-      transform: [{ filter: `datum.${name} != null` }, { calculate: "['a', 'b', 'c'][index % 3]", as: '__tier' }],
+      transform: [
+        // By truthiness: a missing name is undefined, which `!= null` lets through.
+        { filter: `datum.${name} ? true : false` },
+        { calculate: `timeFormat(datum.${date}, '%b %e') + ' · ' + datum.${size}`, as: '__when' },
+      ],
       mark: {
         type: 'text',
         align: 'left',
         baseline: 'top',
         dx: 3,
-        dy: 2,
         fontSize: 11,
         color: 'text',
         halo: true,
         decorative: true,
+        contain: true,
+        // Each name takes the first stem length where it clears the names already at that length.
+        avoid: { tiers: [30, 58, 86], leader: true },
       },
       encoding: {
-        x: { field: date, type: 'temporal' },
-        y: { field: '__tier', type: 'nominal', scale: { domain: lanes } },
+        x,
+        y: { value: AXIS },
         text: { field: name },
+        text2: { field: '__when' },
       },
     },
   );
@@ -1161,11 +1235,12 @@ export function yearTimeline(o: YearTimelineOptions): SchemaNode {
     key: [
       ...(o.types ?? []).map((label, i) => ({ label, color: colours[i] })),
       { label: 'Programme', color: 'accent', kind: 'band' as const },
+      { label: 'Break', color: 'border-strong', kind: 'band' as const },
     ],
     body: chart({
       width: PLOT_WIDTH,
-      height: 220,
-      padding: { top: 4, right: 10, bottom: 4, left: 10 },
+      height: 206,
+      padding: { top: 2, right: 6, bottom: 2, left: 6 },
       time: { ...(o.clock ? { clock: o.clock } : {}), ...(o.view ? { view: o.view } : {}), interactive: !!o.clock },
       layer,
     }),
@@ -1321,6 +1396,8 @@ export interface StreamgraphOptions {
   title?: string;
   subtitle?: string;
   summary?: string;
+  /** The ink of each stream's label, by series value, where the default light ink would not read. */
+  labelInk?: Record<string, string>;
 }
 
 /** Series over time as flowing layers around a moving centre line, each labelled at its widest. */
@@ -1341,10 +1418,25 @@ export function streamgraph(o: StreamgraphOptions): SchemaNode {
     key: (o.order ?? []).map((label, i) => ({ label, color: colours[i] })),
     body: chart({
       width: PLOT_WIDTH,
-      height: 240,
-      padding: { top: 6, right: 6, bottom: 26, left: 6 },
+      height: 250,
+      padding: { top: 6, right: 4, bottom: 24, left: 4 },
       data: values(o.data),
-      mark: { type: 'area', interpolate: 'basis', opacity: 1, gap: 1.5 },
+      // Each stream named inside itself where it is thickest; yellow takes dark ink.
+      mark: {
+        type: 'area',
+        interpolate: 'basis',
+        opacity: 1,
+        gap: 1.5,
+        label: {
+          minSize: 16,
+          inset: 3,
+          color:
+            o.labelInk ??
+            Object.fromEntries(
+              (o.order ?? []).map((k, i) => [k, colours[i] === 'yellow' ? 'on-warning' : 'on-accent']),
+            ),
+        },
+      },
       encoding: {
         x: { field: x, type: 'temporal', axis: { grid: true } },
         // No baseline means anything in a stream, so the scale is the data's extent, not rounded out.

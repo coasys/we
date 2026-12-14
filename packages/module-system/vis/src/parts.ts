@@ -60,7 +60,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
       order: ['Discussion', 'Events', 'Help'],
       highlight: '2026-12-07',
       summary:
-        'Weekly posts grew from 59 to 89 over 12 weeks, the highest week in the period. Discussion carries 63% of all posts; the dip in the week of Nov 9 is the half-term break.',
+        'Weekly posts grew from **59** to **89** over 12 weeks, the highest week in the period. Discussion carries **63%** of all posts; the dip in the week of Nov 9 is the half-term break.',
     }),
   },
   rangeLine: {
@@ -71,7 +71,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
       compare: 'lastYear',
       subtitle: 'Weekly mean with the daily low–high range, Jun–Dec 2026',
       summary:
-        'Daily actives averaged 81 in the latest week, up 52% since June and 33% above the same week last year. The summer low was 46 (Aug 10); the widest day range came with the Harvest fair.',
+        'Daily actives averaged **81** in the latest week, up **52%** since June and **33%** above the same week last year. The summer low was **46** (Aug 10); the widest day range came with the Harvest fair.',
     }),
   },
   sparklineList: {
@@ -80,7 +80,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
     node: sparklineList({
       rows: CHANNELS,
       summary:
-        '773 posts across six channels. Garden club grew fastest (+44%); Events fell most (−19%). Weekend dips show in every channel.',
+        '**773** posts across six channels. Garden club grew fastest (**+44%**); Events fell most (**−19%**). Weekend dips show in every channel.',
     }),
   },
   donut: {
@@ -90,7 +90,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
       parts: MEMBER_RHYTHM,
       steps: ONBOARDING,
       summary:
-        '43% of 276 members are active every week; 33 have not been seen in 90 days. Onboarding drops off at events: 84% completed a profile but only 47% have attended one.',
+        '**43%** of 276 members are active every week; **33** have not been seen in 90 days. Onboarding drops off at events: **84%** completed a profile but only **47%** have attended one.',
     }),
   },
   activityHeatmap: {
@@ -99,7 +99,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
     node: activityHeatmap({
       data: CONTRIBUTIONS,
       summary:
-        '1,144 contributions over the year, about 3.1 a day. Saturdays are busiest (avg 5.2) thanks to the market; the peak was 26 on May 16, the spring fair. August and the holidays go quiet; 65 days had no activity.',
+        '**1,144** contributions over the year, about **3.1** a day. Saturdays are busiest (avg **5.2**) thanks to the market; the peak was **26** on May 16, the spring fair. August and the holidays go quiet; 65 days had no activity.',
     }),
   },
   scatter: {
@@ -110,7 +110,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
       groups: ['Founding members', 'Joined 2025', 'Joined 2026'],
       ratio: { k: 2, label: '2 replies per post' },
       summary:
-        '26 of 60 members draw two or more replies per post. Rosa posts little but gets the most replies per post (4.4); Theo posts most but draws under one reply each. Founding members cluster up and to the right and attend more events.',
+        '**26** of 60 members draw two or more replies per post. **Rosa** posts little but gets the most replies per post (4.4); **Theo** posts most but draws under one reply each. Founding members cluster up and to the right and attend more events.',
     }),
   },
   histogram: {
@@ -119,7 +119,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
     node: histogram({
       data: DAYS_TO_CLOSE,
       summary:
-        'Half of tasks close within 5.3 days and 60% within a week. A second hump around two weeks is the longer projects; 10% take more than 17 days, and 1 ran past 40 (pale bar).',
+        'Half of tasks close within **5.3 days** and **60%** within a week. A second hump around two weeks is the longer projects; **10%** take more than 17 days, and 1 ran past 40 (pale bar).',
     }),
   },
   gantt: {
@@ -131,7 +131,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
       streams: ['Space', 'Events', 'People'],
       view: { from: '2026-11-01', to: '2027-06-01' },
       summary:
-        '8 projects across three workstreams; 4 are in flight today. The Winter market and tool inventory are nearly done; the Lending system is 20% through, with its launch milestone on Feb 14.',
+        '**8** projects across three workstreams; **4** are in flight today. The Winter market and tool inventory are nearly done; the Lending system is **20%** through, with its launch milestone on Feb 14. January is the busiest month ahead, with **4** projects overlapping.',
     }),
   },
   yearTimeline: {
@@ -141,9 +141,9 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
       events: EVENTS,
       programmes: PROGRAMMES,
       types: ['Meetup', 'Workshop', 'Social'],
-      view: { from: '2025-12-20', to: '2027-01-08' },
+      view: { from: '2026-01-01', to: '2027-01-01' },
       summary:
-        '22 events drew 1,062 check-ins this year. The two fairs and the Winter market account for 49% of attendance; monthly meetups ran every month except the August break.',
+        '**22** events drew **1,062** check-ins this year. The two fairs and the Winter market account for **49%** of attendance; monthly meetups ran every month except the August break.',
     }),
   },
   cycleWheel: {
@@ -152,7 +152,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
     node: cycleWheel({
       data: CHECKINS_BY_MONTH,
       summary:
-        '1,697 check-ins in 2026. Spring is the busiest season (30%); May peaks at 294 with the spring fair, and Aug is the quietest month at 43.',
+        '**1,697** check-ins in 2026. Spring is the busiest season (**30%**); May peaks at **294** with the spring fair, and Aug is the quietest month at **43**. Seasons are northern-hemisphere meteorological.',
     }),
   },
   streamgraph: {
@@ -162,7 +162,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
       data: POSTS_BY_TOPIC,
       order: ['Garden', 'Events', 'Repair café', 'Kids & families', 'Housing'],
       summary:
-        'Garden is the biggest topic over the year (25% of posts), peaking in May. Events spike around the fairs and the December market. Housing grew from about 2 to 9 posts a week since the autumn rent review.',
+        'Garden is the biggest topic over the year (**25%** of posts), peaking in May. Events spike around the fairs and the December market. Housing grew from about **2** to **9** posts a week since the autumn rent review.',
     }),
   },
   slopeChart: {
@@ -171,7 +171,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
     node: slopeChart({
       data: TOPIC_SHARE,
       summary:
-        'Housing more than doubled its share (4.9% → 10.8%) and Repair café rose 4.4 points as the weekly sessions settled in. Most other topics lost a little ground; Garden fell most (−2.3 pts) but remains the largest.',
+        '**Housing** more than doubled its share (**4.9% → 10.8%**) and **Repair café** rose 4.4 points as the weekly sessions settled in. Most other topics lost a little ground; Garden fell most (−2.3 pts) but remains the largest.',
     }),
   },
   kpiTiles: {
@@ -180,7 +180,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
     node: kpiTiles({
       data: TARGETS,
       summary:
-        '1 of 4 targets met so far. Event attendance is already past target (34 vs 30). First replies have slowed to 5.3 h, above the 4 h goal; volunteer hours need 88 more in the last three weeks.',
+        '**1** of 4 targets met so far. Event attendance is already past target (**34** vs 30). First replies have slowed to **5.3 h**, above the 4 h goal; volunteer hours need **88** more in the last three weeks.',
     }),
   },
   waffle: {
@@ -189,7 +189,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
     node: waffleChart({
       data: HOW_FOUND,
       summary:
-        'Word of mouth dominates: 38% were invited by an existing member and another 24% first came to an event, so 62% arrived through someone they met. Only 10% found the workspace through social media.',
+        'Word of mouth dominates: **38%** were invited by an existing member and another **24%** first came to an event, so **62%** arrived through someone they met. Only **10%** found the workspace through social media.',
     }),
   },
   treemap: {
@@ -199,7 +199,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
       data: POSTS_BY_TAG,
       groups: ['Projects', 'Events', 'Neighbourhood', 'Help'],
       summary:
-        '2,553 posts across 16 tags. Projects lead with 38%; the Community garden alone is 16% of everything. Housing is the biggest neighbourhood tag at 214 posts.',
+        '**2,553** posts across 16 tags. Projects lead with **38%**; the Community garden alone is **16%** of everything. Housing is the biggest neighbourhood tag at **214** posts.',
     }),
   },
   beeswarm: {
@@ -209,7 +209,7 @@ export const LIBRARY_PARTS: Record<string, LibraryPart> = {
       data: ATTENDANCE,
       groups: ['Workshops', 'Meetups', 'Socials'],
       summary:
-        'Socials draw the biggest and most variable crowds (median 54, up to 212 at the Spring fair). Meetups are steady around 20; workshops are small by design, median 15.',
+        'Socials draw the biggest and most variable crowds (median **54**, up to **212** at the Spring fair). Meetups are steady around **20**; workshops are small by design, median **15**, with the Seed swap the outlier at 61.',
     }),
   },
 };

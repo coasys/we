@@ -33,6 +33,11 @@ const marks: PluginEntry[] = [
         type: 'number',
         description: 'Across the axis, px: on a time axis, or narrower than a lane band (centred in it).',
       },
+      {
+        name: 'edge',
+        type: "{ side?: 'left' | 'right' | 'top' | 'bottom', width?, color? }",
+        description: 'A solid strip along one side at full opacity: the accent edge of a soft span.',
+      },
       { name: 'color', type: 'string', description: COLOUR },
     ],
     example:
@@ -82,7 +87,15 @@ const marks: PluginEntry[] = [
     id: 'area',
     category: 'mark',
     description: 'A filled band under a line, or between y and y2; stacks by color. Cartesian only.',
-    options: [{ name: 'interpolate', type: "'linear' | 'step' | 'monotone' | 'basis'" }],
+    options: [
+      { name: 'interpolate', type: "'linear' | 'step' | 'monotone' | 'basis'" },
+      {
+        name: 'label',
+        type: 'true | { minSize?, inset?, color?, fontSize?, fontWeight? }',
+        description:
+          'Name each series inside itself at its thickest point, where at least minSize px (16) thick. color: an ink, or a map from series value to ink (on-warning on yellow).',
+      },
+    ],
     example:
       '{ "mark": "area", "encoding": { "x": { "field": "day", "type": "temporal" }, "y": { "field": "count", "type": "quantitative" }, "color": { "field": "kind" } } }',
   },
@@ -126,8 +139,21 @@ const marks: PluginEntry[] = [
       { name: 'radius', type: 'number | "N%"', description: 'Polar: how far out the label sits.' },
       {
         name: 'avoid',
-        type: "{ axis?: 'x' | 'y', gap?, leader? }",
-        description: 'Push this layer’s labels apart, keeping their order; leader draws a line back from a moved one.',
+        type: "{ axis?: 'x' | 'y', gap?, leader?, tiers? }",
+        description:
+          'Push this layer’s labels apart, keeping their order; leader draws a line back from a moved one. tiers (px from the anchor, [30, 58, 86]): each label, left to right, takes the first tier where it clears the labels there, on a stem (leader).',
+      },
+      {
+        name: 'contain',
+        type: 'boolean',
+        description:
+          'Keep the label in the plot: past an edge it flips to the other side of its anchor, then shifts in.',
+      },
+      {
+        name: 'background',
+        type: 'string | { color, padding?, radius? }',
+        description:
+          'A pill behind the label: a badge ("Today" at a now line). Give the label a colour that reads on it.',
       },
       {
         name: 'halo',
@@ -153,11 +179,11 @@ const channel = (id: string, description: string): PluginEntry => ({ id, categor
 const channels: PluginEntry[] = [
   channel(
     'x',
-    'Horizontal position. temporal makes a time axis (bound to spec.time when given); nominal/ordinal a band axis; quantitative a linear one.',
+    'Horizontal position. temporal makes a time axis (bound to spec.time when given); nominal/ordinal a band axis; quantitative a linear one. axis: { title, tickCount, format, labelOverrides, orient: top, offset, grid }; on time, format is a pattern (%b %e reads Sep 28) and ticks take the calendar step nearest tickCount (months over a year, with the year marked where it turns).',
   ),
   channel(
     'y',
-    'Vertical position. A nominal y lists lanes from the top down. stack: zero, normalize (100%), center or wiggle (a streamgraph); stackOrder: insideOut.',
+    'Vertical position. A nominal y lists lanes from the top down; group: { field, header?, gap? } puts them under a header row per group (a roadmap’s workstreams). stack: zero, normalize (100%), center or wiggle (a streamgraph); stackOrder: insideOut.',
   ),
   channel('x2', 'Where a bar, rect or rule ends along x: a span from x to x2.'),
   channel('y2', 'Where a bar, rect, rule or area ends along y.'),
@@ -177,6 +203,7 @@ const channels: PluginEntry[] = [
   channel('opacity', 'Opacity, 0–1; a quantitative field scales from 0.15 to 1.'),
   channel('size', 'Point area; a quantitative field scales from 12 to 320 square px.'),
   channel('text', 'A text mark’s text; format applies to numbers.'),
+  channel('text2', 'A second line under a text mark’s text, smaller and muted: a date under a name.'),
   channel('key', 'A datum’s identity, so selection survives the data changing.'),
   channel('detail', 'Splits lines and areas into one per value without colouring them: a slope per topic.'),
   channel(
@@ -196,7 +223,7 @@ const transforms: PluginEntry[] = [
     id: 'calculate',
     category: 'transform',
     description:
-      'Add a field computed by a WE expression over datum, index, count (the rows given; index == count - 1 is the last) and now (the current time, ms).',
+      'Add a field computed by a WE expression over datum, index, count (the rows given; index == count - 1 is the last) and now (the current time, ms). In a chart’s transforms, timeFormat(t, pattern) names an instant: timeFormat(datum.date, \'%b %e\') is "Sep 28".',
     options: [{ name: 'as', type: 'string', description: 'The new field.' }],
     example: '{ "transform": [{ "calculate": "datum.minutes / 60", "as": "hours" }] }',
   },
@@ -365,7 +392,7 @@ const time: PluginEntry = {
 export const VIS_CATALOG: PluginCatalog = {
   component: 'VisChart',
   description:
-    'VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer, transform) plus slots (template children placed at positions in the chart) and time (an x axis bound to a clock). Data comes from the data prop or data.values in the spec or a layer, or is generated by data.sequence { start, stop, step?, as? } (one row per number, as rows of { [as]: n }: ticks round a dial, grains in a disc); layers inherit data and encoding. Expressions in filter, calculate and condition.test are WE expressions over datum. Not drawn: facet/concat/repeat, selections declared in the spec (use onSelect, onHover, onBrush), maps (use the globe), 3D, log/pow scales, binning and time units (use calculate). visProblems({ spec }) lists what a spec uses that is not drawn.',
+    'VisChart draws a spec: a subset of Vega-Lite’s grammar (mark, encoding, layer, transform) plus slots (template children placed at positions in the chart) and time (an x axis bound to a clock). Data comes from the data prop or data.values in the spec or a layer, or is generated by data.sequence { start, stop, step?, as? } (one row per number, as rows of { [as]: n }: ticks round a dial, grains in a disc); layers inherit data and encoding. Expressions in filter, calculate and condition.test are WE expressions over datum. Not drawn: facet/concat/repeat, selections declared in the spec (use onSelect, onHover, onBrush), maps (use the globe), 3D, pow scales and time units (use calculate; timeFormat for labels). description is the text alternative’s lead; **…** marks emphasis, which it keeps. visProblems({ spec }) lists what a spec uses that is not drawn.',
   placements: [{ prop: 'spec', key: 'mark', categories: ['mark'] }],
   plugins: [...marks, ...channels, ...transforms, ...scales, ...slots, time],
 };

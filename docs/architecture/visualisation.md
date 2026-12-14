@@ -43,18 +43,33 @@ of dependencies.
 - **Marks:** `bar`, `rect`, `point`, `line`, `area`, `rule`, `text`, `arc`.
 - **Mark options** a designer reaches for: `cornerRadiusEnd` (round the data end of a bar, the top of
   a stack), `gap` (pixels cut between touching fills), `interpolate` (`linear`, `step`, `monotone`,
-  `basis`), `cornerRadius` on arcs, a `diamond` point, `dodge` (a deterministic beeswarm), and for
-  labels `avoid` (push apart, with leaders), `halo`, `fit` (hide what does not fit its box) and
-  `clip: false` (draw in the margin, beside a line's end).
+  `basis`), `cornerRadius` on arcs, a `diamond` point, `dodge` (a deterministic beeswarm), `edge` (a
+  solid strip along one side of a soft bar) and an area's `label` (each series named inside itself
+  at its thickest point, where it fits). Labels have `avoid` (push apart, with leaders; or with
+  `tiers`, each label in turn drops to the first stem length where it clears its neighbours),
+  `contain` (kept in the plot, flipping to the other side of its anchor), `background` (a badge),
+  `halo`, `fit` (hide what does not fit its box) and `clip: false` (draw in the margin, beside a
+  line's end).
 - **Channels:** `x`, `y`, `x2`, `y2` (cartesian); `theta`, `theta2`, `radius`, `radius2` (polar);
-  `color`, `fill`, `stroke`, `opacity`, `size`, `text`, `key`, `detail`, `tooltip`. A channel holds a
+  `color`, `fill`, `stroke`, `opacity`, `size`, `text`, `text2` (a smaller, muted second line), `key`,
+  `detail`, `tooltip`. A channel holds a
   `field` with a `type` (`quantitative`, `nominal`, `ordinal`, `temporal`), or a constant `value`, and
   may carry `aggregate`, `scale`, `stack` (`zero`, `normalize`, `center`, `wiggle`) with
-  `stackOrder` (`insideOut`), `axis`, `sort`, `format` and a `condition`. Scales are `linear`, `log`,
+  `stackOrder` (`insideOut`), `axis`, `sort`, `group` (a band axis's categories under a header row per
+  group, as a roadmap's workstreams), `format` and a `condition`. Scales are `linear`, `log`,
   `sqrt` (area-true radii), `band`, `point`, `time`, `threshold` (colour steps) and `identity`
   (pixels a layout transform already placed). Constant `x`/`y` values are pixels from the plot's
   origin.
-- **Transforms:** `filter` and `calculate` (WE expressions over `datum`, `index`, `count` and `now`),
+- **Axes:** `title` (at the far end of an x axis, over the top of a y axis, never rotated),
+  `tickCount`, `grid`, `format`, `labelOverrides` (`{ "40": "40+" }`), `labelAlign: 'left'` (a y
+  axis's names in the margin), `orient: 'top'`, `offset` (negative moves the axis line into the plot,
+  as through the middle of a timeline) and `labelPadding`. A time axis takes the calendar step whose
+  count comes nearest `tickCount` (months over a year, fortnights over a quarter) and names it by the
+  step: month names with the year marked where it turns (`Jan '27`), days as `28 Sep`. `format` is a
+  pattern instead: `%b %e` reads `Sep 28`, `%e %b` `28 Sep` (also `%B`, `%d`, `%Y`, `%y`, `%a`,
+  `%H:%M`). Lines and areas run edge to edge; dots and bars are padded in so the ends are whole.
+- **Transforms:** `filter` and `calculate` (WE expressions over `datum`, `index`, `count` and `now`;
+  inside a chart, `timeFormat(t, pattern)` names an instant with the axis's patterns),
   `aggregate` with `groupby` (including `q1`, `median`, `q3`), `fold`, `bin` (with `clamp` for a
   "40+" bin), `quantile`, `waffle` (cells by largest remainder) and `treemap` (squarified, with header
   room and gaps per depth). Each is a page of maths in `vis-core` whose output is fixed by its input.
@@ -118,7 +133,10 @@ or on the record the address names, and a drag after that stays where it was put
   then runs with `{ from, to, data }`.
 - Arrow keys move between marks, Enter selects and Escape clears.
 - `describe()` generates a summary and one table per non-decorative layer from the same layers the
-  chart draws, so the two cannot drift apart. The chart carries them for screen readers, or shows them
+  chart draws, so the two cannot drift apart. The summary leads with the spec's `description`, where
+  `**…**` marks emphasis ("grew from **59** to **89**"): `describe()` returns it as plain text for an
+  `aria-label` and as runs that the shown summary sets in bold. The library's cards pass their summary
+  as the description, so a card's sentence and its chart's text alternative are the same. The chart carries them for screen readers, or shows them
   with `showTable`. Mark the background layers `decorative: true` to keep them out of the text
   alternative and out of hit tests.
 
