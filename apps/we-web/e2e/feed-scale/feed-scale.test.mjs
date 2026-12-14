@@ -282,12 +282,12 @@ describe('import call', () => {
     close() {}
   }
 
-  it('sends runtime.importData as a perspective import with the file path and the perspective uuid', async () => {
+  it('sends runtime.importData as a perspective import with the file path, perspective uuid and Local owner', async () => {
     FakeSocket.sent = [];
     vi.stubGlobal('WebSocket', FakeSocket);
     try {
       const writer = await openWriter('http://127.0.0.1:40000', 'admin-token');
-      const result = await writer.importPerspective('persp-uuid', '/tmp/links.json');
+      const result = await writer.importPerspective('persp-uuid', '/tmp/links.json', 'did:key:reader');
       writer.close();
       expect(FakeSocket.url).toBe('ws://127.0.0.1:40000/api/v1/ws?token=admin-token');
       expect(FakeSocket.sent).toHaveLength(1);
@@ -296,6 +296,7 @@ describe('import call', () => {
         type: 'perspective',
         filePath: '/tmp/links.json',
         perspectiveUuid: 'persp-uuid',
+        owner: 'did:key:reader',
       });
       expect(result).toEqual({ imported: 0, skipped: 0 });
     } finally {
@@ -311,7 +312,15 @@ describe('import call', () => {
     try {
       const shape = { root: 'ad4m://obj/root', properties: [{ predicate: 'we://text', target: null }], links: 3 };
       await expect(
-        seedMessages({ url: 'http://127.0.0.1:40000', token: 't', uuid: 'u', shape, count: 3, workers: 1 }),
+        seedMessages({
+          url: 'http://127.0.0.1:40000',
+          token: 't',
+          uuid: 'u',
+          owner: 'did:key:reader',
+          shape,
+          count: 3,
+          workers: 1,
+        }),
       ).rejects.toThrow(/imported 0.*of 9 links.*#1780/);
     } finally {
       vi.unstubAllGlobals();
@@ -344,12 +353,14 @@ describe('import call', () => {
         url: 'http://127.0.0.1:40000',
         token: 't',
         uuid: 'u',
+        owner: 'did:key:reader',
         shape,
         count: 3,
         workers: 1,
         signal: budget.signal,
       });
       await vi.waitFor(() => expect(SilentSocket.sent).toHaveLength(1), { timeout: 30_000 });
+      expect(SilentSocket.sent[0].params.owner).toBe('did:key:reader');
       const { filePath } = SilentSocket.sent[0].params;
       expect(existsSync(filePath)).toBe(true);
       budget.abort(new Error('the suite budget ran out'));

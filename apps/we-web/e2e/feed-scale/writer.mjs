@@ -76,8 +76,8 @@ export async function openWriter(url, token, { signal } = {}) {
   };
 
   return {
-    importPerspective: (uuid, filePath) =>
-      call('runtime.importData', { type: 'perspective', filePath, perspectiveUuid: uuid }),
+    importPerspective: (uuid, filePath, owner) =>
+      call('runtime.importData', { type: 'perspective', filePath, perspectiveUuid: uuid, owner }),
     close: () => {
       signal?.removeEventListener('abort', abort);
       ws.close();

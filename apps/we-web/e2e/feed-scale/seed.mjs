@@ -26,6 +26,7 @@
  *   rest at `atMs + 1`, so the flag stays earliest and the Feed reads the message as written by that
  *   person at that time.
  * - All links carry `status: "local"`: nothing is published to the neighbourhood's link language.
+ *   The import's `owner` is the reader's DID, keeping these Local links in that agent's store.
  *   This is not a sync test; what the Feed reads is the same either way.
  * - `runtime.importData` is operator-only, so it is called with the executor's admin credential, not
  *   the managed user's token. It can run for many minutes at a million messages, so it goes over the
@@ -355,6 +356,7 @@ export async function seedMessages({
   url,
   token,
   uuid,
+  owner,
   shape,
   count,
   endMs = Date.now() - 3_600_000,
@@ -374,7 +376,7 @@ export async function seedMessages({
   let writer = null;
   try {
     writer = await openWriter(url, token, { signal });
-    result = await writer.importPerspective(uuid, generated.filePath);
+    result = await writer.importPerspective(uuid, generated.filePath, owner);
   } finally {
     try {
       writer?.close();
