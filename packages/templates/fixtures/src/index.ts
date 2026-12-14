@@ -12,6 +12,7 @@ export type {
   FixtureNode,
   FixturePresence,
   FixtureRecord,
+  FixtureRun,
   FixtureShape,
   FixtureSignalType,
   FixtureTheme,

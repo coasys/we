@@ -33,6 +33,7 @@ import type {
   Fixture,
   FixtureAgent,
   FixtureRecord,
+  FixtureRun,
   FixtureShape,
   FixtureSignalType,
   FixtureTheme,
@@ -78,6 +79,8 @@ export interface Cartridge {
     /** The reactions the sample's signals are instances of — the space's own vocabulary. */
     signalTypes?: FixtureSignalType[];
     records: FixtureRecord[];
+    /** Where the sample's records stand in the cartridge's {@link Cartridge.workflows}. */
+    runs?: FixtureRun[];
     /** Where a preview should land. */
     route: string;
   };
@@ -102,6 +105,8 @@ export function toFixture(cartridge: Cartridge): Fixture {
     theme: cartridge.theme,
     modules: cartridge.modules,
     route: cartridge.sample.route,
+    ...(cartridge.workflows?.length ? { workflows: cartridge.workflows } : {}),
+    ...(cartridge.sample.runs?.length ? { runs: cartridge.sample.runs } : {}),
   };
 }
 

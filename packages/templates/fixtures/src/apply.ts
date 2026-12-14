@@ -46,6 +46,14 @@ export interface ApplyDeps {
    * The backend's `schemas.declareInDataset`. Required only by a fixture that carries `shapes`.
    */
   declareShape?(manifest: FixtureShape['manifest'], moduleId: string): unknown;
+  /**
+   * The backend's workflow port, bound to the dataset. Required only by a fixture that carries
+   * `workflows`.
+   */
+  workflows?: {
+    install(definition: NonNullable<Fixture['workflows']>[number]): Promise<unknown>;
+    start(workflow: string, record: string, opts: { at: string }): Promise<unknown>;
+  };
 }
 
 /** Only what this file touches — what the loose registry type above is narrowed to on the way in. */
@@ -113,6 +121,7 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
       ...(fixture.themeId || fixture.theme ? { defaultThemeId: fixture.themeId ?? fixture.theme!.id } : {}),
       ...(fixture.space.enabledViews ? { enabledViews: fixture.space.enabledViews } : {}),
       ...(fixture.space.enabledModules ? { enabledModules: fixture.space.enabledModules } : {}),
+      ...(fixture.space.calendars ? { calendars: fixture.space.calendars } : {}),
     },
     { id: `${fixture.id}-space` },
   );
@@ -259,6 +268,15 @@ export async function applyFixture(deps: ApplyDeps, fixture: Fixture): Promise<A
     const arranger = instance as { setArranges?: (ids: string[]) => Promise<unknown> };
     if (!arranger.setArranges) throw new Error(`fixture '${fixture.id}': the backend has no arranges relation`);
     await arranger.setArranges(ids);
+  }
+
+  // After every record, as a bundle's set-up installs its workflows after its record types: a run
+  // names a record, and a workflow's rules may name the entities its records are.
+  if (fixture.workflows?.length) {
+    if (!deps.workflows)
+      throw new Error(`fixture '${fixture.id}' carries workflows, so applyFixture needs a workflows dependency`);
+    for (const definition of fixture.workflows) await deps.workflows.install(definition);
+    for (const run of fixture.runs ?? []) await deps.workflows.start(run.workflow, run.record, { at: run.at });
   }
 
   return { datasetId, nodes: created, path: pathFor(fixture) };
