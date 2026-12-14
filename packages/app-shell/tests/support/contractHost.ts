@@ -1071,13 +1071,21 @@ async function peersArrived(host: Host, input: ContractCaseInput): Promise<void>
 
 /** Run one case: build its world, open the host where it says, act, and report what changed. */
 export async function runContractCase(input: ContractCaseInput, kit: ContractHostKit): Promise<ContractOutcome> {
-  for (const path of input.observe) {
-    if (!STATE_SET.has(path)) throw new Error(`${input.id}: ${path} is not a state member of any contract`);
-  }
   // The stores' timers (coalescing, quiet windows, heartbeats) and every wait here run on a fake
   // clock that `tick` moves on: a case takes the time its work takes, not the time its timers name.
   // Only these: with Vitest's whole default set, the cases that decode a picture never finish it.
   vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+  try {
+    return await runCase(input, kit);
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+async function runCase(input: ContractCaseInput, kit: ContractHostKit): Promise<ContractOutcome> {
+  for (const path of input.observe) {
+    if (!STATE_SET.has(path)) throw new Error(`${input.id}: ${path} is not a state member of any contract`);
+  }
   worldMade = madeBy(input.world);
   worldModels = new Set((input.world.spaces ?? []).flatMap((space) => (space.models ?? []).map((m) => m.name)));
   worldWorkflows = new Set([
@@ -1210,7 +1218,6 @@ export async function runContractCase(input: ContractCaseInput, kit: ContractHos
     provideSeed(SEED as never);
     env.close();
     await tick(50);
-    vi.useRealTimers();
   }
 }
 
