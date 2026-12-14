@@ -54,7 +54,7 @@ export const arkhiveCartridge: Cartridge = {
   sample: {
     space: {
       name: 'The Regenaissance',
-      description: 'A tale of Berlin, 2020 to 2030, told by its players.',
+      description: 'A decade, gathered by the people who lived it.\n\nNothing is added after 2030.',
       // The space's own Mementer time, from the tale's first day.
       calendars: { mementer: { ...MEMENTER, epoch: '2020-01-01' } },
     },
