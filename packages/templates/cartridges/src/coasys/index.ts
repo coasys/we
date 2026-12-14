@@ -94,7 +94,7 @@ export const coasys: Cartridge = {
           title: 'Write the pilot brief',
           textContent: 'One page: who, what, when, how we will know it worked.',
         },
-        relations: { signals: ['sig-brief-1', 'sig-brief-2'] },
+        relations: { signals: ['sig-brief-1', 'sig-brief-2'], children: ['brief-outline'] },
         createdAt: '2025-09-08T09:12:00Z',
       },
       {
@@ -106,8 +106,38 @@ export const coasys: Cartridge = {
           title: 'Run the October pilot',
           textContent: 'Three weeks with the Riverside team, weekly check-ins.',
         },
-        relations: { signals: ['sig-pilot-1'] },
+        /*
+          Enough children to land on the 1.5x step — a canvas photographed "sized by what they hold"
+          needs a card that visibly holds something, beside the leaves that draw as dots.
+        */
+        relations: { signals: ['sig-pilot-1'], children: ['pilot-agenda', 'pilot-catering', 'pilot-badges'] },
         createdAt: '2025-09-08T09:30:00Z',
+      },
+      // What the pilot card holds: children of the card, not of the space, so they count toward its
+      // size without becoming canvas members themselves.
+      {
+        entity: 'CollectionBlock',
+        id: 'pilot-agenda',
+        fields: { kind: 'card', mode: 'feed', title: 'Draft the week-one agenda' },
+        createdAt: '2025-09-09T09:00:00Z',
+      },
+      {
+        entity: 'CollectionBlock',
+        id: 'pilot-catering',
+        fields: { kind: 'card', mode: 'feed', title: 'Order lunch for the check-ins' },
+        createdAt: '2025-09-09T09:05:00Z',
+      },
+      {
+        entity: 'CollectionBlock',
+        id: 'pilot-badges',
+        fields: { kind: 'card', mode: 'feed', title: 'Print name badges' },
+        createdAt: '2025-09-09T09:10:00Z',
+      },
+      {
+        entity: 'TextBlock',
+        id: 'brief-outline',
+        fields: { textContent: 'Outline: goals, cohort, timeline, success measures.' },
+        createdAt: '2025-09-08T10:00:00Z',
       },
       {
         entity: 'CollectionBlock',
