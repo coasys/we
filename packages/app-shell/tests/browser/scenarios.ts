@@ -7,7 +7,9 @@
  */
 import { resolveParts } from '@shared/registries/moduleParts';
 import { provenanceOf } from '@shared/stores/BundleStore';
+import { type CaptureItem, createCaptureStore, indexedDbStorage } from '@we/module-capture';
 import { feedView } from '@we/module-feed';
+import { markAction, markState } from '@we/module-shared';
 import { transcriptLines } from '@we/module-transcribe';
 import { ringChart, sampleActivity, sampleRoadmap, sampleTimeline, seasonsWheel } from '@we/module-vis';
 import {
@@ -1156,6 +1158,155 @@ const arkhiveCards = (): Scenario => ({
     theme: ARKHIVE_PAPER,
     props: { gap: '800', p: '600', bg: 'page', maxWidth: '760px' },
     children: [arkhiveDeck('spread', 'spread'), arkhiveDeck('stack', 'stack')],
+  },
+  tables: {},
+});
+
+/*
+  The capture bar over the capture module's real store, in a real browser: MediaRecorder on Chrome's
+  fake microphone, the outbox in IndexedDB, the template's events through the space bag's gesture gate.
+  Only the backend is stubbed — a file store that hands back a data URI and a record writer that
+  writes down what it was asked — each into a page global the case reads.
+*/
+function captureStore() {
+  // A database of its own per mount, so no run reads back another's drafts.
+  const CAPTURE_DB = `we-capture-harness-${Date.now()}`;
+  const g = globalThis as unknown as { __captureRecords: unknown[]; __captureFiles: unknown[] };
+  g.__captureRecords = [];
+  g.__captureFiles = [];
+  const deps = (kernels: Record<string, unknown>) => ({
+    signal: <T>(value: T) => {
+      const [read, write] = createSignal<T>(value, { equals: false });
+      return [read, (next: T) => write(() => next)] as const;
+    },
+    state: markState,
+    action: markAction,
+    onDispose: () => {},
+    settings: () => ({}),
+    selfIds: () => [],
+    datasetUri: () => 'harness-space',
+    kernels,
+  });
+  const kernels = {
+    media: navigator.mediaDevices,
+    files: {
+      store: async (file: { dataBase64: string; mimeType: string; name?: string }) => {
+        g.__captureFiles.push({ mimeType: file.mimeType, name: file.name, bytes: atob(file.dataBase64).length });
+        return `data:${file.mimeType};base64,${file.dataBase64}`;
+      },
+      fetch: async () => null,
+    },
+    records: {
+      create: async (entity: string, fields: Record<string, unknown>, options: unknown) => {
+        const url = Object.values(fields).find((v) => typeof v === 'string' && v.startsWith('data:')) as
+          string | undefined;
+        g.__captureRecords.push({
+          entity,
+          fields: Object.keys(fields).sort(),
+          mime: url?.slice(5, url.indexOf(';')),
+          options,
+        });
+        return `rec-${g.__captureRecords.length}`;
+      },
+      update: async () => {},
+    },
+  };
+  const store = createCaptureStore(deps(kernels) as never, { storage: indexedDbStorage(CAPTURE_DB) ?? undefined });
+  // A second store over the same IndexedDB: what the next page load would read back.
+  (globalThis as unknown as { __captureReopen: () => Promise<unknown[]> }).__captureReopen = async () => {
+    const again = createCaptureStore(deps({}) as never, {
+      storage: indexedDbStorage(CAPTURE_DB) ?? undefined,
+      online: () => false,
+    });
+    await again.ready;
+    return again
+      .items()
+      .map((i: CaptureItem) => ({ kind: i.kind, status: i.status, size: i.size, durationMs: i.durationMs }));
+  };
+  return store;
+}
+
+const PARENT = { parent: { id: 'thread-1', relation: 'children' } };
+
+const captureBarScenario = (): Scenario => ({
+  node: {
+    type: 'Column',
+    // Arkhive's paper, for the side-by-side against its bar.
+    theme: ARKHIVE_PAPER,
+    $localState: { said: { type: 'string', initial: '' } },
+    props: { gap: '400', p: '400', bg: 'page', minHeight: '420px', ax: 'stretch', ay: 'end' },
+    children: [
+      {
+        type: '$each',
+        props: { items: { $: 'modules.capture.items' }, as: 'row' },
+        children: [
+          {
+            type: 'Column',
+            props: { class: 'capture-row' },
+            children: [{ type: 'we-text', children: [{ $: "row.kind + ' ' + row.status" }] }],
+          },
+        ],
+      },
+      {
+        type: 'Column',
+        props: { class: 'capture-said' },
+        children: [{ type: 'we-text', children: [{ $: 'local.said' }] }],
+      },
+      {
+        type: 'CaptureBar',
+        props: {
+          placeholder: 'Write, or hold to speak',
+          momentMs: 3000,
+          recording: { $: 'modules.capture.recording' },
+          locked: { $: 'modules.capture.locked' },
+          elapsedMs: { $: 'modules.capture.elapsedMs' },
+          levels: { $: 'modules.capture.levels' },
+          notice: { $: 'modules.capture.error' },
+          onVoiceStart: { $invoke: 'modules.capture.start', args: [{ momentMs: 3000, submit: PARENT }] },
+          onVoiceLock: { $invoke: 'modules.capture.lock' },
+          onVoiceSend: { $invoke: 'modules.capture.send' },
+          onVoiceCancel: { $invoke: 'modules.capture.cancel' },
+          onFiles: { $invoke: 'modules.capture.attach', args: [{ $: 'event' }, { submit: PARENT }] },
+          onWords: { $setLocal: 'said', value: { $: 'event.text' } },
+        },
+        // A leading control, as Arkhive's Ask switch is: the bar draws it before the paperclip.
+        children: [{ type: 'we-button', props: { variant: 'ghost', size: 'sm' }, children: ['Ask'] }],
+      },
+    ],
+  },
+  tables: {},
+  bag: 'space',
+  stores: { modules: { capture: captureStore() } },
+});
+
+/*
+  The same bar in three places that are not Arkhive: a chat composer that takes voice notes, a
+  field-notes logger that takes only photos, and a comment box that forbids media. Nothing is wired —
+  the case is about what each one offers.
+*/
+const captureBarUses = (): Scenario => ({
+  node: {
+    type: 'Column',
+    props: { gap: '600', p: '400', bg: 'page' },
+    children: [
+      {
+        type: 'Column',
+        props: { class: 'use-chat' },
+        children: [
+          { type: 'CaptureBar', props: { placeholder: 'Message', kinds: ['text', 'voice', 'photo', 'file'] } },
+        ],
+      },
+      {
+        type: 'Column',
+        props: { class: 'use-field' },
+        children: [{ type: 'CaptureBar', props: { kinds: ['photo'] } }],
+      },
+      {
+        type: 'Column',
+        props: { class: 'use-comment' },
+        children: [{ type: 'CaptureBar', props: { kinds: ['text'], placeholder: 'Add a comment' } }],
+      },
+    ],
   },
   tables: {},
 });
@@ -4335,6 +4486,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'ds:square-loading': squareLoading,
   'ds:animated-icons': animatedIcons,
   'arkhive:cards': arkhiveCards,
+  'capture:bar': captureBarScenario,
+  'capture:uses': captureBarUses,
   'vis:charts': visCharts,
   'ds:gradient-buttons': gradientButtons,
   'ds:crowded-square-row': crowdedSquareRow,

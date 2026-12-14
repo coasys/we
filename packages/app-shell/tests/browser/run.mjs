@@ -17,6 +17,7 @@
  *   (`screenshot(label, selector)`); off otherwise.
  * - `WE_BROWSER_CPU=1` — profile each case and print where the time went.
  * - `WE_BROWSER_CHAIN`, `WE_BROWSER_MEASURE`, `WE_BROWSER_DUMP` — layout diagnostics; see below.
+ * - Chrome runs with its fake microphone and camera, granted without a prompt.
  * - `WE_CHROME`, `WE_BROWSER_PORT` — which browser (else the one `chromePath()` in `@we/e2e`
  *   finds), and where to serve.
  *
@@ -185,7 +186,15 @@ async function main() {
   });
   await new Promise((r) => server.listen(PORT, r));
 
-  const browser = await chromium.launch({ executablePath: CHROME });
+  /*
+    Chrome's fake microphone and camera, granted without asking: a case about recording drives the
+    real MediaRecorder on a steady tone rather than stubbing the browser out. Nothing else reaches for
+    a device, so the flags change nothing for the rest.
+  */
+  const browser = await chromium.launch({
+    executablePath: CHROME,
+    args: ['--use-fake-ui-for-media-stream', '--use-fake-device-for-media-stream'],
+  });
   const page = await browser.newPage();
   // The window a case did not move is put back this way — see `setViewport` below.
   const defaultViewport = page.viewportSize();
