@@ -61,6 +61,7 @@ const MARK_KEYS = new Set([
   'stroke',
   'strokeWidth',
   'strokeDash',
+  'bend',
   'opacity',
   'innerRadius',
   'outerRadius',

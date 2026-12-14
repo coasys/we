@@ -627,6 +627,41 @@ function paintFor(
   };
 }
 
+/**
+ * A rule from one point to another bent by `bend` of its length (see `MarkDef.bend`): a quadratic
+ * curve whose control point sits off the chord's middle, toward the top of the chart (or its right,
+ * for an upright rule) when `bend` is positive. No bend, or a rule of no length, is a straight line.
+ */
+export function bentRule(
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  bend: number | undefined,
+): { d: string; centre: { x: number; y: number } } | null {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len = Math.hypot(dx, dy);
+  if (!bend || !Number.isFinite(bend) || len === 0) return null;
+  // The chord's normal, turned to point up the screen (or right, when the chord is upright).
+  let nx = dy / len;
+  let ny = -dx / len;
+  if (ny > 0 || (ny === 0 && nx < 0)) {
+    nx = -nx;
+    ny = -ny;
+  }
+  const mx = (x1 + x2) / 2;
+  const my = (y1 + y2) / 2;
+  const cx = mx + nx * bend * len;
+  const cy = my + ny * bend * len;
+  const r = (n: number) => Math.round(n * 100) / 100;
+  // A quadratic's middle is halfway between the chord's middle and the control point.
+  return {
+    d: `M${r(x1)},${r(y1)}Q${r(cx)},${r(cy)} ${r(x2)},${r(y2)}`,
+    centre: { x: (mx + cx) / 2, y: (my + cy) / 2 },
+  };
+}
+
 function layoutCartesian(
   scene: Scene,
   leaves: Leaf[],
@@ -956,6 +991,21 @@ function layoutCartesian(
           [x1, x2] = hasX && leaf.encoding.x2 ? intervalOf(xs, leaf, 'x', d, i, false) : [plot.x, plot.x + plot.width];
         }
         if (![x1, x2, y1, y2].every(Number.isFinite)) return;
+        const bent = bentRule(x1, y1, x2, y2, m.bend);
+        if (bent) {
+          marks.push({
+            ...base,
+            kind: 'path',
+            d: bent.d,
+            fill: 'none',
+            stroke: paint.stroke,
+            strokeWidth: m.strokeWidth ?? 1.5,
+            strokeDash: m.strokeDash,
+            opacity,
+            centre: bent.centre,
+          });
+          return;
+        }
         marks.push({
           ...base,
           kind: 'line',

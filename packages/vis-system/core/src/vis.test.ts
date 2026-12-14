@@ -2,6 +2,7 @@ import { MEMENTER } from '@we/calendar';
 import { describe as group, expect, it } from 'vitest';
 
 import { describe, layout, SEQUENCE_LIMIT, sequenceRows, validateSpec } from './index';
+import { bentRule } from './layout';
 import { arcPath, linePath } from './paths';
 import {
   bandScale,
@@ -533,5 +534,43 @@ group('validateSpec', () => {
     expect(validateSpec({ mark: 'line', encoding: { theta: { field: 'a' } } }).map((p) => p.message)).toEqual([
       expect.stringMatching(/no polar form/),
     ]);
+  });
+});
+
+group('bent rules', () => {
+  it('a rule from x to x2 with a bend is an arc over the chord, bowing up', () => {
+    const scene = layout(
+      {
+        width: 200,
+        height: 100,
+        padding: 0,
+        data: { values: [{ from: 0, to: 10, lane: 'a' }] },
+        mark: { type: 'rule', bend: 0.5 },
+        encoding: {
+          x: { field: 'from', type: 'quantitative', scale: { domain: [0, 10], nice: false, zero: false } },
+          x2: { field: 'to' },
+          y: { value: 100 },
+        },
+      },
+      {},
+    );
+    const [arc] = scene.marks.filter((m) => m.role === 'data');
+    expect(arc.kind).toBe('path');
+    expect(arc.fill).toBe('none');
+    // Chord 0→200 on y 100; the control point is lifted half the chord (100px) above its middle.
+    expect(arc.d).toBe('M0,100Q100,0 200,100');
+    expect(arc.centre).toEqual({ x: 100, y: 50 });
+  });
+
+  it('bends an upright rule to the right, and a negative bend the other way', () => {
+    expect(bentRule(0, 0, 0, 100, 0.2)?.d).toBe('M0,0Q20,50 0,100');
+    expect(bentRule(0, 100, 0, 0, 0.2)?.d).toBe('M0,100Q20,50 0,0');
+    expect(bentRule(0, 0, 100, 0, -0.2)?.d).toBe('M0,0Q50,20 100,0');
+  });
+
+  it('no bend, or a rule of no length, stays a straight line', () => {
+    expect(bentRule(0, 0, 100, 0, 0)).toBeNull();
+    expect(bentRule(5, 5, 5, 5, 0.5)).toBeNull();
+    expect(validateSpec({ mark: { type: 'rule', bend: 0.3 } })).toEqual([]);
   });
 });

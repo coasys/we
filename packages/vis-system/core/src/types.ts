@@ -49,6 +49,13 @@ export interface MarkDef {
   shape?: 'circle' | 'square';
   /** Bars and rects: the thickness across the axis in pixels — on a continuous axis, or narrower than a band (centred in it). */
   thickness?: number;
+  /**
+   * Rules between two points: bend the line into a curve, its middle lifted off the straight line by
+   * this share of the line's length — `0.5` arcs a half-circle-ish hump. Positive bows toward the top
+   * of the chart (toward the right for an upright rule), negative the other way. An arc diagram (an
+   * answer joined to what it answers along a time axis) is a rule from `x` to `x2` with a bend.
+   */
+  bend?: number;
   /** Lines and areas: `linear` (default) or `step`. */
   interpolate?: 'linear' | 'step';
   /** Text marks: size, weight, alignment and offset. */

@@ -78,9 +78,14 @@ const marks: PluginEntry[] = [
     id: 'rule',
     category: 'mark',
     description:
-      'A line: across the whole plot at an x (or a y) — a now line, a target — or from y to y2 at x. In a polar chart, a hand from innerRadius to outerRadius at theta.',
+      'A line: across the whole plot at an x (or a y) — a now line, a target — or from y to y2 at x, or x to x2 at y. With a bend, the line from x to x2 arcs: an arc diagram joining an answer to what it answers. In a polar chart, a hand from innerRadius to outerRadius at theta.',
     options: [
       { name: 'strokeDash', type: 'number[]' },
+      {
+        name: 'bend',
+        type: 'number',
+        description: 'Arc the line: its middle lifted by this share of its length (positive bows up).',
+      },
       { name: 'innerRadius', type: 'number | "N%"', description: 'Polar: where the hand starts.' },
     ],
     example:
