@@ -2,7 +2,8 @@
 
 The Coasys app as a cartridge: WE whitelabelled, with nothing of WE's own code changed. A deployment
 builds it in with `seeds/coasys.seed.json`; anybody can install `bundles/coasys.bundle.json` from a
-file in Settings.
+file in Settings. That file is a build output, not checked in: `pnpm build` (or the command below)
+writes it.
 
 | File                                    | What it is                                                                                                    |
 | --------------------------------------- | ------------------------------------------------------------------------------------------------------------- |
