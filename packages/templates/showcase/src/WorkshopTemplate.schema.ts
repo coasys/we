@@ -3485,7 +3485,7 @@ export const workshopTemplate: TemplateSchema = {
       catalogs: { core: '^1' },
       contracts: {
         navigation: '^0.5',
-        'view-state': '^0.2',
+        'view-state': '^0.3',
         presence: '^0.1',
         identity: '^0.5',
         'space-settings': '^0.5',

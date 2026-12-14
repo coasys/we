@@ -228,7 +228,7 @@ export const graphView: TemplateSchema = {
     requires: {
       catalogs: { core: '^1' },
       contracts: {
-        'view-state': '^0.2',
+        'view-state': '^0.3',
         identity: '^0.5',
         'space-settings': '^0.5',
         'record-types': '^0.6',
