@@ -98,6 +98,14 @@ export function isAllowedGuestHost(candidate: string): boolean {
   return isLoopback(url.hostname) || isPrivateNetwork(url.hostname);
 }
 
+/**
+ * What a space id is made of: a dataset id or neighbourhood CID, `[A-Za-z0-9._-]`, bounded, with at
+ * least one letter or digit, so `.` and `..` never become a path segment in `/space/ID`.
+ */
+export function isSpaceId(id: string): boolean {
+  return /^[A-Za-z0-9._-]{1,128}$/.test(id) && /[A-Za-z0-9]/.test(id);
+}
+
 /** `decodeURIComponent` throws on a stray `%`. A link that cannot be read is not a link. */
 function safeDecode(segment: string): string | null {
   try {
@@ -149,7 +157,7 @@ export function parseGuestLink(href: string): GuestJoinTarget | null {
     `[A-Za-z0-9._-]`, and the length bound is far past either. Nothing legitimate is refused by this
     and nothing else gets through it.
   */
-  if (!spaceId || !/^[A-Za-z0-9._-]{1,128}$/.test(spaceId)) return null;
+  if (!spaceId || !isSpaceId(spaceId)) return null;
 
   const hostUrl = url.searchParams.get('host');
   if (!hostUrl || !isAllowedGuestHost(hostUrl)) return null;
