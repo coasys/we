@@ -49,7 +49,7 @@ export const arkhiveCartridge: Cartridge = {
   theme: arkhiveTheme,
   shapes,
   workflows,
-  modules: ['capture', 'globe'],
+  modules: ['capture', 'globe', 'vis'],
   display: 'theirs',
   sample: {
     space: {

@@ -5,6 +5,25 @@
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import { circumpunct } from './marks.ts';
+import { mementer, NOW } from './mementer.ts';
+import { ZOMES_QUERY } from './zomes.ts';
+
+/** A few zomes of the person looking, around one evening, for the Mementer parts to fill with. */
+const PLAY_SAMPLE = {
+  zomes: [
+    { at: '2026-12-13T17:20:00.000Z', ms: 42_000, title: 'Kitchen table, before the show' },
+    { at: '2026-12-13T18:05:00.000Z', ms: 150_000, title: 'The courtyard sang' },
+    { at: '2026-12-02T20:10:00.000Z', ms: 30_000, title: 'Snow on the canal' },
+  ].map((z, i) => ({
+    id: `sample-zome-${i}`,
+    author: 'did:preview:me',
+    kind: 'voice',
+    title: z.title,
+    eventAt: z.at,
+    createdAt: z.at,
+    durationMs: z.ms,
+  })),
+};
 
 const part = (
   id: string,
@@ -29,5 +48,44 @@ export const arkhiveParts: Array<TemplateSchema & { id: string }> = [
     [],
     {},
     { type: 'Column', props: { width: '96px' }, children: [circumpunct()] },
+  ),
+  part(
+    'mementer',
+    'Mementer',
+    'Today in Mementer time: the day’s sixteen Moves as a disc that fills with your play, what has passed in sand, the Move you are in outlined, and the moment at the centre emptying grain by grain. Drawn from the space’s mementer calendar, so a space with a calendar of its own gets its own.',
+    ['Zome'],
+    PLAY_SAMPLE,
+    {
+      type: 'Column',
+      props: { width: '100%', maxWidth: '28rem' },
+      $queries: { zomes: ZOMES_QUERY },
+      children: [mementer('play', { focus: NOW })],
+    },
+  ),
+  part(
+    'mementer-game',
+    'Mementer: the Game',
+    'A year of Mementer time: thirteen Spins and the days out of time round today’s disc, the Spins you played in marked green, the one you are in outlined.',
+    ['Zome'],
+    PLAY_SAMPLE,
+    {
+      type: 'Column',
+      props: { width: '100%', maxWidth: '28rem' },
+      $queries: { zomes: ZOMES_QUERY },
+      children: [mementer('game', { focus: NOW })],
+    },
+  ),
+  part(
+    'corner-mementer',
+    'Corner Mementer',
+    'The Mementer at its least detail, small enough for a corner: the day’s Movements, what has passed, your play and the Move you are in.',
+    ['Zome'],
+    PLAY_SAMPLE,
+    {
+      type: 'Column',
+      props: { width: '64px' },
+      $queries: { zomes: ZOMES_QUERY },
+      children: [mementer('play', { focus: NOW, detail: 1 })],
+    },
   ),
 ];

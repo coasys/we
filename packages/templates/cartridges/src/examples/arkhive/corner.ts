@@ -1,21 +1,21 @@
 /**
- * The corner Mementer: the small dial the shell keeps in the bottom right corner on a laptop, on a
- * paper tile with a soft shadow, opening the Mementer page when pressed.
- *
- * A stand-in until the Mementer part is built: the tile, the press and the place it sits are the
- * shell's; what is drawn inside it is the part's, and replaces the ring below (the same part drawn
- * small — see the Mementer view).
+ * The corner Mementer: today's disc, small, on a paper tile with a soft shadow in the bottom right
+ * corner on a laptop, opening the Mementer page when pressed. It is the Mementer part itself at its
+ * least detail (the day's Movements, what has passed, your play, the Move you are in, the moment
+ * running out), so the corner and the page never disagree.
  */
 import type { SchemaNode } from '@we/schema-shared';
 
-import { circumpunct } from './marks.ts';
+import { mementer, NOW } from './mementer.ts';
 import { goTo } from './ui.ts';
+import { ZOMES_QUERY } from './zomes.ts';
 
 /** What sits on the tile: the Mementer part, small. */
 export const cornerDial: SchemaNode = {
   type: 'Column',
-  props: { width: '64px', height: '64px', ax: 'center', ay: 'center' },
-  children: [circumpunct({ width: '52px', ink: 'text' })],
+  props: { width: '58px', ax: 'center', ay: 'center' },
+  $queries: { zomes: ZOMES_QUERY },
+  children: [mementer('play', { focus: NOW, detail: 1, width: '58px' })],
 };
 
 /** The tile; the frame puts it in the bottom right corner from a laptop's width up. */
@@ -25,10 +25,10 @@ export const cornerMementer: SchemaNode = {
     variant: 'bare',
     label: 'Mementer',
     onClick: goTo('~/mementer'),
-    p: '200',
+    p: '6px',
     bg: 'surface',
-    r: '12px',
-    shadow: '0 2px 12px rgb(0 0 0 / 0.16)',
+    r: '18px',
+    shadow: '0 2px 12px rgb(0 0 0 / 0.18)',
   },
   children: [cornerDial],
 };
