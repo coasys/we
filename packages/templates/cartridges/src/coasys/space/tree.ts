@@ -27,7 +27,9 @@ import {
   DNA_AT,
   DNA_PARAM,
   DNA_SHOWN,
+  dnaPage,
   GROUP_PAGES,
+  IN_CANVAS,
   PAGE_EXPR,
   ROW_ID,
   SELECTED_EXPR,
@@ -702,6 +704,18 @@ export const ROW_PAGE = [
 /** The inputs of a row's `page` panel: one instance per page, so the same page is the same panel. */
 const PAGE_INPUTS = `{ path: (${ROW_PAGE}).path, query: (${ROW_PAGE}).query ?? {} }`;
 
+/** The row's page brought forward where it is already in a panel, and `otherwise` only where it is not: one page in one place. */
+const revealOr = (otherwise: SchemaProp): SchemaProp => ({
+  $invoke: 'viewState.revealPanel',
+  args: ['page', { $: PAGE_INPUTS }],
+  onSuccess: [{ $if: { condition: { $: "result == ''" }, then: otherwise } }],
+});
+
+/** A Social DNA row: over the canvas it focuses the vocabulary map; elsewhere it is a page like any other. */
+const dnaRow = (focus: string): SchemaProp => ({
+  $if: { condition: { $: IN_CANVAS }, then: showDna(focus), else: revealOr(dnaPage(focus)) },
+});
+
 /**
  * What choosing a row does, by the kind its value names.
  *
@@ -732,7 +746,7 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "event.detail.value == 'group|dna'" },
-      then: [SOCIAL_DNA_HELD.press, showDna("'all'"), shutOnPhone],
+      then: [SOCIAL_DNA_HELD.press, dnaRow("'all'"), shutOnPhone],
     },
   },
   /*
@@ -742,7 +756,7 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'dna|')" },
-      then: [showDna(`${DEF_KIND} + '|' + ${DEF_ID}`), shutOnPhone],
+      then: [dnaRow(`${DEF_KIND} + '|' + ${DEF_ID}`), shutOnPhone],
     },
   },
   // Every other row that is a page goes to it — the page a drag of the row would keep open.
@@ -752,27 +766,13 @@ const onSelect: SchemaProp = [
         $: `(${ROW_PAGE}) != '' && event.detail.value != 'group|dna' && !startsWith(event.detail.value, 'dna|')`,
       },
       // A page already open in the dock is brought forward; only a page that is not goes to the main view.
-      then: {
-        $invoke: 'viewState.revealPanel',
-        args: ['page', { $: PAGE_INPUTS }],
-        onSuccess: [
-          {
-            $if: {
-              condition: { $: "result == ''" },
-              then: [
-                {
-                  $invoke: 'navigation.navigate',
-                  args: [
-                    { $: `(${ROW_PAGE}).path` },
-                    { $: `(${ROW_PAGE}).query ? { query: (${ROW_PAGE}).query } : {}` },
-                  ],
-                },
-                shutOnPhone,
-              ],
-            },
-          },
-        ],
-      },
+      then: revealOr([
+        {
+          $invoke: 'navigation.navigate',
+          args: [{ $: `(${ROW_PAGE}).path` }, { $: `(${ROW_PAGE}).query ? { query: (${ROW_PAGE}).query } : {}` }],
+        },
+        shutOnPhone,
+      ]),
     },
   },
   {

@@ -658,8 +658,8 @@ describe('the Coasys cartridge', () => {
         });
 
         it('brings an open page forward on a press, and navigates only when there is none', () => {
-          const select = (treeNodeProps().onSelect as { $if: { condition: unknown; then: unknown } }[]).find((step) =>
-            JSON.stringify(step.$if.then).includes('viewState.revealPanel'),
+          const select = (treeNodeProps().onSelect as { $if: { condition: unknown; then: unknown } }[]).find(
+            (step) => (step.$if.then as { $invoke?: string }).$invoke === 'viewState.revealPanel',
           )!;
           const then = select.$if.then as Handler;
           const evaluate = at(['feed'], {}, { event: { detail: { value: 'group|calls' } } });
@@ -675,6 +675,23 @@ describe('the Coasys cartridge', () => {
           const result = (value: string) => at(['feed'], {}, { result: value });
           expect(result('')(then.onSuccess[0].$if.condition)).toBe(true);
           expect(result('template:page~x')(then.onSuccess[0].$if.condition)).toBe(false);
+        });
+
+        it('brings a docked Social DNA page forward too, and over the canvas only focuses the map', () => {
+          type Step = { $if: { condition: { $: string }; then: unknown[] } };
+          const step = (treeNodeProps().onSelect as Step[]).find(
+            (s) => s.$if.condition.$ === "startsWith(event.detail.value, 'dna|')",
+          )!;
+          const row = step.$if.then[0] as { $if: { condition: unknown; then: unknown; else: Handler } };
+          const detail = { event: { detail: { value: 'dna|model|SignalType' } } };
+          expect(at(['canvas'], {}, detail)(row.$if.condition)).toBe(true);
+          expect(JSON.stringify(row.$if.then)).toContain('navigation.setParam');
+          const away = at(['feed'], {}, detail);
+          expect(away(row.$if.condition)).toBe(false);
+          // The same inputs a drag of the row docks it with.
+          expect(row.$if.else.$invoke).toBe('viewState.revealPanel');
+          expect(away(row.$if.else.args[1])).toEqual({ path: '/space/s1/dna', query: { dna: 'model|SignalType' } });
+          expect(JSON.stringify(row.$if.else.onSuccess[0].$if.then)).toContain("'/dna'");
         });
       });
 
