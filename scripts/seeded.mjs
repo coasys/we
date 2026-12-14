@@ -39,8 +39,10 @@ function run(command, args, cwd) {
   if (result.status !== 0) process.exit(result.status ?? 1);
 }
 
-// WE's own seed uses the checked-in registries, which the shell's build already wrote.
+// WE's own seed uses the shell's own registries, which its build writes.
 if (!seedFile.isDefaultSeed()) {
+  // The bundle registry reads `bundles/`, a build output of the cartridges: build them, and what they need, first.
+  run('pnpm', ['--filter', '@we/template-cartridges...', 'build'], seedFile.REPO_ROOT);
   for (const generator of GENERATORS) run(process.execPath, [join('scripts', generator)], shell);
 }
 
