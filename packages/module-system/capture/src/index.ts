@@ -23,6 +23,7 @@
  */
 import { defineModule, type ModuleDefinition, type ModuleHost, type ModuleStoreDeps } from '@we/module-shared';
 
+import { bar } from './Bar.schema';
 import { item, panel } from './Panel.schema';
 import { createCaptureStore } from './store';
 
@@ -57,6 +58,17 @@ export const captureModule: ModuleDefinition = defineModule({
   },
   contributes: {
     parts: {
+      bar: {
+        node: bar,
+        label: 'Capture bar',
+        description:
+          'Hold to speak, tap for a photo or film, or attach a file: each lands as its block once sent, waiting on this device until then.',
+        inputs: {
+          parent: {
+            description: 'optional: { id, relation, entity } — the record each capture is put under',
+          },
+        },
+      },
       item: {
         node: item,
         label: 'Outbox item',
