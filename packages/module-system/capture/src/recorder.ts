@@ -17,6 +17,9 @@ export interface RecorderEnvironment {
 /** The formats tried, best first. Safari records only `audio/mp4`. */
 const TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/webm', 'audio/ogg;codecs=opus'];
 
+/** How much sound the level can look back over: 170 ms at 48 kHz, longer than the store's 100 ms between readings. */
+const LEVEL_SAMPLES = 8192;
+
 export interface RecordingSession {
   /** The MIME type the recording is being made in. */
   mime: string;
@@ -24,7 +27,7 @@ export interface RecordingSession {
   stop: () => Promise<{ chunks: Blob[]; mime: string; durationMs: number }>;
   /** Stop and keep nothing. */
   cancel: () => void;
-  /** The input level now, 0–1. */
+  /** The loudest input since this was last asked, 0–1. */
   level: () => number;
 }
 
@@ -54,13 +57,19 @@ export function startRecording(options: RecordingOptions): RecordingSession {
     try {
       const ctx = new env.AudioContext();
       const analyser = ctx.createAnalyser();
-      analyser.fftSize = 1024;
+      analyser.fftSize = LEVEL_SAMPLES;
       ctx.createMediaStreamSource(stream).connect(analyser);
-      const samples = new Float32Array(analyser.fftSize);
+      const samples = new Float32Array(LEVEL_SAMPLES);
+      let readAt = now();
+      // The loudest moment since the last reading, so a short sound between two readings still shows.
       read = () => {
         analyser.getFloatTimeDomainData(samples);
+        const at = now();
+        const since = Math.ceil(((at - readAt) / 1000) * ctx.sampleRate);
+        readAt = at;
         let peak = 0;
-        for (const s of samples) peak = Math.max(peak, Math.abs(s));
+        for (let i = Math.max(0, LEVEL_SAMPLES - since); i < LEVEL_SAMPLES; i++)
+          peak = Math.max(peak, Math.abs(samples[i]));
         return Math.min(1, peak * 1.6);
       };
       close = () => void ctx.close().catch(() => undefined);
