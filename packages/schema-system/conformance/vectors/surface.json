@@ -1048,6 +1048,12 @@
     "spaceStore.archivedWorkflows": {
       "wiring": true
     },
+    "spaceStore.taskAgreement": {
+      "wiring": true
+    },
+    "spaceStore.runStates": {
+      "wiring": true
+    },
     "spaceStore.spaces": {
       "group": "spaces",
       "kind": "state"
@@ -1311,6 +1317,9 @@
       "group": "navigation",
       "kind": "state"
     },
+    "policyStore.administersCurrentSpace": {
+      "wiring": true
+    },
     "policyStore.governance": {
       "wiring": true
     },
@@ -1360,6 +1369,17 @@
       "kind": "action"
     },
     "policyStore.removePolicyRule": {
+      "group": "space-settings",
+      "kind": "action"
+    },
+    "policyStore.wirings": {
+      "group": "space-settings",
+      "kind": "state"
+    },
+    "policyStore.wireApp": {
+      "wiring": true
+    },
+    "policyStore.rewire": {
       "group": "space-settings",
       "kind": "action"
     },
@@ -3356,6 +3376,9 @@
       "group": "content",
       "kind": "state"
     },
+    "workflowStore.standing": {
+      "wiring": true
+    },
     "workflowStore.refreshWorkflows": {
       "wiring": true
     },
@@ -3369,6 +3392,14 @@
       "kind": "action"
     },
     "workflowStore.move": {
+      "group": "content",
+      "kind": "action"
+    },
+    "workflowStore.reject": {
+      "group": "content",
+      "kind": "action"
+    },
+    "workflowStore.abstain": {
       "group": "content",
       "kind": "action"
     },
@@ -3729,7 +3760,7 @@
         "setMyModuleSetting",
         "viewSlots"
       ],
-      "policyStore": ["canAdministerCurrentSpace", "policy"]
+      "policyStore": ["canAdministerCurrentSpace", "policy", "wirings"]
     },
     "appearance": {
       "templateStore": [
@@ -3772,6 +3803,8 @@
         "moves",
         "start",
         "move",
+        "reject",
+        "abstain",
         "withdraw",
         "loadMoves",
         "save",

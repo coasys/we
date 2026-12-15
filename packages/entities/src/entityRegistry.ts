@@ -3,7 +3,9 @@
  * loose on purpose: the registry stores and returns them; the contract they satisfy is asserted
  * where they are built (each backend's own conformance), not re-checked here.
  */
-import { actionOf, type FlowVerb, PolicyRefusal } from '@we/backend-shared';
+import { actionOf, classOfName, type FlowVerb, isGovernanceClass, PolicyRefusal } from '@we/backend-shared';
+
+import { CORE_MANIFEST } from './manifest';
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 export type EntityClass = { new (...args: any[]): unknown } & Record<string, any>;
@@ -183,6 +185,31 @@ export function getEntityNameByTargetClass(targetClass: string, dataset?: unknow
     if (targetClassOf(model) === targetClass) return name;
   }
   return undefined;
+}
+
+/**
+ * The class of the records a write naming `name` writes, as an IRI — or `undefined` when nothing says.
+ *
+ * A name resolves as {@link getEntityForDataset} resolves it: WE's own type of that name first. So the
+ * name of one of WE's types is that type (`we://Role`), whether or not a class is registered for it
+ * yet, and any other name is the class the dataset registered under it, read by its target class.
+ * What decides who may write is recognised by this, never by the name alone
+ * ({@link isProtectedEntity}): another app's `Role`, reached under its own class, is an ordinary type.
+ */
+export function entityClassIri(name: string, dataset?: unknown): string | undefined {
+  const global = entityRegistry[name];
+  if (CORE_MANIFEST.entities[name] && (global || !getEntityForDataset(name, dataset))) return classOfName(name);
+  const model = getEntityForDataset(name, dataset);
+  return model ? (targetClassOf(model) ?? undefined) : undefined;
+}
+
+/**
+ * Whether records of `name` decide who may write — WE's `Policy`, `Role`, `RoleGrant`,
+ * `RoleRevocation` and `Wiring`, by class (`GOVERNANCE_CLASSES` in `@we/backend-shared`). An operation
+ * never writes one, nor does an undo; each is changed only by a write the policy names exactly.
+ */
+export function isProtectedEntity(name: string, dataset?: unknown): boolean {
+  return isGovernanceClass(entityClassIri(name, dataset));
 }
 
 // ─── Transactions ─────────────────────────────────────────────────────────────
@@ -382,7 +409,10 @@ export function isAppendOnlyEntity(name: string, dataset?: unknown): boolean {
  */
 export async function checkEntityWrite(write: EntityWrite): Promise<void> {
   if (write.kind !== 'create' && isAppendOnlyEntity(write.entity, write.dataset)) {
-    throw new PolicyRefusal({ reason: 'append-only', action: actionOf(write.entity, write.kind, write.relation) });
+    throw new PolicyRefusal({
+      reason: 'append-only',
+      action: actionOf(write.entity, write.kind, write.relation, entityClassIri(write.entity, write.dataset)),
+    });
   }
   await newestOn<EntityWriteCheck>(WRITE_CHECKS_KEY)?.(write);
 }

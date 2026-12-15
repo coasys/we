@@ -78,7 +78,7 @@ is a sentence for a person. `why` is the kind:
 
 | `why`         | Ends      | Because                                                                                                                                                                                                       |
 | ------------- | --------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `approvals`   | `pending` | A move waits for agreement ([Workflows: moves](../workflows/moves.md#outcomes)).                                                                                                                              |
+| `approvals`   | `pending` | A move, or an operation that needs agreement, waits for it ([Workflows: moves](../workflows/moves.md#outcomes), [Operations: agreement](../operations/format.md#agreement)).                                  |
 | `unconfirmed` | `pending` | The backend has not said yet; what happened arrives by watching.                                                                                                                                              |
 | `stalled`     | `pending` | Two agreed moves wait on each other, and one has to be withdrawn.                                                                                                                                             |
 | `declined`    | `refused` | The person declined the host's confirmation ([Confirmation](safety.md#confirmation-of-destructive-actions)).                                                                                                  |

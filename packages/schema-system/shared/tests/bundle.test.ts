@@ -34,7 +34,7 @@ describe('reading a bundle', () => {
 
   it('stops at once on a file that is not a bundle, or a format this build cannot read', () => {
     expect(paths({ format: 'something-else' })).toEqual(['format']);
-    expect(paths({ ...minimal(), formatVersion: 3 })).toEqual(['formatVersion']);
+    expect(paths({ ...minimal(), formatVersion: 4 })).toEqual(['formatVersion']);
     expect(paths(null)).toEqual(['']);
   });
 
@@ -63,6 +63,48 @@ describe('reading a bundle', () => {
       expect(bundleFormatVersionFor({})).toBe(1);
       expect(bundleFormatVersionFor({ operations: {} })).toBe(1);
       expect(bundleFormatVersionFor({ operations: { ping } as never })).toBe(2);
+    });
+  });
+
+  describe('slots, which need format 3', () => {
+    const review = {
+      name: 'review',
+      entities: ['Species'],
+      states: [
+        { name: 'draft' },
+        { name: 'checked', requires: [{ kind: 'approvals', count: 2, from: { slot: 'reviewer' } }] },
+      ],
+      transitions: [{ from: 'draft', to: 'checked' }],
+    };
+    const needsRoles = [{ slot: 'reviewer', hint: 'Checks an identification before it counts.' }];
+
+    it('reads a format-3 bundle whose workflows count the slots it declares', () => {
+      expect(readBundle({ ...minimal(), formatVersion: 3, needsRoles, workflows: [review] }).problems).toEqual([]);
+      const parts = { needsParts: [{ slot: 'reviewer', hint: 'Reviewing this record.' }] };
+      expect(readBundle({ ...minimal(), formatVersion: 3, ...parts, workflows: [review] }).problems).toEqual([]);
+    });
+
+    it('refuses a slot no list declares, one declared twice, a slot with no hint, and slots under format 2', () => {
+      expect(paths({ ...minimal(), formatVersion: 3, workflows: [review] })).toEqual(['workflows.0.states.1']);
+      expect(
+        paths({ ...minimal(), formatVersion: 3, needsRoles, needsParts: needsRoles, workflows: [review] }),
+      ).toEqual(['needsParts.0.slot']);
+      expect(paths({ ...minimal(), formatVersion: 3, needsRoles: [{ slot: 'Reviewer', hint: 'x' }] })).toEqual([
+        'needsRoles.0.slot',
+      ]);
+      expect(paths({ ...minimal(), formatVersion: 3, needsRoles: [{ slot: 'reviewer', hint: ' ' }] })).toEqual([
+        'needsRoles.0.hint',
+      ]);
+      expect(paths({ ...minimal(), formatVersion: 2, needsRoles, workflows: [review] })).toEqual([
+        'needsRoles',
+        'workflows.0.states.1',
+      ]);
+    });
+
+    it('is written at format 3 once it carries a slot', () => {
+      expect(bundleFormatVersionFor({ needsRoles })).toBe(3);
+      expect(bundleFormatVersionFor({ workflows: [review] as never })).toBe(3);
+      expect(bundleFormatVersionFor({ needsRoles: [] })).toBe(1);
     });
   });
 

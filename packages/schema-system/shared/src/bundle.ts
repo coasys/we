@@ -20,17 +20,21 @@
  * the bundle's own, recorded against what it installed so a later version can be recognised as an
  * update to the same app rather than a second copy.
  *
- * Format 2 added `operations`. A reader refuses a format it does not know rather than reading what
- * it recognises, so a host that predates operations refuses a bundle carrying them instead of
- * installing the app without its writes. A writer stamps the lowest format that holds what it
- * carries ({@link bundleFormatVersionFor}), so a bundle with no operations stays readable by those
- * hosts; this build reads both.
+ * Format 2 added `operations`, and format 3 the slots an app's workflows count (`needsRoles`,
+ * `needsParts`). A reader refuses a format it does not know rather than reading what it recognises,
+ * so a host that predates operations refuses a bundle carrying them instead of installing the app
+ * without its writes, and one that predates slots refuses workflows naming them instead of installing
+ * them unwired with nobody to wire them. A writer stamps the lowest format that holds what it carries
+ * ({@link bundleFormatVersionFor}), so a bundle with neither stays readable by those hosts; this
+ * build reads all three.
  */
 import {
   type EntityManifest,
+  isSlotRef,
   type OperationDefinition,
   operationsSchema,
   type Policy,
+  SLOT_NAME,
   validatePolicy,
   validateWorkflowDefinition,
   type WorkflowDefinition,
@@ -42,13 +46,26 @@ import type { SchemaNode, TemplateSchema } from './types';
 
 export const BUNDLE_FORMAT = 'we-bundle';
 /** The newest bundle format this build reads and writes. */
-export const BUNDLE_FORMAT_VERSION = 2;
+export const BUNDLE_FORMAT_VERSION = 3;
 /** Every bundle format this build reads. */
-export const BUNDLE_FORMAT_VERSIONS: readonly BundleFormatVersion[] = [1, 2];
-export type BundleFormatVersion = 1 | 2;
+export const BUNDLE_FORMAT_VERSIONS: readonly BundleFormatVersion[] = [1, 2, 3];
+export type BundleFormatVersion = 1 | 2 | 3;
 
-/** The lowest format that holds what a bundle carries: 2 once it declares operations, else 1. */
-export function bundleFormatVersionFor(bundle: Pick<Bundle, 'operations'>): BundleFormatVersion {
+/** Whether a bundle declares slots, or its workflows count one. */
+const carriesSlots = (bundle: Pick<Bundle, 'needsRoles' | 'needsParts' | 'workflows'>) =>
+  Boolean(bundle.needsRoles?.length || bundle.needsParts?.length) ||
+  (bundle.workflows ?? []).some((workflow) =>
+    workflow.states.some((state) => state.requires?.some((r) => r.kind === 'approvals' && isSlotRef(r.from))),
+  );
+
+/**
+ * The lowest format that holds what a bundle carries: 3 once it declares slots or its workflows count
+ * one, 2 once it declares operations, else 1.
+ */
+export function bundleFormatVersionFor(
+  bundle: Pick<Bundle, 'operations' | 'needsRoles' | 'needsParts' | 'workflows'>,
+): BundleFormatVersion {
+  if (carriesSlots(bundle)) return 3;
   return bundle.operations && Object.keys(bundle.operations).length ? 2 : 1;
 }
 
@@ -97,8 +114,25 @@ export interface BundleRecordType {
   manifest: EntityManifest;
 }
 
-/** A workflow the app's records move through, in the shape `WorkflowPort.install` takes. */
+/**
+ * A workflow the app's records move through, in the shape `WorkflowPort.install` takes. Who counts
+ * toward a move may be one of the app's slots (`{ "slot": "reviewer" }`), which each space wires to
+ * its own role or kind of involvement when it is set up for the app.
+ */
 export type BundleWorkflow = WorkflowDefinition;
+
+/**
+ * A slot the app's workflows count, which each space fills with something of its own: a role (for
+ * `needsRoles`) or a kind of involvement (for `needsParts`). An app cannot know what a community calls
+ * its positions, so it names what it needs here, with a line saying what it is for, and a workflow
+ * names the slot. Slots are the app's own: two apps' `reviewer` never collide.
+ */
+export interface BundleSlot {
+  /** Lowercase letters, digits and `-`: `reviewer`. Unique among the app's slots, roles and parts alike. */
+  slot: string;
+  /** What filling it means, as the people wiring it read it: "Approves finished work." */
+  hint: string;
+}
 
 /**
  * How spaces are shown in the app.
@@ -160,6 +194,17 @@ export interface Bundle {
    * record types they are about.
    */
   workflows?: BundleWorkflow[];
+  /**
+   * The role slots its workflows count: positions a space fills with one of its roles — the people
+   * holding it count. Needs format 3.
+   */
+  needsRoles?: BundleSlot[];
+  /**
+   * The part slots its workflows count: a part a person holds in one record, which a space fills with
+   * one of its kinds of involvement — the people holding it in the record being moved count. Needs
+   * format 3.
+   */
+  needsParts?: BundleSlot[];
   /**
    * A space's own rules, as they were where they were kept: who may do what. Put into a space only
    * after asking, as every change to a space's rules is, and with any role it names that the space
@@ -447,6 +492,46 @@ export function readBundle(
           problem(path, message);
       });
     }
+  }
+
+  // The slots it declares, and every slot its workflows count declared among them.
+  const slots = new Set<string>();
+  for (const key of ['needsRoles', 'needsParts'] as const) {
+    const declared = input[key];
+    if (declared === undefined) continue;
+    if (input.formatVersion === 1 || input.formatVersion === 2) problem(key, 'Slots need bundle format 3');
+    if (!Array.isArray(declared)) {
+      problem(key, `${key} must be a list`);
+      continue;
+    }
+    declared.forEach((entry, index) => {
+      const path = `${key}.${index}`;
+      if (!isObject(entry) || typeof entry.slot !== 'string' || !SLOT_NAME.test(entry.slot))
+        return problem(`${path}.slot`, 'A slot is named with lowercase letters, digits and "-"');
+      if (typeof entry.hint !== 'string' || !entry.hint.trim())
+        problem(`${path}.hint`, `Say what filling "${entry.slot}" means, for whoever wires it`);
+      if (slots.has(entry.slot)) problem(`${path}.slot`, `"${entry.slot}" is declared twice`);
+      slots.add(entry.slot);
+    });
+  }
+  if (Array.isArray(input.workflows)) {
+    input.workflows.forEach((workflow, index) => {
+      if (!isObject(workflow) || !Array.isArray(workflow.states)) return;
+      (workflow.states as unknown[]).forEach((state, at) => {
+        const requires = isObject(state) && Array.isArray(state.requires) ? (state.requires as unknown[]) : [];
+        for (const requirement of requires) {
+          const from = isObject(requirement) ? requirement.from : undefined;
+          if (!isObject(from) || typeof from.slot !== 'string') continue;
+          if (input.formatVersion === 1 || input.formatVersion === 2)
+            problem(`workflows.${index}.states.${at}`, 'Counting a slot needs bundle format 3');
+          if (!slots.has(from.slot))
+            problem(
+              `workflows.${index}.states.${at}`,
+              `Counts the slot "${from.slot}", which the bundle does not declare in needsRoles or needsParts`,
+            );
+        }
+      });
+    });
   }
 
   if (input.display !== undefined) {

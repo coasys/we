@@ -7,6 +7,10 @@
  * `administers` in `shared/spaceRoles.ts`: whoever holds `admin`, or whoever made the space while
  * nobody does — applied only to roles that have been read. A space whose rules have not been read
  * this session has no answer yet, rather than a guess.
+ *
+ * All of it holds people only where the backend says so (`rulesHeld`). Where it does not, every answer
+ * here is yes and no write is judged; `administersCurrentSpace` alone still says who the roles name,
+ * for the work one person's app does for everybody.
  */
 import { isPolicyRefusal } from '@we/backend-shared';
 import {
@@ -32,7 +36,7 @@ import {
 import { administers, rolesView } from '../../spaceRoles';
 import { isSpaceAwaitingRecord, isSpaceSelf, spaceSelfWhere, withSpaceAddress } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
-import type { PolicyContext } from './context';
+import { type PolicyContext, rulesHeld } from './context';
 import { readPolicyVersions, type SpacePolicy } from './policy';
 import { grantRowsOf, myPerson, type PolicyRoles } from './roles';
 
@@ -242,11 +246,16 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * paint. Any other space answers from its latest read (`governance`), and `null` before one.
    */
   function canAdministerSpace(datasetId: string): boolean | null {
+    return administersSpace(datasetId, rulesHeld(session));
+  }
+
+  /** The answer above, with the roles held to or not. */
+  function administersSpace(datasetId: string, held: boolean): boolean | null {
     // Found through the dataset: a record's own `uuid` is the creator's id for it — see `isSpaceSelf`.
     const ds = datasetStore.datasets().find((d) => d.id === datasetId);
     const space = ds ? mySpaces().find((s) => isSpaceSelf(s, ds)) : undefined;
     if (!space) return false;
-    if (!space.url) return true;
+    if (!space.url || !held) return true;
     if (datasetId === datasetStore.currentDataset()?.id) {
       if (roles.rolesLoaded())
         return administers(roles.roleViews(), myPerson(session), roles.authorPerson() ?? space.author ?? null);
@@ -268,6 +277,16 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   };
 
   /**
+   * Whether the space's roles name this agent as who administers the space on screen, whether or not
+   * people are held to them. Not for what to offer or allow: for a write that one person's app makes on
+   * everybody's behalf, which every member's app would otherwise make at once.
+   */
+  const administersCurrentSpace = (): boolean => {
+    const datasetId = datasetStore.currentDataset()?.id;
+    return datasetId && currentSpace() ? administersSpace(datasetId, true) === true : false;
+  };
+
+  /**
    * Whether this agent may take `action` in a space, by its dataset id, as a value something drawn can
    * read: from the live reads for the space on screen, from its latest read (`governance`) for any
    * other, and `null` before one — the same answers as `canAdministerSpace`, for any action. A
@@ -280,7 +299,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     const ds = datasetStore.datasets().find((d) => d.id === datasetId);
     const space = ds ? mySpaces().find((s) => isSpaceSelf(s, ds)) : undefined;
     if (!space) return false;
-    if (!space.url) return true;
+    if (!space.url || !rulesHeld(session)) return true;
     const me = myPerson(session);
     if (datasetId === datasetStore.currentDataset()?.id && policy.policyLoaded() && roles.rolesLoaded())
       return mayIn({ ...policy.currentStanding(), policy: policy.currentPolicy() }, me, action);
@@ -299,6 +318,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   async function may(datasetId: string, action: string, record?: Record<string, unknown> | null): Promise<boolean> {
     const ds = untrack(datasetStore.datasets).find((d) => d.id === datasetId);
     if (!ds?.handle) return false;
+    if (!rulesHeld(session)) return true;
     const space = await governedSpace(ds.handle).catch(() => undefined);
     if (space === undefined) return false;
     if (space === null) return true;
@@ -307,10 +327,26 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   }
 
   const checkDeps = { me: () => Promise.resolve(myPerson(session)), personOf, space: governedSpace };
-  const policyCheck = createPolicyCheck(checkDeps);
-  const flowCheck = createFlowCheck(checkDeps);
+  const judgeWrite = createPolicyCheck(checkDeps);
+  const judgeFlow = createFlowCheck(checkDeps);
+  // Where nobody is held to the rules they are not read either: a rule that cannot be read refuses.
+  const policyCheck: EntityWriteCheck = async (write) => {
+    if (rulesHeld(session)) await judgeWrite(write);
+  };
+  const flowCheck: FlowActionCheck = async (flow) => {
+    if (rulesHeld(session)) await judgeFlow(flow);
+  };
 
-  return { governance, canAdministerSpace, canAdministerCurrentSpace, may, mayOffer, policyCheck, flowCheck };
+  return {
+    governance,
+    canAdministerSpace,
+    canAdministerCurrentSpace,
+    administersCurrentSpace,
+    may,
+    mayOffer,
+    policyCheck,
+    flowCheck,
+  };
 }
 
 export type SpaceGovernance = ReturnType<typeof createSpaceGovernance>;

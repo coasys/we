@@ -19,7 +19,7 @@ import { type CallSite, type FunctionHost, NO_FUNCTION_HOST } from '@we/module-s
 import { arrangedBoard } from './arrangedBoard';
 import { calendarFile } from './calendarFile';
 import { calendarMonth, calendarMonths, monthLabel, yearLabel } from './calendarMonth';
-import { can, why } from './can';
+import { can, canAt, why } from './can';
 import { entryFor } from './entryFor';
 import { involvement } from './involvement';
 import { involvementMenu } from './involvementMenu';
@@ -72,6 +72,7 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   // permissions
   can,
   why,
+  canAt,
   // records
   recordForm,
   recordFormArgs,

@@ -6,6 +6,7 @@
  * through are stand-ins that record.
  */
 import { createInMemoryBackendPorts } from '@we/backend-inmemory';
+import type { WorkflowDefinition } from '@we/backend-shared';
 import { BundleListing, type DatasetProxy } from '@we/entities';
 import type { ReactivityPort, Setter } from '@we/reactivity';
 import { newSigner, signWork, type TemplateSchema } from '@we/schema-shared';
@@ -17,6 +18,7 @@ import { createTestPlatform, type TestPlatform } from '../src/shared/platform/te
 import { provideSeed } from '../src/shared/seedRegistry';
 import { type BundleSpaceRow, type BundleStore, createBundleStore } from '../src/shared/stores/BundleStore';
 import { createHostPrompts } from '../src/shared/stores/prompts';
+import { type SpaceFillers, wiringFor } from '../src/shared/wiring';
 import { reactivityPorts } from './support/engines';
 
 provideSeed({ name: 'test', modules: [] } as never);
@@ -65,6 +67,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       spaces?: BundleSpaceRow[];
       /** Whether this agent may set each space up for an app, by its id: as offered, and at the press. */
       mayInstall?: Record<string, { offered: boolean | null; now: boolean }>;
+      /** The space's roles and kinds of involvement, which fill an app's slots of the same name. */
+      fillers?: SpaceFillers;
+      /** Every workflow installed into a space, as the port was handed it. */
+      installs?: WorkflowDefinition[];
     } = {},
   ): BundleStore {
     let store!: BundleStore;
@@ -92,10 +98,19 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
               action === 'Bundle.install' ? (options.mayInstall?.[id]?.offered ?? false) : false,
             may: (id, action) =>
               Promise.resolve(action === 'Bundle.install' && (options.mayInstall?.[id]?.now ?? false)),
+            wireApp: (_id, app) =>
+              Promise.resolve({
+                entries: wiringFor(app.slots, app.workflows, options.fillers ?? { roles: [], kinds: [] }),
+                problems: [],
+              }),
           },
           sessionStore: {
             me: () => ({ id: DID, did: DID }),
-            backendPorts: () => (options.signer ? ({ signer: options.signer } as never) : null),
+            backendPorts: () =>
+              ({
+                ...(options.signer ? { signer: options.signer } : {}),
+                workflows: { install: async (_dataset: unknown, w: WorkflowDefinition) => options.installs?.push(w) },
+              }) as never,
             ownDids: () => [DID],
           },
           spaceFacts: () => options.space ?? null,
@@ -103,7 +118,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             marketplaceDataset: () => (options.marketplace ? ({ handle: options.marketplace } as never) : null),
             agentSettings: settings as never,
             currentDataset: () => null,
-            datasets: () => [],
+            datasets: () => (options.spaces ?? []).map((space) => ({ id: space.id, handle: {} })) as never,
             async updateAgentSettings(updates) {
               settingsWrites.push(updates);
               setSettings({ ...reactivity.untrack(settings), ...updates });
@@ -258,6 +273,61 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     store.toggleSpace('changed');
     await store.confirmInstall();
     expect(toasts.at(-1)).toContain('rules do not let you set it up for an app');
+  });
+
+  it('wires an app’s slots as a space is set up, and says which wait to be wired', async () => {
+    const REVIEW = {
+      ...GARDEN,
+      formatVersion: 3,
+      id: 'review',
+      name: 'Review',
+      needsRoles: [{ slot: 'reviewer', hint: 'Who signs a piece off' }],
+      needsParts: [{ slot: 'reviewing', hint: 'The people reviewing a piece' }],
+      workflows: [
+        {
+          name: 'review',
+          entities: ['Note'],
+          states: [
+            { name: 'draft' },
+            { name: 'checked', requires: [{ kind: 'approvals', count: 1, from: { slot: 'reviewing' } }] },
+            { name: 'signed', requires: [{ kind: 'approvals', count: 1, from: { slot: 'reviewer' } }] },
+          ],
+          transitions: [
+            { from: 'draft', to: 'checked' },
+            { from: 'checked', to: 'signed' },
+          ],
+        },
+      ],
+    };
+    const installs: WorkflowDefinition[] = [];
+    const store = mount({
+      spaces: [{ id: 'ours', name: 'Ours', avatar: '', kind: 'shared' }],
+      mayInstall: { ours: { offered: true, now: true } },
+      // A kind of involvement of the part slot's name, and no role of the role slot's.
+      fillers: { roles: ['admin', 'editor'], kinds: ['reviewing'] },
+      installs,
+    });
+    await store.installFromFile(fileOf(REVIEW));
+    expect(store.pendingInstall()?.adds.join(' ')).toContain(
+      'Its workflows count 1 role (“reviewer”) and 1 part in a record (“reviewing”)',
+    );
+    store.toggleSpace('ours');
+    await store.confirmInstall();
+
+    const [review] = installs;
+    const from = (state: string) =>
+      review.states.find((s) => s.name === state)?.requires?.find((r) => r.kind === 'approvals')?.from;
+    expect(from('checked')).toEqual({
+      entity: 'Involvement',
+      agentField: 'agent',
+      where: { kind: 'reviewing' },
+      recordField: 'node',
+    });
+    // Never a role guessed for it: the slot stays one, which every engine reads as nobody.
+    expect(from('signed')).toEqual({ slot: 'reviewer' });
+    expect(toasts.at(-1)).toBe(
+      '“Review” installed, and “Ours” is set up for it — “reviewer” waits to be wired in “Ours” (People)',
+    );
   });
 
   it('says an unsigned file runs with only what any space template gets', async () => {
