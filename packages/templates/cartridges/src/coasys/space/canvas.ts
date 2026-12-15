@@ -39,7 +39,7 @@ import {
 
 import { type Crumb, viewBar } from './bar.ts';
 import { BUCKET, bucketOf, CLASS_QUERIES, DNA_AT, dnaCrumbs, dnaFocusOf, editDna, onFocus, onMapModel } from './dna.ts';
-import { DNA_FOCUS, DNA_PARAM, IN_CANVAS, inspect, PAGE_EXPR, viewSlot } from './paths.ts';
+import { DNA_FOCUS, DNA_PARAM, IN_CANVAS, inspect, MADE_CANVASES, PAGE_EXPR, viewSlot } from './paths.ts';
 
 /**
  * The space's canvas: a page of the space at `/canvas`, which the tree's Canvas row opens, and which
@@ -52,7 +52,7 @@ import { DNA_FOCUS, DNA_PARAM, IN_CANVAS, inspect, PAGE_EXPR, viewSlot } from '.
  * is what it has defined, generated and laid out by itself. Social DNA is never a card on the content
  * canvas, so choosing it shows the vocabulary map over the canvas instead (the kit's `vocabularyMap`).
  *
- * One graph, many canvases, and a picker for them at the top, set in the address (`?canvas=`):
+ * One graph, many canvases, listed under Knowledge in the tree, set in the address (`?canvas=`):
  * `space` (the default) is the space's own canvas — goals, work items and other records, with what only
  * makes sense inside one conversation left off unless placed; a record's id is a canvas somebody made
  * (a `CollectionBlock` of kind `canvas`), which draws what is placed on it, what was made on it and, muted,
@@ -77,6 +77,7 @@ export const CANVAS = { $: CANVAS_EXPR };
 
 /** A record's own page, which a double-click opens. */
 const RECORD_PAGE = "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId";
+const OPEN_RECORD: SchemaProp = { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }, { keep: false }] };
 
 /**
  * Which canvas is drawn, said in the address: `?canvas=space` (or none) for the space's own, `call` for
@@ -97,16 +98,13 @@ const ACTIVE_EXPR = `(${USER_CANVAS}) ? ${USER_CANVAS} : (${CANVAS_EXPR})`;
 const ACTIVE = { $: ACTIVE_EXPR };
 /** Where a record made on the canvas is filed: inside a made canvas, else in the space. */
 const HOME = { $: `(${USER_CANVAS}) ? ${USER_CANVAS} : spaceSettings.currentSpace.root` };
-
-/** What the picker's "New canvas" item answers with; never a canvas id. */
-const NEW_CANVAS = 'new';
-
-/** The made canvases, oldest first — the space's own, a `canvas` landmark of the same kind, is left to its own item. */
-const CANVASES = {
-  entity: 'CollectionBlock',
-  where: { kind: 'canvas' },
-  order: { createdAt: 'asc' },
-  subscribe: true,
+/** On the space's canvas a canvas card opens that canvas, any other its record's page. */
+const OPEN_RECORD_OR_CANVAS: SchemaProp = {
+  $if: {
+    condition: { $: "event.data.kind == 'canvas'" },
+    then: { $invoke: 'navigation.setParam', args: [CANVAS_PARAM, { $: 'event.recordId' }] },
+    else: OPEN_RECORD,
+  },
 };
 
 /** Places, not records: a call, a channel or a canvas is never a card, though it may hold a placement from before. */
@@ -208,7 +206,15 @@ const dnaMap: SchemaNode = vocabularyMap({
 });
 
 /** Where the bar says this is: the Social DNA in focus, or the canvas. */
-const CRUMBS: Crumb[] = [...dnaCrumbs(ON_DNA), { label: 'Canvas', when: `!(${ON_DNA})` }];
+const CRUMBS: Crumb[] = [
+  ...dnaCrumbs(ON_DNA),
+  {
+    label: {
+      $: `(${ON_USER}) ? [find(local.madeCanvases, { id: ${USER_CANVAS} })].map(c, c && c.title ? c.title : 'Untitled canvas')[0] : (${ON_CALL}) ? 'This call' : 'Canvas'`,
+    },
+    when: `!(${ON_DNA})`,
+  },
+];
 
 /**
  * "This call": the verbose canvas of one call — everything extracted from it, plus the space's records
@@ -275,50 +281,8 @@ const callGraph: SchemaNode = {
       onReview: inspect('event.recordId', { $: 'event.recordType' }, CALL_ID),
     }),
     onNodeClick: openInInspector(CALL_ID),
-    onNodeDoubleClick: { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }, { keep: false }] },
+    onNodeDoubleClick: OPEN_RECORD,
     focus: { $: 'navigation.params.card' },
-  },
-};
-
-/**
- * The picker between canvases: the space's own, each one somebody made, "This call" while in a call, and
- * a last item that makes a new one and opens it. It sets the address, which says which canvas is drawn;
- * the rest of the address (the card in focus) is left as it was.
- */
-const PICKED = `(${ON_USER}) ? ${USER_CANVAS} : (${ON_CALL}) ? 'call' : 'space'`;
-const canvasPicker: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: `!(${ON_DNA})` },
-    then: {
-      type: 'we-select',
-      props: {
-        size: 'sm',
-        options: {
-          $: `concat([{ label: 'Space canvas', value: 'space' }], local.madeCanvases.filter(c, c.id != (${CANVAS_EXPR})).map(c, { label: c.title ? c.title : 'Untitled canvas', value: c.id }), (${CALL_ID}) ? [{ label: 'This call', value: 'call' }] : [], [{ label: 'New canvas', value: '${NEW_CANVAS}' }])`,
-        },
-        value: { $: PICKED },
-        onChange: [
-          {
-            $if: {
-              condition: { $: `event.detail == '${NEW_CANVAS}'` },
-              then: {
-                $invoke: 'record.create',
-                args: ['CollectionBlock', { kind: 'canvas', title: 'Untitled canvas' }],
-                // Straight onto the new canvas.
-                onSuccess: [{ $invoke: 'navigation.setParam', args: [CANVAS_PARAM, { $: 'result.id' }] }],
-              },
-            },
-          },
-          {
-            $if: {
-              condition: { $: `event.detail != '${NEW_CANVAS}'` },
-              then: { $invoke: 'navigation.setParam', args: [CANVAS_PARAM, { $: 'event.detail' }] },
-            },
-          },
-        ],
-      },
-    },
   },
 };
 
@@ -357,7 +321,9 @@ const contentGraph = (made: boolean): SchemaNode => ({
               },
         ),
         ...(made ? { neighbours: true } : {}),
-        hideWhere: PLACES,
+        // The space's canvas draws the canvases as cards, which open on a double-click; none draws itself.
+        hideWhere: made ? PLACES : PLACES.filter((place) => place['data.kind'] !== 'canvas'),
+        ...(made ? {} : { hidden: [CANVAS] }),
         /*
           What each card weighs, whenever the tree is shown or the order is a reaction — read
           early so ordering by one is a re-sort rather than a reload. See `TREE_WEIGH`.
@@ -386,6 +352,8 @@ const contentGraph = (made: boolean): SchemaNode => ({
       CARD_STYLE,
       // Each kind in its colour; a card somebody coloured keeps its own, over it.
       KIND_CARD_RULES,
+      // A canvas of the space on the space's canvas: its name and glyph, no body.
+      { when: { 'data.kind': 'canvas' }, style: { content: '', icon: 'squares-four', height: 56 } },
       // A record of another canvas that a card here relates to: muted.
       ...(made
         ? [{ when: { 'data.neighbour': true }, style: { opacity: 0.6, borderColor: 'border-strong', borderWidth: 2 } }]
@@ -435,7 +403,7 @@ const contentGraph = (made: boolean): SchemaNode => ({
     // A line let go on empty canvas: the same chooser, and what is made is connected to its card.
     onEdgeDrop: askWhatGoesHere(ACTIVE),
     // Out of the canvas onto the page of the record, leaving the canvas's view choice behind.
-    onNodeDoubleClick: { $invoke: 'navigation.navigate', args: [{ $: RECORD_PAGE }, { keep: false }] },
+    onNodeDoubleClick: made ? OPEN_RECORD : OPEN_RECORD_OR_CANVAS,
     // A card opens in the inspector beside the canvas, which selects what the inspector shows.
     onNodeClick: openInInspector(),
     focus: { $: 'navigation.params.card' },
@@ -471,12 +439,11 @@ export const canvasPane: SchemaNode = {
     typeStyles: KIND_STYLES_QUERY,
     // Which canvas is the space's own: its `canvas` landmark.
     ...landmarksQuery(),
-    // The canvases somebody made, which the picker lists.
-    madeCanvases: CANVASES,
+    // The canvases somebody made, for the bar to name the one on screen.
+    madeCanvases: MADE_CANVASES,
   },
   children: [
     viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
-      canvasPicker,
       {
         type: '$if',
         props: {

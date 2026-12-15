@@ -14,6 +14,18 @@ import { VOCABULARY_NAMES } from './vocabulary.ts';
 export const PAGE_EXPR = "navigation.templateSegments[0] ?? ''";
 
 /**
+ * The canvases somebody made (`CollectionBlock` of kind `canvas`), oldest first, by kind rather than by
+ * where they are filed, so those made before they were filed in the space are found too. The space's
+ * own canvas, a `canvas` landmark of the same kind, is among them.
+ */
+export const MADE_CANVASES = {
+  entity: 'CollectionBlock',
+  where: { kind: 'canvas' },
+  order: { createdAt: 'asc' },
+  subscribe: true,
+};
+
+/**
  * The canvas: a page of the space like the Feed, at `/canvas`, which the tree's Canvas row goes to.
  *
  * A route, so a link to somebody's work on the canvas opens on the canvas and a docked page can be
@@ -185,8 +197,8 @@ export const SELECTED_EXPR = [
   // Social DNA in focus, on the canvas or its page: a class lights its row, with one of its records
   // chosen as well. The whole map has no one row to light.
   `: ${DNA_SHOWN} ? [${DNA_AT}].map(a, a == 'all' ? '' : startsWith(a, 'policy|') ? 'dnaprop|' + a : startsWith(a, 'model|') ? 'dna|model|' + split(a, '|')[1] : 'dnakind|' + a)[0]`,
-  // On the canvas, the record chosen there lights its Knowledge row, and with none the space's own row does.
-  `: (${IN_CANVAS}) ? (navigation.params.card ? 'item|' + navigation.params.cardType + '|' + navigation.params.card : 'knowledge|root')`,
+  // On the canvas, the record chosen there lights its Knowledge row, else a made canvas its own row, else the space's.
+  `: (${IN_CANVAS}) ? (navigation.params.card ? 'item|' + navigation.params.cardType + '|' + navigation.params.card : navigation.params.canvas && !(navigation.params.canvas in ['space', 'call']) ? 'canvas|' + navigation.params.canvas : 'knowledge|root')`,
   `: navigation.params.card && ${INSPECTED_DNA} ? 'dna|model|' + navigation.params.cardType`,
   `: (${PAGE_EXPR}) == 'record' ? 'call|' + navigation.params.id`,
   // A flow's page lights the flow's row under Social DNA, with one of its records open too.

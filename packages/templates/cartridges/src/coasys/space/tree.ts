@@ -28,6 +28,7 @@ import {
   GROUP_PAGES,
   IN_CANVAS,
   INSPECTOR_PANEL,
+  MADE_CANVASES,
   ROW_ID,
   SELECTED_EXPR,
   showDna,
@@ -158,6 +159,8 @@ const KNOWLEDGE_QUERIES = {
     when: { $: SPACE_CANVAS },
   },
   knowledgeLinks: { entity: 'Relationship', select: ['source', 'target'], limit: 1000, subscribe: true },
+  // The canvases somebody made, a row each under the space's own.
+  madeCanvases: MADE_CANVASES,
 };
 
 /**
@@ -222,6 +225,19 @@ const knowledgeRoot = treeRow({
   expandable: true,
   children: [knowledgeItems],
 });
+
+/** The canvases somebody made, a row each, by title: pressed, one opens (`ROW_PAGE`). Not nodes of the space's tree. */
+const canvasRows: SchemaNode = {
+  type: '$each',
+  props: { items: { $: `local.madeCanvases.filter(c, c.id != (${SPACE_CANVAS}))` }, as: 'madeCanvas' },
+  children: [
+    treeRow({
+      value: { $: "'canvas|' + madeCanvas.id" },
+      label: { $: "madeCanvas.title ? madeCanvas.title : 'Untitled canvas'" },
+      icon: 'squares-four',
+    }),
+  ],
+};
 
 /** A call still running carries a Live tag, so the way back into it is on the row. */
 export const LIVE = 'find(modules.call.liveCalls, { recordId: call.id })';
@@ -651,6 +667,22 @@ const addBundle = newButton('Add a bundle', {
   args: ['marketplace', { $: "weApp.spaces.marketplaceConfigured ? '/templates' : '/examples'" }],
 });
 
+/** Knowledge's +: make a canvas in the space and open it. */
+const newCanvas = newButton('New canvas', {
+  $invoke: 'record.create',
+  args: [
+    'CollectionBlock',
+    { kind: 'canvas', title: 'Untitled canvas' },
+    { parent: { id: { $: 'spaceSettings.currentSpace.root' }, relation: 'children', entity: 'CollectionBlock' } },
+  ],
+  onSuccess: [
+    {
+      $invoke: 'navigation.navigate',
+      args: [{ $: "navigation.spacePath + '/canvas'" }, { $: '{ query: { canvas: result.id } }' }],
+    },
+  ],
+});
+
 const socialDnaRows: SchemaNode[] = [
   {
     type: '$each',
@@ -719,7 +751,8 @@ const shutOnPhone = closeWhenCompact(
  * page was lit.
  */
 export const ROW_PAGE = [
-  `event.detail.value == '${KNOWLEDGE_ROOT}' ? { path: navigation.spacePath + '/canvas' }`,
+  `event.detail.value == '${KNOWLEDGE_ROOT}' ? { path: navigation.spacePath + '/canvas', query: { canvas: 'space' } }`,
+  `: startsWith(event.detail.value, 'canvas|') ? { path: navigation.spacePath + '/canvas', query: { canvas: ${ROW_ID} } }`,
   `: startsWith(event.detail.value, 'item|') ? { path: navigation.spacePath + '/canvas', query: { card: split(event.detail.value, '|')[2], cardType: split(event.detail.value, '|')[1] } }`,
   `: event.detail.value in [${GROUP_PAGES.map((p) => `'group|${p}'`).join(', ')}] ? { path: navigation.spacePath + '/' + ${ROW_ID} }`,
   `: startsWith(event.detail.value, 'bundle|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: 'all' } }`,
@@ -1135,7 +1168,7 @@ export const treeSection: SchemaNode = {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '200', gap: '300' },
       children: [
-        section('Knowledge', 'graph', 'Knowledge', [knowledgeRoot]),
+        section('Knowledge', 'graph', 'Knowledge', [knowledgeRoot, canvasRows], newCanvas),
         section('Space', 'squares-four', 'This space', [feedRow, calls, placedViewList]),
         section('Social DNA', 'dna', 'Social DNA', socialDnaRows, addBundle),
       ],
