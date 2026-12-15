@@ -647,7 +647,9 @@ describe('the Coasys cartridge', () => {
       it('is one mapping from a row to its page, which pressing and dragging both read', () => {
         expect(pageOf(KNOWLEDGE_ROOT)).toEqual({ path: '/space/s1/canvas', query: { canvas: 'space' } });
         expect(pageOf('canvas|k1')).toEqual({ path: '/space/s1/canvas', query: { canvas: 'k1' } });
-        expect(pageOf('bundle|space')).toEqual({ path: '/space/s1/dna', query: { dna: 'all' } });
+        expect(pageOf('bundle|space')).toEqual({ path: '/space/s1/dna', query: { dna: 'all', bundle: 'space' } });
+        expect(pageOf('bundle|pm')).toEqual({ path: '/space/s1/dna', query: { dna: 'all', bundle: 'pm' } });
+        expect(pageOf('bundle|all')).toEqual({ path: '/space/s1/dna', query: { dna: 'all', bundle: 'all' } });
         expect(pageOf('group|calls')).toEqual({ path: '/space/s1/calls' });
         expect(pageOf('call|c1')).toMatchObject({ path: expect.stringContaining('c1') });
         expect(pageOf('workflow|review')).toMatchObject({ query: { flow: 'review' } });
@@ -1177,15 +1179,22 @@ describe('the Coasys cartridge', () => {
         ) as Node[]
       ).find((c) => c.type === 'we-text')?.children?.[0];
     /** The "This space" row of Social DNA: the one the space's own shapes, flows and views sit under. */
-    const thisSpaceRow = () => (sections()[2].tree.children as Node[])[1];
+    const thisSpaceRow = () => bundleRows()[1];
+    /** Social DNA's rows under its All row: the bundles, then "This space". */
+    function bundleRows() {
+      return (sections()[2].tree.children as Node[]).slice(1);
+    }
 
     it('has four sections: Knowledge, the Space, Social DNA and Look, with no Views section', () => {
       const found = sections();
       expect(found.map((s) => s.title)).toEqual(['Knowledge', 'Space', 'Social DNA', 'Look']);
       expect(JSON.stringify(treeSection)).not.toContain('"Views","graph"');
-      const [knowledge, space, dna] = found.map((s) => s.tree.children as Node[]);
+      const [knowledge, space] = found.map((s) => s.tree.children as Node[]);
+      const dna = bundleRows();
       // The space's own row says it is the root.
       expect(JSON.stringify(knowledge[0])).toContain('"root"');
+      // The All row is first: every bundle's graph at once.
+      expect(found[2].tree.children![0].props?.value).toBe('bundle|all');
       // The space's own canvas row first, then one row for each canvas somebody made.
       expect(knowledge).toHaveLength(2);
       expect(knowledge[0].props?.value).toBe('knowledge|root');
@@ -1272,7 +1281,7 @@ describe('the Coasys cartridge', () => {
     */
     it('draws Shapes, Flows and Views as headings, never as rows to press', () => {
       const thisSpace = thisSpaceRow();
-      const [bundleEach] = sections()[2].tree.children as Node[];
+      const [bundleEach] = bundleRows();
       const inBundle = (bundleEach.children![0].children as Node[]).map((c) =>
         c.type === '$if' ? (c.props?.then as Node) : c,
       );
@@ -1345,7 +1354,7 @@ describe('the Coasys cartridge', () => {
           }>
         ).map((e) => `${e.slot.id}|${e.option.id}`);
       const isList = (n: Node) => n.type === '$each' && n.props?.as === 'entry';
-      const [bundleEach] = sections()[2].tree.children as Node[];
+      const [bundleEach] = bundleRows();
       const inBundle = look(bundleEach, isList)!;
       const inSpace = look(thisSpaceRow(), isList)!;
       // Under its bundle: the views the bundle brought, in its own slot.
@@ -1355,7 +1364,7 @@ describe('the Coasys cartridge', () => {
     });
 
     it("names a bundle's views plainly, and the space's own by their part", () => {
-      const [bundleEach] = sections()[2].tree.children as Node[];
+      const [bundleEach] = bundleRows();
       const isList = (n: Node) => n.type === '$each' && n.props?.as === 'entry';
       const labels = (root: unknown) => {
         const found: string[] = [];
@@ -1376,8 +1385,8 @@ describe('the Coasys cartridge', () => {
     });
 
     it('puts a + on each of "This space"\'s headings, and no action on its row or on a page row', () => {
-      const [, space, dna] = sections().map((s) => s.tree.children as Node[]);
-      const thisSpace = dna[1];
+      const [, space] = sections().map((s) => s.tree.children as Node[]);
+      const thisSpace = thisSpaceRow();
       // An action is a tooltip round a button, inside an `$if` where it is not always there.
       const tips = (row: Node) =>
         (row.children?.[0].children as Node[])
@@ -1459,7 +1468,7 @@ describe('the Coasys cartridge', () => {
           index: 1,
         });
         // The lists under Social DNA refuse drops, and place only what lands in the Space list.
-        const dna = sections()[2].tree.children as Node[];
+        const dna = bundleRows();
         const sources = [dna[0], dna[1]].flatMap((row) =>
           look(row, (n) => n.type === 'we-sortable') ? [look(row, (n) => n.type === 'we-sortable')!] : [],
         );
@@ -1659,9 +1668,21 @@ describe('the Coasys cartridge', () => {
         ],
       },
       vocabulary: { taskFlow: 'task-states' },
+      // Two bundles: Project management brings the shape and flow of tasks; Coasys, a person and delivery.
+      weApp: {
+        bundles: {
+          installed: [
+            { id: 'pm', name: 'Project management', shapes: ['ActionItem'], flows: ['task-states'] },
+            { id: 'coasys', name: 'Coasys', shapes: ['Person'], flows: ['delivery'] },
+          ],
+        },
+      },
       recordTypes: {
         spaceDefined: [{ id: 'shape-1', name: 'ActionItem', icon: 'check', version: 2 }],
-        creatable: [],
+        creatable: [
+          { value: 'ActionItem', label: 'Action item' },
+          { value: 'Person', label: 'Person', icon: 'user' },
+        ],
         declared: [
           { name: 'ActionItem', source: 'space', plumbing: false },
           { name: 'SignalType', source: 'core', plumbing: true },
@@ -1694,13 +1715,73 @@ describe('the Coasys cartridge', () => {
         { name: 'task-states', entities: ['TaskBlock'], field: 'status' },
         { name: 'delivery', entities: ['ActionItem'], field: '' },
       ]);
-      // The space's models, then other apps' — each once. WE's classes are not listed: the seed draws
-      // one only where something links to it.
-      expect((read(true, 'models') as { name: string }[]).map((m) => m.name)).toEqual(['ActionItem', 'Invoice']);
+      // The space's models, then other apps' and the bundles' — each once. WE's classes are not listed: the seed
+      // draws one only where something links to it.
+      expect((read(true, 'models') as { name: string }[]).map((m) => m.name)).toEqual([
+        'ActionItem',
+        'Invoice',
+        'Person',
+      ]);
       expect(read(true, 'templates')).toMatchObject([{ id: 'mine', renders: ['ActionItem'] }]);
       // Somebody who may not write a flow is not offered a card that makes one.
       expect(read(true, 'add')).toEqual({ flows: 'New flow', models: 'New shape' });
       expect(read(false, 'add')).toEqual({ models: 'New shape' });
+    });
+
+    describe('the bundle whose graph is drawn', () => {
+      it('lights the bundle row on screen, All where the address names none', () => {
+        const lit = (params: Record<string, string>) => at(['dna'], params)({ $: SELECTED_EXPR });
+        expect(lit({ dna: 'all' })).toBe('bundle|all');
+        expect(lit({ dna: 'all', bundle: 'pm' })).toBe('bundle|pm');
+        expect(lit({ dna: 'all', bundle: 'space' })).toBe('bundle|space');
+        // A shape's own page lights the shape.
+        expect(lit({ dna: 'model|Person', bundle: 'pm' })).toBe('dna|model|Person');
+      });
+
+      const graph = () => dnaGraphNode();
+      /** The names the seed is given for one choice of bundle (`?bundle=`; none is All). */
+      const drawn = (bundle?: string) => {
+        const read = (key: string) =>
+          at(['dna'], { dna: 'all', ...(bundle ? { bundle } : {}) }, dnaStores(true))(graph().seeds.options[key]);
+        const names = (key: string) => (read(key) as { id?: string; name: string }[]).map((e) => e.id ?? e.name);
+        return { flows: names('flows'), models: names('models'), templates: names('templates'), read };
+      };
+
+      it('draws only the bundle chosen: its shapes and its flows', () => {
+        expect(drawn('pm')).toMatchObject({ flows: ['task-states'], models: ['ActionItem'], templates: [] });
+        expect(drawn('coasys')).toMatchObject({ flows: ['delivery'], models: ['Person'], templates: [] });
+      });
+
+      it('draws what no bundle brought as "This space"', () => {
+        expect(drawn('space')).toMatchObject({ flows: [], models: ['Invoice'], templates: ['mine'] });
+      });
+
+      it('draws every bundle together, each card saying its bundle, when none is chosen or All is', () => {
+        for (const all of [drawn(), drawn('all')]) {
+          expect(all.flows).toEqual(['task-states', 'delivery']);
+          expect(all.models).toEqual(['ActionItem', 'Invoice', 'Person']);
+          expect(all.templates).toEqual(['mine']);
+        }
+        expect(drawn().read('flows')).toMatchObject([{ bundle: 'Project management' }, { bundle: 'Coasys' }]);
+        expect(drawn().read('models')).toMatchObject([
+          { name: 'ActionItem', bundle: 'Project management' },
+          { name: 'Invoice', bundle: 'This space' },
+          { name: 'Person', bundle: 'Coasys' },
+        ]);
+        // One bundle's graph does not name the bundle on each card.
+        expect(drawn('pm').read('models')).toMatchObject([{ bundle: '' }]);
+      });
+
+      it("offers a new shape or flow only where the space's own is drawn", () => {
+        expect(drawn('pm').read('add')).toEqual({});
+        expect(drawn('space').read('add')).toEqual({ flows: 'New flow', models: 'New shape' });
+        expect(drawn().read('add')).toEqual({ flows: 'New flow', models: 'New shape' });
+      });
+
+      it('draws a line between bundles heavier, and says so in the key', () => {
+        const props = graph() as unknown as { edgeStyle: { when: Record<string, unknown>; style: unknown }[] };
+        expect(props.edgeStyle.at(-1)).toEqual({ when: { 'data.across': true }, style: { width: 4 } });
+      });
     });
 
     it('lists every field of a model in its editor, saying what each relation refers to', () => {
@@ -1829,8 +1910,8 @@ describe('the Coasys cartridge', () => {
     it('shows Social DNA as a page of its own in Page mode, never the settings', () => {
       expect(JSON.stringify(treeSection)).not.toContain('"shell.openSpaceSettings","args":["vocabulary"');
       expect(spaceRoutes.map((route) => route.path)).toContain('/dna');
-      // The whole map has no one row to light: a bundle's row is the way in, not a place lit.
-      expect(at(['dna'], { dna: 'all' })({ $: SELECTED_EXPR })).toBe('');
+      // The graph of every bundle lights the All row.
+      expect(at(['dna'], { dna: 'all' })({ $: SELECTED_EXPR })).toBe('bundle|all');
       expect(at(['dna'], { dna: 'model|SignalType' })({ $: SELECTED_EXPR })).toBe('dna|model|SignalType');
       expect(at(['dna'], { dna: 'model|SignalType|like' })({ $: SELECTED_EXPR })).toBe('dna|model|SignalType');
       expect(at(['dna'], { dna: 'policy' })({ $: SELECTED_EXPR })).toBe('dnakind|policy');

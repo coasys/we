@@ -23,9 +23,10 @@ import {
   treeRow,
 } from '@we/template-kit';
 
-import { CAN_EDIT_FLOWS, FLOW_DEFINITIONS, MODEL, SPACE_CLASSES } from './dna.ts';
+import { BUNDLES, CAN_EDIT_FLOWS, FLOW_DEFINITIONS, MODEL, SPACE_CLASSES } from './dna.ts';
 import { countPill, liveDot } from './marks.ts';
 import {
+  BUNDLE_PARAM,
   callPath,
   channelPath,
   DNA_PARAM,
@@ -534,8 +535,6 @@ const chooseView: SchemaProp[] = showViewIn(VIEW_SLOT_OF, VIEW_OF);
   (`workflow|<name>`). WE's vocabulary classes and the policy are on the Social DNA page, as before.
 */
 
-const BUNDLES = 'weApp.bundles.installed';
-
 /** The flows the space has, by name. */
 const FLOW_NAMES = `${FLOW_DEFINITIONS}.map(f, f.name)`;
 
@@ -696,6 +695,8 @@ const newCanvas = newButton('New canvas', {
 });
 
 const socialDnaRows: SchemaNode[] = [
+  // Every bundle's graph at once, with the links between bundles.
+  treeRow({ value: 'bundle|all', label: 'All', icon: 'dna' }),
   {
     type: '$each',
     props: {
@@ -767,7 +768,7 @@ export const ROW_PAGE = [
   `: startsWith(event.detail.value, 'canvas|') ? { path: navigation.spacePath + '/canvas', query: { canvas: ${ROW_ID} } }`,
   `: startsWith(event.detail.value, 'item|') ? { path: navigation.spacePath + '/canvas', query: { card: split(event.detail.value, '|')[2], cardType: split(event.detail.value, '|')[1] } }`,
   `: event.detail.value in [${GROUP_PAGES.map((p) => `'group|${p}'`).join(', ')}] ? { path: navigation.spacePath + '/' + ${ROW_ID} }`,
-  `: startsWith(event.detail.value, 'bundle|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: 'all' } }`,
+  `: startsWith(event.detail.value, 'bundle|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: 'all', ${BUNDLE_PARAM}: ${ROW_ID} } }`,
   `: startsWith(event.detail.value, 'dna|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: ${DEF_KIND} + '|' + ${DEF_ID} } }`,
   `: startsWith(event.detail.value, 'channel|') ? { path: ${channelPath(ROW_ID)} }`,
   `: startsWith(event.detail.value, 'call|') ? { path: ${callPath(ROW_ID)} }`,
@@ -807,13 +808,13 @@ const onSelect: SchemaProp = [
       then: { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
     },
   },
-  // A bundle opens and closes on a press, as a group does, and opens the Social DNA page: the graph of the space's shapes, flows and templates.
+  // A bundle opens and closes on a press, as a group does, and opens the Social DNA page: the graph of that bundle's shapes and flows (All: every bundle's, and the links between them).
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'bundle|')" },
       then: [
         { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
-        revealOr(dnaPage("'all'")),
+        revealOr(dnaPage("'all'", ROW_ID)),
         shutOnPhone,
       ],
     },

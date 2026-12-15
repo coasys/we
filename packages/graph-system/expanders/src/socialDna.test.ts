@@ -216,6 +216,53 @@ describe('the social-dna seed', () => {
     expect(find(nodes, DNA_MODEL_TYPE, 'Person')).toMatchObject({ label: 'Somebody', data: { icon: 'user' } });
   });
 
+  describe('with several bundles', () => {
+    const board = { name: 'board', entities: ['Task'], field: 'status', steps: [], moves: [] };
+    const link = (edge: { type: string; source: string }, from: string) => edge.source.includes(from);
+
+    it('marks a line across bundles: a flow to a shape of another, a shape to a shape of another', async () => {
+      const { edges } = await seed({
+        flows: [
+          { ...board, bundle: 'Coasys' },
+          { name: 'review', entities: ['Note'], bundle: 'Coasys' },
+        ],
+        models: [
+          { name: 'Task', bundle: 'Project management' },
+          { name: 'Person', bundle: 'Coasys' },
+          { name: 'Note', bundle: 'Coasys' },
+        ],
+      });
+      const across = (e: (typeof edges)[number]) => e.data?.across === true;
+      // board (Coasys) changes Task (Project management); Task refers to Person (Coasys).
+      expect(edges.filter(across).map((e) => [e.type, e.source, e.target])).toEqual([
+        ['changes', clusterAddress(DNA_FLOW_TYPE, 'board'), model('Task')],
+        ['refers', model('Task'), model('Person')],
+      ]);
+      // A flow of Coasys on a shape of Coasys stays inside its bundle.
+      const review = edges.find((e) => link(e, 'review'))!;
+      expect(review.data).toBeUndefined();
+    });
+
+    it('marks nothing where the graph is one bundle, or says no bundle', async () => {
+      const { edges } = await seed({ flows: [board], models: [{ name: 'Task' }, { name: 'Person' }] });
+      expect(edges.length).toBeGreaterThan(0);
+      expect(edges.every((e) => e.data === undefined)).toBe(true);
+      // A shape only linked to (no bundle of its own here) is a reference, not a crossing.
+      const alone = await seed({ flows: [{ ...board, bundle: 'Coasys' }], models: [] });
+      expect(alone.edges.every((e) => e.data === undefined)).toBe(true);
+    });
+
+    it('says on a card which bundle it is from', async () => {
+      const { nodes } = await seed({
+        flows: [{ ...board, bundle: 'Coasys' }],
+        models: [{ name: 'Task', bundle: 'Project management' }, { name: 'Person' }],
+      });
+      expect(find(nodes, DNA_FLOW_TYPE, 'board').data?.note).toBe('0 steps · Coasys');
+      expect(find(nodes, DNA_MODEL_TYPE, 'Task').data?.note).toBe('shape · Project management');
+      expect(find(nodes, DNA_MODEL_TYPE, 'Person').data?.note).toBe('shape');
+    });
+  });
+
   it('ends a band with an add card only where one is asked for', async () => {
     const { nodes } = await seed({ add: { models: 'New model' } });
     expect(nodes).toEqual([
