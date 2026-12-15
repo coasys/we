@@ -7,7 +7,7 @@ import {
   workflowPane,
 } from '@we/template-kit';
 
-import { FLOW_DEFINITIONS } from './dna.ts';
+import { CAN_EDIT_FLOWS, FLOW_DEFINITIONS } from './dna.ts';
 import { dnaPage } from './paths.ts';
 
 /**
@@ -21,9 +21,6 @@ import { dnaPage } from './paths.ts';
  * the settings and the Workflows page use: the host's model dialogs (`shell.openRecordTypeEditor`), and the
  * kit's workflow editor, whose modals are mounted on the route.
  */
-
-/** Whoever administers the space may write its flows. */
-const CAN_EDIT_FLOWS = 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace';
 
 /** The seed's lists, each from the contract that holds it. */
 const SEED_OPTIONS = {

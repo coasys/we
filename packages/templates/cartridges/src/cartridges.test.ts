@@ -1138,7 +1138,7 @@ describe('the Coasys cartridge', () => {
         ) as Node[]
       ).find((c) => c.type === 'we-text')?.children?.[0];
     /** The "This space" row of Social DNA: the one the space's own shapes, flows and views sit under. */
-    const thisSpaceRow = () => (sections()[2].tree.children as Node[])[1].props?.then as Node;
+    const thisSpaceRow = () => (sections()[2].tree.children as Node[])[1];
 
     it('has three sections: Knowledge, the Space and Social DNA, with no Views section', () => {
       const found = sections();
@@ -1157,7 +1157,8 @@ describe('the Coasys cartridge', () => {
       // One bundle row for each bundle the space has, then the space's own.
       expect(dna[0].type).toBe('$each');
       expect((dna[0].props?.items as { $: string }).$).toContain('weApp.bundles.installed');
-      expect(labelOf(dna[1].props?.then as Node)).toEqual({ $: "'This space'" });
+      // Always there: its headings hold the + for the space's first shape, flow or view.
+      expect(labelOf(dna[1])).toEqual({ $: "'This space'" });
       // People is the strip above the tree, opening the people page, not a row with a row per member.
       expect(findNode(treeSection, (n) => (n.props as { value?: unknown })?.value === 'group|people')).toBeFalsy();
       expect(JSON.stringify(treeSection)).toContain("navigation.spacePath + '/people'");
@@ -1184,10 +1185,10 @@ describe('the Coasys cartridge', () => {
       expect(headings.map(labelOf)).toEqual(['Shapes', 'Flows', 'Shapes', 'Flows', 'Views']);
       for (const heading of headings) {
         expect(heading.slot).toBe('children');
-        // No caret, no actions, no badge: nothing on it to press.
         expect(heading.props?.expandable).toBeUndefined();
-        expect(JSON.stringify(heading)).not.toContain('onClick');
       }
+      // A bundle's headings have nothing to press; "This space"'s carry a + each (see below).
+      for (const heading of headings.slice(0, 2)) expect(JSON.stringify(heading)).not.toContain('onClick');
       // Each heading's value names its bundle, so two bundles' headings are never one row.
       expect(headings.every((h) => String((h.props?.value as { $: string }).$).startsWith("'bundlepart|' + "))).toBe(
         true,
@@ -1199,7 +1200,13 @@ describe('the Coasys cartridge', () => {
       expect(JSON.stringify(thisSpace.props?.value)).toContain("'bundle|' + 'space'");
       const kids = thisSpace.children as Node[];
       const order = kids.map((c) =>
-        c.type === '$if' ? String(labelOf(c.props?.then as Node)) : c.type === '$each' ? 'rows' : (c.type ?? '?'),
+        c.type === '$if'
+          ? String(labelOf(c.props?.then as Node))
+          : c.type === 'we-tree-item'
+            ? String(labelOf(c))
+            : c.type === '$each'
+              ? 'rows'
+              : (c.type ?? '?'),
       );
       // Heading and rows, twice, then the Views heading and its list.
       expect(order.slice(1)).toEqual(['Shapes', 'rows', 'Flows', 'rows', 'Views', 'undefined']);
@@ -1207,23 +1214,32 @@ describe('the Coasys cartridge', () => {
       expect(JSON.stringify(list)).toContain("'view|' + entry.slot.id + '|' + entry.option.id");
       expect(JSON.stringify(list)).toContain('Edit this view');
       expect(JSON.stringify(list)).not.toContain('Remove from Space');
-      // Every view of every slot is listed there, and the row counts them.
-      expect(JSON.stringify(thisSpace.props?.expandable)).toContain('flat(spaceSettings.viewSlots');
+      // Every view of every slot is listed there, and the row counts them; it always opens.
+      expect(JSON.stringify(thisSpace)).toContain('count(flat(spaceSettings.viewSlots');
+      expect(thisSpace.props?.expandable).toBe(true);
     });
 
-    it('puts the + for a view on "This space", and no copy action on any page row', () => {
+    it('puts a + on each of "This space"\'s headings, and no action on its row or on a page row', () => {
       const [, space, dna] = sections().map((s) => s.tree.children as Node[]);
+      const thisSpace = dna[1];
       // An action is a tooltip round a button, inside an `$if` where it is not always there.
       const tips = (row: Node) =>
         (row.children?.[0].children as Node[])
           .map((c) => (c.type === '$if' ? (c.props?.then as Node) : c))
           .flatMap((c) => (c.type === 'we-tooltip' ? [String(c.props?.content)] : []));
-      expect(tips(space[0])).not.toContain('Make a view from this page');
-      expect(tips(dna[1].props?.then as Node)).toEqual(['Make a view']);
-      // Only whoever runs the space, and where there is an editor, and a part to make it for.
-      expect(JSON.stringify(dna[1].props?.then)).toContain(
-        'shell && count(spaceSettings.viewSlots) > 0 && spaceSettings.canAdministerCurrentSpace',
+      expect(tips(space[0])).toEqual([]);
+      expect(tips(space[1])).toEqual([]);
+      expect(tips(thisSpace)).toEqual([]);
+      const headings = (thisSpace.children as Node[]).filter(
+        (c) => c.type === 'we-tree-item' && c.props?.heading === true,
       );
+      expect(headings.map(tips)).toEqual([['New shape'], ['New flow'], ['Make a view']]);
+      const [shape, flow, view] = headings.map((h) => JSON.stringify(h));
+      expect(shape).toContain('shell.openRecordTypeEditor');
+      expect(flow).toContain("'?new=1'");
+      expect(flow).toContain('workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace');
+      // Only whoever runs the space, and where there is an editor, and a part to make it for.
+      expect(view).toContain('shell && count(spaceSettings.viewSlots) > 0 && spaceSettings.canAdministerCurrentSpace');
     });
 
     /*
@@ -1288,7 +1304,7 @@ describe('the Coasys cartridge', () => {
         });
         // The lists under Social DNA refuse drops, and place only what lands in the Space list.
         const dna = sections()[2].tree.children as Node[];
-        const sources = [dna[0], dna[1].props?.then as Node].flatMap((row) =>
+        const sources = [dna[0], dna[1]].flatMap((row) =>
           look(row, (n) => n.type === 'we-sortable') ? [look(row, (n) => n.type === 'we-sortable')!] : [],
         );
         expect(sources.length).toBeGreaterThan(0);

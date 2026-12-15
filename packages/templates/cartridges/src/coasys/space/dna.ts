@@ -71,6 +71,8 @@ const MODELS_GROUP = `{ key: 'models', label: '${SOCIAL_DNA_LABELS.models}', cla
 export const CLASS_GROUPS = `[${MODELS_GROUP}]`;
 /** The flows a record can go through: written, not put away — Social DNA's Flows. */
 export const FLOW_DEFINITIONS = 'workflows.list.filter(f, !f.archived)';
+/** Whoever administers the space may write its flows. */
+export const CAN_EDIT_FLOWS = 'workflows.workflowsAvailable && spaceSettings.canAdministerCurrentSpace';
 
 export { DNA_AT };
 /** The kind in focus (`model`, `policy`), what of it (a class's name, a rule's words), and a record of the class. */

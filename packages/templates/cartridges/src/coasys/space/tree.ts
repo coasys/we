@@ -18,7 +18,7 @@ import {
   treeRow,
 } from '@we/template-kit';
 
-import { FLOW_DEFINITIONS, MODEL, SPACE_CLASSES } from './dna.ts';
+import { CAN_EDIT_FLOWS, FLOW_DEFINITIONS, MODEL, SPACE_CLASSES } from './dna.ts';
 import { countPill, liveDot } from './marks.ts';
 import {
   callPath,
@@ -463,7 +463,7 @@ const viewList = (entries: string, under: boolean): SchemaNode => {
 /** The Space list: the views the space placed under the Feed and the calls. */
 const placedViewList: SchemaNode = viewList(PLACED_VIEWS, false);
 
-/** The + that makes a view, from the "This space" row: the host's editor, for the part on screen. */
+/** The + on "This space"'s Views: the host's editor, making a view for the part on screen. */
 const newView: RowAction = {
   icon: 'plus',
   tooltip: 'Make a view',
@@ -504,9 +504,34 @@ const bundleFlows = (bundle: string) => `${bundle}.flows.filter(f, f in ${FLOW_N
 const OWN_SHAPES = `${SPACE_CLASSES}.map(c, c.id).filter(s, !${BUNDLES}.exists(b, s in b.shapes))`;
 const OWN_FLOWS = `${FLOW_NAMES}.filter(f, !${BUNDLES}.exists(b, f in b.flows))`;
 
-/** A quiet heading inside a bundle — Shapes, Flows — that goes nowhere. */
-const partHeading = (key: string, label: string): SchemaNode =>
-  treeRow({ nested: true, heading: true, value: { $: `'bundlepart|' + ${key} + '|${label}'` }, label });
+/** The + on "This space"'s Shapes: the host's dialog for a new shape. */
+const newShape: RowAction = {
+  icon: 'plus',
+  tooltip: 'New shape',
+  when: { $: 'spaceSettings.canAdministerCurrentSpace' },
+  onClick: { $invoke: 'shell.openRecordTypeEditor' },
+};
+
+/** The + on "This space"'s Flows: the Flows page, with its new-flow dialog open (`?new=1`). */
+const newFlow: RowAction = {
+  icon: 'plus',
+  tooltip: 'New flow',
+  when: { $: CAN_EDIT_FLOWS },
+  onClick: { $invoke: 'navigation.navigate', args: [{ $: `${FLOWS_PAGE} + '?new=1'` }] },
+};
+
+/**
+ * A quiet heading inside a bundle — Shapes, Flows, Views — that goes nowhere. Under "This space" it
+ * carries the + that makes one more of what it heads.
+ */
+const partHeading = (key: string, label: string, add?: RowAction): SchemaNode =>
+  treeRow({
+    nested: true,
+    heading: true,
+    value: { $: `'bundlepart|' + ${key} + '|${label}'` },
+    label,
+    ...(add ? { actions: [add] } : {}),
+  });
 
 /** One bundle: its name, its version and how much it brings, opening into its Shapes and Flows. */
 const bundleRow = (opts: {
@@ -517,18 +542,21 @@ const bundleRow = (opts: {
   flows: string;
   /** An expression for the views it holds, `{ slot, option }` each; none where it brings none. */
   views?: string;
-  actions?: RowAction[];
+  /**
+   * The space's own group: its headings are always there, each with a + for one more, so the first
+   * shape, flow or view has somewhere to be made.
+   */
+  own?: boolean;
 }): SchemaNode =>
   treeRow({
-    ...(opts.actions ? { actions: opts.actions } : {}),
     value: { $: `'bundle|' + ${opts.key}` },
     label: { $: opts.label },
     icon: 'dna',
     open: { $: `('bundle|' + ${opts.key}) in ${OPEN}` },
     onOpenChange: { $toggleLocalIn: 'openRows', value: { $: `'bundle|' + ${opts.key}` } },
-    expandable: {
-      $: `count(${opts.shapes}) + count(${opts.flows}) + ${opts.views ? `count(${opts.views})` : '0'} > 0`,
-    },
+    expandable: opts.own
+      ? true
+      : { $: `count(${opts.shapes}) + count(${opts.flows}) + ${opts.views ? `count(${opts.views})` : '0'} > 0` },
     badge: {
       type: 'Row',
       props: { gap: '100', ay: 'center' },
@@ -548,7 +576,12 @@ const bundleRow = (opts: {
       ],
     },
     children: [
-      { type: '$if', props: { condition: { $: `count(${opts.shapes}) > 0` }, then: partHeading(opts.key, 'Shapes') } },
+      opts.own
+        ? partHeading(opts.key, 'Shapes', newShape)
+        : {
+            type: '$if',
+            props: { condition: { $: `count(${opts.shapes}) > 0` }, then: partHeading(opts.key, 'Shapes') },
+          },
       {
         type: '$each',
         props: { items: { $: opts.shapes }, as: 'shape' },
@@ -562,7 +595,12 @@ const bundleRow = (opts: {
           }),
         ],
       },
-      { type: '$if', props: { condition: { $: `count(${opts.flows}) > 0` }, then: partHeading(opts.key, 'Flows') } },
+      opts.own
+        ? partHeading(opts.key, 'Flows', newFlow)
+        : {
+            type: '$if',
+            props: { condition: { $: `count(${opts.flows}) > 0` }, then: partHeading(opts.key, 'Flows') },
+          },
       {
         type: '$each',
         props: { items: { $: opts.flows }, as: 'flow' },
@@ -577,10 +615,12 @@ const bundleRow = (opts: {
       },
       ...(opts.views
         ? [
-            {
-              type: '$if',
-              props: { condition: { $: `count(${opts.views}) > 0` }, then: partHeading(opts.key, 'Views') },
-            },
+            opts.own
+              ? partHeading(opts.key, 'Views', newView)
+              : {
+                  type: '$if',
+                  props: { condition: { $: `count(${opts.views}) > 0` }, then: partHeading(opts.key, 'Views') },
+                },
             viewList(opts.views, true),
           ]
         : []),
@@ -610,21 +650,15 @@ const socialDnaRows: SchemaNode[] = [
       }),
     ],
   },
-  {
-    type: '$if',
-    props: {
-      condition: { $: `count(${OWN_SHAPES}) + count(${OWN_FLOWS}) + count(${ALL_VIEWS}) > 0` },
-      then: bundleRow({
-        key: "'space'",
-        label: "'This space'",
-        version: "''",
-        shapes: OWN_SHAPES,
-        flows: OWN_FLOWS,
-        views: ALL_VIEWS,
-        actions: [newView],
-      }),
-    },
-  },
+  bundleRow({
+    key: "'space'",
+    label: "'This space'",
+    version: "''",
+    shapes: OWN_SHAPES,
+    flows: OWN_FLOWS,
+    views: ALL_VIEWS,
+    own: true,
+  }),
 ];
 
 /** A class row's kind and name — `dna|model|<name>`. */
