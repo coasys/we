@@ -159,6 +159,115 @@ final class DeviceKeysTests: XCTestCase {
         XCTAssertEqual(keys.status().pending?.offerId, second.offerId)
     }
 
+    // MARK: A join's asks of the store
+
+    /// A clock the test moves: every ask and every sleep takes the time it is told.
+    private final class Clock {
+        var now: TimeInterval = 1000
+    }
+
+    private struct Ask: Equatable {
+        let method: String
+        let url: String
+        let body: String?
+        let deadline: TimeInterval
+    }
+
+    /// A claim for `keys` made pending on the store at `Self.storeURL`.
+    private func pendingClaim(_ keys: DeviceKeys) throws -> (offerId: String, claimUrl: String, body: String) {
+        _ = try keys.create()
+        let offer = offerString(Self.storeURL)
+        let prepared = try keys.prepareClaim(link: "https://coasys.id/o#\(offer.text)", hint: "Test phone")
+        return (prepared.offerId, prepared.claimUrl, prepared.body)
+    }
+
+    /// A claim whose POST got no answer is sent again by the wait, before any poll, and then only polled.
+    func testAClaimThatWasNotSentIsSentAgainByTheWait() throws {
+        let keys = try deviceKeys()
+        let claim = try pendingClaim(keys)
+        let clock = Clock()
+        var asks: [Ask] = []
+        var reachable = false
+        let poll = ClaimPoll(
+            keys: keys,
+            post: { url, json, deadline in
+                asks.append(Ask(method: "POST", url: url, body: json, deadline: deadline))
+                if !reachable { throw StoreHttp.Failure("down") }
+                clock.now += 1
+                return StoreHttp.Answer(status: 503, headers: [], body: Data())
+            },
+            get: { url, deadline in
+                asks.append(Ask(method: "GET", url: url, body: nil, deadline: deadline))
+                clock.now += 1
+                return StoreHttp.Answer(status: 503, headers: [], body: Data())
+            },
+            sleep: { clock.now += $0 },
+            uptime: { clock.now })
+
+        guard case .waiting(let state) = try poll.join(offerId: claim.offerId, claimUrl: claim.claimUrl, body: claim.body)
+        else { return XCTFail("an unsent claim waits") }
+        XCTAssertEqual(state, "unreachable")
+        XCTAssertEqual(asks.map(\.method), ["POST"])
+
+        reachable = true
+        _ = try poll.wait(seconds: 3)
+        XCTAssertEqual(asks.map(\.method).prefix(2), ["POST", "POST"])
+        XCTAssertEqual(asks[1].url, claim.claimUrl)
+        XCTAssertEqual(asks[1].body, claim.body)
+        XCTAssertTrue(asks.dropFirst(2).allSatisfy { $0.method == "GET" })
+        XCTAssertGreaterThan(asks.count, 2)
+    }
+
+    /// A wait stays with the offer it began with: once that claim is replaced it ends, and asks
+    /// nothing for the new one.
+    func testAWaitDoesNotPollTheClaimThatReplacedItsOffer() throws {
+        let keys = try deviceKeys()
+        _ = try pendingClaim(keys)
+        let clock = Clock()
+        var asks: [Ask] = []
+        let poll = ClaimPoll(
+            keys: keys,
+            post: { _, _, _ in throw StoreHttp.Failure("unused") },
+            get: { url, deadline in
+                asks.append(Ask(method: "GET", url: url, body: nil, deadline: deadline))
+                // The person cancels and starts another join while this ask is out.
+                try keys.cancelClaim()
+                let other = self.offerString(Self.storeURL)
+                _ = try keys.prepareClaim(link: "https://coasys.id/o#\(other.text)", hint: "Test phone")
+                throw StoreHttp.Failure("down")
+            },
+            sleep: { clock.now += $0 },
+            uptime: { clock.now })
+
+        XCTAssertThrowsError(try poll.wait(seconds: 30)) { XCTAssertTrue($0 is ClaimPoll.NoClaim, "\($0)") }
+        XCTAssertEqual(asks.count, 1)
+    }
+
+    /// Neither a request nor the pause after a failed one outlasts what is left of the wait.
+    func testARequestAndTheBackoffAreHeldToWhatIsLeftOfTheWait() throws {
+        let keys = try deviceKeys()
+        _ = try pendingClaim(keys)
+        let clock = Clock()
+        var asks: [Ask] = []
+        var sleeps: [TimeInterval] = []
+        let poll = ClaimPoll(
+            keys: keys,
+            post: { _, _, _ in throw StoreHttp.Failure("unused") },
+            get: { url, deadline in
+                asks.append(Ask(method: "GET", url: url, body: nil, deadline: deadline))
+                clock.now += 2.5
+                throw StoreHttp.Failure("down")
+            },
+            sleep: { sleeps.append($0); clock.now += $0 },
+            uptime: { clock.now })
+
+        guard case .waiting = try poll.wait(seconds: 3) else { return XCTFail("the store never answered") }
+        XCTAssertEqual(asks.count, 1)
+        XCTAssertTrue(asks[0].url.hasSuffix("&wait=3"), asks[0].url)
+        XCTAssertEqual(asks[0].deadline, 3 + ClaimPoll.slack)
+        XCTAssertEqual(sleeps, [0.5])
+    }
+
     func testSeedsSealedByOneKeychainKeyDoNotOpenUnderAnother() throws {
         let keys = try deviceKeys()
         _ = try keys.create()
@@ -399,7 +508,8 @@ final class DeviceKeysTests: XCTestCase {
         XCTAssertTrue(reason.contains("Can't connect."), reason)
         XCTAssertTrue(server.seen.contains { $0.method == "POST" })
         XCTAssertTrue(pending)
-        XCTAssertEqual(try identity.pendingIdentity(), did)
+        // `pending` means the phone kept the identity to retry: a missing record is a failure here.
+        XCTAssertEqual(try XCTUnwrap(identity.pendingIdentity()), try XCTUnwrap(did))
 
         flow.cancel()
         XCTAssertThrowsError(try flow.step(input: .tryAgain)) {
@@ -594,6 +704,10 @@ final class TestServer: @unchecked Sendable {
     private var requests: [Seen] = []
     private var handler: (Seen) -> Answer = { _ in (503, [:], Data(#"{"error":"busy"}"#.utf8)) }
     private var isStopped = false
+    /// Set once a connection of `stop`'s own has been made to wake `accept`.
+    private var isWoken = false
+    /// Set by the thread that accepts, as it closes the listener: the only place that does.
+    private var isClosed = false
     /// Signalled when the thread that accepts has closed the listener.
     private let closed = DispatchSemaphore(value: 0)
     private let port: sockaddr_in
@@ -630,6 +744,7 @@ final class TestServer: @unchecked Sendable {
         Thread.detachNewThread { [weak self, closed] in
             defer {
                 close(descriptor)
+                self?.lock.withLock { self?.isClosed = true }
                 closed.signal()
             }
             while true {
@@ -648,21 +763,25 @@ final class TestServer: @unchecked Sendable {
     /// Stops serving and, unless a client holds the thread past the wait, returns with the port
     /// refusing connections.
     func stop() {
-        let isFirst: Bool = lock.withLock {
-            defer { isStopped = true }
-            return !isStopped
+        // The wake is owed until one has been made, or the thread has closed the listener. A call
+        // that could not make it (no descriptor to spare) leaves it owed, for a later call to retry.
+        let owed: Bool = lock.withLock {
+            isStopped = true
+            return !isClosed && !isWoken
         }
-        guard isFirst else { return }
+        guard owed else { return }
         // A connection of our own wakes `accept`.
         let wake = socket(AF_INET, SOCK_STREAM, 0)
         guard wake >= 0 else { return }
         defer { close(wake) }
         var address = port
-        _ = withUnsafePointer(to: &address) { pointer in
+        let connected = withUnsafePointer(to: &address) { pointer in
             pointer.withMemoryRebound(to: sockaddr.self, capacity: 1) { raw in
-                connect(wake, raw, socklen_t(MemoryLayout<sockaddr_in>.size))
+                connect(wake, raw, socklen_t(MemoryLayout<sockaddr_in>.size)) == 0
             }
         }
+        guard connected else { return }
+        lock.withLock { isWoken = true }
         _ = closed.wait(timeout: .now() + 2)
     }
 

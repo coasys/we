@@ -57,11 +57,11 @@ These follow a person's path through the built web app: real Chrome, a real exec
 people on it. They are the only tests that use the app as it ships, with its CSP, its connect flow and
 its bundle.
 
-| Suite        | Where                            | Runner · suffix             | CI                                                      |
-| ------------ | -------------------------------- | --------------------------- | ------------------------------------------------------- |
-| `calls`      | `apps/we-web/e2e/calls.e2e.mjs`  | `node --test` · `*.e2e.mjs` | ad4m's CI                                               |
-| `spaces`     | `apps/we-web/e2e/coasys-spaces/` | `node --test` · `*.e2e.mjs` | stub tier: ad4m's CI. Real tier: ad4m's nightly (below) |
-| `feed-scale` | `apps/we-web/e2e/feed-scale/`    | `node --test` · `*.e2e.mjs` | ad4m's nightly, `scripts/feed-scale.sh` there (below)   |
+| Suite        | Where                            | Runner · suffix             | CI                                                              |
+| ------------ | -------------------------------- | --------------------------- | --------------------------------------------------------------- |
+| `calls`      | `apps/we-web/e2e/calls.e2e.mjs`  | `node --test` · `*.e2e.mjs` | none: run locally                                               |
+| `spaces`     | `apps/we-web/e2e/coasys-spaces/` | `node --test` · `*.e2e.mjs` | stub tier: none, run locally. Real tier: ad4m's nightly (below) |
+| `feed-scale` | `apps/we-web/e2e/feed-scale/`    | `node --test` · `*.e2e.mjs` | ad4m's nightly, `scripts/feed-scale.sh` there (below)           |
 
 Steps more than one journey takes, such as making a space or reading the call bar, live in
 `apps/we-web/e2e/steps/`. A step belongs there once a second journey needs it. The package scripts

@@ -53,7 +53,9 @@ Two binaries go into the package, and a build can be handed both:
 | `AD4M_EXECUTOR` | the executor                         | the seed's, or the pinned commit's download                                         |
 | `AD4M_CUSTODY`  | the custody service (`ad4m-custody`) | built from `AD4M_CHECKOUT`, or from the pinned commit (`scripts/build-custody.mjs`) |
 
-A relative path is taken from the repository root.
+A relative `AD4M_EXECUTOR` or `AD4M_CUSTODY` is taken from the repository root. `AD4M_CHECKOUT` is
+resolved from the working directory, which is `apps/we-electron` during `electron:build`, so give it an
+absolute path.
 
 ## The executor: how the app runs it
 

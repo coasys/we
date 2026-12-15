@@ -152,9 +152,12 @@ enum CallerDelivery {
     }
 
     /// The script that gives `message`, a JSON object as Capacitor's `fromNative` reads it, to the
-    /// document marked `mark`; nil when `mark` is not a mark.
+    /// document marked `mark`; nil when `mark` is not a mark. The script evaluates to `true` when it
+    /// gave the message and `false` when the document is not the marked one, so the caller can
+    /// release what the answer named: no page will be told of it.
     static func script(mark: String, message: String) -> String? {
         guard isMark(mark) else { return nil }
-        return "if (window.\(property) === \"\(mark)\") window.Capacitor.fromNative(\(message));"
+        return "(function () { if (window.\(property) === \"\(mark)\") "
+            + "{ window.Capacitor.fromNative(\(message)); return true; } return false; })();"
     }
 }

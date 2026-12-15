@@ -26,7 +26,7 @@ env vars and CI homes: `docs/testing/e2e.md`.
 |---|---|---|---|---|
 | **Browser layout** — real Chrome, no executor | `packages/app-shell/tests/browser/`; `3-primitives/src/*.browser.test.ts` | own runner (`run.mjs`); vitest · `.browser.test.ts` | `pnpm e2e browser-layout`, `pnpm e2e primitives-browser` | `build.yaml` test job |
 | **Live contract** — one surface against a real executor | `packages/backend-system/ad4m/tests/live/` | vitest · `.live.ts` | `pnpm e2e backend-live` (= `pnpm verify:ad4m`) | ad4m's CI |
-| **Journey** — the built app, a person's path through it | `apps/we-web/e2e/` (steps in `e2e/steps/`) | node:test · `.e2e.mjs` | `pnpm e2e calls`, `pnpm e2e spaces [--tier stub\|real] [--only v1,v2]` | ad4m's CI (stub tier); real tier: the ad4m nightly |
+| **Journey** — the built app, a person's path through it | `apps/we-web/e2e/` (steps in `e2e/steps/`) | node:test · `.e2e.mjs` | `pnpm e2e calls`, `pnpm e2e spaces [--tier stub\|real] [--only v1,v2]` | no CI job runs `calls` or the stub tier (run them locally); real tier: the ad4m nightly |
 
 Every live test runs a fresh **multi-user** executor from the same chooser, as a hosted node does, and
 signs up an account on it. The spaces suite is the coasys-spaces product suite (space, call and
