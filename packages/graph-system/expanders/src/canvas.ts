@@ -749,7 +749,7 @@ export function canvasSeed(): SeedSource {
         nobody could see, an `origin` the "this call" filter needed and never got).
       */
       const pullInclude = (entity: string) =>
-        orNothing({ ...cardFields(), ...includeFor(entity), ...origin, ...madeBy });
+        orNothing({ ...declaredFields(entity, true), ...includeFor(entity), ...origin, ...madeBy });
       /*
         The bound on the cards, the same for the placed and the unplaced: `limit` of each kind the
         canvas holds. The placements get it to themselves. They used to share one read with the

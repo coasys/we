@@ -1821,6 +1821,42 @@ describe('canvasSeed — model relations', () => {
     );
   });
 
+  it('still pulls a card whose kind does not declare the relation `sizeBy` counts', async () => {
+    /*
+      The pull reads each pulled kind with the projections `sizeBy` adds — and a backend refuses a
+      one-kind read that counts a relation the kind never declared, which dropped every pulled card
+      of that kind. `declaredFields` is what the connection and group reads already filter by; the
+      pull has to filter the same way. `Position` declares `about` but no `children`.
+    */
+    const { context: base } = context({
+      Placement: [{ id: 'p1', node: 't1', nodeType: 'DiscussionTopic', x: 0, y: 0 }],
+      DiscussionTopic: [{ id: 't1', title: 'Roadmap' }],
+      Position: [{ id: 'pos1', text: 'Ship it', about: 't1' }],
+    });
+    const query = base.query;
+    base.query = async (request: ExpanderQuery) => {
+      // Refuse what the backend refuses: a count projection over an undeclared relation, on a
+      // one-kind read. A read over several kinds reads each row as its own kind and never refuses.
+      if (!Array.isArray(request.entity)) {
+        const shape = SHAPES.find((s) => s.name === request.entity);
+        for (const [key, spec] of Object.entries(request.include ?? {})) {
+          const from = key.startsWith('$') ? (spec as { from?: string }).from : undefined;
+          if (from && !shape?.relations.some((relation) => relation.name === from)) {
+            throw new Error(`cannot count ${from}: ${request.entity} does not declare it`);
+          }
+        }
+      }
+      return query(request);
+    };
+
+    const { nodes } = await canvasSeed().seed(
+      { canvas: 'b1', relations: { children: true }, sizeBy: 'children' },
+      base,
+    );
+
+    expect(nodes.map((n) => n.id)).toContain(position('pos1'));
+  });
+
   it('pulls children a parent lists, where the foreign key sits on the child', async () => {
     // A `hasMany`/`belongsTo` is found by drilling the child table (`scope`) — the parent row's
     // own field is only a cache of that and not always hydrated.
