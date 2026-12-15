@@ -27,6 +27,7 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import type { ReactivityPort } from '@we/reactivity';
 import { createTestReactivity } from '@we/reactivity/testing';
 import { HOST_CONTRACTS, REACTIVE_ACCESSOR, statusName } from '@we/schema-shared';
+import { vi } from 'vitest';
 
 import { composeStores, type StoreCompositionDeps } from '../../src/shared/composeStores';
 import { createCredential } from '../../src/shared/credential';
@@ -701,12 +702,38 @@ const snapshot = (host: Host, path: string): string =>
     ),
   );
 
-const tick = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms));
+/*
+  The `crypto.subtle` calls not answered yet. Node answers them from its thread pool, which the fake
+  clock does not drive, and the operations call `digest` for the ids they make: on a busy machine an
+  answer can come after any number of fake milliseconds. Counted here so `tick` can wait for them.
+*/
+const subtleCalls = new Set<Promise<unknown>>();
+const subtle = globalThis.crypto.subtle as unknown as Record<string, (...args: unknown[]) => Promise<unknown>>;
+for (const name of ['digest', 'sign', 'verify', 'generateKey', 'importKey', 'exportKey']) {
+  const original = subtle[name].bind(globalThis.crypto.subtle);
+  subtle[name] = (...args) => {
+    const call = original(...args);
+    subtleCalls.add(call);
+    call.then(
+      () => subtleCalls.delete(call),
+      () => subtleCalls.delete(call),
+    );
+    return call;
+  };
+}
+
+/** Let `ms` pass. On the fake clock, first wait for the `crypto.subtle` calls still out. */
+const tick = async (ms: number): Promise<unknown> => {
+  if (!vi.isFakeTimers()) return new Promise((resolve) => setTimeout(resolve, ms));
+  while (subtleCalls.size) await Promise.allSettled([...subtleCalls]);
+  return vi.advanceTimersByTimeAsync(ms);
+};
 
 /**
  * Wait until nothing any contract reads has changed for a while: the host has finished answering.
  * A store's write lands on its own time — a backend round trip, a live query pushing — so there is
- * no promise to wait on that means "done", only the state staying where it is.
+ * no promise to wait on that means "done", only the state staying where it is. A case runs on
+ * Vitest's fake clock (`runContractCase`), so the quiet window is clock time, not real waiting.
  */
 async function settle(host: Host, quietMs = 400, ceilingMs = 8000): Promise<void> {
   let last = STATE_MEMBERS.map((path) => snapshot(host, path)).join('\n');
@@ -1068,6 +1095,18 @@ async function peersArrived(host: Host, input: ContractCaseInput): Promise<void>
 
 /** Run one case: build its world, open the host where it says, act, and report what changed. */
 export async function runContractCase(input: ContractCaseInput, kit: ContractHostKit): Promise<ContractOutcome> {
+  // The stores' timers (coalescing, quiet windows, heartbeats) and every wait here run on a fake
+  // clock that `tick` moves on: a case takes the time its work takes, not the time its timers name.
+  // Only these: with Vitest's whole default set, the cases that decode a picture never finish it.
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout', 'setInterval', 'clearInterval', 'Date'] });
+  try {
+    return await runCase(input, kit);
+  } finally {
+    vi.useRealTimers();
+  }
+}
+
+async function runCase(input: ContractCaseInput, kit: ContractHostKit): Promise<ContractOutcome> {
   for (const path of input.observe) {
     if (!STATE_SET.has(path)) throw new Error(`${input.id}: ${path} is not a state member of any contract`);
   }
