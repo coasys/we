@@ -336,8 +336,11 @@ export class GraphEngine {
   private disposed = false;
   /** What the layout last complained about, so a new arrangement can retire it. */
   private layoutWarnings: string[] = [];
-  /** A refresh is running. See {@link refresh} for why a second one queues rather than joining in. */
-  private refreshing = false;
+  /**
+   * The refresh cycle in flight, or null. A second request while one runs folds into it and answers
+   * with this same promise — see {@link refresh} for why a second one queues rather than joining in.
+   */
+  private refreshing: Promise<void> | null = null;
   private refreshPending = false;
   /** A refresh queued behind the running one asked for its reads to be fetched — see {@link refresh}. */
   private refreshFetches = false;
@@ -754,20 +757,43 @@ export class GraphEngine {
     if (this.refreshing) {
       this.refreshPending = true;
       if (!watched) this.refreshFetches = true;
-      return;
+      /*
+        The request is part of the running cycle now, so the cycle's promise is this call's answer:
+        resolving early would tell a caller the rows it asked about have landed when only the first
+        pass of them has — the relayout a sizing change defers runs against the second read.
+      */
+      return this.refreshing;
     }
-    this.refreshing = true;
     let fromWatches = watched;
-    try {
-      do {
-        this.refreshPending = false;
-        this.refreshFetches = false;
-        await this.refreshOnce(fromWatches);
-        fromWatches = !this.refreshFetches;
-      } while (this.refreshPending && !this.disposed);
-    } finally {
-      this.refreshing = false;
-    }
+    /*
+      The cycle's promise is installed before its body runs, not after. `loadSeeds` announces its
+      status synchronously inside `refreshOnce`'s begin, and a listener asking for a refresh in that
+      window reads `refreshing` — assigned afterwards it would still read `null`, so the request
+      would start a second cycle and supersede this one's reads rather than queue one more pass.
+    */
+    let settle!: () => void;
+    let fail!: (error: unknown) => void;
+    const cycle = new Promise<void>((resolve, reject) => {
+      settle = resolve;
+      fail = reject;
+    });
+    this.refreshing = cycle;
+    void (async () => {
+      try {
+        do {
+          this.refreshPending = false;
+          this.refreshFetches = false;
+          await this.refreshOnce(fromWatches);
+          fromWatches = !this.refreshFetches;
+        } while (this.refreshPending && !this.disposed);
+        settle();
+      } catch (error) {
+        fail(error);
+      } finally {
+        this.refreshing = null;
+      }
+    })();
+    return cycle;
   }
 
   private async refreshOnce(fromWatches = false): Promise<void> {

@@ -69,6 +69,7 @@ export {
   reifiedEdgeFrom,
 } from './reified';
 export { canvasSeed, type CanvasSeedOptions, PLACEMENT_UNSET, placementPosition, placementStyle } from './canvas';
+export { WEIGHT_BASE, WEIGHT_DOT, WEIGHT_STEPS, weightBox, weightFields, weightStep } from './canvasWeight';
 export {
   type Aggregate,
   effectiveAggregate,

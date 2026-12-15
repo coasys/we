@@ -7,7 +7,7 @@
  * the cartridge's own shapes are counted as known: the errors that are really the template's.
  */
 
-import { resolveStyle } from '@we/graph-core';
+import { nodeVisual, resolveStyle } from '@we/graph-core';
 import {
   buildValidationContext,
   bundleThemes,
@@ -890,6 +890,45 @@ describe('the Coasys cartridge', () => {
             'pan-zoom',
           ]),
         );
+      });
+
+      /*
+        The overlay's layout is always `manual`, but it shares the host's `local.treeMode` — which the
+        size rules used to read. With the Feed in a tree, a card somebody had given a size drew as a
+        dot anyway: the dot condition belonged to a mode this view is never in.
+      */
+      describe('cards sized by what they hold', () => {
+        /** The overlay's nodeStyle, its `$` entries answered against the locals the host supplies. */
+        const rulesOf = (local: Record<string, unknown>) =>
+          (view().nodeStyle as unknown[]).flatMap((entry) =>
+            entry && typeof entry === 'object' && '$' in entry
+              ? (at(['canvas'], {}, { local, recordTypes: { kinds: [] } })(entry) as never[])
+              : [entry],
+          );
+        /** A graph's node, as the style resolver reads one. */
+        type GraphNode = Extract<Parameters<typeof resolveStyle>[0], { kind: string }>;
+        const card = (data: GraphNode['data']): GraphNode => ({
+          id: 'c1',
+          kind: 'entity',
+          type: 'TaskBlock',
+          label: 'c1',
+          data,
+        });
+        /** What the resolved rules draw for a card. */
+        const drawn = (node: ReturnType<typeof card>, local: Record<string, unknown>) =>
+          nodeVisual(node, resolveStyle(node, rulesOf(local) as never) as never, new Map()) as { shape?: string };
+
+        // The discriminating state: the preference on and the Feed drawn as a tree.
+        const treed = { callView: { id: 'call-1' }, spaceLandmarks: feedCanvas, treeMode: true, sizeByContents: true };
+
+        it('keeps a size somebody chose, whatever mode the Feed is in', () => {
+          // An empty card that was placed and sized: its stamp says leaf, its placement a chosen box.
+          expect(drawn(card({ sizeForm: 'dot', canvasWidth: 360, canvasHeight: 240 }), treed).shape).toBe('card');
+        });
+
+        it('dots a card holding nothing that nobody sized', () => {
+          expect(drawn(card({ sizeForm: 'dot' }), treed).shape).toBe('circle');
+        });
       });
 
       it('writes what is arranged in it against the call, and nothing against the Feed', () => {
@@ -1930,7 +1969,11 @@ describe('the Coasys cartridge', () => {
       });
 
       it('gives every card one box in the tree, and its own on the canvas', () => {
-        expect(graphJson).toContain("local.treeMode ? ((local.cardSize == 'sm'");
+        // In the tree the box is the stamped size step when "size by contents" is on,
+        // the uniform card size otherwise; on the canvas it is the card's own.
+        expect(graphJson).toContain(
+          "local.treeMode ? ((local.sizeByContents) ? { from: 'data.sizeWidth' } : ((local.cardSize == 'sm'",
+        );
         expect(graphJson).toContain("{ from: 'data.canvasWidth' }");
       });
 

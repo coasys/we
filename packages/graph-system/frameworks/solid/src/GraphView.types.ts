@@ -898,7 +898,14 @@ export interface NodeAction {
   value?: { from: string };
   /** The tooltip, and the accessible name — an icon with neither is a button nobody can identify. */
   title?: string;
-  /** Offered only on nodes this matches. Omit for every node. */
+  /**
+   * Offered only on nodes this matches. Omit for every node.
+   *
+   * The clause is matched against the node plus one extra key: `shape`, the shape its style rules
+   * resolved to (`'card'`, `'circle'`, …). That is how a control that only a card can answer — one
+   * editing `cardShape` or `contentScale`, which `nodeVisual` reads for nothing else — keeps off a
+   * node drawn as a dot, a state a node's own fields cannot always spell out.
+   */
   when?: MatchClause;
   /**
    * What kind of answer this is, said in colour: `positive` for the one that keeps something,

@@ -259,6 +259,24 @@ describe('card content', () => {
   });
 });
 
+describe('the label', () => {
+  const dot = { id: 'd1', kind: 'entity' as const, type: 'Thing', label: 'a leaf' };
+
+  it('carries the zoom a rule keeps the label for through to the visual', () => {
+    // A dot that is only a mark until somebody points at it — the renderer hides the caption below
+    // the threshold, and hover or selection overrides it.
+    const visual = nodeVisual(dot, { shape: 'circle', labelMinZoom: 1000 }, NO_METRICS);
+
+    expect(visual.labelMinZoom).toBe(1000);
+  });
+
+  it('leaves the field off a visual whose style never asked', () => {
+    const visual = nodeVisual(dot, { shape: 'circle' }, NO_METRICS);
+
+    expect(visual.labelMinZoom).toBeUndefined();
+  });
+});
+
 describe('rule lists built from data', () => {
   it('flattens a nested group so a mapped rule sits among hand-written ones', () => {
     // A schema cannot merge two arrays — `$concat` joins strings — so a template that wants a base

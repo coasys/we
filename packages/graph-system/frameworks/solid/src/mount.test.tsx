@@ -1303,3 +1303,122 @@ describe('holding on to a selection', () => {
     expect(seen).toEqual([]);
   });
 });
+
+/**
+ * The contain a `reframeOn` change owes, while the seeds are still re-reading.
+ *
+ * The deferral is on purpose — `sizeBy` rides the canvas seed's `refreshOptions`, so asking for
+ * bigger cards is a refresh and a `reframeOn` change in the same flush, and the contain has to wait
+ * for the rows it would frame. What it must not do is run once a newer layout request has taken
+ * over the camera: a relayout on the arrangement the user moved on from, against whatever they have
+ * looked at since.
+ */
+describe('a contain deferred behind a seed refresh', () => {
+  async function until(check: () => boolean, tries = 50): Promise<void> {
+    for (let i = 0; i < tries && !check(); i++) await new Promise((r) => setTimeout(r, 10));
+  }
+
+  it('does not run once a newer layout request has asked for the camera', async () => {
+    type Props = Parameters<typeof GraphView>[0];
+    const layouts: Record<string, unknown>[] = [];
+    const releases: (() => void)[] = [];
+    let holding = false;
+    const host: NonNullable<Props['host']> = {
+      query: () =>
+        holding
+          ? new Promise<Record<string, unknown>[]>((resolve) => releases.push(() => resolve([])))
+          : Promise.resolve([]),
+      trace: (event, detail) => {
+        if (event === 'layout') layouts.push(detail ?? {});
+      },
+      defaultDataset: () => 'ds',
+      // The canvas seed only reads what the deployment declares — with no `Placement` shape it
+      // answers an empty graph without a single query, and nothing below ever holds.
+      models: () => [{ name: 'Placement', properties: [], relations: [] }],
+    };
+    const [seeds, setSeeds] = createSignal<Props['seeds']>({
+      source: 'canvas',
+      options: { canvas: 'b1', pending: [] as string[] },
+    });
+    const [layout, setLayout] = createSignal<Props['layout']>({ type: 'manual' });
+    const [reframe, setReframe] = createSignal('one');
+    const el = document.createElement('div');
+    document.body.append(el);
+    dispose = render(() => <GraphView seeds={seeds()} layout={layout()} reframeOn={reframe()} host={host} />, el);
+    await until(() => layouts.some((t) => t.layout === 'manual'));
+
+    // A sizing change arrives as a refresh: the read starts and is held mid-flight.
+    holding = true;
+    setSeeds({ source: 'canvas', options: { canvas: 'b1', pending: ['p1'] } });
+    await until(() => releases.length > 0);
+    expect(releases).toHaveLength(1);
+
+    // The reframe the same click asked for defers behind it — then a layout swap takes the camera.
+    setReframe('two');
+    await until(() => false, 2);
+    setLayout({ type: 'force' });
+    await until(() => layouts.some((t) => t.layout === 'force'));
+
+    holding = false;
+    releases.forEach((release) => release());
+    // The refresh lands and lays out the arrangement it found — the deferred callback's turn arrives.
+    await until(() => layouts.some((t) => t.layout === 'force' && t.swapping === false));
+    await until(() => false, 2);
+
+    expect(layouts.some((t) => t.layout === 'force' && t.swapping === true)).toBe(true);
+    expect(layouts.filter((t) => t.fit === 'contain')).toHaveLength(0);
+  });
+});
+
+/*
+  A `when` clause can ask for the shape the node was *drawn* as — `{ shape: 'card' }` — which is the
+  only question a card's own controls want answered. On a dot `nodeVisual` never reads `cardShape`
+  or `contentScale`, so a Shape or Content-size control offered there writes a field nothing shows.
+*/
+describe('an action that asks for a card', () => {
+  async function until(check: () => boolean, tries = 50): Promise<void> {
+    for (let i = 0; i < tries && !check(); i++) await new Promise((r) => setTimeout(r, 10));
+  }
+
+  const propOf = (host: HTMLElement, selector: string, name: string) =>
+    (host.querySelector(selector) as unknown as Record<string, unknown> | null)?.[name];
+
+  const task = (id: string, data: Record<string, string | number>) => ({
+    id: entityAddress('ds', 'TaskBlock', id),
+    kind: 'entity' as const,
+    type: 'TaskBlock',
+    label: id,
+    data: { x: 0, y: 0, ...data },
+  });
+  // The canvas's own pair of rules in miniature: a card base, then the leaf drawn as a dot.
+  const nodeStyle: Parameters<typeof GraphView>[0]['nodeStyle'] = [
+    { style: { shape: 'card', width: 160, height: 80 } },
+    { when: { 'data.sizeForm': 'dot' }, style: { shape: 'circle', size: 12 } },
+  ];
+  const shapeAction = { id: 'cardShape', icon: 'shapes', title: 'Shape', when: { shape: 'card' } };
+
+  const drawn = (nodes: ReturnType<typeof task>[], focus: string) =>
+    mount({
+      seeds: { literal: true, nodes, edges: [] },
+      layout: { type: 'manual' },
+      nodeStyle,
+      nodeActions: [shapeAction],
+      focus,
+    });
+
+  it('is not offered on a node drawn as a dot', async () => {
+    const host = drawn([task('empty', { sizeForm: 'dot' })], 'empty');
+    await until(() => host.querySelectorAll('.we-graph__node--selected').length > 0);
+    // The bar is drawn from the same tick the ring is; a beat lets it appear if it is going to.
+    await until(() => false, 2);
+
+    expect(host.querySelector('.we-graph__actions')).toBeNull();
+  });
+
+  it('is offered on the card it belongs to', async () => {
+    const host = drawn([task('full', {})], 'full');
+    await until(() => propOf(host, '.we-graph__actions we-button', 'label') === 'Shape');
+
+    expect(propOf(host, '.we-graph__actions we-button', 'label')).toBe('Shape');
+  });
+});

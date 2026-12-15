@@ -54,13 +54,19 @@ export interface CanvasSeedOptions {
   canvas: SchemaProp;
   /** Where its cards come from: the space collection's children, as a rule. */
   members: { id: SchemaProp; via: string };
+  /**
+   * Which relation a card's stamped box is worked out from — the seed's `sizeBy`. An expression that
+   * answers nothing leaves it off, so a preference can drive it; see `TREE_SIZE_BY`.
+   */
+  sizeBy?: SchemaProp;
 }
 
 /** The `canvas` seed's options for a space's canvas — see the module comment. */
-export function canvasSeedOptions({ canvas, members }: CanvasSeedOptions): Record<string, SchemaProp> {
+export function canvasSeedOptions({ canvas, members, sizeBy }: CanvasSeedOptions): Record<string, SchemaProp> {
   return {
     canvas,
     members,
+    ...(sizeBy ? { sizeBy } : {}),
     contains: { $: INTERPRETABLE },
     // Where each card came from, for a badge or a lens by conversation.
     origin: 'extractedFrom',
@@ -499,14 +505,20 @@ export function canvasEditing({
         control: 'shape',
         title: 'Shape',
         value: { from: 'data.canvasCardShape' },
-        when: { 'data.pending': { exists: false } },
+        /*
+          `shape: 'card'` is the resolved shape, not a stored field — the clause's answer to "a dot's
+          shape control writes a name nobody reads". It holds through every mode switch for free,
+          where the two fields that spell a dot (`sizeForm`, `canvasWidth`) would each need the
+          mode's own combination of them.
+        */
+        when: { 'data.pending': { exists: false }, shape: 'card' },
       },
       {
         id: 'contentScale',
         control: 'scale',
         title: 'Content size',
         value: { from: 'data.canvasContentScale' },
-        when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
+        when: { 'data.pending': { exists: false }, kind: { not: 'cluster' }, shape: 'card' },
       },
       {
         id: 'delete',

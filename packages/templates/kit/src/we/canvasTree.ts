@@ -13,7 +13,7 @@
  * template's own is what its readers decide *with* — the workshop's heat map, for one, which is the
  * order lens of its key and lives beside the colours it blends between.
  *
- * ## Four controls, and why each exists
+ * ## Five controls, and why each exists
  *
  * - **The mode.** In the address (`?tree=1`), so a link carries the reading. A reader who sends
  *   somebody "look at this" means the shape they are looking at.
@@ -27,6 +27,10 @@
  *   merely looking sorted.
  * - **The card size.** Medium for now, with no picker: three sizes earned less than the room the
  *   control took on the strip. The sizes are still defined, so a picker can come back as one control.
+ * - **The sizing.** Whether a card is drawn at the step its contents earned — how much it holds
+ *   snapped to a few sizes — or at one size. A preference on the device rather than view state: how
+ *   a card is drawn is about the display somebody is sitting at, which is also why a link does not
+ *   carry it. See `sizeByContents` and `SIZE_CARD_RULES`.
  *
  * ## Where the strip sits, and why it is not in the key
  *
@@ -77,6 +81,14 @@ export const TREE_LOCALS = {
   */
   cardSize: { type: 'string', initial: 'md' },
   /*
+    Cards sized by what they hold — the seed stamps each card's box from its children, so a card
+    holding much is drawn larger at a few set steps and one holding nothing is a dot. A preference,
+    kept on the device like the card size: how a card should be drawn is about the display somebody
+    is sitting at, and a link that shrank the recipient's cards would be imposing a decision that was
+    never about them.
+  */
+  sizeByContents: { type: 'boolean', initial: true, persist: 'canvas.view.sizeByContents' },
+  /*
     How much each person's voice counts in a reaction's score — `did=50,did=0`, anyone not named in
     full. View state like the order it re-weighs: a link carries the weighting, so somebody sent it sees
     the tree ordered the way the sender was reading it.
@@ -99,6 +111,26 @@ export const TREE_QUERIES = {
 } as const;
 
 export const TREE_ON = 'local.treeMode';
+
+/**
+ * Whether each card is sized by what it holds — the `sizeByContents` preference.
+ *
+ * One spelling for the four places that read it: the seed's `sizeBy` decides whether a card carries
+ * the fields at all, the layout's field reads place by them, the card's rules draw them, and the
+ * strip's button sets them. Spelled out in each they would drift; answered once, turning the
+ * preference off asks for nothing and every card falls back to its ordinary box — `sizeBy` is also
+ * one of the seed's `refreshOptions`, so the change re-reads in the background rather than throwing
+ * the graph away.
+ */
+export const SIZE_BY_CONTENTS = 'local.sizeByContents';
+
+/**
+ * The canvas seed's `sizeBy`, off the same preference — which relation a card's box is worked out
+ * from. `children`, the containment the canvas's membership already uses, so a card's size says how
+ * much it holds. The count rides in the read the seed already makes for `counts`, which is why this
+ * asks for no projections of its own.
+ */
+export const TREE_SIZE_BY: SchemaProp = { $: `(${SIZE_BY_CONTENTS}) ? 'children' : null` };
 
 /**
  * The spine, as the tree reads it — `graphTreeSpine`, the graph module's function that is the one
@@ -431,6 +463,12 @@ const voicesControl: SchemaNode = {
  * suggestion lands in a slot it fits. Everything else is the same reading: the tree, the fields an
  * opened card is given (`kindSizes`), and the placement fields a card's own size is stored in.
  *
+ * While `sizeByContents` holds, both layouts also read the box the seed stamped (`sizeWidth`,
+ * `sizeHeight`). The forest's rank pitch and measure come from them directly; the freeform side asks
+ * for the fields in order — a size somebody *chose* still wins, with the stamped step beside it for
+ * a card nobody sized. A dot on the freeform canvas keeps its placement: it is the mark that
+ * shrinks, not the place it was put.
+ *
  * Unplaced cards go in a box either way: the tree's "Unconnected" zone, and on the freeform canvas a
  * "Not placed yet" box beside the placed cards. The canvas used to park them in a row across the top
  * of whatever was on screen, which moved with the camera and was never written down, so the same
@@ -441,9 +479,13 @@ export function treeLayout(opts: { card?: { width: number; height: number } } = 
   return {
     $:
       `${TREE_ON} ? { type: 'forest', options: { spine: ${SPINE_SELECTOR}, sortBy: ${SORT_FIELD},` +
-      ` sortDirection: ${SORT_DIRECTION}, card: ${CARD_BOX}, unattachedLabel: 'Unconnected' } }` +
+      ` sortDirection: ${SORT_DIRECTION}, card: ${CARD_BOX}, unattachedLabel: 'Unconnected',` +
+      ` widthField: (${SIZE_BY_CONTENTS}) ? 'sizeWidth' : null,` +
+      ` heightField: (${SIZE_BY_CONTENTS}) ? 'sizeHeight' : null } }` +
       ` : { type: 'manual', options: { size: ${box(card)}, kindSizes: { property: ${box(FIELD_BOX)} },` +
-      ` widthField: 'canvasWidth', heightField: 'canvasHeight', unplacedLabel: 'Not placed yet' } }`,
+      ` widthField: (${SIZE_BY_CONTENTS}) ? ['canvasWidth', 'sizeWidth'] : 'canvasWidth',` +
+      ` heightField: (${SIZE_BY_CONTENTS}) ? ['canvasHeight', 'sizeHeight'] : 'canvasHeight',` +
+      ` unplacedLabel: 'Not placed yet' } }`,
   };
 }
 
@@ -455,8 +497,13 @@ export function treeLayout(opts: { card?: { width: number; height: number } } = 
  * it again and zooms out only if it no longer fits, never in, so the size somebody picked is the size
  * they see. Only in the tree: on the freeform canvas every card has its own size and the tree's is
  * not what sets it.
+ *
+ * The sizing preference is in the key for the same reason: sizing the cards by what they hold is a
+ * change of size, and the frame that fit one tree does not necessarily fit the other.
  */
-export const TREE_REFRAME: SchemaProp = { $: `${TREE_ON} ? local.cardSize : ''` };
+export const TREE_REFRAME: SchemaProp = {
+  $: `${TREE_ON} ? local.cardSize + (${SIZE_BY_CONTENTS} ? '+sized' : '') : ''`,
+};
 
 /**
  * The gestures, either way.
@@ -512,6 +559,56 @@ export function treeArrange(canvas: SchemaProp): SchemaProp {
 }
 
 /**
+ * `SIZE_CARD_RULES` parameterised on the tree-mode expression — see the rule below for what the two
+ * `when` branches mean. A view that is always freeform passes `'false'`: the mode the rule reads is
+ * the *host's*, and a second graph on the same data shares the host's locals without sharing the
+ * layout they pick.
+ */
+export function sizeCardRules(treeOn: string): SchemaProp {
+  return {
+    $:
+      `(${SIZE_BY_CONTENTS}) ? [` +
+      `{ when: (${treeOn}) ? { 'data.sizeForm': 'dot' } :` +
+      ` { 'data.sizeForm': 'dot', 'data.canvasWidth': { exists: false } },` +
+      ` style: { shape: 'circle', size: 12, labelMinZoom: 1000 } },` +
+      `{ style: { width: { from: 'data.sizeWidth' }, height: { from: 'data.sizeHeight' },` +
+      ` contentScale: { from: 'data.sizeScale' } } }] : []`,
+  };
+}
+
+/**
+ * The drawing "size by contents" asks for on top of a card's own data — see `SIZE_BY_CONTENTS`.
+ *
+ * Two rules, in one entry for a `nodeStyle` list, after the cluster rule and before the placed one so
+ * a size somebody *chose* still wins on the freeform canvas:
+ *
+ * - **A card holding nothing is a different mark, not a smaller card.** The seed stamps `sizeForm:
+ *   'dot'` on it, and it draws as a 24px circle whose caption waits for a pointer — `labelMinZoom`
+ *   set past any reachable zoom keeps it off until a hover or selection asks — since a 24px *card* is
+ *   a card nobody can read that still takes a card's room. On the freeform canvas the mark is only
+ *   for a card nobody sized: a card given a width keeps its box, its shape and its resize handles —
+ *   a size a person chose is the narrower fact and wins, as it does over the stamped step below. The
+ *   tree dots it anyway, where a size picked for a wall claims a significance the rank does not
+ *   support — see `TREE_CARD_STYLE`.
+ * - **A card holding something is drawn at the step its count earned**, the content grown by the
+ *   same step (`sizeScale`), so a 2x card reads as a 2x card rather than a big box of small text.
+ *
+ * The seed stamps the fields only while the preference says so — `data.sizeForm`, `sizeWidth`,
+ * `sizeHeight`, `sizeScale`, absent entirely otherwise — and a `{ from: ... }` reference a card
+ * cannot answer contributes nothing, so the same rules serve a canvas whose seed knows no `sizeBy`.
+ * A cluster carries no stamp either: what a call's node holds is a different claim from the record's
+ * own children, and the seed leaves the field off rather than let one be drawn as a leaf.
+ */
+export const SIZE_CARD_RULES: SchemaProp = sizeCardRules(TREE_ON);
+
+/**
+ * `SIZE_CARD_RULES` for a graph that is always freeform — a second view on the same data, like the
+ * call overlay on a canvas. Its dot condition is the freeform one unconditionally: a size somebody
+ * chose wins there exactly as it does on the canvas, whatever mode the canvas beside it is in.
+ */
+export const MANUAL_SIZE_CARD_RULES: SchemaProp = sizeCardRules('false');
+
+/**
  * A card's box: uniform in a tree, its own on the canvas.
  *
  * Uniform deliberately, and it is the decision that makes a tree readable. A rank reads as
@@ -520,15 +617,25 @@ export function treeArrange(canvas: SchemaProp): SchemaProp {
  * What survives is colour, which in this space is meaning, and the counts, which are what say *why* an
  * order is the order it is.
  *
+ * While `sizeByContents` holds the uniform box is the stamped step instead — how much a card holds IS
+ * the significance a rank reads as, and the count is its honest measure. The dot rule above still
+ * stands beside it: a leaf in a tree is a mark on its parent's line, not a shrunken card.
+ *
  * Expressed as a value that is either a number or a field reference, which is what lets one rule serve
  * both modes: a reference the card cannot answer contributes nothing and falls through to the rule
  * above, so a card with no size of its own is unaffected either way.
  */
 export const TREE_CARD_STYLE = {
-  width: { $: `${TREE_ON} ? (${CARD_BOX}).width : { from: 'data.canvasWidth' }` },
-  height: { $: `${TREE_ON} ? (${CARD_BOX}).height : { from: 'data.canvasHeight' }` },
+  width: {
+    $: `${TREE_ON} ? ((${SIZE_BY_CONTENTS}) ? { from: 'data.sizeWidth' } : (${CARD_BOX}).width) : { from: 'data.canvasWidth' }`,
+  },
+  height: {
+    $: `${TREE_ON} ? ((${SIZE_BY_CONTENTS}) ? { from: 'data.sizeHeight' } : (${CARD_BOX}).height) : { from: 'data.canvasHeight' }`,
+  },
   cardShape: { $: `${TREE_ON} ? 'note' : { from: 'data.canvasCardShape' }` },
-  contentScale: { $: `${TREE_ON} ? 1 : { from: 'data.canvasContentScale' }` },
+  contentScale: {
+    $: `${TREE_ON} ? ((${SIZE_BY_CONTENTS}) ? { from: 'data.sizeScale' } : 1) : { from: 'data.canvasContentScale' }`,
+  },
   // Stacking is meaningless where nothing overlaps, and a card sent behind on the canvas must not be
   // behind anything here — there is nothing for it to be behind.
   z: { $: `${TREE_ON} ? 0 : { from: 'data.canvasZ' }` },
@@ -538,6 +645,29 @@ export const TREE_CARD_STYLE = {
     ranking nobody asked to see, and the inspector already holds every reaction for the card selected.
   */
   badge: { $: `${TREE_ON} && ${BY_SIGNAL} ? 'reaction' : ''` },
+};
+
+/**
+ * A node carrying no `sizeBy` stamp still gets the uniform box — for the end of a `nodeStyle` list,
+ * after `TREE_CARD_STYLE`.
+ *
+ * `TREE_CARD_STYLE`'s stamped references defer when the node cannot answer them, and what they defer
+ * *to* is the card's own canvas size — the very claim the tree sets aside. A call's node is stamped
+ * with nothing on purpose (what it holds is a different claim from the record's own children — see
+ * `SIZE_CARD_RULES`), so a call record somebody once resized on the freeform canvas would rank at
+ * that chosen size, while every other card stands uniform. The same deferral serves it here: this
+ * rule's plain numbers override the deferred `canvasWidth`, and the stamp's own fields still win for
+ * every node that carries them, since this rule only matches where they do not.
+ *
+ * Emitted only while the tree is drawn *and* the preference that stamps exists — off the preference
+ * the tree style answers numbers already, and off the tree the field a node holds out is the size it
+ * was given, which is the point of the canvas.
+ */
+export const TREE_UNSTAMPED_RULE: SchemaProp = {
+  $:
+    `${TREE_ON} && ${SIZE_BY_CONTENTS} ? [` +
+    `{ when: { 'data.sizeForm': { exists: false } },` +
+    ` style: { width: (${CARD_BOX}).width, height: (${CARD_BOX}).height, contentScale: 1 } }] : []`,
 };
 
 /*
@@ -595,8 +725,12 @@ export const TREE_EDGE_RULES: SchemaProp = {
  * The pickers are only drawn in tree mode because none of them means anything outside it, and a control
  * that is present and inert is worse than one that is absent: it invites a press and answers with
  * nothing. The mode button is always there, which is the other half of the same rule.
+ *
+ * `sized` opts a caller in to the sizing toggle: it sets the preference the canvas's `sizeBy`,
+ * layout and rules all read, so a canvas that asked for none of them has no business showing a
+ * button that would visibly do nothing.
  */
-export function treeStrip(opts: { below?: string; controls?: SchemaNode[] } = {}): SchemaNode {
+export function treeStrip(opts: { below?: string; controls?: SchemaNode[]; sized?: boolean } = {}): SchemaNode {
   /*
     Where the strip's top edge goes.
 
@@ -680,6 +814,39 @@ export function treeStrip(opts: { below?: string; controls?: SchemaNode[] } = {}
           },
         ],
       },
+      /*
+        Whether each card is sized by what it holds — a reading of the canvas in either mode, so it
+        sits beside the mode rather than under the tree's $if: off in the tree is the same off on the
+        freeform canvas, and a control that moved between the two would not be findable in both.
+
+        Only where the caller asked — see `sized`.
+      */
+      ...(opts.sized
+        ? [
+            {
+              type: 'we-tooltip',
+              props: {
+                placement: 'bottom',
+                content: {
+                  $: `(${SIZE_BY_CONTENTS}) ? 'Cards sized by what they hold — one holding nothing is a dot. Press for one size.' : 'Size each card by what it holds'`,
+                },
+              },
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    variant: { $: `(${SIZE_BY_CONTENTS}) ? 'soft' : 'ghost'` },
+                    onClick: { $toggleLocal: 'sizeByContents' },
+                  },
+                  children: [
+                    { type: 'we-icon', props: { name: 'arrows-out-simple' } },
+                    { type: 'we-text', props: { variant: 'label' }, children: ['Sized'] },
+                  ],
+                },
+              ],
+            } satisfies SchemaNode,
+          ]
+        : []),
       // The page's other view controls — the workshop's "this call" lens — beside the mode.
       ...(opts.controls ?? []),
       {

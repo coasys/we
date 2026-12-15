@@ -290,6 +290,22 @@ describe('forest layout — the unconnected zone', () => {
     expect(yOf(result, 'loose')).toBeGreaterThan(yOf(result, 'kid') ?? 0);
   });
 
+  it('clears the last rank with the whole of a tall first row, not just its midline', () => {
+    /*
+      The zone's top edge was taken for its first midline, so the row's upper half drew back over
+      the last rank it was put below: a 270-high loose card under a two-rank tree overlapped it 135
+      deep. The edge is where the row's top is; the midline sits its half-height below.
+    */
+    const result = run([node('p'), node('kid'), node('loose', { w: 270, h: 270 })], [edge('p', 'kid')], {
+      unattached: 'bottom',
+      widthField: 'w',
+      heightField: 'h',
+    });
+
+    const lastRankBottom = yOf(result, 'kid')! + CARD.height / 2;
+    expect(yOf(result, 'loose')! - 270 / 2).toBeGreaterThan(lastRankBottom);
+  });
+
   it('draws no zone at all when everything is on a tree', () => {
     const result = run([node('p'), node('kid')], [edge('p', 'kid')]);
 
@@ -472,5 +488,95 @@ describe('forest layout — relation edges', () => {
 
     expect(yOf(result, 'b')).toBe(150);
     expect(yOf(result, 'c')).not.toBe(150);
+  });
+});
+
+/**
+ * The `widthField`/`heightField` reading — a seed that sizes cards by what they hold names its
+ * fields, and the allotment follows what the card is drawn as: a wider card owns a wider span, a
+ * rank's band is as tall as its tallest card, and the zone packs to what is actually in it.
+ */
+describe('forest layout — card sizes', () => {
+  it('allots each card the box its data names, `card` for the rest', () => {
+    const result = run([node('p'), node('a', { w: 300 }), node('b')], [edge('p', 'a'), edge('p', 'b')], {
+      widthField: 'w',
+    });
+
+    // 'a' fills 300 where 'b' fills 100 — half of each plus the sibling gap between their
+    // centres — and the parent still centres over the pair, wherever the span put them.
+    expect(xOf(result, 'b')! - xOf(result, 'a')!).toBeCloseTo(150 + 20 + 50, 6);
+    expect(xOf(result, 'p')).toBeCloseTo((xOf(result, 'a')! + xOf(result, 'b')!) / 2, 6);
+  });
+
+  it('paces each rank by its tallest card rather than by one height for all', () => {
+    const result = run([node('a'), node('tall', { h: 200 }), node('c')], [edge('a', 'tall'), edge('tall', 'c')], {
+      heightField: 'h',
+    });
+
+    // Rank 1's band is 200 tall: a centre-to-centre step is half each card with the gap between.
+    expect(yOf(result, 'a')).toBe(0);
+    expect(yOf(result, 'tall')).toBe(50 + 50 + 100);
+    expect(yOf(result, 'c')).toBe(200 + 100 + 50 + 50);
+  });
+
+  it('keeps the top midline at the origin however tall its band runs', () => {
+    const result = run([node('a', { h: 300 }), node('b')], [edge('a', 'b')], { heightField: 'h' });
+
+    expect(yOf(result, 'a')).toBe(0);
+    expect(yOf(result, 'b')).toBe(150 + 50 + 50);
+  });
+
+  it('packs the unconnected zone to the cards in it, not to one size for all', () => {
+    // Three dots: the column pitch is a dot's width plus the gap rather than the card's 100.
+    const dots = run([node('a', { w: 24, h: 24 }), node('b', { w: 24, h: 24 }), node('c', { w: 24, h: 24 })], [], {
+      widthField: 'w',
+      heightField: 'h',
+    });
+
+    expect(xOf(dots, 'b')! - xOf(dots, 'a')!).toBeCloseTo(12 + 20 + 12, 6);
+    expect(yOf(dots, 'c')).toBe(0);
+
+    // Sorted [a, b, big] across two columns: a and big share column 0 (200 wide), b is column 1
+    // (24 wide) in the row above — the grid is per column and row, not per card.
+    const mixed = run([node('a', { w: 24, h: 24 }), node('b', { w: 24, h: 24 }), node('big', { w: 200, h: 200 })], [], {
+      widthField: 'w',
+      heightField: 'h',
+      unattachedColumns: 2,
+    });
+
+    // The zone keeps its gutter even with no trees beside it, so the first column starts at 120.
+    expect(xOf(mixed, 'a')).toBeCloseTo(120 + 100, 6);
+    expect(xOf(mixed, 'b')).toBeCloseTo(120 + 220 + 12, 6);
+    expect(xOf(mixed, 'big')).toBeCloseTo(120 + 100, 6);
+    // The first band is 24 tall, so the second row's midline sits a dot's half-height below it.
+    expect(yOf(mixed, 'big')).toBeCloseTo(12 + 50 + 100, 6);
+  });
+
+  it('spaces two trees by their real edges, so a wide parent leaning out cannot touch the next tree', () => {
+    /*
+      A parent centres over its children's centres rather than over the span they were dealt, so a
+      card wider than that span leans out of the side it was measured by. Roots of 225 over children
+      180+24 and 24+180: measured by span alone the root boxes came out [39,264] and [246,471] —
+      eighteen into each other.
+    */
+    const result = run(
+      [
+        node('a', { w: 225 }),
+        node('a1', { w: 180 }),
+        node('a2', { w: 24 }),
+        node('b', { w: 225 }),
+        node('b1', { w: 24 }),
+        node('b2', { w: 180 }),
+      ],
+      [edge('a', 'a1'), edge('a', 'a2'), edge('b', 'b1'), edge('b', 'b2')],
+      { widthField: 'w' },
+    );
+
+    // The trees' real edges — a's card right against b's card left — keep the tree gap exactly.
+    const gap = xOf(result, 'b')! - 112.5 - (xOf(result, 'a')! + 112.5);
+    expect(gap).toBeCloseTo(OPTIONS.treeGap, 6);
+    // And the centring the layout is for is untouched: each parent over its own pair.
+    expect(xOf(result, 'a')).toBeCloseTo((xOf(result, 'a1')! + xOf(result, 'a2')!) / 2, 6);
+    expect(xOf(result, 'b')).toBeCloseTo((xOf(result, 'b1')! + xOf(result, 'b2')!) / 2, 6);
   });
 });

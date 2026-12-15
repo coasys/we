@@ -1051,12 +1051,28 @@ export function GraphView(props: GraphViewProps) {
     here on mount would run every seed query a second time — the reason the revision effect below
     does the same.
   */
+  /*
+    The refresh the last refresh-key change set off, while it runs. A `reframeOn` change can arrive in
+    the same flush — `sizeBy` rides in `refreshOptions`, so asking for bigger cards is both — and a
+    contain asked for then has to wait for the rows it would frame: the refresh stamps each card's
+    new box, and framing before it lands centres the old sizes for the new ones to arrive behind.
+  */
+  let seedRefresh: Promise<void> | null = null;
   createEffect((previous: string | undefined) => {
     const next = seedKeys().refresh;
     if (previous === undefined || previous === next) return next;
     untrack(() => {
       engine.setSpec(currentSpec());
-      void engine.refresh();
+      const running = engine.refresh();
+      seedRefresh = running;
+      void running.then(
+        () => {
+          if (seedRefresh === running) seedRefresh = null;
+        },
+        () => {
+          if (seedRefresh === running) seedRefresh = null;
+        },
+      );
     });
     return next;
   });
@@ -1444,7 +1460,12 @@ export function GraphView(props: GraphViewProps) {
     The one exception is the host's to name: `reframeOn` changing with the arrangement brings the graph
     back into view without zooming in — see its doc. Read in the same effect so the camera travels with
     the cards that are moving, rather than a frame later after they have landed off screen.
+
+    `layoutRequest` is which of those requests is newest. A contain deferred behind a seed refresh
+    only stands for as long as nothing newer has asked for the camera — once another request has
+    landed, running it recentres the graph over wherever the reader has looked since.
   */
+  let layoutRequest = 0;
   createEffect((previous: string | undefined) => {
     const layout = props.layout ?? {};
     const reframe = props.reframeOn ?? null;
@@ -1453,7 +1474,19 @@ export function GraphView(props: GraphViewProps) {
       const was = JSON.parse(previous) as { layout: { type?: string }; reframe: unknown };
       engine.setSpec(currentSpec());
       const fit = props.layout?.type !== was.layout?.type ? true : reframe !== was.reframe ? 'contain' : false;
-      engine.relayout({ fit, travel: layoutTravel() });
+      /*
+        A contain while the seeds are still re-reading waits for the rows it would frame — see
+        `seedRefresh`. The relayout the refresh itself runs on landing moves the cards; what is owed
+        here is only the camera, which contains rather than fits, so it does not zoom in on a small
+        graph either way.
+      */
+      const request = ++layoutRequest;
+      const relayout = () => {
+        if (!disposed && request === layoutRequest) engine.relayout({ fit, travel: layoutTravel() });
+      };
+      const pending = fit === 'contain' ? seedRefresh : null;
+      if (pending) void pending.then(relayout, relayout);
+      else relayout();
     }
     return next;
   });
@@ -1498,7 +1531,12 @@ export function GraphView(props: GraphViewProps) {
   */
   engine.setSelfTravel(layoutTravel());
 
-  onCleanup(() => engine.dispose());
+  // A contain deferred behind a refresh must not relayout a graph the component has let go of.
+  let disposed = false;
+  onCleanup(() => {
+    disposed = true;
+    engine.dispose();
+  });
 
   // ─── Reactive projections ────────────────────────────────────────────────────
 
@@ -1687,6 +1725,19 @@ export function GraphView(props: GraphViewProps) {
   const multiSelected = createMemo(() => selectedRows().length > 1);
 
   /**
+   * The subject a `when` clause is matched against: the node, plus `shape` — what its style rules
+   * resolved to. That is the one question a card's own controls cannot ask of the node's fields,
+   * because "drawn as a dot" is the rules' answer, not a fact in `data`: the freeform dot needs
+   * `sizeForm` *and* no chosen box, the tree's dot ignores the box, and a clause has no OR. A control
+   * that edits what only a card carries — its shape, its content's scale — says `{ shape: 'card' }`,
+   * which holds exactly while the node is drawn as one.
+   *
+   * `selectionActions` reads it above and a memo's body runs eagerly, so it is declared here rather
+   * than beside `offeredTo` — a `const` further down is a `ReferenceError` the day the memo is read.
+   */
+  const actionSubject = (entry: NodeEntry) => ({ ...entry.node, shape: entry.visual.shape }) as GraphNode;
+
+  /**
    * Which selection-wide controls are offered.
    *
    * `when` has to hold for **every** selected node rather than for any of them: "accept" over a
@@ -1698,7 +1749,7 @@ export function GraphView(props: GraphViewProps) {
     const rows = selectedRows();
     if (rows.length < 2) return [];
     return (props.selectionActions ?? []).filter((action) =>
-      rows.every(({ entry }) => matches(entry.node, action.when)),
+      rows.every(({ entry }) => matches(actionSubject(entry), action.when)),
     );
   });
 
@@ -2230,6 +2281,17 @@ export function GraphView(props: GraphViewProps) {
     return props.host?.nodeContent?.[visual.content];
   };
 
+  /**
+   * Whether a node's label is drawn — at or above the zoom its style keeps it for, or while the
+   * reader is pointing at it or has it selected. A mark whose name is the whole of what it shows
+   * never keeps it from the one asking.
+   */
+  const labelShown = (entry: { node: GraphNode; visual: NodeVisual; selected?: boolean }): boolean =>
+    entry.visual.labelMinZoom === undefined ||
+    zoom() >= entry.visual.labelMinZoom ||
+    entry.selected === true ||
+    hovered() === entry.node.id;
+
   // ─── Culling ─────────────────────────────────────────────────────────────────
 
   /**
@@ -2348,12 +2410,13 @@ export function GraphView(props: GraphViewProps) {
    * this costs less than the map that would key it — and it is only ever called for the selection,
    * which is one node.
    */
-  const offeredTo = (node: GraphNode) => (props.nodeActions ?? []).filter((action) => matches(node, action.when));
+  const offeredTo = (entry: NodeEntry) =>
+    (props.nodeActions ?? []).filter((action) => matches(actionSubject(entry), action.when));
   /** Whether an action sits in the card's corner rather than in its bar — see `NodeAction.corner`. */
   const inCorner = (entry: NodeEntry, action: NodeAction) =>
     Boolean(action.corner) && !action.control && entry.visual.shape === 'card';
-  const cornerActions = (entry: NodeEntry) => offeredTo(entry.node).filter((action) => inCorner(entry, action));
-  const actionsFor = (entry: NodeEntry) => offeredTo(entry.node).filter((action) => !inCorner(entry, action));
+  const cornerActions = (entry: NodeEntry) => offeredTo(entry).filter((action) => inCorner(entry, action));
+  const actionsFor = (entry: NodeEntry) => offeredTo(entry).filter((action) => !inCorner(entry, action));
   const reportAction = (entry: NodeEntry, action: NodeAction, extra: { value?: unknown; preview?: boolean } = {}) => {
     const at = parseAddress(entry.node.id);
     props.onNodeAction?.({
@@ -3660,7 +3723,14 @@ export function GraphView(props: GraphViewProps) {
         surface without leaving the graph. Bound there, a peer's cursor would blink out every time
         they passed over a card.
       */
-      onPointerLeave={() => reportPointer(null)}
+      onPointerLeave={() => {
+        reportPointer(null);
+        // Nothing under the pointer is also nothing to hover: a `hovered`/`hoveredEdge` that
+        // survived the exit kept the card's label and its record action lit over a graph nobody
+        // is pointing at — and `labelShown` had no way to tell them from a live hover.
+        setHovered(null);
+        setHoveredEdge(null);
+      }}
       style={{
         width: props.width ?? '100%',
         height: props.height ?? '100%',
@@ -4333,7 +4403,9 @@ export function GraphView(props: GraphViewProps) {
                           <span class="we-graph__more">+</span>
                         </Show>
                       </div>
-                      <span class="we-graph__label">{entry.visual.label}</span>
+                      <Show when={labelShown(entry)}>
+                        <span class="we-graph__label">{entry.visual.label}</span>
+                      </Show>
                     </>
                   }
                 >
@@ -4426,7 +4498,9 @@ export function GraphView(props: GraphViewProps) {
                                 <Show when={entry.visual.icon}>
                                   <we-icon class="we-graph__card-icon" name={entry.visual.icon} />
                                 </Show>
-                                <span class="we-graph__card-label">{entry.visual.label}</span>
+                                <Show when={labelShown(entry)}>
+                                  <span class="we-graph__card-label">{entry.visual.label}</span>
+                                </Show>
                               </span>
                             }
                           >

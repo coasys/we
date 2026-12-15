@@ -16,9 +16,12 @@ import {
   kindGlyph,
   landmark,
   landmarksQuery,
+  MANUAL_SIZE_CARD_RULES,
   newNoteModal,
   newThingChooser,
   PLACED_CARD_STYLE,
+  SIZE_BY_CONTENTS,
+  SIZE_CARD_RULES,
   SUGGESTION_STYLES,
   TREE_BEHAVIOURS,
   TREE_CARD_STYLE,
@@ -28,6 +31,8 @@ import {
   TREE_QUERIES,
   TREE_REFRAME,
   TREE_RELATIONS,
+  TREE_SIZE_BY,
+  TREE_UNSTAMPED_RULE,
   TREE_VOICE_SUMMARY,
   TREE_WEIGH,
   TREE_WEIGHTS,
@@ -253,14 +258,18 @@ const callView: SchemaNode = {
               options: canvasSeedOptions({
                 canvas: { $: OPENED },
                 members: { id: { $: OPENED }, via: 'extracted' },
+                // Sized by what each card holds, while the reader's preference says so — the same
+                // reading the Feed canvas draws. See `TREE_SIZE_BY`.
+                sizeBy: TREE_SIZE_BY,
               }),
             },
             layout: {
               type: 'manual',
               options: {
                 size: { width: 200, height: 140 },
-                widthField: 'canvasWidth',
-                heightField: 'canvasHeight',
+                // A chosen size first, the stamped step beside it, as `treeLayout` writes them.
+                widthField: { $: `${SIZE_BY_CONTENTS} ? ['canvasWidth', 'sizeWidth'] : 'canvasWidth'` },
+                heightField: { $: `${SIZE_BY_CONTENTS} ? ['canvasHeight', 'sizeHeight'] : 'canvasHeight'` },
                 // Cards nobody has placed go in a captioned box, as on the Feed canvas (see `treeLayout`):
                 // two wide, since this frame is narrower than it is tall.
                 unplacedLabel: 'Not placed yet',
@@ -271,7 +280,16 @@ const callView: SchemaNode = {
             },
             expansion: { maxNodes: CANVAS_MAX_CARDS },
             backdrop: { pattern: 'dots', gap: 24 },
-            nodeStyle: [CARD_STYLE, KIND_CARD_RULES, { style: PLACED_CARD_STYLE }, ...SUGGESTION_STYLES],
+            // The sized rules before the placed one, as the Feed canvas orders them — a size somebody
+            // chose still wins. See `SIZE_CARD_RULES`. Always freeform here: the rule set scoped to
+            // this view's own mode, not the mode the Feed beside it happens to be in.
+            nodeStyle: [
+              CARD_STYLE,
+              KIND_CARD_RULES,
+              MANUAL_SIZE_CARD_RULES,
+              { style: PLACED_CARD_STYLE },
+              ...SUGGESTION_STYLES,
+            ],
             // The Feed canvas's freeform gestures, less the double-click that adds a card.
             behaviours: [
               { type: 'connect-nodes', options: { button: 'secondary' } },
@@ -315,6 +333,13 @@ export const canvasPane: SchemaNode = {
     vocabOpen: { type: 'array', initial: [] },
     // Which call's graph is open — see `OPENED`. Kept: leaving the canvas and coming back mounts it again.
     callView: { type: 'object', initial: { $: "{ id: '' }" }, persist: 'coasys.canvas.callOpen' },
+    /*
+      The folded cards — everything hanging off each is hidden and the card says how much. In the
+      address like the tree's own state, for the same reason: a fold is what a reader is looking at,
+      so a link carries which families are collapsed and a reload comes back to them. Record ids, as
+      `onNodeFold` reports them.
+    */
+    folded: { type: 'array', initial: [], syncParam: 'folded' },
     /*
       How the canvas is being read: freeform or a tree, and what the tree is made of — the mode, the
       spine and the order in the address, so a link carries the reading. See `canvasTree` in the kit.
@@ -387,6 +412,11 @@ export const canvasPane: SchemaNode = {
                   ...canvasSeedOptions({
                     canvas: CANVAS,
                     members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
+                    /*
+                    Each card's box stamped from how much it holds — while the reader's preference
+                    says so. The layouts place by it and the card's rules draw it. See `TREE_SIZE_BY`.
+                  */
+                    sizeBy: TREE_SIZE_BY,
                   }),
                   /*
                   What each card weighs, whenever the tree is shown or the order is a reaction — read
@@ -427,6 +457,12 @@ export const canvasPane: SchemaNode = {
                   when: { kind: 'cluster' },
                   style: { content: 'group', color: 'surface-raised', borderColor: 'accent', borderWidth: 2 },
                 },
+                /*
+                Sized by what each card holds — a dot for one holding nothing, the stamped step for
+                one that holds. Before the placed style: on the freeform canvas a size somebody
+                *chose* is the narrower fact and still wins. See `SIZE_CARD_RULES`.
+              */
+                SIZE_CARD_RULES,
                 { style: PLACED_CARD_STYLE },
                 /*
                 In the tree every card gets one box — a rank reads as significance, so a size somebody
@@ -434,6 +470,12 @@ export const canvasPane: SchemaNode = {
                 survives. See `TREE_CARD_STYLE`.
               */
                 { style: TREE_CARD_STYLE },
+                /*
+                A node the seed did not stamp — a call's node is one on purpose — takes the uniform
+                box too, rather than the canvas size the stamped references defer to. See
+                `TREE_UNSTAMPED_RULE`.
+              */
+                TREE_UNSTAMPED_RULE,
                 ...SUGGESTION_STYLES,
               ],
               /*
@@ -497,6 +539,19 @@ export const canvasPane: SchemaNode = {
               // call's node does not: the inspector's delete would take the call's record with it.
               onNodeClick: { $if: { condition: { $: "event.kind != 'cluster'" }, then: openInInspector() } },
               focus: { $: 'navigation.params.card' },
+              /*
+              The folded cards, from the address — binding `onNodeFold` is also what puts the control
+              on a card at all. The handler writes the set the event asks for rather than toggling
+              blindly: `event.folded` is the state being asked for, `recordId` whose — the same shape
+              as `vocabOpen`'s on the map.
+            */
+              folded: { $: 'local.folded' },
+              onNodeFold: {
+                $setLocal: 'folded',
+                value: {
+                  $: 'event.folded ? distinct(local.folded, [event.recordId]) : local.folded.filter(k, k != event.recordId)',
+                },
+              },
             },
           },
           // The open call's graph, over the Feed canvas, which stays as it was beneath. Only once the row
@@ -522,8 +577,10 @@ export const canvasPane: SchemaNode = {
           rather than a panel, because a panel can be closed and this is the only way out of the
           mode — the viewBar ends above the box this strip is absolute inside, so it wants no `below`.
           Not over the Social DNA map: the tree reads the canvas, which the map covers.
+          `sized` because this canvas asks the seed for it — the toggle sets the preference the
+          `sizeBy`, the layout and the card rules all read.
         */
-          { type: '$if', props: { condition: { $: `!(${ON_DNA})` }, then: treeStrip() } },
+          { type: '$if', props: { condition: { $: `!(${ON_DNA})` }, then: treeStrip({ sized: true }) } },
         ],
       },
     ),

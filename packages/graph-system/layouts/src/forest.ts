@@ -105,6 +105,16 @@ export interface ForestLayoutOptions {
    * carry. What a card is *drawn* as is a style rule's business; this is the room it is allotted.
    */
   card?: { width: number; height: number };
+  /**
+   * Data fields holding each card's own box, where the *data* says how big it should be — a seed
+   * that sizes cards by what they hold names them here, and the allotment follows the drawing.
+   *
+   * Deliberately distinct from a placement's size fields: a rank's meaning is still significance,
+   * so a *chosen* size has no business in it, while a *computed* one is the significance itself.
+   * `card` still answers for a node the fields do not cover and still derives the gaps.
+   */
+  widthField?: string;
+  heightField?: string;
   /** Clear space between two cards side by side. Defaults to a share of the card's width. */
   siblingGap?: number;
   /** Clear space between the bottom of one rank and the top of the next. A share of the card's height. */
@@ -187,8 +197,6 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
   const levelGap = options.levelGap ?? Math.round(card.height * GAP_OF_CARD.level);
   const treeGap = options.treeGap ?? siblingGap * 3;
   const descending = options.sortDirection === 'desc';
-  /** One rank to the next, centre to centre — the card plus the clear space under it. */
-  const rankPitch = card.height + levelGap;
 
   return {
     id: 'forest',
@@ -198,6 +206,21 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
       const warnings: string[] = [];
       const present = new Set(input.nodes.map((node) => node.id));
       const nodeById = new Map(input.nodes.map((node) => [node.id, node]));
+
+      /*
+        The room each card is given — its own where the seed named one (`widthField`/`heightField`),
+        `card` where it did not. Read per node rather than shared so the allotment follows what the
+        card is drawn as: a tree of weighted cards allots each its step, and a card the fields do
+        not cover keeps the uniform box.
+      */
+      const widthOf = (id: string): number => {
+        const value = Number(options.widthField ? nodeById.get(id)?.data?.[options.widthField] : undefined);
+        return Number.isFinite(value) && value > 0 ? value : card.width;
+      };
+      const heightOf = (id: string): number => {
+        const value = Number(options.heightField ? nodeById.get(id)?.data?.[options.heightField] : undefined);
+        return Number.isFinite(value) && value > 0 ? value : card.height;
+      };
 
       // ─── The spine ─────────────────────────────────────────────────────────
 
@@ -293,49 +316,54 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
       // ─── One tidy tree ──────────────────────────────────────────────────────
 
       /**
-       * How wide each subtree is, bottom-up.
+       * How far each subtree reaches past its own centre, bottom-up.
        *
-       * A parent is at least as wide as its own card, so a node with one narrow child is not squeezed
-       * to nothing, and at least as wide as its children laid side by side, so two subtrees can never
-       * overlap however deep either goes. That pair of rules is the whole of what makes a tidy tree
-       * tidy, and it is why this cannot be done with a constant per rank.
+       * Spacing by *span* — card width or children side by side, whichever is wider — lets two
+       * subtrees touch: a parent centres over its outer children's centres rather than over the span
+       * they were dealt, so a card wider than that span leans out of the side it was measured by.
+       * What a sibling or a neighbouring tree has to stay clear of is the reach on each side of the
+       * centre, card overhang included — that is the number `reachLeft`/`reachRight` carry.
+       *
+       * The extreme edges of a subtree are always its first and last child's: each next centre is
+       * placed a reach plus a gap past the previous one, so the reaches only ever grow left to right,
+       * and the parent's own card is folded in beside them.
        */
-      const span = new Map<string, number>();
-      const measure = (id: string): number => {
+      const reachLeft = new Map<string, number>();
+      const reachRight = new Map<string, number>();
+      /** Each child's centre relative to the first's, for `assign` to hand down under the parent's. */
+      const kidCentres = new Map<string, number[]>();
+      const measure = (id: string): void => {
         const kids = orderedChildren(id);
+        const own = widthOf(id) / 2;
         if (!kids.length) {
-          span.set(id, card.width);
-          return card.width;
+          reachLeft.set(id, own);
+          reachRight.set(id, own);
+          return;
         }
-        let total = 0;
-        for (const kid of kids) total += measure(kid) + siblingGap;
-        total -= siblingGap;
-        const width = Math.max(card.width, total);
-        span.set(id, width);
-        return width;
+        for (const kid of kids) measure(kid);
+        const centres = [0];
+        for (let i = 1; i < kids.length; i += 1) {
+          centres.push(
+            centres[i - 1] + (reachRight.get(kids[i - 1]) ?? 0) + (reachLeft.get(kids[i]) ?? 0) + siblingGap,
+          );
+        }
+        kidCentres.set(id, centres);
+        // The parent sits over the midpoint of the outer centres — half the run — so the furthest a
+        // child reaches is half the run plus its own reach, and the card's own half beside it.
+        const half = centres[centres.length - 1] / 2;
+        reachLeft.set(id, Math.max(own, half + (reachLeft.get(kids[0]) ?? 0)));
+        reachRight.set(id, Math.max(own, half + (reachRight.get(kids[kids.length - 1]) ?? 0)));
       };
 
       const centreX = new Map<string, number>();
-      /** Top-down: hand each subtree its left edge, and read the parent's centre back off its children. */
-      const assign = (id: string, left: number): void => {
+      /** Top-down: hand each node its centre, each parent centred over its outer children's. */
+      const assign = (id: string, centre: number): void => {
+        centreX.set(id, centre);
         const kids = orderedChildren(id);
-        if (!kids.length) {
-          centreX.set(id, left + card.width / 2);
-          return;
-        }
-        let kidsTotal = 0;
-        for (const kid of kids) kidsTotal += (span.get(kid) ?? card.width) + siblingGap;
-        kidsTotal -= siblingGap;
-        // Centred within the subtree's own span, which matters only when the parent's card is the
-        // wider of the two — a single child otherwise hangs off one side of its parent.
-        let cursor = left + ((span.get(id) ?? card.width) - kidsTotal) / 2;
-        for (const kid of kids) {
-          assign(kid, cursor);
-          cursor += (span.get(kid) ?? card.width) + siblingGap;
-        }
-        const first = centreX.get(kids[0])!;
-        const last = centreX.get(kids[kids.length - 1])!;
-        centreX.set(id, (first + last) / 2);
+        const centres = kidCentres.get(id);
+        if (!kids.length || !centres) return;
+        const shift = centre - centres[centres.length - 1] / 2;
+        for (let i = 0; i < kids.length; i += 1) assign(kids[i], shift + centres[i]);
       };
 
       // ─── The forest ─────────────────────────────────────────────────────────
@@ -352,19 +380,41 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
 
       for (const root of roots) {
         measure(root);
-        assign(root, cursorX);
-        cursorX += (span.get(root) ?? card.width) + treeGap;
+        // The tree's left edge is its reach — card overhang counted — not the span it was dealt.
+        const left = reachLeft.get(root) ?? widthOf(root) / 2;
+        assign(root, cursorX + left);
+        cursorX += left + (reachRight.get(root) ?? widthOf(root) / 2) + treeGap;
       }
       // One trailing gap was added by the last tree; take it back so the zone beside it is not doubly far.
       const forestRight = roots.length ? cursorX - treeGap : 0;
 
+      /*
+        A rank's band is as tall as its tallest card, and each card is centred on the band's midline.
+        The midline's pitch is per rank rather than one card-plus-gap for all of them, so a rank of
+        dots does not stretch a card's height apart and a rank of big cards is not clipped into the
+        next. The first midline sits at 0, as it always has — a one-rank drawing keeps the origin.
+      */
+      const rankMid = new Map<number, number>();
+      const rankHeight = new Map<number, number>();
+      {
+        let midline = 0;
+        let previousHeight: number | undefined;
+        for (const depth of [...new Set(drawn.depthOf.values())].sort((a, b) => a - b)) {
+          const height = Math.max(...[...drawn.depthOf].filter(([, d]) => d === depth).map(([id]) => heightOf(id)));
+          rankHeight.set(depth, height);
+          if (previousHeight !== undefined) midline += previousHeight / 2 + levelGap + height / 2;
+          rankMid.set(depth, midline);
+          previousHeight = height;
+        }
+      }
+
       for (const [id, depth] of drawn.depthOf) {
         const x = centreX.get(id);
         if (x === undefined) continue;
-        positions.set(id, { x, y: depth * rankPitch });
+        positions.set(id, { x, y: rankMid.get(depth) ?? 0 });
       }
-      // A lone card made a tree is a root: on the top rank, where `assign` put it.
-      if (loneAreTrees) for (const id of lone) positions.set(id, { x: centreX.get(id) ?? 0, y: 0 });
+      // A lone card made a tree is a root: on the top rank's midline, where `assign` put it.
+      if (loneAreTrees) for (const id of lone) positions.set(id, { x: centreX.get(id) ?? 0, y: rankMid.get(0) ?? 0 });
 
       // ─── Whatever is on no tree ─────────────────────────────────────────────
 
@@ -374,30 +424,64 @@ export function forestLayout(rawOptions?: Record<string, unknown>): Layout {
       if (loose.length) {
         const columns = Math.max(1, Math.floor(options.unattachedColumns ?? DEFAULTS.unattachedColumns));
         const pitchX = card.width + siblingGap;
-        const forestBottom = drawn.depthOf.size ? (Math.max(...drawn.depthOf.values()) + 1) * rankPitch - levelGap : 0;
+        const maxDepth = drawn.depthOf.size ? Math.max(...drawn.depthOf.values()) : 0;
+        const forestBottom = drawn.depthOf.size
+          ? (rankMid.get(maxDepth) ?? 0) + (rankHeight.get(maxDepth) ?? card.height) / 2
+          : 0;
 
         // A clear run between the trees and the zone, so the divider is read as a boundary rather than
         // as one more gap between siblings.
         const gutter = treeGap * 2;
         const wide = options.unattached === 'bottom';
         const perRow = wide ? Math.max(columns, Math.floor(Math.max(forestRight, pitchX) / pitchX)) : columns;
+
+        /*
+          The grid's pitch is per column and per row rather than uniform — the tallest and widest card
+          in each sets it — so a column of dots packs tight beside one of cards, exactly as the ranks do.
+        */
+        const colWidths = Array.from({ length: Math.min(perRow, loose.length) }, (_, column) =>
+          Math.max(...loose.filter((_, index) => index % perRow === column).map(widthOf)),
+        );
+        const rowHeights = Array.from({ length: Math.ceil(loose.length / perRow) }, (_, row) =>
+          Math.max(...loose.slice(row * perRow, row * perRow + perRow).map(heightOf)),
+        );
+
+        /*
+          `originY` is where the zone's top *edge* is, and a position is a centre — so the first row's
+          midline sits its own half-height below it. Placing the first midline on the edge drew the
+          top half of a tall first row over the last rank it was put clear of.
+        */
         const originX = wide ? 0 : forestRight + gutter;
-        const originY = wide ? forestBottom + gutter : 0;
+        const originY = wide ? forestBottom + gutter + rowHeights[0] / 2 : 0;
+        // Edges for the columns, midlines for the rows — a card's position is a centre, so the zone
+        // reads the same offsets the ranks do.
+        const colLeft: number[] = [];
+        const rowMid: number[] = [];
+        let across = 0;
+        let down = 0;
+        for (const width of colWidths) {
+          colLeft.push(across);
+          across += width + siblingGap;
+        }
+        rowHeights.forEach((height, index) => {
+          if (index) down += rowHeights[index - 1] / 2 + levelGap + height / 2;
+          rowMid.push(down);
+        });
 
         loose.forEach((id, index) => {
+          const column = index % perRow;
+          const row = Math.floor(index / perRow);
           positions.set(id, {
-            x: originX + (index % perRow) * pitchX + card.width / 2,
-            y: originY + Math.floor(index / perRow) * rankPitch,
+            x: originX + colLeft[column] + colWidths[column] / 2,
+            y: originY + rowMid[row],
           });
         });
 
-        const rows = Math.ceil(loose.length / perRow);
-        const widthOf = Math.min(loose.length, perRow) * pitchX - siblingGap;
         const bounds: Bounds = {
           minX: originX - siblingGap / 2,
-          minY: originY - card.height / 2 - siblingGap / 2,
-          maxX: originX + widthOf + siblingGap / 2,
-          maxY: originY + (rows - 1) * rankPitch + card.height / 2 + siblingGap / 2,
+          minY: originY - rowHeights[0] / 2 - siblingGap / 2,
+          maxX: originX + (across - siblingGap) + siblingGap / 2,
+          maxY: originY + rowMid[rowMid.length - 1] + rowHeights[rowHeights.length - 1] / 2 + siblingGap / 2,
         };
         const label = options.unattachedLabel ?? DEFAULTS.unattachedLabel;
         regions.push({

@@ -317,6 +317,7 @@ export function nodeVisual(node: GraphNode, style: NodeStyle, metrics: MetricVal
   }
   if (style.image !== undefined) visual.image = style.image;
   if (style.passive) visual.passive = true;
+  if (style.labelMinZoom !== undefined) visual.labelMinZoom = style.labelMinZoom;
   if (style.labelAlign === 'center') visual.labelAlign = 'center';
   if (style.fade === false) visual.fade = false;
 
