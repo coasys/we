@@ -161,7 +161,11 @@ through the record, which is an edit.) For the same reason, setting a relation's
   operation writes anything. Refused, the move waits with the ask recorded (`held`), and the next ask
   from somebody the policy lets complete it moves the record; the operation's own writes are then
   judged as that person's, each by the write check. Under the presets every member may complete, as
-  every member may ask.
+  every member may ask. An operation that needs agreement is judged the same way under the workflow it is short for
+  (its qualified name camel-cased, `polls.close` → `pollsClose`): invoking it is
+  `<workflow>.start` then `<workflow>.agreed.propose`, agreeing `<workflow>.agreed.vote`, and the
+  agreement that completes it `<workflow>.complete`. The operation's own writes are judged only then,
+  as the completer's; invoking it writes nothing.
 - **Setting a space up for an app.** `Bundle.install` is judged by the bundle store when a set-up
   starts (`policyStore.may`), for each space ticked, and the set-up list offers only the spaces whose
   rules allow it (`policyStore.mayOffer`, from the rules as last read). A set-up is many writes of

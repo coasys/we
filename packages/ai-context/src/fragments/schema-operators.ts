@@ -257,6 +257,8 @@ Every $invoke ends one of three ways, and each has its callback list:
   onFinally: [...actions]  — after any of them; result is the outcome { status, why?, value? }
 A why the template does not know is handled by its status. A workflow move waiting for agreement ends pending,
 so a card placed in onSuccess is placed only once it has moved.
+An operation declaring agreement ends pending too when invoked: nothing is written until enough others agree, and
+onSuccess does not run then; result is { status, why, run, workflow, approvers, rule }.
 Example — close modal after async submission:
 { "$invoke": "weApp.spaces.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] }
 Example — navigate to newly created item (createSpace resolves with the new space's id):

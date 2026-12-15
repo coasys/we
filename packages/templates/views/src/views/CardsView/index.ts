@@ -68,7 +68,7 @@ export const cardsView: TemplateSchema = {
         'we://app/templates': '^0.1',
       },
       optionalContracts: { shell: '^0.7' },
-      functions: { reactions: '^0.1', permissions: '^0.5' },
+      functions: { reactions: '^0.1', permissions: '^0.6' },
       modules: { call: '*' },
       optionalModules: { transcribe: '*', flux: '*' },
     },
