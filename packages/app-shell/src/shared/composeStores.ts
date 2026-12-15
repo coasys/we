@@ -121,10 +121,19 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   const predictions = createPredictions();
   const files = createFileTable(platform);
   reactivity.onCleanup(() => files.clear());
-  const operations = createOperations(predictions, { prepareArgs: files.prepareArgs, landed: files.releaseIn }, () => ({
-    did: sessionStore.me()?.did,
-    dids: sessionStore.ownDids(),
-  }));
+  /*
+    An operation needing agreement opens a run through the space's workflow port, and the workflow
+    store, made later, lists the workflow again so its runs are watched.
+  */
+  const operations = createOperations(
+    predictions,
+    { prepareArgs: files.prepareArgs, landed: files.releaseIn },
+    () => ({ did: sessionStore.me()?.did, dids: sessionStore.ownDids() }),
+    {
+      port: () => sessionStore.backendPorts()?.workflows ?? null,
+      opened: () => void workflowStore.refreshWorkflows(),
+    },
+  );
   reactivity.onCleanup(bindPredictions(predictions));
   reactivity.onCleanup(() => predictions.clear());
 

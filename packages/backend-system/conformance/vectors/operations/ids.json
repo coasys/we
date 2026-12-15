@@ -1,8 +1,8 @@
 {
   "$schema": "./ids.schema.json",
   "family": "operations",
-  "version": "1.1.0",
-  "spec": { "name": "operations", "version": "1.4" },
+  "version": "1.2.0",
+  "spec": { "name": "operations", "version": "1.5" },
   "about": "The id derivation on its own: derive each case’s id and compare with result. framed is the text hashed, as UTF-8, to show whether a disagreement is in the framing or after it.",
   "compare": { "ignore": [], "unordered": [] },
   "cases": [

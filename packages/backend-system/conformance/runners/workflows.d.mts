@@ -120,6 +120,32 @@ export type Complete = (
       { asks: CompletionAnswer[]; titles: Record<string, string>; state: string | null } | { refusedAtInstall: true }
     >;
 
+/** One step of an agreement case: an invocation, or an ask, a vote against or a withdrawal on a run by number. */
+export type AgreementStep = { by: string; answer: unknown } & (
+  { invoke: string; args: Record<string, unknown> } | { agree: number } | { reject: number } | { withdraw: number }
+);
+
+export interface AgreementVectorCase {
+  id: string;
+  about: string;
+  records: { key: string; title: string }[];
+  steps: AgreementStep[];
+  titles: string[];
+}
+
+export interface AgreementVectors extends VectorHeader {
+  entities: WorkflowVectors['entities'];
+  namespace: string;
+  operations: Record<string, unknown>;
+  cases: AgreementVectorCase[];
+}
+
+/** The contract for `agreement.json`: each step's answer, and every Errand's title after. */
+export type Invoke = (
+  file: AgreementVectors,
+  c: AgreementVectorCase,
+) => { steps: unknown[]; titles: string[] } | Promise<{ steps: unknown[]; titles: string[] }>;
+
 export interface CaseResult {
   id: string;
   expected: unknown;
@@ -145,7 +171,8 @@ export const WORKFLOWS_FOLDER: URL;
 export const WORKFLOW_VECTORS: URL;
 export const CONSENSUS_VECTORS: URL;
 export const COMPLETION_VECTORS: URL;
-export const CONTRACT: { workflows: 'open'; consensus: 'holds'; completion: 'complete' };
+export const AGREEMENT_VECTORS: URL;
+export const CONTRACT: { workflows: 'open'; consensus: 'holds'; completion: 'complete'; agreement: 'invoke' };
 export function workflowsFiles(folder?: string): string[];
 export function kindOf(file: { $schema: string }): string;
 export const READS: readonly string[];
@@ -177,8 +204,14 @@ export function runCompletionCase(
   c: CompletionVectorCase,
   impl: { complete: Complete },
 ): Promise<CaseResult>;
+export function agreementExpected(c: AgreementVectorCase): unknown;
+export function runAgreementCase(
+  file: AgreementVectors,
+  c: AgreementVectorCase,
+  impl: { invoke: Invoke },
+): Promise<CaseResult>;
 export function runWorkflowsFile(
   file: VectorHeader & { cases: unknown[] },
-  impl: Partial<WorkflowsImplementation & { holds: Holds; complete: Complete }>,
+  impl: Partial<WorkflowsImplementation & { holds: Holds; complete: Complete; invoke: Invoke }>,
   opts?: { settle?: number },
 ): Promise<{ skipped: string } | { results: (CaseResult | WorkflowCaseResult)[] }>;

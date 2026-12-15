@@ -1,7 +1,7 @@
 {
   "$schema": "./workflows.schema.json",
   "family": "workflows",
-  "version": "1.1.0",
+  "version": "1.2.0",
   "spec": { "name": "workflows", "version": "0.1" },
   "about": "Workflows as cases: each a sequence of steps on one fresh dataset holding entities and the case's dataset, run as the invoker (did:example:invoker), each step with the answer it expects. Run each step, put its answer under its kind ({ \"move\": answer }), and compare with the step's expect under the same kind, by compare. A step that reads, or is marked settles, may be repeated until it matches.",
   "compare": {

@@ -3,13 +3,14 @@
 The workflow suite is a set of language-neutral files under
 [`vectors/workflows/`](../../../packages/backend-system/conformance/vectors/workflows/), each valid
 against the schema beside it that its `$schema` names. The file holds everything a case needs. There
-are three kinds of file, each with its own contract ([The runner](#the-runner)):
+are four kinds of file, each with its own contract ([The runner](#the-runner)):
 
 | File                                                                                                | Cases                                                                                                                                                                 |
 | --------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [`workflows.json`](../../../packages/backend-system/conformance/vectors/workflows/workflows.json)   | Sequences of steps on one fresh dataset, each step with the answer it expects: the record types, definitions and records each case starts with are in the file.       |
 | [`consensus.json`](../../../packages/backend-system/conformance/vectors/workflows/consensus.json)   | [Consensus rules](definition.md#consensus-rules): a rule, the role grants it counts against, the votes in order; whether it holds and at which vote the record moves. |
 | [`completion.json`](../../../packages/backend-system/conformance/vectors/workflows/completion.json) | A final state that [calls an operation](definition.md#completion): the records, the operation, who asks, and what each ask comes to.                                  |
+| [`agreement.json`](../../../packages/backend-system/conformance/vectors/workflows/agreement.json)   | An operation that [needs agreement](../operations/format.md#agreement): who invokes it with which args, who agrees, rejects or withdraws, and what each comes to.     |
 
 The cases were recorded on the reference implementation and are re-recorded only on purpose. As for
 the [operations vectors](../operations/conformance.md), an implementation that disagrees with one
@@ -63,6 +64,7 @@ An implementation writes one function for each kind of file it runs:
 workflows.json    open(file, case) → { step(step) → answer, close?() }
 consensus.json    holds(rule, grants, votes) → boolean
 completion.json   complete(file, case) → { asks, titles, state } | { refusedAtInstall: true }
+agreement.json    invoke(file, case) → { steps, titles }
 ```
 
 Any of them may answer with a promise. A runner skips a kind whose function an implementation does not
@@ -101,6 +103,18 @@ record ends in. A definition the engine refuses to install answers `{ refusedAtI
 answer is compared with the case's under `complete`. A completion case asks as several people, so an
 implementation runs it with a key for each.
 
+**Agreement.** A case is `{ id, about, records, steps, titles }`. `invoke` makes `records` in
+order, as the file's `Errand` type, and declares the file's `operations`, each with its `agreement`,
+under its `namespace`. Then it takes each step in order, as the step's `by`: an `invoke` of an
+operation with `args` (a string arg `@key` names the record made under that key), or an `agree`,
+`reject` or `withdraw` on the run with that number, counting the runs the case's invocations opened
+from 0. An invoke answers `{ status: "pending", why, run, approvers }`, `{ status: "done", value }`
+or `{ status: "refused", why }`; a vote answers its move's `outcome`, with `approvers` when it waits
+and `completed` (what the operation returned, or `null`) when it completed the run; a withdraw answers
+`{ withdrawn: n }`. Then every record's title. The answer is compared with the case's under `invoke`.
+A run is opened apart from any record, so an implementation without the [`runs` level](README.md#levels)
+skips the file, and says so.
+
 An implementation conforms to a version of the set when every case of every file runs to the end
 matching.
 
@@ -114,7 +128,8 @@ node runners/workflows.mjs --implementation ./my-workflows.mjs --settle 2000
 
 WE runs every backend's workflow port through the same runner, with its side of the contract written
 once ([`workflowVectors.ts`](../../../packages/backend-system/conformance/src/workflowVectors.ts),
-[`completionVectors.ts`](../../../packages/backend-system/conformance/src/completionVectors.ts)), and its
+[`completionVectors.ts`](../../../packages/backend-system/conformance/src/completionVectors.ts),
+[`agreementVectors.ts`](../../../packages/backend-system/conformance/src/agreementVectors.ts)), and its
 consensus rule through [`runners/we-workflows.mjs`](../../../packages/backend-system/conformance/runners/we-workflows.mjs),
 so this section and WE's run cannot say different things. `node runners/workflows.mjs --implementation
 runners/we-workflows.mjs` runs the consensus cases from the files and the built rule alone.
@@ -126,8 +141,9 @@ compared as JSON values: an object's keys in any order, a list in order. The fil
 out when anything happened, which is each engine's clock (a move's `at`, an item's `since` and
 `lastActivity`, a waiting move's `askedAt`), and compares as sets the lists that have no order: a
 definition's `transitions` as `read` answers them, the `list` answer and a view's `items`. A refusal's
-message is never compared: `install` and `remove` answer only that they refused. `consensus.json` and
-`completion.json` leave nothing out: their answers hold no clock, and a completion's error is its class
+message is never compared: `install` and `remove` answer only that they refused. `consensus.json`,
+`completion.json` and `agreement.json` leave nothing out, save that `agreement.json` compares its
+`titles` without order: their answers hold no clock, and a completion's error is its class
 and code, never its message.
 
 ## Versions
@@ -157,7 +173,10 @@ In `workflows.json`:
 votes from people the rule does not count. `completion.json` holds a completion calling an operation
 as the person whose ask agreed it, one reading through the record's relations, a read off the
 [closed list](../operations/execution.md#the-closed-list) refused when it runs and when installed, an
-operation that fails, and a completion the policy refuses.
+operation that fails, and a completion the policy refuses. `agreement.json` holds an invocation that waits
+and then is agreed, several invocations each with a run and args of its own, one agreed at once by a
+rule of one, one vetoed, one about no record, one withdrawn, and args the operation refuses before
+anything opens.
 
 > **Planned.** Step cases with several people: approvals counted from a query of who counts, a
 > stalled record, and contention, each by the engine's declared `contention`. They need a step runner

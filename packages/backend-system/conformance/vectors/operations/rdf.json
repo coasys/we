@@ -1,8 +1,8 @@
 {
   "$schema": "./rdf.schema.json",
   "family": "operations",
-  "version": "1.1.0",
-  "spec": { "name": "operations", "version": "1.4" },
+  "version": "1.2.0",
+  "spec": { "name": "operations", "version": "1.5" },
   "about": "The RDF reading of operations: read each document under the operations spec’s JSON-LD context (operations/context.jsonld in the spec directory) and compare with nquads, read nquads back and compare with document, and build each operation’s effect summary as triples (resolving every call from the case’s calls), named conformance.<name>, and compare with summaries.",
   "compare": { "ignore": [], "unordered": [] },
   "context": "docs/spec/operations/context.jsonld",

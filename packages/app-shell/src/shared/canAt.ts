@@ -139,6 +139,11 @@ export interface CanEntry {
   message?: string;
   /** Closed as `unwired`: the app's slot the step counts, which no role in the space fills yet. */
   slot?: string;
+  /**
+   * For an action on a run opened apart from the record — an invocation of an operation needing
+   * agreement, about this record — the run's address, which `send` names in place of the record.
+   */
+  run?: string;
 }
 
 /** The answer for one record, or for the space when no record is named. */
@@ -179,6 +184,11 @@ export interface CanWorkflow {
   item: WorkflowItem | null | undefined;
   /** For one entered by a first move: the step a record not in it yet enters at. Absent: the first. */
   entersAt?: string;
+  /**
+   * The runs opened apart from records that are about this one: invocations of the operation the
+   * workflow is short for ({@link WorkflowDefinition.operation}), each waiting for agreement.
+   */
+  runs?: readonly WorkflowItem[];
 }
 
 /** The agreement the space's states ask for, for a record's state field — see `taskStatusWrite`. */
@@ -407,6 +417,27 @@ const takes = (definition: WorkflowDefinition, entity: string | undefined) =>
 
 /** The workflow actions a record has in one workflow. */
 function flowCandidates(facts: CanFacts, workflow: CanWorkflow) {
+  const { definition } = workflow;
+  // A workflow an operation is short for: a record has no run of its own, only the invocations on it.
+  if (definition.operation)
+    return (workflow.runs ?? []).flatMap((run) =>
+      runCandidates(facts, { ...workflow, item: run }, run.record).map((judged) => withRun(judged, run.record)),
+    );
+  return runCandidates(facts, workflow);
+}
+
+/** Each entry of a judgement on an opened run, marked with its address. */
+const withRun = (judged: { open?: CanEntry; closed?: CanEntry; pending?: CanEntry }, run: string) => ({
+  ...(judged.open ? { open: { ...judged.open, run } } : {}),
+  ...(judged.closed ? { closed: { ...judged.closed, run } } : {}),
+  ...(judged.pending ? { pending: { ...judged.pending, run } } : {}),
+});
+
+/**
+ * The workflow actions on one run: the record's own, or — with `address` — a run opened apart from it,
+ * which what is sent names in place of the record.
+ */
+function runCandidates(facts: CanFacts, workflow: CanWorkflow, address?: string) {
   const { definition, item } = workflow;
   const name = definition.name;
   if (!item) {
@@ -421,14 +452,17 @@ function flowCandidates(facts: CanFacts, workflow: CanWorkflow) {
     return [...firsts.map(({ judged }) => judged), ...completions(facts, workflow, firsts)];
   }
   const moves = [...new Set(allowedMoves(definition, item.state))].filter((to) => to !== item.state);
-  const asks = moves.map((to) => ({ to, judged: judgeFlow(facts, name, askVerb(facts, item, to), to, workflow) }));
+  const asks = moves.map((to) => ({
+    to,
+    judged: judgeFlow(facts, name, askVerb(facts, item, to), to, workflow, address),
+  }));
   return [
     ...asks.map(({ judged }) => judged),
     ...completions(facts, workflow, asks),
     // A move somebody has asked for can be voted against, as a vote.
     ...moves
       .filter((to) => item.waiting.some((w) => w.to === to && w.approvers.length))
-      .map((to) => judgeReject(facts, workflow, to)),
+      .map((to) => judgeReject(facts, workflow, to, address)),
   ];
 }
 
@@ -443,8 +477,21 @@ function completions(
 ): { open?: CanEntry; closed?: CanEntry; pending?: CanEntry }[] {
   const states = workflow.definition.states;
   return asks
-    .filter(({ to, judged }) => judged.open && completionOf(states.find((s) => s.name === to)))
+    .filter(
+      ({ to, judged }) => judged.open && completionOf(states.find((s) => s.name === to)) && couldAgree(judged.open),
+    )
     .map(({ to, judged }) => judgeComplete(facts, workflow, to, judged.open!));
+}
+
+/**
+ * Whether sending an ask could agree its move. The viewer's ask again, on a move it is already counted
+ * toward and that is still short, changes nothing, so it completes nothing either.
+ */
+function couldAgree(ask: CanEntry): boolean {
+  if (!ask.mine || !ask.counts) return true;
+  const { met, agreed, need } = ask.counts;
+  if (met !== undefined) return met !== false;
+  return agreed === null || agreed >= need;
 }
 
 /**
@@ -477,6 +524,7 @@ function judgeReject(
   facts: CanFacts,
   workflow: CanWorkflow,
   to: string,
+  address?: string,
 ): { open?: CanEntry; closed?: CanEntry; pending?: CanEntry } {
   const name = workflow.definition.name;
   const entry: CanEntry = {
@@ -496,7 +544,7 @@ function judgeReject(
   return {
     open: {
       ...entry,
-      send: { invoke: 'workflows.reject', args: [name, id, to], params: [] },
+      send: { invoke: 'workflows.reject', args: [name, address ?? id, to], params: [] },
       ...(ask?.rejecters?.some((did) => dids.has(did)) ? { mine: true } : {}),
     },
   };
@@ -520,9 +568,12 @@ function judgeFlow(
   verb: FlowVerb,
   to: string | undefined,
   workflow: CanWorkflow | undefined,
+  address?: string,
 ): { open?: CanEntry; closed?: CanEntry; pending?: CanEntry } {
   const action = flowActionOf(name, verb, to);
-  const id = typeof facts.record?.id === 'string' ? facts.record.id : undefined;
+  const record = typeof facts.record?.id === 'string' ? facts.record.id : undefined;
+  // What a write names: the run's address for an opened run, else the record. Evidence and parts are the record's.
+  const id = address ?? record;
   const entry: CanEntry = {
     name: action,
     kind: verb,
@@ -553,14 +604,14 @@ function judgeFlow(
   // A step counting an app's slot that the space has not wired: nobody can agree to it, as engines refuse it.
   const slot = unwiredSlotOf(target);
   if (slot) return { closed: { ...closedFor(entry, 'unwired'), slot } };
-  const evidence = evidenceHolds(facts, evidenceFor(target), id);
+  const evidence = evidenceHolds(facts, evidenceFor(target), record);
   if (evidence === false) return { closed: closedFor(entry, 'unmet') };
   const ask = item?.waiting.find((w) => w.to === to);
   const dids = new Set(facts.dids ?? (view.me ? [view.me] : []));
   const open: CanEntry = {
     ...entry,
     send: moveSend(name, id, to),
-    counts: countsOf(facts, target, ask, id, dids),
+    counts: countsOf(facts, target, ask, record, dids),
     ...(ask?.approvers.some((did) => dids.has(did)) ? { mine: true } : {}),
     ...(evidence === null ? { unchecked: ['evidence'] } : {}),
   };

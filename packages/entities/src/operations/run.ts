@@ -268,6 +268,9 @@ export async function runOperation(
 ): Promise<unknown> {
   const op = getOperation(name);
   if (!op) throw staticError('unknownOperation', `No operation "${name}" is registered`);
+  // Run only once others agree, as its workflow's completion: never straight from a call.
+  if (op.agreement && !options.completion)
+    throw staticError('needsAgreement', `${name} runs once others agree to it: invoke it to ask them`);
   const [namespace] = splitName(name);
   const registeredVersion = operationsVersion(namespace);
   if (options.version !== undefined && registeredVersion !== undefined && options.version !== registeredVersion)
@@ -377,7 +380,7 @@ async function invoke(
 }
 
 /** The args as the operation's names: each declared param checked, an undeclared one refused. */
-function checkArgs(
+export function checkArgs(
   name: string,
   op: OperationDefinition,
   args: Record<string, unknown>,
@@ -634,6 +637,8 @@ async function runStep(
       const name = body.operation as string;
       const callee = getOperation(name);
       if (!callee) throw staticError('unknownOperation', `No operation "${name}" is registered`, step);
+      if (callee.agreement)
+        throw staticError('needsAgreement', `${name} runs once others agree to it, so no operation calls it`, step);
       if (run.callDepth >= MAX_CALL_DEPTH)
         throw staticError(
           'callDepth',

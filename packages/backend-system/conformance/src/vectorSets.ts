@@ -25,10 +25,10 @@ export interface VectorSetHeader {
  * a case expects, changed; minor: cases added; patch: wording. Say what changed in
  * `vectors/operations/CHANGELOG.md`.
  */
-export const OPERATIONS_VECTORS_VERSION = '1.1.0';
+export const OPERATIONS_VECTORS_VERSION = '1.2.0';
 
 /** The operations spec version the set pins (`docs/spec/operations/README.md`). */
-const OPERATIONS_SPEC = { name: 'operations', version: '1.4' };
+const OPERATIONS_SPEC = { name: 'operations', version: '1.5' };
 
 /** The header of one operations vector file, its schema named relative to the file. */
 export function operationsHeader(

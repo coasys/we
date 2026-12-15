@@ -1,8 +1,8 @@
 {
   "$schema": "./effects.schema.json",
   "family": "operations",
-  "version": "1.1.0",
-  "spec": { "name": "operations", "version": "1.4" },
+  "version": "1.2.0",
+  "spec": { "name": "operations", "version": "1.5" },
   "about": "Operation definitions and what they may write: summarise each case’s operation, resolving every call from the case’s calls, compare with summary, and read permission from the summary through groups.",
   "compare": { "ignore": [], "unordered": [] },
   "groups": {

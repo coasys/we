@@ -12,6 +12,7 @@
  * bundle judge does, and so does this package's own test of its core operations.
  */
 import {
+  agreementProblems,
   type EntityManifest,
   type EntitySchema,
   inCategory,
@@ -135,6 +136,19 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
       if (INVOCATION_NAMES.includes(param))
         issue(`${base}.params.${param}`, `"${param}" is bound for every operation, so a param cannot take the name`);
       keyword(param, `${base}.params.${param}`, 'a param');
+    }
+
+    /*
+      Needing agreement, it runs as a workflow's completion when the agreement holds, so it reads only
+      the closed list: what the record it is on reaches, and the ids its args name.
+    */
+    if (op.agreement !== undefined) {
+      for (const problem of agreementProblems(op, base)) issue(`${base}.agreement`, problem);
+      if (op.agreement.on && !view(op.agreement.on.entity))
+        issue(`${base}.agreement.on.entity`, `unknown entity "${op.agreement.on.entity}"`);
+      const self = `${opts.namespace ?? 'this'}.${opName}`;
+      for (const problem of completionProblems({ call: self }, (q) => (q === self ? op : lookup(q))))
+        issue(`${base}.agreement`, problem);
     }
 
     /** Check every expression in a value against the names bound where it sits. */
