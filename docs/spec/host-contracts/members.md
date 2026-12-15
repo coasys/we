@@ -11,7 +11,7 @@ tooling, is [`contracts.json`](contracts.json).
 | Contract | Namespace | Version | Members |
 | --- | --- | --- | --- |
 | [Navigation](#navigation) | `navigation` | 0.5.0 | 12 |
-| [View state](#view-state) | `viewState` | 0.2.0 | 17 |
+| [View state](#view-state) | `viewState` | 0.3.0 | 19 |
 | [Session](#session) | `session` | 0.2.0 | 3 |
 | [Layout](#layout) | `layout` | 0.2.0 | 6 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
@@ -59,7 +59,7 @@ tooling, is [`contracts.json`](contracts.json).
 
 ## view-state
 
-**View state, version 0.2.0, written under `viewState`.** What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.
+**View state, version 0.3.0, written under `viewState`.** What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.
 
 ### State
 
@@ -76,6 +76,8 @@ tooling, is [`contracts.json`](contracts.json).
 | `viewState.openTemplatePanel` | `panelId: string` | `view-state` | yes | — | Puts back a declared panel that was closed. Not an instance of its own, so `panelInstances` does not change; where the host provides layout, the arrangement does (its `layout` event). |
 | `viewState.closeTemplatePanel` | `panelId: string` | `view-state` | yes | — | Closes a panel the template declared, by its id. Not an instance, so `panelInstances` does not change; where the host provides layout, the arrangement does (its `layout` event). |
 | `viewState.openPanel` | `panelId: string`, `inputs?: object`, `options?: { key?: string, title?: string }` | `view-state` | yes | `panels` | Opens another instance of a declared panel with these inputs, or brings forward the one already open with the same inputs (or `key`). |
+| `viewState.dragPanel` | `panelId: string`, `inputs?: object`, `pointer: { x: number, y: number, pointerId?: number }`, `options?: { key?: string, title?: string }` | `view-state` | yes | `panels` | Takes an instance out by the pointer that is dragging it. Nothing opens while the pointer is held: the snap guides and an outline show where it would go, and the instance is opened as `openPanel` does at the snap point or lane edge under the pointer when it is released there. Released over none, or cancelled, nothing opens. An instance already open with these inputs is moved, not opened again. Only while a press is held. Answers when the pointer is let go: the instance id, or an empty string where nothing opened. |
+| `viewState.revealPanel` | `panelId: string`, `inputs?: object`, `options?: { key?: string }` | `view-state` | yes | — | Brings forward the instance `openPanel` opened with these inputs, and answers its id; answers an empty string, and does nothing, where none is open. |
 | `viewState.closePanel` | `instanceId: string` | `view-state` | yes | `panels` | Closes an instance `openPanel` opened. |
 | `viewState.scrollToId` | `id: string` | `view-state` | yes | — | Scrolls the element with that id into view. |
 | `viewState.play` | `name: string` | `view-state` | yes | `clock` | Plays the clock from where it is, or from the start; does nothing with no range to cross. |
@@ -433,7 +435,7 @@ Defined by [workflows/README.md](../workflows/README.md): each member names its 
 | `shell.startFork` | none | `appearance` | yes | — | Opens the host’s own dialog for naming a copy of the template on screen. Opening it copies nothing: the person names the copy and presses its button. |
 | `shell.startFresh` | none | `appearance` | yes | — | Opens the host’s own dialog for naming a new, empty template. Opening it makes nothing: the person names it and presses its button. |
 | `shell.startView` | `slot: { id, label, accepts }` | `appearance` | yes | — | Opens the host’s own dialog for naming a new view for a view slot — a row of the slots the space template marks. Once named, the view is made drawing what the slot hands over, shown in the slot for this reader and edited there. Opening it makes nothing. |
-| `shell.editView` | `id: string` | `appearance` | yes | — | Opens the host’s editor on a stored view where the space draws it — the way back to one made for a slot. Answers whether it opened: a view that is not a stored copy (a built-in, a module’s) is not edited in place. |
+| `shell.editView` | `id: string` | `appearance` | no | — | Opens the host’s editor on a view where the space draws it — the way back to one made for a slot. A built-in view or page (a module’s too) is first copied into the space and the copy edited (a section’s copy takes its place for every member; a slot’s page stays and its copy is a new view, shown in that slot for this reader); only whoever runs the space may. Answers whether it opened. |
 | `shell.enterTemplateEditing` | `action?: 'edit' \| 'fork' \| 'fresh'` | `appearance` | no | — | Opens the host’s editor on the template on screen (`edit`, the default), or the dialog for a copy (`fork`) or a new one (`fresh`). Answers whether an editing session opened: asking to edit one the person may not change, a built-in, offers its copy instead. Saving is the editor’s own controls’. |
 | `shell.enterThemeEditing` | `themeId?: string` | `appearance` | no | — | Opens the host’s theme editor on a theme by its id, else on the one being edited, else on the theme on screen. Saving is the editor’s own controls’. |
 | `shell.startThemeFork` | `themeId?: string` | `appearance` | yes | — | Opens the host’s own dialog for naming a new theme, a copy of the one named, or of the theme on screen without one. Opening it makes nothing. |

@@ -60,7 +60,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     setOnScreen: Setter<Space | null>;
   }
 
-  async function build(): Promise<Built> {
+  async function build(shell: Record<string, unknown> = { type: 'Column' }): Promise<Built> {
     const h = await spaceHarness(makePort(), [
       { id: 'ds-a', name: 'Allotment' },
       { id: 'ds-root', name: 'we-root' },
@@ -95,7 +95,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
             allTemplates: () => [],
             draftOf: () => undefined,
             defaultTemplateId: () => '',
-            currentTemplate: { type: 'Column' },
+            currentTemplate: shell,
             appTemplate: () => ({ type: 'Column' }),
           } as never,
           layoutStore: {
@@ -172,6 +172,28 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await modules.members.setViewEnabled('cards', false);
     await reread(built);
     expect(modules.members.enabledViewIds()).toEqual(all.filter((id) => id !== 'cards'));
+  });
+
+  it('offers the page a slot draws as a view, for any template, and lists it among no slot’s choices', async () => {
+    const { modules } = await build({
+      type: 'Column',
+      children: [
+        {
+          type: '$viewSlot',
+          props: {
+            id: 'flow',
+            label: 'Flow',
+            accepts: { subject: 'space' },
+            subject: { $: "{ type: 'space' }" },
+            default: { type: 'we-text', children: ['own'] },
+          },
+        },
+      ],
+    });
+    const own = modules.members.slotViewPool().find((view) => view.id === 'slot:flow');
+    expect(own?.schema.meta).toMatchObject({ name: 'Flow', role: 'view', draws: [{ subject: 'space' }] });
+    // The page shown with no choice is no choice to pick, so the slot’s list leaves it out.
+    expect(modules.members.viewSlots()[0].options.map((option) => option.id)).not.toContain('slot:flow');
   });
 
   it('hands the rail the same row while nothing about its button changes', async () => {

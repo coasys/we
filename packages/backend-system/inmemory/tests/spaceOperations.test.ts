@@ -260,6 +260,32 @@ describe('the space’s settings', () => {
     expect((await stored()).slotViews).toEqual({ 'record:CollectionBlock:call': 'call-room' });
   });
 
+  it('lists views in the Space list: last without a position, moved where one is given, taken out', async () => {
+    const id = space.id;
+    await run('placeView', { space: id, view: 'flows|flowchart' });
+    await run('placeView', { space: id, view: 'canvas|map' });
+    await run('placeView', { space: id, view: 'people|ring' });
+    expect((await stored()).placedViews).toEqual(['flows|flowchart', 'canvas|map', 'people|ring']);
+    // Listed already: moved, never twice.
+    expect(await run('placeView', { space: id, view: 'people|ring', index: 0 })).toEqual([
+      'people|ring',
+      'flows|flowchart',
+      'canvas|map',
+    ]);
+    await run('placeView', { space: id, view: 'flows|flowchart', index: 2 });
+    expect((await stored()).placedViews).toEqual(['people|ring', 'canvas|map', 'flows|flowchart']);
+    await run('removePlacedView', { space: id, view: 'canvas|map' });
+    await run('removePlacedView', { space: id, view: 'canvas|map' });
+    expect((await stored()).placedViews).toEqual(['people|ring', 'flows|flowchart']);
+    // Not enabledViews: the sections are left alone.
+    expect((await stored()).enabledViews).toBeUndefined();
+  });
+
+  it('refuses a view that is not a slot and a view', async () => {
+    await expect(run('placeView', { space: space.id, view: 'flowchart' })).rejects.toThrow();
+    expect((await stored()).placedViews).toBeUndefined();
+  });
+
   it('archives a workflow once, and brings it back', async () => {
     await run('setWorkflowArchived', { space: space.id, workflow: 'review', archived: true });
     await run('setWorkflowArchived', { space: space.id, workflow: 'review', archived: true });

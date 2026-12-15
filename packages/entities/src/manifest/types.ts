@@ -331,6 +331,7 @@ export interface SpaceRecord extends WeNodeRecord {
   enabledModules?: unknown;
   enabledViews?: unknown;
   slotViews?: unknown;
+  placedViews?: unknown;
   extractionTargets?: unknown;
   autoInterpret: boolean;
   threadMode: string;
@@ -412,6 +413,12 @@ export interface TemplateRecord extends WeNodeRecord {
   addScreenshots(value: string | { id: string }, batch?: string): Promise<unknown>;
   removeScreenshots(value: string | { id: string }, batch?: string): Promise<unknown>;
   setScreenshots(values: (string | { id: string })[], batch?: string): Promise<unknown>;
+}
+
+export interface TemplateVersionRecord extends RecordInstance {
+  template: string;
+  version: number;
+  schema: string | null;
 }
 
 export interface TextBlockRecord extends WeNodeRecord {

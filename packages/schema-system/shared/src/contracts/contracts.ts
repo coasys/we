@@ -211,7 +211,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'view-state',
     namespace: 'viewState',
-    version: '0.2.0',
+    version: '0.3.0',
     title: 'View state',
     description:
       'What the person is looking at that is not the address and is never stored in a space: the panels a template declared, which of them are open and with what, scrolling to something, and named clocks. Every host that draws a template has these, a phone and a page rendered once included.',
@@ -258,6 +258,35 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
           'Opens another instance of a declared panel with these inputs, or brings forward the one already open with the same inputs (or `key`).',
         ambient: true,
         events: ['panels'],
+      },
+      {
+        path: 'viewState.dragPanel',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          { name: 'panelId', type: 'string' },
+          { name: 'inputs', type: 'object', optional: true },
+          { name: 'pointer', type: '{ x: number, y: number, pointerId?: number }' },
+          { name: 'options', type: '{ key?: string, title?: string }', optional: true },
+        ],
+        description:
+          'Takes an instance out by the pointer that is dragging it. Nothing opens while the pointer is held: the snap guides and an outline show where it would go, and the instance is opened as `openPanel` does at the snap point or lane edge under the pointer when it is released there. Released over none, or cancelled, nothing opens. An instance already open with these inputs is moved, not opened again. Only while a press is held. Answers when the pointer is let go: the instance id, or an empty string where nothing opened.',
+        ambient: true,
+        events: ['panels'],
+      },
+      {
+        path: 'viewState.revealPanel',
+        kind: 'action',
+        group: 'view-state',
+        args: [
+          { name: 'panelId', type: 'string' },
+          { name: 'inputs', type: 'object', optional: true },
+          { name: 'options', type: '{ key?: string }', optional: true },
+        ],
+        description:
+          'Brings forward the instance `openPanel` opened with these inputs, and answers its id; answers an empty string, and does nothing, where none is open.',
+        ambient: true,
+        events: [],
       },
       {
         path: 'viewState.closePanel',
@@ -1810,10 +1839,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'shell.editView',
         kind: 'action',
         group: 'appearance',
-        ambient: true,
         args: [{ name: 'id', type: 'string' }],
         description:
-          'Opens the host’s editor on a stored view where the space draws it — the way back to one made for a slot. Answers whether it opened: a view that is not a stored copy (a built-in, a module’s) is not edited in place.',
+          'Opens the host’s editor on a view where the space draws it — the way back to one made for a slot. A built-in view or page (a module’s too) is first copied into the space and the copy edited (a section’s copy takes its place for every member; a slot’s page stays and its copy is a new view, shown in that slot for this reader); only whoever runs the space may. Answers whether it opened.',
         events: [],
       },
       {

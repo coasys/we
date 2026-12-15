@@ -5,7 +5,10 @@ import {
   CANVAS_MAX_CARDS,
   canvasEditing,
   canvasSeedOptions,
+  canvasUndo,
+  canvasUndoButtons,
   CARD_LOCALS,
+  connectNew,
   focusDimWhere,
   heldRecordForm,
   KIND_CARD_RULES,
@@ -16,7 +19,6 @@ import {
   newNoteModal,
   newThingChooser,
   PLACED_CARD_STYLE,
-  scopeLens,
   SUGGESTION_STYLES,
   TREE_BEHAVIOURS,
   TREE_CARD_STYLE,
@@ -32,9 +34,7 @@ import {
   treeArrange,
   treeLayout,
   treeStrip,
-  viewSwitcher,
   vocabularyMap,
-  WORKFLOW,
 } from '@we/template-kit';
 
 import { type Crumb, viewBar } from './bar.ts';
@@ -42,20 +42,11 @@ import { BUCKET, bucketOf, CLASS_QUERIES, DNA_AT, dnaCrumbs, dnaFocusOf, editDna
 import { callPath, DNA_FOCUS, DNA_PARAM, IN_CANVAS, inspect, PAGE_EXPR, viewSlot } from './paths.ts';
 
 /**
- * The space in Canvas mode: whatever the tree has chosen, seen on the map it lives on.
+ * The space's canvas: a page of the space at `/canvas`, which the tree's Canvas row opens, and which
+ * can be docked beside any other page.
  *
- * Every row of the tree is a focus. In Page mode it opens its page; here it keeps the canvas to what
- * belongs to it, and the rest is dimmed, hidden or left alone as the reader chose in the bar
- * ("Everything else"). Dimmed to begin with, so somebody keeps their bearings:
- *
- * | Chosen | On the canvas |
- * |---|---|
- * | The Feed, a group's page | everything |
- * | Calls | what any call produced |
- * | A call | what was interpreted from it: its node, with its own graph open beside the Feed |
- * | A person | what they made |
- * | A workflow | the records going through it |
- * | Social DNA, a kind of it, one definition, the policy | the vocabulary map: its kind open, the definition open into what it is, the rest dimmed |
+ * The Social DNA is the one thing the tree can put in focus here (`dna` in the address): the
+ * vocabulary map, its kind open, the definition open into what it is, the rest dimmed.
  *
  * Two maps, never one: the content canvas is what the space holds, arranged by people; the vocabulary
  * is what it has defined, generated and laid out by itself. Social DNA is never a card on the content
@@ -67,51 +58,16 @@ import { callPath, DNA_FOCUS, DNA_PARAM, IN_CANVAS, inspect, PAGE_EXPR, viewSlot
  * the Feed never moves. What people made by hand, or what was found in what they typed into the Feed,
  * are cards of their own.
  *
- * Drawn outside the routes, so it stays mounted while the focus changes: choosing one thing after
- * another restyles the canvas rather than drawing it again.
+ * A route (`views.ts`), so it is mounted while the address is the canvas and drawn again when it comes
+ * back; what it keeps across that is kept in `persist`ed locals.
  */
 
 /**
- * What is in focus, each read from the address as the page it would open is: a call's page, a person's,
- * the workflow open on the Workflows page. Read directly rather than through the tree's whole choice
- * (`SELECTED_EXPR`), which is long enough that the few places using it here passed what an expression
- * may be.
+ * The call whose page is open, read from the address as the page is: the inspector asks it. Read
+ * directly rather than through the tree's whole choice (`SELECTED_EXPR`), which is long enough that
+ * the few places using it passed what an expression may be.
  */
 export const CALL = `(${PAGE_EXPR}) == 'record' && navigation.params.kind == 'call' ? navigation.params.id : ''`;
-const PERSON = `(${PAGE_EXPR}) == 'person' ? navigation.params.did : ''`;
-const WORKFLOW_SHOWN = `(${PAGE_EXPR}) == 'workflows' && ${WORKFLOW('navigation.params.flow')}`;
-/** The Calls group, chosen as a whole. */
-const CALLS = `(${PAGE_EXPR}) == 'calls'`;
-
-/**
- * What happens to everything outside what is chosen: `dim`, `hide` or `show`. A preference kept on
- * the device rather than in the address, since it outlives the choice: the tree's links each name
- * their own query, so a parameter would be dropped by the next row somebody picks.
- */
-const OTHERS = 'local.others';
-
-/**
- * The lens, one scope per kind of focus, each naming the cards outside it.
- *
- * Calls is what any call produced: a card from no conversation was made by hand, and one from the
- * space collection was found in what people typed into the Feed. Two clauses, since a clause has no
- * `OR`. A card comes from a call by the link the call owns, so a class a bot installed, which says
- * nothing about calls, still has one.
- */
-const LENS = scopeLens({
-  mode: OTHERS,
-  scopes: [
-    { on: CALL, rest: [`{ 'data.origin': { not: (${CALL}) } }`] },
-    { on: CALLS, rest: ["{ 'data.origin': { exists: false } }", "{ 'data.origin': spaceSettings.currentSpace.root }"] },
-    { on: PERSON, rest: [`{ 'data.author': { not: (${PERSON}) } }`] },
-    {
-      on: WORKFLOW_SHOWN,
-      rest: [`{ 'data.recordId': { not: ${WORKFLOW('navigation.params.flow')}.records.map(r, r.record) } }`],
-    },
-  ],
-});
-/** Something is chosen that the lens can scope to. */
-const SCOPED = `(${CALL}) || (${CALLS}) || (${PERSON}) || (${WORKFLOW_SHOWN})`;
 
 /** The space's canvas — its `canvas` landmark, whose placements are its children. */
 const CANVAS_EXPR = `${landmark('canvas')} ?? ''`;
@@ -120,15 +76,12 @@ export const CANVAS = { $: CANVAS_EXPR };
 /** A record's own page, which a double-click opens. */
 const RECORD_PAGE = "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId";
 
-/**
- * The call whose graph is open: the one in focus, until the reader opens another or closes it. `at`
- * is the call in focus when they did, so what they chose lasts as long as that focus does.
- */
-const OPENED = `local.callView.at == (${CALL}) ? local.callView.id : (${CALL})`;
+/** The call whose graph is open over the canvas: the one the reader opened, until they close it. */
+const OPENED = 'local.callView.id';
 /** Opens that call's graph — the empty string closes whichever is open. */
 const openCall = (id: string): SchemaProp => ({
   $setLocal: 'callView',
-  value: { $: `{ at: (${CALL}), id: ${id} }` },
+  value: { $: `{ id: ${id} }` },
 });
 
 /** A card as both canvases draw it before anything about the record says otherwise. */
@@ -188,7 +141,7 @@ const openInInspector = (canvas?: string): SchemaProp => ({
 });
 
 /**
- * The vocabulary map with the Social DNA in focus, drawn over the canvas in Canvas mode — how the
+ * The vocabulary map with the Social DNA in focus, drawn over the canvas — how the
  * definitions connect, where the Social DNA page (`socialDna.ts`) draws flows, models and templates in bands.
  */
 const dnaMap: SchemaNode = vocabularyMap({
@@ -223,70 +176,8 @@ const dnaMap: SchemaNode = vocabularyMap({
   focusRules: [focusDimWhere(`${DNA_AT} != 'all'`, OTHER_KINDS), focusDimWhere(ONE_CHOSEN, SIBLINGS)],
 });
 
-/** The group of the tree what is in focus belongs to — the page a crumb goes back to — or nothing. */
-const GROUPS: Record<string, string> = {
-  calls: 'Calls',
-  people: 'People',
-  channels: 'Channels',
-  workflows: 'Flows',
-};
-const GROUP = `(${CALL}) ? 'calls' : (${PERSON}) ? 'people' : ({ ${Object.keys(GROUPS)
-  .map((g) => `${g}: '${g}'`)
-  .join(', ')} }[${PAGE_EXPR}] ?? '')`;
-const ITEM = `(${CALL}) || (${PERSON}) || (${WORKFLOW_SHOWN})`;
-
-/**
- * Where the bar says this is: the Social DNA in focus, or what the tree chose and the group it is in —
- * Calls › the call, People › a person, Flows › one — each step back staying on the canvas.
- */
-const CRUMBS: Crumb[] = [
-  ...dnaCrumbs(ON_DNA),
-  {
-    label: {
-      $: `{ ${Object.entries(GROUPS)
-        .map(([g, label]) => `${g}: '${label}'`)
-        .join(', ')} }[${GROUP}]`,
-    },
-    onClick: [{ $invoke: 'navigation.navigate', args: [{ $: `navigation.spacePath + '/' + (${GROUP})` }] }],
-    when: `!(${ON_DNA}) && (${GROUP}) != ''`,
-  },
-  {
-    label: {
-      $: [
-        `(${CALL}) ? (first(local.focusCall).title ? first(local.focusCall).title : 'A call')`,
-        `: (${PERSON}) ? (identity.profiles.find(p, p.did == (${PERSON})).name ?? 'A person')`,
-        `: ${WORKFLOW('navigation.params.flow')}.label`,
-      ].join(' '),
-    },
-    when: `!(${ON_DNA}) && (${ITEM})`,
-  },
-  { label: 'Canvas', when: `!(${ON_DNA}) && (${GROUP}) == ''` },
-];
-
-/**
- * The lens's control, in the bar while something is chosen: what happens to everything else. The
- * Workshop's lens offers the same two words for the same choice.
- */
-const othersControl: SchemaNode = {
-  type: 'DropdownMenu',
-  props: {
-    triggerIcon: { $: `${OTHERS} == 'hide' ? 'eye-slash' : ${OTHERS} == 'dim' ? 'circle-half' : 'eye'` },
-    triggerLabel: {
-      $: `${OTHERS} == 'hide' ? 'Others hidden' : ${OTHERS} == 'dim' ? 'Others dimmed' : 'Showing everything'`,
-    },
-    triggerTitle: 'What happens to everything outside what is chosen',
-    triggerVariant: 'ghost',
-    items: {
-      $:
-        `[{ type: 'group', id: 'rest', label: 'Everything else', items: [` +
-        `{ id: 'dim', label: 'Dim', icon: 'circle-half', selected: ${OTHERS} == 'dim' }, ` +
-        `{ id: 'hide', label: 'Hide', icon: 'eye-slash', selected: ${OTHERS} == 'hide' }, ` +
-        `{ id: 'show', label: 'Show', icon: 'eye', selected: ${OTHERS} != 'dim' && ${OTHERS} != 'hide' }` +
-        `] }]`,
-    },
-    onSelect: { $setLocal: 'others', value: { $: 'arg.id' } },
-  },
-};
+/** Where the bar says this is: the Social DNA in focus, or the canvas. */
+const CRUMBS: Crumb[] = [...dnaCrumbs(ON_DNA), { label: 'Canvas', when: `!(${ON_DNA})` }];
 
 /**
  * One call's graph — what was interpreted from it and the lines between those — framed over the right
@@ -422,11 +313,8 @@ export const canvasPane: SchemaNode = {
     ...CARD_LOCALS,
     // Which nodes of the vocabulary map are open, beside the bucket a focus opens.
     vocabOpen: { type: 'array', initial: [] },
-    // Which call's graph is open — see `OPENED`. Kept: switching to Page and back mounts the canvas
-    // again.
-    callView: { type: 'object', initial: { $: "{ at: '', id: '' }" }, persist: 'coasys.canvas.callOpen' },
-    // What happens to everything outside what is chosen — see `OTHERS`.
-    others: { type: 'string', initial: 'dim', persist: 'coasys.canvas.others' },
+    // Which call's graph is open — see `OPENED`. Kept: leaving the canvas and coming back mounts it again.
+    callView: { type: 'object', initial: { $: "{ id: '' }" }, persist: 'coasys.canvas.callOpen' },
     /*
       How the canvas is being read: freeform or a tree, and what the tree is made of — the mode, the
       spine and the order in the address, so a link carries the reading. See `canvasTree` in the kit.
@@ -449,13 +337,6 @@ export const canvasPane: SchemaNode = {
     typeStyles: KIND_STYLES_QUERY,
     // Which canvas is the space's own: its `canvas` landmark.
     ...landmarksQuery(),
-    focusCall: {
-      entity: 'CollectionBlock',
-      where: { id: { $: CALL } },
-      select: ['title'],
-      limit: 1,
-      when: { $: CALL },
-    },
     // The call whose graph is open, for its frame's header. Nothing for a call this space does not hold.
     openedCall: {
       entity: 'CollectionBlock',
@@ -467,9 +348,19 @@ export const canvasPane: SchemaNode = {
   },
   children: [
     viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
-      { type: '$if', props: { condition: { $: ON_DNA }, then: editDna } },
-      { type: '$if', props: { condition: { $: `!(${ON_DNA}) && (${SCOPED})` }, then: othersControl } },
-      viewSwitcher('canvas'),
+      {
+        type: '$if',
+        props: {
+          condition: { $: ON_DNA },
+          then: editDna,
+          // The canvas's undo and redo, as its keys press them (`canvasEditing`).
+          else: {
+            type: 'Row',
+            props: { gap: '100', ay: 'center' },
+            children: canvasUndoButtons(canvasUndo(CANVAS, TREE_ON)),
+          },
+        },
+      },
     ]),
     /*
       The canvas is a view slot too: another way of drawing the space's canvas — a timeline of it, a
@@ -509,8 +400,6 @@ export const canvasPane: SchemaNode = {
                   spine picker's model relations draw. See `TREE_RELATIONS`.
                 */
                   relations: TREE_RELATIONS,
-                  // The lens, hiding: the cards it dims, put away instead. See `LENS`.
-                  hideWhere: LENS.hideWhere,
                   // Each call as one node holding what was interpreted from it.
                   // Named, and marked with the phone, as the sidebar's list of calls names them.
                   group: { entity: 'CollectionBlock', where: { kind: 'call' }, untitled: 'Call', icon: 'phone' },
@@ -546,8 +435,6 @@ export const canvasPane: SchemaNode = {
               */
                 { style: TREE_CARD_STYLE },
                 ...SUGGESTION_STYLES,
-                // The focus, after the suggestions: a suggestion out of focus is dimmed with the rest.
-                ...LENS.dimmed,
               ],
               /*
               The connections the tree is not following, faint — the honest counterpart of placing each
@@ -596,7 +483,9 @@ export const canvasPane: SchemaNode = {
               // Who answered with the reaction the tree is weighed by, for the strip's list of voices.
               onSeedSummary: TREE_VOICE_SUMMARY,
               onCanvasDoubleClick: askWhatGoesHere(CANVAS),
-              // Out of the canvas onto the page of the record, or of the call, leaving the canvas mode behind.
+              // A line let go on empty canvas: the same chooser, and what is made is connected to its card.
+              onEdgeDrop: askWhatGoesHere(CANVAS),
+              // Out of the canvas onto the page of the record, or of the call, leaving the canvas's view choice behind.
               onNodeDoubleClick: {
                 $invoke: 'navigation.navigate',
                 args: [
@@ -639,7 +528,13 @@ export const canvasPane: SchemaNode = {
       },
     ),
     // The record form the chooser opens on a kind: the kit's held form, for its Back to the chooser.
-    heldRecordForm({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
+    heldRecordForm({
+      back: BACK_TO_CHOOSER,
+      entityPicker: false,
+      iconColor: kindGlyph,
+      onCreated: connectNew('result', 'local.newKind'),
+      onCancel: [{ $setLocal: 'newFrom', value: null }],
+    }),
     newThingChooser(CANVAS),
     newNoteModal(CANVAS),
   ],

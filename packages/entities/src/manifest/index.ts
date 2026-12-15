@@ -49,6 +49,7 @@ import { SpaceLandmark } from './SpaceLandmark';
 import { SpacePreference } from './SpacePreference';
 import { SpaceTemplatePreference } from './SpaceTemplatePreference';
 import { Template } from './Template';
+import { TemplateVersion } from './TemplateVersion';
 import { Theme } from './Theme';
 import { TypeStyle } from './TypeStyle';
 
@@ -98,6 +99,7 @@ export const CORE_DEFS: Record<string, CoreEntityDef> = {
   TaskBlock,
   TaskState,
   Template,
+  TemplateVersion,
   TextBlock,
   Topic,
   Theme,
