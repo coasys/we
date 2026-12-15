@@ -384,7 +384,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * Whether a canvas is what this agent is looking at, read from the `view` kernel's surface.
    * False on a host with no view kernel, so the stage floats there as it always did.
    */
-  const onCanvas = (): boolean => (view?.frame().surface ?? '').startsWith('canvas:');
+  /*
+    Held in a signal, so only the yes/no reaches what reads it. The frame changes with every pan and
+    with the box the panels leave, and the stage's openness reading it directly re-ran on each change:
+    closing the stage resized the canvas, which changed the frame, which re-ran the stage, in a loop.
+  */
+  const [onCanvas, setOnCanvas] = signal(false);
+  effect?.(() => setOnCanvas((view?.frame().surface ?? '').startsWith('canvas:')));
   /**
    * Whether the floating stage stays up over a canvas. Off by default: in a call, a canvas shows
    * each person as their pointer instead, and the stage is one press away (the canvas bar's
