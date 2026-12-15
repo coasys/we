@@ -15,7 +15,7 @@ data the host already understands.
 
 | Field                                   | What it is                                                                                                  |
 | --------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| `format`, `formatVersion`               | `we-bundle`, `1` or `2`. Checked before anything else. See "Format versions".                               |
+| `format`, `formatVersion`               | `we-bundle`, `1`, `2` or `3`. Checked before anything else. See "Format versions".                          |
 | `id`, `version`                         | The app's own. Lowercase with single dashes; an install is recognised by the id.                            |
 | `name`, `description`, `icon`, `author` | `author` is a claim — a file attests nothing.                                                               |
 | `app`                                   | A template with `meta.role: 'app'`: the chrome around every space (see `chrome-and-panels.md`).             |
@@ -30,6 +30,7 @@ data the host already understands.
 | `recordTypes`                           | `{ name, icon?, description?, manifest }`, one entity each, as the model wizard writes it.                  |
 | `operations`                            | Declared operations by bare name, installed as `<bundle id>.<name>`. Format 2 only. See `space-policy.md`.  |
 | `workflows`                             | `WorkflowDefinition`s, as `WorkflowPort.install` takes them: what the app's records move through.           |
+| `needsRoles`, `needsParts`              | `{ slot, hint }` each: the slots its workflows count people by. Format 3 only. See "Slots".                 |
 | `display`                               | `{ spaces: 'ours' \| 'theirs', template? }` — see "How an app shows spaces".                                |
 | `starters`                              | Space starters, as a seed's `spaceStarters` are: what a space made in the app begins with. See below.       |
 
@@ -39,6 +40,8 @@ the app without it. Format 2 is format 1 plus `operations`: a host that reads on
 that brings its own compound writes, and this build reads both. A writer stamps the lowest format that
 holds what it carries (`bundleFormatVersionFor`), so a bundle without operations stays a format-1 file
 and the older host still reads it; a file claiming format 1 and carrying operations is refused.
+Format 3 is format 2 plus slots (`needsRoles`, `needsParts`), stamped only on a bundle that declares
+one, and refused in a file claiming 1 or 2.
 
 **What a bundle needs and what it can do are not in it.** `judgeBundle`
 (`app-shell/src/shared/bundles/judgeBundle.ts`) works both out from its templates — the app and its pages at the app tier, its sign-in screen at the
@@ -94,11 +97,11 @@ only Close. Decided by content, not version — the install record keeps a diges
 
 ## Whose is what
 
-| Piece                             | Belongs to | So                                                                          |
-| --------------------------------- | ---------- | --------------------------------------------------------------------------- |
-| App, space templates, theme       | The person | In their library; another member of the same space may be in another app.   |
-| Record types, workflows, sections | The space  | Added to the spaces their installer runs and ticks, for everyone in each.   |
-| Declared operations               | The person | Registered while the app is installed; what they write is ordinary records. |
+| Piece                             | Belongs to | So                                                                              |
+| --------------------------------- | ---------- | ------------------------------------------------------------------------------- |
+| App, space templates, theme       | The person | In their library; another member of the same space may be in another app.       |
+| Record types, workflows, sections | The space  | Added to the spaces their installer may set up and ticks, for everyone in each. |
+| Declared operations               | The person | Registered while the app is installed; what they write is ordinary records.     |
 
 **Setting a space up** adds the app's record types (`shapeStore.addRecordTypes`, recognised by
 `shapeId: we://shapes/bundle/<id>/<name>` so it never adds one twice), installs its workflows through
@@ -110,10 +113,40 @@ app's — and says so. That is decided per space, never at install: installing w
 person's library, so the install checks a record type's name against WE's own vocabulary alone.
 An installed app's sections are first **copied into the space**, because a section switched on is a
 section every member is shown, and they live only in one person's library. Which spaces is asked, as
-a checklist of the spaces the installer runs (`weApp.bundles.spaceChoices`), with the one on screen
-ticked to start with: the install prompt carries it, and Settings → Apps → "Set up a space…" opens
-it on its own for an app already installed. Nobody is offered a space they do not run, and a space
-already set up is shown as such rather than offered again.
+a checklist of the spaces the installer may set up (`weApp.bundles.spaceChoices`), with the one on
+screen ticked to start with: the install prompt carries it, and Settings → Apps → "Set up a space…"
+opens it on its own for an app already installed. A space's policy says who may set it up, as the
+governance action `Bundle.install` (see [space-policy.md](./space-policy.md)): its admins, under
+both presets, and no wildcard reaches it. Nobody is offered a space whose rules do not let them, each
+space ticked is judged again when the set-up starts, and a space already set up is shown as such
+rather than offered again. Taking an app's pieces back out of a space would be `Bundle.uninstall`;
+nothing does that yet.
+
+## Slots
+
+An app's workflows cannot name a space's roles: it does not know them. A step that only some people
+may agree to names a **slot** instead, `"from": { "slot": "reviewer" }`, and the bundle declares it:
+`needsRoles` for a standing in the space ("reviewer", filled by one of its roles), `needsParts` for a
+part in the record being moved ("reviewing", filled by one of its kinds of involvement), each with a
+`hint` saying what it is for. Slot names are lowercase with dashes, unique across both lists, and a
+workflow naming a slot the bundle does not declare is refused.
+
+Each space says what fills an app's slots in a **`Wiring`** record: one per app per space, append-only,
+its newest version in force, every write the governance action `Wiring.edit` (see
+[space-policy.md](./space-policy.md)). Setting a space up writes it before the workflows go in
+(`policyStore.wireApp`): what the space wired before stays; a new slot is filled by the space's role
+(or kind of involvement) of the slot's own name, where it has one; anything else is left **unwired**.
+No role is ever made for a slot. The install prompt says which slots the app has and that this is the
+one guess; the message after setting up names the slots left waiting. A set-up by somebody who may
+not take `Wiring.edit` writes nothing, and leaves the slots as the space had them.
+
+The workflows a space holds are the app's with each wired slot replaced by who it is wired to — the
+people holding the role (`RoleGrant` by `role`, less the grants a `RoleRevocation` names), or the people holding the part in the record
+(`Involvement` by `kind`, on the record) — so no engine needs to know what a slot is. A slot left
+unwired stays `{ "slot" }`, which every engine reads as nobody: an ask into its state is refused as
+`unwired` ([Moves](../spec/workflows/moves.md#refusals)), and `canAt()` closes it the same way. The
+space's People page lists each app's slots, and whoever may take `Wiring.edit` fills or changes one
+there (`weApp.policy.rewire`): a new version of the wiring, and the app's workflows installed again.
 
 **Removing an app** removes its app, templates and theme. Never its record types, which hold what
 people made with it, in spaces other people share — and never the sections a space was set up with,

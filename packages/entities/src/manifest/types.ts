@@ -270,7 +270,15 @@ export interface RoleRecord extends RecordInstance {
 export interface RoleGrantRecord extends RecordInstance {
   role: string;
   agent: string;
-  revokedAt: string;
+}
+
+export interface RoleRevocationRecord extends RecordInstance {
+  grant: string;
+}
+
+export interface WiringRecord extends RecordInstance {
+  bundle: string;
+  slots?: unknown;
 }
 
 export interface PolicyRecord extends RecordInstance {

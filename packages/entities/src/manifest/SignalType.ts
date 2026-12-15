@@ -8,7 +8,6 @@ export const SignalType: CoreEntityDef = {
     semantic: { alias: 'SignalSemantic', values: ['approval', 'quality', 'relevance', 'agreement', 'custom'] },
   },
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://signal_type' },
     // What a signal type is, as its settings form asks it — the fields an inspector and a map's card show.
     display: { fields: ['name', 'description', 'mode', 'rangeMin', 'rangeMax', 'aggregate', 'semantic', 'retired'] },
     properties: {

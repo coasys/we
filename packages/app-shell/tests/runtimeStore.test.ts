@@ -34,6 +34,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 let ports: Partial<BackendPorts> | null = null;
 
+/** What the agent holds, for the record upgrade. */
+let datasets: { id: string; name: string; sharedUri?: string; handle: object }[] = [];
+
 /** What the AI step reads of the session, and what it asks of it. */
 const session = vi.hoisted(() => ({
   step: 'ready',
@@ -86,6 +89,7 @@ const build = (): RuntimeStore =>
     shellStore: shellStub as never,
     platform: { ...platform, executor: executorHost },
     prompts: createHostPrompts(reactivity),
+    datasets: () => datasets,
   });
 
 const buildAi = (): ModelAdminStore =>
@@ -2200,6 +2204,90 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       mount();
       await vi.waitFor(() => expect(calls).toContain('trustedAgents'));
       expect(calls).not.toContain('networkMetrics');
+    });
+  });
+
+  describe('upgrading what an earlier version stored', () => {
+    const none = { records: 0, types: 0, changedElsewhere: 0, unknown: 0, misdated: 0 };
+    let held: Record<string, typeof none>;
+    let ran: string[];
+    const nameOf = (dataset: unknown) => (dataset as { name: string }).name;
+
+    beforeEach(() => {
+      ran = [];
+      held = { Garden: { ...none, records: 3, types: 1, misdated: 1 }, Notes: none, Odd: { ...none, unknown: 2 } };
+      datasets = ['Garden', 'Notes', 'Odd'].map((name) => ({
+        id: name.toLowerCase(),
+        name,
+        handle: { name },
+        ...(name === 'Garden' ? { sharedUri: 'shared://garden' } : {}),
+      }));
+      ports = {
+        recordUpgrade: {
+          check: async (dataset) => held[nameOf(dataset)],
+          run: async (dataset) => {
+            const found = held[nameOf(dataset)];
+            ran.push(nameOf(dataset));
+            held[nameOf(dataset)] = none;
+            return found;
+          },
+        },
+      };
+    });
+    afterEach(() => {
+      datasets = [];
+    });
+
+    it('is not offered by a backend with nothing to upgrade from', () => {
+      ports = {};
+      expect(mount().canUpgradeRecords()).toBe(false);
+    });
+
+    it('lists what a check finds, and changes nothing', async () => {
+      const store = mount();
+      await store.checkRecordUpgrades();
+      expect(store.recordUpgrades()).toEqual([
+        {
+          id: 'garden',
+          name: 'Garden',
+          shared: true,
+          pending: true,
+          summary: '3 records and 1 model to update. 1 record will show a later date or another author.',
+        },
+        {
+          id: 'odd',
+          name: 'Odd',
+          shared: false,
+          pending: false,
+          summary: '2 records of a type nothing here declares will be left.',
+        },
+      ]);
+      expect(store.recordUpgradeStatus()).toBe('');
+      expect(ran).toEqual([]);
+    });
+
+    it('upgrades the one asked for, says what it did, and looks again', async () => {
+      const store = mount();
+      await store.checkRecordUpgrades();
+      await store.upgradeRecords('garden');
+      expect(ran).toEqual(['Garden']);
+      expect(store.recordUpgradeStatus()).toBe('Updated 3 records and 1 model. Reload the app to see them.');
+      expect(store.recordUpgrades().map((row) => row.id)).toEqual(['odd']);
+      await store.checkRecordUpgrades();
+      expect(store.recordUpgradeStatus()).toBe('Nothing to update.');
+    });
+
+    it('names a dataset it could not read, and still reads the rest', async () => {
+      vi.spyOn(console, 'error').mockImplementation(() => {});
+      const { check } = ports!.recordUpgrade!;
+      ports!.recordUpgrade!.check = async (dataset) => {
+        if (nameOf(dataset) === 'Notes') throw new Error('timed out');
+        return check(dataset);
+      };
+      const store = mount();
+      await store.checkRecordUpgrades();
+      expect(store.recordUpgrades().map((row) => row.id)).toEqual(['garden', 'odd']);
+      expect(store.recordUpgradeStatus()).toBe('Could not finish: Notes. Try again for these.');
     });
   });
 

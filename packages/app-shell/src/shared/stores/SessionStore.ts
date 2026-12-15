@@ -21,6 +21,7 @@ import {
   type IdentityCapabilities,
   type IdentityStatusView,
   isAgentExists,
+  isBackendUnsupported,
   isSessionTimeout,
   NO_IDENTITY_CAPABILITIES,
   trace,
@@ -417,7 +418,16 @@ export function createSessionStore(deps: SessionStoreDeps): SessionStore {
       pendingLoad = true;
       return;
     }
-    await loadUserData();
+    try {
+      await loadUserData();
+    } catch (error) {
+      // However the session was reached, so the sign-in form does not stay up with nothing said.
+      if (isBackendUnsupported(error)) {
+        setBootError(error.message);
+        setBootState('error');
+      }
+      throw error;
+    }
   }
 
   /**

@@ -35,6 +35,7 @@ import {
   trustedAgents,
 } from './RuntimeSettings.schema.ts';
 import { advancedDatasetsSection } from './spaces/AdvancedDatasets.ts';
+import { recordUpgradeSection } from './spaces/RecordUpgrade.ts';
 import { spaceSettingsPage } from './spaces/SpaceSettings.ts';
 import { spacesListSection } from './spaces/SpacesList.ts';
 
@@ -1702,6 +1703,7 @@ export const settingsTemplate: TemplateSchema = {
         // Below the spaces themselves: it is about all of this data at once, and it is the one
         // control here that writes a file rather than changing what is on screen.
         backup,
+        recordUpgradeSection,
         advancedDatasetsSection,
       ]),
     },

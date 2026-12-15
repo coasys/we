@@ -67,6 +67,22 @@ So a WE change is not on any deployed site, or in any app, until ad4m has moved 
 | **Staging**    | ad4m            | `we.ref` on `staging` | that ad4m commit | Netlify staging, and ad4m's staging release |
 | **Production** | ad4m            | `we.ref` on `main`    | that ad4m commit | `coasys-we.netlify.app`, and ad4m's release |
 
+## Which server each deploy can be used with
+
+A deploy works with a server whose executor keeps data in the form that deploy's ad4m writes. ad4m can
+change that form without changing its version number, so compare commits: the deploy's are in its
+`/build-info.json`, and the staging server's is at `https://staging.ad4m.dev/status.json`. The staging
+and production sites are built with the ad4m of their release, so each matches its server. A preview
+pins ad4m's `dev` or an ad4m PR, which can be ahead of the staging server.
+
+**WE opens nothing on a server whose store is older than it writes for**, and the boot screen says so
+(`packages/backend-system/ad4m/src/storeFormat.ts`). Opening a shared space brings its shapes up to
+date, which would change them for everybody still using the older version. This covers the change of
+ad4m#2166; a later change of form needs its own check there. A build from before the check is not
+covered: a preview gets it once its branch has merged `dev`.
+
+## Netlify builds
+
 `netlify.toml` cancels every Netlify build of this repository but a pull request's preview. The
 preview writes `/build-info.json`: the WE version and branch, and which ad4m it was built against —
 the kind of pin, and its commit. The page logs the same line to the console.
