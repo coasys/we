@@ -51,6 +51,22 @@ describe('the Arkhive example', () => {
     expect([...new Set(reads)]).toEqual(['currentSpace.id']);
   });
 
+  it('reads what was typed or picked from where a field puts it', () => {
+    // A field answers with its value in the event's detail; read anywhere else, the words are lost.
+    const fields: { type: string; props: Record<string, unknown> }[] = [];
+    const walk = (node: unknown): void => {
+      if (!node || typeof node !== 'object') return;
+      const { type, props } = node as { type?: string; props?: Record<string, unknown> };
+      if (type && props && ['we-input', 'we-textarea', 'we-select'].includes(type)) fields.push({ type, props });
+      Object.values(node).forEach(walk);
+    };
+    walk(bundle.templates);
+    const handlers = fields.flatMap(({ props }) => [props.onInput, props.onChange]).filter(Boolean);
+    expect(handlers.length).toBeGreaterThan(4);
+    for (const handler of handlers) expect(JSON.stringify(handler)).toContain('event.detail');
+    expect(fields.filter(({ props }) => 'onEnter' in props)).toEqual([]);
+  });
+
   it('has valid parts, each with a sample to draw', () => {
     expect(arkhive.parts.flatMap((part) => errorsOf(part))).toEqual([]);
     for (const part of arkhive.parts) expect(part.meta?.sample, part.id).toBeDefined();
