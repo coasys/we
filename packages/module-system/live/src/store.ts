@@ -65,6 +65,17 @@ const VIEW_CHANNEL = 'live-view';
 /** The id of the mark for this agent's own pointer, which no peer's did can be. */
 export const OWN_MARK_ID = 'own-pointer';
 
+/** Somebody else, and the sidebar row they are on — what a tree draws as a face on that row. */
+export interface LiveWhere {
+  did: string;
+  name: string;
+  image: string;
+  at: string;
+}
+
+/** The longest row value published: row values are short; anything longer is not one. */
+const WHERE_MAX = 200;
+
 /** A face on a cursor, looked up by did rather than baked into the mark — see `cursorMark`. */
 export interface LiveFace {
   did: string;
@@ -638,6 +649,37 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     presence?.setActivity(activity);
   }
 
+  // ── Where each person is, by sidebar row ───────────────────────────────────
+
+  /**
+   * The row this agent is on, as the template last said. Published only when it changes: a row value is
+   * short and moves with navigation, so this is a few messages a minute, never a stream.
+   */
+  let whereWanted = '';
+  let wherePublished = '';
+
+  function publishWhere(): void {
+    if (whereWanted === wherePublished) return;
+    wherePublished = whereWanted;
+    if (whereWanted) setActivity({ type: 'where', at: whereWanted });
+    else presence?.clearActivity('where');
+  }
+
+  const setWhere = (at: string) => {
+    whereWanted = typeof at === 'string' && at.length <= WHERE_MAX ? at : '';
+    publishWhere();
+  };
+
+  /*
+    A new space starts with nothing said in it: say the row again there, even if it is the same value.
+    Reads the dataset only, never a view frame.
+  */
+  effect?.(() => {
+    deps.dataset?.();
+    wherePublished = '';
+    publishWhere();
+  });
+
   const publishView = () => {
     if (!driving() || !view) return;
     publish({ kind: 'view', frame: view.frame() });
@@ -982,6 +1024,7 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     stopExpiry();
     stopViewRepeat();
     if (cursorsOn()) presence?.clearActivity('live');
+    if (wherePublished) presence?.clearActivity('where');
     releaseWheel();
     stopFollowing();
     detach?.();
@@ -1016,6 +1059,25 @@ export function createLiveStore(deps: ModuleStoreDeps) {
         image: identities?.get(did)?.avatar ?? '',
       }));
     }, 'One entry per cursor on screen — { did, name, image }.'),
+
+    /**
+     * The other people here and the sidebar row each is on. One read of presence; the tree places them.
+     * Plain strings only — never a view frame — so what reads this stays cheap to re-lay-out.
+     */
+    peopleAt: state((): LiveWhere[] => {
+      const out: LiveWhere[] = [];
+      for (const peer of others()) {
+        const at = field(activityOf(peer, 'where'), 'at');
+        if (typeof at !== 'string' || !at) continue;
+        out.push({
+          did: peer.agentId,
+          name: nameOf(peer.agentId),
+          image: identities?.get(peer.agentId)?.avatar ?? '',
+          at,
+        });
+      }
+      return out;
+    }, 'Each other person here with the sidebar row they are on — { did, name, image, at }.'),
 
     driving: state(driving, 'Whether this agent has the wheel.'),
     /** Who has the wheel, as a name to show. Empty when nobody does. */
@@ -1075,6 +1137,11 @@ export function createLiveStore(deps: ModuleStoreDeps) {
     follow: action(follow, 'Follow whoever has the wheel.'),
     unfollow: action(unfollow, 'Stop following.'),
     toggleFollow: action(toggleFollow, 'Follow whoever has the wheel, or stop — whichever this press means.'),
+    setWhere: action(
+      setWhere,
+      'Say which sidebar row this agent is on (its value), or clear it with an empty string. Others see a face there.',
+      { ambient: true },
+    ),
     dismissProblem: action(() => setProblem(''), 'Dismiss the problem message.', { ambient: true }),
   };
 }

@@ -974,3 +974,34 @@ describe('the synthetic cursors', () => {
     expect(drawn.map((mark) => mark.id)).toContain(ANA);
   });
 });
+
+describe('where people are in the sidebar', () => {
+  it('publishes the row once and again only when it changes', () => {
+    const { store, presence } = setup();
+    store.setWhere('knowledge|root');
+    store.setWhere('knowledge|root');
+    store.setWhere('group|feed');
+    expect(presence.published.filter((a) => a.type === 'where')).toEqual([
+      { type: 'where', at: 'knowledge|root' },
+      { type: 'where', at: 'group|feed' },
+    ]);
+  });
+
+  it('clears the activity on an empty row, and refuses a value that is not a row', () => {
+    const { store, presence } = setup();
+    store.setWhere('group|feed');
+    store.setWhere('');
+    expect(presence.cleared).toContainEqual({ type: 'where', id: undefined });
+    presence.published.length = 0;
+    store.setWhere('x'.repeat(500));
+    expect(presence.published).toEqual([]);
+  });
+
+  it('lists others with their row and face, and leaves this agent out', () => {
+    const { store, presence } = setup();
+    presence.publish(ANA, { type: 'where', at: 'item|Note|n1' });
+    presence.publish(ME, { type: 'where', at: 'group|feed' });
+    presence.publish('did:test:bo', { type: 'live', cursors: true });
+    expect(store.peopleAt()).toEqual([{ did: ANA, name: 'Ana', image: 'ana.png', at: 'item|Note|n1' }]);
+  });
+});

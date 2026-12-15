@@ -5719,8 +5719,19 @@ export const contextData: ContextData = {
         { name: 'follow', kind: 'action', doc: 'Follow whoever has the wheel.' },
         { name: 'following', kind: 'state', doc: 'Whether this agent is following somebody’s screen.' },
         { name: 'followingName', kind: 'state', doc: 'The name of whoever this agent is following.' },
+        {
+          name: 'peopleAt',
+          kind: 'state',
+          doc: 'Each other person here with the sidebar row they are on — { did, name, image, at }.',
+        },
         { name: 'problem', kind: 'state', doc: 'Why something could not be done, as a sentence to show, or empty.' },
         { name: 'releaseWheel', kind: 'action', doc: 'Give up the wheel.' },
+        {
+          name: 'setWhere',
+          kind: 'action',
+          doc: 'Say which sidebar row this agent is on (its value), or clear it with an empty string. Others see a face there.',
+          ambient: true,
+        },
         { name: 'takeWheel', kind: 'action', doc: 'Take the wheel, so anybody who opts in follows this screen.' },
         { name: 'toggleCursors', kind: 'action', doc: 'Share this agent’s pointer and show other people’s, or stop.' },
         {
@@ -5769,7 +5780,12 @@ export const contextData: ContextData = {
           levels: ['deployment'],
         },
       ],
-      activities: { live: { cursors: 'boolean' }, driving: { since: 'number' }, following: { id: 'string' } },
+      activities: {
+        live: { cursors: 'boolean' },
+        driving: { since: 'number' },
+        following: { id: 'string' },
+        where: { at: 'string' },
+      },
       components: [],
       functions: [],
       views: [],

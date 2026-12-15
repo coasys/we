@@ -73,6 +73,8 @@ export const coasysSpace: TemplateSchema & { id: string } = {
         records: '^0.1',
       },
       modules: { call: '*', feed: '*', transcribe: '*', graph: '*' },
+      // The faces on the tree's rows, and telling others which row this person is on.
+      optionalModules: { live: '*' },
     },
     // `grow` so the tree takes the lane's whole length and scrolls inside it, rather than stopping
     // where its rows do. `fixed`: see above.

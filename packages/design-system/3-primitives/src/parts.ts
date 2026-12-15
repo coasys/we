@@ -73,7 +73,7 @@ export const PUBLIC_PARTS: Record<string, readonly string[]> = {
   'we-timestamp': ['base'],
   'we-tooltip': ['tooltip', 'arrow'],
   'we-tree': ['base'],
-  'we-tree-item': ['base', 'row', 'caret', 'content', 'children'],
+  'we-tree-item': ['base', 'row', 'caret', 'content', 'people', 'face', 'face-count', 'children'],
   'we-typewriter': ['base', 'phrase', 'caret'],
   'we-video': ['base'],
 };

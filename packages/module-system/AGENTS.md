@@ -255,12 +255,14 @@ Needs: kernels presence, ephemeral, view.
   - faces — One entry per cursor on screen — { did, name, image }.
   - following — Whether this agent is following somebody’s screen.
   - followingName — The name of whoever this agent is following.
+  - peopleAt — Each other person here with the sidebar row they are on — { did, name, image, at }.
   - problem — Why something could not be done, as a sentence to show, or empty.
   - watching — How many other people here have live cursors on.
 - Actions (`{ "$invoke": "modules.live.<name>" }`):
   - dismissProblem — Dismiss the problem message.
   - follow — Follow whoever has the wheel.
   - releaseWheel — Give up the wheel.
+  - setWhere — Say which sidebar row this agent is on (its value), or clear it with an empty string. Others see a face there.
   - takeWheel — Take the wheel, so anybody who opts in follows this screen.
   - toggleCursors — Share this agent’s pointer and show other people’s, or stop.
   - toggleFollow — Follow whoever has the wheel, or stop — whichever this press means.
@@ -268,7 +270,7 @@ Needs: kernels presence, ephemeral, view.
   - unfollow — Stop following.
 - Parts: `live.cursorToggle`, `live.wheelButton`, `live.driverStrip`
 - Settings: `cursors` (boolean; deployment, agent, space, agent-in-space) — Live cursors; `driving` (boolean; deployment, space) — Driving; `cursorsOnArrival` (boolean; deployment) — Cursors on arrival; `trails` (boolean; deployment) — Cursor trails
-- Presence activities: `live` { cursors: boolean }; `driving` { since: number }; `following` { id: string }
+- Presence activities: `live` { cursors: boolean }; `driving` { since: number }; `following` { id: string }; `where` { at: string }
 
 ### Pocket (`pocket`) — the agent’s, not a space’s
 Keep things from any space — posts, people, spaces — in a panel that follows you.

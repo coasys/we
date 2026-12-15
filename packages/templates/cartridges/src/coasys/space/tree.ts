@@ -1135,7 +1135,18 @@ const section = (title: string, icon: string, label: string, rows: SchemaNode[],
         The caret at the end: a row is a place, pressed to go there, and the caret beside its count
         is the one thing that folds. Guides drop from each row's glyph, so a lead's width is given.
       */
-      props: { label, selected: { $: SELECTED_EXPR }, onSelect, onRowDrag, caret: 'end', lead: TREE_LEAD },
+      props: {
+        label,
+        selected: { $: SELECTED_EXPR },
+        // Others' faces on the rows they are on, and where this person is told to them: every section
+        // says the same row, and the module publishes it only when it changes.
+        presence: { $: 'modules.live.peopleAt' },
+        onSelectedChange: { $invoke: 'modules.live.setWhere', args: [{ $: 'event.detail.value' }] },
+        onSelect,
+        onRowDrag,
+        caret: 'end',
+        lead: TREE_LEAD,
+      },
       children: rows,
     },
   ],
