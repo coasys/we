@@ -12,7 +12,14 @@ import { solidReactivity } from '@we/reactivity-solid';
 import type { TemplateSchema } from '@we/schema-shared';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
-import type { EditorSession, EditorSessionHost, EditorTheme, EditTarget, EditTargetPort } from '../../src/session';
+import type {
+  EditorSession,
+  EditorSessionHost,
+  EditorTheme,
+  EditTarget,
+  EditTargetPort,
+  TemplateVersionEntry,
+} from '../../src/session';
 import { createEditorSession } from '../../src/session';
 
 const hosts: [string, () => ReactivityPort][] = [
@@ -64,6 +71,8 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       /** The node's model, in place of one that answers nothing. */
       converse?: (request: { tools?: { name: string }[]; turns: unknown[] }) => Promise<unknown>;
       library?: EditorSessionHost['library'];
+      /** Copies a built-in page into the space, as the host does: the copy is then a stored view. */
+      forkView?: (id: string, made: TemplateSchema[]) => Promise<string | null>;
     } = {},
   ) {
     const { signal, untrack } = reactivity;
@@ -77,6 +86,8 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     /** Templates `saveTemplateAs` was given, and the views shown in a slot. */
     const made: TemplateSchema[] = [];
     const shown: string[] = [];
+    /** The saved versions of a template by id, newest first, for `versionsOf`. */
+    const versions: Record<string, TemplateVersionEntry[]> = {};
     let probe!: Parameters<EditorSessionHost['template']['onReplacedUnderSession']>[0];
 
     const [screen, setScreen] = signal<TemplateSchema>(options.screen ?? template('mine'));
@@ -131,6 +142,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
         installFromMarketplace: async () => {},
         deleteMarketplaceTemplate: async () => {},
         publishToMarketplace: async () => true,
+        versionsOf: async (t) => (t.meta?.role === 'view' ? (versions[t.id ?? ''] ?? []) : []),
         allTemplates: () => made,
         appTemplate: () => template('app'),
         appTemplateId: () => 'app',
@@ -190,6 +202,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       currentSpace: () => null,
       showInSlot: (slot, viewId) => void shown.push(`${slot}:${viewId}`),
       ...(options.library ? { library: options.library } : {}),
+      ...(options.forkView ? { forkView: (id: string) => options.forkView!(id, made) } : {}),
       platform: { listen: () => () => {}, now: () => options.now ?? 0, randomId: () => 'abcdefgh' },
       toasts: {
         info: (m) => told.push(m),
@@ -219,6 +232,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
       asked,
       made,
       shown,
+      versions,
       previews,
       themeSaves,
       putOnScreen,
@@ -251,17 +265,84 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
     expect(session.isEditingTemplate()).toBe(true);
   });
 
-  it('edits a stored view where it is drawn, and refuses one that is not a stored copy', async () => {
+  it('edits a stored view where it is drawn, and refuses one there is not', async () => {
     const { session, made, edit } = mount();
     session.startView({ id: 'flow', label: 'Flows', accepts: { subject: 'space' } });
     await session.confirmPicker('Map', 'map', 'space');
     edit.leave();
     expect(edit.target()).toMatchObject({ kind: 'screen' });
 
-    expect(session.editView(made[0].id!)).toBe(true);
+    expect(await session.editView(made[0].id!)).toBe(true);
     expect(edit.target()).toMatchObject({ kind: 'view', id: made[0].id });
     expect(session.isEditingTemplate()).toBe(true);
-    expect(session.editView('no-such-view')).toBe(false);
+    expect(await session.editView('no-such-view')).toBe(false);
+  });
+
+  it('copies a built-in page into the space first, and edits the copy', async () => {
+    const forked: string[] = [];
+    const { session, edit, made } = mount({
+      forkView: async (id, stored) => {
+        forked.push(id);
+        stored.push({ ...template('flow-yours'), meta: { name: 'Flow', description: '', icon: 'cube', role: 'view' } });
+        return 'flow-yours';
+      },
+    });
+    expect(await session.editView('slot:flow')).toBe(true);
+    expect(forked).toEqual(['slot:flow']);
+    expect(edit.target()).toMatchObject({ kind: 'view', id: 'flow-yours' });
+    expect(session.isEditingTemplate()).toBe(true);
+    // Once the space has the copy, the page is the copy: editing it again forks nothing.
+    edit.leave();
+    expect(await session.editView('flow-yours')).toBe(true);
+    expect(forked).toEqual(['slot:flow']);
+    expect(made).toHaveLength(1);
+  });
+
+  it('opens nothing for a built-in page the host will not copy', async () => {
+    const { session, edit } = mount({ forkView: async () => null });
+    expect(await session.editView('slot:flow')).toBe(false);
+    expect(edit.target()).toMatchObject({ kind: 'screen' });
+    expect(session.isEditingTemplate()).toBe(false);
+  });
+
+  it('lists the versions of a view being edited, and puts one back as one undoable, saved step', async () => {
+    const { session, made, edit, versions, saved } = mount();
+    session.startView({ id: 'flow', label: 'Flows', accepts: { subject: 'space' } });
+    await session.confirmPicker('Map', 'map', 'space');
+    const id = made[0].id!;
+    expect(session.isEditingView()).toBe(true);
+    // A view as the editor holds it: the same record, with its role.
+    const asView = (text: string, of: string): TemplateSchema => ({
+      ...template(of, text),
+      meta: { name: of, description: '', icon: 'cube', role: 'view' },
+    });
+    const old: TemplateVersionEntry = {
+      id: 'v1',
+      version: 1,
+      schema: asView('older', 'other'),
+      author: 'did:a',
+      at: 1,
+    };
+    versions[id] = [old];
+    expect(await session.viewVersions()).toEqual([old]);
+
+    session.pushSnapshot();
+    edit.update(asView('changed', id));
+    const savedBefore = saved.length;
+    await session.restoreVersion(old);
+
+    // The record stays the one being edited, the content is the version's, and it was saved.
+    expect(edit.template().id).toBe(id);
+    expect(textOf(edit.template())).toBe('older');
+    expect(saved.length).toBe(savedBefore + 1);
+    await session.undo();
+    expect(textOf(edit.template())).toBe('changed');
+  });
+
+  it('has no versions to list when the template edited is not a view', async () => {
+    const { session } = mount();
+    expect(session.isEditingView()).toBe(false);
+    expect(await session.viewVersions()).toEqual([]);
   });
 
   it('hands a page’s edit to the backend’s agent, and keeps a view’s for its own loop', async () => {
@@ -273,7 +354,7 @@ describe.each(hosts)('the editing session under %s', (_name, engine) => {
 
     session.startView({ id: 'flow', label: 'Flows', accepts: { subject: 'space' } });
     await session.confirmPicker('Map', 'map', 'space');
-    expect(session.editView(made[0].id!)).toBe(true);
+    expect(await session.editView(made[0].id!)).toBe(true);
     await session.sendMessage('Change the heading');
     // Not handed over: a backend's released tools can be older than view slots.
     expect(agentRuns).toHaveLength(1);

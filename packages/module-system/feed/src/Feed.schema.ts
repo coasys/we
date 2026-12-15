@@ -200,7 +200,7 @@ const line = (scope: FeedScope): SchemaNode =>
 
 /**
  * What extraction found, or somebody made, grouped — "3 tasks and 1 event, from Monday sync" — with
- * whether it has been kept yet, and the records it is about a press away.
+ * whether it has been added yet, and the records it is about a press away.
  */
 const activity: SchemaNode = {
   type: 'Column',
@@ -217,14 +217,14 @@ const activity: SchemaNode = {
           props: { variant: 'body', flex: '1', minWidth: '0', truncate: true },
           children: [
             {
-              $: "row.origin ? row.summary + ' found in ' + row.originTitle : row.summary + ' added'",
+              $: "row.origin ? row.summary + ' from ' + row.originTitle : row.summary + ' added'",
             },
           ],
         },
         {
           type: 'we-badge',
           props: { size: 'sm', tone: { $: "row.suggested ? 'warning' : 'success'" } },
-          children: [{ $: "row.suggested ? row.suggested + ' suggested' : 'kept'" }],
+          children: [{ $: "row.suggested ? row.suggested + ' suggested' : 'Added'" }],
         },
         {
           type: 'we-button',

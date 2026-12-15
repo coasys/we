@@ -43,6 +43,7 @@ import {
   TaskBlock,
   TaskState,
   Template,
+  TemplateVersion,
   TextBlock,
   Theme,
   Topic,
@@ -66,6 +67,8 @@ export const ROOT_MODELS = [
   SpacePreference,
   SpaceTemplatePreference,
   Template,
+  // The log of a view's saves, kept where the view is: here for a view in the agent's library.
+  TemplateVersion,
   Theme,
   LocationBlock,
   // Per-agent private state. Root-dataset models by definition — written into a space they would
@@ -284,6 +287,8 @@ export const SPACE_MODELS = [
   */
   Amendment,
   Template,
+  // The log of a view's saves, kept where the view is: here for a view of the space, where every member reads it.
+  TemplateVersion,
   Theme,
   // An app listed in the marketplace, which is a space: beside the templates and themes listed there.
   BundleListing,
