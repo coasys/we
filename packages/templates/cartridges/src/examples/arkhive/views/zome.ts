@@ -315,7 +315,7 @@ const edit: SchemaNode = {
                 label: 'What to change',
                 value: { $: 'local.editField' },
                 options: EDITABLE,
-                onChange: { $setLocal: 'editField', value: { $: 'event.value' } },
+                onChange: { $setLocal: 'editField', value: { $: 'event.detail' } },
               },
             },
             pencil([{ $: `'It says: ' + (${H}[local.editField] ?? 'nothing yet')` }]),
