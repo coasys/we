@@ -137,6 +137,26 @@ The ROOT node carries two more, and both are required:
   function catalogs it calls (calendar, reactions, …; see "Host functions" below); wherever contracts
   or functions is written, a catalog it calls and does not list is an error. Leave requires out for a
   template written for WE alone.
+  recordTypes, workflows and operations list every record type, workflow and operation the template
+  names, whoever provides it, name to IRI: WE's own ("TaskBlock": "we://TaskBlock",
+  "core.createRecord": "we://operations/createRecord"), a module's ("Poll": "we://module/polls/Poll"),
+  the bundle's own ("Sighting": "we://bundle/birds/Sighting", "birds.logSighting":
+  "we://bundle/birds/operations/logSighting") and the space's. Nothing is exempt: the bundle or WE
+  satisfies an entry, so a view that leaves its bundle still says what it needs. Once requires is
+  written, a name the body uses and a list lacks is an error. The editor and these tools fill the lists
+  from the body when a template is saved or changed, so write the body and leave the lists to them; a
+  name they cannot fill is one only you know the IRI of.
+
+## A route, $views, a view slot or a record's page
+
+- A screen of the space template's own design: a route it writes, { "path": "/board", … }.
+- A list of destinations the community picks and orders, such as tabs: { "path": "$views" }.
+- One place whose content can be swapped: a $viewSlot (below).
+- A page for one record: no route. Write a view with "draws": [{ "subject": "record", "entity": "Task" }]
+  that reads subject.id. The host draws it at the record's own address, and a list opens it there:
+  { "$invoke": "navigation.navigate", "args": ["~/record/Task", { "$": "{ query: { id: task.id } }" }] }
+  Do not open it by setting view-<slot> or a parameter of your own: that works only while one slot is
+  on screen. A page for one record does not draw the space, so do not say so in draws.
 
 ## View slots: parts of a space another view can take
 
@@ -263,6 +283,8 @@ Every $invoke ends one of three ways, and each has its callback list:
   onFinally: [...actions]  — after any of them; result is the outcome { status, why?, value? }
 A why the template does not know is handled by its status. A workflow move waiting for agreement ends pending,
 so a card placed in onSuccess is placed only once it has moved.
+An operation declaring agreement ends pending too when invoked: nothing is written until enough others agree, and
+onSuccess does not run then; result is { status, why, run, workflow, approvers, rule }.
 Example — close modal after async submission:
 { "$invoke": "weApp.spaces.createSpace", "args": [...], "onSuccess": [{ "$setLocal": "modalOpen", "value": false }] }
 Example — navigate to newly created item (createSpace resolves with the new space's id):
@@ -315,7 +337,14 @@ posting. The refusal arrives at the handler's onRefused, result.why being the ru
 condition, frozen…) and result.message the sentence, and the person is told in a toast either way. To
 hide a control the viewer may not use, ask the host with can(); why() says why not, or null:
 { "$": "can({ action: 'CollectionBlock.delete', record: post })" }
-Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove".
+Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove", and for a
+workflow "workflow.start", "workflow.state.propose" (asking first for a move into that state),
+"workflow.state.vote" (agreeing with somebody else's ask) and "workflow.complete".
+To draw every action a record has — its edit, delete and relation writes, and each move out of where it
+stands in every workflow, already named propose or vote for this viewer — ask canAt() once and draw
+from its lists: actions are open, each with send (what to invoke and its first args); closed carry why and
+message. One call takes a board's worth (records: cards gives one answer per card id):
+{ "$each": { "$": "canAt({ record: task, entity: 'TaskBlock' }).actions" }, "as": "a" }
 
 Expressions:
 { "$": "<expression>" }

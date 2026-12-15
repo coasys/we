@@ -75,7 +75,6 @@ const MANIFEST: EntityManifest = {
   entities: {
     Sighting: {
       extends: 'WeNode',
-      flag: { predicate: 'we://flag', value: 'we://module/shape/abc/sighting' },
       description: 'A bird somebody saw',
       display: { title: 'species' },
       properties: {

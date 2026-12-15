@@ -7,7 +7,7 @@
  *
  * Run once under each reactivity port, against the in-memory backend.
  */
-import { InvolvementType, RoleGrant, Space, TaskState } from '@we/entities';
+import { InvolvementType, RoleGrant, RoleRevocation, Space, TaskState } from '@we/entities';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import type { InvokeOptions } from '../src/shared/invokeOperation';
@@ -265,7 +265,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     await vi.waitFor(() => expect(store.taskStates()[0].evidence).toHaveLength(1));
     // Somebody else made admin, and this person no longer one: having made the space no longer counts.
     await RoleGrant.create(handle, { role: 'admin', agent: 'did:test:somebody' });
-    await RoleGrant.delete(handle, grant.id);
+    await RoleRevocation.create(handle, { grant: grant.id });
 
     // As the edit form sends it: every field it shows, the agreement unchanged.
     await op('updateTaskState', {

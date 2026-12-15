@@ -162,9 +162,9 @@ describe('the bundle', () => {
     expect(cartridgeBundles().map((b) => b.id)).toContain(BUNDLE_ID);
   });
 
-  it('has views that are valid once its shapes are known', () => {
+  it('has views that are valid as the bundle carries them, once its shapes are known', () => {
     const context = withEntities(buildValidationContext(contextData), ['StateOfAffair', 'WorkItem']);
-    const errors = planViews.flatMap((view) =>
+    const errors = (bundle.templates ?? []).flatMap((view) =>
       validateSemantic(view, context)
         .errors.filter((e) => e.severity === 'error')
         .map((e) => `${view.id}: ${e.path}: ${e.message}`),

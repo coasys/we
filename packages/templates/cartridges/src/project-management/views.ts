@@ -255,7 +255,7 @@ const planMeta = (
   ...(record ? { contexts: ['page' as const, 'panel' as const] } : {}),
   requires: {
     catalogs: { core: '^1' },
-    contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.3' },
+    contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.6' },
   },
 });
 

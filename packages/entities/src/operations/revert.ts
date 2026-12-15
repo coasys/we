@@ -17,13 +17,12 @@
  * writes of this replay laid over it, so an inverse whose later write depends on an earlier one (two
  * coalesced edits of one record) is judged as it will land.
  */
-import { getEntityForDataset, runEntityTransaction } from '../entityRegistry';
+import { getEntityForDataset, isProtectedEntity, runEntityTransaction } from '../entityRegistry';
 import { preconditionError, staticError } from './errors';
 import { deriveRecordId } from './ids';
 import { type GuardedWrite, type Inverse, type InverseFields, sameInverseValue } from './inverse';
 import { registeredEntities } from './registry';
 import type { OperationView } from './run';
-import { PROTECTED_ENTITIES } from './values';
 
 export interface RevertOptions {
   dataset: unknown;
@@ -107,7 +106,8 @@ export async function revertInverse(inverse: Inverse, options: RevertOptions): P
   const writes = [...inverse.groups].reverse().flatMap((group) => group.writes);
   for (const write of writes) {
     const entity = entityOf(write);
-    if (PROTECTED_ENTITIES.has(entity)) throw staticError('protectedEntity', `An undo may not write ${entity}`);
+    if (isProtectedEntity(entity, options.dataset))
+      throw staticError('protectedEntity', `An undo may not write ${entity}`);
     if (options.admitChosen && !options.admitChosen(entity))
       throw staticError('notGranted', `The caller may not write ${entity}`);
   }

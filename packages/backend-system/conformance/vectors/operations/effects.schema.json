@@ -1,0 +1,190 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Operations effect-summary vectors",
+  "description": "Definitions and what they may write. The answer a runner produces is summarise(operation, calls) -> summary, every call resolved from the case's calls; permission is then read from that summary through groups by the rule in the operations conformance page, and both are compared.",
+  "type": "object",
+  "required": ["$schema", "family", "version", "spec", "about", "compare", "groups", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "enum": ["./effects.schema.json", "../effects.schema.json"]
+    },
+    "family": {
+      "const": "operations"
+    },
+    "version": {
+      "$ref": "#/$defs/semver"
+    },
+    "spec": {
+      "description": "The spec, and its version, these cases pin.",
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "operations"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "about": {
+      "type": "string"
+    },
+    "compare": {
+      "$ref": "#/$defs/compare"
+    },
+    "groups": {
+      "description": "One host's permission table: the group of an entity not listed, the groups narrowest first, and entity to group.",
+      "type": "object",
+      "required": ["default", "width", "entities"],
+      "additionalProperties": false,
+      "properties": {
+        "default": {
+          "type": "string"
+        },
+        "width": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "entities": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": ["id", "note", "operation", "summary", "permission"],
+        "additionalProperties": false,
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1
+          },
+          "note": {
+            "type": "string"
+          },
+          "operation": {
+            "$ref": "#/$defs/operation"
+          },
+          "calls": {
+            "description": "Every operation the case's operations call, at any depth, by qualified name (namespace.name). A runner resolves every call from here.",
+            "type": "object",
+            "propertyNames": {
+              "pattern": "^[^.]+\\.[^.]+$"
+            },
+            "additionalProperties": {
+              "$ref": "#/$defs/operation"
+            }
+          },
+          "summary": {
+            "$ref": "#/$defs/summary"
+          },
+          "permission": {
+            "type": "object",
+            "required": ["group", "chosen", "destructive", "writes"],
+            "additionalProperties": false,
+            "properties": {
+              "group": {
+                "type": "string"
+              },
+              "chosen": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "destructive": {
+                "type": "boolean"
+              },
+              "writes": {
+                "type": "boolean"
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "$defs": {
+    "semver": {
+      "description": "The vector set's version: major for a change to the file's shape or to an answer, minor for cases added, patch for wording.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "compare": {
+      "description": "How an answer is compared with expected. Both are read as JSON values (an object's keys in any order, a list in order). Each JSON Pointer in ignore is removed from both first; each list at a JSON Pointer in unordered is compared as a set. A pointer segment * stands for every key or index.",
+      "type": "object",
+      "required": ["ignore", "unordered"],
+      "additionalProperties": false,
+      "properties": {
+        "ignore": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        },
+        "unordered": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        }
+      }
+    },
+    "pointer": {
+      "type": "string",
+      "pattern": "^(/[^/]*)*$"
+    },
+    "operation": {
+      "description": "An operation definition in the operations format (docs/spec/operations/format.md). Not re-described here: the format's own static checks hold it.",
+      "type": "object",
+      "required": ["steps"],
+      "properties": {
+        "steps": {
+          "type": "array"
+        }
+      }
+    },
+    "summary": {
+      "type": "object",
+      "required": ["entities", "categories", "bulk", "destructive"],
+      "additionalProperties": false,
+      "properties": {
+        "entities": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "categories": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "string"
+            }
+          }
+        },
+        "bulk": {
+          "type": "boolean"
+        },
+        "destructive": {
+          "type": "boolean"
+        }
+      }
+    }
+  }
+}
