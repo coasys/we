@@ -249,3 +249,32 @@ describe('a new view for a slot', () => {
     expect(JSON.stringify(starter)).toContain('subject.id');
   });
 });
+
+describe('a view made for one slot', () => {
+  const accepts = { subject: 'space' as const };
+  const plan = view('goals', [{ subject: 'space', slot: 'plan' }]);
+  const any = view('globe', [{ subject: 'space' }]);
+
+  it('is offered by that slot alone', () => {
+    expect(fitOf({ subject: 'space', slot: 'plan' }, accepts, 'subject', 'plan')).toBe('');
+    expect(fitOf({ subject: 'space', slot: 'plan' }, accepts, 'subject', 'canvas')).toBeNull();
+  });
+
+  it('is compared by type alone when no slot is asked', () => {
+    expect(fitOf({ subject: 'space', slot: 'plan' }, accepts, 'subject')).toBe('');
+  });
+
+  it('is left out of the candidates of another slot, and a view with no slot is in every one', () => {
+    const ids = (slotId: string) => slotCandidates(accepts, [plan, any], 'subject', slotId).map((c) => c.view.id);
+    expect(ids('plan')).toEqual(['goals', 'globe']);
+    expect(ids('canvas')).toEqual(['globe']);
+  });
+
+  it('says it is made for another part when chosen elsewhere, and nothing where it is made for', () => {
+    const canvas = { id: 'canvas', label: 'Canvas', accepts };
+    expect(refusedChoice(canvas, [plan], 'goals')).toBe(
+      '“goals” is made for another part of the space, so Canvas shows its own view.',
+    );
+    expect(refusedChoice({ ...canvas, id: 'plan', label: 'Plan' }, [plan], 'goals')).toBeNull();
+  });
+});

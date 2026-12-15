@@ -226,7 +226,8 @@ const planMeta = (name: string, description: string, iconName: string): Template
   description,
   icon: iconName,
   role: 'view',
-  draws: [{ subject: 'space' }],
+  // The space, in the plan slot alone: the other parts that show the space do not offer these views.
+  draws: [{ subject: 'space', slot: PLAN_SLOT }],
   requires: {
     catalogs: { core: '^1' },
     contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.3' },
@@ -324,7 +325,7 @@ const addRow = (goal: string): SchemaNode => ({
     {
       type: 'we-button',
       props: { variant: 'ghost', size: 'xs', onClick: { $setLocal: 'addGoal', value: { $: `${goal}.id` } } },
-      children: [icon('plus'), 'Add goal'],
+      children: [icon('plus'), 'Add a smaller goal'],
     },
   ],
 });
@@ -370,6 +371,69 @@ const goalLevel = (level: number, scope: string): SchemaNode => {
 const ROOT_GOALS = `${GOALS}.filter(g, !(g.partOf.id in ${GOALS}.map(x, x.id)))`;
 
 const GOAL_NAME = (local: string) => `find(${GOALS}, { id: ${local} }).title`;
+
+/** The local flag a page keeps for each dialog that makes a record under no goal. */
+const NEW_GOAL = 'newRootGoal';
+const NEW_ITEM = 'newRootItem';
+
+/** A button that opens one of those dialogs. */
+const openNew = (flag: string, label: string, variant = 'solid'): SchemaNode => ({
+  type: 'we-button',
+  props: { variant, size: 'sm', flexShrink: 0, onClick: { $setLocal: flag, value: true } },
+  children: [icon('plus'), label],
+});
+
+/** "New goal": a goal at the top of the tree, under no other. */
+const newGoalDialog = (): SchemaNode =>
+  formModal({
+    open: { $: `local.${NEW_GOAL}` },
+    close: { $setLocal: NEW_GOAL, value: false },
+    title: 'New goal',
+    size: 'sm',
+    localState: { rootGoal: { type: 'string', initial: '' }, rootOutcome: { type: 'string', initial: '' } },
+    children: [
+      field({ name: 'rootGoal', label: 'The goal', placeholder: 'What will be true: "Sign-in works offline"' }),
+      field({ name: 'rootOutcome', label: 'Why it matters', control: 'textarea', props: { rows: 2 } }),
+    ],
+    disabled: { $: '!trim(local.rootGoal)' },
+    submitLabel: 'Add goal',
+    submit: {
+      $invoke: 'record.create',
+      args: ['StateOfAffair', { title: { $: 'trim(local.rootGoal)' }, description: { $: 'trim(local.rootOutcome)' } }],
+    },
+  });
+
+/** "New work item": one that waits in the Backlog, under no goal until it is given one. */
+const newItemDialog = (): SchemaNode =>
+  formModal({
+    open: { $: `local.${NEW_ITEM}` },
+    close: { $setLocal: NEW_ITEM, value: false },
+    title: 'New work item',
+    size: 'sm',
+    localState: { rootTitle: { type: 'string', initial: '' }, rootPriority: { type: 'string', initial: 'medium' } },
+    children: [
+      field({ name: 'rootTitle', label: 'What needs doing', placeholder: 'Start with a verb: "Add a QR scanner"' }),
+      field({
+        name: 'rootPriority',
+        label: 'Priority',
+        control: 'select',
+        props: { options: ['urgent', 'high', 'medium', 'low'].map((p) => ({ label: p, value: p })) },
+      }),
+    ],
+    disabled: { $: '!trim(local.rootTitle)' },
+    submitLabel: 'Add work item',
+    submit: {
+      $invoke: 'record.create',
+      args: [
+        'WorkItem',
+        {
+          title: { $: 'trim(local.rootTitle)' },
+          priority: { $: 'local.rootPriority' },
+          rank: { $: `count(${ITEMS}) + 1` },
+        },
+      ],
+    },
+  });
 
 /** The small dialogs that grow the tree: one work item or one goal, under the goal whose button was pressed. */
 const addDialogs = (): SchemaNode[] => [
@@ -433,10 +497,32 @@ export const goalsView = planPage({
   title: 'Goals',
   description: 'The goal tree, with the work under each goal',
   iconName: 'tree-structure',
-  localState: { addItem: { type: 'string', initial: '' }, addGoal: { type: 'string', initial: '' } },
+  localState: {
+    addItem: { type: 'string', initial: '' },
+    addGoal: { type: 'string', initial: '' },
+    [NEW_GOAL]: { type: 'boolean', initial: false },
+  },
   body: [
-    muted('Break a goal into smaller goals. The last level is work items.'),
+    {
+      type: 'Row',
+      props: { gap: '200', ay: 'center', wrap: true },
+      children: [
+        {
+          type: 'Row',
+          props: { flex: '1 1 240px', minWidth: '0' },
+          children: [
+            show(
+              `count(${ROOT_GOALS}) > 0`,
+              muted('Break a goal into smaller goals. The last level is work items.'),
+              muted('No goals yet. Add the first one.'),
+            ),
+          ],
+        },
+        openNew(NEW_GOAL, 'New goal'),
+      ],
+    },
     goalLevel(0, ROOT_GOALS),
+    newGoalDialog(),
     ...addDialogs(),
   ],
 });
@@ -644,12 +730,32 @@ export const backlogView = planPage({
   title: 'Backlog',
   description: 'Work that is not done, in the order to take it',
   iconName: 'list-numbers',
-  localState: filterState(...BACKLOG_FILTERS),
+  localState: { ...filterState(...BACKLOG_FILTERS), [NEW_ITEM]: { type: 'boolean', initial: false } },
   body: [
-    muted('Work that is not done, in the order to take it. Use the arrows to move an item up or down.'),
+    {
+      type: 'Row',
+      props: { gap: '200', ay: 'center', wrap: true },
+      children: [
+        {
+          type: 'Row',
+          props: { flex: '1 1 240px', minWidth: '0' },
+          children: [
+            muted('Work that is not done, in the order to take it. Use the arrows to move an item up or down.'),
+          ],
+        },
+        openNew(NEW_ITEM, 'New work item'),
+      ],
+    },
     filterRow(BACKLOG_FILTERS),
     each(BACKLOG, 'item', [backlogRow()]),
-    show(`!count(${BACKLOG})`, muted('Nothing matches these filters.', { color: 'text-faint' })),
+    show(
+      `!count(${BACKLOG})`,
+      muted(
+        { $: `count(${ITEMS}) ? 'Nothing matches these filters.' : 'No work yet. Add the first work item.'` },
+        { color: 'text-faint' },
+      ),
+    ),
+    newItemDialog(),
   ],
 });
 
@@ -748,6 +854,8 @@ const column = (step: (typeof STEPS)[number], next: string | undefined): SchemaN
           },
         ],
       },
+      // New work waits in the first column, so that is where it is made.
+      ...(step === STEPS[0] ? [openNew(NEW_ITEM, 'New work item', 'ghost')] : []),
       each(mine, 'item', [card('item', next)]),
     ],
   };
@@ -758,14 +866,16 @@ export const boardView = planPage({
   title: 'Board',
   description: 'The Work flow as columns',
   iconName: 'kanban',
-  localState: filterState(...BOARD_FILTERS),
+  localState: { ...filterState(...BOARD_FILTERS), [NEW_ITEM]: { type: 'boolean', initial: false } },
   body: [
+    show(`!count(${ITEMS})`, muted('No work yet. Add the first work item to the Backlog column.')),
     filterRow(BOARD_FILTERS),
     {
       type: 'Row',
       props: { gap: '200', ay: 'start', wrap: false, overflowX: 'auto' },
       children: STEPS.map((step, i) => column(step, STEPS[i + 1])),
     },
+    newItemDialog(),
   ],
 });
 

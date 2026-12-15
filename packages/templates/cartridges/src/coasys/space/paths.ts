@@ -207,6 +207,12 @@ export const chosenViewName = (slot: string): string =>
 export const slotTitle = (slot: string, title: string): string =>
   `(${chosenViewName(slot)}) ? (${chosenViewName(slot)}) : ${title}`;
 
+/** A bar's glyph: the icon of the view drawn in `slot` when it has been given another, else `icon` (a quoted expression). */
+export const slotIcon = (slot: string, icon: string): string => {
+  const chosen = `[find(spaceSettings.viewSlots, { id: '${slot}' })].map(s, [navigation.params['view-${slot}'] ? navigation.params['view-${slot}'] : s.chosen].map(v, v ? find(s.options, { id: v }).icon : '')[0])[0]`;
+  return `(${chosen}) ? (${chosen}) : ${icon}`;
+};
+
 /** The id part of a tree row's value. */
 export const ROW_ID = "split(event.detail.value, '|')[1]";
 

@@ -157,7 +157,8 @@ describe('the bundle', () => {
   it('has views that say they draw the space, so the plan slot can take them', () => {
     for (const view of planViews) {
       expect(view.meta.role).toBe('view');
-      expect(view.meta.draws).toEqual([{ subject: 'space' }]);
+      // Only the plan slot offers them: the other parts that show the space do not.
+      expect(view.meta.draws).toEqual([{ subject: 'space', slot: 'plan' }]);
       expect(view.meta.name).toBeTruthy();
       expect(view.meta.icon).toBeTruthy();
     }
@@ -183,7 +184,13 @@ interface Drawn {
  * repeats, and every `{ $ }` is evaluated over the store roots a space gives. Text and links are
  * collected; nothing is styled.
  */
-function draw(view: SchemaNode, roots: Record<string, unknown>, local: Record<string, unknown> = {}): Drawn {
+function draw(
+  view: SchemaNode,
+  roots: Record<string, unknown>,
+  local: Record<string, unknown> = {},
+  /** The space's records: the seed's, or what it holds before anyone has added any. */
+  data: { goals: unknown[]; items: unknown[] } = { goals, items },
+): Drawn {
   const out: Drawn = { texts: [], hrefs: [] };
   const state = {
     ...Object.fromEntries(
@@ -195,9 +202,11 @@ function draw(view: SchemaNode, roots: Record<string, unknown>, local: Record<st
   };
   const queries = (view as { $queries?: Record<string, unknown> }).$queries ?? {};
   const lists: Record<string, unknown> = {
-    goals,
-    items,
-    one: items.filter((w) => w.id === (roots.navigation as { params: { item?: string } }).params.item),
+    goals: data.goals,
+    items: data.items,
+    one: (data.items as typeof items).filter(
+      (w) => w.id === (roots.navigation as { params: { item?: string } }).params.item,
+    ),
   };
   for (const name of Object.keys(queries)) state[name] ??= lists[name] ?? [];
 
@@ -309,6 +318,53 @@ describe('the four views, drawn with the seed data', () => {
     expect(texts).toContain('Identity works on every device');
     // The five steps as buttons, to move it to any of them.
     for (const step of STEPS) expect(texts).toContain(step);
+  });
+
+  it('offers a new goal and a new work item where there is nothing yet, each saying what to do', () => {
+    const none = { goals: [], items: [] };
+    const goalsPage = draw(goalsView, roots(), {}, none).texts;
+    expect(goalsPage).toContain('No goals yet. Add the first one.');
+    expect(goalsPage).toContain('New goal');
+    expect(draw(backlogView, roots(), {}, none).texts).toEqual(
+      expect.arrayContaining(['New work item', 'No work yet. Add the first work item.']),
+    );
+    const boardPage = draw(boardView, roots(), {}, none).texts;
+    expect(boardPage).toContain('No work yet. Add the first work item to the Backlog column.');
+    // On the Backlog column, and nowhere else.
+    expect(boardPage.filter((text) => text === 'New work item')).toHaveLength(1);
+  });
+
+  it('puts the ways to add on a goal, and keeps the New buttons when there is work', () => {
+    expect(draw(goalsView, roots()).texts).toEqual(
+      expect.arrayContaining(['New goal', 'Add a smaller goal', 'Add work item']),
+    );
+    expect(draw(backlogView, roots()).texts).toContain('New work item');
+    expect(draw(boardView, roots()).texts).toContain('New work item');
+  });
+
+  it('makes a goal or a work item under no goal with the plain create op', () => {
+    const creates = (view: SchemaNode) => {
+      const found: { entity: unknown; hasParent: boolean }[] = [];
+      const visit = (node: unknown): void => {
+        if (Array.isArray(node)) return node.forEach(visit);
+        if (!node || typeof node !== 'object') return;
+        const n = node as { $invoke?: string; args?: unknown[] };
+        if (n.$invoke === 'record.create') found.push({ entity: n.args?.[0], hasParent: n.args?.length === 3 });
+        Object.values(node).forEach(visit);
+      };
+      visit(view);
+      return found;
+    };
+    expect(creates(goalsView)).toEqual(
+      expect.arrayContaining([
+        { entity: 'WorkItem', hasParent: true },
+        { entity: 'StateOfAffair', hasParent: true },
+        { entity: 'StateOfAffair', hasParent: false },
+      ]),
+    );
+    expect(creates(goalsView)).toHaveLength(3);
+    for (const view of [backlogView, boardView])
+      expect(creates(view)).toEqual([{ entity: 'WorkItem', hasParent: false }]);
   });
 
   it('draws nothing of a work item when none is chosen', () => {

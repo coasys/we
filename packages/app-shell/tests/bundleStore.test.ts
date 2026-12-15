@@ -51,6 +51,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   const disposers: (() => void)[] = [];
   let toasts: string[];
   let written: string[];
+  let refreshes: string[];
   let settingsWrites: unknown[];
   let platform: TestPlatform;
   let files: FileTable;
@@ -58,7 +59,14 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   let setLibrary: Setter<TemplateSchema[]>;
 
   function mount(
-    options: { marketplace?: DatasetProxy; space?: SpaceFacts; signer?: Awaited<ReturnType<typeof newSigner>> } = {},
+    options: {
+      marketplace?: DatasetProxy;
+      space?: SpaceFacts;
+      signer?: Awaited<ReturnType<typeof newSigner>>;
+      /** Spaces this agent runs, the first on screen, and the flows the backend was asked to install. */
+      running?: BundleSpaceRow[];
+      installed?: string[];
+    } = {},
   ): BundleStore {
     let store!: BundleStore;
     const [loading, writeLoading] = reactivity.signal(true);
@@ -68,7 +76,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       // The app in use is one of this agent's own, so there is something worth keeping for a reload.
       appTemplateId: 'kept',
     });
-    const [spaces] = reactivity.signal<BundleSpaceRow[]>([]);
+    const [spaces] = reactivity.signal<BundleSpaceRow[]>(options.running ?? []);
     setLoading = writeLoading;
     setLibrary = writeLibrary;
     disposers.push(
@@ -80,17 +88,26 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           files,
           toasts: { success: (message) => toasts.push(message), error: (message) => toasts.push(message) },
           policyStore: { governance: () => Promise.resolve(null) },
+          workflowStore: { refreshWorkflows: async () => void refreshes.push('list') },
           sessionStore: {
             me: () => ({ id: DID, did: DID }),
-            backendPorts: () => (options.signer ? ({ signer: options.signer } as never) : null),
+            backendPorts: () =>
+              options.signer || options.installed
+                ? ({
+                    signer: options.signer,
+                    workflows: {
+                      install: async (_ds: unknown, flow: { name: string }) => void options.installed?.push(flow.name),
+                    },
+                  } as never)
+                : null,
             ownDids: () => [DID],
           },
           spaceFacts: () => options.space ?? null,
           datasetStore: {
             marketplaceDataset: () => (options.marketplace ? ({ handle: options.marketplace } as never) : null),
             agentSettings: settings as never,
-            currentDataset: () => null,
-            datasets: () => [],
+            currentDataset: () => (options.running?.[0] ? ({ id: options.running[0].id } as never) : null),
+            datasets: () => (options.running ?? []).map((row) => ({ id: row.id, handle: {} }) as never),
             async updateAgentSettings(updates) {
               settingsWrites.push(updates);
               setSettings({ ...reactivity.untrack(settings), ...updates });
@@ -142,6 +159,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     reactivity = makePort();
     toasts = [];
     written = [];
+    refreshes = [];
     settingsWrites = [];
     platform = createTestPlatform();
     files = createFileTable(platform);
@@ -179,6 +197,17 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(store.pendingInstall()).toBeNull();
     // Read here and never stored, so it is let go of as it is read.
     expect(files.take(token)).toBeUndefined();
+  });
+
+  it('reads the space on screen’s flows again once setting it up has installed them', async () => {
+    const installed: string[] = [];
+    const row: BundleSpaceRow = { id: 'space-1', name: 'Launch', avatar: '', kind: 'personal', canAdminister: true };
+    const store = mount({ running: [row], installed });
+    store.openSetUp('project-management');
+    await store.confirmSetUp();
+    // The Work flow is written, and the list the sidebar reads is asked again, after it.
+    expect(installed).toEqual(['Work']);
+    expect(refreshes).toEqual(['list']);
   });
 
   it('installs through the template library and the settings, then says so', async () => {

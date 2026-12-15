@@ -32,11 +32,16 @@ bundle gets its own row under Social DNA, and its four views sit under that row.
 
 ## Views
 
-All four draw the space and sit in the `plan` slot (the page `/plan`), under the bundle's row.
+All four draw the space and sit in the `plan` slot (the page `/plan`), under the bundle's row. Each says
+`draws: [{ subject: 'space', slot: 'plan' }]`, so no other part that shows the space offers them. The
+sidebar names them plainly ("Goals", "Backlog", "Board", "Work item"), and the page's bar shows the icon of the
+one on screen.
 
-- **Goals** the goals as an outline with progress ("2 of 15 done") rolled up to each goal.
-- **Backlog** the work not done, in rank order, each with its link.
-- **Board** one column for each step, a card for each work item.
+- **Goals** the goals as an outline with progress ("2 of 15 done") rolled up to each goal. **New goal** makes a
+  goal at the top; **Add a smaller goal** and **Add work item** on a goal make one under it.
+- **Backlog** the work not done, in rank order, each with its link. **New work item** adds one, under no goal.
+- **Board** one column for each step, a card for each work item. **New work item** sits in the Backlog column.
+  Where nothing exists yet, each page says what to do in one line.
 - **Work item** one item: its fields, its link, a Back to Backlog button. Opened with `?item=<id>`.
 
 ## What is not carried from SoA v1, and why
@@ -48,6 +53,6 @@ All four draw the space and sit in the `plan` slot (the page `/plan`), under the
 - `due` on a StateOfAffair: not carried. No view needs it; add it when one does.
 - `rel_parent`: not carried. Containment says it.
 - The outline stops at five levels (`DEPTH`), since the expression grammar is closed and cannot recurse.
-- A view that draws the space fits every slot that shows the space, so these views are also offered in those
-  slots' switchers. A new `draws` subject for the plan would narrow that.
+- A work item made from the Backlog or the Board sits under no goal, so the Goals outline does not show it until
+  it is moved under one; nothing moves it yet.
 - `ActionItem` (what a call writes down) overlaps with WorkItem; they are separate shapes for now.

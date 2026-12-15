@@ -704,6 +704,7 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
     shapeStore,
     spaceStore,
     policyStore,
+    workflowStore,
     platform,
     prompts,
     files,

@@ -191,6 +191,13 @@ export interface ViewDraws {
   subject: SubjectType;
   entity?: string;
   kind?: string;
+  /**
+   * Only for a view: the one slot, by its id, that offers it. Absent, every slot handing over this
+   * subject does. A view that draws the space is otherwise offered by every part that shows the
+   * space; one made for the `plan` part says `{ subject: 'space', slot: 'plan' }`. Ignored on what a
+   * slot accepts, and on a record page, which has no slot.
+   */
+  slot?: string;
 }
 
 /**

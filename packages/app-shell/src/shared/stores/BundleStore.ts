@@ -70,6 +70,7 @@ import type { SessionStore } from './SessionStore';
 import type { ShapeStore } from './ShapeStore';
 import type { TemplateStore } from './TemplateStore';
 import type { ThemeStore } from './ThemeStore';
+import type { WorkflowStore } from './WorkflowStore';
 
 /** Bigger than any app has reason to be, small enough that reading one cannot hang the page. */
 const MAX_BUNDLE_BYTES = 5 * 1024 * 1024;
@@ -274,6 +275,11 @@ export interface BundleStoreDeps {
   spaceStore: BundleSpaces;
   /** Reads a space's rules, so a space not on screen can say whether this agent runs it. */
   policyStore: Pick<PolicyStore, 'governance'>;
+  /**
+   * Read again after a space on screen is set up, so the flows an app brought are in the list the
+   * sidebar and the pickers read: the list is read when a space is entered, not when one is written.
+   */
+  workflowStore: Pick<WorkflowStore, 'refreshWorkflows'>;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
   platform: Pick<PlatformPort, 'storage' | 'now' | 'images'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
@@ -817,6 +823,9 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
           if (!enabled.has(section)) await spaceStore.setViewEnabled(section, true, spaceId);
       },
     });
+    // Flows the set-up wrote into the space on screen: its list was read before them.
+    if (source.workflows.length && spaceId === datasetStore.currentDataset()?.id)
+      await deps.workflowStore.refreshWorkflows();
     if (problems.length) console.warn(`Not setting a space up for “${source.name}”:`, problems);
     return problems;
   }

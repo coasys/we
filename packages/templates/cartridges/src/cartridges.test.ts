@@ -48,7 +48,15 @@ import {
   editDna,
   OTHER_CLASSES,
 } from './coasys/space/dna.ts';
-import { callPath, DNA_FOCUS, IN_CANVAS, INSPECTOR_PANEL, SELECTED_EXPR, slotTitle } from './coasys/space/paths.ts';
+import {
+  callPath,
+  DNA_FOCUS,
+  IN_CANVAS,
+  INSPECTOR_PANEL,
+  SELECTED_EXPR,
+  slotIcon,
+  slotTitle,
+} from './coasys/space/paths.ts';
 import { coasysSpace } from './coasys/space/template.ts';
 import { KNOWLEDGE_ROOT, ROW_PAGE, treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
@@ -1258,6 +1266,27 @@ describe('the Coasys cartridge', () => {
       expect(pairs(inSpace)).toEqual(['canvas|my-map', 'plan|my-map']);
     });
 
+    it("names a bundle's views plainly, and the space's own by their part", () => {
+      const [bundleEach] = sections()[2].tree.children as Node[];
+      const isList = (n: Node) => n.type === '$each' && n.props?.as === 'entry';
+      const labels = (root: unknown) => {
+        const found: string[] = [];
+        const visit = (node: unknown): void => {
+          if (Array.isArray(node)) return node.forEach(visit);
+          if (!node || typeof node !== 'object') return;
+          const label = (node as { props?: { label?: { $?: string } } }).props?.label;
+          if (label?.$?.includes('entry.option.name')) found.push(label.$);
+          Object.values(node).forEach(visit);
+        };
+        visit(root);
+        return [...new Set(found)];
+      };
+      // Under the bundle's row: "Goals", not "Goals · Plan" — every view there is in the one part.
+      expect(labels(look(bundleEach, isList))).toEqual(['entry.option.name']);
+      // Under "This space": a view of any part, so the part is said.
+      expect(labels(look(thisSpaceRow(), isList))).toEqual(["entry.option.name + ' · ' + entry.slot.label"]);
+    });
+
     it('puts a + on each of "This space"\'s headings, and no action on its row or on a page row', () => {
       const [, space, dna] = sections().map((s) => s.tree.children as Node[]);
       const thisSpace = dna[1];
@@ -1417,6 +1446,30 @@ describe('the Coasys cartridge', () => {
 
       it('keeps the page own name while no view is chosen', () => {
         expect(named('calls', {})).toBe('Own title');
+      });
+
+      it('shows the icon of the view on screen, and the page own icon while none is chosen', () => {
+        const icon = (params: Record<string, string>, chosen?: string) =>
+          at(['plan'], params, {
+            spaceSettings: {
+              currentSpace: { id: 's1' },
+              viewSlots: [
+                {
+                  id: 'plan',
+                  label: 'Plan',
+                  chosen,
+                  options: [
+                    { id: 'goals', name: 'Goals', icon: 'target' },
+                    { id: 'board', name: 'Board', icon: 'columns' },
+                  ],
+                },
+              ],
+            },
+          })({ $: slotIcon('plan', "'own'") });
+        expect(icon({ 'view-plan': 'goals' })).toBe('target');
+        expect(icon({}, 'board')).toBe('columns');
+        expect(icon({ 'view-plan': 'goals' }, 'board')).toBe('target');
+        expect(icon({})).toBe('own');
       });
 
       it('is read by the Calls page bar', () => {

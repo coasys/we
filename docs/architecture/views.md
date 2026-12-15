@@ -171,8 +171,8 @@ community's (`Space.slotViews`, chosen under Settings → a space → Views → 
 sits under that bundle's row, in its Views list (`InstalledBundleView.views`, the ids as they land,
 `<bundle>--<piece>`); every other view sits under "This space", after its Shapes and Flows. Only the
 views of the `plan` slot are listed under a bundle: the project-management bundle brings four. A view
-that draws the space fits every slot that shows the space, so these views are offered in the switcher of
-each such slot; a `plan` subject for `draws` would narrow that. Pressing one shows it
+that draws the space fits every slot that shows the space, so the four say `{ subject: 'space', slot: 'plan' }`
+in `draws` and are offered in the switcher of the `plan` slot alone. Pressing one shows it
 in its part, and its pencil edits it. An admin drags a row from there into the Space list under the
 Feed and Calls, which is the space's own, ordered list of placed views: `Space.placedViews`, a list of
 `<slot id>|<view id>` pairs written by `core.placeView` and `core.removePlacedView`. It is not
@@ -180,8 +180,9 @@ Feed and Calls, which is the space's own, ordered list of placed views: `Space.p
 view shows in a slot.
 
 **Which views fit.** A view says what it can be handed in `meta.draws`, a list of
-`{ subject: 'space' | 'record' | 'agent', entity?, kind? }`, and a slot offers only views whose
-entry matches its `accepts`. A slot that takes any record (the record page, an inspector) checks the
+`{ subject: 'space' | 'record' | 'agent', entity?, kind?, slot? }`, and a slot offers only views whose
+entry matches its `accepts`. An entry with `slot` (a slot id) fits that slot alone; one without it fits every
+slot that hands over the subject. A slot that takes any record (the record page, an inspector) checks the
 entity and kind against the record it shows. A choice in the address that does not fit falls through
 to the next rung, and the host says why in a toast and takes it out of the address.
 

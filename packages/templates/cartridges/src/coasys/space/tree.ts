@@ -387,13 +387,14 @@ const placeDropped: SchemaProp = {
  * editing needs the host's editor (`shell`). In the Space list it is taken out again, by whoever runs the
  * space. Both are pressed to show the view in its part. Reads the entry as `entry`.
  */
-const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean }): SchemaNode =>
+const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean; bare?: boolean }): SchemaNode =>
   treeRow({
     ...(opts.nested ? { nested: true } : {}),
     ...(opts.grab ? { grab: true } : {}),
     // Its own prefix in the Space list, so a view placed there lights that row and not also its row under Views.
     value: { $: `'${opts.placed ? 'placed' : 'view'}|' + ${VIEW_PAIR}` },
-    label: { $: opts.placed ? 'entry.option.name' : "entry.option.name + ' · ' + entry.slot.label" },
+    // Under a bundle's row every view is in the one part the bundle's views are listed in, so its name says enough.
+    label: { $: opts.placed || opts.bare ? 'entry.option.name' : "entry.option.name + ' · ' + entry.slot.label" },
     icon: { $: 'entry.option.icon' },
     actions: opts.placed
       ? [
@@ -429,7 +430,7 @@ const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean }): 
  * list takes them. Everyone else gets plain rows. `entries` is an expression for the `{ slot, option }`
  * list, and `under` says the rows go under a bundle's row, in its `children` slot.
  */
-const viewList = (entries: string, under: boolean): SchemaNode => {
+const viewList = (entries: string, under: boolean, bare = false): SchemaNode => {
   const placed = !under;
   const rows = (drag: boolean): SchemaNode => ({
     type: '$each',
@@ -440,9 +441,9 @@ const viewList = (entries: string, under: boolean): SchemaNode => {
             type: 'div',
             // A native box: `we-sortable` reads `data-we-id` from the DOM. Not a tab stop of its own: the tree's rows are.
             props: { 'data-we-id': { $: VIEW_PAIR }, tabindex: -1, style: { width: '100%' } },
-            children: [viewRow({ placed, grab: true })],
+            children: [viewRow({ placed, grab: true, bare })],
           }
-        : viewRow({ placed, nested: under }),
+        : viewRow({ placed, nested: under, bare }),
     ],
   });
   return {
@@ -633,7 +634,7 @@ const bundleRow = (opts: {
                   type: '$if',
                   props: { condition: { $: `count(${opts.views}) > 0` }, then: partHeading(opts.key, 'Views') },
                 },
-            viewList(opts.views, true),
+            viewList(opts.views, true, !opts.own),
           ]
         : []),
     ],
