@@ -14,16 +14,16 @@ sub-pages as child routes. The tabs-and-routing pattern in the generated
 reference is the canonical shape. Back/Forward must work; every path is a
 shareable address.
 
-A space's own sections are tier 1, and that is the reason they are routes rather
-than panels: which section you are looking at is a location, so a link carries
-it. Their _arrangement_ — which sections a space has, and in what order — is not
+A space's own views are tier 1, and that is the reason they are routes rather
+than panels: which view you are looking at is a location, so a link carries
+it. Their _arrangement_ — which views a space has, and in what order — is not
 view state either; it is a property of the space, stored on it and shared with
-every member. Each agent's private hiding of a section is tier 3. See
-`views.md`.
+every member. Each agent's private hiding of a view is tier 3. See
+[`views.md`](./views.md), which also says
+[when to use a route, `$views`, a view slot or a record's page](./views.md#which-one-do-i-use).
 
 **One record is tier 1 too**, at `/record/:entity?id=…` — injected by the host
-wherever a shell puts its sections, so it nests under whatever the sections nest
-under. "Look at this one thing" is a location and needs an address; expanding a
+into every space template, beside the space's views where it has them. "Look at this one thing" is a location and needs an address; expanding a
 card is not one, and cannot be sent to anybody. The entity is in the path because
 a schema cannot ask what type an id is: `$query` needs an entity to query.
 
@@ -106,7 +106,7 @@ it to every template rather than each one remembering: a template that declares
 the prefix (the `$views` kind) matches it, and one that routes itself is wrapped
 in it. `SPACE_ROUTE_PATH` is the single literal.
 
-`$views` therefore means one thing only: **the community picks the sections
+`$views` therefore means one thing only: **the community picks the views
 here.** It is not a statement about where the template lives. A template that
 declares its own screens (`/canvas`, `/channel`) is still a space template
 and still lives under the prefix; it simply names its children itself.
@@ -193,7 +193,7 @@ in the shell overlay's.
 
 - **Relative to the route the node is rendered in**, as in most routers. `.` is
   that route itself, `..` the route above it, `./board` a page below it. This is
-  what makes a section portable: its links are to its own pages, wherever a
+  what makes a view portable: its links are to its own pages, wherever a
   space mounts it.
 - **`~/board` is from the template's root, from anywhere in it.** Write it for
   home (`~/`) and for links between a template's screens: it means the same in a
