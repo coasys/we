@@ -84,7 +84,7 @@ describe('files as bytes, to keep', () => {
   it('keeps a bundle with its files as bytes, its table gone and its format the lowest that holds it', async () => {
     const bundle = {
       format: 'we-bundle',
-      formatVersion: 3,
+      formatVersion: 4,
       id: 'pictures',
       version: '1.0.0',
       name: 'Pictures',

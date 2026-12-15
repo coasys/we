@@ -1,26 +1,15 @@
 /**
- * A Coasys view's bar: where the view is as a trail, each step before the last a way back to it, and
- * Page and Canvas at its end, the one in use marked.
+ * A Coasys view's bar: where the view is as a trail, each step before the last a way back to it.
  */
-export const name = 'the Coasys bar, its trail and Page or Canvas';
+export const name = 'the Coasys bar and its trail';
 export const scenario = 'coasys:bar';
 export const widths = [900, 420];
 
 export async function check({ evaluate, screenshot }, width) {
   const problems = [];
   const buttons = await evaluate(() =>
-    [...document.querySelectorAll('we-button')].map((b) => ({
-      text: (b.textContent ?? '').trim(),
-      variant: b.variant,
-    })),
+    [...document.querySelectorAll('we-button')].map((b) => ({ text: (b.textContent ?? '').trim() })),
   );
-  const page = buttons.find((b) => b.text === 'Page');
-  const canvas = buttons.find((b) => b.text === 'Canvas');
-  if (!page || !canvas) problems.push(`no Page and Canvas: ${JSON.stringify(buttons)}`);
-  // The address says canvas, so Canvas is the one marked.
-  else if (canvas.variant !== 'soft' || page.variant !== 'ghost')
-    problems.push(`Canvas is ${canvas.variant} and Page ${page.variant}, not soft and ghost`);
-
   // The steps back are buttons; where the view is, is not.
   const steps = buttons.filter((b) => ['Social DNA', 'Signal types', 'Like'].includes(b.text)).map((b) => b.text);
   if (JSON.stringify(steps) !== JSON.stringify(['Social DNA', 'Signal types']))

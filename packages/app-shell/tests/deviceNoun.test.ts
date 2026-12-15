@@ -49,6 +49,7 @@ describe('the master-key cards name the device they are on', () => {
       'Show this computer’s code, then enter it on a device you already use. Lost all your devices? Use your recovery phrase.',
       'Master key sent to this computer',
       'Accept it so this computer can add and remove devices.',
+      'Finish setting up this computer',
       'No master key on this computer',
     ]);
     const phone = sources.map((s) => evaluate(s, 'phone'));

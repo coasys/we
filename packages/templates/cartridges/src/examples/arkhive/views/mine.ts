@@ -269,7 +269,7 @@ export const mineView: TemplateSchema & { id: string } = {
     segment: 'mine',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', 'view-state': '^0.3', identity: '^0.5', workflows: '^0.3' },
+      contracts: { navigation: '^0.5', 'view-state': '^0.4', identity: '^0.5', workflows: '^0.6' },
     },
   },
   type: 'Column',

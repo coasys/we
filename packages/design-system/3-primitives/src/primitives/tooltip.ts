@@ -110,7 +110,11 @@ const CSS_STYLES = css`
 
       (No backticks in here either: this is the same tagged template literal.)
     */
-    border-radius: var(--we-theme-tooltip-radius, var(--we-theme-control-radius, 4px));
+    /*
+      The controls' corner, capped. A theme whose buttons are pills made a bubble that holds a list
+      (the members behind a row of faces) an oval; capped, it stays a rounded rectangle at any height.
+    */
+    border-radius: var(--we-theme-tooltip-radius, min(var(--we-theme-control-radius, 4px), var(--we-radius-500, 12px)));
     /* The floating panels' shadow (panel-style.ts); the inverse fill and the small corner are this
        bubble's own. */
     box-shadow: ${unsafeCSS(FLOATING_PANEL_SHADOW)};
@@ -247,6 +251,14 @@ export default class Tooltip extends LayoutElement {
     this.addEventListener('mouseout', this._onOut);
     this.addEventListener('focusin', this.show);
     this.addEventListener('focusout', this.hide);
+    /*
+      A press answers the question the bubble was there for, so it goes. Without this a trigger that
+      opens a dialog or an editor on press left its bubble on screen over the new thing: the
+      pointer never "leaves" an element that was covered or replaced under it, so `mouseout` is not
+      sent, and focus may not have moved off it either. `click` as well, for Enter on a focused trigger.
+    */
+    this.addEventListener('pointerdown', this.hide);
+    this.addEventListener('click', this.hide);
     this._warnAboutTitle();
     warnAboutBoxlessLayoutProps(this, 'we-tooltip');
   }

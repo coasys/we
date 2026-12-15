@@ -40,7 +40,9 @@ export function createPolicyToolset(options: PolicyToolsetOptions): SessionTools
         description:
           'Change the space’s rules. Give the whole list of permissions, as policy_read answers them, changed. ' +
           'A permission is { action, by, except?, when? }: action is "Entity.create", "Entity.edit", ' +
-          '"Entity.delete" or a wildcard ("*.delete"); by and except list actors — "anyone", "member", ' +
+          '"Entity.delete", a workflow\'s "workflow.start", "workflow.state.propose", "workflow.state.vote" or ' +
+          '"workflow.complete", "Bundle.install" (setting the space up for an app), or a wildcard ("*.delete", ' +
+          '"*.*.propose", "workflow.*"); by and except list actors — "anyone", "member", ' +
           '"author" (whoever made the record) or { role: slug }. For "only I can delete things": "*.delete" by ' +
           '[{ role: "admin" }]. The most specific action governs: "Post.delete" overrides "*.delete" for posts.',
         parameters: {

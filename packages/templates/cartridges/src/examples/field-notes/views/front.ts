@@ -1082,7 +1082,7 @@ export const frontView: TemplateSchema & { id: string } = {
     icon: 'newspaper',
     role: 'view',
     segment: 'issue',
-    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.3' } },
+    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.4' } },
   },
   type: 'Column',
   props: { width: '100%', gap: G },

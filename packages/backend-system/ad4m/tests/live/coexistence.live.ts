@@ -35,7 +35,7 @@ const FluxTopic = buildEntityFromEntry(
       { name: 'title', predicate: 'flux://title', type: 'string', isCollection: false, required: true, writable: true },
     ],
   },
-  { flag: { through: 'flux://entry_type', value: 'flux://has_topic' } },
+  { classIri: 'flux://Topic' },
 ) as ModelClass;
 
 const WeTopic = Topic as unknown as ModelClass;
