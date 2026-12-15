@@ -25,6 +25,42 @@ export const zomeFieldsFor = (i: string, title: string, extra = '{}') =>
 /** The captures that have landed and are not yet in a zome. */
 export const LANDED = `(modules.capture.items ?? []).filter(i, i.status == 'landed' && i.recordId && ${ZOME_KIND}[i.kind])`;
 
+/**
+ * A landed photograph, small, beside the words that say it is ready: what is kept should be seen
+ * first. Read from the block it landed as, like any other picture, so it is drawn wherever the
+ * space keeps its files. Nothing for a recording or a film.
+ */
+export const landedPicture = (i = 'landed'): SchemaNode => ({
+  type: 'Column',
+  $queries: {
+    picture: {
+      entity: 'ImageBlock',
+      where: { id: { $: `${i}.recordId` } },
+      limit: 1,
+      when: { $: `${i}.kind == 'photo'` },
+    },
+  },
+  props: { flexShrink: '0', display: { $: `${i}.kind == 'photo' ? 'flex' : 'none'` } },
+  children: [
+    {
+      type: '$if',
+      props: {
+        condition: { $: 'first(local.picture).src' },
+        then: {
+          type: 'we-image',
+          props: {
+            src: { $: 'first(local.picture).src' },
+            alt: 'The photo to keep',
+            fit: 'cover',
+            width: '72px',
+            height: '72px',
+          },
+        },
+      },
+    },
+  ],
+});
+
 export interface LandedOptions {
   /** The create's options: `{ parent: … }` for an answer, `{}` for a zome of its own. */
   parent?: string;
@@ -61,12 +97,13 @@ export function landedCaptures(o: LandedOptions): SchemaNode {
               py: '200',
               bg: 'surface',
               border: '2px solid text',
-              r: 'pill',
+              r: '600',
             },
             children: [
+              landedPicture(),
               {
                 type: 'we-text',
-                props: { fontSize: '15px', fontWeight: '600' },
+                props: { fontSize: '15px', fontWeight: '600', flex: '1' },
                 children: [
                   { $: `${SAID}[landed.kind] + (landed.durationMs ? ', ' + ${duration('landed.durationMs')} : '')` },
                 ],

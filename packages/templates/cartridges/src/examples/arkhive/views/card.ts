@@ -8,7 +8,7 @@
  */
 import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
 
-import { FILES_SUBMIT, LANDED } from '../capture.ts';
+import { FILES_SUBMIT, LANDED, landedPicture } from '../capture.ts';
 import { goTo, MEASURE, page, pageTitle, pencil, pill, sectionHead, textField } from '../ui.ts';
 import { cardItem, endLine, firstName, IN_TALE, when, withValue, Z, ZOMES_QUERY } from '../zomes.ts';
 
@@ -341,7 +341,8 @@ const makePage: SchemaNode = page(
             bg: 'surface',
           },
           children: [
-            t(['Your picture is ready for its face.']),
+            landedPicture(),
+            t(['Your picture is ready for its face.'], { flex: '1' }),
             {
               type: 'we-button',
               props: {

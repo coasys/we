@@ -1,7 +1,8 @@
 /**
  * Putting something in: a new zome. The big sign fills as you speak — a sweep round the ring for
- * the current ninety seconds, a bead outside it for each one finished — and the capture bar at the
- * bottom takes voice, film, a photo, words or a file, as the kind in the address (`?kind=`) says.
+ * the current ninety seconds, a bead outside it for each one finished — and it is pressed to do what
+ * it says: held to speak, tapped for a film, a photo or a file, as the kind in the address (`?kind=`)
+ * says. The capture bar at the bottom takes the same, and words.
  * Its leading control is the Ask switch, which opens the terms an ask is put in on: what kinds of
  * answer, how long, and for how long it stays open.
  *
@@ -18,6 +19,8 @@ import { duration, WIDE_SURFACE } from '../zomes.ts';
 const KIND = "(navigation.params.kind ?? 'voice')";
 const MODE = `({ voice: 'voice', video: 'video', photo: 'photo', words: 'voice', file: 'photo' }[${KIND}] ?? 'voice')`;
 const BAR_KINDS = `({ voice: ['text', 'voice', 'photo', 'video', 'file'], video: ['video', 'file'], photo: ['photo', 'file'], words: ['text', 'voice', 'photo', 'file'], file: ['file', 'photo', 'video'] }[${KIND}] ?? ['text', 'voice'])`;
+/** What the sign takes when it is pressed. */
+const PAD_KINDS = `({ video: ['video'], photo: ['photo'], words: ['voice'], file: ['file'] }[${KIND}] ?? ['voice', 'video'])`;
 const PROMPT = `({ voice: 'Hold to speak · tap to film', video: 'Tap to film', photo: 'Tap to take a photo', words: 'Write it, then send', file: 'Pick one you already have' }[${KIND}] ?? 'Hold to speak')`;
 const PLACEHOLDER = `local.ask ? 'Your question, or hold to speak' : 'Write, or hold to speak'`;
 
@@ -120,26 +123,39 @@ const askSwitch: SchemaNode = {
   ],
 };
 
+/** What a recording says to the capture module, whether it is the sign or the bar that is pressed. */
+const CAPTURES = {
+  recording: { $: 'modules.capture.recording' },
+  onVoiceStart: {
+    $invoke: 'modules.capture.start',
+    args: [{ $: `{ momentMs: 90000, submit: ${CAPTURE_SUBMIT} }` }],
+  },
+  onVoiceLock: { $invoke: 'modules.capture.lock' },
+  onVoiceSend: { $invoke: 'modules.capture.send' },
+  onVoiceCancel: { $invoke: 'modules.capture.cancel' },
+  onFiles: { $invoke: 'modules.capture.attach', args: [{ $: 'event' }, { $: `{ submit: ${FILES_SUBMIT} }` }] },
+};
+
+const signMark: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: `${MODE} == 'video'` },
+    then: circumpunct({ mode: 'video', sweep: 'modules.capture.lapProgress', laps: 'modules.capture.laps' }),
+    else: {
+      type: '$if',
+      props: {
+        condition: { $: `${MODE} == 'photo'` },
+        then: circumpunct({ mode: 'photo' }),
+        else: circumpunct({ mode: 'voice', sweep: 'modules.capture.lapProgress', laps: 'modules.capture.laps' }),
+      },
+    },
+  },
+};
+
 const sign: SchemaNode = {
   type: 'Column',
   props: { width: 'min(52vw, 16rem)', alignSelf: 'center', py: '400' },
-  children: [
-    {
-      type: '$if',
-      props: {
-        condition: { $: `${MODE} == 'video'` },
-        then: circumpunct({ mode: 'video', sweep: 'modules.capture.lapProgress', laps: 'modules.capture.laps' }),
-        else: {
-          type: '$if',
-          props: {
-            condition: { $: `${MODE} == 'photo'` },
-            then: circumpunct({ mode: 'photo' }),
-            else: circumpunct({ mode: 'voice', sweep: 'modules.capture.lapProgress', laps: 'modules.capture.laps' }),
-          },
-        },
-      },
-    },
-  ],
+  children: [{ type: 'CapturePad', props: { kinds: { $: PAD_KINDS }, ...CAPTURES }, children: [signMark] }],
 };
 
 const status: SchemaNode = {
@@ -213,7 +229,6 @@ const bar: SchemaNode = {
         kinds: { $: BAR_KINDS },
         placeholder: { $: PLACEHOLDER },
         momentMs: 90000,
-        recording: { $: 'modules.capture.recording' },
         locked: { $: 'modules.capture.locked' },
         elapsedMs: { $: 'modules.capture.elapsedMs' },
         levels: { $: 'modules.capture.levels' },
@@ -228,14 +243,7 @@ const bar: SchemaNode = {
           ],
           onSuccess: [{ $invoke: 'workflows.start', args: ['Offer', { $: 'result.id ?? result' }] }, ...OPEN_IT],
         },
-        onVoiceStart: {
-          $invoke: 'modules.capture.start',
-          args: [{ $: `{ momentMs: 90000, submit: ${CAPTURE_SUBMIT} }` }],
-        },
-        onVoiceLock: { $invoke: 'modules.capture.lock' },
-        onVoiceSend: { $invoke: 'modules.capture.send' },
-        onVoiceCancel: { $invoke: 'modules.capture.cancel' },
-        onFiles: { $invoke: 'modules.capture.attach', args: [{ $: 'event' }, { $: `{ submit: ${FILES_SUBMIT} }` }] },
+        ...CAPTURES,
       },
       children: [askSwitch],
     },
