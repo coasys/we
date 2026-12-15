@@ -47,9 +47,27 @@ rulebook stops being readable.
 
 Changing the policy is the action `Policy.edit`, and handing out roles is `RoleGrant.create`. These
 are ordinary permissions, and **no wildcard reaches them, or anything else on `Policy`, `Role`,
-`RoleGrant` or `RoleRevocation`, or `Bundle.install` and `Bundle.uninstall`**. A line opening
+`RoleGrant`, `RoleRevocation` or `Wiring`, or `Bundle.install` and `Bundle.uninstall`**. A line opening
 "everything" to members must not hand them the rules as well, and an app brings record types and
 workflows the rules then govern.
+
+These record types are known by their **class IRI** (`GOVERNANCE_CLASSES` in `policy.ts`:
+`we://Policy`, `we://Role`, …), not their names. The write check passes the class written
+(`entityClassIri` in `@we/entities`) as the request's `classIri`, and `isGovernanceAction`,
+`wildcardCovers` and the protected-entity checks read it, so an app's own `Role` type under its own
+class is an ordinary type that wildcards reach. A name with no class resolves as the runtime resolves
+it: a core type of that name wins.
+
+## Who fills an app's slots
+
+An app's workflows count people by slots it declares (`needsRoles`, `needsParts`), never by a space's
+roles. Each space wires them in a `Wiring` record per app — append-only, newest version in force,
+every write `Wiring.edit`, which both presets give to admins and no wildcard reaches. Setting a space
+up writes it (filling a slot only with a role or kind of involvement of the slot's own name) and
+installs the app's workflows with each wired slot replaced by who it is wired to; the People page
+rewires one (`policyStore.rewire`) and installs the workflows again. An ask into a state counting a
+slot still unwired is refused `unwired` by the engines and closed the same way by `canAt()`. See
+[Apps as data: Slots](./apps-as-data.md#slots).
 
 `validatePolicy` refuses a policy nobody could ever edit again unless it says `frozen: true`, and
 `policyWarnings` points out a policy that keeps its own editing to a role more people may hand out.
@@ -217,7 +235,7 @@ out from what it writes, is for.
   `Refusal` itself as `refusal`, and none of the operation's writes land, the ones before the refused
   write included. Rules that cannot be read refuse an operation's writes as they refuse any other
   (`unreadable`).
-- **Operations may not write `Policy`, `Role`, `RoleGrant` or `RoleRevocation`.** Refused when the manifest is validated
+- **Operations may not write `Policy`, `Role`, `RoleGrant`, `RoleRevocation` or `Wiring`.** Refused when the manifest is validated
   (`validateOperations`) and again when the operation runs, whatever the policy says. Changing the rules
   or handing out roles stays an act somebody makes on its own, where it can be seen for what it is,
   and never a step inside something else. Reading them is allowed, so a `check` may ask what the

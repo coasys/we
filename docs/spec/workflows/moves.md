@@ -26,12 +26,14 @@ person agrees with it.
 2. If the record is not in the workflow, it enters ([above](#entering-a-workflow)).
 3. If no transition goes from where the record stands to `to`, the ask is refused
    (`not-allowed`), and nothing is written.
-4. If `to`'s evidence requirements do not hold, the ask is refused (`unmet`), and nothing is written.
-5. The ask is recorded. If the record already stands at `to`, the outcome is `moved` with no moves.
-6. If `to`'s approvals requirement is met by the asks recorded for this move (distinct people, counted
+4. If `to`'s approvals requirement counts an unwired slot ([Approvals](definition.md#approvals)), the
+   ask is refused (`unwired`, carrying the `slot`), and nothing is written: nobody could agree to it.
+5. If `to`'s evidence requirements do not hold, the ask is refused (`unmet`), and nothing is written.
+6. The ask is recorded. If the record already stands at `to`, the outcome is `moved` with no moves.
+7. If `to`'s approvals requirement is met by the asks recorded for this move (distinct people, counted
    only where its `from` names them), the record moves: the outcome is `moved`, and the move is
    recorded with the people whose asks made it and the evidence that met the requirements.
-7. Otherwise the outcome is `waiting`, with who has asked so far.
+8. Otherwise the outcome is `waiting`, with who has asked so far.
 
 A move with no requirements happens on the first ask.
 
@@ -71,6 +73,7 @@ that has not derived it): a reader then falls back to what the record itself say
 | `reason`                                                        | Refused because                                                                                                                                                                                         |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `not-allowed`                                                   | No transition goes from where the record stands to `to`.                                                                                                                                                |
+| `unwired`                                                       | `to`'s approvals requirement counts a slot the dataset has not wired to anybody. Carries the `slot`.                                                                                                    |
 | `unmet`                                                         | `to`'s evidence requirements do not hold.                                                                                                                                                               |
 | a policy reason (`not-permitted`, `condition`, `unreadable`, …) | The dataset's policy does not let the caller ask for the move, or put the record into the workflow ([Who may ask](#who-may-ask)). `refusal` is the policy's [refusal](../policy/judgement.md#refusals). |
 

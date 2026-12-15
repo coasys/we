@@ -77,15 +77,20 @@ A bundle, a file carrying a whole app as data, carries its operations top-level,
 keyed by bare name; the host registers them under the bundle's id as namespace. Bundle format
 versions:
 
-| `formatVersion` | Contents                     |
-| --------------- | ---------------------------- |
-| `1`             | A bundle without operations. |
-| `2`             | Format 1, plus `operations`. |
+| `formatVersion` | Contents                                                                                                                                                                       |
+| --------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `1`             | A bundle without operations.                                                                                                                                                   |
+| `2`             | Format 1, plus `operations`.                                                                                                                                                   |
+| `3`             | Format 2, plus slots: `needsRoles` and `needsParts`, each a list of `{ slot, hint }` its workflows count people by ([Apps as data](../../architecture/apps-as-data.md#slots)). |
 
 - A reader MUST refuse a `formatVersion` it does not know.
 - A writer MUST stamp the lowest format that holds what the bundle carries, so a bundle without
   operations stays format 1 and a host that reads only format 1 still reads it.
-- A reader MUST refuse a file claiming format 1 that carries `operations`.
+- A reader MUST refuse a file claiming format 1 that carries `operations`, and one claiming format 1
+  or 2 that carries slots.
+- A slot name is lowercase letters, digits and dashes, starting with a letter, and unique across both
+  lists. A reader MUST refuse a bundle whose workflows count a slot (`"from": { "slot" }`) it does not
+  declare.
 - A bundle MUST NOT be installed under a namespace something else (a module, the host's own
   vocabulary, another bundle) already holds.
 

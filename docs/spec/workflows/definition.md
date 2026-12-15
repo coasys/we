@@ -81,6 +81,14 @@ say they are, in the dataset's own vocabulary.
 | `where`       | Conditions each such record meets: field to value, equality only.                                                               |
 | `recordField` | A field of each such record that must hold the id of the record being moved: who counts for _this_ record, not for the dataset. |
 
+`from` may instead name a **slot**, `{ "slot": "reviewer" }`: who counts as whatever the dataset
+says fills that slot. A definition an app brings names its slots so, because it cannot know the
+dataset's roles; the app declares each one, and each dataset wires it to a role or a kind of
+involvement ([Apps as data](../../architecture/apps-as-data.md#slots)). The definition a dataset holds
+has each wired slot replaced by the query it is wired to. A slot still in a held definition is
+**unwired**: nobody counts, and an ask into the state is refused ([Moves](moves.md#refusals)). A slot
+name is lowercase letters, digits and dashes, starting with a letter.
+
 People count by person: two devices of one person, or an agent acting for them, are one ask.
 
 ### Evidence

@@ -14,11 +14,13 @@ each, and edits them.
 backend enforces it:
 
 - **A definition** is states, transitions and, per state, `requires` — a list of rule kinds:
-  `approvals` (how many, and optionally from whom: the agents named by records of an entity) and
+  `approvals` (how many, and optionally from whom: the agents named by records of an entity, or a
+  slot an app declares, `{ slot }`, which the space wires to one of its roles — see
+  [apps-as-data.md](./apps-as-data.md#slots)) and
   `evidence` (records of an entity that must exist, tied to the record `via` one of its relations by
   name, or by a field naming it).
 - **`move(workflow, record, to, { from, note })`** answers `moved`, `waiting`, `refused`
-  (`not-allowed` / `unmet`, or the space policy's own reason with its `refusal`), `stalled` or
+  (`not-allowed` / `unwired` / `unmet`, or the space policy's own reason with its `refusal`), `stalled` or
   `pending`. Asking and agreeing are the same call, and the policy judges it before anything is
   written: `<workflow>.start` for a record entering, `<workflow>.<to>.propose` for a first ask and
   `<workflow>.<to>.vote` for a later one by somebody else (see
@@ -26,7 +28,9 @@ backend enforces it:
   where a record the workflow has not seen already stands, so a record that predates the workflow keeps its
   place. The AD4M adapter reads a refusal from the typed `FlowRefusal` that the executor sends as the
   `data` of an `RpcError` with status 409 — never from the text of the message. It maps `not-reachable`,
-  `guard-unmet` and `contested`; any other refusal kind, and any error with status 500, is thrown.
+  `guard-unmet` and `contested`; any other refusal kind, and any error with status 500, is thrown. A
+  slot still unwired is carried in the flow as a role whose class is `we://unwired-slot/<slot>`, so it
+  reads back as the slot; the adapter refuses an ask into its state as `unwired` before asking.
 - **`withdraw`** takes back only the caller's own asks on moves still waiting — never a move that
   happened.
 - **`watch`** reports each record's state (`null` when the backend cannot say yet), its waiting moves

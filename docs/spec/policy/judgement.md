@@ -33,7 +33,8 @@ and who is writing as **facts**:
    `{ "reason": "newer-format", "action", "format" }`.
 2. `Policy.edit` under a frozen policy is refused: `{ "reason": "frozen", "action" }`.
 3. The permissions **governing** the action are those naming it exactly; where none does, the
-   wildcards covering it ([Wildcards](format.md#wildcards)), never for a governance action.
+   wildcards covering it ([Wildcards](format.md#wildcards)), never for a governance action — known by
+   the request's `classIri` where it has one ([Governance actions](format.md#governance-actions)).
 4. A governing permission **reaches** the writer when some actor in its `by` matches them and no
    actor in its `except` does. An actor matches: `anyone` always; `member` when `member` is true;
    `author` when `person` is not `null` and equals the request's `author`; `{ role }` when `roles`
@@ -80,6 +81,22 @@ always has someone who can change its rules.
 Writing a `Role`, a `RoleGrant` or a `RoleRevocation` is an action like any other
 (`RoleGrant.create`, `RoleRevocation.create`), and, as a governance action, is reached by no wildcard.
 
+### Wiring
+
+_Level: roles._ An app's workflows name who counts toward a move by a **slot** the app declares
+rather than by the dataset's roles ([Workflows](../workflows/definition.md#approvals)). A `Wiring`
+record says what fills each of one app's slots in the dataset: `bundle`, the app's id, and `slots`, a
+list of `{ slot, kind, hint, to?, uses }` — `kind` `role` (filled by a role's slug) or `part` (by a
+kind of involvement's slug), `to` absent while the slot is unwired, and `uses` the
+`{ workflow, state }` steps counting it. `Wiring` is append-only: a change is a new version, and the
+newest for an app is in force. Every write is `Wiring.edit`, a governance action.
+
+> **Open for the shared version.** Versions of a wiring are not judged in order as policy versions
+> are: the newest is in force whoever wrote it, since each was judged as `Wiring.edit` when it was
+> written. A replica that accepts writes it could not judge would need them judged as policy versions
+> are. And an ask waiting when a slot is wired again is counted under the new wiring, not the one in
+> force when it was made.
+
 > **Open for the shared version.** The last holder of `admin` cannot have it revoked, in WE's
 > implementation, so a dataset is never left with nobody to change its rules. Whether that is part of
 > the judgement or of the tools that write grants.
@@ -91,7 +108,7 @@ policy document. Changing the rules writes a new version. The **policy in force*
 them:
 
 1. Start from the **open policy**: members may take every action, and only admins may change the
-   policy, roles and grants, and set the dataset up for apps. A dataset with no versions is governed
+   policy, roles and grants, which roles fill an app's slots, and set the dataset up for apps. A dataset with no versions is governed
    by it.
 2. Take the versions oldest first, by `createdAt`, then by id.
 3. Read each leniently ([A valid policy](format.md#a-valid-policy)). A version that is not a policy
