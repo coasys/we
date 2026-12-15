@@ -63,6 +63,22 @@ export interface AgentQuery {
    * record rather than about the space — "reviewing this task", not "a reviewer somewhere".
    */
   recordField?: string;
+  /**
+   * Records that take a counting record back: one of them naming it in its field `field` means it no
+   * longer counts — a `RoleGrant` that a `RoleRevocation` names in `grant`. Append-only records are
+   * taken back this way rather than edited, so "who holds the role" is "every grant nothing revokes".
+   */
+  revokedBy?: { entity: string; field: string };
+}
+
+/** The records a space's roles are held by, less the ones taken back: who holds `role` now. */
+export function roleHolders(role: string): AgentQuery {
+  return {
+    entity: 'RoleGrant',
+    agentField: 'agent',
+    where: { role },
+    revokedBy: { entity: 'RoleRevocation', field: 'grant' },
+  };
 }
 
 /**
@@ -394,6 +410,15 @@ export function validateWorkflowDefinition(
         problems.push(
           `"${state.name}" asks for ${requirement.count} approvals; it must be a whole number, at least 1.`,
         );
+      }
+      if (
+        requirement.kind === 'approvals' &&
+        requirement.from &&
+        !isSlotRef(requirement.from) &&
+        requirement.from.revokedBy &&
+        !(requirement.from.revokedBy.entity && requirement.from.revokedBy.field)
+      ) {
+        problems.push(`"${state.name}" counts records taken back by nothing: name the kind of record and its field.`);
       }
       if (requirement.kind === 'approvals' && isSlotRef(requirement.from) && !SLOT_NAME.test(requirement.from.slot)) {
         problems.push(

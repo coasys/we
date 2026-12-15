@@ -134,8 +134,18 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
     if (isSlotRef(query)) return new Set<string>();
     const Entity = finder(query.entity, dataset);
     if (!Entity) return new Set<string>();
+    // Records something takes back no longer count: a grant a revocation names.
+    const revoked = new Set<string>();
+    if (query.revokedBy) {
+      const { entity, field } = query.revokedBy;
+      for (const row of (await finder(entity, dataset)?.findAll(dataset)) ?? []) {
+        const id = idOf(row[field]);
+        if (id) revoked.add(id);
+      }
+    }
     const dids = new Set<string>();
     for (const row of await Entity.findAll(dataset)) {
+      if (typeof row.id === 'string' && revoked.has(row.id)) continue;
       if (query.recordField && idOf(row[query.recordField]) !== record) continue;
       if (!matches(row, query.where)) continue;
       const did = row[query.agentField];

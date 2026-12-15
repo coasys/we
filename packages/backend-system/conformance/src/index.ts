@@ -35,6 +35,7 @@ import {
   itemFor,
   PolicyRefusal,
   type RendererDataBindings,
+  roleHolders,
   unionByFanOut,
   type WorkflowDefinition,
   type WorkflowView,
@@ -308,6 +309,7 @@ export const CONFORMANCE_CASES = [
   'workflows.remove-refused-with-records',
   'workflows.asks-judged',
   'workflows.unwired',
+  'workflows.revoked-holder',
 ] as const;
 
 /**
@@ -1614,6 +1616,44 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
           } finally {
             stop();
           }
+        },
+      );
+    });
+
+    describe('workflows, who holds a role', () => {
+      test(
+        'workflows.revoked-holder',
+        'counts the holders of a role toward a move, and not a holder whose grant was revoked',
+        async () => {
+          const workflows = subject.ports.workflows;
+          if (!workflows) return;
+          const signing: WorkflowDefinition = {
+            name: 'Signing',
+            entities: ['TaskBlock'],
+            states: [
+              { name: 'draft' },
+              { name: 'signed', requires: [{ kind: 'approvals', count: 1, from: roleHolders('lead') }] },
+            ],
+            transitions: [{ from: 'draft', to: 'signed' }],
+          };
+          await workflows.install(subject.dataset, signing);
+          const grant = await model('RoleGrant').create(subject.dataset, { role: 'lead', agent: subject.agent });
+          await model('RoleRevocation').create(subject.dataset, { grant: grant.id });
+          const task = (await model('TaskBlock').create(subject.dataset, { title: 'Sign it' })).id;
+          // The only grant of the role is revoked: the ask is recorded and counts for nothing.
+          expect(await workflows.move(subject.dataset, signing.name, task, 'signed')).toMatchObject({
+            outcome: 'waiting',
+            to: 'signed',
+          });
+          await workflows.withdraw(subject.dataset, signing.name, task);
+          // Granted again, the same ask moves the record.
+          await model('RoleGrant').create(subject.dataset, { role: 'lead', agent: subject.agent });
+          await eventually(async () => {
+            expect(await workflows.move(subject.dataset, signing.name, task, 'signed')).toMatchObject({
+              outcome: 'moved',
+              state: 'signed',
+            });
+          }, settle);
         },
       );
     });

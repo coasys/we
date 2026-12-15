@@ -184,6 +184,12 @@ function ruleFor(state: WorkflowState): Record<string, unknown> | undefined {
   if (isSlotRef(from)) {
     rule.fromRole = { className: `${UNWIRED_SLOT_CLASS}${from.slot}`, where: {}, didProperty: '' };
   } else if (from) {
+    /*
+      `from.revokedBy` is not written: the engine's role query has no way to say "unless another record
+      names this one", so a revoked role grant still counts toward a move on this backend, and a
+      definition read back has no `revokedBy`. The engine's only un-grant is its own tombstone on a
+      flow-produced grant, which WE's revocations are not.
+    */
     const where: Record<string, string | number | boolean> = { ...(from.where ?? {}) };
     if (from.recordField) where[from.recordField] = BASE;
     rule.fromRole = { className: from.entity, where: sortedWhere(where), didProperty: from.agentField };

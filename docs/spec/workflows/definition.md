@@ -74,12 +74,19 @@ the move, counting only those `from` names.
 `from` names who counts, as records saying so: "the people reviewing this task" is whichever records
 say they are, in the dataset's own vocabulary.
 
-| Key           | Value                                                                                                                           |
-| ------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| `entity`      | REQUIRED. The record type whose records name the people who count.                                                              |
-| `agentField`  | REQUIRED. The field of each such record holding a person's identifier.                                                          |
-| `where`       | Conditions each such record meets: field to value, equality only.                                                               |
-| `recordField` | A field of each such record that must hold the id of the record being moved: who counts for _this_ record, not for the dataset. |
+| Key           | Value                                                                                                                                    |
+| ------------- | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `entity`      | REQUIRED. The record type whose records name the people who count.                                                                       |
+| `agentField`  | REQUIRED. The field of each such record holding a person's identifier.                                                                   |
+| `where`       | Conditions each such record meets: field to value, equality only.                                                                        |
+| `recordField` | A field of each such record that must hold the id of the record being moved: who counts for _this_ record, not for the dataset.          |
+| `revokedBy`   | `{ "entity": t, "field": f }`: a record of type `t` naming one of these records in its field `f` takes it back, and it no longer counts. |
+
+A record is taken back by another record naming it rather than by an edit, where the records are
+append-only: `{ "entity": "RoleGrant", "agentField": "agent", "where": { "role": "lead" }, "revokedBy": { "entity": "RoleRevocation", "field": "grant" } }`
+counts the people holding `lead` now, every grant of it that no revocation names. An engine that
+cannot exclude such records counts them, and lists the conformance case `workflows.revoked-holder`
+as a known gap.
 
 `from` may instead name a **slot**, `{ "slot": "reviewer" }`: who counts as whatever the dataset
 says fills that slot. A definition an app brings names its slots so, because it cannot know the
@@ -129,4 +136,4 @@ an unchanged definition changes nothing.
 
 Implemented by: [`workflows.ts`](../../../packages/backend-system/shared/src/workflows.ts)
 (`WorkflowDefinition`, `Requirement`, `validateWorkflowDefinition`).
-Pinned by: `workflows.definition-round-trip`, `workflows.evidence` in the backend conformance suite.
+Pinned by: `workflows.definition-round-trip`, `workflows.evidence`, `workflows.revoked-holder` in the backend conformance suite.

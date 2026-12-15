@@ -54,6 +54,10 @@ describeBackendConformance('AD4M', {
   timing: { settle: 10_000, quiet: 2_000 },
   knownGaps: {
     ...QUERY_VECTOR_GAPS,
+    // The engine's role query (`fromRole`) has no "unless another record names this one", so the
+    // adapter cannot write `revokedBy`, and a revoked role grant still counts toward a move.
+    'workflows.revoked-holder':
+      'the flow engine counts every grant of a role, revoked or not: its role query cannot exclude records a revocation names',
     // `queries.reply-total-leaves-calls-out` passes through the adapter's own answer to a count's
     // `where` over an untyped relation; `untypedProjectionWhere.live.ts` holds the executor's gap.
     'queries.newest-in-a-channel':

@@ -283,6 +283,7 @@ export {
   isFinalState,
   isSlotRef,
   itemFor,
+  roleHolders,
   SLOT_NAME,
   unwiredSlotOf,
   validateWorkflowDefinition,

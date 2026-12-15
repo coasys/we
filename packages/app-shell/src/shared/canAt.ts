@@ -479,8 +479,17 @@ const startSend = (workflow: string, id: string | undefined): CanSend => ({
 function eligible(facts: CanFacts, query: AgentQuery, id: string | undefined): Set<string> | null {
   const rows = facts.related?.[query.entity];
   if (!rows) return null;
+  // Records something takes back no longer count; without the rows that would say so, nobody can tell.
+  let revoked = new Set<string>();
+  if (query.revokedBy) {
+    const { entity, field } = query.revokedBy;
+    const takers = facts.related?.[entity];
+    if (!takers) return null;
+    revoked = new Set(takers.map((row) => idOf(row[field])).filter((v): v is string => Boolean(v)));
+  }
   const out = new Set<string>();
   for (const row of rows) {
+    if (typeof row.id === 'string' && revoked.has(row.id)) continue;
     if (query.recordField && idOf(row[query.recordField]) !== id) continue;
     if (!matches(row, query.where)) continue;
     const did = row[query.agentField];

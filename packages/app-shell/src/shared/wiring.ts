@@ -18,6 +18,7 @@
 import {
   type AgentQuery,
   isSlotRef,
+  roleHolders,
   type SlotRef,
   type WorkflowDefinition,
   type WorkflowState,
@@ -109,12 +110,13 @@ export function wiringFor(
   });
 }
 
-/** Who counts for one slot as wired: the people holding the role, or holding the part in the record moved. */
+/**
+ * Who counts for one slot as wired: the people holding the role — every grant of it that no revocation
+ * names — or holding the part in the record moved.
+ */
 export function whoCounts(entry: Pick<WiringEntry, 'slot' | 'kind' | 'to'>): AgentQuery | SlotRef {
   if (!entry.to) return { slot: entry.slot };
-  return entry.kind === 'role'
-    ? { entity: 'RoleGrant', agentField: 'agent', where: { role: entry.to } }
-    : involvementRole(entry.to);
+  return entry.kind === 'role' ? roleHolders(entry.to) : involvementRole(entry.to);
 }
 
 /**

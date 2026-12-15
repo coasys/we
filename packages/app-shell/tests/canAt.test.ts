@@ -4,7 +4,7 @@
  * worth of records at once, a workflow entered by its first move, who counts toward a move, evidence
  * that cannot be told, and `can`/`why` reading one action of it.
  */
-import type { WorkflowDefinition } from '@we/backend-shared';
+import { roleHolders, type WorkflowDefinition } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
 import type { CanAnswer } from '../src/shared/canAt';
@@ -142,6 +142,43 @@ describe('canAt', () => {
 
     const nothingThere = canAt({ record: mine, entity: 'TaskBlock', related: { ...related, TextBlock: [] } }, host(s));
     expect((nothingThere as CanAnswer).closed.find((a) => a.to === 'done')).toMatchObject({ why: 'unmet' });
+  });
+
+  it('counts the holders of a role, less the grants a revocation names', () => {
+    const SIGN: WorkflowDefinition = {
+      name: 'sign',
+      entities: ['TaskBlock'],
+      states: [
+        { name: 'draft' },
+        { name: 'signed', requires: [{ kind: 'approvals', count: 1, from: roleHolders('lead') }] },
+      ],
+      transitions: [{ from: 'draft', to: 'signed' }],
+    };
+    const item = {
+      record: 't1',
+      state: 'draft',
+      waiting: [{ to: 'signed', approvers: ['did:other'] }],
+      stalled: false,
+    };
+    const s = standing({ workflowsOn: () => [{ definition: SIGN, startable: true, item }] });
+    const RoleGrant = [
+      { id: 'g-me', role: 'lead', agent: ME },
+      { id: 'g-other', role: 'lead', agent: 'did:other' },
+    ];
+    const signed = (related: Record<string, Record<string, unknown>[]>) =>
+      (canAt({ record: mine, entity: 'TaskBlock', related }, host(s)) as CanAnswer).actions.find(
+        (a) => a.to === 'signed',
+      );
+
+    // Without the revocations, nobody can tell who still holds the role.
+    expect(signed({ RoleGrant })).toMatchObject({ counts: { yes: null, agreed: null, need: 1 } });
+    expect(signed({ RoleGrant, RoleRevocation: [] })).toMatchObject({ counts: { yes: true, agreed: 1, need: 1 } });
+    expect(signed({ RoleGrant, RoleRevocation: [{ id: 'r1', grant: 'g-other' }] })).toMatchObject({
+      counts: { yes: true, agreed: 0, need: 1 },
+    });
+    expect(signed({ RoleGrant, RoleRevocation: [{ id: 'r1', grant: 'g-me' }] })).toMatchObject({
+      counts: { yes: false, agreed: 1, need: 1 },
+    });
   });
 
   it('answers nothing for input it cannot read', () => {
