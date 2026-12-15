@@ -296,10 +296,6 @@ const calls = group(
 
 const FLOWS_PAGE = "navigation.spacePath + '/workflows'";
 
-/** A running record's row, as `run|<workflow>|<record>`. */
-const RUN_WORKFLOW = "split(event.detail.value, '|')[1]";
-const RUN_RECORD = "split(event.detail.value, '|')[2]";
-
 /** The + beside a group's count: make another. */
 export const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
   type: 'we-tooltip',
@@ -340,7 +336,6 @@ export const showViewIn = (slot: string, view: string): SchemaProp[] => [
   },
 ];
 
-export const SLOTS_WITH_VIEWS = 'spaceSettings.viewSlots.filter(s, count(s.options) > 0)';
 const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
 const VIEW_OF = "split(event.detail.value, '|')[2]";
 
@@ -708,10 +703,6 @@ export const ROW_PAGE = [
   `: startsWith(event.detail.value, 'channel|') ? { path: ${channelPath(ROW_ID)} }`,
   `: startsWith(event.detail.value, 'call|') ? { path: ${callPath(ROW_ID)} }`,
   `: startsWith(event.detail.value, 'workflow|') ? { path: ${FLOWS_PAGE}, query: { flow: ${ROW_ID} } }`,
-  `: startsWith(event.detail.value, 'run|') ? { path: ${FLOWS_PAGE}, query: { flow: ${RUN_WORKFLOW}, card: ${RUN_RECORD} } }`,
-  `: event.detail.value == 'dnagroup|models' ? { path: navigation.spacePath + '/record-types' }`,
-  `: event.detail.value in ['group|templates', 'group|themes', 'group|views', 'dnagroup|blocks'] ? { path: navigation.spacePath + '/templates' }`,
-  `: event.detail.value == 'dnagroup|flows' ? { path: ${FLOWS_PAGE}, query: { flow: '' } }`,
   `: ''`,
 ].join(' ');
 
@@ -742,12 +733,6 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: { $: "startsWith(event.detail.value, 'group|')" },
-      then: { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
-    },
-  },
-  {
-    $if: {
-      condition: { $: "startsWith(event.detail.value, 'dnagroup|') && event.detail.value != 'dnagroup|flows'" },
       then: { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
     },
   },

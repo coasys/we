@@ -160,9 +160,8 @@ export const CHAT_COVERS = "surface.tier == 'base' && ('tree' in layout.collapse
 /**
  * The groups of the tree that are pages as well: pressing the row opens the page, a full view of what
  * the group lists. The key is both the group's row (`group|<key>`) and the page's address segment.
- * Workflows is the one page that was already there.
  */
-export const GROUP_PAGES = ['channels', 'calls', 'flows', 'people'] as const;
+export const GROUP_PAGES = ['channels', 'calls', 'people'] as const;
 export type GroupPage = (typeof GROUP_PAGES)[number];
 
 /** A group's page. */
@@ -189,13 +188,8 @@ export const SELECTED_EXPR = [
   `: (${IN_CANVAS}) ? (navigation.params.card ? 'item|' + navigation.params.cardType + '|' + navigation.params.card : 'knowledge|root')`,
   `: navigation.params.card && ${INSPECTED_DNA} ? 'dna|model|' + navigation.params.cardType`,
   `: (${PAGE_EXPR}) == 'record' ? 'call|' + navigation.params.id`,
-  `: (${PAGE_EXPR}) == 'record-types' ? 'dnagroup|models' : (${PAGE_EXPR}) == 'templates' ? 'group|templates'`,
-  /*
-    A record opened on the flows page lights its row under Flows. One that has finished has no
-    row there, so nothing is lit: asking whether it is still running would take this expression past
-    the length an expression may be.
-  */
-  `: (${PAGE_EXPR}) == 'workflows' ? (navigation.params.flow ? (navigation.params.card ? 'run|' + navigation.params.flow + '|' + navigation.params.card : 'workflow|' + navigation.params.flow) : 'dnagroup|flows')`,
+  // A flow's page lights the flow's row under Social DNA, with one of its records open too.
+  `: (${PAGE_EXPR}) == 'workflows' ? 'workflow|' + navigation.params.flow`,
   `: (${PAGE_EXPR}) in [${GROUP_PAGES.map((p) => `'${p}'`).join(', ')}] ? 'group|' + (${PAGE_EXPR})`,
   `: 'channel|' + (${CHANNEL_EXPR}))[0]`,
 ].join(' ');

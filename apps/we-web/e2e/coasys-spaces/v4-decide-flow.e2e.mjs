@@ -46,14 +46,14 @@ vertical('V4 decide flow: two approvals', (v) => {
     await expectWorkflows(alice.ports, perspective);
     // Loaded, not reached through the tree: the app reads a space's workflows when the space opens
     // and after its own writes, so flows another client installed show on the next load.
-    await openSpacePath(alice.page, shared, '/workflows');
-    // The page's own list: each flow is a button named for it and its record count. The space tree lists
-    // the flows too, as tree items under Social DNA, so a bare text match can land on a row there.
-    for (const flow of DNA.workflows)
+    // Each flow has a page of its own, which names it. No page lists them: the sidebar does.
+    for (const flow of DNA.workflows) {
+      await openSpacePath(alice.page, shared, `/workflows?flow=${encodeURIComponent(flow.name)}`);
       await alice.page
-        .getByRole('button', { name: new RegExp(`^${flow.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}\\s+\\d+$`) })
+        .getByText(flow.label ?? flow.name, { exact: true })
         .first()
         .waitFor({ timeout: 60_000 });
+    }
   });
 
   v.step('Bob joins the space', async () => {

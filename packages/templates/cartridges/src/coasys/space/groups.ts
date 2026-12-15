@@ -1,24 +1,15 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import {
-  emptyNote,
-  MEMBERS,
-  SPACE_TEMPLATE_CHOICES,
-  SPACE_THEME_CHOICES,
-  startFlowButton,
-  templateChoice,
-  themeChoice,
-} from '@we/template-kit';
+import { emptyNote, MEMBERS } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
-import { BLOCK_CLASSES, MODEL_CLASSES } from './dna.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
-import { callPath, channelPath, personPath, showDna, SPACE_SUBJECT, viewSlot } from './paths.ts';
-import { CALLS, LIVE, newButton, showViewIn, SLOTS_WITH_VIEWS, SUB_CHANNELS } from './tree.ts';
+import { callPath, channelPath, personPath, SPACE_SUBJECT, viewSlot } from './paths.ts';
+import { CALLS, LIVE, SUB_CHANNELS } from './tree.ts';
 
 /**
- * The pages a tree group opens: a full view of what the group lists. The tree is a list a line per
- * thing; a page has room to say more about each — when a call was, who is in the space — and to be
- * browsed rather than scanned. Pressing a group's row opens its page; its caret folds the group.
+ * The pages a group opens: a full view of what it lists — the channels, the calls, the people. The tree
+ * is a list a line per thing; a page has room to say more about each — when a call was, who is in the
+ * space — and to be browsed rather than scanned.
  *
  * Each is a grid of cards, the same card for every kind, so the pages read as one family.
  */
@@ -123,12 +114,8 @@ export const grid = (cards: SchemaNode[]): SchemaNode => ({
 /** A group's page: its bar, then its cards in a grid that fills the width, or a note while it is empty. */
 const groupPage = (opts: {
   path: string;
-  /** The view slot the page fills, when it is not the page's address: `flows` is the flow designs' slot. */
-  slot?: string;
   title: string;
   icon: string;
-  /** What the page offers to do, above its cards: "Start a flow". */
-  action?: SchemaNode;
   queries?: SchemaNode['$queries'];
   /** When it has nothing to show, and what it says then. Absent for a page that is never empty. */
   empty?: { when: string; note: string };
@@ -142,11 +129,10 @@ const groupPage = (opts: {
     viewBar([{ label: opts.title }], opts.icon, []),
     // Each group's page is a view of the whole space, which another can take — a map of the calls,
     // a directory of the people. Keyed by the page's address, which names the group.
-    viewSlot(opts.slot ?? opts.path.slice(1), opts.title, { subject: 'space' }, SPACE_SUBJECT, {
+    viewSlot(opts.path.slice(1), opts.title, { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '500', gap: '400' },
       children: [
-        ...(opts.action ? [{ type: 'Row', children: [opts.action] }] : []),
         opts.empty
           ? {
               type: '$if',
@@ -235,43 +221,6 @@ const callsPage = groupPage({
   ],
 });
 
-/**
- * Flows: every record going through one of the space's flows, the latest activity first, each with
- * its flow and the step it is at. A card opens its flow with the record chosen. The flows themselves,
- * as designs, are Social DNA's Flow types.
- */
-const flowsPage = groupPage({
-  path: '/flows',
-  slot: 'runs',
-  title: 'Flows',
-  icon: 'flow-arrow',
-  action: startFlowButton,
-  empty: {
-    when: 'answered(workflows.listStatus) && !count(workflows.active)',
-    note: 'Nothing is in a flow yet. Start one with "Start a flow".',
-  },
-  cards: [
-    {
-      type: '$each',
-      props: { items: { $: 'workflows.active' }, as: 'run' },
-      children: [
-        tile({
-          lead: glyph({ $: "run.stalled ? 'warning' : run.waiting ? 'hourglass-medium' : 'flow-arrow'" }),
-          title: { $: 'run.title' },
-          detail: detail({ $: "run.label + ' · ' + run.stateLabel" }),
-          onClick: {
-            $invoke: 'navigation.navigate',
-            args: [
-              { $: "navigation.spacePath + '/workflows'" },
-              { $: '{ query: { flow: run.workflow, card: run.record } }' },
-            ],
-          },
-        }),
-      ],
-    },
-  ],
-});
-
 /** People: everyone in the space, by face and name; each opens their profile. */
 const peoplePage = groupPage({
   path: '/people',
@@ -302,119 +251,8 @@ const peoplePage = groupPage({
   ],
 });
 
-/** A class as a card, opening its page on the Social DNA page — as its row in the tree does. */
-const classTile = tile({
-  lead: glyph({ $: 'cls.icon' }),
-  title: { $: 'cls.label' },
-  detail: detail({ $: "cls.namespace ?? ''" }),
-  onClick: showDna("'model|' + cls.id"),
-});
-
-/** Record types: every kind of record the space has, its own and other apps', each opening its page. */
-const recordTypesPage = groupPage({
-  path: '/record-types',
-  title: 'Record types',
-  icon: 'shapes',
-  empty: { when: `!count(${MODEL_CLASSES})`, note: 'No record types yet. Make one on the Social DNA page.' },
-  cards: [{ type: '$each', props: { items: { $: MODEL_CLASSES }, as: 'cls' }, children: [classTile] }],
-});
-
-/** A heading over one part of the Templates page, with what makes another of it. */
-const sectionHeading = (title: string, action?: SchemaNode): SchemaNode => ({
-  type: 'Row',
-  props: { gap: '200', ay: 'center', pt: '500', pb: '200' },
-  children: [
-    { type: 'we-text', props: { variant: 'label', tag: 'h2', color: 'text-muted', flex: '1' }, children: [title] },
-    ...(action ? [action] : []),
-  ],
-});
-
-/** A template or theme as a card: pressing it wears it, as its row does; the one in use is ticked. */
-const choiceTile = (choice: ReturnType<typeof templateChoice>): SchemaNode =>
-  tile({
-    lead: glyph(choice.icon),
-    title: choice.label,
-    detail: {
-      type: '$if',
-      props: { condition: choice.isDefault ?? false, then: detail("This space's default") },
-    },
-    onClick: choice.select,
-    badge: {
-      type: '$if',
-      props: { condition: choice.selected, then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } } },
-    },
-  });
-
-/**
- * Templates: how the space looks and what it is built from — its templates, then the themes, the views
- * that can take one of its parts, and WE's blocks. Each card does what its row in the tree does.
- */
-const templatesPage: RouteSchema = {
-  path: '/templates',
-  type: 'Column',
-  props: { width: '100%', height: '100%' },
-  children: [
-    viewBar([{ label: 'Templates' }], 'layout'),
-    {
-      type: 'Column',
-      props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', pb: '500' },
-      children: [
-        sectionHeading('Templates', newButton('New template', { $invoke: 'shell.startFresh' })),
-        grid([
-          {
-            type: '$each',
-            props: { items: { $: SPACE_TEMPLATE_CHOICES }, as: 'template' },
-            children: [choiceTile(templateChoice())],
-          },
-        ]),
-        sectionHeading('Themes', newButton('New theme', { $invoke: 'shell.startThemeFork' })),
-        grid([
-          {
-            type: '$each',
-            props: { items: { $: SPACE_THEME_CHOICES }, as: 'theme' },
-            children: [choiceTile(themeChoice())],
-          },
-        ]),
-        sectionHeading('Views'),
-        {
-          type: '$if',
-          props: {
-            condition: { $: `count(${SLOTS_WITH_VIEWS})` },
-            then: grid([
-              {
-                type: '$each',
-                props: { items: { $: SLOTS_WITH_VIEWS }, as: 'slot' },
-                children: [
-                  {
-                    type: '$each',
-                    props: { items: { $: 'slot.options' }, as: 'option' },
-                    children: [
-                      tile({
-                        lead: glyph({ $: 'option.icon' }),
-                        title: { $: 'option.name' },
-                        detail: detail({ $: "'For ' + slot.label" }),
-                        onClick: showViewIn('slot.id', 'option.id'),
-                      }),
-                    ],
-                  },
-                ],
-              },
-            ]),
-            else: emptyNote('No views yet. Make one from "Change view" on a page.'),
-          },
-        },
-        sectionHeading('Blocks'),
-        grid([{ type: '$each', props: { items: { $: BLOCK_CLASSES }, as: 'cls' }, children: [classTile] }]),
-      ],
-    },
-  ],
-};
-
-export const groupRoutes: RouteSchema[] = [
-  channelsPage,
-  callsPage,
-  flowsPage,
-  peoplePage,
-  recordTypesPage,
-  templatesPage,
-];
+/*
+  No page lists the space's shapes, flows, templates or views: the sidebar lists them under Social DNA,
+  and each opens its own page.
+*/
+export const groupRoutes: RouteSchema[] = [channelsPage, callsPage, peoplePage];

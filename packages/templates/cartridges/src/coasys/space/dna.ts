@@ -182,9 +182,13 @@ export const dnaFocusOf = (node: string): string => {
   ].join(' ');
 };
 
-/** The crumbs a Social DNA focus shows: Social DNA, then the class or the policy, then a record or a rule — each a way back up. */
+/**
+ * The crumbs a Social DNA focus shows: Social DNA for the whole graph; else the class or the policy, then
+ * a record or a rule, the first a way back from the second. A definition is not under a list: the sidebar
+ * lists them.
+ */
 export const dnaCrumbs = (when = 'true'): Crumb[] => [
-  { label: 'Social DNA', onClick: showDna("'all'"), when },
+  { label: 'Social DNA', when: `(${when}) && ${DNA_AT} == 'all'` },
   {
     label: { $: `${DNA_KIND} == 'policy' ? '${POLICY.label}' : ${CLASS_LABEL}` },
     onClick: showDna(`${DNA_KIND} == 'policy' ? 'policy' : '${MODEL}|' + ${DNA_ID}`),

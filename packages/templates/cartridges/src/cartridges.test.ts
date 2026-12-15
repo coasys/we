@@ -612,7 +612,6 @@ describe('the Coasys cartridge', () => {
         expect(pageOf('call|c1')).toMatchObject({ path: expect.stringContaining('c1') });
         expect(pageOf('workflow|review')).toMatchObject({ query: { flow: 'review' } });
         expect(pageOf('dna|model|SignalType')).toMatchObject({ query: { dna: 'model|SignalType' } });
-        expect(pageOf('dnagroup|models')).toEqual({ path: '/space/s1/record-types' });
         // Rows that go nowhere: template and theme rows do not drag out.
         expect(pageOf('template|x')).toBe('');
         expect(pageOf('theme|x')).toBe('');
@@ -1336,18 +1335,11 @@ describe('the Coasys cartridge', () => {
       });
     });
 
-    // A record's row opens its flow on the flows page with the record chosen, and is lit there.
-    it('opens a running record in its flow, and lights its row while it is chosen there', () => {
-      const page = at(['feed'], {}, { event: { detail: { value: 'run|review|we://x%2Fy' } } })({ $: ROW_PAGE });
-      // The id rides in `query`, so one carrying encoded characters reads back as itself.
-      expect(page).toEqual({ path: '/space/s1/workflows', query: { flow: 'review', card: 'we://x%2Fy' } });
-      // The flow shown is in the address, so the page and the tree read the same one.
+    // The flow shown is in the address, so the page and the tree read the same one.
+    it("lights a flow's row on its page, with one of its records open too", () => {
       const lit = (params: Record<string, string>) => at(['workflows'], params)({ $: SELECTED_EXPR });
-      expect(lit({ flow: 'review', card: 'r1' })).toBe('run|review|r1');
-      // No record chosen: the flow's own row.
       expect(lit({ flow: 'review' })).toBe('workflow|review');
-      // No flow chosen: the page of flow types, which is Social DNA's Flow types row.
-      expect(lit({})).toBe('dnagroup|flows');
+      expect(lit({ flow: 'review', card: 'r1' })).toBe('workflow|review');
     });
 
     /*
@@ -1736,8 +1728,9 @@ describe('the Coasys cartridge', () => {
         expect(
           trailAt(route('/workflows'), ['workflows'], { flow: 'review' }, { workflows: { details: { review } } }),
           // Back to every flow type: the address names none, so the page does not give back the last one.
-        ).toEqual([{ label: 'Flow types', to: '/space/s1/workflows?flow=' }, { label: 'Review' }]);
-        expect(trailAt(route('/workflows'), ['workflows'], {})).toEqual([{ label: 'Flow types' }]);
+          // A flow is not under a list: the sidebar lists the flows.
+        ).toEqual([{ label: 'Review' }]);
+        expect(trailAt(route('/workflows'), ['workflows'], {})).toEqual([{ label: 'Flows' }]);
         // A record of the flow has the page to itself: the flow's name goes back to the flow.
         const records = [{ record: 'r1', title: 'Ship v2.4' }];
         expect(
@@ -1746,26 +1739,27 @@ describe('the Coasys cartridge', () => {
             ['workflows'],
             { flow: 'review', card: 'r1' },
             { workflows: { details: { review: { ...review, records } } } },
-          ).map((step) => step.label),
-        ).toEqual(['Flow types', 'Review', 'Ship v2.4']);
+          ),
+        ).toEqual([{ label: 'Review', to: '?card=' }, { label: 'Ship v2.4' }]);
         expect(trailAt(route('/calls'), ['calls'], {})).toEqual([{ label: 'Calls' }]);
       });
 
-      it('goes back up through Social DNA, a class and one of its records, on its page or the canvas', () => {
+      // A definition is not under Social DNA: the sidebar lists them. One of its records goes back to it.
+      it('goes back from a record to its class, on its page or the canvas', () => {
+        expect(trailAt(route('/dna'), ['dna'], { dna: 'model|SignalType' }, dnaData)).toEqual([
+          { label: 'Signal types' },
+        ]);
         expect(trailAt(route('/dna'), ['dna'], { dna: 'model|SignalType|like' }, dnaData)).toEqual([
-          { label: 'Social DNA', to: '/space/s1/dna?dna=all' },
           { label: 'Signal types', to: '/space/s1/dna?dna=model%7CSignalType' },
           { label: 'Like' },
         ]);
         expect(trailAt(route('/dna'), ['dna'], { dna: 'policy|A rule.' }, dnaData)).toEqual([
-          { label: 'Social DNA', to: '/space/s1/dna?dna=all' },
           { label: 'Policy', to: '/space/s1/dna?dna=policy' },
           { label: 'A rule.' },
         ]);
         expect(trailAt(route('/dna'), ['dna'], { dna: 'all' }, dnaData)).toEqual([{ label: 'Social DNA' }]);
         // On the canvas the same steps, which stay on it.
         expect(trailAt(canvasPane, ['canvas'], { dna: 'model|SignalType|like' }, dnaData)).toEqual([
-          { label: 'Social DNA', to: '?dna=all' },
           { label: 'Signal types', to: '?dna=model|SignalType' },
           { label: 'Like' },
         ]);
@@ -2258,8 +2252,6 @@ describe('the Coasys space on a phone', () => {
     'knowledge|root',
     'group|calls',
     'bundle|b1',
-    'group|templates',
-    'group|themes',
     'dna|signal|s1',
   ])('folds the sidebar behind "%s", which goes somewhere', (value) => {
     expect(actionsFor(value)).toContainEqual(fold);

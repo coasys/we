@@ -1,5 +1,13 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import { ADDRESS_FLOW, FLOWS_LOCALS, lineComposer, newFlowButton, WORKFLOW, workflowsPage } from '@we/template-kit';
+import {
+  ADDRESS_FLOW,
+  emptyNote,
+  FLOWS_LOCALS,
+  lineComposer,
+  WORKFLOW,
+  workflowModals,
+  workflowPane,
+} from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { canvasPane } from './canvas.ts';
@@ -307,14 +315,16 @@ const chatRoute: RouteSchema = {
 };
 
 /**
- * The space's flows: WE's own Flows page — the chosen flow at the full width, with the records going
- * through it, or one of those records alone (`card`), or every flow while none is chosen, and the
- * editor for a new or changed one. The crumb Flow types goes back to the list, the flow's name from a
- * record back to the flow, and "New flow" is in the bar. `?new=1` opens the new-flow dialog, which
- * is what the + on the tree's Flow types row, under Social DNA, goes to.
+ * One of the space's flows: the flow chosen in the address at the full width, with the records going
+ * through it, or one of those records alone (`card`), and the editor for a new or changed one. There is
+ * no list of flows: the sidebar lists them, under Social DNA. The flow's name in the bar goes back from
+ * a record to the flow. `?new=1` opens the new-flow dialog, which is what the + on the sidebar's Flows
+ * heading goes to.
  */
+/** The flow the address names. */
+const OPEN_FLOW = WORKFLOW('navigation.params.flow');
 /** The record of the open flow that the address names (`card`): the page shows it alone. */
-const OPEN_RUN = `find(${WORKFLOW('navigation.params.flow')}.records ?? [], { record: navigation.params.card })`;
+const OPEN_RUN = `find(${OPEN_FLOW}.records ?? [], { record: navigation.params.card })`;
 
 const workflowsRoute: RouteSchema = {
   path: '/workflows',
@@ -325,26 +335,25 @@ const workflowsRoute: RouteSchema = {
     viewBar(
       [
         {
-          label: 'Flow types',
-          onClick: {
-            $invoke: 'navigation.navigate',
-            args: [{ $: "navigation.spacePath + '/workflows'" }, { $: "{ query: { flow: '' } }" }],
-          },
-        },
-        {
-          label: { $: `${WORKFLOW('navigation.params.flow')}.label` },
-          when: WORKFLOW('navigation.params.flow'),
+          label: { $: `${OPEN_FLOW} ? ${OPEN_FLOW}.label : 'Flows'` },
           onClick: { $invoke: 'navigation.setParam', args: ['card', ''] },
         },
         { label: { $: `${OPEN_RUN}.title` }, when: OPEN_RUN },
       ],
       'flow-arrow',
-      [newFlowButton],
+      [],
     ),
     viewSlot('flows', 'Flows', { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',
-      props: { flex: '1', minHeight: '0', overflowY: 'auto' },
-      children: [workflowsPage({ pt: '500', pb: '600' }, ADDRESS_FLOW)],
+      props: { flex: '1', minHeight: '0', overflowY: 'auto', ax: 'center', px: '400' },
+      children: [
+        {
+          type: 'Column',
+          props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '400', pt: '500', pb: '600' },
+          children: [workflowPane(ADDRESS_FLOW, emptyNote('Choose a flow in the sidebar.'))],
+        },
+        ...workflowModals,
+      ],
     }),
   ],
 };
