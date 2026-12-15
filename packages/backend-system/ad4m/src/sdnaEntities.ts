@@ -171,7 +171,12 @@ async function registerModels(p: PerspectiveProxy, models: readonly (typeof Ad4m
   });
 }
 
-const RDFS_SUB_PROPERTY_OF = 'http://www.w3.org/2000/01/rdf-schema#subPropertyOf';
+/** `has_child rdfs:subPropertyOf rec:part`: what makes this backend's containment predicate readable as containment. */
+export const CONTAINMENT_DECLARATION = {
+  source: AD4M_CONTAINMENT_PREDICATE,
+  predicate: 'http://www.w3.org/2000/01/rdf-schema#subPropertyOf',
+  target: REC.part,
+} as const;
 
 /**
  * Say, once per perspective, that `has_child` is containment: `has_child rdfs:subPropertyOf rec:part`.
@@ -184,9 +189,8 @@ const RDFS_SUB_PROPERTY_OF = 'http://www.w3.org/2000/01/rdf-schema#subPropertyOf
 async function declareContainment(p: PerspectiveProxy, shapes: readonly SHACLShape[]): Promise<void> {
   if (!shapes.some((shape) => shape.properties.some((property) => property.path === AD4M_CONTAINMENT_PREDICATE)))
     return;
-  const declaration = { source: AD4M_CONTAINMENT_PREDICATE, predicate: RDFS_SUB_PROPERTY_OF, target: REC.part };
-  if ((await p.get(new LinkQuery(declaration))).length > 0) return;
-  await p.add(new Link(declaration));
+  if ((await p.get(new LinkQuery(CONTAINMENT_DECLARATION))).length > 0) return;
+  await p.add(new Link({ ...CONTAINMENT_DECLARATION }));
 }
 
 /**

@@ -134,7 +134,7 @@ export interface FieldAnnotations {
 
 /** A value as a literal the executor stores: a string, a number, a boolean, or JSON. */
 const encode = (value: unknown): string => Literal.from(value).toUrl();
-const decode = (target: string): unknown => {
+export const decode = (target: string): unknown => {
   try {
     return Literal.fromUrl(target).get() as unknown;
   } catch {
@@ -186,7 +186,7 @@ export function shapeNodes(shape: SHACLShape): string[] {
 }
 
 /** The shape's node and each field's property shape, by field name, as the SHACL links name them. */
-function nodesOf(links: readonly LinkLike[]): { shapeUri: string; fields: Map<string, string> } {
+export function nodesOf(links: readonly LinkLike[]): { shapeUri: string; fields: Map<string, string> } {
   const shapeUri = links.find((l) => l.predicate === RDF_TYPE && l.target === SH_NODE_SHAPE)?.source;
   if (!shapeUri) throw new Error('shapes: no node shape among these links');
   const fields = new Map<string, string>();
@@ -287,7 +287,7 @@ const SHACL_TYPES: ReadonlySet<string> = new Set(['string', 'number', 'boolean']
 const CONTAINMENT_PATH = toAd4mPredicate(CONTAINMENT_PREDICATE);
 
 /** A field's type as SHACL alone says it, before any `we://type` annotation corrects it. */
-function inferredType(datatype: string | undefined): 'string' | 'number' | 'boolean' {
+export function inferredType(datatype: string | undefined): 'string' | 'number' | 'boolean' {
   if (datatype === XSD_DECIMAL || datatype === XSD_INTEGER || datatype === XSD_DOUBLE) return 'number';
   if (datatype === XSD_BOOLEAN) return 'boolean';
   return 'string';
@@ -333,9 +333,9 @@ function entityForShapeUri(uri: string): string | undefined {
 }
 
 /** Fields the SDK adds to a shape of its own accord: the type statement, and an ordered collection's index. */
-const SDK_FIELDS = new Set(['flag', '_collectionOrder']);
+export const SDK_FIELDS = new Set(['flag', '_collectionOrder']);
 
-interface RawProperty {
+export interface RawProperty {
   name?: string;
   path: string;
   datatype?: string;
@@ -351,6 +351,8 @@ interface RawProperty {
   interpretation_hint?: string;
   identity?: boolean;
   target_class_name?: string;
+  /** A relation's target, as the shape URI of its class. */
+  class?: string;
   in?: unknown;
 }
 
@@ -698,7 +700,7 @@ function samePresentAnnotation(
  * Bare strings and finite numbers count. So does `{ value }` of either. Anything else is not a value
  * this manifest can store.
  */
-function scalarText(entry: unknown): { text: string; fields: string } | undefined {
+export function scalarText(entry: unknown): { text: string; fields: string } | undefined {
   if (typeof entry === 'string') return { text: entry, fields: '' };
   if (typeof entry === 'number' && Number.isFinite(entry)) return { text: String(entry), fields: '' };
   if (entry === null || typeof entry !== 'object' || Array.isArray(entry)) return undefined;

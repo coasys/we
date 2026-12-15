@@ -1,0 +1,499 @@
+{
+  "about": "The Records spec RDF reading (docs/spec/records/rdf.md): each record type or record, the namespace of whoever declared it, and the graph it denotes as canonical N-Quads (one line per triple, default graph, sorted; blank nodes labelled by the field they belong to). Made from @we/backend-shared by src/recordRdfVectors.test.ts.",
+  "cases": [
+    {
+      "id": "records.rdf.properties",
+      "about": "Every kind of property: datatypes, required, a default, closed options as an RDF list, a file as an IRI, and a form control as an annotation.",
+      "fallback": "we://shape/tasks/",
+      "manifest": {
+        "version": "1",
+        "entities": {
+          "Task": {
+            "description": "A piece of work somebody took on",
+            "properties": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "estimate": {
+                "type": "number",
+                "default": 1
+              },
+              "done": {
+                "type": "boolean",
+                "default": false
+              },
+              "due": {
+                "type": "datetime",
+                "predicate": "https://schema.org/endDate"
+              },
+              "meta": {
+                "type": "json"
+              },
+              "status": {
+                "type": "string",
+                "options": ["todo", "doing", "done"],
+                "default": "todo"
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              },
+              "attachment": {
+                "type": "string",
+                "format": "file"
+              }
+            },
+            "relations": {}
+          }
+        }
+      },
+      "type": "Task",
+      "nquads": [
+        "<we://shape/tasks/Task> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2000/01/rdf-schema#Class> .",
+        "<we://shape/tasks/Task> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> .",
+        "<we://shape/tasks/Task> <http://www.w3.org/2000/01/rdf-schema#comment> \"A piece of work somebody took on\" .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:attachment .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:done .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:due .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:estimate .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:meta .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:notes .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:status .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:title .",
+        "_:attachment <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:attachment <http://www.w3.org/ns/shacl#nodeKind> <http://www.w3.org/ns/shacl#IRI> .",
+        "_:attachment <http://www.w3.org/ns/shacl#order> \"7\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:attachment <http://www.w3.org/ns/shacl#path> <we://shape/tasks/attachment> .",
+        "_:done <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#boolean> .",
+        "_:done <http://www.w3.org/ns/shacl#defaultValue> \"false\"^^<http://www.w3.org/2001/XMLSchema#boolean> .",
+        "_:done <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:done <http://www.w3.org/ns/shacl#order> \"2\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:done <http://www.w3.org/ns/shacl#path> <we://shape/tasks/done> .",
+        "_:due <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#dateTime> .",
+        "_:due <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:due <http://www.w3.org/ns/shacl#order> \"3\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:due <http://www.w3.org/ns/shacl#path> <https://schema.org/endDate> .",
+        "_:estimate <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#double> .",
+        "_:estimate <http://www.w3.org/ns/shacl#defaultValue> \"1.0E0\"^^<http://www.w3.org/2001/XMLSchema#double> .",
+        "_:estimate <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:estimate <http://www.w3.org/ns/shacl#order> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:estimate <http://www.w3.org/ns/shacl#path> <we://shape/tasks/estimate> .",
+        "_:meta <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .",
+        "_:meta <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:meta <http://www.w3.org/ns/shacl#order> \"4\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:meta <http://www.w3.org/ns/shacl#path> <we://shape/tasks/meta> .",
+        "_:notes <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#string> .",
+        "_:notes <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:notes <http://www.w3.org/ns/shacl#order> \"6\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:notes <http://www.w3.org/ns/shacl#path> <we://shape/tasks/notes> .",
+        "_:notes <https://we.example/ns/records#annotations> \"{\\\"control\\\":\\\"textarea\\\"}\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .",
+        "_:status <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#string> .",
+        "_:status <http://www.w3.org/ns/shacl#defaultValue> \"todo\" .",
+        "_:status <http://www.w3.org/ns/shacl#in> _:status_in_0 .",
+        "_:status <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:status <http://www.w3.org/ns/shacl#order> \"5\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:status <http://www.w3.org/ns/shacl#path> <we://shape/tasks/status> .",
+        "_:status_in_0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#first> \"todo\" .",
+        "_:status_in_0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#rest> _:status_in_1 .",
+        "_:status_in_1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#first> \"doing\" .",
+        "_:status_in_1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#rest> _:status_in_2 .",
+        "_:status_in_2 <http://www.w3.org/1999/02/22-rdf-syntax-ns#first> \"done\" .",
+        "_:status_in_2 <http://www.w3.org/1999/02/22-rdf-syntax-ns#rest> <http://www.w3.org/1999/02/22-rdf-syntax-ns#nil> .",
+        "_:title <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#string> .",
+        "_:title <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:title <http://www.w3.org/ns/shacl#minCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:title <http://www.w3.org/ns/shacl#order> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:title <http://www.w3.org/ns/shacl#path> <we://shape/tasks/title> ."
+      ]
+    },
+    {
+      "id": "records.rdf.relations",
+      "about": "Relations: a target class, cardinality one, an ordered relation, a reverse relation read through sh:inversePath, containment as a sub-property of rec:part, and a declared polymorphism.",
+      "fallback": "we://shape/tasks/",
+      "manifest": {
+        "version": "1",
+        "entities": {
+          "Task": {
+            "description": "A piece of work somebody took on",
+            "properties": {
+              "title": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "relations": {
+              "subtasks": {
+                "target": "Task",
+                "cardinality": "many",
+                "ordered": true
+              },
+              "parent": {
+                "target": "Task",
+                "cardinality": "one",
+                "reverseOf": "subtasks"
+              },
+              "parts": {
+                "target": "",
+                "cardinality": "many",
+                "containment": true
+              },
+              "about": {
+                "target": "",
+                "cardinality": "one",
+                "polymorphic": false
+              }
+            }
+          }
+        }
+      },
+      "type": "Task",
+      "nquads": [
+        "<we://child> <http://www.w3.org/2000/01/rdf-schema#subPropertyOf> <https://we.example/ns/records#part> .",
+        "<we://shape/tasks/Task> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2000/01/rdf-schema#Class> .",
+        "<we://shape/tasks/Task> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> .",
+        "<we://shape/tasks/Task> <http://www.w3.org/2000/01/rdf-schema#comment> \"A piece of work somebody took on\" .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:about .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:parent .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:parts .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:subtasks .",
+        "<we://shape/tasks/Task> <http://www.w3.org/ns/shacl#property> _:title .",
+        "_:about <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:about <http://www.w3.org/ns/shacl#nodeKind> <http://www.w3.org/ns/shacl#IRI> .",
+        "_:about <http://www.w3.org/ns/shacl#order> \"4\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:about <http://www.w3.org/ns/shacl#path> <we://shape/tasks/about> .",
+        "_:about <https://we.example/ns/records#polymorphic> \"false\"^^<http://www.w3.org/2001/XMLSchema#boolean> .",
+        "_:parent <http://www.w3.org/ns/shacl#class> <we://shape/tasks/Task> .",
+        "_:parent <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:parent <http://www.w3.org/ns/shacl#nodeKind> <http://www.w3.org/ns/shacl#IRI> .",
+        "_:parent <http://www.w3.org/ns/shacl#order> \"2\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:parent <http://www.w3.org/ns/shacl#path> _:parent_path .",
+        "_:parent <https://we.example/ns/records#reverseOf> \"subtasks\" .",
+        "_:parent_path <http://www.w3.org/ns/shacl#inversePath> <we://shape/tasks/subtasks> .",
+        "_:parts <http://www.w3.org/ns/shacl#nodeKind> <http://www.w3.org/ns/shacl#IRI> .",
+        "_:parts <http://www.w3.org/ns/shacl#order> \"3\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:parts <http://www.w3.org/ns/shacl#path> <we://child> .",
+        "_:subtasks <http://www.w3.org/ns/shacl#class> <we://shape/tasks/Task> .",
+        "_:subtasks <http://www.w3.org/ns/shacl#nodeKind> <http://www.w3.org/ns/shacl#IRI> .",
+        "_:subtasks <http://www.w3.org/ns/shacl#order> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:subtasks <http://www.w3.org/ns/shacl#path> <we://shape/tasks/subtasks> .",
+        "_:subtasks <https://we.example/ns/records#ordered> \"true\"^^<http://www.w3.org/2001/XMLSchema#boolean> .",
+        "_:title <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#string> .",
+        "_:title <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:title <http://www.w3.org/ns/shacl#minCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:title <http://www.w3.org/ns/shacl#order> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:title <http://www.w3.org/ns/shacl#path> <we://shape/tasks/title> ."
+      ]
+    },
+    {
+      "id": "records.rdf.extendsCore",
+      "about": "A type extending a core type: rdfs:subClassOf and sh:node name its class; inherited fields are its own.",
+      "fallback": "we://shape/birds/",
+      "core": {
+        "version": "1",
+        "entities": {
+          "WeNode": {
+            "abstract": true,
+            "properties": {},
+            "relations": {}
+          }
+        }
+      },
+      "manifest": {
+        "version": "1",
+        "entities": {
+          "Sighting": {
+            "extends": "WeNode",
+            "properties": {
+              "species": {
+                "type": "string",
+                "required": true
+              }
+            },
+            "relations": {}
+          }
+        }
+      },
+      "type": "Sighting",
+      "nquads": [
+        "<we://shape/birds/Sighting> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2000/01/rdf-schema#Class> .",
+        "<we://shape/birds/Sighting> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> .",
+        "<we://shape/birds/Sighting> <http://www.w3.org/2000/01/rdf-schema#subClassOf> <we://WeNode> .",
+        "<we://shape/birds/Sighting> <http://www.w3.org/ns/shacl#node> <we://WeNode> .",
+        "<we://shape/birds/Sighting> <http://www.w3.org/ns/shacl#property> _:species .",
+        "_:species <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#string> .",
+        "_:species <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:species <http://www.w3.org/ns/shacl#minCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:species <http://www.w3.org/ns/shacl#order> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:species <http://www.w3.org/ns/shacl#path> <we://shape/birds/species> ."
+      ]
+    },
+    {
+      "id": "records.rdf.abstractAndAppendOnly",
+      "about": "An abstract type is dash:abstract; an append-only one is rec:appendOnly.",
+      "fallback": "we://shape/ledger/",
+      "manifest": {
+        "version": "1",
+        "entities": {
+          "Entry": {
+            "abstract": true,
+            "appendOnly": true,
+            "properties": {
+              "amount": {
+                "type": "number"
+              }
+            },
+            "relations": {}
+          }
+        }
+      },
+      "type": "Entry",
+      "nquads": [
+        "<we://shape/ledger/Entry> <http://datashapes.org/dash#abstract> \"true\"^^<http://www.w3.org/2001/XMLSchema#boolean> .",
+        "<we://shape/ledger/Entry> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2000/01/rdf-schema#Class> .",
+        "<we://shape/ledger/Entry> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> .",
+        "<we://shape/ledger/Entry> <http://www.w3.org/ns/shacl#property> _:amount .",
+        "<we://shape/ledger/Entry> <https://we.example/ns/records#appendOnly> \"true\"^^<http://www.w3.org/2001/XMLSchema#boolean> .",
+        "_:amount <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#double> .",
+        "_:amount <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:amount <http://www.w3.org/ns/shacl#order> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:amount <http://www.w3.org/ns/shacl#path> <we://shape/ledger/amount> ."
+      ]
+    },
+    {
+      "id": "records.rdf.annotations",
+      "about": "What a WE manifest says beyond the spec's keys is the shape's rec:annotations, one canonical JSON value: a card's display, extraction, a hint, a vocabulary with its floor of options, identity.",
+      "fallback": "we://shape/birds/",
+      "manifest": {
+        "version": "1",
+        "entities": {
+          "Bird": {
+            "interpretationHint": "A bird somebody names",
+            "extractable": true,
+            "authoring": {
+              "fields": ["name", "state"]
+            },
+            "display": {
+              "title": "name",
+              "fields": ["state"]
+            },
+            "properties": {
+              "name": {
+                "type": "string",
+                "required": true,
+                "identity": true,
+                "interpretationHint": "Which bird"
+              },
+              "state": {
+                "type": "string",
+                "options": ["seen"],
+                "vocabulary": "birdStates"
+              }
+            },
+            "relations": {}
+          }
+        }
+      },
+      "type": "Bird",
+      "nquads": [
+        "<we://shape/birds/Bird> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2000/01/rdf-schema#Class> .",
+        "<we://shape/birds/Bird> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> .",
+        "<we://shape/birds/Bird> <http://www.w3.org/ns/shacl#property> _:name .",
+        "<we://shape/birds/Bird> <http://www.w3.org/ns/shacl#property> _:state .",
+        "<we://shape/birds/Bird> <https://we.example/ns/records#annotations> \"{\\\"authoring\\\":{\\\"fields\\\":[\\\"name\\\",\\\"state\\\"]},\\\"display\\\":{\\\"fields\\\":[\\\"state\\\"],\\\"title\\\":\\\"name\\\"},\\\"extractable\\\":true,\\\"interpretationHint\\\":\\\"A bird somebody names\\\"}\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .",
+        "_:name <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#string> .",
+        "_:name <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:name <http://www.w3.org/ns/shacl#minCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:name <http://www.w3.org/ns/shacl#order> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:name <http://www.w3.org/ns/shacl#path> <we://shape/birds/name> .",
+        "_:name <https://we.example/ns/records#annotations> \"{\\\"identity\\\":true,\\\"interpretationHint\\\":\\\"Which bird\\\"}\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .",
+        "_:state <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#string> .",
+        "_:state <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:state <http://www.w3.org/ns/shacl#order> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:state <http://www.w3.org/ns/shacl#path> <we://shape/birds/state> .",
+        "_:state <https://we.example/ns/records#annotations> \"{\\\"options\\\":[\\\"seen\\\"],\\\"vocabulary\\\":\\\"birdStates\\\"}\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> ."
+      ]
+    },
+    {
+      "id": "records.rdf.untypedVocabulary",
+      "about": "A type in a vocabulary of its own whose records carry no type statement: the class is its namespace and name, and typed: false is an annotation.",
+      "fallback": "we://bundle/conversation/",
+      "manifest": {
+        "version": "1",
+        "entities": {
+          "Question": {
+            "namespace": "conv://",
+            "typed": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "predicate": "conv://text",
+                "required": true
+              }
+            },
+            "relations": {}
+          }
+        }
+      },
+      "type": "Question",
+      "nquads": [
+        "<conv://Question> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/2000/01/rdf-schema#Class> .",
+        "<conv://Question> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <http://www.w3.org/ns/shacl#NodeShape> .",
+        "<conv://Question> <http://www.w3.org/ns/shacl#property> _:text .",
+        "<conv://Question> <https://we.example/ns/records#annotations> \"{\\\"typed\\\":false}\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .",
+        "_:text <http://www.w3.org/ns/shacl#datatype> <http://www.w3.org/2001/XMLSchema#string> .",
+        "_:text <http://www.w3.org/ns/shacl#maxCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:text <http://www.w3.org/ns/shacl#minCount> \"1\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:text <http://www.w3.org/ns/shacl#order> \"0\"^^<http://www.w3.org/2001/XMLSchema#integer> .",
+        "_:text <http://www.w3.org/ns/shacl#path> <conv://text> ."
+      ]
+    },
+    {
+      "id": "records.rdf.record",
+      "about": "A record: its type, author and times, a literal per property in its datatype, a cleared value denoting nothing, an IRI per member, and an ordered relation also as a sequence.",
+      "fallback": "we://shape/tasks/",
+      "manifest": {
+        "version": "1",
+        "entities": {
+          "Task": {
+            "description": "A piece of work somebody took on",
+            "properties": {
+              "title": {
+                "type": "string",
+                "required": true
+              },
+              "estimate": {
+                "type": "number",
+                "default": 1
+              },
+              "done": {
+                "type": "boolean",
+                "default": false
+              },
+              "due": {
+                "type": "datetime",
+                "predicate": "https://schema.org/endDate"
+              },
+              "meta": {
+                "type": "json"
+              },
+              "status": {
+                "type": "string",
+                "options": ["todo", "doing", "done"],
+                "default": "todo"
+              },
+              "notes": {
+                "type": "string",
+                "control": "textarea"
+              },
+              "attachment": {
+                "type": "string",
+                "format": "file"
+              }
+            },
+            "relations": {
+              "subtasks": {
+                "target": "Task",
+                "cardinality": "many",
+                "ordered": true
+              },
+              "parent": {
+                "target": "Task",
+                "cardinality": "one",
+                "reverseOf": "subtasks"
+              },
+              "parts": {
+                "target": "",
+                "cardinality": "many",
+                "containment": true
+              },
+              "about": {
+                "target": "",
+                "cardinality": "one",
+                "polymorphic": false
+              }
+            }
+          }
+        }
+      },
+      "base": "https://example.org/ds/1/",
+      "record": {
+        "id": "t1",
+        "type": "Task",
+        "author": "did:key:z6MkExample",
+        "createdAt": "2026-12-01T09:00:00Z",
+        "updatedAt": "2026-12-02T10:30:00Z",
+        "values": {
+          "title": "Write the reading",
+          "estimate": 2.5,
+          "done": false,
+          "due": "2026-12-20T17:00:00Z",
+          "meta": {
+            "b": 1,
+            "a": [true]
+          },
+          "status": "doing",
+          "notes": "",
+          "attachment": "ad4m://file/abc",
+          "subtasks": ["t2", "t3"],
+          "parent": "t0",
+          "parts": ["https://example.org/other/p1"]
+        }
+      },
+      "nquads": [
+        "<https://example.org/ds/1/t1> <http://purl.org/dc/terms/created> \"2026-12-01T09:00:00Z\"^^<http://www.w3.org/2001/XMLSchema#dateTime> .",
+        "<https://example.org/ds/1/t1> <http://purl.org/dc/terms/creator> <did:key:z6MkExample> .",
+        "<https://example.org/ds/1/t1> <http://purl.org/dc/terms/modified> \"2026-12-02T10:30:00Z\"^^<http://www.w3.org/2001/XMLSchema#dateTime> .",
+        "<https://example.org/ds/1/t1> <http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <we://shape/tasks/Task> .",
+        "<https://example.org/ds/1/t1> <https://schema.org/endDate> \"2026-12-20T17:00:00Z\"^^<http://www.w3.org/2001/XMLSchema#dateTime> .",
+        "<https://example.org/ds/1/t1> <https://we.example/ns/records#sequence> _:subtasks_sequence .",
+        "<https://example.org/ds/1/t1> <we://child> <https://example.org/other/p1> .",
+        "<https://example.org/ds/1/t1> <we://shape/tasks/attachment> <ad4m://file/abc> .",
+        "<https://example.org/ds/1/t1> <we://shape/tasks/done> \"false\"^^<http://www.w3.org/2001/XMLSchema#boolean> .",
+        "<https://example.org/ds/1/t1> <we://shape/tasks/estimate> \"2.5E0\"^^<http://www.w3.org/2001/XMLSchema#double> .",
+        "<https://example.org/ds/1/t1> <we://shape/tasks/meta> \"{\\\"a\\\":[true],\\\"b\\\":1}\"^^<http://www.w3.org/1999/02/22-rdf-syntax-ns#JSON> .",
+        "<https://example.org/ds/1/t1> <we://shape/tasks/status> \"doing\" .",
+        "<https://example.org/ds/1/t1> <we://shape/tasks/subtasks> <https://example.org/ds/1/t2> .",
+        "<https://example.org/ds/1/t1> <we://shape/tasks/subtasks> <https://example.org/ds/1/t3> .",
+        "<https://example.org/ds/1/t1> <we://shape/tasks/title> \"Write the reading\" .",
+        "_:subtasks_members_0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#first> <https://example.org/ds/1/t2> .",
+        "_:subtasks_members_0 <http://www.w3.org/1999/02/22-rdf-syntax-ns#rest> _:subtasks_members_1 .",
+        "_:subtasks_members_1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#first> <https://example.org/ds/1/t3> .",
+        "_:subtasks_members_1 <http://www.w3.org/1999/02/22-rdf-syntax-ns#rest> <http://www.w3.org/1999/02/22-rdf-syntax-ns#nil> .",
+        "_:subtasks_sequence <https://we.example/ns/records#members> _:subtasks_members_0 .",
+        "_:subtasks_sequence <https://we.example/ns/records#of> <we://shape/tasks/subtasks> ."
+      ]
+    },
+    {
+      "id": "records.rdf.untypedRecord",
+      "about": "A record of a type with no type statement denotes its values and nothing that says what it is.",
+      "fallback": "we://bundle/conversation/",
+      "manifest": {
+        "version": "1",
+        "entities": {
+          "Question": {
+            "namespace": "conv://",
+            "typed": false,
+            "properties": {
+              "text": {
+                "type": "string",
+                "predicate": "conv://text",
+                "required": true
+              }
+            },
+            "relations": {}
+          }
+        }
+      },
+      "base": "https://example.org/ds/1/",
+      "record": {
+        "id": "q1",
+        "type": "Question",
+        "values": {
+          "text": "Should we ship?"
+        }
+      },
+      "nquads": ["<https://example.org/ds/1/q1> <conv://text> \"Should we ship?\" ."]
+    }
+  ]
+}

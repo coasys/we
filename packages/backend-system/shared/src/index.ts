@@ -119,7 +119,28 @@ export type {
 } from './manifest';
 export { allFields, classIri, CORE_RECORD_NAMESPACE, fieldIri, manifestIris, namespaceOf } from './recordIris';
 export type { IriOptions, ManifestIris } from './recordIris';
-export { REC, RECORDS_NAMESPACE } from './recordRdf';
+export {
+  blank,
+  canonicalDouble,
+  canonicalJson,
+  closedOptions,
+  iri,
+  literal,
+  propertyAnnotations,
+  propertyDatatype,
+  rdfList,
+  REC,
+  recordIri,
+  RECORDS_NAMESPACE,
+  recordTriples,
+  recordTypeTriples,
+  relationAnnotations,
+  TERM,
+  toNQuads,
+  typeAnnotations,
+  valueTerm,
+} from './recordRdf';
+export type { RecordInput, Term, Triple } from './recordRdf';
 
 /**
  * How one record names another that lives in a different dataset — the address a gathered item, an
