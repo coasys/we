@@ -171,12 +171,22 @@ vertical('V5 build flow: an agent over MCP, evidence and a human approval', (v) 
         valuesAt(got, titleField).includes(task.title),
         `the agent reads the ${CLASS}'s ${titleField} "${task.title}" (${addresses(got)})`,
       );
-      await instance(mcp, 'update', {
-        perspective_id: id,
-        class_name: CLASS,
-        base_uri: task.id,
-        properties: { owner: OWNER },
-      });
+      // The tool refuses a write when another one changed the same links meanwhile (Alice's accept,
+      // a sync) and says to try again: so it is asked again, until it writes.
+      await until(
+        () =>
+          instance(mcp, 'update', {
+            perspective_id: id,
+            class_name: CLASS,
+            base_uri: task.id,
+            properties: { owner: OWNER },
+          }).then(
+            () => 'written',
+            (e) => (/try again/.test(e.message) ? e.message : Promise.reject(e)),
+          ),
+        (answer) => answer === 'written',
+        { timeout: 60_000, interval: 1_000, what: 'the agent’s update of the Task’s owner to be written' },
+      );
       const cls = DNA.byName(CLASS);
       await until(
         async () => (await records(perspective, cls)).find((r) => r.id === task.id)?.values.owner,

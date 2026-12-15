@@ -16,19 +16,28 @@ function cssAttr(value) {
 export const CALL_NODE = '.we-graph__node[data-type="origin"] .we-graph__card';
 
 /**
- * A page of the space by its row in the sidebar, as a person opens it. The same lookup as `treeRow`
- * in `steps.mjs`, which this file may not import.
+ * A page of the space by its row in one of the sidebar's trees (the Space list by default), as a
+ * person opens it. The same lookup as `treeRow` in `steps.mjs`, which this file may not import.
  */
-const pressRow = (page, name) =>
+const pressRow = (page, name, tree = 'This space') =>
   page
     .locator('we-tree')
-    .filter({ has: page.getByRole('tree', { name: 'This space' }) })
+    .filter({ has: page.getByRole('tree', { name: tree, exact: true }) })
     .getByRole('treeitem', { name })
     .first()
     .click();
 
-/** Canvas is a page of the space (`/canvas`), opened from its row. */
-export const showCanvas = (page) => pressRow(page, /^Canvas\b/);
+/**
+ * The canvas is a page of the space (`/canvas`), opened from the root row of the Knowledge tree: the
+ * space itself, named as the space is, the first row of its tree.
+ */
+export const showCanvas = (page) =>
+  page
+    .locator('we-tree')
+    .filter({ has: page.getByRole('tree', { name: 'Knowledge', exact: true }) })
+    .getByRole('treeitem')
+    .first()
+    .click();
 
 /** The Feed page, opened from its row: the way back from the canvas. */
 export const showFeed = (page) => pressRow(page, /^Feed\b/);

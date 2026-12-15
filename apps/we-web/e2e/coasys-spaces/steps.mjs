@@ -41,25 +41,30 @@ export async function openSpacePath(page, sharedUrl, path = '') {
 }
 
 /**
- * The space's tree, as its `we-tree` host. The `role=tree` element is in the host's shadow root and
- * its rows are slotted children, so they are not DOM descendants of it: rows are found from the host.
+ * One of the sidebar's three trees, as its `we-tree` host: 'Knowledge' (the space and what it holds),
+ * 'This space' (the Feed, the calls and the views placed there; the default) and 'Social DNA' (each
+ * bundle's Shapes, Flows and Views). The `role=tree` element is in the host's shadow root and its rows
+ * are slotted children, so they are not DOM descendants of it: rows are found from the host.
  */
-export const spaceTree = (page) =>
-  page.locator('we-tree').filter({ has: page.getByRole('tree', { name: 'This space' }) });
+export const spaceTree = (page, tree = 'This space') =>
+  page.locator('we-tree').filter({ has: page.getByRole('tree', { name: tree, exact: true }) });
 
-/** A row of the space's tree. */
-export const treeRow = (page, name) => spaceTree(page).getByRole('treeitem', { name });
+/** A row of one of the sidebar's trees (the Space list unless `tree` names another). */
+export const treeRow = (page, name, tree = 'This space') => spaceTree(page, tree).getByRole('treeitem', { name });
 
 /**
- * The count a tree row shows beside its label ("This space 35"), or null. Read from the row's
- * accessible name: the digits are a `we-number`'s shadow content, which `textContent` does not reach.
+ * The count a row of the Social DNA tree shows at its end ("This space 35", "Software team v1.0 4"):
+ * how many shapes, flows and views it holds. A row with nothing to count shows no pill, which is 0.
+ * Read from the row's accessible name: the digits are a `we-badge`'s shadow content, which
+ * `textContent` does not reach. Waits for the row itself.
  */
 export async function rowCount(page, label) {
-  const aria = await treeRow(page, new RegExp(`^${label} \\d+`))
+  const aria = await treeRow(page, new RegExp(`^${label}\\b`), 'Social DNA')
     .first()
     .ariaSnapshot({ timeout: 30_000 });
-  const n = aria.match(new RegExp(`"${label} (\\d+)`))?.[1];
-  return n === undefined ? null : Number(n);
+  const name = aria.match(/treeitem "([^"]*)"/)?.[1] ?? '';
+  const n = name.match(/\s(\d+)$/)?.[1];
+  return n === undefined ? 0 : Number(n);
 }
 
 /**

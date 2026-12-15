@@ -277,11 +277,18 @@ export interface IdentityCustodyView {
   /** What other devices asked and is waiting for an answer from a device that keeps the master key. */
   requests: DeviceRequestView[];
   /**
-   * "Take the master key" has something to do here: a master key another device sent waits for
-   * this device to take it, or the private record is still owed this device's mark for the key it
-   * keeps (a take whose record write was cancelled or failed), which the take makes.
+   * A master key another device sent waits in this device's inbox for it to take. A computer and a
+   * phone both report it, apart from `recordOwed` (coasys/ad4m
+   * `mental-models/agents/identity/person-identity/README.md` owns both facts).
    */
   masterWaiting: boolean;
+  /**
+   * The private record is still owed this device's mark for the key it keeps (a make or take whose
+   * record write was cancelled or failed). The take makes the mark. A computer and a phone both
+   * report it, apart from `masterWaiting`: both can be true, and the Devices page then shows the
+   * waiting key, whose take makes the mark too.
+   */
+  recordOwed: boolean;
   /**
    * The device the custody service answers for, where it is not the backend's own: a phone that
    * reaches a computer's node keeps its own key, so that key, not the node's, is this device. `null` where
