@@ -3128,6 +3128,10 @@
       "group": "devices",
       "kind": "state"
     },
+    "deviceStore.recordOwed": {
+      "group": "devices",
+      "kind": "state"
+    },
     "deviceStore.encMismatch": {
       "group": "devices",
       "kind": "state"
