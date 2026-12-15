@@ -722,6 +722,8 @@ export const ROW_PAGE = [
   `: startsWith(event.detail.value, 'channel|') ? { path: ${channelPath(ROW_ID)} }`,
   `: startsWith(event.detail.value, 'call|') ? { path: ${callPath(ROW_ID)} }`,
   `: startsWith(event.detail.value, 'workflow|') ? { path: ${FLOWS_PAGE}, query: { flow: ${ROW_ID} } }`,
+  // A view placed in the Space list: its part's page, showing that view (`view-<slot>`), as pressing it does.
+  `: startsWith(event.detail.value, 'placed|') && ${SLOT_PAGES}[${VIEW_SLOT_OF}] ? { path: navigation.spacePath + ${SLOT_PAGES}[${VIEW_SLOT_OF}], query: put({}, 'view-' + ${VIEW_SLOT_OF}, ${VIEW_OF}) }`,
   `: ''`,
 ].join(' ');
 
