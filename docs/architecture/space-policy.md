@@ -118,6 +118,14 @@ before its record can be read.
 
 ## Where it is enforced
 
+**Only where the backend enforces it.** A backend says it does with `BackendPorts.enforcesSpaceRules`.
+Where that is absent, as it is on AD4M today, the policy and the roles are kept, shown and editable,
+and nobody is refused by them: the write check judges no write, `can()` and `canAt()` answer yes, the
+policy view says `enforced: false`, and an operation's own `notAdmin` checks are waived. The rest of
+this page describes a backend that enforces them, as the in-memory one does. What moving work needs
+agreement on, and append-only records, apply on every backend. `rulesHeld` in
+`stores/policy/context.ts` is the one place that reads the flag.
+
 `@we/entities` holds one **write check**, which the host registers (`registerEntityWriteCheck`). Every
 backend asks it from its own write path before a create, an edit, a delete, or a relation add or
 remove. A refused write rejects with a `PolicyRefusal` and writes nothing. Registering returns the
