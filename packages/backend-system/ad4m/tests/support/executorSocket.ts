@@ -36,6 +36,8 @@ export function connectToFakeExecutor(initial: WirePerspective[] = [], answers: 
   const handlers: Answers = {
     'events.watch': () => null,
     'agent.get': () => ({ did: DID, perspective: { links: [] } }),
+    // A store of the current form, as `storeFormat.ts` asks.
+    'perspective.querySparql': () => '[]',
     'perspective.all': () => [...perspectives.values()],
     'perspective.remove': ({ uuid }) => perspectives.delete(uuid),
     ...answers,

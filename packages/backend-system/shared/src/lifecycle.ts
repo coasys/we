@@ -246,6 +246,25 @@ export function isSessionTimeout(err: unknown): err is SessionTimeoutError {
 }
 
 /**
+ * The backend that was reached is not one this build can be used with, and its adapter has handed out
+ * no dataset. The message says why, in words for whoever is signing in.
+ *
+ * Its own type because every other failure to read the datasets is survived: the app opens on what it
+ * has. Here there is nothing to open, and an app that opened empty would not say why.
+ */
+export class BackendUnsupportedError extends Error {
+  constructor(message: string) {
+    super(message);
+    this.name = 'BackendUnsupportedError';
+  }
+}
+
+/** By name as well as by class, so a second copy of this package in a bundle still matches. */
+export function isBackendUnsupported(err: unknown): err is BackendUnsupportedError {
+  return err instanceof BackendUnsupportedError || (err instanceof Error && err.name === 'BackendUnsupportedError');
+}
+
+/**
  * Signing up was refused because this backend already has an agent.
  *
  * Its own type so the shell can send the person to sign in, rather than show a refusal they cannot
