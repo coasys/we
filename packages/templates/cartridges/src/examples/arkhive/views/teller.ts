@@ -123,7 +123,7 @@ const page: SchemaNode = {
         width: '100%',
         rows: 5,
         value: { $: "local.about ?? spaceSettings.currentSpace.description ?? ''" },
-        onInput: { $setLocal: 'about', value: { $: 'event.value' } },
+        onInput: { $setLocal: 'about', value: { $: 'event.detail' } },
       },
     },
     {

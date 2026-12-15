@@ -168,8 +168,13 @@ const controls: SchemaNode = {
             value: { $: 'local.search' },
             placeholder: 'Search what zomes are about and what’s said',
             'aria-label': 'Search the tale',
-            onInput: { $setLocal: 'search', value: { $: 'event.value' } },
-            onEnter: { $setLocal: 'asked', value: { $: 'local.search' } },
+            onInput: { $setLocal: 'search', value: { $: 'event.detail' } },
+            onKeyDown: {
+              $if: {
+                condition: { $: "arg.detail.key == 'Enter'" },
+                then: { $setLocal: 'asked', value: { $: 'local.search' } },
+              },
+            },
             flex: '1 1 0',
             minWidth: '0',
           },
