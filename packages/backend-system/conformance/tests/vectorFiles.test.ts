@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 const VECTORS = fileURLToPath(new URL('../vectors/', import.meta.url));
 
 /** The families whose files are self-describing. */
-const PORTABLE_FAMILIES = ['policy', 'operations'] as const;
+const PORTABLE_FAMILIES = ['policy', 'operations', 'workflows'] as const;
 
 const read = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
 

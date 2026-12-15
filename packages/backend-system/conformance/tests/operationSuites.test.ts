@@ -16,6 +16,7 @@ import {
   readOperationsFile,
   runCase,
 } from '../runners/operations.mjs';
+import { readWorkflowVectors } from '../runners/workflows.mjs';
 import { expectCaseMatches } from '../src/expectCase';
 import { FORMAT_ENTITIES, isRetired, OPERATION_VECTOR_SUITES, readOperationVectors } from '../src/operations';
 import { recordEffects, summaryOf } from '../src/suites/effects';
@@ -183,7 +184,7 @@ describe('every operation reads back as itself', () => {
     }, 120_000);
 });
 
-describe("the format's neutral entities", () => {
+describe("the format's and the workflow vectors' neutral entities", () => {
   it('name no relation the way WE does, so declaring them leaves a relation named alone unambiguous', () => {
     // A backend may resolve a relation by its name alone, across every entity it has been given, and
     // the cases' entities are declared into the same backend WE's are. A shared name would make it
@@ -191,7 +192,10 @@ describe("the format's neutral entities", () => {
     const core = new Set(
       Object.values(CORE_MANIFEST.entities).flatMap((schema) => Object.keys(schema.relations ?? {})),
     );
-    const neutral = Object.values(FORMAT_ENTITIES).flatMap((schema) => Object.keys(schema.relations));
+    // The workflow vectors' entities are declared into the same backends, for the same reason.
+    const neutral = [...Object.values(FORMAT_ENTITIES), ...Object.values(readWorkflowVectors().entities)].flatMap(
+      (schema) => Object.keys(schema.relations),
+    );
     expect(neutral.filter((name) => core.has(name))).toEqual([]);
   });
 });

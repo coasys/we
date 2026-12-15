@@ -3922,12 +3922,14 @@ export const OPERATION_CONFORMANCE_CASES = [...OPERATION_CASES, ...CORE_OPERATIO
 export type OperationConformanceCase = `operations.${string}`;
 
 interface Model {
+  addRelation(dataset: DatasetHandle, id: string, relation: string, targetId: string): Promise<void>;
   create(dataset: DatasetHandle, data: Record<string, unknown>, options?: { id?: string }): Promise<{ id: string }>;
   findAll(dataset: DatasetHandle, query?: Record<string, unknown>): Promise<Record<string, unknown>[]>;
   setRelation(dataset: DatasetHandle, id: string, relation: string, ids: readonly string[]): Promise<void>;
 }
 
-const model = (entity: string, dataset: DatasetHandle) => {
+/** The dataset's model of `entity`, or a thrown error when it has no such type. */
+export const model = (entity: string, dataset: DatasetHandle) => {
   const found = getEntityForDataset(entity, dataset);
   if (!found) throw new Error(`The dataset has no type for "${entity}"`);
   return found as unknown as Model;
@@ -3942,7 +3944,8 @@ const idsIn = (value: unknown): string[] =>
     : [];
 
 /** `value` with every string equal to `from` replaced by `to`, at any depth. */
-function swap<T>(value: T, from: string, to: string): T {
+/** `value` with every string equal to `from`, at any depth, replaced by `to`: how the file's invoker becomes the runner's key and back. */
+export function swap<T>(value: T, from: string, to: string): T {
   if (from === to) return value;
   if (value === from) return to as T;
   if (Array.isArray(value)) return value.map((entry: unknown) => swap(entry, from, to)) as T;
@@ -3951,7 +3954,8 @@ function swap<T>(value: T, from: string, to: string): T {
   return value;
 }
 
-async function seed(dataset: DatasetHandle, records: readonly SeedRecord[]): Promise<void> {
+/** Write `records` with the ids given, then their relations once all exist: a case's starting dataset. */
+export async function seed(dataset: DatasetHandle, records: readonly SeedRecord[]): Promise<void> {
   for (const record of records) await model(record.entity, dataset).create(dataset, record.fields, { id: record.id });
   for (const record of records)
     for (const [relation, ids] of Object.entries(record.relations ?? {}))
@@ -4252,7 +4256,7 @@ const declaredForVectors = new Set<string>();
  * the way a module's entities are installed. A WE backend already has the access-control entities
  * and WE's own; the format's neutral ones it lacks, and gets here.
  */
-async function installVectorEntities(subject: ConformanceSubject, entities: Record<string, VectorEntity>) {
+export async function installVectorEntities(subject: ConformanceSubject, entities: Record<string, VectorEntity>) {
   const missing = Object.fromEntries(
     Object.entries(entities).filter(
       ([name]) => declaredForVectors.has(name) || !getEntityForDataset(name, subject.dataset),

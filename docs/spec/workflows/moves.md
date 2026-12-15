@@ -174,7 +174,7 @@ Implemented by: [`workflows.ts`](../../../packages/backend-system/shared/src/wor
 [`entityRegistry.ts`](../../../packages/entities/src/entityRegistry.ts) (`checkFlowAction`, which each
 engine asks); [`spacePolicy.ts`](../../../packages/app-shell/src/shared/spacePolicy.ts)
 (`createFlowCheck`, which WE's host registers).
-Pinned by: `workflows.move-and-watch`, `workflows.enter-where-it-stands`,
-`workflows.waiting-and-withdraw`, `workflows.remove-refused-with-records`, `workflows.asks-judged`,
-`workflows.vote-against`, the `workflows.consensus.*` and `workflows.completion.*` vectors in the backend
-conformance suite.
+Pinned by: the [workflow vectors](conformance.md) `move-and-watch`, `enter-where-it-stands`,
+`waiting-and-withdraw` and `remove-refused-with-records`; `workflows.asks-judged` and
+`workflows.vote-against` in the backend conformance suite; and the `workflows.consensus.*` and
+`workflows.completion.*` vectors.

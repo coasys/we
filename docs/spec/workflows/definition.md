@@ -222,7 +222,8 @@ an unchanged definition changes nothing.
 Implemented by: [`workflows.ts`](../../../packages/backend-system/shared/src/workflows.ts)
 (`WorkflowDefinition`, `Requirement`, `validateWorkflowDefinition`);
 [`consensus.ts`](../../../packages/backend-system/shared/src/consensus.ts) (`consensusHolds`, the one test of a rule every engine and `canAt()` share).
-Pinned by: `workflows.definition-round-trip`, `workflows.evidence`, `workflows.revoked-holder` in the backend conformance suite, the completion vectors ([`completion.json`](../../../packages/backend-system/conformance/vectors/workflows/completion.json), `workflows.completion.*`: a completion calling an operation, reading through relations, a read off the closed list refused when it runs and when installed, an operation that fails, a completion the policy refuses), and the consensus
+Pinned by: the [workflow vectors](conformance.md) `definition-round-trip` and `evidence`;
+`workflows.revoked-holder` in the backend conformance suite; the completion vectors ([`completion.json`](../../../packages/backend-system/conformance/vectors/workflows/completion.json), `workflows.completion.*`: a completion calling an operation, reading through relations, a read off the closed list refused when it runs and when installed, an operation that fails, a completion the policy refuses); and the consensus
 vectors ([`consensus.json`](../../../packages/backend-system/conformance/vectors/workflows/consensus.json):
 ties, nobody holding a role, a revoked holder, a changed mind), which the suite replays against every
 engine declaring the consensus level (`workflows.consensus.*`).

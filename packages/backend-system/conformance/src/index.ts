@@ -93,10 +93,13 @@ import {
 import { describeSameBatch, SAME_BATCH_CASES, type SameBatchCase } from './sameBatch';
 import { describeStagedChecks, STAGED_CHECK_CASES, type StagedCheckCase } from './stagedChecks';
 import { describeTemplateQueries, TEMPLATE_QUERY_CASES, type TemplateQueryCase } from './templateQueries';
+import { describeWorkflowVectors } from './workflowVectors';
 import { describeWriteCases, WRITE_CASES, type WriteCase } from './writes';
 
 export { expectCaseMatches } from './expectCase';
 export { runCase } from '../runners/operations.mjs';
+export { readWorkflowVectors, runWorkflowCase } from '../runners/workflows.mjs';
+export { openWorkflowSession } from './workflowVectors';
 export {
   CORE_OPERATION_CASES,
   CORE_VECTOR_SUITE,
@@ -1339,10 +1342,9 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
 
     describe('workflows', () => {
       /*
-        One agent per case, so nothing here can be agreed by two people — that is each backend's own
-        suite. What every backend must agree on is the shape of the answers: a definition reads back as
-        it was written, a move is reported and then seen, a record that predates the workflow keeps its
-        place, an ask short of agreement waits and can be taken back, a guard refuses until it holds.
+        The shape of a workflow's answers is pinned by the workflow vectors (`describeWorkflowVectors`).
+        These cases are what the vector file cannot state yet: a move judged by WE's flow check, a slot
+        left unwired, a holder counted through WE's role records, and a vote against.
       */
       const WORKFLOW: WorkflowDefinition = {
         name: 'Conformance',
@@ -1384,147 +1386,6 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
         const stop = await workflows.watch(subject.dataset, WORKFLOW.name, (view) => void views.push(view));
         return { views, stop };
       };
-
-      test(
-        'workflows.definition-round-trip',
-        'reads a definition back as it was written, and a changed rule replaced',
-        async () => {
-          const workflows = subject.ports.workflows;
-          if (!workflows) return;
-          await workflows.install(subject.dataset, WORKFLOW);
-          expect(movesAsSet(await workflows.read(subject.dataset, WORKFLOW.name))).toEqual(movesAsSet(WORKFLOW));
-          expect(await workflows.list(subject.dataset)).toEqual(
-            expect.arrayContaining([{ name: WORKFLOW.name, editable: true, records: 0 }]),
-          );
-
-          const three: WorkflowDefinition = {
-            ...WORKFLOW,
-            states: WORKFLOW.states.map((s) =>
-              s.name === 'done' ? { ...s, requires: [{ kind: 'approvals', count: 3 }] } : s,
-            ),
-          };
-          await workflows.install(subject.dataset, three);
-          await eventually(async () => {
-            expect(movesAsSet(await workflows.read(subject.dataset, WORKFLOW.name))).toEqual(movesAsSet(three));
-          }, settle);
-        },
-      );
-
-      test('workflows.move-and-watch', 'reports a move, shows it to a watcher, and keeps it as a step', async () => {
-        const setup = await ready();
-        if (!setup) return;
-        const { workflows, task } = setup;
-        const { views, stop } = await watching(workflows);
-        try {
-          const result = await workflows.move(subject.dataset, WORKFLOW.name, task, 'doing');
-          expect(result).toMatchObject({ outcome: 'moved', state: 'doing', moves: [{ from: 'todo', to: 'doing' }] });
-          await eventually(() => expect(itemFor(views.at(-1), task)?.state).toBe('doing'), settle);
-          expect((await workflows.history(subject.dataset, WORKFLOW.name, task)).map((s) => [s.from, s.to])).toEqual([
-            ['todo', 'doing'],
-          ]);
-          expect(await workflows.move(subject.dataset, WORKFLOW.name, task, 'done', {})).toMatchObject({
-            outcome: 'waiting',
-          });
-          expect(await workflows.move(subject.dataset, WORKFLOW.name, task, 'shipped')).toMatchObject({
-            outcome: 'refused',
-            reason: 'unmet',
-          });
-        } finally {
-          stop();
-        }
-      });
-
-      test(
-        'workflows.enter-where-it-stands',
-        'enters a record that predates the workflow where the caller says it stands',
-        async () => {
-          const setup = await ready();
-          if (!setup) return;
-          const { workflows, task } = setup;
-          // Doing → todo is allowed and todo → todo is not a move, so only a record entered at `doing`
-          // can make this one.
-          const result = await workflows.move(subject.dataset, WORKFLOW.name, task, 'todo', { from: 'doing' });
-          expect(result).toMatchObject({ outcome: 'moved', state: 'todo', moves: [{ from: 'doing', to: 'todo' }] });
-        },
-      );
-
-      test(
-        'workflows.waiting-and-withdraw',
-        'keeps an ask short of agreement waiting, and lets the asker take it back',
-        async () => {
-          const setup = await ready();
-          if (!setup) return;
-          const { workflows, task } = setup;
-          await workflows.move(subject.dataset, WORKFLOW.name, task, 'doing');
-          const waiting = await workflows.move(subject.dataset, WORKFLOW.name, task, 'done', {
-            note: 'Looks finished',
-          });
-          expect(waiting).toMatchObject({ outcome: 'waiting', to: 'done', approved: true, approvers: [subject.agent] });
-          expect(await workflows.move(subject.dataset, WORKFLOW.name, task, 'done')).toMatchObject({
-            outcome: 'waiting',
-            approved: false,
-          });
-
-          const { views, stop } = await watching(workflows);
-          try {
-            await eventually(
-              () =>
-                expect(itemFor(views.at(-1), task)?.waiting).toMatchObject([
-                  { to: 'done', approvers: [subject.agent], note: 'Looks finished' },
-                ]),
-              settle,
-            );
-            expect(await workflows.withdraw(subject.dataset, WORKFLOW.name, task)).toBeGreaterThan(0);
-            await eventually(
-              () => expect(itemFor(views.at(-1), task)).toMatchObject({ state: 'doing', waiting: [] }),
-              settle,
-            );
-          } finally {
-            stop();
-          }
-        },
-      );
-
-      test(
-        'workflows.evidence',
-        'refuses a move until its evidence is there, then makes it with those records as its evidence',
-        async () => {
-          const setup = await ready();
-          if (!setup) return;
-          const { workflows, task } = setup;
-          await workflows.move(subject.dataset, WORKFLOW.name, task, 'doing');
-          expect(await workflows.move(subject.dataset, WORKFLOW.name, task, 'shipped')).toMatchObject({
-            outcome: 'refused',
-            reason: 'unmet',
-            state: 'doing',
-          });
-
-          const note = await model('TextBlock').create(subject.dataset, { text: 'release note' });
-          await model('TaskBlock').addRelation(subject.dataset, task, 'responses', note.id);
-          await eventually(async () => {
-            expect(await workflows.move(subject.dataset, WORKFLOW.name, task, 'shipped')).toMatchObject({
-              outcome: 'moved',
-            });
-          }, settle);
-          await eventually(async () => {
-            const steps = await workflows.history(subject.dataset, WORKFLOW.name, task);
-            expect(steps.at(-1)).toMatchObject({ to: 'shipped', evidence: [note.id] });
-          }, settle);
-        },
-      );
-
-      test(
-        'workflows.remove-refused-with-records',
-        'refuses to remove a workflow a record is going through',
-        async () => {
-          const setup = await ready();
-          if (!setup) return;
-          const { workflows, task } = setup;
-          await workflows.start(subject.dataset, WORKFLOW.name, task);
-          await expect(workflows.remove(subject.dataset, WORKFLOW.name)).rejects.toThrow();
-          expect((await workflows.list(subject.dataset)).map((f) => f.name)).toContain(WORKFLOW.name);
-        },
-      );
 
       test(
         'workflows.asks-judged',
@@ -1747,6 +1608,7 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
   describeTemplateQueries(name, harness, timeout);
   describeOperations(name, harness, timeout);
   describeQueryVectors(name, harness, timeout, settle);
+  describeWorkflowVectors(name, harness, timeout, settle);
   describeConsensusVectors(name, harness, timeout);
   describeCompletionVectors(name, harness, timeout);
 }

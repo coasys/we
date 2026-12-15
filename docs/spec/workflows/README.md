@@ -41,11 +41,12 @@ for a move.
 
 ## Contents
 
-| File                        | What it specifies                                                                      |
-| --------------------------- | -------------------------------------------------------------------------------------- |
-| [This file](#levels)        | What a workflow is, levels, terms, what an engine declares.                            |
-| [Definition](definition.md) | A workflow's definition: states, transitions, requirements; a valid definition.        |
-| [Moves](moves.md)           | Starting a record, asking for a move and its outcomes, withdrawing, watching, history. |
+| File                          | What it specifies                                                                                     |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [This file](#levels)          | What a workflow is, levels, terms, what an engine declares.                                           |
+| [Definition](definition.md)   | A workflow's definition: states, transitions, requirements; a valid definition.                       |
+| [Moves](moves.md)             | Starting a record, asking for a move and its outcomes, withdrawing, watching, history.                |
+| [Conformance](conformance.md) | The vectors: steps on a dataset and their answers, the runner contract, and how answers are compared. |
 
 ## Levels
 
@@ -132,5 +133,5 @@ nothing done to them.
 Implemented by: [`workflows.ts`](../../../packages/backend-system/shared/src/workflows.ts)
 (`WorkflowPort`, `WorkflowDefinition`, `validateWorkflowDefinition`); the in-memory engine
 ([`inmemory/src/workflows.ts`](../../../packages/backend-system/inmemory/src/workflows.ts)) and the production adapter's ([`workflowPort.ts`](../../../packages/backend-system/ad4m/src/workflowPort.ts)).
-Pinned by: the backend conformance suite's `workflows.*` cases
-([`conformance/src/index.ts`](../../../packages/backend-system/conformance/src/index.ts)).
+Pinned by: the [workflow vectors](conformance.md), which every backend's conformance suite runs as
+its `workflows.*` cases.

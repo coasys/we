@@ -1,0 +1,386 @@
+{
+  "$schema": "./workflows.schema.json",
+  "family": "workflows",
+  "version": "1.1.0",
+  "spec": { "name": "workflows", "version": "0.1" },
+  "about": "Workflows as cases: each a sequence of steps on one fresh dataset holding entities and the case's dataset, run as the invoker (did:example:invoker), each step with the answer it expects. Run each step, put its answer under its kind ({ \"move\": answer }), and compare with the step's expect under the same kind, by compare. A step that reads, or is marked settles, may be repeated until it matches.",
+  "compare": {
+    "ignore": [
+      "/move/moves/*/at",
+      "/history/*/at",
+      "/start/since",
+      "/start/lastActivity",
+      "/view/items/*/since",
+      "/view/items/*/lastActivity",
+      "/view/items/*/waiting/*/askedAt"
+    ],
+    "unordered": ["/read/transitions", "/list", "/view/items"]
+  },
+  "entities": {
+    "Errand": {
+      "properties": { "title": { "type": "string" } },
+      "relations": { "remarks": { "target": "Remark", "cardinality": "many" } }
+    },
+    "Remark": { "properties": { "text": { "type": "string" } }, "relations": {} }
+  },
+  "definitions": {
+    "four-states": {
+      "name": "Conformance",
+      "entities": ["Errand"],
+      "states": [
+        { "name": "todo" },
+        { "name": "doing" },
+        { "name": "done", "requires": [{ "kind": "approvals", "count": 2 }] },
+        {
+          "name": "shipped",
+          "requires": [
+            {
+              "kind": "evidence",
+              "entity": "Remark",
+              "where": { "text": "release note" },
+              "via": { "relation": "remarks" }
+            }
+          ]
+        }
+      ],
+      "transitions": [
+        { "from": "todo", "to": "doing" },
+        { "from": "doing", "to": "todo" },
+        { "from": "doing", "to": "done" },
+        { "from": "doing", "to": "shipped" }
+      ]
+    },
+    "three-approvals": {
+      "name": "Conformance",
+      "entities": ["Errand"],
+      "states": [
+        { "name": "todo" },
+        { "name": "doing" },
+        { "name": "done", "requires": [{ "kind": "approvals", "count": 3 }] },
+        {
+          "name": "shipped",
+          "requires": [
+            {
+              "kind": "evidence",
+              "entity": "Remark",
+              "where": { "text": "release note" },
+              "via": { "relation": "remarks" }
+            }
+          ]
+        }
+      ],
+      "transitions": [
+        { "from": "todo", "to": "doing" },
+        { "from": "doing", "to": "todo" },
+        { "from": "doing", "to": "done" },
+        { "from": "doing", "to": "shipped" }
+      ]
+    }
+  },
+  "cases": [
+    {
+      "id": "definition-round-trip",
+      "note": "A definition reads back as it was written, and a changed rule replaces the old one.",
+      "dataset": [],
+      "steps": [
+        { "do": "install", "definition": "four-states", "expect": null },
+        {
+          "do": "read",
+          "workflow": "Conformance",
+          "expect": {
+            "name": "Conformance",
+            "entities": ["Errand"],
+            "states": [
+              { "name": "todo" },
+              { "name": "doing" },
+              { "name": "done", "requires": [{ "kind": "approvals", "count": 2 }] },
+              {
+                "name": "shipped",
+                "requires": [
+                  {
+                    "kind": "evidence",
+                    "entity": "Remark",
+                    "where": { "text": "release note" },
+                    "via": { "relation": "remarks" }
+                  }
+                ]
+              }
+            ],
+            "transitions": [
+              { "from": "todo", "to": "doing" },
+              { "from": "doing", "to": "todo" },
+              { "from": "doing", "to": "done" },
+              { "from": "doing", "to": "shipped" }
+            ]
+          }
+        },
+        { "do": "list", "expect": [{ "name": "Conformance", "editable": true, "records": 0 }] },
+        { "do": "install", "definition": "three-approvals", "expect": null },
+        {
+          "do": "read",
+          "workflow": "Conformance",
+          "expect": {
+            "name": "Conformance",
+            "entities": ["Errand"],
+            "states": [
+              { "name": "todo" },
+              { "name": "doing" },
+              { "name": "done", "requires": [{ "kind": "approvals", "count": 3 }] },
+              {
+                "name": "shipped",
+                "requires": [
+                  {
+                    "kind": "evidence",
+                    "entity": "Remark",
+                    "where": { "text": "release note" },
+                    "via": { "relation": "remarks" }
+                  }
+                ]
+              }
+            ],
+            "transitions": [
+              { "from": "todo", "to": "doing" },
+              { "from": "doing", "to": "todo" },
+              { "from": "doing", "to": "done" },
+              { "from": "doing", "to": "shipped" }
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "id": "move-and-watch",
+      "note": "A move is reported, shown to a watcher and kept as a step; an ask short of agreement waits, and a move whose evidence is not there is refused.",
+      "dataset": [{ "entity": "Errand", "id": "urn:example:errand", "fields": { "title": "Ship it" } }],
+      "steps": [
+        { "do": "install", "definition": "four-states", "expect": null },
+        {
+          "do": "move",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "to": "doing",
+          "expect": {
+            "outcome": "moved",
+            "state": "doing",
+            "moves": [{ "from": "todo", "to": "doing", "approvers": ["did:example:invoker"], "evidence": [] }]
+          }
+        },
+        {
+          "do": "view",
+          "workflow": "Conformance",
+          "expect": {
+            "workflow": "Conformance",
+            "items": [{ "record": "urn:example:errand", "state": "doing", "waiting": [], "stalled": false }]
+          }
+        },
+        {
+          "do": "history",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "expect": [{ "from": "todo", "to": "doing", "approvers": ["did:example:invoker"], "evidence": [] }]
+        },
+        {
+          "do": "move",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "to": "done",
+          "options": {},
+          "expect": {
+            "outcome": "waiting",
+            "state": "doing",
+            "to": "done",
+            "approved": true,
+            "approvers": ["did:example:invoker"]
+          }
+        },
+        {
+          "do": "move",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "to": "shipped",
+          "expect": { "outcome": "refused", "reason": "unmet", "state": "doing" }
+        }
+      ]
+    },
+    {
+      "id": "enter-where-it-stands",
+      "note": "A record that predates the workflow enters where the caller says it stands: doing to todo is a move, and todo to todo would not be.",
+      "dataset": [{ "entity": "Errand", "id": "urn:example:errand", "fields": { "title": "Ship it" } }],
+      "steps": [
+        { "do": "install", "definition": "four-states", "expect": null },
+        {
+          "do": "move",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "to": "todo",
+          "options": { "from": "doing" },
+          "expect": {
+            "outcome": "moved",
+            "state": "todo",
+            "moves": [{ "from": "doing", "to": "todo", "approvers": ["did:example:invoker"], "evidence": [] }]
+          }
+        }
+      ]
+    },
+    {
+      "id": "waiting-and-withdraw",
+      "note": "An ask short of agreement waits, a second ask by the same person does not count again, and the asker can take it back.",
+      "dataset": [{ "entity": "Errand", "id": "urn:example:errand", "fields": { "title": "Ship it" } }],
+      "steps": [
+        { "do": "install", "definition": "four-states", "expect": null },
+        {
+          "do": "move",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "to": "doing",
+          "expect": {
+            "outcome": "moved",
+            "state": "doing",
+            "moves": [{ "from": "todo", "to": "doing", "approvers": ["did:example:invoker"], "evidence": [] }]
+          }
+        },
+        {
+          "do": "move",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "to": "done",
+          "options": { "note": "Looks finished" },
+          "expect": {
+            "outcome": "waiting",
+            "state": "doing",
+            "to": "done",
+            "approved": true,
+            "approvers": ["did:example:invoker"]
+          }
+        },
+        {
+          "do": "move",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "to": "done",
+          "expect": {
+            "outcome": "waiting",
+            "state": "doing",
+            "to": "done",
+            "approved": false,
+            "approvers": ["did:example:invoker"]
+          }
+        },
+        {
+          "do": "view",
+          "workflow": "Conformance",
+          "expect": {
+            "workflow": "Conformance",
+            "items": [
+              {
+                "record": "urn:example:errand",
+                "state": "doing",
+                "waiting": [{ "to": "done", "approvers": ["did:example:invoker"], "note": "Looks finished" }],
+                "stalled": false
+              }
+            ]
+          }
+        },
+        { "do": "withdraw", "workflow": "Conformance", "record": "urn:example:errand", "expect": 1 },
+        {
+          "do": "view",
+          "workflow": "Conformance",
+          "expect": {
+            "workflow": "Conformance",
+            "items": [{ "record": "urn:example:errand", "state": "doing", "waiting": [], "stalled": false }]
+          }
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "note": "A move is refused until its evidence is there, then made with those records as its evidence.",
+      "dataset": [{ "entity": "Errand", "id": "urn:example:errand", "fields": { "title": "Ship it" } }],
+      "steps": [
+        { "do": "install", "definition": "four-states", "expect": null },
+        {
+          "do": "move",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "to": "doing",
+          "expect": {
+            "outcome": "moved",
+            "state": "doing",
+            "moves": [{ "from": "todo", "to": "doing", "approvers": ["did:example:invoker"], "evidence": [] }]
+          }
+        },
+        {
+          "do": "move",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "to": "shipped",
+          "expect": { "outcome": "refused", "reason": "unmet", "state": "doing" }
+        },
+        {
+          "do": "create",
+          "entity": "Remark",
+          "id": "urn:example:remark",
+          "fields": { "text": "release note" },
+          "expect": null
+        },
+        {
+          "do": "link",
+          "entity": "Errand",
+          "id": "urn:example:errand",
+          "relation": "remarks",
+          "target": "urn:example:remark",
+          "expect": null
+        },
+        {
+          "do": "move",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "to": "shipped",
+          "settles": true,
+          "expect": {
+            "outcome": "moved",
+            "state": "shipped",
+            "moves": [
+              {
+                "from": "doing",
+                "to": "shipped",
+                "approvers": ["did:example:invoker"],
+                "evidence": ["urn:example:remark"]
+              }
+            ]
+          }
+        },
+        {
+          "do": "history",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "expect": [
+            { "from": "todo", "to": "doing", "approvers": ["did:example:invoker"], "evidence": [] },
+            {
+              "from": "doing",
+              "to": "shipped",
+              "approvers": ["did:example:invoker"],
+              "evidence": ["urn:example:remark"]
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "remove-refused-with-records",
+      "note": "A workflow a record is going through cannot be removed.",
+      "dataset": [{ "entity": "Errand", "id": "urn:example:errand", "fields": { "title": "Ship it" } }],
+      "steps": [
+        { "do": "install", "definition": "four-states", "expect": null },
+        {
+          "do": "start",
+          "workflow": "Conformance",
+          "record": "urn:example:errand",
+          "expect": { "record": "urn:example:errand", "state": "todo", "waiting": [], "stalled": false }
+        },
+        { "do": "remove", "workflow": "Conformance", "expect": { "refused": true } },
+        { "do": "list", "expect": [{ "name": "Conformance", "editable": true, "records": 1 }] }
+      ]
+    }
+  ]
+}
