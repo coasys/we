@@ -27,6 +27,7 @@ import {
   Calendar,
   Canvas,
   CaptureBar,
+  CapturePad,
   Card,
   CodeEditor, // Plainly, though it carries CodeMirror — see the registry entry below.
   CollapsedContent,
@@ -155,6 +156,8 @@ export const componentRegistry: ComponentRegistry = {
     done, and a template hands that to a recorder (the capture module's store) and writes the record.
   */
   CaptureBar,
+  // The bar's button at any size, drawn by the template: a large sign to hold and speak.
+  CapturePad,
   Card,
   /*
     A read-only code view, and CodeMirror behind it.

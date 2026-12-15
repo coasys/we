@@ -110,6 +110,25 @@
         "styles": { "type": "string" }
       }
     },
+    "CapturePad": {
+      "kind": "component",
+      "layers": [],
+      "props": {
+        "children": { "type": "string" },
+        "class": { "type": "string" },
+        "disabled": { "type": "boolean" },
+        "holdMs": { "type": "number" },
+        "kinds": { "type": "string" },
+        "label": { "type": "string" },
+        "onFiles": { "type": "function" },
+        "onVoiceCancel": { "type": "function" },
+        "onVoiceLock": { "type": "function" },
+        "onVoiceSend": { "type": "function" },
+        "onVoiceStart": { "type": "function" },
+        "recording": { "type": "boolean" },
+        "styles": { "type": "string" }
+      }
+    },
     "Card": { "kind": "component", "layers": ["layout", "visual", "flex", "typography", "state"], "props": {} },
     "CodeDisplay": {
       "kind": "component",
