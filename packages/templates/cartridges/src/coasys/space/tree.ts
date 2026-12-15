@@ -215,7 +215,6 @@ const knowledgeRoot = treeRow({
   open: { $: `!('${KNOWLEDGE_ROOT}' in local.closedRows)` },
   onOpenChange: { $toggleLocalIn: 'closedRows', value: KNOWLEDGE_ROOT },
   expandable: true,
-  badge: { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: ['root'] },
   children: [knowledgeItems],
 });
 
