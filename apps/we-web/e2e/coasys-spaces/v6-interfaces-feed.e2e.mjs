@@ -72,9 +72,8 @@ vertical('V6 interfaces: the Feed, page and canvas, a theme', (v) => {
     await canvas.waitFor({ timeout: SLOW });
     // A call is a place, never a card: the space's canvas has no node for it.
     assert.equal(await canvas.locator('.we-graph__node[data-type="origin"]').count(), 0, 'no node for the call');
-    // What the call found is on the space's canvas, in its "Not placed yet" tray. The canvas leaves off
-    // only the base kinds that make sense inside one conversation (`CONVERSATION_ONLY`, canvas.ts), and
-    // the package's classes are not among them.
+    // What the call found is on the space's canvas, in its "Not placed yet" tray: every kind the call
+    // can find, as on "This call".
     for (const title of titles) await canvas.getByText(title, { exact: true }).first().waitFor({ timeout: SLOW });
     const loose = await feedPositions(page);
 

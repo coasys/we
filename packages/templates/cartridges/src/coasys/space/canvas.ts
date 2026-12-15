@@ -114,9 +114,6 @@ const OPEN_RECORD_OR_CANVAS: SchemaProp = {
 /** Places, not records: a call, a channel, a board or a canvas is never a card, though it may hold a placement from before. */
 const PLACES = ['call', 'channel', 'board', 'canvas'].map((kind) => ({ type: 'CollectionBlock', 'data.kind': kind }));
 
-/** Kinds that only make sense inside one conversation: on the space canvas only where somebody placed one. */
-const CONVERSATION_ONLY = ['AgendaItem', 'DiscussionTopic', 'Position', 'Question'];
-
 /** A card as both canvases draw it before anything about the record says otherwise. */
 const CARD_STYLE = { style: { shape: 'card', width: 200, height: 140, content: 'record', contentMinZoom: 0.4 } };
 
@@ -371,9 +368,6 @@ const contentGraph = (made: boolean): SchemaNode => ({
             : {
                 canvas: CANVAS,
                 members: { id: { $: 'spaceSettings.currentSpace.root' }, via: 'children' },
-                // What the space keeps: what only makes sense inside one conversation stays on "This call"
-                // unless somebody placed it here.
-                without: CONVERSATION_ONLY,
                 // The canvases filed in the space, drawn as cards; calls and channels are left off by `hideWhere`.
                 also: ['CollectionBlock'],
               },
