@@ -31,6 +31,9 @@ writes it.
 | `space/marks.ts`                        | The live dot and the count pill the tree and the views share                                                                 |
 | `conversation.ts`                       | What a call is read into (agenda, topics, positions, questions, action items) and the flows they move through                |
 
+A second bundle, `project-management/` (State of Affairs and planning: shapes, the Work flow and four views of
+the `plan` slot), is DNA only and has its own README.
+
 The bundle is a build output (`bundles/coasys.bundle.json`, gitignored). `pnpm build` writes it; after a
 change, write it again on its own with:
 

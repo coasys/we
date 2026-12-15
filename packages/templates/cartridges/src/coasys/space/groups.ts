@@ -252,8 +252,21 @@ const peoplePage = groupPage({
   ],
 });
 
+/**
+ * The plan: the part of the space a project-management bundle's views are drawn in — the goals, the
+ * backlog, the board and a work item. Without a view chosen it says where they are, since the views
+ * are the bundle's and a space without the bundle has none.
+ */
+const planPage = groupPage({
+  path: '/plan',
+  title: 'Plan',
+  icon: 'kanban',
+  empty: { when: 'true', note: 'Choose a view of the plan under Social DNA, in the Project management bundle.' },
+  cards: [],
+});
+
 /*
   No page lists the space's shapes, flows, templates or views: the sidebar lists them under Social DNA,
-  and each opens its own page.
+  and each opens its own page. The plan is the one page that is only a slot, for the views of a bundle.
 */
-export const groupRoutes: RouteSchema[] = [channelsPage, callsPage, peoplePage];
+export const groupRoutes: RouteSchema[] = [channelsPage, callsPage, peoplePage, planPage];

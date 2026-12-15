@@ -35,6 +35,7 @@ packages/app-shell/src/shared/registries/seedExamples.generated.ts
 # untracked one).
 bundles/coasys.bundle.json
 bundles/field-guide.bundle.json
+bundles/project-management.bundle.json
 bundles/tool-library.bundle.json
 bundles/examples/field-notes.example.json
 bundles/examples/hollyhock.example.json

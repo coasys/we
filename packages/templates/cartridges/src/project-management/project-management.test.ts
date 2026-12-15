@@ -1,0 +1,318 @@
+/**
+ * The project-management bundle: its two classes, its flow, and that each of its four views draws
+ * the seed data — Alice, Bob and Carol planning an open beta, with links under
+ * `https://github.com/example/app/`.
+ */
+import {
+  buildValidationContext,
+  contextData,
+  evaluateExpression,
+  listFunctions,
+  parseExpression,
+  readBundle,
+  type SchemaNode,
+  type SchemaProp,
+  validateSemantic,
+  withEntities,
+} from '@we/schema-shared';
+import { describe, expect, it } from 'vitest';
+
+import { cartridgeBundles } from '../bundles.ts';
+import { BUNDLE_ID, flatten, projectManagementBundle, projectManagementShapes } from './index.ts';
+import { FLOW, STEPS, workFlow } from './model.ts';
+import { backlogView, boardView, goalsView, itemView, planViews } from './views.ts';
+
+type Entity = {
+  extends?: string;
+  extractable?: boolean;
+  interpretationHint?: string;
+  properties: Record<string, { type: string; predicate: string; interpretationHint?: string; options?: string[] }>;
+  relations?: Record<
+    string,
+    {
+      target: string;
+      cardinality: string;
+      predicate: string;
+      containment?: boolean;
+      interpretationHint?: string;
+      ordered?: boolean;
+    }
+  >;
+};
+
+const entityOf = (name: string): Entity => {
+  const shape = projectManagementShapes.find((s) => s.name === name)!;
+  return (shape.manifest as { entities: Record<string, Entity> }).entities[name];
+};
+
+describe('the classes', () => {
+  it('has the State of Affairs class on its soa:// predicates, extending WeNode', () => {
+    const soa = entityOf('StateOfAffair');
+    expect(soa.extends).toBe('WeNode');
+    expect(soa.extractable).toBe(true);
+    expect(Object.fromEntries(Object.entries(soa.properties).map(([k, v]) => [k, v.predicate]))).toEqual({
+      title: 'soa://title',
+      modality: 'soa://modality',
+      description: 'soa://description',
+      status: 'soa://status',
+      confidence: 'soa://confidence',
+      priority: 'soa://priority',
+      assignee: 'soa://assignee',
+      tags: 'soa://tags',
+      source: 'soa://source',
+    });
+    expect(soa.properties.modality.options).toEqual(['belief', 'observation', 'intention', 'vision', 'plan', 'skill']);
+  });
+
+  it('is the goal tree by containment, with no second tree relation', () => {
+    const { children, ...links } = entityOf('StateOfAffair').relations!;
+    expect(children).toMatchObject({ containment: true, ordered: true, cardinality: 'many' });
+    expect(Object.keys(links).sort()).toEqual(
+      ['blocks', 'contradicts', 'enables', 'refines', 'requires', 'same', 'similar', 'supports'].sort(),
+    );
+    // Every one is many-valued and keeps the predicate SoA v1 gives it; rel_parent is the containment.
+    for (const [name, link] of Object.entries(links)) {
+      expect(link).toMatchObject({ target: 'StateOfAffair', cardinality: 'many', predicate: `soa://rel_${name}` });
+    }
+    expect(JSON.stringify(entityOf('StateOfAffair'))).not.toContain('rel_parent');
+  });
+
+  it('has the work item: priority, rank, size, owner, due and link, under a node', () => {
+    const item = entityOf('WorkItem');
+    expect(item.extends).toBe('WeNode');
+    expect(Object.keys(item.properties).sort()).toEqual(
+      ['description', 'due', 'link', 'owner', 'priority', 'rank', 'size', 'title'].sort(),
+    );
+    expect(item.properties.priority.options).toEqual(['urgent', 'high', 'medium', 'low']);
+    expect(item.properties.size.options).toEqual(['S', 'M', 'L']);
+    expect(item.properties.rank.type).toBe('number');
+  });
+
+  it('keeps the two on separate predicates, so no property of one reads as the other', () => {
+    const soa = Object.values(entityOf('StateOfAffair').properties).map((p) => p.predicate);
+    const work = Object.values(entityOf('WorkItem').properties).map((p) => p.predicate);
+    expect(soa.filter((p) => work.includes(p))).toEqual([]);
+  });
+
+  it('says how to read every class, property and relation', () => {
+    for (const name of ['StateOfAffair', 'WorkItem']) {
+      const entity = entityOf(name);
+      expect(entity.interpretationHint, `${name} has no hint`).toBeTruthy();
+      for (const [prop, spec] of Object.entries(entity.properties)) {
+        expect(spec.interpretationHint, `${name}.${prop} has no hint`).toBeTruthy();
+      }
+      for (const [rel, spec] of Object.entries(entity.relations ?? {})) {
+        expect(spec.interpretationHint, `${name}.${rel} has no hint`).toBeTruthy();
+      }
+    }
+  });
+});
+
+describe('the Work flow', () => {
+  it('has five steps in order and five moves', () => {
+    expect(workFlow.name).toBe(FLOW);
+    expect(workFlow.entities).toEqual(['WorkItem']);
+    expect(workFlow.states.map((s) => s.name)).toEqual([...STEPS]);
+    expect(workFlow.transitions.map((t) => `${t.from} → ${t.name} → ${t.to}`)).toEqual([
+      'Backlog → Make ready → Ready',
+      'Ready → Start → Doing',
+      'Doing → Ask for review → Review',
+      'Review → Finish → Done',
+      'Review → Send back → Doing',
+    ]);
+    for (const state of workFlow.states) expect(state.hint, `${state.name} has no hint`).toBeTruthy();
+  });
+});
+
+describe('the bundle', () => {
+  const bundle = projectManagementBundle();
+
+  it('reads cleanly, as its own bundle with shapes, a flow and four views and nothing else', () => {
+    const read = readBundle(JSON.parse(JSON.stringify(bundle)));
+    expect(read.problems).toEqual([]);
+    expect(bundle.id).toBe('project-management');
+    expect(bundle.name).toBe('Project management');
+    expect(bundle.recordTypes?.map((t) => t.name)).toEqual(['StateOfAffair', 'WorkItem']);
+    expect(bundle.workflows?.map((f) => f.name)).toEqual(['Work']);
+    expect(bundle.templates?.map((t) => t.id)).toEqual(['goals', 'backlog', 'board', 'item']);
+    expect(bundle.app).toBeUndefined();
+    expect(bundle.theme).toBeUndefined();
+    expect(bundle.display).toEqual({ spaces: 'theirs' });
+  });
+
+  it('is one of the bundles built into a deployment', () => {
+    expect(cartridgeBundles().map((b) => b.id)).toContain(BUNDLE_ID);
+  });
+
+  it('has views that are valid once its shapes are known', () => {
+    const context = withEntities(buildValidationContext(contextData), ['StateOfAffair', 'WorkItem']);
+    const errors = planViews.flatMap((view) =>
+      validateSemantic(view, context)
+        .errors.filter((e) => e.severity === 'error')
+        .map((e) => `${view.id}: ${e.path}: ${e.message}`),
+    );
+    expect(errors).toEqual([]);
+  });
+
+  it('has views that say they draw the space, so the plan slot can take them', () => {
+    for (const view of planViews) {
+      expect(view.meta.role).toBe('view');
+      expect(view.meta.draws).toEqual([{ subject: 'space' }]);
+      expect(view.meta.name).toBeTruthy();
+      expect(view.meta.icon).toBeTruthy();
+    }
+  });
+});
+
+// ─── Drawing the views with the seed data ───────────────────────────────────────────────────────
+
+const { goals, items } = flatten();
+
+/** The Work flow as the store holds it: one run per work item, at the step the seed puts it. */
+const runs = items.map((item) => ({ record: item.id, state: item.at }));
+
+interface Drawn {
+  /** Every string drawn, in order: text, badges, button labels. */
+  texts: string[];
+  /** Every address a link points at. */
+  hrefs: string[];
+}
+
+/**
+ * Draw a view the way the renderer does, down to what a person reads: `$if` picks a branch, `$each`
+ * repeats, and every `{ $ }` is evaluated over the store roots a space gives. Text and links are
+ * collected; nothing is styled.
+ */
+function draw(view: SchemaNode, roots: Record<string, unknown>, local: Record<string, unknown> = {}): Drawn {
+  const out: Drawn = { texts: [], hrefs: [] };
+  const state = {
+    ...Object.fromEntries(
+      Object.entries((view as { $localState?: Record<string, { initial?: unknown }> }).$localState ?? {}).map(
+        ([key, spec]) => [key, spec.initial],
+      ),
+    ),
+    ...local,
+  };
+  const queries = (view as { $queries?: Record<string, unknown> }).$queries ?? {};
+  const lists: Record<string, unknown> = {
+    goals,
+    items,
+    one: items.filter((w) => w.id === (roots.navigation as { params: { item?: string } }).params.item),
+  };
+  for (const name of Object.keys(queries)) state[name] ??= lists[name] ?? [];
+
+  const all: Record<string, unknown> = { ...roots, local: state };
+  const evaluate = (source: string, scope: Record<string, unknown>) =>
+    evaluateExpression(parseExpression(source), {
+      root: (name) => ({ bound: name in scope || name in all, value: name in scope ? scope[name] : all[name] }),
+      call: (name, args) =>
+        listFunctions()
+          .find((f) => f.name === name)
+          ?.impl(args, { context: {}, stores: {} }),
+    });
+  const value = (prop: SchemaProp | undefined, scope: Record<string, unknown>): unknown =>
+    prop && typeof prop === 'object' && !Array.isArray(prop) && '$' in prop
+      ? evaluate((prop as { $: string }).$, scope)
+      : prop;
+
+  const walk = (node: unknown, scope: Record<string, unknown>): void => {
+    if (node === null || node === undefined) return;
+    if (typeof node === 'string') {
+      out.texts.push(node);
+      return;
+    }
+    if (Array.isArray(node)) return node.forEach((child) => walk(child, scope));
+    const n = node as SchemaNode;
+    if (typeof n !== 'object') return;
+    if ('$' in n && typeof (n as { $?: unknown }).$ === 'string') {
+      const v = evaluate((n as { $: string }).$, scope);
+      if (v !== undefined && v !== null && v !== '') out.texts.push(String(v));
+      return;
+    }
+    const props = (n.props ?? {}) as Record<string, SchemaProp>;
+    if (n.type === '$if') {
+      walk(value(props.condition, scope) ? props.then : props.else, scope);
+      return;
+    }
+    if (n.type === '$each') {
+      const list = (value(props.items, scope) as unknown[]) ?? [];
+      list.forEach((entry, index) => {
+        walk(n.children, { ...scope, [String(props.as)]: entry, index });
+      });
+      return;
+    }
+    if (n.type === 'we-link') {
+      const href = value(props.href, scope);
+      if (href) out.hrefs.push(String(href));
+    }
+    if (n.type === 'we-modal' || n.type === 'formModal') return;
+    // A modal's dialog is closed until a button opens it, so its words are not on the page.
+    if (props.open !== undefined && !value(props.open, scope)) return;
+    walk(n.children, scope);
+  };
+  walk((view as { children?: unknown }).children, {});
+  return out;
+}
+
+const roots = (params: Record<string, string> = {}) => ({
+  navigation: { params, spacePath: '/space/plan' },
+  workflows: { runs: { [FLOW]: runs }, moves: { [FLOW]: {} } },
+});
+
+describe('the four views, drawn with the seed data', () => {
+  it('draws the goals as an outline: each goal, the work under it and how much is done', () => {
+    const { texts } = draw(goalsView, roots());
+    for (const goal of goals.slice(0, 6)) expect(texts).toContain(goal.title);
+    expect(texts).toContain('Sign in with a passkey on a new phone');
+    // A goal says how much of its work is done, counting the work in the goals under it.
+    expect(texts).toContain('2 of 4 done'); // People can talk in a space
+    expect(texts).toContain('2 of 15 done'); // Launch the open beta
+    expect(texts).toContain('Add work item');
+    // A grandchild shows in its own place, not only under the root.
+    expect(texts).toContain('Draw goals as a tree on the canvas');
+  });
+
+  it('draws the backlog in rank order, without what is done, with its links', () => {
+    const { texts, hrefs } = draw(backlogView, roots());
+    const titles = items.filter((w) => w.at !== 'Done').map((w) => w.title);
+    expect(titles).toHaveLength(13);
+    const drawn = texts.filter((text) => titles.includes(text));
+    expect(drawn).toEqual(titles);
+    expect(texts).not.toContain('Join a call from a shared link');
+    // The goal path under each title.
+    expect(texts).toContain('Launch the open beta › Identity works on every device');
+    expect(hrefs.length).toBeGreaterThan(5);
+    for (const href of hrefs) expect(href.startsWith('https://github.com/example/app/')).toBe(true);
+    expect(texts).toContain('#12');
+    expect(texts).toContain('#47');
+  });
+
+  it('draws the board as the five steps of the Work flow, each with its cards', () => {
+    const { texts } = draw(boardView, roots());
+    for (const step of STEPS) expect(texts).toContain(step);
+    // Doing holds three, and each card names its goal.
+    expect(texts).toContain('Write the call down as a transcript');
+    expect(texts).toContain('Show who is speaking');
+    // The owners the filter offers are the people planning.
+    for (const owner of ['Alice', 'Bob', 'Carol']) expect(texts).toContain(owner);
+  });
+
+  it('draws one work item with its step, link, owner, due date and goal', () => {
+    const item = items.find((w) => w.title === 'Link a second device from a QR code')!;
+    const { texts, hrefs } = draw(itemView, roots({ item: item.id }));
+    expect(texts).toContain(item.title);
+    expect(texts).toContain(item.description);
+    expect(hrefs).toContain('https://github.com/example/app/pull/47');
+    expect(texts).toContain('#47');
+    expect(texts).toContain('Bob');
+    expect(texts).toContain('2026-12-16');
+    expect(texts).toContain('Identity works on every device');
+    // The five steps as buttons, to move it to any of them.
+    for (const step of STEPS) expect(texts).toContain(step);
+  });
+
+  it('draws nothing of a work item when none is chosen', () => {
+    const { texts } = draw(itemView, roots());
+    expect(texts).not.toContain('Link a second device from a QR code');
+  });
+});

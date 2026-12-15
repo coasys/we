@@ -131,6 +131,11 @@ export interface InstalledBundleView {
   /** The names of the flows it brings. */
   flows: string[];
   /**
+   * The ids of the views it brings, as they land (`project-management--board`): a view's id in a slot's
+   * options, for a space's Social DNA to put each under the bundle that brought it.
+   */
+  views: string[];
+  /**
    * Whether the spaces this agent runs have what the app needs — its record types and sections.
    * `none` when it needs nothing or this agent runs no space; `done` when every one of them is set up;
    * `available` otherwise.
@@ -445,6 +450,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       from: 'deployment' as const,
       shapes: pieces.recordTypes.map((type) => type.name),
       flows: pieces.workflows.map((flow) => flow.name),
+      views: pieces.views.map((view) => view.id),
       setUp: setUpState(sources().find((s) => s.id === pieces.bundleId)!),
     })),
     ...installedList().map((entry) => ({
@@ -455,6 +461,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       from: entry.from,
       shapes: entry.recordTypes.map((type) => type.name),
       flows: (entry.workflows ?? []).map((flow) => flow.name),
+      views: entry.views,
       setUp: setUpState(sources().find((s) => s.id === entry.id)!),
     })),
   ]);

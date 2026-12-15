@@ -168,7 +168,7 @@ export type GroupPage = (typeof GROUP_PAGES)[number];
 export const groupPath = (page: GroupPage): string => `navigation.spacePath + '/${page}'`;
 
 /** The part of the space the page on screen is, as a view slot — the canvas when the page is none of them. */
-export const SLOT_ON_SCREEN = `{ canvas: 'canvas', '': 'channel', channels: 'channels', calls: 'calls', people: 'people', dna: 'dna', workflows: 'flows', person: 'person' }[${PAGE_EXPR}] ?? 'canvas'`;
+export const SLOT_ON_SCREEN = `{ canvas: 'canvas', '': 'channel', channels: 'channels', calls: 'calls', people: 'people', dna: 'dna', workflows: 'flows', plan: 'plan', person: 'person' }[${PAGE_EXPR}] ?? 'canvas'`;
 
 /**
  * The tree row that matches the address, as `we-tree`'s `selected` takes it: `<kind>|<id>`. Each row

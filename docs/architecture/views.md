@@ -167,8 +167,12 @@ different flow builder installs a view rather than forking the space template:
 community's (`Space.slotViews`, chosen under Settings → a space → Views → Default views, written by
 `core.setSlotView`), then the template's `default`.
 
-**Where they are listed.** The Coasys sidebar lists every view under Social DNA, under "This space"
-(a bundle's data does not say which views it brings), after its Shapes and Flows. Pressing one shows it
+**Where they are listed.** The Coasys sidebar lists every view under Social DNA. A view a bundle brings
+sits under that bundle's row, in its Views list (`InstalledBundleView.views`, the ids as they land,
+`<bundle>--<piece>`); every other view sits under "This space", after its Shapes and Flows. Only the
+views of the `plan` slot are listed under a bundle: the project-management bundle brings four. A view
+that draws the space fits every slot that shows the space, so these views are offered in the switcher of
+each such slot; a `plan` subject for `draws` would narrow that. Pressing one shows it
 in its part, and its pencil edits it. An admin drags a row from there into the Space list under the
 Feed and Calls, which is the space's own, ordered list of placed views: `Space.placedViews`, a list of
 `<slot id>|<view id>` pairs written by `core.placeView` and `core.removePlacedView`. It is not

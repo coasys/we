@@ -10,7 +10,7 @@
     "appId": "org.coasys.app",
     "icon": "packages/templates/cartridges/src/coasys/assets/icon.svg"
   },
-  "bundles": ["coasys"],
+  "bundles": ["coasys", "project-management"],
   "examples": ["field-notes", "shared-ground", "hollyhock"],
   "contentSecurity": {
     "images": ["https://coasys.org"],

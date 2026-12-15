@@ -193,6 +193,9 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     // Beside the deployment's own, which are built in.
     const fromFiles = () => store.installed().filter((entry) => entry.from === 'file');
     expect(fromFiles().map((entry) => entry.id)).toEqual(['garden']);
+    // Each entry says which views it brings, for a space's Social DNA to list them under it; a shell is not one.
+    expect(fromFiles()[0].views).toEqual([]);
+    expect(store.installed().every((entry) => Array.isArray(entry.views))).toBe(true);
 
     // The same file again changes nothing, and says so rather than offering a button.
     await store.installFromFile(fileOf(GARDEN));

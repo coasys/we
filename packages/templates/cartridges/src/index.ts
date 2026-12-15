@@ -15,4 +15,5 @@ export { bundleFileName, cartridgeBundles } from './bundles.ts';
 export { shape, toBundle, toFixture } from './cartridge.ts';
 export { coasys } from './coasys/index.ts';
 export { fieldGuide } from './field-guide/index.ts';
+export { projectManagementBundle, projectManagementShapes } from './project-management/index.ts';
 export { toolLibrary } from './tool-library/index.ts';

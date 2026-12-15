@@ -316,7 +316,7 @@ const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
  * part, named in the host's dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
  */
 /** Where each part of the space that has a page of its own is, for a view row to go to. */
-const SLOT_PAGES = `{ canvas: '/canvas', channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
+const SLOT_PAGES = `{ canvas: '/canvas', channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows', plan: '/plan' }`;
 
 /** Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions. */
 const showViewIn = (slot: string, view: string): SchemaProp[] => [
@@ -340,10 +340,24 @@ const VIEW_OF = "split(event.detail.value, '|')[2]";
 
 /**
  * Every view of every slot, as `{ slot, option }`: what a view row draws. They are listed under Social DNA,
- * where they are edited; a view a bundle brings would sit under its bundle, but a bundle does not say
- * which views it brings, so they all sit under "This space".
+ * where they are edited. A view a bundle brings sits under its bundle (`bundleViews`); the rest, the
+ * space's own, sit under "This space".
  */
-const ALL_VIEWS = 'flat(spaceSettings.viewSlots.map(s, s.options.map(o, { slot: s, option: o })))';
+const EVERY_VIEW = 'flat(spaceSettings.viewSlots.map(s, s.options.map(o, { slot: s, option: o })))';
+
+/** The views no bundle brought: the space's own. */
+const ALL_VIEWS = `${EVERY_VIEW}.filter(e, !weApp.bundles.installed.exists(b, e.option.id in b.views))`;
+
+/**
+ * The part of the space a bundle's views are shown in: the plan. A view that draws the space fits every
+ * part that shows the space, so a bundle's views would be listed once per part; they are listed in this
+ * one, where the bundle's row opens them.
+ */
+const BUNDLE_VIEW_SLOT = 'plan';
+
+/** A bundle's views, as `{ slot, option }`, for its row to list. */
+const bundleViews = (bundle: string) =>
+  `${EVERY_VIEW}.filter(e, e.slot.id == '${BUNDLE_VIEW_SLOT}' && e.option.id in ${bundle}.views)`;
 
 /**
  * The views the space has placed in its Space list, in its order, each as `{ slot, option }`. The list
@@ -645,6 +659,7 @@ const socialDnaRows: SchemaNode[] = [
         version: 'bundle.version',
         shapes: bundleShapes('bundle'),
         flows: bundleFlows('bundle'),
+        views: bundleViews('bundle'),
       }),
     ],
   },

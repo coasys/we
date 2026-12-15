@@ -1184,13 +1184,14 @@ describe('the Coasys cartridge', () => {
         ...inBundle,
         ...(thisSpace.children as Node[]).map((c) => (c.type === '$if' ? (c.props?.then as Node) : c)),
       ].filter((c) => c.type === 'we-tree-item' && c.props?.heading === true);
-      expect(headings.map(labelOf)).toEqual(['Shapes', 'Flows', 'Shapes', 'Flows', 'Views']);
+      // A bundle's row has the Views it brings, since the project-management bundle brings four.
+      expect(headings.map(labelOf)).toEqual(['Shapes', 'Flows', 'Views', 'Shapes', 'Flows', 'Views']);
       for (const heading of headings) {
         expect(heading.slot).toBe('children');
         expect(heading.props?.expandable).toBeUndefined();
       }
       // A bundle's headings have nothing to press; "This space"'s carry a + each (see below).
-      for (const heading of headings.slice(0, 2)) expect(JSON.stringify(heading)).not.toContain('onClick');
+      for (const heading of headings.slice(0, 3)) expect(JSON.stringify(heading)).not.toContain('onClick');
       // Each heading's value names its bundle, so two bundles' headings are never one row.
       expect(headings.every((h) => String((h.props?.value as { $: string }).$).startsWith("'bundlepart|' + "))).toBe(
         true,
@@ -1219,6 +1220,42 @@ describe('the Coasys cartridge', () => {
       // Every view of every slot is listed there, and the row counts them; it always opens.
       expect(JSON.stringify(thisSpace)).toContain('count(flat(spaceSettings.viewSlots');
       expect(thisSpace.props?.expandable).toBe(true);
+    });
+
+    it('lists a bundle\'s plan views under its row and keeps them out of "This space"', () => {
+      const evaluate = (source: string, roots: Record<string, unknown>) =>
+        evaluateExpression(parseExpression(source), {
+          root: (name) => ({ bound: name in roots, value: roots[name] }),
+          call: (name, args) =>
+            listFunctions()
+              .find((f) => f.name === name)
+              ?.impl(args, { context: {}, stores: {} }),
+        });
+      const brought = ['project-management--board', 'project-management--goals'];
+      const option = (id: string) => ({ id, name: id });
+      const slot = (id: string, ...ids: string[]) => ({ id, options: ids.map(option) });
+      const roots = {
+        spaceSettings: {
+          viewSlots: [slot('canvas', brought[0], 'my-map'), slot('plan', ...brought, 'my-map')],
+        },
+        weApp: { bundles: { installed: [{ id: 'project-management', views: brought }] } },
+        bundle: { id: 'project-management', views: brought },
+      };
+      const pairs = (node: Node) =>
+        (
+          evaluate((node.props!.items as { $: string }).$, roots) as Array<{
+            slot: { id: string };
+            option: { id: string };
+          }>
+        ).map((e) => `${e.slot.id}|${e.option.id}`);
+      const isList = (n: Node) => n.type === '$each' && n.props?.as === 'entry';
+      const [bundleEach] = sections()[2].tree.children as Node[];
+      const inBundle = look(bundleEach, isList)!;
+      const inSpace = look(thisSpaceRow(), isList)!;
+      // Under its bundle: the views the bundle brought, in its own slot.
+      expect(pairs(inBundle)).toEqual(['plan|project-management--board', 'plan|project-management--goals']);
+      // Under "This space": the space's own view in each slot, and none the bundle brought.
+      expect(pairs(inSpace)).toEqual(['canvas|my-map', 'plan|my-map']);
     });
 
     it('puts a + on each of "This space"\'s headings, and no action on its row or on a page row', () => {

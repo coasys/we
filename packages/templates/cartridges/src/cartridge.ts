@@ -118,15 +118,34 @@ export function shape(
     hint?: string;
     title?: string;
     summary?: string;
+    /** A model may mint records of this class from a call. */
+    extractable?: boolean;
+    /** A member that sets its own `predicate` keeps it; the others are minted under the namespace. */
     properties: Record<string, Record<string, unknown>>;
-    relations?: Record<string, { target: string; cardinality: 'one' | 'many' }>;
+    relations?: Record<
+      string,
+      {
+        target: string;
+        cardinality: 'one' | 'many';
+        predicate?: string;
+        /** The targets are this record's parts: the one containment WE's trees follow. */
+        containment?: boolean;
+        ordered?: boolean;
+        polymorphic?: boolean;
+        interpretationHint?: string;
+      }
+    >;
   },
 ): FixtureShape {
   const base = `we://shape/cartridge-${name.toLowerCase()}`;
   const snake = (member: string) => member.replace(/([a-z0-9])([A-Z])/g, '$1_$2').toLowerCase();
   const withPredicate = <T extends Record<string, unknown>>(members: Record<string, T>) =>
     Object.fromEntries(
-      Object.entries(members).map(([member, spec]) => [member, { ...spec, predicate: `${base}/${snake(member)}` }]),
+      Object.entries(members).map(([member, spec]) => [
+        member,
+        // Containment has one predicate on every backend, which the manifest adds itself.
+        spec.containment ? { ...spec } : { predicate: `${base}/${snake(member)}`, ...spec },
+      ]),
     );
   return {
     name,
@@ -139,6 +158,7 @@ export function shape(
           extends: 'WeNode',
           flag: { predicate: 'we://flag', value: `${base}/${snake(name)}` },
           ...(options.hint ? { interpretationHint: options.hint } : {}),
+          ...(options.extractable ? { extractable: true } : {}),
           properties: withPredicate(options.properties),
           relations: withPredicate(options.relations ?? {}),
           ...(options.title
