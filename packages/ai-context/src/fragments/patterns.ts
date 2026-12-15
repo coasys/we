@@ -713,6 +713,10 @@ offline outbox — wire one to the other, and say with \`submit\` what record ea
 - Children are drawn before the paperclip and hidden while recording — a switch, a picker.
 - Give \`maxMs\` to \`start\` as well as to the bar: the store stops the recording at its length itself,
   while the bar's own send at the length comes from no press and is refused by the gesture gate.
+- \`CapturePad\` is the bar's button at any size, drawn by its children: a large sign to hold and speak.
+  It takes \`kinds\` (\`voice\`, \`video\`, \`photo\`, \`file\`), \`recording\`, and the same voice events and
+  \`onFiles\`. A tap does the first kind that is not \`voice\`. Never draw a large microphone that is not
+  a pad: people press it.
 - \`modules.capture.laps\` and \`lapProgress\` count the moments a recording has filled, for a sign that
   fills as somebody speaks.
 

@@ -1,0 +1,42 @@
+// The capture bar's button at the size its box gives it, drawn by whatever is put in it.
+.we-capture-pad {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: var(--we-radius-pill, 9999px);
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  touch-action: none;
+  user-select: none;
+  -webkit-tap-highlight-color: transparent;
+  transition: transform 120ms ease-out;
+
+  // The press is the pad's, whatever is drawn in it.
+  > * {
+    pointer-events: none;
+  }
+
+  &:active,
+  &--recording {
+    transform: scale(1.03);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.5;
+  }
+
+  &:focus-visible {
+    outline: 3px solid var(--we-role-focus, var(--we-role-accent));
+    outline-offset: 6px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .we-capture-pad {
+    transition: none;
+  }
+}
