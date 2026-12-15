@@ -16,6 +16,7 @@ import {
   kindGlyph,
   landmark,
   landmarksQuery,
+  MANUAL_SIZE_CARD_RULES,
   newNoteModal,
   newThingChooser,
   PLACED_CARD_STYLE,
@@ -280,11 +281,12 @@ const callView: SchemaNode = {
             expansion: { maxNodes: CANVAS_MAX_CARDS },
             backdrop: { pattern: 'dots', gap: 24 },
             // The sized rules before the placed one, as the Feed canvas orders them — a size somebody
-            // chose still wins. See `SIZE_CARD_RULES`.
+            // chose still wins. See `SIZE_CARD_RULES`. Always freeform here: the rule set scoped to
+            // this view's own mode, not the mode the Feed beside it happens to be in.
             nodeStyle: [
               CARD_STYLE,
               KIND_CARD_RULES,
-              SIZE_CARD_RULES,
+              MANUAL_SIZE_CARD_RULES,
               { style: PLACED_CARD_STYLE },
               ...SUGGESTION_STYLES,
             ],

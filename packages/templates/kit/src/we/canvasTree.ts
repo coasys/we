@@ -559,6 +559,24 @@ export function treeArrange(canvas: SchemaProp): SchemaProp {
 }
 
 /**
+ * `SIZE_CARD_RULES` parameterised on the tree-mode expression — see the rule below for what the two
+ * `when` branches mean. A view that is always freeform passes `'false'`: the mode the rule reads is
+ * the *host's*, and a second graph on the same data shares the host's locals without sharing the
+ * layout they pick.
+ */
+export function sizeCardRules(treeOn: string): SchemaProp {
+  return {
+    $:
+      `(${SIZE_BY_CONTENTS}) ? [` +
+      `{ when: (${treeOn}) ? { 'data.sizeForm': 'dot' } :` +
+      ` { 'data.sizeForm': 'dot', 'data.canvasWidth': { exists: false } },` +
+      ` style: { shape: 'circle', size: 12, labelMinZoom: 1000 } },` +
+      `{ style: { width: { from: 'data.sizeWidth' }, height: { from: 'data.sizeHeight' },` +
+      ` contentScale: { from: 'data.sizeScale' } } }] : []`,
+  };
+}
+
+/**
  * The drawing "size by contents" asks for on top of a card's own data — see `SIZE_BY_CONTENTS`.
  *
  * Two rules, in one entry for a `nodeStyle` list, after the cluster rule and before the placed one so
@@ -581,15 +599,14 @@ export function treeArrange(canvas: SchemaProp): SchemaProp {
  * A cluster carries no stamp either: what a call's node holds is a different claim from the record's
  * own children, and the seed leaves the field off rather than let one be drawn as a leaf.
  */
-export const SIZE_CARD_RULES: SchemaProp = {
-  $:
-    `(${SIZE_BY_CONTENTS}) ? [` +
-    `{ when: (${TREE_ON}) ? { 'data.sizeForm': 'dot' } :` +
-    ` { 'data.sizeForm': 'dot', 'data.canvasWidth': { exists: false } },` +
-    ` style: { shape: 'circle', size: 12, labelMinZoom: 1000 } },` +
-    `{ style: { width: { from: 'data.sizeWidth' }, height: { from: 'data.sizeHeight' },` +
-    ` contentScale: { from: 'data.sizeScale' } } }] : []`,
-};
+export const SIZE_CARD_RULES: SchemaProp = sizeCardRules(TREE_ON);
+
+/**
+ * `SIZE_CARD_RULES` for a graph that is always freeform — a second view on the same data, like the
+ * call overlay on a canvas. Its dot condition is the freeform one unconditionally: a size somebody
+ * chose wins there exactly as it does on the canvas, whatever mode the canvas beside it is in.
+ */
+export const MANUAL_SIZE_CARD_RULES: SchemaProp = sizeCardRules('false');
 
 /**
  * A card's box: uniform in a tree, its own on the canvas.

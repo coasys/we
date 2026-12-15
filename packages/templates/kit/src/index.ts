@@ -113,6 +113,7 @@ export type { CanvasEditingOptions, CanvasSeedOptions, LensScope } from './we/ca
 export {
   BY_SIGNAL,
   CANVAS_CARD,
+  MANUAL_SIZE_CARD_RULES,
   SIGNAL_IN_FORCE,
   SIZE_BY_CONTENTS,
   SIZE_CARD_RULES,
