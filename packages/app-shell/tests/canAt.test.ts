@@ -177,4 +177,14 @@ describe('can and why, as one action of canAt', () => {
     expect(why({ action: 'RoleGrant.delete', record: mine }, host(s))?.why).toBe('append-only');
     expect(why({ action: 'TaskBlock.delete', record: mine }, host(s))).toBeNull();
   });
+
+  it('judge Wiring.edit by the rules, since a new version is written and no wiring is edited', () => {
+    const s = standing({ recordType: () => ({ relations: [], appendOnly: true }) });
+    const admin = { ...host(s), policy: () => ({ ...view(), roles: ['admin'] }) };
+    expect(can({ action: 'Wiring.edit' }, admin)).toBe(true);
+    expect(why({ action: 'Wiring.edit' }, host(s))?.why).toBe('not-permitted');
+    // The record itself is still kept as it was written.
+    const answer = canAt({ record: mine, entity: 'Wiring' }, admin) as CanAnswer;
+    expect(answer.closed.map((a) => a.why)).toContain('append-only');
+  });
 });
