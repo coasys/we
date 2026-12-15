@@ -20,7 +20,7 @@ export const aboutView: TemplateSchema = {
     // The pencil opens the host's space settings, where the host has them.
     requires: {
       catalogs: { core: '^1' },
-      contracts: { 'space-settings': '^0.5' },
+      contracts: { 'space-settings': '^0.6' },
       optionalContracts: { shell: '^0.7' },
     },
   },

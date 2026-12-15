@@ -6,7 +6,7 @@ import assert from 'node:assert/strict';
 import { createSpace } from '../steps/space.mjs';
 import { until, vertical, world } from './context.mjs';
 import { shaclNames, spacePerspective } from './dna.mjs';
-import { joinButton, openSpacePath, openSpaceSettings, treeRow } from './steps.mjs';
+import { joinButton, openSpacePath, openSpaceSettings, spaceTree, treeRow } from './steps.mjs';
 
 const SPACE = 'Coasys team';
 
@@ -25,10 +25,17 @@ vertical('V1 space: create, invite, join', (v) => {
     await page.getByText('Feed', { exact: true }).first().waitFor({ timeout: 120_000 });
     await page.getByText('A space starts with a conversation').first().waitFor();
     await page.getByText('Nothing said here yet.', { exact: false }).first().waitFor();
-    // Active flows at the top is what is running; the flows written are under Social DNA.
-    for (const row of [/^Feed/, /^Calls/, /^Active flows/, /^People 1/, /^Social DNA \d+/]) {
+    // Three trees: Knowledge, whose first row is the space itself (it opens the canvas); the Space list
+    // (the Feed and the calls); and Social DNA, with a row for "This space".
+    for (const row of [/^Feed/, /^Calls/]) {
       await treeRow(page, row).first().waitFor({ timeout: 30_000 });
     }
+    await treeRow(page, /\S/, 'Knowledge').first().waitFor({ timeout: 30_000 });
+    await treeRow(page, /^This space\b/, 'Social DNA')
+      .first()
+      .waitFor({ timeout: 30_000 });
+    // The members are a strip of faces above the search, not a group of the tree.
+    await page.getByRole('button', { name: 'People', exact: true }).first().waitFor({ timeout: 30_000 });
     await page.getByRole('button', { name: 'Send to the space' }).waitFor();
   });
 
@@ -57,17 +64,26 @@ vertical('V1 space: create, invite, join', (v) => {
       { timeout: 60_000, what: 'the ConversationTopic and Delivery workflows, installed with the space' },
     );
     assert.ok(workflows.some((w) => w.name === 'Delivery'));
-    // WE's built-in classes are listed in the tree, under Social DNA's Built in; a class's records are
-    // on its own page, opened from its row. Rows are opened from the keyboard, as the tree is.
+    // Social DNA holds a row for each bundle the space has and "This space"; each opens into Shapes,
+    // Flows and Views headings, and a shape's page is opened from its row. Rows are opened from the
+    // keyboard, as the tree is.
     const { page } = alice;
     await openSpacePath(page, shared, '/dna');
-    for (const group of [/^Social DNA \d+/, /^Built in \d+/, /^Blocks \d+/]) {
-      await treeRow(page, group).first().press('ArrowRight', { timeout: 60_000 });
+    await treeRow(page, /^This space\b/, 'Social DNA')
+      .first()
+      .press('ArrowRight', { timeout: 60_000 });
+    // The headings are labels over rows, not rows: they are not tree items, so they are found by text.
+    for (const heading of ['Shapes', 'Flows', 'Views']) {
+      // Every bundle holds the same headings; the visible one is under the row that was opened.
+      await spaceTree(page, 'Social DNA')
+        .getByText(heading, { exact: true })
+        .filter({ visible: true })
+        .first()
+        .waitFor({ timeout: 30_000 });
     }
-    // The tree calls TaskBlock "Task"; the page it opens says which class that is.
-    await treeRow(page, /^Task$/).click({ timeout: 60_000 });
-    await page.waitForURL((url) => url.searchParams.get('dna') === 'model|TaskBlock');
-    await treeRow(page, /^Task states$/).click();
+    // WE's vocabulary classes are not in the tree; the page of one is opened by its address.
+    await openSpacePath(page, shared, '/dna?dna=model%7CTaskState');
+    await page.waitForURL((url) => url.searchParams.get('dna') === 'model|TaskState');
     for (const row of ['To do', 'Doing', 'Done']) {
       await alice.page
         .getByRole('button', { name: new RegExp(`^${row}\\b`) })
@@ -122,12 +138,12 @@ vertical('V1 space: create, invite, join', (v) => {
     for (const who of [alice, bob]) {
       const { app } = await world();
       await who.page.goto(`${app.url}/space/${shared.replace('neighbourhood://', '')}/people`);
-      await treeRow(who.page, /^People 2/).waitFor({ timeout: 180_000 });
+      // The People page lists each member as a card.
       for (const name of ['Alice', 'Bob']) {
         await who.page
           .getByRole('button', { name: new RegExp(`${name}$`) })
           .first()
-          .waitFor({ timeout: 120_000 });
+          .waitFor({ timeout: 180_000 });
       }
     }
     const others = await until(

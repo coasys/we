@@ -190,6 +190,7 @@ const EDITOR_LAYER_FOR_KEY: Record<string, PropLayer> = {
   overflowY: 'size',
   scrollbarWidth: 'size',
   scrollbarGutter: 'size',
+  zoom: 'size',
   // Position — positioning in the page flow
   position: 'position',
   top: 'position',

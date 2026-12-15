@@ -1335,7 +1335,7 @@ const TABS = [
   { key: 'appearance', label: 'Appearance', icon: 'palette' },
   { key: 'features', label: 'Features', icon: 'puzzle-piece' },
   { key: 'vocabulary', label: 'Vocabulary', icon: 'book-open-text' },
-  { key: 'workflows', label: 'Workflows', icon: 'flow-arrow' },
+  { key: 'workflows', label: 'Flows', icon: 'flow-arrow' },
   { key: 'status', label: 'Status', icon: 'pulse' },
 ];
 
@@ -1722,7 +1722,7 @@ export function spaceSettingsBody(id: SchemaProp, chrome: SchemaNode[], fill?: b
                       ),
 
                       /*
-                    Workflows — the rules the space's work moves by, and who has to agree. Read from
+                    Flows — the rules the space's work moves by, and who has to agree. Read from
                     the open dataset like Vocabulary, so it answers for the space you are in.
                   */
                       tabPanel(

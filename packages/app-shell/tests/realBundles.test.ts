@@ -5,6 +5,7 @@
 import { readdirSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 
+import { liveHostNames } from '@shared/bundles/hostNames';
 import { judgeBundle } from '@shared/bundles/judgeBundle';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { readBundle } from '@we/schema-shared';
@@ -20,13 +21,14 @@ describe.each(files)('%s', (file) => {
     expect(read.problems).toEqual([]);
   });
 
-  it('would install with nothing refused', () => {
+  it('would install with nothing refused, every name its templates use listed and provided', () => {
     const judged = judgeBundle(read.bundle!, {
       requiredBy: () => [],
       hasModule: () => true,
       moduleInstalled: () => true,
       moduleName: (id) => id,
       vocabulary: CORE_MANIFEST.entities,
+      names: liveHostNames(() => true),
     });
     expect(judged.refusals).toEqual([]);
   });

@@ -5,7 +5,7 @@
  * expression can be and which steps sit inside which.
  */
 import type { OneOfEntry, OperationCategory, OperationStep, OperationVerb } from '@we/backend-shared';
-import { stepVerb } from '@we/backend-shared';
+import { classOfName, GOVERNANCE_CLASSES, stepVerb } from '@we/backend-shared';
 import { isExpressionToken } from '@we/expressions';
 
 export { isExpressionToken };
@@ -30,8 +30,14 @@ export function stepParts(step: OperationStep): { verb: OperationVerb; body: Rec
   return { verb, body: (step as unknown as Record<string, Record<string, unknown>>)[verb] };
 }
 
-/** The protected entities: what decides who may write is never written by an operation. */
-export const PROTECTED_ENTITIES: ReadonlySet<string> = new Set(['Policy', 'Role', 'RoleGrant', 'RoleRevocation']);
+/**
+ * The names of the protected entities: what decides who may write is never written by an operation.
+ * They are protected by class (`isProtectedEntity`), and these are WE's names for those classes, as a
+ * vector file lists them.
+ */
+export const PROTECTED_ENTITIES: ReadonlySet<string> = new Set(
+  [...GOVERNANCE_CLASSES].map((iri) => iri.slice(classOfName('').length)),
+);
 
 /** The names every operation reads besides its params and what its steps bound. */
 export const INVOCATION_NAMES: readonly string[] = ['invoker', 'invokerDids', 'invokedAt'];

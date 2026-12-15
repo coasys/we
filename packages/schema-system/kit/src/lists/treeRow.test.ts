@@ -21,6 +21,29 @@ describe('a tree row', () => {
     expect(item.slot).toBeUndefined();
   });
 
+  it('marks a heading for the tree item, which then cannot be chosen', () => {
+    expect(row({ value: 'h', label: 'Shapes', heading: true }).props?.heading).toBe(true);
+    expect(row({ value: 'r', label: 'Row' }).props).not.toHaveProperty('heading');
+  });
+
+  it('makes only its glyph and label the grab area of a sortable when told it is grabbed', () => {
+    const grabbed = row({
+      value: 'v',
+      label: 'Map',
+      icon: 'map-trifold',
+      grab: true,
+      actions: [{ icon: 'x', tooltip: 'Remove', onClick: { $invoke: 'a.b' } }],
+    });
+    const [first, ...rest] = grabbed.children?.[0].children ?? [];
+    expect(first.type).toBe('div');
+    expect(first.props).toHaveProperty('data-we-handle', '');
+    expect((first.children ?? []).map((c) => c.type)).toEqual(['we-icon', 'we-text']);
+    // The action stays outside the handle, so pressing it never starts a drag.
+    expect(rest.map((c) => c.type)).toEqual(['we-tooltip']);
+    const plain = row({ value: 'v', label: 'Map', icon: 'map-trifold' }).children?.[0].children ?? [];
+    expect(JSON.stringify(plain)).not.toContain('data-we-handle');
+  });
+
   it('puts itself in its parent’s children slot when nested', () => {
     expect(row({ value: 'a', label: 'A', nested: true }).slot).toBe('children');
   });
