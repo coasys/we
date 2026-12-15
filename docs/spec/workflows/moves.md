@@ -18,7 +18,8 @@ state of the workflow.
 
 `move(workflow, record, to, { from?, note? })` is one person asking for the record to move to `to`.
 Asking and agreeing are the same act: the first ask proposes the move, and each later ask by another
-person agrees with it.
+person agrees with it. An ask is the asker's vote **for** the move, and replaces any vote of theirs
+against it or abstaining on it ([Voting against](#voting-against)).
 
 1. The ask is judged by the dataset's policy ([Who may ask](#who-may-ask)): the entry as `F.start`
    when the record is not in the workflow, and the ask itself unless the record already stands at
@@ -26,12 +27,13 @@ person agrees with it.
 2. If the record is not in the workflow, it enters ([above](#entering-a-workflow)).
 3. If no transition goes from where the record stands to `to`, the ask is refused
    (`not-allowed`), and nothing is written.
-4. If `to`'s approvals requirement counts an unwired slot ([Approvals](definition.md#approvals)), the
+4. If `to`'s approvals requirement counts an unwired slot, anywhere in its rule, ([Approvals](definition.md#approvals)), the
    ask is refused (`unwired`, carrying the `slot`), and nothing is written: nobody could agree to it.
 5. If `to`'s evidence requirements do not hold, the ask is refused (`unmet`), and nothing is written.
 6. The ask is recorded. If the record already stands at `to`, the outcome is `moved` with no moves.
-7. If `to`'s approvals requirement is met by the asks recorded for this move (distinct people, counted
-   only where its `from` names them), the record moves: the outcome is `moved`, and the move is
+7. If `to`'s approvals requirement holds over the votes recorded for this move — its `count` of
+   distinct people, counted only where its `from` names them, or its
+   [rule](definition.md#consensus-rules) — the record moves: the outcome is `moved`, and the move is
    recorded with the people whose asks made it and the evidence that met the requirements.
 8. Otherwise the outcome is `waiting`, with who has asked so far.
 
@@ -47,6 +49,7 @@ Asking is judged by the dataset's [policy](../policy/README.md) like any write, 
 | putting a record into the workflow, by `start` or by a first move                 | `F.start`      |
 | asking for a move into `to` that nobody else has asked for out of where it stands | `F.to.propose` |
 | asking for a move into `to` that somebody else has asked for already              | `F.to.vote`    |
+| voting against a move into `to`, or abstaining on it                              | `F.to.vote`    |
 
 The record a flow action is on is the record being moved: `author` and a `record` condition read it.
 Asking again for a move you alone have asked for is `propose` again.
@@ -72,6 +75,7 @@ that has not derived it): a reader then falls back to what the record itself say
 
 | `reason`                                                        | Refused because                                                                                                                                                                                         |
 | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `not-asked`                                                     | A vote against, or an abstention, on a move nobody has asked for ([Voting against](#voting-against)).                                                                                                   |
 | `not-allowed`                                                   | No transition goes from where the record stands to `to`.                                                                                                                                                |
 | `unwired`                                                       | `to`'s approvals requirement counts a slot the dataset has not wired to anybody. Carries the `slot`.                                                                                                    |
 | `unmet`                                                         | `to`'s evidence requirements do not hold.                                                                                                                                                               |
@@ -80,9 +84,30 @@ that has not derived it): a reader then falls back to what the record itself say
 > **Open for the shared version.** Refusals an engine that derives state from replicated votes also
 > has: an ask out of a state the record has since left, a record the workflow does not hold. Such an engine's typed refusals name them.
 
+## Voting against
+
+`vote(workflow, record, to, value)` records the caller's vote against a move (`reject`) or their
+abstention on it (`abstain`). It never moves the record.
+
+1. The vote is judged by the dataset's policy as `F.to.vote` ([Who may ask](#who-may-ask)). If it is
+   refused, nothing is written.
+2. If nobody has asked for the move into `to` out of where the record stands, the vote is refused
+   (`not-asked`), and nothing is written: a vote is on a proposal, and proposing is asking.
+3. The vote is recorded as the caller's, replacing any ask of theirs for the move: **one vote per
+   person, and the last one counts**. The outcome is `waiting`, with the `approvers` so far.
+
+Whether a vote against stops a move is the rule's: a count ignores it, a majority weighs it against the
+votes for, `noVeto` is stopped by it ([Consensus rules](definition.md#consensus-rules)). A vote changes
+a rule's answer only from no to no, or from yes to no, so it never makes a move happen; but an ask that
+comes after it is judged over the votes as they then stand.
+
+A move with no votes for it left is no longer waiting: votes against a move nobody asks for are
+dropped with it.
+
 ## Withdrawing
 
-`withdraw(workflow, record)` takes back every ask the caller has made on the record's waiting moves,
+`withdraw(workflow, record)` takes back every vote the caller has on the record's waiting moves — for,
+against or abstaining —
 and answers with how many it took back. It never takes back another person's ask, and never undoes a
 move that happened. Withdrawing is how a stalled record is freed.
 
@@ -91,14 +116,14 @@ move that happened. Withdrawing is how a stalled record is freed.
 `watch(workflow)` gives every record going through the workflow, at once and again whenever that
 changes, including when another person's ask arrives. For each record:
 
-| Member         | Holds                                                                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------- |
-| `record`       | The record's id.                                                                                                                            |
-| `state`        | Where it stands, or `null` where the engine cannot say yet.                                                                                 |
-| `since`        | When it entered the workflow.                                                                                                               |
-| `lastActivity` | When anything last happened to it: it entered, a move was asked for, or a move was made.                                                    |
-| `waiting`      | The moves asked for out of where it stands: each `to`, its `approvers` (first asker first), when first asked, and the first asker's `note`. |
-| `stalled`      | Whether it is stalled.                                                                                                                      |
+| Member         | Holds                                                                                                                                                                         |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `record`       | The record's id.                                                                                                                                                              |
+| `state`        | Where it stands, or `null` where the engine cannot say yet.                                                                                                                   |
+| `since`        | When it entered the workflow.                                                                                                                                                 |
+| `lastActivity` | When anything last happened to it: it entered, a move was asked for, or a move was made.                                                                                      |
+| `waiting`      | The moves asked for out of where it stands: each `to`, its `approvers` (first asker first), its `rejecters` and `abstainers`, when first asked, and the first asker's `note`. |
+| `stalled`      | Whether it is stalled.                                                                                                                                                        |
 
 `history(workflow, record)` gives the moves the record has made, oldest first: each `from`, `to`, its
 `approvers`, when it was first asked for, its `evidence` (the ids of the records that met `to`'s
@@ -120,5 +145,5 @@ Implemented by: [`workflows.ts`](../../../packages/backend-system/shared/src/wor
 engine asks); [`spacePolicy.ts`](../../../packages/app-shell/src/shared/spacePolicy.ts)
 (`createFlowCheck`, which WE's host registers).
 Pinned by: `workflows.move-and-watch`, `workflows.enter-where-it-stands`,
-`workflows.waiting-and-withdraw`, `workflows.remove-refused-with-records`, `workflows.asks-judged` in
-the backend conformance suite.
+`workflows.waiting-and-withdraw`, `workflows.remove-refused-with-records`, `workflows.asks-judged`,
+`workflows.vote-against` and the `workflows.consensus.*` vectors in the backend conformance suite.

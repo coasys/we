@@ -1,0 +1,800 @@
+{
+  "about": "Consensus rules as cases: a rule, the role grants it counts against, the votes in the order cast; whether the rule holds over the last votes, and the vote at which an engine moves the record (null: never). Made from @we/backend-shared by src/consensusVectors.test.ts.",
+  "cases": [
+    {
+      "id": "at-least-met",
+      "about": "two leads accept",
+      "rule": {
+        "atLeast": 2,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:out",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 2
+    },
+    {
+      "id": "at-least-outsider",
+      "about": "somebody who is not a lead accepts; only one lead does",
+      "rule": {
+        "atLeast": 2,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:out",
+          "value": "accept"
+        }
+      ],
+      "holds": false,
+      "movesAt": null
+    },
+    {
+      "id": "at-least-revoked",
+      "about": "a lead whose grant was revoked accepts, and does not count",
+      "rule": {
+        "atLeast": 2,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:dan",
+          "revoked": true
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:dan",
+          "value": "accept"
+        }
+      ],
+      "holds": false,
+      "movesAt": null
+    },
+    {
+      "id": "at-least-changed-mind",
+      "about": "a lead accepts, then rejects: the last vote counts",
+      "rule": {
+        "atLeast": 2,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "reject"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 2
+    },
+    {
+      "id": "at-least-anybody",
+      "about": "no `of`: anybody counts",
+      "rule": {
+        "atLeast": 2
+      },
+      "grants": [],
+      "votes": [
+        {
+          "by": "did:example:out",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 1
+    },
+    {
+      "id": "ratio-met",
+      "about": "two of three leads is at least two thirds",
+      "rule": {
+        "ratio": 0.66,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 1
+    },
+    {
+      "id": "ratio-short",
+      "about": "one of three leads is short of a half",
+      "rule": {
+        "ratio": 0.5,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "reject"
+        }
+      ],
+      "holds": false,
+      "movesAt": null
+    },
+    {
+      "id": "ratio-revoked",
+      "about": "a revoked grant is not a holder: one of two leads is a half",
+      "rule": {
+        "ratio": 0.5,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat",
+          "revoked": true
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 0
+    },
+    {
+      "id": "ratio-no-holders",
+      "about": "nobody holds the role: zero accepts is at least the ratio of zero holders",
+      "rule": {
+        "ratio": 0.5,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [],
+      "votes": [
+        {
+          "by": "did:example:out",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 0
+    },
+    {
+      "id": "majority-met",
+      "about": "asked by somebody who is not a lead; one lead rejects, then two accept",
+      "rule": {
+        "majority": true,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:out",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:cat",
+          "value": "reject"
+        },
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 3
+    },
+    {
+      "id": "majority-tie",
+      "about": "one lead accepts, one rejects: a tie is not a majority",
+      "rule": {
+        "majority": true,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:out",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "reject"
+        },
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        }
+      ],
+      "holds": false,
+      "movesAt": null
+    },
+    {
+      "id": "majority-abstain",
+      "about": "an abstention counts neither way",
+      "rule": {
+        "majority": true,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:out",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "abstain"
+        },
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 2
+    },
+    {
+      "id": "every-met",
+      "about": "every lead accepts",
+      "rule": {
+        "every": true,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:cat",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 2
+    },
+    {
+      "id": "every-one-short",
+      "about": "one lead abstains",
+      "rule": {
+        "every": true,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:cat",
+          "value": "abstain"
+        }
+      ],
+      "holds": false,
+      "movesAt": null
+    },
+    {
+      "id": "every-revoked",
+      "about": "the lead who has not voted has had the role revoked",
+      "rule": {
+        "every": true,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat",
+          "revoked": true
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 1
+    },
+    {
+      "id": "every-no-holders",
+      "about": "nobody holds the role: every holder accepts, vacuously",
+      "rule": {
+        "every": true,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [],
+      "votes": [
+        {
+          "by": "did:example:out",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 0
+    },
+    {
+      "id": "no-veto-first-ask",
+      "about": "nothing rejects at the first ask, so the rule alone holds at once",
+      "rule": {
+        "noVeto": true,
+        "of": {
+          "role": "lead"
+        }
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 0
+    },
+    {
+      "id": "no-veto-vetoed",
+      "about": "two leads, and no lead against: one lead rejects, and two accepts do not move it",
+      "rule": {
+        "allOf": [
+          {
+            "atLeast": 2,
+            "of": {
+              "role": "lead"
+            }
+          },
+          {
+            "noVeto": true,
+            "of": {
+              "role": "lead"
+            }
+          }
+        ]
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:cat",
+          "value": "reject"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "accept"
+        }
+      ],
+      "holds": false,
+      "movesAt": null
+    },
+    {
+      "id": "no-veto-outsider",
+      "about": "a rejection by somebody who is not a lead is not a veto",
+      "rule": {
+        "allOf": [
+          {
+            "atLeast": 2,
+            "of": {
+              "role": "lead"
+            }
+          },
+          {
+            "noVeto": true,
+            "of": {
+              "role": "lead"
+            }
+          }
+        ]
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:out",
+          "value": "reject"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 2
+    },
+    {
+      "id": "all-of",
+      "about": "two leads, and no veto from anybody: blocked until the rejection is changed",
+      "rule": {
+        "allOf": [
+          {
+            "atLeast": 2,
+            "of": {
+              "role": "lead"
+            }
+          },
+          {
+            "noVeto": true
+          }
+        ]
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:out",
+          "value": "reject"
+        },
+        {
+          "by": "did:example:bob",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:out",
+          "value": "abstain"
+        },
+        {
+          "by": "did:example:cat",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 4
+    },
+    {
+      "id": "any-of",
+      "about": "every lead, or three people: three people accept",
+      "rule": {
+        "anyOf": [
+          {
+            "every": true,
+            "of": {
+              "role": "lead"
+            }
+          },
+          {
+            "atLeast": 3
+          }
+        ]
+      },
+      "grants": [
+        {
+          "role": "lead",
+          "agent": "did:example:ann"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:bob"
+        },
+        {
+          "role": "lead",
+          "agent": "did:example:cat"
+        }
+      ],
+      "votes": [
+        {
+          "by": "did:example:ann",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:out",
+          "value": "accept"
+        },
+        {
+          "by": "did:example:dan",
+          "value": "accept"
+        }
+      ],
+      "holds": true,
+      "movesAt": 2
+    }
+  ]
+}

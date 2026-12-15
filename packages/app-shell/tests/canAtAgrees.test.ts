@@ -276,6 +276,8 @@ async function send(
       case 'propose':
       case 'vote':
         return await refusalOf(() => workflows.move(dataset, entry.workflow!, subject.id, entry.to!));
+      case 'reject':
+        return await refusalOf(() => workflows.vote(dataset, entry.workflow!, subject.id, entry.to!, 'reject'));
       default:
         throw new Error(`no write for ${entry.kind}`);
     }
@@ -331,7 +333,7 @@ describe('canAt agrees with the writes', () => {
   }
 
   it('reached every kind of action and every reason between them', () => {
-    expect([...seen.kinds].sort()).toEqual(['add', 'delete', 'edit', 'propose', 'remove', 'start', 'vote']);
+    expect([...seen.kinds].sort()).toEqual(['add', 'delete', 'edit', 'propose', 'reject', 'remove', 'start', 'vote']);
     expect([...seen.reasons].sort()).toEqual([
       'append-only',
       'condition',

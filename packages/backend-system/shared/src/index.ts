@@ -279,7 +279,11 @@ export {
   allowedMoves,
   approvalsFor,
   asksForMore,
+  consensusOf,
   evidenceFor,
+  needsConsensus,
+  partHolders,
+  resolveWho,
   isFinalState,
   isSlotRef,
   itemFor,
@@ -309,6 +313,8 @@ export type {
   WorkflowView,
   Proposal,
 } from './workflows';
+export type { ConsensusRule, HoldersOf, Tally, VoteValue, Who } from './consensus';
+export { consensusHolds, isPlainCount, isWho, mapWho, ruleProblems, whosOf } from './consensus';
 export type { CallPort, CallSessionOptions } from './call';
 export { MasterKeptError, NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUncertainError } from './identity';
 export { SELF_PERSONS } from './persons';

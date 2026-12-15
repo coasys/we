@@ -16,7 +16,10 @@ backend enforces it:
 - **A definition** is states, transitions and, per state, `requires` — a list of rule kinds:
   `approvals` (how many, and optionally from whom: the agents named by records of an entity, or a
   slot an app declares, `{ slot }`, which the space wires to one of its roles — see
-  [apps-as-data.md](./apps-as-data.md#slots)) and
+  [apps-as-data.md](./apps-as-data.md#slots); or, in place of a count, a consensus `rule` —
+  `atLeast`, `ratio`, `majority`, `every`, `noVeto`, combined by `allOf` / `anyOf`, each counting a
+  role, a part in the record, a slot, a query or anybody — judged by the one pure test
+  `consensusHolds` in `consensus.ts`, which both engines and `canAt()` share) and
   `evidence` (records of an entity that must exist, tied to the record `via` one of its relations by
   name, or by a field naming it).
 - **`move(workflow, record, to, { from, note })`** answers `moved`, `waiting`, `refused`
@@ -31,7 +34,13 @@ backend enforces it:
   `guard-unmet` and `contested`; any other refusal kind, and any error with status 500, is thrown. A
   slot still unwired is carried in the flow as a role whose class is `we://unwired-slot/<slot>`, so it
   reads back as the slot; the adapter refuses an ask into its state as `unwired` before asking.
-- **`withdraw`** takes back only the caller's own asks on moves still waiting — never a move that
+- **`vote(workflow, record, to, 'reject' | 'abstain')`** records the caller's vote against a move
+  somebody has asked for, or their abstention, as their last vote on it (an ask of theirs goes); judged
+  by the policy as `<workflow>.<to>.vote`, refused `not-asked` when nobody has asked. It never moves
+  the record. The in-memory engine judges every rule form and declares the `consensus` level; the graph
+  backend's adapter keeps a vote against as a link the voter signs beside the flow's accepts, and declares only
+  counts, so it refuses a definition with any other rule.
+- **`withdraw`** takes back only the caller's own votes on moves still waiting — never a move that
   happened.
 - **`watch`** reports each record's state (`null` when the backend cannot say yet), its waiting moves
   and whether it is stuck; **`history`** the moves it made, with the records that met each state's evidence requirements.
@@ -120,8 +129,8 @@ may start a workflow on a record and ask for a move, and anybody may take back t
 
 The task-state workflow is listed and shown read-only: it is written from the space's task states. A
 record moves through any workflow by `workflows.move(workflow, record, to, note?)`, which answers what
-the ask came to (`moved`, `waiting`, `not-allowed` …), and `workflows.withdraw` takes back the viewer's
-own ask. For the task-state workflow `move` is the one way a task's state changes where a state asks
+the ask came to (`moved`, `waiting`, `not-allowed` …), `workflows.reject` / `workflows.abstain` vote against or abstain, and `workflows.withdraw` takes back the viewer's
+own votes. For the task-state workflow `move` is the one way a task's state changes where a state asks
 for agreement: the board, Approve, an agent and Keep on a suggestion all call it. Once the move has
 happened the task's state is its run's, and nothing is written to the task; every read a template makes
 has the run's state in the task's `status` (`runStates.ts`); a board chains `ops.core.moveCard` with

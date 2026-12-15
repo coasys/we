@@ -53,6 +53,7 @@ import { CORE_MANIFEST } from '@we/entities/manifest';
 import { type LivePage as Page, type LiveQuery, RECORD_TYPE_KEY, type Snapshot } from '@we/query';
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 
+import { type ConsensusCase, describeConsensusVectors } from './consensusVectors';
 import { describeEmptyValues, EMPTY_VALUE_CASES, type EmptyValueCase } from './emptyValues';
 import { describeJsonValues, JSON_VALUE_CASES, type JsonValueCase } from './jsonValues';
 import {
@@ -145,6 +146,11 @@ export interface ConformanceSubject {
   dataset: DatasetHandle;
   /** The id the ports' context answers `selfId()` with. */
   agent: string;
+  /**
+   * Run `work` as another agent: the ports' context answers `selfId()` with `agent` until it settles.
+   * Absent where a backend speaks for one agent only; the cases needing several voters are then skipped.
+   */
+  as?: <T>(agent: string, work: () => Promise<T>) => Promise<T>;
 }
 
 export interface ConformanceHarness {
@@ -310,6 +316,7 @@ export const CONFORMANCE_CASES = [
   'workflows.asks-judged',
   'workflows.unwired',
   'workflows.revoked-holder',
+  'workflows.vote-against',
 ] as const;
 
 /**
@@ -328,7 +335,8 @@ export type ConformanceCase =
   | StagedCheckCase
   | TemplateQueryCase
   | OperationConformanceCase
-  | QueryVectorCase;
+  | QueryVectorCase
+  | ConsensusCase;
 
 /** A case of the query vectors, by its id in `vectors/query/query.json`. */
 export type QueryVectorCase = `query.${string}`;
@@ -1658,6 +1666,56 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
       );
     });
 
+    describe('workflows, votes against', () => {
+      test(
+        'workflows.vote-against',
+        'records a vote against a waiting move as the voter’s last vote, judged as a vote, and refuses one on a move nobody asked for',
+        async () => {
+          const workflows = subject.ports.workflows;
+          if (!workflows) return;
+          const voting: WorkflowDefinition = {
+            name: 'Voting',
+            entities: ['TaskBlock'],
+            states: [{ name: 'open' }, { name: 'decided', requires: [{ kind: 'approvals', count: 2 }] }],
+            transitions: [{ from: 'open', to: 'decided' }],
+          };
+          await workflows.install(subject.dataset, voting);
+          const task = (await model('TaskBlock').create(subject.dataset, { title: 'Decide it' })).id;
+          const asked: FlowAction[] = [];
+          const release = registerFlowActionCheck((action) => void asked.push(action));
+          try {
+            expect(await workflows.vote(subject.dataset, voting.name, task, 'decided', 'reject')).toMatchObject({
+              outcome: 'refused',
+              reason: 'not-asked',
+            });
+            expect(asked.map(({ verb, to }) => [verb, to])).toEqual([['vote', 'decided']]);
+            expect(await workflows.move(subject.dataset, voting.name, task, 'decided')).toMatchObject({
+              outcome: 'waiting',
+              approvers: [subject.agent],
+            });
+            // The asker changes their mind: their ask is gone, and with nobody asking, so is the move.
+            expect(await workflows.vote(subject.dataset, voting.name, task, 'decided', 'reject')).toMatchObject({
+              outcome: 'waiting',
+              approved: false,
+              approvers: [],
+            });
+            const views: WorkflowView[] = [];
+            const stop = await workflows.watch(subject.dataset, voting.name, (view) => void views.push(view));
+            try {
+              await eventually(
+                () => expect(itemFor(views.at(-1), task)).toMatchObject({ state: 'open', waiting: [] }),
+                settle,
+              );
+            } finally {
+              stop();
+            }
+          } finally {
+            release();
+          }
+        },
+      );
+    });
+
     describe('ephemeral', () => {
       test('ephemeral.no-echo', 'never delivers an agent its own ephemeral message', async () => {
         // Null is the contract's way of saying the capability is absent here, which is a legal
@@ -1685,4 +1743,5 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
   describeTemplateQueries(name, harness, timeout);
   describeOperations(name, harness, timeout);
   describeQueryVectors(name, harness, timeout, settle);
+  describeConsensusVectors(name, harness, timeout);
 }

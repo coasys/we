@@ -222,6 +222,14 @@ export interface WorkflowStore {
    * (`not-allowed`, `unmet`). The detail is `outcome`, as the engine said it.
    */
   move: (workflow: string, record: string, to: string, note?: string) => Promise<ActionOutcome>;
+  /**
+   * Vote against a move somebody has asked for, as this person's last vote on it — any ask of theirs
+   * for it goes. Pending (`approvals`) once recorded; refused `not-asked` when nobody has asked for the
+   * move, or by the space's rules, which judge it as a vote. Never moves the record.
+   */
+  reject: (workflow: string, record: string, to: string) => Promise<ActionOutcome>;
+  /** Abstain on a move somebody has asked for: neither for nor against, as this person's last vote. As `reject`. */
+  abstain: (workflow: string, record: string, to: string) => Promise<ActionOutcome>;
   withdraw: (workflow: string, record: string) => Promise<void>;
 
   /**
@@ -790,6 +798,32 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     return asOutcome(outcome, why ?? refusedBy);
   }
 
+  async function vote(
+    workflow: string,
+    recordId: string,
+    to: string,
+    value: 'reject' | 'abstain',
+  ): Promise<ActionOutcome> {
+    if (!to) throw new Error('A vote says which move it is on');
+    let outcome: MoveOutcome;
+    let refusedBy: string | undefined;
+    try {
+      // The task workflow's too: a vote never moves a task, so nothing is written to it either way.
+      const p = port();
+      const h = handle();
+      if (!p || !h) throw new Error('This space has no workflows');
+      const result = await p.vote(h, workflow, recordId, to, value);
+      outcome = readMoveResult(result);
+      if (result.outcome === 'refused' && 'refusal' in result) refusedBy = describeRefusal(result.refusal);
+    } catch (error) {
+      console.error('WorkflowStore: could not record that vote', error);
+      toasts.error('Could not record that vote');
+      throw error;
+    }
+    if (outcome === 'not-asked') toasts.error('Nobody has asked for that move');
+    return asOutcome(outcome, refusedBy);
+  }
+
   async function withdraw(workflow: string, recordId: string): Promise<void> {
     if (workflow === TASK_WORKFLOW) return taskWorkflow.withdrawTask(recordId);
     try {
@@ -897,6 +931,8 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     loadMoves,
     start,
     move,
+    reject: (workflow, record, to) => vote(workflow, record, to, 'reject'),
+    abstain: (workflow, record, to) => vote(workflow, record, to, 'abstain'),
     withdraw,
     save: saveWorkflow,
     remove: deleteWorkflow,

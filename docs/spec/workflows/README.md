@@ -47,11 +47,12 @@ executable content, no events other than asking for a move.
 
 ## Levels
 
-| Level         | What it holds                                                                                                        | Requires |
-| ------------- | -------------------------------------------------------------------------------------------------------------------- | -------- |
-| **core**      | Definitions, states and transitions; starting, moving, withdrawing, watching and history; moves with no requirement. | —        |
-| **approvals** | The `approvals` requirement.                                                                                         | core     |
-| **evidence**  | The `evidence` requirement, and a move's evidence recorded.                                                          | core     |
+| Level         | What it holds                                                                                                        | Requires  |
+| ------------- | -------------------------------------------------------------------------------------------------------------------- | --------- |
+| **core**      | Definitions, states and transitions; starting, moving, withdrawing, watching and history; moves with no requirement. | —         |
+| **approvals** | The `approvals` requirement.                                                                                         | core      |
+| **evidence**  | The `evidence` requirement, and a move's evidence recorded.                                                          | core      |
+| **consensus** | An approvals requirement's `rule` beyond a plain count, and votes against and abstentions counted by it.             | approvals |
 
 An engine refuses to install a definition using a requirement whose level it does not implement.
 
@@ -100,6 +101,7 @@ nothing done to them.
 | **Transition**  | A move a workflow allows, from one state to another.                                         |
 | **Requirement** | Something that must hold before a record enters a state.                                     |
 | **Ask**         | One person asking for a move. Asking again for a move already asked for is agreeing with it. |
+| **Vote**        | One person's last word on a waiting move: for it (an ask), against it, or abstaining.        |
 | **Move**        | A record going from one state to another, once what the state requires holds.                |
 | **Evidence**    | The records that met a state's evidence requirements when its move was asked for.            |
 

@@ -39,6 +39,7 @@
  * holds against a member who wants around it is the backend's to say — see
  * {@link WorkflowCapabilities.enforcement}.
  */
+import { type ConsensusRule, isPlainCount, ruleProblems, type Who, whosOf } from './consensus';
 import type { DatasetHandle } from './dataSource';
 import type { Refusal } from './policy';
 
@@ -109,13 +110,37 @@ export interface SlotRef {
   slot: string;
 }
 
-/** Distinct agents who count must ask for the move. */
+/**
+ * What the votes on a move into the state must come to. Either a count — `count` distinct people who
+ * count (`from`) must ask for it — or a {@link ConsensusRule} (`rule`), never both. A count is the rule
+ * `{ atLeast: count, of: from }`, which every engine enforces; a rule of another form is the
+ * `consensus` level ({@link WorkflowCapabilities.requirements}).
+ */
 export interface ApprovalsRequirement {
   kind: 'approvals';
-  /** At least 1. */
-  count: number;
+  /** At least 1. Absent when `rule` says what is needed. */
+  count?: number;
   /** Who counts: records naming them, or a slot of the app the workflow came with. Absent, anybody does. */
   from?: AgentQuery | SlotRef;
+  /** A test over the votes, in place of `count` and `from`. */
+  rule?: ConsensusRule;
+}
+
+/** The people holding a part in the record moved: involvements of one kind on it. */
+export function partHolders(kind: string): AgentQuery {
+  return { entity: 'Involvement', agentField: 'agent', where: { kind }, recordField: 'node' };
+}
+
+/**
+ * Who a rule's `Who` names, as an engine counts it: the query naming them, a slot, or `null` for
+ * anybody. A role is its grants less the revoked ones; a part, the involvements of its kind on the
+ * record moved.
+ */
+export function resolveWho(who: Who | undefined): AgentQuery | SlotRef | null {
+  if (who === undefined || who === 'members') return null;
+  if ('role' in who) return roleHolders(who.role);
+  if ('part' in who) return partHolders(who.part);
+  return who;
 }
 
 /** Whether who counts is named by a slot rather than by records. */
@@ -146,8 +171,11 @@ export interface EvidenceRequirement {
 /** One thing a state requires before a record may enter it. */
 export type Requirement = ApprovalsRequirement | EvidenceRequirement;
 
-/** The kinds of requirement there are — what {@link WorkflowCapabilities.requirements} lists. */
-export type RequirementKind = Requirement['kind'];
+/**
+ * The levels of requirement there are — what {@link WorkflowCapabilities.requirements} lists: the kinds
+ * of requirement, and `consensus`, for an approvals rule beyond a count and for votes against a move.
+ */
+export type RequirementKind = Requirement['kind'] | 'consensus';
 
 export interface WorkflowState {
   /** Unique within the workflow; letters, digits, `-` and `_`, not starting with `_`. */
@@ -205,8 +233,12 @@ export interface WorkflowSummary {
 /** A move somebody has asked for that has not happened. */
 export interface Proposal {
   to: string;
-  /** Everyone who has asked for it, the first asker first. Counted toward its approvals or not. */
+  /** Everyone whose last vote on it accepts it — who asked for it — the first asker first. Counted or not. */
   approvers: string[];
+  /** Everyone whose last vote on it rejects it, the first first. Absent: nobody. */
+  rejecters?: string[];
+  /** Everyone whose last vote on it abstains. Absent: nobody. */
+  abstainers?: string[];
   /** Milliseconds since the epoch, when first asked. */
   askedAt?: number;
   /** What the first asker said about it. */
@@ -270,6 +302,8 @@ export type MoveResult =
    * state's evidence requirements do not hold yet.
    */
   | { outcome: 'refused'; reason: 'not-allowed' | 'unmet'; state: string | null }
+  /** Nothing written: a vote against a move, or an abstention, on a move nobody has asked for. */
+  | { outcome: 'refused'; reason: 'not-asked'; state: string | null }
   /**
    * Nothing written: who counts toward entering the state is a slot of the app the workflow came with
    * that this space has not wired to one of its roles or kinds of involvement ({@link SlotRef}), so
@@ -357,8 +391,22 @@ export interface WorkflowPort {
    */
   move(dataset: DatasetHandle, workflow: string, record: string, to: string, opts?: MoveOptions): Promise<MoveResult>;
   /**
-   * Take back what the caller asked for on a record's waiting moves. Never touches anybody else's ask,
-   * nor a move that has happened. Resolves with how many asks were withdrawn.
+   * Vote against a waiting move (`reject`), or abstain on it: the caller's last vote on the move,
+   * replacing an ask they made for it. Refused `not-asked` when nobody has asked for the move. Judged
+   * by the policy as `<workflow>.<to>.vote`, as agreeing is. A vote against never moves a record, so
+   * the outcome is `waiting` or a refusal. The `consensus` level.
+   */
+  vote(
+    dataset: DatasetHandle,
+    workflow: string,
+    record: string,
+    to: string,
+    value: 'reject' | 'abstain',
+  ): Promise<MoveResult>;
+  /**
+   * Take back every vote the caller made on a record's waiting moves — asks, votes against,
+   * abstentions. Never touches anybody else's, nor a move that has happened. Resolves with how many
+   * were withdrawn.
    */
   withdraw(dataset: DatasetHandle, workflow: string, record: string): Promise<number>;
 
@@ -406,7 +454,28 @@ export function validateWorkflowDefinition(
       if (capabilities && !capabilities.requirements.includes(requirement.kind)) {
         problems.push(`"${state.name}" requires ${requirement.kind}, which this backend cannot enforce.`);
       }
-      if (requirement.kind === 'approvals' && !(Number.isInteger(requirement.count) && requirement.count >= 1)) {
+      if (requirement.kind === 'approvals' && requirement.rule !== undefined) {
+        if (requirement.count !== undefined || requirement.from !== undefined)
+          problems.push(`"${state.name}" says both a count and a rule; a rule says who counts and how many.`);
+        const ruleIssues = ruleProblems(requirement.rule, state.name);
+        problems.push(...ruleIssues);
+        if (
+          !ruleIssues.length &&
+          capabilities &&
+          !isPlainCount(requirement.rule) &&
+          !capabilities.requirements.includes('consensus')
+        )
+          problems.push(`"${state.name}" asks for a consensus rule this backend cannot enforce: only a count.`);
+        for (const who of ruleIssues.length ? [] : whosOf(requirement.rule)) {
+          if (typeof who === 'object' && 'slot' in who && !SLOT_NAME.test(who.slot))
+            problems.push(
+              `"${state.name}" counts the slot "${who.slot}", which is not a slot name: lowercase letters, digits and "-".`,
+            );
+        }
+      } else if (
+        requirement.kind === 'approvals' &&
+        !(Number.isInteger(requirement.count) && (requirement.count ?? 0) >= 1)
+      ) {
         problems.push(
           `"${state.name}" asks for ${requirement.count} approvals; it must be a whole number, at least 1.`,
         );
@@ -466,22 +535,50 @@ export function isFinalState(definition: WorkflowDefinition, state: string): boo
   return !definition.transitions.some((t) => t.from === state);
 }
 
-/** How many approvals entering a state takes, and from whom. One from anybody when it says nothing. */
-export function approvalsFor(state: WorkflowState | undefined): { count: number; from?: AgentQuery | SlotRef } {
-  const rule = state?.requires?.find((r): r is ApprovalsRequirement => r.kind === 'approvals');
-  return rule
-    ? { count: Math.max(1, Math.floor(rule.count)), ...(rule.from ? { from: rule.from } : {}) }
-    : { count: 1 };
+/**
+ * The rule entering a state takes, every form of the requirement read as one: a count is
+ * `{ atLeast: count, of: from }`, and a state asking for nothing is one ask from anybody.
+ */
+export function consensusOf(state: WorkflowState | undefined): ConsensusRule {
+  const approvals = state?.requires?.find((r): r is ApprovalsRequirement => r.kind === 'approvals');
+  if (approvals?.rule) return approvals.rule;
+  const count = Math.max(1, Math.floor(approvals?.count ?? 1));
+  return approvals?.from ? { atLeast: count, of: approvals.from } : { atLeast: count };
 }
 
 /**
- * The slot entering a state counts and this space has not wired, or `undefined`: a move into it is
- * refused `unwired`, after whether the move exists and before its evidence, by every engine and by
- * `canAt`.
+ * How many approvals entering a state takes, and from whom — the requirement as a count. A rule of
+ * another form reads as its first count where it has one, else 1, with the first `Who` it counts: a
+ * summary for a reader, never what an engine judges ({@link consensusOf}).
+ */
+export function approvalsFor(state: WorkflowState | undefined): { count: number; from?: AgentQuery | SlotRef } {
+  const rule = consensusOf(state);
+  const counted = (r: ConsensusRule): number | undefined =>
+    'atLeast' in r
+      ? r.atLeast
+      : 'allOf' in r
+        ? r.allOf.map(counted).find((n) => n !== undefined)
+        : 'anyOf' in r
+          ? r.anyOf.map(counted).find((n) => n !== undefined)
+          : undefined;
+  const from = resolveWho(whosOf(rule)[0]);
+  return { count: Math.max(1, Math.floor(counted(rule) ?? 1)), ...(from ? { from } : {}) };
+}
+
+/** Whether entering a state takes a rule beyond a count — a rule an engine without `consensus` refuses. */
+export function needsConsensus(state: WorkflowState | undefined): boolean {
+  return !isPlainCount(consensusOf(state));
+}
+
+/**
+ * The first slot entering a state counts and this space has not wired, or `undefined`: a move into it
+ * is refused `unwired`, after whether the move exists and before its evidence, by every engine and by
+ * `canAt`. Any unwired slot in a rule refuses it, even one an `anyOf` could do without: a rule is
+ * judged whole, and a space that has not said who fills a slot has not said what the rule means.
  */
 export function unwiredSlotOf(state: WorkflowState | undefined): string | undefined {
-  const { from } = approvalsFor(state);
-  return isSlotRef(from) ? from.slot : undefined;
+  for (const who of whosOf(consensusOf(state))) if (typeof who === 'object' && 'slot' in who) return who.slot;
+  return undefined;
 }
 
 /** The evidence entering a state takes. */
@@ -491,8 +588,9 @@ export function evidenceFor(state: WorkflowState | undefined): EvidenceRequireme
 
 /** Whether entering a state takes more than one ask from anybody — agreement, or something present. */
 export function asksForMore(state: WorkflowState | undefined): boolean {
-  const approvals = approvalsFor(state);
-  return approvals.count > 1 || Boolean(approvals.from) || evidenceFor(state).length > 0;
+  const rule = consensusOf(state);
+  const plain = isPlainCount(rule) && rule.atLeast <= 1 && (rule.of === undefined || rule.of === 'members');
+  return !plain || evidenceFor(state).length > 0;
 }
 
 /** A record's item in a view, or `undefined` when it is not going through the workflow. */

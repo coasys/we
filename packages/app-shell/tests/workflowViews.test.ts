@@ -101,7 +101,15 @@ describe('recordView', () => {
     expect(view.walk.map((s) => s.at)).toEqual(['done', 'done', 'current', 'ahead']);
     expect(view.next.map((s) => s.label)).toEqual(['Adopted', 'Rejected']);
     expect(view.waiting).toEqual([
-      { to: 'adopted', toLabel: 'Adopted', approvers: ['did:a', 'did:b'], needs: 3, note: '', mine: true },
+      {
+        to: 'adopted',
+        toLabel: 'Adopted',
+        approvers: ['did:a', 'did:b'],
+        rejecters: [],
+        needs: 3,
+        note: '',
+        mine: true,
+      },
     ]);
   });
 });

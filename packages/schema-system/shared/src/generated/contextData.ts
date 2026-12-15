@@ -2683,7 +2683,7 @@ export const contextData: ContextData = {
         },
         moves: { type: 'object' },
       },
-      actions: ['start', 'move', 'withdraw', 'loadMoves', 'save', 'remove'],
+      actions: ['start', 'move', 'reject', 'abstain', 'withdraw', 'loadMoves', 'save', 'remove'],
       homes: {
         workflowsAvailable: 'workflowStore',
         capabilities: 'workflowStore',
@@ -2695,6 +2695,8 @@ export const contextData: ContextData = {
         moves: 'workflowStore',
         start: 'workflowStore',
         move: 'workflowStore',
+        reject: 'workflowStore',
+        abstain: 'workflowStore',
         withdraw: 'workflowStore',
         loadMoves: 'workflowStore',
         save: 'workflowStore',
@@ -2702,7 +2704,7 @@ export const contextData: ContextData = {
       },
       ambient: ['loadMoves'],
       destructive: ['remove'],
-      needsArgs: ['start', 'move', 'withdraw', 'loadMoves', 'save', 'remove'],
+      needsArgs: ['start', 'move', 'reject', 'abstain', 'withdraw', 'loadMoves', 'save', 'remove'],
     },
     {
       name: 'history',

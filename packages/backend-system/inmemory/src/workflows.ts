@@ -15,6 +15,7 @@
  */
 import type {
   AgentQuery,
+  ConsensusRule,
   DatasetHandle,
   EvidenceRequirement,
   Move,
@@ -29,19 +30,32 @@ import type {
 } from '@we/backend-shared';
 import {
   allowedMoves,
-  approvalsFor,
+  consensusHolds,
+  consensusOf,
   evidenceFor,
   isPolicyRefusal,
   isSlotRef,
+  resolveWho,
+  type Tally,
   unwiredSlotOf,
   validateWorkflowDefinition,
+  whosOf,
 } from '@we/backend-shared';
 import { checkFlowAction, getEntityForDataset } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 
+interface Vote {
+  did: string;
+  at: number;
+}
+
 interface Ask {
-  /** Approver and the tick they asked at, the first asker first. */
-  approvers: { did: string; at: number }[];
+  /** Whoever's last vote accepts the move — who asked for it — and the tick they did, the first asker first. */
+  approvers: Vote[];
+  /** Whoever's last vote rejects it. */
+  rejecters: Vote[];
+  /** Whoever's last vote abstains. */
+  abstainers: Vote[];
   askedAt: number;
   note?: string;
 }
@@ -66,7 +80,7 @@ type Row = Record<string, unknown> & { id?: string };
 type Finder = { findAll(dataset: unknown, query?: Record<string, unknown>): Promise<Row[]> };
 
 export const IN_MEMORY_WORKFLOW_CAPABILITIES: WorkflowCapabilities = {
-  requirements: ['approvals', 'evidence'],
+  requirements: ['approvals', 'evidence', 'consensus'],
   enforcement: 'server',
   sealedEvidence: false,
   contention: 'first',
@@ -154,6 +168,30 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
     return dids;
   }
 
+  /**
+   * Whether a rule holds over the votes on a move, and whose accepts it counted: everyone counted by
+   * any `Who` the rule names, or every accepter where it counts anybody. Who each `Who` names is read
+   * once, now.
+   */
+  async function judge(dataset: DatasetHandle, rule: ConsensusRule, ask: Ask, record: string) {
+    const named = new Map<string, Set<string> | null>();
+    for (const who of whosOf(rule)) {
+      const key = JSON.stringify(who);
+      if (!named.has(key)) named.set(key, await eligible(dataset, resolveWho(who) ?? undefined, record));
+    }
+    const tally: Tally = new Map([
+      ...ask.abstainers.map((v) => [v.did, 'abstain'] as const),
+      ...ask.rejecters.map((v) => [v.did, 'reject'] as const),
+      ...ask.approvers.map((v) => [v.did, 'accept'] as const),
+    ]);
+    const holds = consensusHolds(rule, tally, (who) => (who === undefined ? null : named.get(JSON.stringify(who))));
+    const sets = [...named.values()];
+    const counted = ask.approvers
+      .map((v) => v.did)
+      .filter((did) => !sets.length || sets.some((set) => !set || set.has(did)));
+    return { holds: holds === true, counted };
+  }
+
   /** The entity a record is one of, among those the workflow names — or any entity, for a workflow over any record. */
   async function entityOf(dataset: DatasetHandle, definition: WorkflowDefinition, record: string) {
     const candidates = definition.entities.length ? definition.entities : entityNames();
@@ -214,13 +252,18 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
     lastActivity: Math.max(
       item.since,
       ...item.history.map((move) => move.at ?? 0),
-      ...[...item.asks.values()].flatMap((ask) => [ask.askedAt, ...ask.approvers.map((a) => a.at)]),
+      ...[...item.asks.values()].flatMap((ask) => [
+        ask.askedAt,
+        ...[...ask.approvers, ...ask.rejecters, ...ask.abstainers].map((a) => a.at),
+      ]),
     ),
     waiting: [...item.asks.entries()]
       .sort(([, a], [, b]) => a.askedAt - b.askedAt)
       .map(([to, ask]) => ({
         to,
         approvers: ask.approvers.map((v) => v.did),
+        ...(ask.rejecters.length ? { rejecters: ask.rejecters.map((v) => v.did) } : {}),
+        ...(ask.abstainers.length ? { abstainers: ask.abstainers.map((v) => v.did) } : {}),
         askedAt: ask.askedAt,
         ...(ask.note ? { note: ask.note } : {}),
       })),
@@ -337,23 +380,32 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
 
       let ask = item.asks.get(to);
       if (!ask) {
-        ask = { approvers: [], askedAt: now(), ...(opts?.note ? { note: opts.note } : {}) };
+        ask = {
+          approvers: [],
+          rejecters: [],
+          abstainers: [],
+          askedAt: now(),
+          ...(opts?.note ? { note: opts.note } : {}),
+        };
         item.asks.set(to, ask);
       }
+      // The caller's last vote is this one: an earlier vote against, or an abstention, gives way to it.
+      ask.rejecters = ask.rejecters.filter((v) => v.did !== did);
+      ask.abstainers = ask.abstainers.filter((v) => v.did !== did);
       const approved = !ask.approvers.some((v) => v.did === did);
       if (approved) ask.approvers.push({ did, at: now() });
 
-      const { count, from } = approvalsFor(target);
-      const counted = await eligible(dataset, from, record);
-      const agreed = ask.approvers.map((v) => v.did).filter((v) => !counted || counted.has(v));
-      if (agreed.length < count) {
+      const rule = consensusOf(target);
+      const { holds, counted } = await judge(dataset, rule, ask, record);
+      if (!holds) {
         notify(store);
         return { outcome: 'waiting', state: item.state, to, approved, approvers: ask.approvers.map((v) => v.did) };
       }
       const move: Move = {
         from: item.state,
         to,
-        approvers: agreed.slice(0, count),
+        // The people whose asks made it: as many as a count takes, else every counted accept.
+        approvers: 'atLeast' in rule ? counted.slice(0, rule.atLeast) : counted,
         at: ask.askedAt,
         evidence: evidence.evidence,
         ...(ask.note ? { note: ask.note } : {}),
@@ -365,6 +417,31 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
       return { outcome: 'moved', state: to, moves: [move] };
     },
 
+    async vote(dataset, workflow, record, to, value): Promise<MoveResult> {
+      const store = storeFor(dataset);
+      const did = me();
+      const definition = workflowOf(store, workflow);
+      const item = itemsOf(store, workflow).get(record);
+      // Judged before anything is written, as agreeing is: a vote, whatever it says.
+      try {
+        await checkFlowAction({ dataset, workflow, verb: 'vote', to, id: record, entities: definition.entities });
+      } catch (error) {
+        if (!isPolicyRefusal(error)) throw error;
+        const { refusal } = error;
+        return { outcome: 'refused', reason: refusal.reason, refusal, state: item?.state ?? null };
+      }
+      const ask = item?.asks.get(to);
+      if (!item || !ask) return { outcome: 'refused', reason: 'not-asked', state: item?.state ?? null };
+      ask.approvers = ask.approvers.filter((v) => v.did !== did);
+      ask.rejecters = ask.rejecters.filter((v) => v.did !== did);
+      ask.abstainers = ask.abstainers.filter((v) => v.did !== did);
+      (value === 'reject' ? ask.rejecters : ask.abstainers).push({ did, at: now() });
+      // A move nobody asks for any more is not waiting; the votes on it go with it.
+      if (!ask.approvers.length) item.asks.delete(to);
+      notify(store);
+      return { outcome: 'waiting', state: item.state, to, approved: false, approvers: ask.approvers.map((v) => v.did) };
+    },
+
     // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so anything thrown on the way (a handle that is not an object, an unknown workflow, no agent, a listener) reaches the caller as a rejection, as the port promises.
     async withdraw(dataset, workflow, record) {
       const store = storeFor(dataset);
@@ -373,10 +450,12 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
       if (!item) return 0;
       let withdrawn = 0;
       for (const [to, ask] of item.asks) {
-        const kept = ask.approvers.filter((v) => v.did !== did);
-        withdrawn += ask.approvers.length - kept.length;
-        if (kept.length) ask.approvers = kept;
-        else item.asks.delete(to);
+        const before = ask.approvers.length + ask.rejecters.length + ask.abstainers.length;
+        ask.approvers = ask.approvers.filter((v) => v.did !== did);
+        ask.rejecters = ask.rejecters.filter((v) => v.did !== did);
+        ask.abstainers = ask.abstainers.filter((v) => v.did !== did);
+        withdrawn += before - (ask.approvers.length + ask.rejecters.length + ask.abstainers.length);
+        if (!ask.approvers.length) item.asks.delete(to);
       }
       if (withdrawn) notify(store);
       return withdrawn;

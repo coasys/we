@@ -98,6 +98,45 @@ name is lowercase letters, digits and dashes, starting with a letter.
 
 People count by person: two devices of one person, or an agent acting for them, are one ask.
 
+### Consensus rules
+
+_Level: consensus._ `{ "kind": "approvals", "rule": r }`: in place of `count` (never beside it), a rule
+over the votes on the move ([Moves: voting against](moves.md#voting-against)). Each person's last vote
+on a move is `accept` (asking for it), `reject` or `abstain`; the move happens the first time the rule
+holds over them.
+
+| Form                          | Holds when                                                            |
+| ----------------------------- | --------------------------------------------------------------------- |
+| `{ "atLeast": n, "of"? }`     | at least `n` distinct people of `of` accept — what `count` means      |
+| `{ "ratio": r, "of" }`        | the people of `of` who accept are at least `r` times its holders      |
+| `{ "majority": true, "of"? }` | more people of `of` accept than reject; abstaining counts for neither |
+| `{ "every": true, "of" }`     | every holder of `of` accepts                                          |
+| `{ "noVeto": true, "of"? }`   | nobody of `of` rejects                                                |
+| `{ "allOf": [r, …] }`         | every rule listed holds                                               |
+| `{ "anyOf": [r, …] }`         | at least one rule listed holds                                        |
+
+`of` names who counts, and absent means anybody:
+
+| `of`               | Names                                                                                       |
+| ------------------ | ------------------------------------------------------------------------------------------- |
+| `"members"`        | anybody — the same as leaving `of` out                                                      |
+| `{ "role": name }` | the people holding the dataset's role `name` now: its grants, less those a revocation names |
+| `{ "part": kind }` | the people holding an involvement of `kind` in the record moved                             |
+| `{ "slot": name }` | whoever the dataset wires the app's slot to, as `from` does ([above](#approvals))           |
+| a query            | as `from` names people ([above](#approvals))                                                |
+
+The **holders** of `of` are the people it names when the rule is judged, not when each vote was
+cast: a person whose role is revoked stops counting, and their vote with them. `ratio` and `every`
+count against the holders, so their `of` MUST name a set (never `members`). Where `of` names nobody,
+`ratio` and `every` hold — `0 ≥ r × 0` — and a step that should not open to nobody adds
+`{ "atLeast": 1, "of": … }` beside it in an `allOf`. A tie under `majority` does not hold. A rule is
+judged only when somebody asks, so `noVeto` alone moves on the first ask nobody has rejected yet;
+it is meant to be combined, `{ "allOf": [{ "atLeast": 2 }, { "noVeto": true, "of": { "role": "lead" } }] }`.
+
+A plain count is the approvals level: `{ "rule": { "atLeast": n, "of": q } }` is `count: n, from: q`.
+Every other form is the consensus level, and an engine that does not declare it refuses the
+definition ([A valid definition](#a-valid-definition)).
+
 ### Evidence
 
 _Level: evidence._ `{ "kind": "evidence", "entity": t, "where"?, "min"?, "max"?, "via"? }`: records of
@@ -121,7 +160,11 @@ An engine MUST refuse to install a definition, changing nothing, when:
 - `name` or a state's name is not of its form, or two states share a name;
 - `states` is empty;
 - a state has more than one `approvals` requirement;
-- an `approvals` count is not a whole number of at least 1;
+- an `approvals` count is not a whole number of at least 1, or a requirement has both `count` and
+  `rule`, or neither;
+- a rule is not exactly one of its forms, combines no rules, has an `atLeast` that is not a whole
+  number of at least 1 or a `ratio` outside (0, 1], writes `majority`, `every` or `noVeto` as anything
+  but `true`, asks `ratio` or `every` of everybody, or counts an `of` it cannot name;
 - an `evidence` requirement names no record type, has a `min` that is not a whole number of at least
   0, a `max` below its `min`, or a `via` naming nothing;
 - a transition names a state the workflow does not have, goes from a state to itself, or appears
@@ -135,5 +178,9 @@ an unchanged definition changes nothing.
 ---
 
 Implemented by: [`workflows.ts`](../../../packages/backend-system/shared/src/workflows.ts)
-(`WorkflowDefinition`, `Requirement`, `validateWorkflowDefinition`).
-Pinned by: `workflows.definition-round-trip`, `workflows.evidence`, `workflows.revoked-holder` in the backend conformance suite.
+(`WorkflowDefinition`, `Requirement`, `validateWorkflowDefinition`);
+[`consensus.ts`](../../../packages/backend-system/shared/src/consensus.ts) (`consensusHolds`, the one test of a rule every engine and `canAt()` share).
+Pinned by: `workflows.definition-round-trip`, `workflows.evidence`, `workflows.revoked-holder` in the backend conformance suite, and the consensus
+vectors ([`consensus.json`](../../../packages/backend-system/conformance/vectors/workflows/consensus.json):
+ties, nobody holding a role, a revoked holder, a changed mind), which the suite replays against every
+engine declaring the consensus level (`workflows.consensus.*`).

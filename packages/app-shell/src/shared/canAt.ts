@@ -28,20 +28,29 @@ import {
   allowedBy,
   allowedMoves,
   approvalsFor,
+  consensusHolds,
+  consensusOf,
+  type ConsensusRule,
   describeRefusal,
   evidenceFor,
   type EvidenceRequirement,
   flowActionOf,
   type FlowVerb,
   isFlowAction,
+  isPlainCount,
   isSlotRef,
   POLICY_EDIT,
+  type Proposal,
   type Refusal,
-  type SlotRef,
+  resolveWho,
   unwiredSlotOf,
+  type VoteValue,
+  type Who,
+  whosOf,
   WIRING_EDIT,
   type WorkflowDefinition,
   type WorkflowItem,
+  type WorkflowState,
   type WriteKind,
 } from '@we/backend-shared';
 
@@ -59,8 +68,11 @@ import { ADMIN_ROLE } from './spaceRoles';
 
 type Row = Record<string, unknown>;
 
-/** What kind of action an entry is: a record write, or a workflow action. */
-export type CanKind = WriteKind | FlowVerb | 'install' | 'uninstall' | 'other';
+/**
+ * What kind of action an entry is: a record write, or a workflow action. `reject` is a vote against a
+ * waiting move, which the policy judges as the vote it is (`<workflow>.<to>.vote`).
+ */
+export type CanKind = WriteKind | FlowVerb | 'reject' | 'install' | 'uninstall' | 'other';
 
 /** One argument the caller adds to an open action's {@link CanSend.args} when it sends it. */
 export interface CanParam {
@@ -106,7 +118,17 @@ export interface CanEntry {
    * known from what was given), how many counted asks it has (`agreed`; null likewise) and how many it
    * needs.
    */
-  counts?: { yes: boolean | null; agreed: number | null; need: number };
+  counts?: {
+    yes: boolean | null;
+    agreed: number | null;
+    need: number;
+    /**
+     * For a step whose rule is more than a count (a ratio, a majority, no veto, …): whether the rule
+     * holds over the votes so far, or null where who it counts was not given. `need` is then the
+     * rule's first count, or 1.
+     */
+    met?: boolean | null;
+  };
   /** For an ask: the viewer has asked for this move already. Asking again is accepted and changes nothing. */
   mine?: boolean;
   /** What could not be judged from what was given, and is judged when the write is made: `evidence`. */
@@ -393,9 +415,44 @@ function flowCandidates(facts: CanFacts, workflow: CanWorkflow) {
     const at = workflow.entersAt ?? definition.states[0]?.name ?? null;
     return [...new Set(allowedMoves(definition, at))].map((to) => judgeFlow(facts, name, 'propose', to, workflow));
   }
-  return [...new Set(allowedMoves(definition, item.state))]
-    .filter((to) => to !== item.state)
-    .map((to) => judgeFlow(facts, name, askVerb(facts, item, to), to, workflow));
+  const moves = [...new Set(allowedMoves(definition, item.state))].filter((to) => to !== item.state);
+  return [
+    ...moves.map((to) => judgeFlow(facts, name, askVerb(facts, item, to), to, workflow)),
+    // A move somebody has asked for can be voted against, as a vote.
+    ...moves
+      .filter((to) => item.waiting.some((w) => w.to === to && w.approvers.length))
+      .map((to) => judgeReject(facts, workflow, to)),
+  ];
+}
+
+/** A vote against a waiting move: judged by the policy as a vote on it, and sent as one. */
+function judgeReject(
+  facts: CanFacts,
+  workflow: CanWorkflow,
+  to: string,
+): { open?: CanEntry; closed?: CanEntry; pending?: CanEntry } {
+  const name = workflow.definition.name;
+  const entry: CanEntry = {
+    name: flowActionOf(name, 'vote', to),
+    kind: 'reject',
+    workflow: name,
+    to,
+    label: labelOf(workflow, to),
+  };
+  const view = facts.view;
+  if (!view?.loaded) return { pending: { ...entry, ...PENDING_WHY } };
+  const refusal = refusalFrom(view, entry.name, facts.record, facts.personOf);
+  if (refusal) return { closed: closedBy(entry, refusal) };
+  const id = typeof facts.record?.id === 'string' ? facts.record.id : undefined;
+  const dids = new Set(facts.dids ?? (view.me ? [view.me] : []));
+  const ask = workflow.item?.waiting.find((w) => w.to === to);
+  return {
+    open: {
+      ...entry,
+      send: { invoke: 'workflows.reject', args: [name, id, to], params: [] },
+      ...(ask?.rejecters?.some((did) => dids.has(did)) ? { mine: true } : {}),
+    },
+  };
 }
 
 /** An ask is a vote when somebody else — another key than this device's — has asked for the move, as the engines name it. */
@@ -456,7 +513,7 @@ function judgeFlow(
   const open: CanEntry = {
     ...entry,
     send: moveSend(name, id, to),
-    counts: countsOf(facts, approvalsFor(target), ask?.approvers ?? [], id, dids),
+    counts: countsOf(facts, target, ask, id, dids),
     ...(ask?.approvers.some((did) => dids.has(did)) ? { mine: true } : {}),
     ...(evidence === null ? { unchecked: ['evidence'] } : {}),
   };
@@ -500,11 +557,15 @@ function eligible(facts: CanFacts, query: AgentQuery, id: string | undefined): S
 
 function countsOf(
   facts: CanFacts,
-  approvals: { count: number; from?: AgentQuery | SlotRef },
-  approvers: readonly string[],
+  target: WorkflowState | undefined,
+  ask: Proposal | undefined,
   id: string | undefined,
   dids: ReadonlySet<string>,
 ): NonNullable<CanEntry['counts']> {
+  const rule = consensusOf(target);
+  if (!isPlainCount(rule)) return ruleCounts(facts, rule, ask, id, dids, approvalsFor(target).count);
+  const approvals = approvalsFor(target);
+  const approvers = ask?.approvers ?? [];
   if (!approvals.from) return { yes: true, agreed: new Set(approvers).size, need: approvals.count };
   if (isSlotRef(approvals.from)) return { yes: false, agreed: 0, need: approvals.count };
   const counted = eligible(facts, approvals.from, id);
@@ -513,6 +574,40 @@ function countsOf(
     yes: [...dids].some((did) => counted.has(did)),
     agreed: new Set(approvers.filter((did) => counted.has(did))).size,
     need: approvals.count,
+  };
+}
+
+/** A step with a rule beyond a count: whether it holds over the votes so far, as an engine judges it. */
+function ruleCounts(
+  facts: CanFacts,
+  rule: ConsensusRule,
+  ask: Proposal | undefined,
+  id: string | undefined,
+  dids: ReadonlySet<string>,
+  need: number,
+): NonNullable<CanEntry['counts']> {
+  const named = new Map<string, Set<string> | null | undefined>();
+  for (const who of whosOf(rule)) {
+    const query = resolveWho(who);
+    named.set(
+      JSON.stringify(who),
+      query === null ? null : isSlotRef(query) ? new Set<string>() : (eligible(facts, query, id) ?? undefined),
+    );
+  }
+  const holdersOf = (who: Who | undefined) => (who === undefined ? null : named.get(JSON.stringify(who)));
+  const tally = new Map<string, VoteValue>([
+    ...(ask?.abstainers ?? []).map((did) => [did, 'abstain'] as const),
+    ...(ask?.rejecters ?? []).map((did) => [did, 'reject'] as const),
+    ...(ask?.approvers ?? []).map((did) => [did, 'accept'] as const),
+  ]);
+  const sets = [...named.values()];
+  const known = sets.every((set) => set !== undefined);
+  const counts = (did: string) => !sets.length || sets.some((set) => set === null || set?.has(did));
+  return {
+    yes: known ? [...dids].some(counts) : null,
+    agreed: known ? new Set((ask?.approvers ?? []).filter(counts)).size : null,
+    need,
+    met: consensusHolds(rule, tally, holdersOf),
   };
 }
 
