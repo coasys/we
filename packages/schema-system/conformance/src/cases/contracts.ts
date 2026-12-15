@@ -2010,6 +2010,13 @@ export const CONTRACT_CASES: ContractCase[] = [
     address: '/space/garden',
     observe: ['spaceSettings.policy'],
   }),
+  c({
+    id: 'space-settings.wirings',
+    contract: 'space-settings',
+    note: 'Which roles fill each installed app’s slots in the space on screen: none here, since no app in it declares any.',
+    address: '/space/garden',
+    observe: ['spaceSettings.wirings'],
+  }),
   ...(
     [
       ['made-no-admins', 'Whoever made the space administers it while nobody holds admin.'],

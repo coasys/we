@@ -2518,6 +2518,7 @@ export const contextData: ContextData = {
           type: 'object',
           properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
         },
+        wirings: { type: 'array' },
       },
       actions: ['prepareSpaceImage', 'setViewVisible', 'setModuleVisible', 'setMyModuleSetting'],
       homes: {
@@ -2530,6 +2531,7 @@ export const contextData: ContextData = {
         setModuleVisible: 'spaceStore',
         setMyModuleSetting: 'spaceStore',
         policy: 'policyStore',
+        wirings: 'policyStore',
       },
       needsArgs: ['prepareSpaceImage', 'setViewVisible', 'setModuleVisible', 'setMyModuleSetting'],
     },
@@ -4700,7 +4702,15 @@ export const contextData: ContextData = {
     {
       name: 'weApp.policy',
       state: {},
-      actions: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
+      actions: [
+        'createRole',
+        'grantRole',
+        'revokeRole',
+        'setPolicyPreset',
+        'setPolicyRule',
+        'removePolicyRule',
+        'rewire',
+      ],
       homes: {
         createRole: 'policyStore',
         grantRole: 'policyStore',
@@ -4708,12 +4718,14 @@ export const contextData: ContextData = {
         setPolicyPreset: 'policyStore',
         setPolicyRule: 'policyStore',
         removePolicyRule: 'policyStore',
+        rewire: 'policyStore',
       },
       groups: {
         createRole: 'space-settings',
         grantRole: 'space-settings',
         removePolicyRule: 'space-settings',
         revokeRole: 'space-settings',
+        rewire: 'space-settings',
         setPolicyPreset: 'space-settings',
         setPolicyRule: 'space-settings',
       },

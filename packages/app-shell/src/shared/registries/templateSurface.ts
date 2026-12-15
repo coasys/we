@@ -924,6 +924,11 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     setPolicy: WIRING,
     setPolicyRule: action('space-settings'),
     removePolicyRule: action('space-settings'),
+    // Which roles fill each app's slots: a space setting, read and changed on its People page.
+    wirings: state('space-settings'),
+    // Written as a space is set up for an app, by the bundle store.
+    wireApp: WIRING,
+    rewire: action('space-settings'),
   },
 
   shapeStore: {
@@ -2057,7 +2062,7 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'setMyModuleSetting',
       'viewSlots',
     ],
-    policyStore: ['canAdministerCurrentSpace', 'policy'],
+    policyStore: ['canAdministerCurrentSpace', 'policy', 'wirings'],
   },
   appearance: {
     templateStore: [
@@ -2453,7 +2458,15 @@ export const WE_APP_HOMES: Readonly<Record<string, Readonly<Record<string, reado
     ],
   },
   'weApp.policy': {
-    policyStore: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
+    policyStore: [
+      'createRole',
+      'grantRole',
+      'revokeRole',
+      'setPolicyPreset',
+      'setPolicyRule',
+      'removePolicyRule',
+      'rewire',
+    ],
   },
   'weApp.profile': {
     profileStore: [

@@ -61,7 +61,7 @@ export const cardsView: TemplateSchema = {
         'view-state': '^0.2',
         presence: '^0.1',
         identity: '^0.5',
-        'space-settings': '^0.5',
+        'space-settings': '^0.6',
         appearance: '^0.4',
         'record-types': '^0.6',
         'we://app/content': '^0.1',

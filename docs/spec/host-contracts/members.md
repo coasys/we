@@ -16,7 +16,7 @@ tooling, is [`contracts.json`](contracts.json).
 | [Layout](#layout) | `layout` | 0.2.0 | 6 |
 | [Presence](#presence) | `presence` | 0.1.0 | 7 |
 | [Identity](#identity) | `identity` | 0.5.0 | 10 |
-| [Space settings](#space-settings) | `spaceSettings` | 0.5.0 | 9 |
+| [Space settings](#space-settings) | `spaceSettings` | 0.6.0 | 10 |
 | [Appearance](#appearance) | `appearance` | 0.4.0 | 17 |
 | [Vocabulary](#vocabulary) | `vocabulary` | 0.2.0 | 5 |
 | [Record types](#record-types) | `recordTypes` | 0.6.0 | 7 |
@@ -216,7 +216,7 @@ Defined by [host-contracts/session.md](../host-contracts/session.md): each membe
 
 ## space-settings
 
-**Space settings, version 0.5.0, written under `spaceSettings`.** The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. What every member sees is data: the space’s own record (its name, pictures and defaults, read as `currentSpace`) and its rules (`policy`), changed by the space’s operations. What only this person sees is the host’s: the sections and modules they hide and their own module settings.
+**Space settings, version 0.6.0, written under `spaceSettings`.** The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. What every member sees is data: the space’s own record (its name, pictures and defaults, read as `currentSpace`) and its rules (`policy`), changed by the space’s operations. What only this person sees is the host’s: the sections and modules they hide and their own module settings.
 
 ### State
 
@@ -227,6 +227,7 @@ Defined by [host-contracts/session.md](../host-contracts/session.md): each membe
 | `spaceSettings.myModuleSettings` | `{ group: string, groupLabel: string, key: string, label: string, description: string, type: string, options: object[], value: unknown, source: string, set: boolean, locked: boolean, lockedBy: string }[]` | `space-settings` | `settings` | `held` | `on-visit` | — | — | The settings this person has for the capabilities of the space on screen, as rows a screen draws: `value` resolved across every level, `source` the level that decided it, `set` whether this person holds one, `locked` whether a level above forces it. |
 | `spaceSettings.viewSlots` | `{ id: string, label: string, accepts: { subject: string, entity?: string, kind?: string }, options: { id: string, name: string, icon: string, entity?: string, kind?: string, editable: boolean, fromSpace: boolean }[], chosen: string }[]` | `navigation` | `space` | — | — | — | — | The view slots (`$viewSlot`) of the space template on screen, each with the views that fit what it shows and the view the community chose for it: what a switcher beside a slot lists and the space’s settings offer. `chosen` is the community’s choice, empty for the template’s own; a reader’s own choice is the address’s (`navigation.params['view-<slot>']`), and the community’s changes through the space’s operation (`ops.core.setSlotView`). An option is `editable` where it can be changed where it is drawn, and `fromSpace` where it is the space’s own. |
 | `spaceSettings.policy` | `{ loaded: boolean, preset: string \| null, format: number, permissions: object[], frozen: boolean, me: string \| null, roles: string[], sentences: string[] }` | `content` | `policy` | `landed` | `live` | — | [policy/README.md](../policy/README.md) | The space on screen’s policy, as the host reads it for the viewing person: what `canAt({ record })` — every action on a record, open or closed with why — and `can({ policy, action, record })` decide from. `preset` names the preset it is exactly, or is null for one the community wrote; `permissions` are its rules as the space holds them; `roles` the roles the viewing person holds here; `sentences` each rule in the host’s words. It decides what to offer only; every write is judged again when it is made. |
+| `spaceSettings.wirings` | `{ bundle: string, slots: { slot: string, kind: 'role' \| 'part', hint: string, to?: string, uses: { workflow: string, state: string }[] }[] }[]` | `space-settings` | `wiring` | `landed` | `on-visit` | — | [policy/README.md](../policy/README.md) | Which of the space on screen’s roles and kinds of involvement fill each installed app’s slots — the names an app’s workflows count people by — one entry per app that declares any, read from the newest version of the app’s `Wiring` record. A role slot is filled by a role’s slug, a part slot by a kind of involvement’s; `to` is absent while a slot is unwired, and a step counting an unwired slot refuses every ask into it as `unwired`. `uses` lists the steps that count the slot. Changed only by whoever may take `Wiring.edit`. |
 
 ### Actions
 
@@ -244,6 +245,7 @@ Defined by [host-contracts/session.md](../host-contracts/session.md): each membe
 | `space` | `spaceSettings.currentSpace`, `spaceSettings.canAdministerCurrentSpace`, `spaceSettings.viewSlots` | The space on screen changed, or a different one is on screen, or what its template’s view slots offer changed. |
 | `settings` | `spaceSettings.myModuleSettings` | A setting changed at any level this person’s value resolves through. |
 | `policy` | `spaceSettings.policy` | The space’s policy changed, or a different space is on screen. |
+| `wiring` | `spaceSettings.wirings` | An app’s slots were wired again in this space, or a different space is on screen. |
 
 ## appearance
 

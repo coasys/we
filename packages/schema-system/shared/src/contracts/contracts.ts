@@ -790,7 +790,7 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
   {
     id: 'space-settings',
     namespace: 'spaceSettings',
-    version: '0.5.0',
+    version: '0.6.0',
     title: 'Space settings',
     description:
       'The space a template is drawn in, what this person sees of it, and their own settings for it. Pinned to the space on screen — a template cannot reach another space through these. What every member sees is data: the space’s own record (its name, pictures and defaults, read as `currentSpace`) and its rules (`policy`), changed by the space’s operations. What only this person sees is the host’s: the sections and modules they hide and their own module settings.',
@@ -896,6 +896,18 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         freshness: { own: 'landed', peers: 'live' },
         definedBy: 'policy/README.md',
       },
+      {
+        path: 'spaceSettings.wirings',
+        kind: 'state',
+        group: 'space-settings',
+        shape:
+          "{ bundle: string, slots: { slot: string, kind: 'role' | 'part', hint: string, to?: string, uses: { workflow: string, state: string }[] }[] }[]",
+        description:
+          'Which of the space on screen’s roles and kinds of involvement fill each installed app’s slots — the names an app’s workflows count people by — one entry per app that declares any, read from the newest version of the app’s `Wiring` record. A role slot is filled by a role’s slug, a part slot by a kind of involvement’s; `to` is absent while a slot is unwired, and a step counting an unwired slot refuses every ask into it as `unwired`. `uses` lists the steps that count the slot. Changed only by whoever may take `Wiring.edit`.',
+        events: ['wiring'],
+        freshness: { own: 'landed', peers: 'on-visit' },
+        definedBy: 'policy/README.md',
+      },
     ],
     events: [
       {
@@ -913,6 +925,11 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         name: 'policy',
         changes: ['spaceSettings.policy'],
         description: 'The space’s policy changed, or a different space is on screen.',
+      },
+      {
+        name: 'wiring',
+        changes: ['spaceSettings.wirings'],
+        description: 'An app’s slots were wired again in this space, or a different space is on screen.',
       },
     ],
   },

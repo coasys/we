@@ -1366,6 +1366,17 @@
       "group": "space-settings",
       "kind": "action"
     },
+    "policyStore.wirings": {
+      "group": "space-settings",
+      "kind": "state"
+    },
+    "policyStore.wireApp": {
+      "wiring": true
+    },
+    "policyStore.rewire": {
+      "group": "space-settings",
+      "kind": "action"
+    },
     "shapeStore.spaceDefined": {
       "group": "space-settings",
       "kind": "state"
@@ -3697,7 +3708,7 @@
         "setMyModuleSetting",
         "viewSlots"
       ],
-      "policyStore": ["canAdministerCurrentSpace", "policy"]
+      "policyStore": ["canAdministerCurrentSpace", "policy", "wirings"]
     },
     "appearance": {
       "templateStore": [

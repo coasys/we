@@ -3488,7 +3488,7 @@ export const workshopTemplate: TemplateSchema = {
         'view-state': '^0.2',
         presence: '^0.1',
         identity: '^0.5',
-        'space-settings': '^0.5',
+        'space-settings': '^0.6',
         vocabulary: '^0.2',
         'record-types': '^0.6',
         workflows: '^0.3',

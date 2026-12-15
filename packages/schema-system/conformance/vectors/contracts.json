@@ -7,7 +7,7 @@
     "layout": "0.2.0",
     "presence": "0.1.0",
     "identity": "0.5.0",
-    "space-settings": "0.5.0",
+    "space-settings": "0.6.0",
     "appearance": "0.4.0",
     "vocabulary": "0.2.0",
     "record-types": "0.6.0",
@@ -18753,6 +18753,17 @@
           "preset": "open",
           "roles": ["admin"]
         }
+      }
+    },
+    {
+      "id": "space-settings.wirings",
+      "contract": "space-settings",
+      "note": "Which roles fill each installed app’s slots in the space on screen: none here, since no app in it declares any.",
+      "world": "community",
+      "address": "/space/garden",
+      "observe": ["spaceSettings.wirings"],
+      "state": {
+        "spaceSettings.wirings": []
       }
     },
     {

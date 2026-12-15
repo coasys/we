@@ -10,6 +10,7 @@
 import type { OperationDefinition, WorkflowDefinition } from '@we/backend-shared';
 import type { AuthorshipLevel, BundleBrand, BundleRecordType, SchemaNode } from '@we/schema-shared';
 
+import type { SlotNeed } from '../wiring';
 import type { BundlePieces } from './bundlePieces';
 import type { BundleGrant } from './consent';
 
@@ -37,6 +38,8 @@ export interface InstalledBundle {
   requiredRecordTypes?: Record<string, string>;
   /** Kept whole for the same reason. Absent on an install from before a bundle could bring them. */
   workflows?: WorkflowDefinition[];
+  /** The slots its workflows count by, kept for the same reason. Absent when it declares none. */
+  slots?: SlotNeed[];
   /** Its declared operations, kept whole as judged at install, registered under its id while it is here. */
   operations?: Record<string, OperationDefinition>;
   display?: { spaces: 'ours' | 'theirs'; template?: string };
@@ -114,6 +117,7 @@ export function installedEntry(
     recordTypes: pieces.recordTypes,
     ...(Object.keys(pieces.requiredRecordTypes).length ? { requiredRecordTypes: pieces.requiredRecordTypes } : {}),
     ...(pieces.workflows.length ? { workflows: pieces.workflows } : {}),
+    ...(pieces.slots.length ? { slots: pieces.slots } : {}),
     ...(Object.keys(pieces.operations).length ? { operations: pieces.operations } : {}),
     ...(pieces.display ? { display: pieces.display } : {}),
     ...(meta.granted ? { granted: meta.granted } : {}),

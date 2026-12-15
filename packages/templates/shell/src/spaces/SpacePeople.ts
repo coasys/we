@@ -30,6 +30,14 @@ import { field, formModal, MEMBERS, sectionCard } from '@we/template-kit';
  * A rule is changed one at a time: each sentence can be taken out, and a row below sets who alone may
  * make, change or delete a kind of record — or anything. "Who alone" because permissions on one action
  * add up: making deletes admin-only has to take the members' permission away, not sit beside it.
+ *
+ * ## An app's slots are wired here too
+ *
+ * An installed app's workflows count people through slots it names — "reviewer", "the people reviewing
+ * a piece" — which the space fills with its own roles and kinds of involvement. Setting a space up fills
+ * a slot with the role of its own name where there is one, and leaves the rest unwired; this is where
+ * whoever may change the wiring (`Wiring.edit`) fills or changes them. Shown only while an app here has
+ * any.
  */
 
 /** Whether the viewer may change the rules: what offers each control below. */
@@ -339,6 +347,100 @@ const policySection: SchemaNode = sectionCard({
   ],
 });
 
+/** Whether the viewer may say which roles fill an app's slots. */
+const MAY_REWIRE = "can({ action: 'Wiring.edit' })";
+
+/** What can fill the slot a row draws: the space's roles for a role slot, its kinds of involvement for a part slot. */
+const SLOT_FILLERS = `distinct([{ value: '', label: 'Nobody yet' }], slot.kind == 'role' ? ${ROLES}.map(r, { value: r.slug, label: ${roleName('r')} }) : local.involvementTypes.map(k, { value: k.slug, label: k.name ? k.name : k.slug }))`;
+
+/** What fills a slot, in words, for whoever may not change it. */
+const SLOT_FILLED = `slot.to ? (slot.kind == 'role' ? (find(local.roles, { slug: slot.to }).name ? find(local.roles, { slug: slot.to }).name : slot.to) : slot.to) : 'Nobody yet — its steps wait'`;
+
+/** One slot of an app: what it is for, and what fills it. */
+const slotRow: SchemaNode = {
+  type: 'Row',
+  props: { gap: '300', ay: 'center', width: '100%', py: '200', borderBottom: '1px solid border' },
+  children: [
+    {
+      type: 'we-icon',
+      props: {
+        name: { $: "slot.kind == 'role' ? 'shield' : 'user-plus'" },
+        color: { $: "slot.to ? 'text-muted' : 'warning-text'" },
+      },
+    },
+    {
+      type: 'Column',
+      props: { gap: '100', flex: '1' },
+      children: [
+        { type: 'we-text', props: { fontWeight: '600' }, children: [{ $: 'slot.slot' }] },
+        { type: 'we-text', props: { variant: 'footnote', color: 'text-muted' }, children: [{ $: 'slot.hint' }] },
+      ],
+    },
+    {
+      type: '$if',
+      props: {
+        condition: { $: MAY_REWIRE },
+        then: {
+          type: 'we-select',
+          props: {
+            size: 'sm',
+            value: { $: "slot.to ? slot.to : ''" },
+            options: { $: SLOT_FILLERS },
+            onChange: {
+              $invoke: 'weApp.policy.rewire',
+              args: [{ $: 'wiring.bundle' }, { $: 'slot.slot' }, { $: 'event.detail' }],
+            },
+          },
+        },
+        else: {
+          type: 'we-text',
+          props: { variant: 'footnote', color: { $: "slot.to ? 'text-muted' : 'warning-text'" } },
+          children: [{ $: SLOT_FILLED }],
+        },
+      },
+    },
+  ],
+};
+
+/** One app's slots, under its name. */
+const appSlots: SchemaNode = {
+  type: 'Column',
+  props: { gap: '100', width: '100%' },
+  children: [
+    {
+      type: 'we-text',
+      props: { variant: 'label', color: 'text-muted' },
+      children: [
+        {
+          $: 'find(weApp.bundles.installed, { id: wiring.bundle }) ? find(weApp.bundles.installed, { id: wiring.bundle }).name : wiring.bundle',
+        },
+      ],
+    },
+    { type: '$each', props: { items: { $: 'wiring.slots' }, as: 'slot' }, children: [slotRow] },
+  ],
+};
+
+const slotsSection: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'count(spaceSettings.wirings)' },
+    then: sectionCard({
+      title: 'App slots',
+      description:
+        'The apps here count people through slots of their own. Each is filled by one of this space’s roles — or, for a part in a record, a kind of involvement. A step counting a slot nobody fills waits until somebody does.',
+      children: [
+        {
+          type: 'Column',
+          props: { gap: '300' },
+          children: [
+            { type: '$each', props: { items: { $: 'spaceSettings.wirings' }, as: 'wiring' }, children: [appSlots] },
+          ],
+        },
+      ],
+    }),
+  },
+};
+
 /** The roles a member holds, by name, as badges. */
 const memberBadges: SchemaNode = {
   type: '$each',
@@ -416,8 +518,9 @@ export const spacePeopleSection: SchemaNode = {
         roles: { entity: 'Role' },
         roleGrants: { entity: 'RoleGrant' },
         roleRevocations: { entity: 'RoleRevocation' },
+        involvementTypes: { entity: 'InvolvementType' },
       },
-      children: [membersSection, rolesSection, policySection],
+      children: [membersSection, rolesSection, slotsSection, policySection],
     },
     else: openSpaceFirst,
   },
