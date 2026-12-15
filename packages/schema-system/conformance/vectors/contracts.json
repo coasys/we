@@ -18714,6 +18714,22 @@
                   "role": "admin"
                 }
               ]
+            },
+            {
+              "action": "Bundle.install",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "Bundle.uninstall",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
             }
           ],
           "preset": "open",

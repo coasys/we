@@ -309,7 +309,9 @@ posting. The refusal arrives at the handler's onRefused, result.why being the ru
 condition, frozen…) and result.message the sentence, and the person is told in a toast either way. To
 hide a control the viewer may not use, ask the host with can(); why() says why not, or null:
 { "$": "can({ action: 'CollectionBlock.delete', record: post })" }
-Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove".
+Actions are "Entity.create", "Entity.edit", "Entity.delete" and "Entity.relation.add" / ".remove", and for a
+workflow "workflow.start", "workflow.state.propose" (asking first for a move into that state),
+"workflow.state.vote" (agreeing with somebody else's ask) and "workflow.complete".
 
 Expressions:
 { "$": "<expression>" }

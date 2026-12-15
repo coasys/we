@@ -38,9 +38,11 @@ const standing: SpaceStanding = {
 const judge = (policy: Policy, person: string, request: Parameters<typeof evaluate>[1]) =>
   evaluate(policy, request, actorFacts(standing, person));
 
-const catalogue = Object.fromEntries(
-  Object.entries(CORE_MANIFEST.entities).map(([name, entity]) => [name, Object.keys(entity.relations ?? {})]),
-);
+const catalogue = {
+  entities: Object.fromEntries(
+    Object.entries(CORE_MANIFEST.entities).map(([name, entity]) => [name, Object.keys(entity.relations ?? {})]),
+  ),
+};
 
 describe('the presets', () => {
   it('are sound, and name only entities and relations the space has', () => {
@@ -56,6 +58,14 @@ describe('the presets', () => {
     expect(judge(OPEN_POLICY, 'did:ann', { action: 'Policy.edit' })?.reason).toBe('not-permitted');
     expect(judge(OPEN_POLICY, 'did:ann', { action: 'RoleGrant.create' })?.reason).toBe('not-permitted');
     expect(judge(OPEN_POLICY, 'did:admin', { action: 'RoleGrant.create' })).toBeNull();
+  });
+
+  it('open: every member may put records into workflows and ask for moves; only admins set the space up for apps', () => {
+    for (const action of ['review.start', 'review.done.propose', 'review.done.vote', 'review.complete'])
+      expect(judge(OPEN_POLICY, 'did:ann', { action })).toBeNull();
+    expect(judge(OPEN_POLICY, 'did:ann', { action: 'Bundle.install' })?.reason).toBe('not-permitted');
+    expect(judge(OPEN_POLICY, 'did:admin', { action: 'Bundle.install' })).toBeNull();
+    expect(judge(OPEN_POLICY, 'did:admin', { action: 'Bundle.uninstall' })).toBeNull();
   });
 
   describe('community', () => {
@@ -107,6 +117,18 @@ describe('the presets', () => {
         'not-permitted',
       );
       expect(judge(P, 'did:muted', { action: 'CollectionBlock.delete', author: 'did:muted' })).toBeNull();
+    });
+
+    it('lets members ask for moves and agree with them, and not the muted', () => {
+      for (const action of ['TaskStates.start', 'TaskStates.done.propose', 'review.done.vote', 'review.complete']) {
+        expect(judge(P, 'did:ann', { action })).toBeNull();
+        expect(judge(P, 'did:muted', { action })?.reason).toBe('not-permitted');
+      }
+    });
+
+    it('keeps setting the space up for apps to its admins', () => {
+      expect(judge(P, 'did:ann', { action: 'Bundle.install' })?.reason).toBe('not-permitted');
+      expect(judge(P, 'did:admin', { action: 'Bundle.install' })).toBeNull();
     });
   });
 });
@@ -297,5 +319,22 @@ describe('describePolicy', () => {
       'Members, except anyone muted, may edit tasks, changing only the status.',
     );
     expect(describePolicy(COMMUNITY_POLICY)).toContain('Admins may delete the space.');
+    expect(describePolicy(COMMUNITY_POLICY)).toContain(
+      'Members, except anyone muted, may ask for moves in any workflow.',
+    );
+    expect(describePolicy(COMMUNITY_POLICY)).toContain('Admins may set the space up for apps.');
+    const flows = {
+      format: 1,
+      permissions: [
+        { action: 'review.done.vote', by: ['member' as const] },
+        { action: 'review.*', by: ['member' as const] },
+        { action: 'review.start', by: ['member' as const] },
+      ],
+    };
+    expect(describePolicy(flows)).toEqual([
+      'Members may agree to moves to done in the review workflow.',
+      'Members may do anything in the review workflow.',
+      'Members may put records into the review workflow.',
+    ]);
   });
 });

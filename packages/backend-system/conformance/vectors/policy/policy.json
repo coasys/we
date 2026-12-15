@@ -108,6 +108,69 @@
         }
       ]
     },
+    "flows": {
+      "format": 1,
+      "permissions": [
+        {
+          "action": "*.start",
+          "by": ["member"],
+          "except": [
+            {
+              "role": "muted"
+            }
+          ]
+        },
+        {
+          "action": "*.*.propose",
+          "by": ["member"]
+        },
+        {
+          "action": "*.*.vote",
+          "by": ["member"]
+        },
+        {
+          "action": "review.done.propose",
+          "by": [
+            {
+              "role": "moderator"
+            }
+          ]
+        },
+        {
+          "action": "review.done.vote",
+          "by": ["author"],
+          "when": {
+            "record": {
+              "open": true
+            }
+          }
+        },
+        {
+          "action": "grants.*",
+          "by": [
+            {
+              "role": "admin"
+            }
+          ]
+        },
+        {
+          "action": "Bundle.install",
+          "by": [
+            {
+              "role": "admin"
+            }
+          ]
+        },
+        {
+          "action": "Policy.edit",
+          "by": [
+            {
+              "role": "admin"
+            }
+          ]
+        }
+      ]
+    },
     "newer": {
       "format": 2,
       "permissions": [
@@ -308,6 +371,54 @@
     "delete own": {
       "action": "Note.delete",
       "author": "agent:ann"
+    },
+    "start review": {
+      "action": "review.start",
+      "author": "agent:bob"
+    },
+    "ask in-review": {
+      "action": "review.in-review.propose",
+      "author": "agent:bob"
+    },
+    "agree in-review": {
+      "action": "review.in-review.vote",
+      "author": "agent:bob"
+    },
+    "ask done": {
+      "action": "review.done.propose",
+      "author": "agent:bob"
+    },
+    "agree done, own, open": {
+      "action": "review.done.vote",
+      "author": "agent:ann",
+      "before": {
+        "open": true
+      }
+    },
+    "agree done, own, closed": {
+      "action": "review.done.vote",
+      "author": "agent:ann",
+      "before": {
+        "open": false
+      }
+    },
+    "complete review": {
+      "action": "review.complete",
+      "author": "agent:bob"
+    },
+    "start grants": {
+      "action": "grants.start",
+      "author": "agent:bob"
+    },
+    "complete grants": {
+      "action": "grants.complete",
+      "author": "agent:bob"
+    },
+    "install bundle": {
+      "action": "Bundle.install"
+    },
+    "uninstall bundle": {
+      "action": "Bundle.uninstall"
     },
     "no author": {
       "action": "Note.delete"
@@ -1055,6 +1166,534 @@
     },
     {
       "policy": "community",
+      "request": "start review",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start review",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start review",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start review",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start review",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "community",
+      "request": "ask in-review",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask in-review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask in-review",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask in-review",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask in-review",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask in-review",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask in-review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask in-review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "agree in-review",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree in-review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree in-review",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree in-review",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree in-review",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree in-review",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree in-review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree in-review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "ask done",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask done",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask done",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask done",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask done",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask done",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask done",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "ask done",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, open",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, open",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, open",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, open",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, open",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, open",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, open",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, open",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, closed",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, closed",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, closed",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, closed",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, closed",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, closed",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, closed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "agree done, own, closed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "community",
+      "request": "complete review",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete review",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete review",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete review",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete review",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "start grants",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start grants",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start grants",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start grants",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start grants",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start grants",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start grants",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "community",
+      "request": "start grants",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "community",
+      "request": "complete grants",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete grants",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete grants",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete grants",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete grants",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete grants",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete grants",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "complete grants",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "community",
+      "request": "install bundle",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "community",
+      "request": "install bundle",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "community",
+      "request": "install bundle",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "community",
+      "request": "install bundle",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "community",
+      "request": "install bundle",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "community",
+      "request": "install bundle",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "community",
+      "request": "install bundle",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "community",
+      "request": "install bundle",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "community",
+      "request": "uninstall bundle",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "community",
+      "request": "uninstall bundle",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "community",
+      "request": "uninstall bundle",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "community",
+      "request": "uninstall bundle",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "community",
+      "request": "uninstall bundle",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "community",
+      "request": "uninstall bundle",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "community",
+      "request": "uninstall bundle",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "community",
+      "request": "uninstall bundle",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "community",
       "request": "no author",
       "who": "ann",
       "expected": { "reason": "not-permitted", "action": "Note.delete" }
@@ -1298,6 +1937,174 @@
     { "policy": "open", "request": "delete own", "who": "editor", "expected": null },
     { "policy": "open", "request": "delete own", "who": "stranger", "expected": null },
     { "policy": "open", "request": "delete own", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "start review", "who": "ann", "expected": null },
+    { "policy": "open", "request": "start review", "who": "bob", "expected": null },
+    { "policy": "open", "request": "start review", "who": "mod", "expected": null },
+    { "policy": "open", "request": "start review", "who": "admin", "expected": null },
+    { "policy": "open", "request": "start review", "who": "muted", "expected": null },
+    { "policy": "open", "request": "start review", "who": "editor", "expected": null },
+    { "policy": "open", "request": "start review", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "start review", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "ask in-review", "who": "ann", "expected": null },
+    { "policy": "open", "request": "ask in-review", "who": "bob", "expected": null },
+    { "policy": "open", "request": "ask in-review", "who": "mod", "expected": null },
+    { "policy": "open", "request": "ask in-review", "who": "admin", "expected": null },
+    { "policy": "open", "request": "ask in-review", "who": "muted", "expected": null },
+    { "policy": "open", "request": "ask in-review", "who": "editor", "expected": null },
+    { "policy": "open", "request": "ask in-review", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "ask in-review", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "agree in-review", "who": "ann", "expected": null },
+    { "policy": "open", "request": "agree in-review", "who": "bob", "expected": null },
+    { "policy": "open", "request": "agree in-review", "who": "mod", "expected": null },
+    { "policy": "open", "request": "agree in-review", "who": "admin", "expected": null },
+    { "policy": "open", "request": "agree in-review", "who": "muted", "expected": null },
+    { "policy": "open", "request": "agree in-review", "who": "editor", "expected": null },
+    { "policy": "open", "request": "agree in-review", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "agree in-review", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "ask done", "who": "ann", "expected": null },
+    { "policy": "open", "request": "ask done", "who": "bob", "expected": null },
+    { "policy": "open", "request": "ask done", "who": "mod", "expected": null },
+    { "policy": "open", "request": "ask done", "who": "admin", "expected": null },
+    { "policy": "open", "request": "ask done", "who": "muted", "expected": null },
+    { "policy": "open", "request": "ask done", "who": "editor", "expected": null },
+    { "policy": "open", "request": "ask done", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "ask done", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "agree done, own, open", "who": "ann", "expected": null },
+    { "policy": "open", "request": "agree done, own, open", "who": "bob", "expected": null },
+    { "policy": "open", "request": "agree done, own, open", "who": "mod", "expected": null },
+    { "policy": "open", "request": "agree done, own, open", "who": "admin", "expected": null },
+    { "policy": "open", "request": "agree done, own, open", "who": "muted", "expected": null },
+    { "policy": "open", "request": "agree done, own, open", "who": "editor", "expected": null },
+    { "policy": "open", "request": "agree done, own, open", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "agree done, own, open", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "agree done, own, closed", "who": "ann", "expected": null },
+    { "policy": "open", "request": "agree done, own, closed", "who": "bob", "expected": null },
+    { "policy": "open", "request": "agree done, own, closed", "who": "mod", "expected": null },
+    { "policy": "open", "request": "agree done, own, closed", "who": "admin", "expected": null },
+    { "policy": "open", "request": "agree done, own, closed", "who": "muted", "expected": null },
+    { "policy": "open", "request": "agree done, own, closed", "who": "editor", "expected": null },
+    { "policy": "open", "request": "agree done, own, closed", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "agree done, own, closed", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "complete review", "who": "ann", "expected": null },
+    { "policy": "open", "request": "complete review", "who": "bob", "expected": null },
+    { "policy": "open", "request": "complete review", "who": "mod", "expected": null },
+    { "policy": "open", "request": "complete review", "who": "admin", "expected": null },
+    { "policy": "open", "request": "complete review", "who": "muted", "expected": null },
+    { "policy": "open", "request": "complete review", "who": "editor", "expected": null },
+    { "policy": "open", "request": "complete review", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "complete review", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "start grants", "who": "ann", "expected": null },
+    { "policy": "open", "request": "start grants", "who": "bob", "expected": null },
+    { "policy": "open", "request": "start grants", "who": "mod", "expected": null },
+    { "policy": "open", "request": "start grants", "who": "admin", "expected": null },
+    { "policy": "open", "request": "start grants", "who": "muted", "expected": null },
+    { "policy": "open", "request": "start grants", "who": "editor", "expected": null },
+    { "policy": "open", "request": "start grants", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "start grants", "who": "nobody", "expected": null },
+    { "policy": "open", "request": "complete grants", "who": "ann", "expected": null },
+    { "policy": "open", "request": "complete grants", "who": "bob", "expected": null },
+    { "policy": "open", "request": "complete grants", "who": "mod", "expected": null },
+    { "policy": "open", "request": "complete grants", "who": "admin", "expected": null },
+    { "policy": "open", "request": "complete grants", "who": "muted", "expected": null },
+    { "policy": "open", "request": "complete grants", "who": "editor", "expected": null },
+    { "policy": "open", "request": "complete grants", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "complete grants", "who": "nobody", "expected": null },
+    {
+      "policy": "open",
+      "request": "install bundle",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "open",
+      "request": "install bundle",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "open",
+      "request": "install bundle",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "open",
+      "request": "install bundle",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "open",
+      "request": "install bundle",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "open",
+      "request": "install bundle",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "open",
+      "request": "install bundle",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "open",
+      "request": "install bundle",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "open",
+      "request": "uninstall bundle",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "open",
+      "request": "uninstall bundle",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "open",
+      "request": "uninstall bundle",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "open",
+      "request": "uninstall bundle",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "open",
+      "request": "uninstall bundle",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "open",
+      "request": "uninstall bundle",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "open",
+      "request": "uninstall bundle",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "open",
+      "request": "uninstall bundle",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
     { "policy": "open", "request": "no author", "who": "ann", "expected": null },
     { "policy": "open", "request": "no author", "who": "bob", "expected": null },
     { "policy": "open", "request": "no author", "who": "mod", "expected": null },
@@ -1833,6 +2640,319 @@
       "who": "nobody",
       "expected": { "reason": "not-permitted", "action": "Note.delete" }
     },
+    { "policy": "frozen", "request": "start review", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "start review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    { "policy": "frozen", "request": "start review", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "start review", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "start review", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "start review", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "start review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "frozen",
+      "request": "start review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    { "policy": "frozen", "request": "ask in-review", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "ask in-review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    { "policy": "frozen", "request": "ask in-review", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "ask in-review", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "ask in-review", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "ask in-review", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "ask in-review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "frozen",
+      "request": "ask in-review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    { "policy": "frozen", "request": "agree in-review", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "agree in-review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    { "policy": "frozen", "request": "agree in-review", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "agree in-review", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "agree in-review", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "agree in-review", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "agree in-review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "frozen",
+      "request": "agree in-review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    { "policy": "frozen", "request": "ask done", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "ask done",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    { "policy": "frozen", "request": "ask done", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "ask done", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "ask done", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "ask done", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "ask done",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "frozen",
+      "request": "ask done",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "frozen",
+      "request": "agree done, own, open",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    { "policy": "frozen", "request": "agree done, own, open", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "agree done, own, open", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "agree done, own, open", "who": "admin", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "agree done, own, open",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    { "policy": "frozen", "request": "agree done, own, open", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "agree done, own, open",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "frozen",
+      "request": "agree done, own, open",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "frozen",
+      "request": "agree done, own, closed",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    { "policy": "frozen", "request": "agree done, own, closed", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "agree done, own, closed", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "agree done, own, closed", "who": "admin", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "agree done, own, closed",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    { "policy": "frozen", "request": "agree done, own, closed", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "agree done, own, closed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "frozen",
+      "request": "agree done, own, closed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    { "policy": "frozen", "request": "complete review", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "complete review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    { "policy": "frozen", "request": "complete review", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "complete review", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "complete review", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "complete review", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "complete review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "frozen",
+      "request": "complete review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    { "policy": "frozen", "request": "start grants", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "start grants",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    { "policy": "frozen", "request": "start grants", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "start grants", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "start grants", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "start grants", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "start grants",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "frozen",
+      "request": "start grants",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    { "policy": "frozen", "request": "complete grants", "who": "ann", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "complete grants",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    { "policy": "frozen", "request": "complete grants", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "complete grants", "who": "admin", "expected": null },
+    { "policy": "frozen", "request": "complete grants", "who": "muted", "expected": null },
+    { "policy": "frozen", "request": "complete grants", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "complete grants",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "frozen",
+      "request": "complete grants",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "frozen",
+      "request": "install bundle",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "frozen",
+      "request": "install bundle",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "frozen",
+      "request": "install bundle",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "frozen",
+      "request": "install bundle",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "frozen",
+      "request": "install bundle",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "frozen",
+      "request": "install bundle",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "frozen",
+      "request": "install bundle",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "frozen",
+      "request": "install bundle",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "frozen",
+      "request": "uninstall bundle",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "frozen",
+      "request": "uninstall bundle",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "frozen",
+      "request": "uninstall bundle",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "frozen",
+      "request": "uninstall bundle",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "frozen",
+      "request": "uninstall bundle",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "frozen",
+      "request": "uninstall bundle",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "frozen",
+      "request": "uninstall bundle",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "frozen",
+      "request": "uninstall bundle",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
     { "policy": "frozen", "request": "no author", "who": "ann", "expected": null },
     { "policy": "frozen", "request": "no author", "who": "bob", "expected": null },
     { "policy": "frozen", "request": "no author", "who": "mod", "expected": null },
@@ -1852,6 +2972,1354 @@
       "expected": { "reason": "not-permitted", "action": "Note.delete" }
     },
     {
+      "policy": "flows",
+      "request": "create text",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "create text",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "create text",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "create text",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "create text",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "create text",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "create text",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "create text",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit text, own",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit text, own",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit text, own",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit text, own",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit text, own",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit text, own",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit text, own",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit text, own",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TextBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task status",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task status",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task status",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task status",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task status",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task status",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task status",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task status",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task title",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task title",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task title",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task title",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task title",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task title",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task title",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit task title",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "TaskBlock.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit space",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit space",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit space",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit space",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit space",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit space",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit space",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit space",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Space.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete post",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete post",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete post",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete post",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete post",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete post",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete post",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete post",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete channel",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete channel",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete channel",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete channel",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete channel",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete channel",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete channel",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete channel",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete gone",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete gone",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete gone",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete gone",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete gone",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete gone",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete gone",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete gone",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, closed",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, closed",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, closed",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, closed",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, closed",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, closed",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, closed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, closed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open as text",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open as text",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open as text",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open as text",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open as text",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open as text",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open as text",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add child, open as text",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "remove child",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "flows",
+      "request": "remove child",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "flows",
+      "request": "remove child",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "flows",
+      "request": "remove child",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "flows",
+      "request": "remove child",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "flows",
+      "request": "remove child",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "flows",
+      "request": "remove child",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "flows",
+      "request": "remove child",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "CollectionBlock.children.remove" }
+    },
+    {
+      "policy": "flows",
+      "request": "add signal",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add signal",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add signal",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add signal",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add signal",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add signal",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add signal",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "add signal",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "WeNode.signals.add" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit policy",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit policy",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit policy",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    { "policy": "flows", "request": "edit policy", "who": "admin", "expected": null },
+    {
+      "policy": "flows",
+      "request": "edit policy",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit policy",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit policy",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit policy",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Policy.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "grant role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "grant role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "grant role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "grant role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "grant role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "grant role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "grant role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "grant role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5, author changed",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5, author changed",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5, author changed",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5, author changed",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5, author changed",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5, author changed",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5, author changed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 5, author changed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 6",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 6",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 6",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 6",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 6",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 6",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 6",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "edit note, rank 6",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete own",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete own",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete own",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete own",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete own",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete own",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete own",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "delete own",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    { "policy": "flows", "request": "start review", "who": "ann", "expected": null },
+    { "policy": "flows", "request": "start review", "who": "bob", "expected": null },
+    { "policy": "flows", "request": "start review", "who": "mod", "expected": null },
+    { "policy": "flows", "request": "start review", "who": "admin", "expected": null },
+    {
+      "policy": "flows",
+      "request": "start review",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    { "policy": "flows", "request": "start review", "who": "editor", "expected": null },
+    {
+      "policy": "flows",
+      "request": "start review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "flows",
+      "request": "start review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    { "policy": "flows", "request": "ask in-review", "who": "ann", "expected": null },
+    { "policy": "flows", "request": "ask in-review", "who": "bob", "expected": null },
+    { "policy": "flows", "request": "ask in-review", "who": "mod", "expected": null },
+    { "policy": "flows", "request": "ask in-review", "who": "admin", "expected": null },
+    { "policy": "flows", "request": "ask in-review", "who": "muted", "expected": null },
+    { "policy": "flows", "request": "ask in-review", "who": "editor", "expected": null },
+    {
+      "policy": "flows",
+      "request": "ask in-review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "flows",
+      "request": "ask in-review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    { "policy": "flows", "request": "agree in-review", "who": "ann", "expected": null },
+    { "policy": "flows", "request": "agree in-review", "who": "bob", "expected": null },
+    { "policy": "flows", "request": "agree in-review", "who": "mod", "expected": null },
+    { "policy": "flows", "request": "agree in-review", "who": "admin", "expected": null },
+    { "policy": "flows", "request": "agree in-review", "who": "muted", "expected": null },
+    { "policy": "flows", "request": "agree in-review", "who": "editor", "expected": null },
+    {
+      "policy": "flows",
+      "request": "agree in-review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "agree in-review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "ask done",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "flows",
+      "request": "ask done",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    { "policy": "flows", "request": "ask done", "who": "mod", "expected": null },
+    {
+      "policy": "flows",
+      "request": "ask done",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "flows",
+      "request": "ask done",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "flows",
+      "request": "ask done",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "flows",
+      "request": "ask done",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "flows",
+      "request": "ask done",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    { "policy": "flows", "request": "agree done, own, open", "who": "ann", "expected": null },
+    {
+      "policy": "flows",
+      "request": "agree done, own, open",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, open",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, open",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    { "policy": "flows", "request": "agree done, own, open", "who": "muted", "expected": null },
+    {
+      "policy": "flows",
+      "request": "agree done, own, open",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, open",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, open",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, closed",
+      "who": "ann",
+      "expected": { "reason": "condition", "action": "review.done.vote", "permission": 4 }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, closed",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, closed",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, closed",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, closed",
+      "who": "muted",
+      "expected": { "reason": "condition", "action": "review.done.vote", "permission": 4 }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, closed",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, closed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "agree done, own, closed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete review",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete review",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete review",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete review",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete review",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    { "policy": "flows", "request": "start grants", "who": "ann", "expected": null },
+    { "policy": "flows", "request": "start grants", "who": "bob", "expected": null },
+    { "policy": "flows", "request": "start grants", "who": "mod", "expected": null },
+    { "policy": "flows", "request": "start grants", "who": "admin", "expected": null },
+    {
+      "policy": "flows",
+      "request": "start grants",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    { "policy": "flows", "request": "start grants", "who": "editor", "expected": null },
+    {
+      "policy": "flows",
+      "request": "start grants",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "flows",
+      "request": "start grants",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete grants",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete grants",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete grants",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    { "policy": "flows", "request": "complete grants", "who": "admin", "expected": null },
+    {
+      "policy": "flows",
+      "request": "complete grants",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete grants",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete grants",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "complete grants",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "flows",
+      "request": "install bundle",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "flows",
+      "request": "install bundle",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "flows",
+      "request": "install bundle",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    { "policy": "flows", "request": "install bundle", "who": "admin", "expected": null },
+    {
+      "policy": "flows",
+      "request": "install bundle",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "flows",
+      "request": "install bundle",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "flows",
+      "request": "install bundle",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "flows",
+      "request": "install bundle",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "flows",
+      "request": "uninstall bundle",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "flows",
+      "request": "uninstall bundle",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "flows",
+      "request": "uninstall bundle",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "flows",
+      "request": "uninstall bundle",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "flows",
+      "request": "uninstall bundle",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "flows",
+      "request": "uninstall bundle",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "flows",
+      "request": "uninstall bundle",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "flows",
+      "request": "uninstall bundle",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "flows",
+      "request": "no author",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "no author",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "no author",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "no author",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "no author",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "no author",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "no author",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "flows",
+      "request": "no author",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
       "policy": "newer",
       "request": "create text",
       "who": "ann",
@@ -2762,6 +5230,534 @@
       "request": "delete own",
       "who": "nobody",
       "expected": { "reason": "newer-format", "action": "Note.delete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start review",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "review.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start review",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "review.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start review",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "review.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start review",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "review.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start review",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "review.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start review",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "review.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start review",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "review.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start review",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "review.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask in-review",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "review.in-review.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask in-review",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "review.in-review.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask in-review",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "review.in-review.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask in-review",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "review.in-review.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask in-review",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "review.in-review.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask in-review",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "review.in-review.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask in-review",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "review.in-review.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask in-review",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "review.in-review.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree in-review",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "review.in-review.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree in-review",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "review.in-review.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree in-review",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "review.in-review.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree in-review",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "review.in-review.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree in-review",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "review.in-review.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree in-review",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "review.in-review.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree in-review",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "review.in-review.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree in-review",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "review.in-review.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask done",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "review.done.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask done",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "review.done.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask done",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "review.done.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask done",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "review.done.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask done",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "review.done.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask done",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "review.done.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask done",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "review.done.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "ask done",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "review.done.propose", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, open",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, open",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, open",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, open",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, open",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, open",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, open",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, open",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, closed",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, closed",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, closed",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, closed",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, closed",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, closed",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, closed",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "agree done, own, closed",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "review.done.vote", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete review",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "review.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete review",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "review.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete review",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "review.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete review",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "review.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete review",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "review.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete review",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "review.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete review",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "review.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete review",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "review.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start grants",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "grants.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start grants",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "grants.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start grants",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "grants.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start grants",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "grants.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start grants",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "grants.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start grants",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "grants.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start grants",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "grants.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "start grants",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "grants.start", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete grants",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "grants.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete grants",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "grants.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete grants",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "grants.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete grants",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "grants.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete grants",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "grants.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete grants",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "grants.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete grants",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "grants.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "complete grants",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "grants.complete", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "install bundle",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Bundle.install", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "install bundle",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Bundle.install", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "install bundle",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Bundle.install", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "install bundle",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Bundle.install", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "install bundle",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Bundle.install", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "install bundle",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Bundle.install", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "install bundle",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Bundle.install", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "install bundle",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Bundle.install", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "uninstall bundle",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Bundle.uninstall", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "uninstall bundle",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Bundle.uninstall", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "uninstall bundle",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Bundle.uninstall", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "uninstall bundle",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Bundle.uninstall", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "uninstall bundle",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Bundle.uninstall", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "uninstall bundle",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Bundle.uninstall", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "uninstall bundle",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Bundle.uninstall", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "uninstall bundle",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Bundle.uninstall", "format": 2 }
     },
     {
       "policy": "newer",
@@ -3687,6 +6683,534 @@
       "request": "delete own",
       "who": "nobody",
       "expected": { "reason": "not-permitted", "action": "Note.delete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start review",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start review",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start review",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start review",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start review",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask in-review",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask in-review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask in-review",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask in-review",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask in-review",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask in-review",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask in-review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask in-review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree in-review",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree in-review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree in-review",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree in-review",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree in-review",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree in-review",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree in-review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree in-review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.in-review.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask done",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask done",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask done",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask done",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask done",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask done",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask done",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "ask done",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.propose" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, open",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, open",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, open",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, open",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, open",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, open",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, open",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, open",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, closed",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, closed",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, closed",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, closed",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, closed",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, closed",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, closed",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "agree done, own, closed",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.done.vote" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete review",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete review",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete review",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete review",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete review",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete review",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete review",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete review",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "review.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start grants",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start grants",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start grants",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start grants",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start grants",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start grants",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start grants",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "start grants",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "grants.start" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete grants",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete grants",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete grants",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete grants",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete grants",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete grants",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete grants",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "complete grants",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "grants.complete" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "install bundle",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "install bundle",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "install bundle",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "install bundle",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "install bundle",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "install bundle",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "install bundle",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "install bundle",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Bundle.install" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "uninstall bundle",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "uninstall bundle",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "uninstall bundle",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "uninstall bundle",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "uninstall bundle",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "uninstall bundle",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "uninstall bundle",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "uninstall bundle",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Bundle.uninstall" }
     },
     {
       "policy": "sloppy",

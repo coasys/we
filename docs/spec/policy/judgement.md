@@ -12,6 +12,11 @@ A write is judged as a **request**:
 | `after`   | The record as it will be, for a create or an edit.                                                   |
 | `changed` | For an edit, the names of the fields it changes.                                                     |
 
+A [flow action](format.md#actions) is judged as a request the same way. Its record is the record
+going through the workflow: `author` is the person who created that record, and `before` its fields
+where a permission's `record` condition reads them. A flow action has no `after` and no `changed`.
+`Bundle.install` and `Bundle.uninstall` carry the action alone.
+
 and who is writing as **facts**:
 
 | Member   | Holds                                                                                                                                   |
@@ -86,7 +91,8 @@ policy document. Changing the rules writes a new version. The **policy in force*
 them:
 
 1. Start from the **open policy**: members may take every action, and only admins may change the
-   policy, roles and grants. A dataset with no versions is governed by it.
+   policy, roles and grants, and set the dataset up for apps. A dataset with no versions is governed
+   by it.
 2. Take the versions oldest first, by `createdAt`, then by id.
 3. Read each leniently ([A valid policy](format.md#a-valid-policy)). A version that is not a policy
    is skipped.

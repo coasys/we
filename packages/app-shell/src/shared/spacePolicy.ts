@@ -11,6 +11,8 @@ import {
   actionOf,
   type ActionRequest,
   type ActorFacts,
+  BUNDLE_INSTALL,
+  BUNDLE_UNINSTALL,
   describeRefusal,
   evaluate,
   needsRecord,
@@ -38,12 +40,14 @@ const admin = { role: ADMIN_ROLE } as const;
 const moderator = { role: 'moderator' } as const;
 const muted = { role: 'muted' } as const;
 
-/** Who may change the rules and the roles, in every preset: admins. */
+/** Who may change the rules and the roles, and set the space up for apps, in every preset: admins. */
 const GOVERNANCE: Permission[] = [
   { action: POLICY_EDIT, by: [admin] },
   ...['Role', 'RoleGrant', 'RoleRevocation'].flatMap((entity) =>
     ['create', 'edit', 'delete'].map((verb) => ({ action: `${entity}.${verb}`, by: [admin] })),
   ),
+  { action: BUNDLE_INSTALL, by: [admin] },
+  { action: BUNDLE_UNINSTALL, by: [admin] },
 ];
 
 /**
@@ -69,8 +73,10 @@ const adminOnly = (entity: string, verbs = ['create', 'edit', 'delete']): Permis
  *   deleting somebody else's card is for moderators and admins.
  * - The space itself and its vocabulary (reaction types, task states, kinds of involvement, topics)
  *   are its admins' to change, and so are its landmarks once made.
- * - Admins change the rules and hand out roles.
- * - Holding the `muted` role takes away making, editing and adding; deleting your own stays.
+ * - Members put records into workflows and ask for moves, or agree with a move somebody else asked
+ *   for; who counts toward a move is the workflow's own say.
+ * - Admins change the rules, hand out roles, and set the space up for apps.
+ * - Holding the `muted` role takes away making, editing, adding and asking; deleting your own stays.
  */
 export const COMMUNITY_POLICY: Policy = {
   format: POLICY_FORMAT,
@@ -80,6 +86,11 @@ export const COMMUNITY_POLICY: Policy = {
     { action: '*.delete', by: ['author', moderator, admin] },
     { action: '*.*.add', by: ['member'], except: [muted] },
     { action: '*.*.remove', by: ['member'], except: [muted] },
+    // Workflows: anyone who has joined may ask; the workflow says whose asks count.
+    { action: '*.start', by: ['member'], except: [muted] },
+    { action: '*.*.propose', by: ['member'], except: [muted] },
+    { action: '*.*.vote', by: ['member'], except: [muted] },
+    { action: '*.complete', by: ['member'], except: [muted] },
     // The shared work: any card moved between columns, anything placed or moved on the canvas.
     { action: 'TaskBlock.edit', by: ['author', admin], except: [muted] },
     { action: 'TaskBlock.edit', by: ['member'], except: [muted], when: { change: { only: ['status'] } } },
@@ -468,13 +479,33 @@ function actorWords(actor: Permission['by'][number], roles: readonly RoleView[],
 const list = (words: string[]) =>
   words.length < 2 ? (words[0] ?? '') : `${words.slice(0, -1).join(', ')} and ${words[words.length - 1]}`;
 
+/** A workflow by name, as a sentence reads it: "any workflow", "the Review workflow". */
+const workflowWords = (name: string) =>
+  name === '*' ? 'any workflow' : `the ${name.replace(/([a-z])([A-Z])/g, '$1 $2')} workflow`;
+
+/** A flow action in words: "put records into any workflow", "agree to moves to done in the Review workflow". */
+function flowActionWords(parts: string[]): string {
+  const where = workflowWords(parts[0]);
+  if (parts.length === 2) {
+    if (parts[1] === '*') return `do anything in ${where}`;
+    return parts[1] === 'start' ? `put records into ${where}` : `complete runs of ${where}`;
+  }
+  const into = parts[1] === '*' ? '' : ` to ${parts[1]}`;
+  return parts[2] === 'propose' ? `ask for moves${into} in ${where}` : `agree to moves${into} in ${where}`;
+}
+
 /** What one action is, in words: "make anything", "edit tasks", "add to the children of posts". */
 function actionWords(action: string): string {
   if (action === '*') return 'do anything';
   if (action === POLICY_EDIT) return 'change these rules';
+  if (action === BUNDLE_INSTALL) return 'set the space up for apps';
+  if (action === BUNDLE_UNINSTALL) return 'take apps out of the space';
   // The space is its settings to edit, and the space itself to delete.
   if (action === 'Space.delete') return 'delete the space';
   const parts = action.split('.');
+  const flow =
+    parts.length === 3 ? parts[2] === 'propose' || parts[2] === 'vote' : ['start', 'complete', '*'].includes(parts[1]);
+  if (flow) return flowActionWords(parts);
   if (parts.length === 3) {
     const what = parts[0] === '*' ? 'anything' : nounOf(parts[0]);
     return `${parts[2] === 'add' ? 'add to' : 'remove from'} ${parts[1] === '*' ? '' : `the ${parts[1]} of `}${what}`;

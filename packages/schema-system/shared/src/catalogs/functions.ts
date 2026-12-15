@@ -479,7 +479,7 @@ export const FUNCTION_CATALOGS: readonly FunctionCatalog[] = [
           {
             name: 'action',
             type: 'string',
-            doc: '"Entity.create", "Entity.edit", "Entity.delete", or "Entity.relation.add" or ".remove".',
+            doc: '"Entity.create", "Entity.edit", "Entity.delete", "Entity.relation.add" or ".remove"; for a workflow, "workflow.start", "workflow.state.propose", "workflow.state.vote" or "workflow.complete".',
           },
           {
             name: 'record',

@@ -9,7 +9,10 @@ A policy is a JSON document:
     { "action": "*.create", "by": ["member"], "except": [{ "role": "muted" }] },
     { "action": "*.delete", "by": ["author", { "role": "moderator" }] },
     { "action": "Task.edit", "by": ["member"], "when": { "change": { "only": ["status"] } } },
-    { "action": "Policy.edit", "by": [{ "role": "admin" }] }
+    { "action": "*.*.propose", "by": ["member"] },
+    { "action": "review.done.propose", "by": [{ "role": "reviewer" }] },
+    { "action": "Policy.edit", "by": [{ "role": "admin" }] },
+    { "action": "Bundle.install", "by": [{ "role": "admin" }] }
   ]
 }
 ```
@@ -52,16 +55,46 @@ and the [write](../records/writes.md):
 Setting a relation's members is a remove of those it drops and an add of those it gains, and needs
 both actions where it does both. A to-one relation is written by an edit.
 
+A [workflow](../workflows/definition.md) has actions too, named by the workflow's `name` and, for a
+move, the name of the state the move asks for:
+
+| Action        | Is                                                                                                    |
+| ------------- | ----------------------------------------------------------------------------------------------------- |
+| `F.start`     | putting a record into workflow `F` ([Entering a workflow](../workflows/moves.md#entering-a-workflow)) |
+| `F.s.propose` | the first ask for a record in `F` to move into state `s`                                              |
+| `F.s.vote`    | a later ask for that move, by somebody other than those who asked already: agreeing with it           |
+| `F.complete`  | completing a record's run through `F`                                                                 |
+
+A move is named by the state it enters, not by the state it leaves: what a move takes belongs to the
+state entered ([Definition](../workflows/definition.md#states)), so a rule about who may ask a record
+into `done` holds whichever state it comes from. Asking and agreeing are one call
+([Moves](../workflows/moves.md#asking-for-a-move)), and which action an ask is depends on whether
+somebody else has asked for that move already. Withdrawing your own ask is not an action: it takes
+back what you wrote.
+
+The record a flow action is on is the record going through the workflow: `author` is the person
+who created it, and a `record` condition reads its fields.
+
+Setting a dataset up for an app ([Apps as data](../../architecture/apps-as-data.md)) is the action `Bundle.install`, and
+taking an app's pieces back out of it is `Bundle.uninstall`.
+
 Every write to a `Policy` record (create, edit or delete) is the one action `Policy.edit`: a new
 version is how a policy changes, and removing one changes which version is in force.
 
 ### Wildcards
 
-| Wildcard                         | Covers                                      |
-| -------------------------------- | ------------------------------------------- |
-| `*`                              | every action                                |
-| `*.create`, `*.edit`, `*.delete` | that write, to records of every type        |
-| `*.*.add`, `*.*.remove`          | that write, to every relation of every type |
+| Wildcard                         | Covers                                        |
+| -------------------------------- | --------------------------------------------- |
+| `*`                              | every action                                  |
+| `*.create`, `*.edit`, `*.delete` | that write, to records of every type          |
+| `*.*.add`, `*.*.remove`          | that write, to every relation of every type   |
+| `*.start`, `*.complete`          | that action, in every workflow                |
+| `*.*.propose`, `*.*.vote`        | that action, for every move of every workflow |
+| `F.*`                            | every action of workflow `F`                  |
+
+`F.*` is a wildcard like the others: where no permission names an action of `F` exactly, it covers
+that action beside `*` and `*.start` (and the rest), and any one of them may allow it. To keep a move
+to some people only, name it exactly.
 
 **An action named exactly is governed only by the permissions naming it.** Once a policy names
 `Task.edit`, no wildcard says anything about editing a task. This is scope, not precedence: every
@@ -73,9 +106,13 @@ permission still only allows.
 
 ### Governance actions
 
-The governance record types are `Policy`, `Role`, `RoleGrant` and `RoleRevocation`. **No wildcard reaches an action on
-them**: who may change the policy, define roles, or grant or revoke them is said only by permissions naming those
-actions exactly, so a rule opening everything to members cannot hand them the rules as well.
+The governance record types are `Policy`, `Role`, `RoleGrant` and `RoleRevocation`, and the
+governance actions are every action on them, with `Bundle.install` and `Bundle.uninstall`. **No
+wildcard reaches a governance action**: who may change the policy, define roles, grant or revoke
+them, or change which apps the dataset is set up for is said only by permissions naming those actions
+exactly, so a rule opening everything to members cannot hand them the rules as well. An app brings
+record types and workflows whose actions the policy then governs, so setting one up is a change to
+what the rules are about.
 
 A policy with `"frozen": true` refuses `Policy.edit` to everybody: it can never be changed again. A
 policy that is not frozen MUST let some actor take `Policy.edit`, or it is not valid
@@ -106,7 +143,8 @@ are the same scalar written either way (a stored `5` meets a condition's `"5"`).
 meets no condition.
 
 `change` is only for an edit. A permission whose action is not an edit (or `*`) and that has `change`
-is not valid.
+is not valid. `Bundle.install` and `Bundle.uninstall` are not taken on a record, so a permission naming
+either with `record` is not valid.
 
 ## A valid policy
 
@@ -115,13 +153,15 @@ A policy is **valid** when:
 - `format` is a whole number from 1 to the format the reader implements;
 - every permission's `action` is an action or a wildcard, and its `by` is a non-empty list of actors;
 - every role actor names a role by a non-empty slug;
-- no permission has `change` unless its action is an edit or `*`;
+- no permission has `change` unless its action is an edit or `*`, nor `record` when its action is
+  `Bundle.install` or `Bundle.uninstall`;
 - it is `frozen`, and no permission names `Policy.edit`; or it is not, and some permission lets some
   actor take `Policy.edit`.
 
 An editor of policies MUST refuse to save a policy that is not valid. Where the dataset's record
 types are known, it MUST also refuse an action naming a type or a relation the dataset does not have,
-since that can only be a typo.
+and where its workflows are known, an action naming a workflow or a state it does not have, since
+that can only be a typo.
 
 A reader of a stored policy reads it leniently: a permission that is not well formed is dropped, and
 the rest kept. Dropping a permission can only ever allow less. A document that is not a policy at all
@@ -133,6 +173,7 @@ grant roles: anybody who can grant a role can then make themselves a rule-maker.
 ---
 
 Implemented by: [`policy.ts`](../../../packages/backend-system/shared/src/policy.ts) (`Policy`,
-`Permission`, `actionOf`, `permissionsFor`, `validatePolicy`, `policyWarnings`, `readPolicy`).
+`Permission`, `actionOf`, `flowActionOf`, `permissionsFor`, `validatePolicy`, `policyWarnings`,
+`readPolicy`).
 Pinned by: [`policy.test.ts`](../../../packages/backend-system/shared/src/policy.test.ts); the
 [policy vectors](conformance.md).

@@ -13,8 +13,16 @@
  * - `<Entity>.create`, `<Entity>.edit` and `<Entity>.delete`;
  * - for each relation, `<Entity>.<relation>.add` and `<Entity>.<relation>.remove`.
  *
+ * Every workflow has its actions too, named by the workflow and, for a move, the state it asks for:
+ *
+ * - `<workflow>.start`: putting a record into the workflow;
+ * - `<workflow>.<state>.propose`: the first ask for a move into `<state>`, and
+ *   `<workflow>.<state>.vote`: a later ask for it by somebody else, agreeing;
+ * - `<workflow>.complete`: completing a record's run through the workflow.
+ *
  * A permission names one, or a wildcard over one kind: `*.create`, `*.edit`, `*.delete`,
- * `*.*.add`, `*.*.remove`, or `*` for all of them. **A permission naming an action exactly is the
+ * `*.*.add`, `*.*.remove`, `*.start`, `*.*.propose`, `*.*.vote`, `*.complete`, `<workflow>.*` for
+ * every action of one workflow, or `*` for all of them. **A permission naming an action exactly is the
  * only kind that governs it**: once `TaskBlock.edit` is named, `*.edit` no longer says anything
  * about task cards. That is scope, not precedence — a wildcard is "everything this policy does not
  * mention by name" — and it is what lets a policy open ordinary content with one line and keep the
@@ -23,7 +31,8 @@
  * ## The policy governs itself
  *
  * Changing the policy is the action `Policy.edit`, handing out roles is `RoleGrant.create` and taking
- * one back is `RoleRevocation.create`: ordinary permissions, with nothing special about how a policy is amended. They are the
+ * one back is `RoleRevocation.create`, and setting the space up for an app or taking one out of it is
+ * `Bundle.install` and `Bundle.uninstall`: ordinary permissions, with nothing special about how a policy is amended. They are the
  * **governance actions**, and no wildcard ever matches them — a line opening "everything" to
  * members must not quietly hand members the rules. A policy that names nobody who may edit it is
  * refused ({@link validatePolicy}) unless it says it is `frozen`.
@@ -78,10 +87,21 @@ export interface Policy {
 
 /** The governance actions — the ones no wildcard reaches. */
 export const POLICY_EDIT = 'Policy.edit';
+/** Setting a space up for an app: its record types, workflows and sections put into the space. */
+export const BUNDLE_INSTALL = 'Bundle.install';
+/** Taking an app's pieces back out of a space. */
+export const BUNDLE_UNINSTALL = 'Bundle.uninstall';
 const GOVERNANCE_ENTITIES = new Set(['Policy', 'Role', 'RoleGrant', 'RoleRevocation']);
+const GOVERNANCE_ACTIONS = new Set([BUNDLE_INSTALL, BUNDLE_UNINSTALL]);
 
 /** What kind of write an action is. */
 export type WriteKind = 'create' | 'edit' | 'delete' | 'add' | 'remove';
+
+/**
+ * What kind of flow action an action is: putting a record into a workflow, asking for a move first
+ * (`propose`) or agreeing with an ask somebody else made (`vote`), or completing the run.
+ */
+export type FlowVerb = 'start' | 'propose' | 'vote' | 'complete';
 
 /**
  * The action a write is.
@@ -95,20 +115,71 @@ export function actionOf(entity: string, kind: WriteKind, relation?: string): st
   return `${entity}.${kind}`;
 }
 
-const WILDCARDS = new Set(['*', '*.create', '*.edit', '*.delete', '*.*.add', '*.*.remove']);
-const ACTION = /^[A-Za-z][A-Za-z0-9_]*\.(?:create|edit|delete|[A-Za-z][A-Za-z0-9_]*\.(?:add|remove))$/;
+/**
+ * The action a flow action is: `review.start`, `review.done.propose`, `review.done.vote`,
+ * `review.complete`. A move is named by the state it asks for, since what a move takes belongs to the
+ * state entered, whichever state it leaves.
+ */
+export function flowActionOf(workflow: string, verb: FlowVerb, to?: string): string {
+  return verb === 'propose' || verb === 'vote' ? `${workflow}.${to ?? ''}.${verb}` : `${workflow}.${verb}`;
+}
+
+const WILDCARDS = new Set([
+  '*',
+  '*.create',
+  '*.edit',
+  '*.delete',
+  '*.*.add',
+  '*.*.remove',
+  '*.start',
+  '*.*.propose',
+  '*.*.vote',
+  '*.complete',
+]);
+const ENTITY_ACTION = /^[A-Za-z][A-Za-z0-9_]*\.(?:create|edit|delete|[A-Za-z][A-Za-z0-9_]*\.(?:add|remove))$/;
+/** A workflow's name is letters and digits, a state's letters, digits, `-` and `_`, not starting with `_`. */
+const FLOW_ACTION = /^[A-Za-z0-9]+\.(?:start|complete|[A-Za-z0-9-][A-Za-z0-9_-]*\.(?:propose|vote))$/;
+/** `review.*`: every action of one workflow. */
+const FLOW_WILDCARD = /^[A-Za-z0-9]+\.\*$/;
+
+/** Whether `action` names a workflow's action, `review.start` or `review.done.vote`. */
+export function isFlowAction(action: string): boolean {
+  return FLOW_ACTION.test(action);
+}
 
 /** Whether `action` is one this format can name. */
 export function isAction(action: string): boolean {
-  return WILDCARDS.has(action) || ACTION.test(action);
+  return (
+    WILDCARDS.has(action) ||
+    GOVERNANCE_ACTIONS.has(action) ||
+    ENTITY_ACTION.test(action) ||
+    FLOW_ACTION.test(action) ||
+    FLOW_WILDCARD.test(action)
+  );
+}
+
+const isWildcard = (action: string) => WILDCARDS.has(action) || FLOW_WILDCARD.test(action);
+
+/** Whether `action` is a governance action: one no wildcard reaches. */
+export function isGovernanceAction(action: string): boolean {
+  return (
+    GOVERNANCE_ACTIONS.has(action) ||
+    (ENTITY_ACTION.test(action) && GOVERNANCE_ENTITIES.has(action.slice(0, action.indexOf('.')))) ||
+    action === POLICY_EDIT
+  );
 }
 
 function wildcardCovers(pattern: string, action: string): boolean {
-  if (GOVERNANCE_ENTITIES.has(action.slice(0, action.indexOf('.')))) return false;
+  if (isGovernanceAction(action)) return false;
   if (pattern === '*') return true;
   const parts = action.split('.');
-  if (pattern === '*.*.add' || pattern === '*.*.remove') return parts.length === 3 && pattern.endsWith(parts[2]);
-  return parts.length === 2 && pattern === `*.${parts[1]}`;
+  const verb = parts[parts.length - 1];
+  if (FLOW_ACTION.test(action)) {
+    if (FLOW_WILDCARD.test(pattern)) return pattern === `${parts[0]}.*`;
+    return parts.length === 3 ? pattern === `*.*.${verb}` : pattern === `*.${verb}`;
+  }
+  if (!ENTITY_ACTION.test(action)) return false;
+  return parts.length === 3 ? pattern === `*.*.${verb}` : pattern === `*.${verb}`;
 }
 
 /** The permissions that govern `action`: those naming it exactly, or, when none does, the wildcards covering it. */
@@ -116,7 +187,7 @@ export function permissionsFor(policy: Policy, action: string): { permission: Pe
   const all = policy.permissions.map((permission, index) => ({ permission, index }));
   const exact = all.filter(({ permission }) => permission.action === action);
   if (exact.length) return exact;
-  return all.filter(({ permission }) => WILDCARDS.has(permission.action) && wildcardCovers(permission.action, action));
+  return all.filter(({ permission }) => isWildcard(permission.action) && wildcardCovers(permission.action, action));
 }
 
 /** Who is acting, as the host knows them. */
@@ -277,8 +348,15 @@ export function evaluate(policy: Policy, request: ActionRequest, who: ActorFacts
 
 // ─── Checking a policy ─────────────────────────────────────────────────────────
 
-/** What a policy can be checked against: the entities a space has, and each one's relations. */
-export type PolicyCatalogue = Record<string, readonly string[]>;
+/**
+ * What a policy can be checked against: the entities a space has, with each one's relations, and,
+ * where they are known, its workflows, with each one's states. Without `workflows`, an action naming a
+ * workflow is not checked against any.
+ */
+export interface PolicyCatalogue {
+  entities: Readonly<Record<string, readonly string[]>>;
+  workflows?: Readonly<Record<string, readonly string[]>>;
+}
 
 function actorProblem(actor: unknown): string | null {
   if (actor === 'anyone' || actor === 'member' || actor === 'author') return null;
@@ -293,12 +371,33 @@ function reachable(policy: Policy, action: string): boolean {
   return permissionsFor(policy, action).some(({ permission }) => permission.by.length > 0);
 }
 
+/** What a catalogue says is wrong with one action: a name the space does not have, as the end of a sentence. */
+function catalogueProblems(action: string, catalogue: PolicyCatalogue): string[] {
+  if (WILDCARDS.has(action) || action === POLICY_EDIT || GOVERNANCE_ACTIONS.has(action)) return [];
+  const [name, middle] = action.split('.');
+  if (FLOW_ACTION.test(action) || FLOW_WILDCARD.test(action)) {
+    const workflows = catalogue.workflows;
+    if (!workflows) return [];
+    if (!(name in workflows)) return [`names the workflow ${name}, which this space does not have.`];
+    if (action.split('.').length === 3 && !workflows[name].includes(middle)) {
+      return [`names ${name}.${middle}, which is not one of that workflow's states.`];
+    }
+    return [];
+  }
+  if (!(name in catalogue.entities)) return [`names ${name}, which this space has no entity called.`];
+  if (action.split('.').length === 3 && !catalogue.entities[name].includes(middle)) {
+    return [`names ${name}.${middle}, which is not one of its relations.`];
+  }
+  return [];
+}
+
 /**
  * What is wrong with a policy, as sentences — empty when nothing is.
  *
  * Refused: a malformed permission, a format newer than this code, and a policy under which nobody
  * could ever edit it again unless it says it is `frozen`. With a `catalogue`, an action naming an
- * entity or relation the space does not have is refused too, since it can only be a typo.
+ * entity, relation, workflow or state the space does not have is refused too, since it can only be a
+ * typo.
  */
 export function validatePolicy(policy: Policy, catalogue?: PolicyCatalogue): string[] {
   const problems: string[] = [];
@@ -309,13 +408,11 @@ export function validatePolicy(policy: Policy, catalogue?: PolicyCatalogue): str
   policy.permissions.forEach((permission, i) => {
     const at = `Permission ${i + 1} (${permission.action || 'no action'})`;
     if (!isAction(permission.action)) {
-      problems.push(`${at} does not name an action: "Entity.create", "Entity.relation.add", or a wildcard.`);
-    } else if (catalogue && !WILDCARDS.has(permission.action) && permission.action !== POLICY_EDIT) {
-      const [entity, relation] = permission.action.split('.');
-      if (!(entity in catalogue)) problems.push(`${at} names ${entity}, which this space has no entity called.`);
-      else if (permission.action.split('.').length === 3 && !catalogue[entity].includes(relation)) {
-        problems.push(`${at} names ${entity}.${relation}, which is not one of its relations.`);
-      }
+      problems.push(
+        `${at} does not name an action: "Entity.create", "Entity.relation.add", "workflow.state.propose", or a wildcard.`,
+      );
+    } else if (catalogue) {
+      problems.push(...catalogueProblems(permission.action, catalogue).map((problem) => `${at} ${problem}`));
     }
     if (!permission.by.length) problems.push(`${at} allows nobody.`);
     for (const actor of [...permission.by, ...(permission.except ?? [])]) {
@@ -325,6 +422,9 @@ export function validatePolicy(policy: Policy, catalogue?: PolicyCatalogue): str
     const change = permission.when?.change;
     if (change && !permission.action.endsWith('.edit') && permission.action !== '*') {
       problems.push(`${at} limits which fields a change touches, which only an edit has.`);
+    }
+    if (permission.when?.record && GOVERNANCE_ACTIONS.has(permission.action)) {
+      problems.push(`${at} asks something of a record, and ${permission.action} is not taken on one.`);
     }
   });
   if (policy.frozen && policy.permissions.some((p) => p.action === POLICY_EDIT)) {

@@ -293,7 +293,7 @@ Answers `boolean`. For example, `can({ action: 'CollectionBlock.delete', record:
 
 | Option | Type | Optional | What it is |
 | --- | --- | --- | --- |
-| `action` | `string` | no | "Entity.create", "Entity.edit", "Entity.delete", or "Entity.relation.add" or ".remove". |
+| `action` | `string` | no | "Entity.create", "Entity.edit", "Entity.delete", "Entity.relation.add" or ".remove"; for a workflow, "workflow.start", "workflow.state.propose", "workflow.state.vote" or "workflow.complete". |
 | `record` | `Record` | yes | The record acted on, for an edit or a delete: the answer often depends on who made it. |
 | `policy` | `Policy` | yes | A policy to judge under instead of the space’s, as `spaceSettings.policy` holds one: for showing what a draft of the rules would allow. |
 

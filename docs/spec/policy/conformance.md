@@ -23,7 +23,11 @@ the named request with the named facts, and compare the answer with `expected` a
 implementation conforms when every case matches.
 
 The cases are every combination of the file's policies, requests and writers, so a change to the
-judgement shows up as each case it changed. They are recorded from the reference implementation and
+judgement shows up as each case it changed. The requests include flow actions (`review.start`,
+`review.done.propose`, `review.done.vote` with a `record` condition, `review.complete`, a workflow
+covered only by `F.*`) and `Bundle.install` / `Bundle.uninstall`, so the file pins the flow
+wildcards, the scope rule for a move named exactly, and that no wildcard, `*` included, reaches
+setting a dataset up for an app. They are recorded from the reference implementation and
 re-recorded only on purpose.
 
 > **Planned.** Cases for [the policy in force](judgement.md#the-policy-in-force): a dataset's policy

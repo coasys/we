@@ -38,6 +38,19 @@ const POLICIES: Record<string, unknown> = {
     ],
   },
   frozen: { format: POLICY_FORMAT, frozen: true, permissions: [{ action: '*', by: ['member'], except: ['author'] }] },
+  flows: {
+    format: POLICY_FORMAT,
+    permissions: [
+      { action: '*.start', by: ['member'], except: [{ role: 'muted' }] },
+      { action: '*.*.propose', by: ['member'] },
+      { action: '*.*.vote', by: ['member'] },
+      { action: 'review.done.propose', by: [{ role: 'moderator' }] },
+      { action: 'review.done.vote', by: ['author'], when: { record: { open: true } } },
+      { action: 'grants.*', by: [{ role: 'admin' }] },
+      { action: 'Bundle.install', by: [{ role: 'admin' }] },
+      { action: 'Policy.edit', by: [{ role: 'admin' }] },
+    ],
+  },
   newer: { format: POLICY_FORMAT + 1, permissions: [{ action: '*', by: ['anyone'] }] },
   sloppy: {
     format: POLICY_FORMAT,
@@ -123,6 +136,17 @@ const REQUESTS: Record<string, ActionRequest> = {
   },
   'edit note, rank 6': { action: 'Note.edit', author: 'agent:ann', before: { rank: 6 }, changed: ['body'] },
   'delete own': { action: 'Note.delete', author: 'agent:ann' },
+  'start review': { action: 'review.start', author: 'agent:bob' },
+  'ask in-review': { action: 'review.in-review.propose', author: 'agent:bob' },
+  'agree in-review': { action: 'review.in-review.vote', author: 'agent:bob' },
+  'ask done': { action: 'review.done.propose', author: 'agent:bob' },
+  'agree done, own, open': { action: 'review.done.vote', author: 'agent:ann', before: { open: true } },
+  'agree done, own, closed': { action: 'review.done.vote', author: 'agent:ann', before: { open: false } },
+  'complete review': { action: 'review.complete', author: 'agent:bob' },
+  'start grants': { action: 'grants.start', author: 'agent:bob' },
+  'complete grants': { action: 'grants.complete', author: 'agent:bob' },
+  'install bundle': { action: 'Bundle.install' },
+  'uninstall bundle': { action: 'Bundle.uninstall' },
   'no author': { action: 'Note.delete' },
 };
 
