@@ -186,6 +186,7 @@ describe('deploymentBase', () => {
     recordTypes: [],
     requiredRecordTypes: {},
     workflows: [],
+    slots: [],
     starters: [],
     operations: {},
     ...over,

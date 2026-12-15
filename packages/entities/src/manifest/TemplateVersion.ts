@@ -17,7 +17,6 @@ import type { CoreEntityDef } from './defs';
 export const TemplateVersion: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://template_version' },
     properties: {
       /** The id of the template this is a version of: its `slug`, which is what a template is addressed by. */
       template: { type: 'string', predicate: 'we://version_of_template', default: '' },

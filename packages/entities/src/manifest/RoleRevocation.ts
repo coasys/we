@@ -20,7 +20,6 @@ import type { CoreEntityDef } from './defs';
 export const RoleRevocation: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://role_revocation' },
     appendOnly: true,
     properties: {
       /** The {@link RoleGrant} taken back, by its id. */

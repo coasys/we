@@ -16,7 +16,6 @@ const species = {
     entities: {
       Species: {
         extends: 'WeNode',
-        flag: { predicate: 'we://flag', value: 'we://shape/test/species' },
         properties: { name: { type: 'string', predicate: 'we://shape/test/name' } },
         relations: {},
       },
@@ -311,6 +310,55 @@ describe('judging a bundle', () => {
     const bad = bundle();
     bad.templates![0] = { id: 'shell', type: 'Column', meta: { name: 'Bad' }, children: [42] } as never;
     expect(judgeBundle(bad, deps).refusals.join(' ')).toMatch(/not a template this app can draw/);
+  });
+});
+
+describe('the names a template lists', () => {
+  const host = {
+    recordTypes: { TaskBlock: 'we://TaskBlock' },
+    workflows: {},
+    operations: { 'core.createRecord': 'we://operations/createRecord' },
+  };
+  /** The bundle with one more view, writing `requires`, that queries Species and calls `ops` operations. */
+  const withView = (requires: Record<string, unknown>, ops: string[] = []) => {
+    const b = bundle();
+    b.templates!.push({
+      id: 'list',
+      type: 'Column',
+      meta: { ...meta('List', 'view'), requires: { contracts: {}, ...requires } },
+      $queries: { species: { entity: 'Species' } },
+      children: ops.map((op) => ({
+        type: 'we-button',
+        props: { onClick: { $invoke: `ops.${op}` } },
+        children: ['Go'],
+      })),
+    } as never);
+    return judgeBundle(b, { ...deps, names: host });
+  };
+
+  it("refuses a template that uses the bundle's own record type without listing it", () => {
+    expect(withView({}).refusals.join(' ')).toMatch(/uses the kind of record “Species” without listing it/);
+  });
+
+  it("installs one that lists it at the bundle's IRI, and refuses one listing another", () => {
+    expect(withView({ recordTypes: { Species: 'we://bundle/field-guide/Species' } }).refusals).toEqual([]);
+    expect(withView({ recordTypes: { Species: 'https://x.example/Species' } }).refusals.join(' ')).toMatch(
+      /the app brings it as we:\/\/bundle\/field-guide\/Species/,
+    );
+  });
+
+  it('installs a listed operation the host provides, and refuses one neither it nor the app does', () => {
+    const species = { Species: 'we://bundle/field-guide/Species' };
+    expect(
+      withView({ recordTypes: species, operations: { 'core.createRecord': 'we://operations/createRecord' } }, [
+        'core.createRecord',
+      ]).refusals,
+    ).toEqual([]);
+    expect(
+      withView({ recordTypes: species, operations: { 'core.nothing': 'we://operations/nothing' } }, [
+        'core.nothing',
+      ]).refusals.join(' '),
+    ).toMatch(/needs the operation “core.nothing”/);
   });
 });
 

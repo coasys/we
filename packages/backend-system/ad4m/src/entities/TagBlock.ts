@@ -8,9 +8,9 @@ import { Flag, Model, Property } from '@coasys/ad4m';
 
 import { WeNode } from './WeNode';
 
-@Model({ name: 'TagBlock' })
+@Model({ name: 'TagBlock', namespace: 'we://' })
 export class TagBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://tag_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://TagBlock' })
   flag: string = '';
 
   @Property({ through: 'we://name', required: true })
