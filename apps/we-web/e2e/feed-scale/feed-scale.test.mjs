@@ -53,9 +53,18 @@ describe('signer', () => {
 
   it('signs a link the way the executor checks one', () => {
     const agent = makeAgent();
-    const link = agent.link('ad4m://obj/a', 'we://flag', 'we://text_block', Date.UTC(2025, 0, 2, 3, 4, 5, 6));
+    const link = agent.link(
+      'ad4m://obj/a',
+      'http://www.w3.org/1999/02/22-rdf-syntax-ns#type',
+      'we://TextBlock',
+      Date.UTC(2025, 0, 2, 3, 4, 5, 6),
+    );
     expect(link.timestamp).toBe('2025-01-02T03:04:05.006Z');
-    expect(link.data).toEqual({ predicate: 'we://flag', source: 'ad4m://obj/a', target: 'we://text_block' });
+    expect(link.data).toEqual({
+      predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type',
+      source: 'ad4m://obj/a',
+      target: 'we://TextBlock',
+    });
     expect(link.author).toBe(agent.did);
     expect(link.proof.key).toBe(`${agent.did}#${agent.did.slice('did:key:'.length)}`);
 
@@ -68,7 +77,9 @@ describe('signer', () => {
     });
     // Field order matters: the executor hashes serde's {"predicate","source","target"}.
     const digest = createHash('sha256')
-      .update('{"predicate":"we://flag","source":"ad4m://obj/a","target":"we://text_block"}')
+      .update(
+        '{"predicate":"http://www.w3.org/1999/02/22-rdf-syntax-ns#type","source":"ad4m://obj/a","target":"we://TextBlock"}',
+      )
       .update('2025-01-02T03:04:05.006Z')
       .digest();
     expect(verify(null, digest, publicKey, Buffer.from(link.proof.signature, 'hex'))).toBe(true);
@@ -83,7 +94,12 @@ describe('signer', () => {
     expect(a.did).toBe(b.did);
     expect(a.did).not.toBe(c.did);
     // A seeded agent still signs verifiably under its own did.
-    const link = a.link('ad4m://obj/a', 'we://flag', 'we://text_block', Date.UTC(2026, 5, 1));
+    const link = a.link(
+      'ad4m://obj/a',
+      'http://www.w3.org/1999/02/22-rdf-syntax-ns#type',
+      'we://TextBlock',
+      Date.UTC(2026, 5, 1),
+    );
     const multikey = unbase58(a.did.slice('did:key:z'.length));
     const publicKey = createPublicKey({
       key: { kty: 'OKP', crv: 'Ed25519', x: multikey.subarray(2).toString('base64url') },
@@ -99,11 +115,11 @@ describe('seed', () => {
   const id = 'ad4m://obj/message';
   const link = (source, predicate, target) => ({ data: { source, predicate, target } });
   const written = [
-    link(id, 'we://flag', 'we://text_block'),
+    link(id, 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', 'we://TextBlock'),
     link(id, 'we://text', 'literal:string:hello'),
     link(id, 'we://style', 'literal:string:normal'),
     link(root, 'ad4m://has_child', id),
-    link('ad4m://obj/other', 'we://flag', 'we://text_block'),
+    link('ad4m://obj/other', 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', 'we://TextBlock'),
   ];
 
   it('reads the ids of the auto-processors off their config links', () => {
@@ -130,9 +146,15 @@ describe('seed', () => {
   });
 
   it('refuses a message the Feed would not read as one', () => {
-    expect(() => messageShape(written.slice(1), id, root)).toThrow(/flag/);
-    // Two flags pass `some`, but the seeder writes one — the link count would be wrong.
-    expect(() => messageShape([...written, link(id, 'we://flag', 'we://text_block')], id, root)).toThrow(/flags/);
+    expect(() => messageShape(written.slice(1), id, root)).toThrow(/type statement/);
+    // Two type statements pass `some`, but the seeder writes one — the link count would be wrong.
+    expect(() =>
+      messageShape(
+        [...written, link(id, 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', 'we://TextBlock')],
+        id,
+        root,
+      ),
+    ).toThrow(/type statements/);
     const untexted = written.filter((l) => l.data.predicate !== 'we://text');
     expect(() => messageShape(untexted, id, root)).toThrow(/we:\/\/text/);
     expect(() => messageShape(written.slice(0, 3), id, root)).toThrow(/collection/);
@@ -183,7 +205,7 @@ describe('seed file', () => {
   const dir = mkdtempSync(join(tmpdir(), 'feed-scale-test-'));
   afterAll(() => rmSync(dir, { recursive: true, force: true }));
 
-  // A shape of twelve links a message: the flag, ten properties, the collection's has_child.
+  // A shape of twelve links a message: the type statement, ten properties, the collection's has_child.
   const shape = {
     root: 'ad4m://obj/root',
     properties: [
@@ -205,7 +227,7 @@ describe('seed file', () => {
     });
   };
 
-  it('parses as {"links":[...]}, twelve signed links a message, the flag earliest', async () => {
+  it('parses as {"links":[...]}, twelve signed links a message, the type statement earliest', async () => {
     const { filePath } = await generateSeedFile({ dir, shape, count, endMs, seed: 7, workers: 3 });
     try {
       const file = JSON.parse(readFileSync(filePath, 'utf8'));
@@ -230,10 +252,10 @@ describe('seed file', () => {
       }
       expect(byMessage.size).toBe(count);
       for (const links of byMessage.values()) {
-        const flag = links.find((l) => l.data.predicate === 'we://flag');
-        expect(flag).toBeDefined();
+        const typeStatement = links.find((l) => l.data.predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type');
+        expect(typeStatement).toBeDefined();
         for (const l of links) {
-          if (l !== flag) expect(Date.parse(l.timestamp)).toBeGreaterThan(Date.parse(flag.timestamp));
+          if (l !== typeStatement) expect(Date.parse(l.timestamp)).toBeGreaterThan(Date.parse(typeStatement.timestamp));
         }
       }
     } finally {

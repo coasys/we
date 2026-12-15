@@ -52,7 +52,6 @@ import type { CoreEntityDef } from './defs';
 export const Topic: CoreEntityDef = {
   base: 'WeNode',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://topic' },
     authoring: { fields: ['name', 'description', 'icon', 'color'] },
     properties: {
       /**

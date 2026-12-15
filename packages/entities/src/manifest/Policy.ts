@@ -26,7 +26,6 @@ import type { CoreEntityDef } from './defs';
 export const Policy: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://policy' },
     properties: {
       /**
        * The rules, as an object in the policy format (`Policy` in the backend contract). Read

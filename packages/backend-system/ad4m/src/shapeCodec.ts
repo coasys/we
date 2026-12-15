@@ -322,7 +322,7 @@ function entityForShapeUri(uri: string): string | undefined {
   return name ? name : undefined;
 }
 
-/** Fields the SDK adds to every shape of its own accord: the type flag, and an ordered collection's index. */
+/** Fields the SDK adds to a shape of its own accord: the type statement, and an ordered collection's index. */
 const SDK_FIELDS = new Set(['flag', '_collectionOrder']);
 
 interface RawProperty {
@@ -396,8 +396,8 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
 
   const entity: EntitySchema = { properties: {}, relations: {} };
   if (parent) entity.extends = parent;
-  const flag = json.properties.find((p) => p.name === 'flag' && p.has_value);
-  if (flag?.has_value) entity.flag = { predicate: flag.path, value: flag.has_value };
+  // The type statement is the class's own (`rdf:type` and its IRI), so it reads back as the default.
+  const typeStatement = json.properties.find((p) => p.name === 'flag' && p.path === RDF_TYPE && p.has_value);
   if (json.interpretation_hint !== undefined) entity.interpretationHint = json.interpretation_hint;
   const set = <K extends keyof EntitySchema>(key: K, predicate: string) => {
     const v = value(shapeUri, predicate);
@@ -407,8 +407,8 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
   const annotatedAbstract = value(shapeUri, ANNOTATION.abstract);
   if (annotatedAbstract !== undefined) entity.abstract = annotatedAbstract as EntitySchema['abstract'];
   else if (shape.isAbstract === true) entity.abstract = true;
-  // A type with no flag field is known by its required fields; a minted flag reads back as declared.
-  if (!flag && !entity.abstract) entity.flag = false;
+  // A type whose records carry no type statement is known by its required fields.
+  if (!typeStatement && !entity.abstract) entity.typed = false;
   // The namespace the shape's own id gives it is the default, so a saved model reads back without it.
   if (namespace && namespace !== CORE_RECORD_NAMESPACE && namespace !== shapeNamespace(shapeId))
     entity.namespace = namespace;

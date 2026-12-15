@@ -12,11 +12,12 @@ import { WeNode } from './WeNode';
 /** See the note on {@link TaskBlock} for why these hints are worded the way they are. */
 @Model({
   name: 'EventBlock',
+  namespace: 'we://',
   interpretationHint:
     'Something happening at a identifiable future time — a meeting, a trip, a deadline event, an occasion. A day is enough; it does not need a time of day, an agreement between the speakers, or other attendees. "Visiting my grandma this weekend" is an event. Exclude only the conversation currently happening, and intentions with no when at all. For `location`, link a LocationBlock only when a place was actually named: reference an existing one by id where the name already matches, otherwise create one and reference it. Never invent a place from the topic of the conversation.',
 })
 export class EventBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://event_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://EventBlock' })
   flag: string = '';
 
   /**

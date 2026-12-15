@@ -39,12 +39,12 @@ import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
  * base. A conversation about why somebody is a moderator belongs somewhere people can find it, not
  * on the grant.
  */
-@Model({ name: 'RoleGrant' })
+@Model({ name: 'RoleGrant', namespace: 'we://' })
 export class RoleGrant extends Ad4mModel {
   /** Append-only: once written, a record of this type is never edited or deleted. */
   static readonly appendOnly = true;
 
-  @Flag({ through: 'we://flag', value: 'we://role_grant' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://RoleGrant' })
   flag: string = '';
 
   /** The {@link Role.slug} granted. An unknown slug is a grant of a role the space does not describe, shown by its slug. */

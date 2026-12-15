@@ -176,7 +176,7 @@ export interface ConformanceHarness {
 }
 
 /**
- * A community's model as a space stores one: predicates and flag resolved, a parent it extends, and
+ * A community's model as a space stores one: predicates resolved, a parent it extends, and
  * every kind of thing a manifest says beyond structure — a default, closed options, a control, a
  * card's display, which fields its form asks for, a relation to core vocabulary and an ordered
  * containment of its own. A store that keeps any of it in a form of its own has to read all of it back.
@@ -200,7 +200,6 @@ const spaceModelManifest = (id: string) => {
           meetingDate: { type: 'datetime', predicate: p('meeting_date') },
         },
         relations: {},
-        flag: { predicate: 'we://flag', value: p('book') },
       },
     },
   } as unknown as EntityManifest;
@@ -211,7 +210,6 @@ const SIGHTING_MANIFEST = {
   entities: {
     Sighting: {
       extends: 'WeNode',
-      flag: { predicate: 'we://flag', value: 'we://module/shape/conformance-sighting/sighting' },
       description: 'A bird somebody saw',
       interpretationHint: 'Somebody saying they saw a bird',
       extractable: true,

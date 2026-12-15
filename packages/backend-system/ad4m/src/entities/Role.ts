@@ -30,9 +30,9 @@ import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
  *
  * Vocabulary, like the other vocabulary entities: nobody comments on the existence of "moderator".
  */
-@Model({ name: 'Role' })
+@Model({ name: 'Role', namespace: 'we://' })
 export class Role extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://role' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Role' })
   flag: string = '';
 
   /** What grants and rules name it by — `moderator`. Lower kebab case, derived from the name, fixed once made. */

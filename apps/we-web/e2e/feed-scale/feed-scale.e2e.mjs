@@ -11,7 +11,7 @@
  * 3. The seeding: every link generated already signed into a file on worker threads, then loaded by
  *    the executor's `runtime.importData`, with the browser closed and the space's auto-processor
  *    (the app's standing watch) removed for it. Then a check that what the Feed will read is what
- *    was meant: the newest message's flag link is the seeded author's, at the seeded time, verified;
+ *    was meant: the newest message's type statement is the seeded author's, at the seeded time, verified;
  *    and the executor's own answer to the Feed's query is newest first. Then the executor's idle
  *    CPU over a quiet spell.
  * 4. `FEED_SCALE_RUNS` loads of the space (5): the first in a fresh browser profile (cold), the rest
@@ -438,7 +438,7 @@ test(`feed-scale: the Feed of a space with ${MESSAGES} messages`, { timeout: 6 *
       );
       shape = messageShape(links, text.data.source, placed.data.source);
       const properties = shape.properties.map((p) => p.predicate).join(', ');
-      log(`one message is ${shape.links} links: the flag, ${properties}, has_child`);
+      log(`one message is ${shape.links} links: the type statement, ${properties}, has_child`);
     } catch (error) {
       await closing(writer, true);
       throw error;
@@ -496,19 +496,22 @@ test(`feed-scale: the Feed of a space with ${MESSAGES} messages`, { timeout: 6 *
         `executor ${afterSeed.rss?.toFixed(0)} MiB`,
     );
 
-    // What the Feed will read is what was meant: the newest message's flag is its seeded author's,
+    // What the Feed will read is what was meant: the newest message's type statement is its seeded author's,
     // at its seeded time, verified.
-    const flagQuery = new LinkQuery({ source: seeded.newest.id, predicate: 'we://flag' });
-    let flag;
-    const flagWait = performance.now();
-    while (!(flag = (await perspective.get(flagQuery))[0]) && performance.now() - flagWait < PAGE_TIMEOUT) {
+    const typeQuery = new LinkQuery({
+      source: seeded.newest.id,
+      predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type',
+    });
+    let typeStatement;
+    const typeWait = performance.now();
+    while (!(typeStatement = (await perspective.get(typeQuery))[0]) && performance.now() - typeWait < PAGE_TIMEOUT) {
       await h.sleep(2_000);
     }
-    assert.ok(flag, `the newest message ${seeded.newest.id} has no flag`);
-    assert.equal(flag.author, seeded.newest.author, 'the newest flag is not its seeded author’s');
-    const at = new Date(flag.timestamp).toISOString();
-    assert.equal(at, seeded.newest.at, 'the newest flag is not at its seeded time');
-    assert.equal(flag.proof?.valid, true, 'the executor did not verify the newest flag');
+    assert.ok(typeStatement, `the newest message ${seeded.newest.id} has no type statement`);
+    assert.equal(typeStatement.author, seeded.newest.author, 'the newest type statement is not its seeded author’s');
+    const at = new Date(typeStatement.timestamp).toISOString();
+    assert.equal(at, seeded.newest.at, 'the newest type statement is not at its seeded time');
+    assert.equal(typeStatement.proof?.valid, true, 'the executor did not verify the newest type statement');
     const windowQuery = (limit) =>
       JSON.stringify({
         parent: { id: shape.root, predicate: 'ad4m://has_child' },

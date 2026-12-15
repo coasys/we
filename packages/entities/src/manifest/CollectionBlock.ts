@@ -8,7 +8,6 @@ export const CollectionBlock: CoreEntityDef = {
   entity: {
     blockable: true,
     description: 'A document of blocks — a note, a post, a card on a canvas',
-    flag: { predicate: 'we://flag', value: 'we://collection_block' },
     /*
       How a collection reads when something shows one — a card on a canvas, an inspector, the
       record page. Manifest-side prose: `display` is a hint for whatever draws a record and has no

@@ -7,7 +7,7 @@
  * minutes by one account is not a feed anybody has — every row the same author, every timestamp the
  * same afternoon. A link signed here carries any author and any time, and the executor verifies it on
  * write (`compute_proof_valid`), so it counts as the author's own link wherever a verified link is
- * required (ad4m's scope index keys a member on its earliest *verified* flag link).
+ * required (ad4m's scope index keys a member on its earliest *verified* type-statement link).
  *
  * The scheme is ad4m's (`rust-executor/src/agent/signatures.rs`): the signature is ed25519 over
  * `sha256(serde_json(link) ++ timestamp)`, where the link serialises as

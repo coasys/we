@@ -37,7 +37,6 @@ import type { CoreEntityDef } from './defs';
 export const EdgeRoute: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://edge_route' },
     properties: {
       /**
        * Side of the source card the line leaves from: `n`, `e`, `s`, `w`. Empty is unset.

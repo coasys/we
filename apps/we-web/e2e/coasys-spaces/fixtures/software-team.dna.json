@@ -24,10 +24,6 @@
         "entities": {
           "TeamQuestion": {
             "extends": "WeNode",
-            "flag": {
-              "predicate": "we://flag",
-              "value": "we://shape/software-team/question"
-            },
             "extractable": true,
             "relations": {},
             "interpretationHint": "A question somebody puts to the team that needs an answer or a decision: \"should we…?\", \"do we…?\", \"what if we…?\". Not a rhetorical question, and not a question about the conversation itself.",
@@ -69,10 +65,6 @@
         "entities": {
           "Tension": {
             "extends": "WeNode",
-            "flag": {
-              "predicate": "we://flag",
-              "value": "we://shape/software-team/tension"
-            },
             "extractable": true,
             "relations": {},
             "interpretationHint": "A conflict somebody names between two goals, plans or constraints: one thing could delay, break or cost another. Not a bug report and not a task.",
@@ -112,10 +104,6 @@
         "entities": {
           "Decision": {
             "extends": "WeNode",
-            "flag": {
-              "predicate": "we://flag",
-              "value": "we://shape/software-team/decision"
-            },
             "extractable": true,
             "relations": {},
             "interpretationHint": "Something the speakers agree on or settle: \"okay, X comes first\", \"let's go with Y\", \"we're doing Z\". Not a proposal nobody agreed to.",
@@ -155,10 +143,6 @@
         "entities": {
           "Task": {
             "extends": "WeNode",
-            "flag": {
-              "predicate": "we://flag",
-              "value": "we://shape/software-team/task"
-            },
             "extractable": true,
             "relations": {},
             "interpretationHint": "A piece of work the speakers say needs doing and is not done yet: \"we need to…\", \"I'll…\", \"someone should…\".",

@@ -27,7 +27,6 @@ import type { CoreEntityDef } from './defs';
 export const Role: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://role' },
     properties: {
       /** What grants and rules name it by — `moderator`. Lower kebab case, derived from the name, fixed once made. */
       slug: { type: 'string', predicate: 'we://slug', default: '' },

@@ -89,7 +89,10 @@ export async function linesOf(perspective, callId) {
   const texts = await Promise.all(
     children.map(async (id) => {
       const links = await perspective.get(new LinkQuery({ source: id }));
-      const isText = links.some((l) => l.data.predicate === 'we://flag' && l.data.target === 'we://text_block');
+      const isText = links.some(
+        (l) =>
+          l.data.predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type' && l.data.target === 'we://TextBlock',
+      );
       const text = links.filter((l) => l.data.predicate === 'we://text').at(-1)?.data.target;
       return isText && text ? String(Literal.fromUrl(text).get()) : null;
     }),

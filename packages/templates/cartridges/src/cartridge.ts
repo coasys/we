@@ -106,7 +106,7 @@ export function toFixture(cartridge: Cartridge): Fixture {
 }
 
 /**
- * A shape, written as `draftToManifest` writes one: an entity extending `WeNode`, flagged and with
+ * A shape, written as `draftToManifest` writes one: an entity extending `WeNode`, typed and with
  * every member under its own predicate, so it is indistinguishable from one a community made in the
  * model wizard.
  */
@@ -139,7 +139,6 @@ export function shape(
       entities: {
         [name]: {
           extends: 'WeNode',
-          flag: { predicate: 'we://flag', value: `${base}/${snake(name)}` },
           ...(options.hint ? { interpretationHint: options.hint } : {}),
           ...(options.appendOnly ? { appendOnly: true } : {}),
           properties: withPredicate(options.properties),

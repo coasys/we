@@ -34,7 +34,6 @@ import type { CoreEntityDef } from './defs';
 export const ReadMarker: CoreEntityDef = {
   base: 'WeNode',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://read_marker' },
     properties: {
       /**
        * The node this marks a position in — a channel, a board, a post with replies.

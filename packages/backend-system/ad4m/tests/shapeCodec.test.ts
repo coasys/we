@@ -32,7 +32,6 @@ const SIGHTING: EntityManifest = {
   entities: {
     Sighting: {
       extends: 'WeNode',
-      flag: { predicate: 'we://flag', value: 'we://module/shape/x/sighting' },
       description: 'A bird somebody saw',
       interpretationHint: 'Somebody saying they saw a bird',
       extractable: true,
@@ -398,7 +397,7 @@ describe('whether a stored model can be saved from WE without loss', () => {
   });
 
   it('is not, when the abstract annotation has no matching ad4m://abstract link', () => {
-    // Adding the native flag is not the legacy allowance. That allowance is only a missing
+    // Adding the native abstract link is not the legacy allowance. That allowance is only a missing
     // http://www.w3.org/ns/shacl#in or http://www.w3.org/ns/shacl#node beside an annotation that already says the same thing.
     const manifest: EntityManifest = {
       version: '1',
@@ -662,7 +661,7 @@ describe('a model in a vocabulary of its own', () => {
     entities: {
       Question: {
         namespace: 'conv://',
-        flag: false,
+        typed: false,
         interpretationHint: 'A question the group leaves open',
         properties: {
           text: { type: 'string', predicate: 'conv://text', required: true, identity: true },
@@ -673,7 +672,7 @@ describe('a model in a vocabulary of its own', () => {
     },
   };
 
-  it('is the class its vocabulary names, with no type marker', () => {
+  it('is the class its vocabulary names, with no type statement', () => {
     const shape = compiledShape(input(QUESTION));
     expect(shape.targetClass).toBe('conv://Question');
     expect(shape.nodeShapeUri).toBe('conv://QuestionShape');
@@ -681,10 +680,10 @@ describe('a model in a vocabulary of its own', () => {
   });
 
   it('takes its namespace from the declaration, not from its first field', () => {
-    // The SDK otherwise names the class after the first field's scheme: here the minted `we://flag`,
-    // or a field in another vocabulary than the class.
-    const flagged = { ...QUESTION.entities.Question, flag: undefined };
-    expect(compiledShape(input({ ...QUESTION, entities: { Question: flagged } })).targetClass).toBe('conv://Question');
+    // The SDK otherwise names the class after the first field's scheme: here the type statement's
+    // `http://`, or a field in another vocabulary than the class.
+    const typed = { ...QUESTION.entities.Question, typed: undefined };
+    expect(compiledShape(input({ ...QUESTION, entities: { Question: typed } })).targetClass).toBe('conv://Question');
     const elsewhere = { ...QUESTION.entities.Question, namespace: 'https://example.org/ns#' };
     const held = stored(input({ ...QUESTION, entities: { Question: elsewhere } }));
     expect(held.shape.targetClass).toBe('https://example.org/ns#Question');
@@ -697,10 +696,16 @@ describe('a model in a vocabulary of its own', () => {
     expect(sameShape(held, rebuilt(held))).toBe(true);
   });
 
-  it('keeps a minted flag and WE’s own namespace out of the manifest it reads back', () => {
-    // The common case is unchanged: a model WE named reads back with neither field.
-    const read = readShape(stored(input(SIGHTING)))!.manifest.entities.Sighting;
+  it('keeps the type statement and WE’s own namespace out of the manifest it reads back', () => {
+    // The common case: a model WE named reads back with neither field.
+    const held = stored(input(SIGHTING));
+    const statement = held.shape.toJSON().properties.find((p) => p.name === 'flag');
+    expect(statement).toMatchObject({
+      path: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type',
+      has_value: held.shape.targetClass,
+    });
+    const read = readShape(held)!.manifest.entities.Sighting;
     expect(read.namespace).toBeUndefined();
-    expect(read.flag).toEqual(SIGHTING.entities.Sighting.flag);
+    expect(read.typed).toBeUndefined();
   });
 });

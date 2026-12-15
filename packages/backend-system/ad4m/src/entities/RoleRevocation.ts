@@ -23,12 +23,12 @@ import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
  *
  * {@link RoleGrant}'s answer: a claim about a grant, with its attribution on the base.
  */
-@Model({ name: 'RoleRevocation' })
+@Model({ name: 'RoleRevocation', namespace: 'we://' })
 export class RoleRevocation extends Ad4mModel {
   /** Append-only: once written, a record of this type is never edited or deleted. */
   static readonly appendOnly = true;
 
-  @Flag({ through: 'we://flag', value: 'we://role_revocation' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://RoleRevocation' })
   flag: string = '';
 
   /** The {@link RoleGrant} taken back, by its id. */

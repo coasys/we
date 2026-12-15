@@ -39,9 +39,9 @@ import { WeNode } from './WeNode';
  * `spaceUuid` rides along anyway, so a template can scope its query to the space it is rendering
  * without first resolving every node id in it.
  */
-@Model({ name: 'ReadMarker' })
+@Model({ name: 'ReadMarker', namespace: 'we://' })
 export class ReadMarker extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://read_marker' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://ReadMarker' })
   flag: string = '';
 
   /**

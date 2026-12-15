@@ -42,7 +42,6 @@ import type { CoreEntityDef } from './defs';
 export const Placement: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://placement' },
     properties: {
       /**
        * Entity name of the placed record.

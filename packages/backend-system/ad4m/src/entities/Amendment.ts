@@ -37,9 +37,9 @@ import { ModelRun } from './ModelRun';
  * for an extraction), so a panel open on the call reads it with the subject it reads everything else
  * with. {@link run} names the run that suggested it, where the writer knows which one.
  */
-@Model({ name: 'Amendment' })
+@Model({ name: 'Amendment', namespace: 'we://' })
 export class Amendment extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://amendment' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Amendment' })
   flag: string = '';
 
   /**

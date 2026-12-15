@@ -270,19 +270,16 @@ export interface EntitySchema {
   description?: string;
 
   /**
-   * How instances of this entity are told apart from everything else in the same dataset.
+   * `false`: records of this type carry no type statement. A record is of the type when it has the
+   * type's required fields, so the type must declare at least one.
    *
-   * Backends that store entities in their own container (a SQL table) can ignore it; graph
-   * backends need a marker, and WE's is a fixed predicate/value pair written on every instance.
-   * Declared rather than derived because the value is part of the vocabulary — `we://space` is
-   * not something a compiler should invent.
-   *
-   * Absent, a backend that needs a marker mints one. `false` says there is none: a record is of this
-   * type when it has the type's required fields, so the type must declare at least one. That is how
-   * a vocabulary from outside WE is usually written, with no field that says what a record is, and
-   * declaring it so lets a type match records another app wrote under that vocabulary.
+   * Absent, every record says what it is the way the Records spec's RDF reading has it (`rdf:type`
+   * and the type's IRI, `docs/spec/records/rdf.md`): a graph backend writes that statement, and a
+   * backend that keeps each type in a container of its own (a SQL table) needs none. A type from a
+   * vocabulary outside WE is usually written with no such statement, and declaring it so lets the type
+   * match records another app wrote under that vocabulary.
    */
-  flag?: { predicate: string; value: string } | false;
+  typed?: false;
 
   /**
    * The vocabulary the type's class belongs to, as an IRI prefix: `'conv://'` makes `Question` the
@@ -295,7 +292,8 @@ export interface EntitySchema {
   namespace?: string;
 
   /**
-   * Name of an entity whose properties, relations and flag this one also has.
+   * Name of an entity whose properties and relations this one also has, and its `typed: false`
+   * where it says so.
    *
    * WE's content entities all extend a common node — comments and signals attach to anything —
    * and repeating that on twenty-odd entities would be the kind of duplication that drifts.
@@ -809,7 +807,7 @@ const relationSchema = z.object({
 const entitySchema = z.object({
   properties: z.record(z.string(), propertySchema),
   relations: z.record(z.string(), relationSchema),
-  flag: z.union([z.object({ predicate: z.string(), value: z.string() }), z.literal(false)]).optional(),
+  typed: z.literal(false).optional(),
   namespace: z.string().optional(),
   extends: z.string().optional(),
   abstract: z.boolean().optional(),
@@ -1036,7 +1034,7 @@ export function validateManifest(
       });
     }
     // Nothing is ever *of* an abstract entity, so nothing could be minted as one — and a target
-    // list built by collecting the flag would carry a name the executor cannot resolve to a shape,
+    // list built by collecting type IRIs would carry a name the executor cannot resolve to a shape,
     // failing the whole pass rather than the one entry.
     if (entity.extractable && entity.abstract) {
       errors.push({
@@ -1044,12 +1042,12 @@ export function validateManifest(
         message: 'an abstract entity cannot be an interpretation target — nothing is ever an instance of it',
       });
     }
-    // With no marker, a record is of the type when it has the type's required fields. With none
-    // required, every record in the dataset would be one.
-    if (entity.flag === false && !entity.abstract && !Object.values(entity.properties).some((p) => p.required)) {
+    // With no type statement, a record is of the type when it has the type's required fields. With
+    // none required, every record in the dataset would be one.
+    if (entity.typed === false && !entity.abstract && !Object.values(entity.properties).some((p) => p.required)) {
       errors.push({
-        path: `entities.${entityName}.flag`,
-        message: 'a type with no flag needs a required property — it is how a record is known to be one',
+        path: `entities.${entityName}.typed`,
+        message: 'an untyped type needs a required property — it is how a record is known to be one',
       });
     }
     if (entity.namespace !== undefined && !isIriPrefix(entity.namespace)) {

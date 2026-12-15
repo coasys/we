@@ -37,7 +37,6 @@ import type { CoreEntityDef } from './defs';
 export const MutedAgent: CoreEntityDef = {
   base: 'WeNode',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://muted_agent' },
     properties: {
       /** DID of the muted agent. */
       did: { type: 'string', predicate: 'we://did', default: '' },

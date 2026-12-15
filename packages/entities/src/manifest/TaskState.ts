@@ -46,7 +46,6 @@ export const TaskState: CoreEntityDef = {
     semantic: { alias: 'TaskStateSemantic', values: ['open', 'active', 'blocked', 'done', 'cancelled'] },
   },
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://task_state' },
     // What a task state is, as its settings form asks it — the fields an inspector and a map's card show.
     display: { fields: ['name', 'description', 'semantic', 'approvals', 'retired'] },
     properties: {

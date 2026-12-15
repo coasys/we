@@ -12,9 +12,9 @@ export type SignalMode = 'toggle' | 'vote' | 'rating' | 'slider';
 export type SignalAggregate = 'count' | 'mean' | 'sum' | 'median';
 export type SignalSemantic = 'approval' | 'quality' | 'relevance' | 'agreement' | 'custom';
 
-@Model({ name: 'SignalType' })
+@Model({ name: 'SignalType', namespace: 'we://' })
 export class SignalType extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://signal_type' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://SignalType' })
   flag: string = '';
 
   @Property({ through: 'we://name' })

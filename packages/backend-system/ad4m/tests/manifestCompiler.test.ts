@@ -5,8 +5,8 @@
  * subset: predicates, scalar types, required/writable, resolveLanguage, typed relations and
  * cardinality), compiled back into a dynamic class through the public decorator API, and the
  * compiled class's own generated shape is projected again — the two projections must be
- * identical. Flags, defaults, and enums are outside the projection by design (the module
- * compile path mints its own type flag; models needing the rest stay decorated).
+ * identical. Type statements, defaults, and enums are outside the projection by design (the
+ * module compile path writes its own; models needing the rest stay decorated).
  */
 import type { Ad4mModel, SHACLShape } from '@coasys/ad4m';
 import { CONTAINMENT_PREDICATE, type EntityManifest } from '@we/backend-shared';
@@ -319,15 +319,16 @@ describe('compileManifest — module-declared entities', () => {
     expect(note.properties.find((p) => p.name === 'pinned')!.predicate).toBe('we://module/notes/is_pinned');
   });
 
-  it('compiles installable classes with a type flag and typed relations', () => {
+  it('compiles installable classes with a type statement and typed relations', () => {
     const classes = compileManifest(manifest, { moduleId: 'notes' });
     expect(Object.keys(classes).sort()).toEqual(['Attachment', 'Note']);
 
     const noteShape = (classes.Note as unknown as Shaped).generateSHACL().shape!;
-    // The type flag: fixed-value property under the module subtree.
-    const flag = noteShape.properties.find((p) => p.hasValue !== undefined);
-    expect(flag?.path).toBe('we://flag');
-    expect(flag?.hasValue).toBe('we://module/notes/Note');
+    // The type statement: `rdf:type` and the class IRI, under the module subtree.
+    const typeStatement = noteShape.properties.find((p) => p.hasValue !== undefined);
+    expect(typeStatement?.path).toBe('http://www.w3.org/1999/02/22-rdf-syntax-ns#type');
+    expect(typeStatement?.hasValue).toBe('we://module/notes/Note');
+    expect(noteShape.targetClass).toBe('we://module/notes/Note');
 
     // Typed relation carries its target class for include/conformance.
     const attachments = noteShape.properties.find((p) => p.name === 'attachments');
@@ -340,10 +341,13 @@ describe('compileManifest — module-declared entities', () => {
     expect(viewCount?.minCount).toBe(1);
 
     // Every predicate the compiled class writes is inside the module subtree or core vocabulary —
-    // i.e. it would pass the module registry's predicate enforcement.
+    // i.e. it would pass the module registry's predicate enforcement — or is the type statement.
     const predicates = getEntityPredicates(classes.Note);
     for (const predicate of predicates) {
-      const allowed = predicate.startsWith('we://module/notes/') || /^we:\/\/[a-z_]+$/.test(predicate);
+      const allowed =
+        predicate.startsWith('we://module/notes/') ||
+        /^we:\/\/[a-z_]+$/.test(predicate) ||
+        predicate === 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type';
       expect(allowed, `unexpected predicate ${predicate}`).toBe(true);
     }
   });

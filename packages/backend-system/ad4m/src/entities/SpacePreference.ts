@@ -30,9 +30,9 @@ import { WeNode } from './WeNode';
  * that `templateId` here subsumes — an empty override means "follow the space", so migrating it is a
  * later, separable step.
  */
-@Model({ name: 'SpacePreference' })
+@Model({ name: 'SpacePreference', namespace: 'we://' })
 export class SpacePreference extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://space_preference' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://SpacePreference' })
   flag: string = '';
 
   /** The dataset id of the space these choices apply to. */

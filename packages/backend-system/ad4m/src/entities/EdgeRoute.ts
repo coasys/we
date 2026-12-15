@@ -40,9 +40,9 @@ import { Ad4mModel, Flag, HasOne, Model, Property } from '@coasys/ad4m';
  * closest handle. Anchoring is an explicit act — drag the end of an existing line around the card's
  * rim — and the handles stay hints.
  */
-@Model({ name: 'EdgeRoute' })
+@Model({ name: 'EdgeRoute', namespace: 'we://' })
 export class EdgeRoute extends Ad4mModel {
-  @Flag({ through: 'we://flag', value: 'we://edge_route' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://EdgeRoute' })
   flag: string = '';
 
   /**

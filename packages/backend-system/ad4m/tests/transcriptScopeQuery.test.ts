@@ -42,7 +42,7 @@ describe('transcriptScopeQuery', () => {
   it('takes turns only from text blocks', () => {
     // `we://text` alone would also match a CalloutBlock, which carries the same predicate — a
     // pinned note in a call would arrive as something somebody said.
-    expect(query()).toContain('<we://flag> <we://text_block>');
+    expect(query()).toContain('<http://www.w3.org/1999/02/22-rdf-syntax-ns#type> <we://TextBlock>');
   });
 
   it('orders by time, because a transcript out of order is a different conversation', () => {

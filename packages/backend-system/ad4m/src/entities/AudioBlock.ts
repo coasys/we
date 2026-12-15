@@ -9,9 +9,9 @@ import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 
 import { WeNode } from './WeNode';
 
-@Model({ name: 'AudioBlock' })
+@Model({ name: 'AudioBlock', namespace: 'we://' })
 export class AudioBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://audio_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://AudioBlock' })
   flag: string = '';
 
   @Property({ through: 'we://title', required: true })

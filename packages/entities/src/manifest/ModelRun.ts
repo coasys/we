@@ -42,7 +42,6 @@ import type { CoreEntityDef } from './defs';
 export const ModelRun: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://model_run' },
     properties: {
       /** What the model was doing: `extraction`, `transcription`, `chat`, `agent`. */
       kind: { type: 'string', predicate: 'we://model_run_kind', default: '' },

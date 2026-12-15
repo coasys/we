@@ -48,7 +48,6 @@ export const FOLLOW_SPACE = 'space-default';
 export const SpacePreference: CoreEntityDef = {
   base: 'WeNode',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://space_preference' },
     properties: {
       /** The dataset id of the space these choices apply to. */
       spaceUuid: { type: 'string', predicate: 'we://space_uuid', default: '' },

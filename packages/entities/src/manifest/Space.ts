@@ -6,7 +6,6 @@ export const Space: CoreEntityDef = {
   // `setTaskStates` is how a column drag writes the community's order — see the relation below.
   methodRelations: ['taskStates'],
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://space' },
     properties: {
       uuid: { type: 'string', predicate: 'we://uuid', default: '' },
       url: { type: 'string', predicate: 'we://url' },
@@ -225,7 +224,7 @@ export const Space: CoreEntityDef = {
        * of these; this is what they fall back to. The same shape as `taskStates` — a vocabulary
        * decision, one record per fact, so two people colouring two kinds at once are two writes.
        *
-       * The predicate is the record's own flag value, as `we://signal` is for a node's signals.
+       * The predicate is `we://type_style`, the way `we://signal` is for a node's signals.
        */
       typeStyles: { target: 'TypeStyle', cardinality: 'many', predicate: 'we://type_style' },
       /**

@@ -12,7 +12,6 @@ export const BundleListing: CoreEntityDef = {
   base: 'WeNode',
   methodRelations: ['screenshots'],
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://bundle_listing' },
     properties: {
       name: { type: 'string', predicate: 'we://name', default: '' },
       description: { type: 'string', predicate: 'we://description', default: '' },

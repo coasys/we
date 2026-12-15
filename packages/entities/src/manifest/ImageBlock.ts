@@ -7,7 +7,6 @@ export const ImageBlock: CoreEntityDef = {
     description: 'A picture, uploaded',
     // A form: filled in where a record is given one inline, and wherever one is made on its own.
     authoring: { fields: ['src', 'altText'] },
-    flag: { predicate: 'we://flag', value: 'we://image_block' },
     properties: {
       src: { type: 'string', predicate: 'we://src', required: true, format: 'file', readAs: 'dataUri', default: '' },
       altText: { type: 'string', predicate: 'we://altText', default: '' },

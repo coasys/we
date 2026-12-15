@@ -4,7 +4,7 @@
  * ## What one message is
  *
  * Not written down here: read off a message the app itself wrote. The suite types one line into the
- * Feed's composer first, and {@link messageShape} takes the links that line made — the class flag, each
+ * Feed's composer first, and {@link messageShape} takes the links that line made — the type statement, each
  * property the model writes with its default, and the space collection's `has_child` link to it. Every
  * seeded message is that shape with its own id, words, author and time, so a property the TextBlock
  * model gains tomorrow is seeded tomorrow without a change here. In ad4m `dev` today that is twelve
@@ -19,11 +19,11 @@
  * straight into the space's perspective. Signing is the suite's work and scales with its cores;
  * the import is the executor's single bulk read of a file.
  *
- * - Every one of a message's links — the class flag, each property and the collection's `has_child`
+ * - Every one of a message's links — the type statement, each property and the collection's `has_child`
  *   link — is signed here by the message's own author agent (`signer.mjs`), so the executor stores
  *   them verified under that author. A message's `author` and `createdAt` are those of its earliest
- *   link (ad4m `model_query/hydration.rs`): the flag is stamped at the message's time `atMs` and the
- *   rest at `atMs + 1`, so the flag stays earliest and the Feed reads the message as written by that
+ *   link (ad4m `model_query/hydration.rs`): the type statement is stamped at the message's time `atMs`
+ *   and the rest at `atMs + 1`, so the type statement stays earliest and the Feed reads the message as written by that
  *   person at that time.
  * - All links carry `status: "local"`: nothing is published to the neighbourhood's link language.
  *   This is not a sync test; what the Feed reads is the same either way.
@@ -60,31 +60,34 @@ export const AUTHORS = 40;
 /** How far back the oldest message is: a year of conversation. */
 export const SPAN_MS = 365 * 24 * 3_600_000;
 
-/** The class flag of the space's message class, as the TextBlock model writes it. */
-const FLAG = { predicate: 'we://flag', target: 'we://text_block' };
+/** The type statement of the space's message class, as the TextBlock model writes it. */
+const TYPE_STATEMENT = { predicate: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', target: 'we://TextBlock' };
 const TEXT = 'we://text';
 const HAS_CHILD = 'ad4m://has_child';
 
 /**
  * The links one message is made of, read off a message the app wrote: `id` is that message, `root`
  * the space collection it was written into. Throws when the message is not the shape the seeder
- * relies on — a class flag, its words, and its place in the collection — so a model change that moves
+ * relies on — a type statement, its words, and its place in the collection — so a model change that moves
  * one of those fails here, loudly, rather than seeding something the Feed does not read.
  */
 export function messageShape(links, id, root) {
   const own = links.filter((l) => l.data.source === id);
   const placed = links.filter((l) => l.data.target === id && l.data.source === root);
   const has = (p, t) => own.some((l) => l.data.predicate === p && (t === undefined || l.data.target === t));
-  // Exactly one flag: `messageLinks` writes one, so a second matching flag would make the generated
+  // Exactly one type statement: `messageLinks` writes one, so a second would make the generated
   // link count wrong — as a second collection placement would, refused below.
-  const flags = own.filter((l) => l.data.predicate === FLAG.predicate && l.data.target === FLAG.target);
-  if (flags.length !== 1) throw new Error(`message ${id} has ${flags.length} ${FLAG.target} flags, needs exactly one`);
+  const typed = own.filter(
+    (l) => l.data.predicate === TYPE_STATEMENT.predicate && l.data.target === TYPE_STATEMENT.target,
+  );
+  if (typed.length !== 1)
+    throw new Error(`message ${id} has ${typed.length} ${TYPE_STATEMENT.target} type statements, needs exactly one`);
   if (!has(TEXT)) throw new Error(`message ${id} has no ${TEXT}`);
   if (placed.length !== 1 || placed[0].data.predicate !== HAS_CHILD) {
     throw new Error(`message ${id} is not in the space collection ${root} by ${HAS_CHILD}: ${JSON.stringify(placed)}`);
   }
   const properties = own
-    .filter((l) => !(l.data.predicate === FLAG.predicate && l.data.target === FLAG.target))
+    .filter((l) => !(l.data.predicate === TYPE_STATEMENT.predicate && l.data.target === TYPE_STATEMENT.target))
     .map((l) => ({ predicate: l.data.predicate, target: l.data.predicate === TEXT ? null : l.data.target }));
   // One link per predicate: a property written twice would be seeded twice.
   const predicates = properties.map((p) => p.predicate);
@@ -206,12 +209,12 @@ const fileLink = (le) => ({
 });
 
 /**
- * Every link of message `m`, as rows of the links file: the class flag at `atMs` — so it stays the
+ * Every link of message `m`, as rows of the links file: the type statement at `atMs` — so it stays the
  * message's earliest link and the model reads `author`/`createdAt` from it — then each property and
  * the collection's `has_child` link one millisecond later.
  */
 export function messageLinks(m, shape) {
-  const rows = [fileLink(m.author.link(m.id, FLAG.predicate, FLAG.target, m.atMs))];
+  const rows = [fileLink(m.author.link(m.id, TYPE_STATEMENT.predicate, TYPE_STATEMENT.target, m.atMs))];
   for (const p of shape.properties) {
     rows.push(fileLink(m.author.link(m.id, p.predicate, p.target ?? literal(m.text), m.atMs + 1)));
   }

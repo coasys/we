@@ -26,9 +26,9 @@ import { WeNode } from './WeNode';
  * `align` and `direction` as WE extensions, so the stored record and the interchange blob say the
  * same thing in the same words.
  */
-@Model({ name: 'TextBlock' })
+@Model({ name: 'TextBlock', namespace: 'we://' })
 export class TextBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://text_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://TextBlock' })
   flag: string = '';
 
   /** `normal` (a paragraph), `h1` | `h2` | `h3`, or `blockquote`. */

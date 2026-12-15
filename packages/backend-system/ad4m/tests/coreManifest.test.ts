@@ -41,7 +41,7 @@ const describeProperty = (p: SHACLShape['properties'][number]) => ({
   // Written by the compiler and not declared on the published SHACL property type.
   initial: (p as { initial?: unknown }).initial ?? null,
   transformed: p.transform !== undefined,
-  flagValue: p.hasValue ?? null,
+  typeStatement: p.hasValue ?? null,
   hint: p.interpretationHint ?? null,
   identity: p.identity ?? false,
   // The closed value set (`sh:in`) — a compiler that dropped or reordered it would write a shape

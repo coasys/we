@@ -14,9 +14,9 @@ import { TaskState } from './TaskState';
 import { TypeStyle } from './TypeStyle';
 import { WeNode } from './WeNode';
 
-@Model({ name: 'Space' })
+@Model({ name: 'Space', namespace: 'we://' })
 export class Space extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://space' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Space' })
   flag: string = '';
 
   @Property({ through: 'we://uuid' })
@@ -250,7 +250,7 @@ export class Space extends WeNode {
    * of these; this is what they fall back to. The same shape as `taskStates` — a vocabulary
    * decision, one record per fact, so two people colouring two kinds at once are two writes.
    *
-   * The predicate is the record's own flag value, as `we://signal` is for a node's signals.
+   * The predicate is `we://type_style`, the way `we://signal` is for a node's signals.
    */
   @HasMany(() => TypeStyle, { through: 'we://type_style' })
   typeStyles: string[] = [];

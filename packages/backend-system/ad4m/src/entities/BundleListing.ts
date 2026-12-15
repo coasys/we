@@ -18,9 +18,9 @@ import { WeNode } from './WeNode';
  * Templates and themes are their own listings because a person's library keeps them as records too;
  * an installed app is kept as its pieces, so the listing is the only record of the bundle as a whole.
  */
-@Model({ name: 'BundleListing' })
+@Model({ name: 'BundleListing', namespace: 'we://' })
 export class BundleListing extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://bundle_listing' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://BundleListing' })
   flag: string = '';
 
   @Property({ through: 'we://name' })

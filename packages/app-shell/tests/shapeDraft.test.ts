@@ -67,7 +67,8 @@ describe('draftToManifest', () => {
     const entity = result.manifest.entities.Sighting;
     // A community's model is a node, so it can be commented on and reacted to like any post.
     expect(entity.extends).toBe('WeNode');
-    expect(entity.flag).toEqual({ predicate: 'we://flag', value: 'we://shape/abc-123/Sighting' });
+    // Its records say what they are with `rdf:type` and its class IRI, which the backend writes.
+    expect(entity).not.toHaveProperty('typed');
     expect(entity.interpretationHint).toBe('A specific observation of a bird.');
     expect(entity.properties.species).toMatchObject({
       type: 'string',

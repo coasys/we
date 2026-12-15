@@ -16,7 +16,6 @@ const species = {
     entities: {
       Species: {
         extends: 'WeNode',
-        flag: { predicate: 'we://flag', value: 'we://shape/test/species' },
         properties: { name: { type: 'string', predicate: 'we://shape/test/name' } },
         relations: {},
       },

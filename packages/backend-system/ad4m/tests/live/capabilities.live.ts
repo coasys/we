@@ -362,11 +362,10 @@ describe('ad4mCapabilities against the executor', () => {
     client = new Ad4mClient(url, token);
     perspective = await client.perspective.add(`we-verify-${Date.now()}`);
 
-    const flag = (value: string) => ({ through: 'ad4m://type', value });
     const classes: Record<string, ModelClass> = {};
-    classes.VerifyGroup = buildEntityFromEntry(ENTRIES[0], { flag: flag(`${P}group`) }) as ModelClass;
+    classes.VerifyGroup = buildEntityFromEntry(ENTRIES[0], { classIri: `${P}group` }) as ModelClass;
     classes.VerifyItem = buildEntityFromEntry(ENTRIES[1], {
-      flag: flag(`${P}item`),
+      classIri: `${P}item`,
       classResolver: (name: string) => classes[name],
     }) as ModelClass;
     await Ad4mModel.registerAll(perspective, [classes.VerifyGroup, classes.VerifyItem]);

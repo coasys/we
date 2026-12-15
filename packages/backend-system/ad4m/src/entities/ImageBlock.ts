@@ -9,9 +9,9 @@ import { FILE_STORAGE_LANGUAGE } from '@we/entities';
 
 import { WeNode } from './WeNode';
 
-@Model({ name: 'ImageBlock' })
+@Model({ name: 'ImageBlock', namespace: 'we://' })
 export class ImageBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://image_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://ImageBlock' })
   flag: string = '';
 
   @Property({ through: 'we://src', required: true, resolveLanguage: FILE_STORAGE_LANGUAGE, transform: fileToDataUri })

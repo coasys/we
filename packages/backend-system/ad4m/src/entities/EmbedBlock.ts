@@ -21,9 +21,9 @@ import { WeNode } from './WeNode';
  * lookup. With them the card draws immediately; without them it falls back to the entity name,
  * which is what an embed written before this release has.
  */
-@Model({ name: 'EmbedBlock' })
+@Model({ name: 'EmbedBlock', namespace: 'we://' })
 export class EmbedBlock extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://embed_block' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://EmbedBlock' })
   flag: string = '';
 
   @Property({ through: 'we://url' })
