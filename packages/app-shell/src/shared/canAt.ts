@@ -316,8 +316,9 @@ function judgeWrite(
   const type = facts.typeOf?.(entity);
   const name = named ?? actionOf(entity, kind, relation, type?.classIri);
   const entry: CanEntry = { name, kind, ...(relation ? { relation } : {}) };
-  // A fact about the record's kind, held before anybody's rules are read.
-  if (kind !== 'create' && type?.appendOnly)
+  // A fact about the record's kind, held before anybody's rules are read. `Wiring.edit` asked by name is
+  // the governance action, which writes a new version and leaves the one in force as it was.
+  if (kind !== 'create' && type?.appendOnly && named !== WIRING_EDIT)
     return { closed: closedBy(entry, { reason: 'append-only', action: name }) };
   const view = facts.view;
   if (!view?.loaded) return { pending: { ...entry, ...PENDING_WHY } };
