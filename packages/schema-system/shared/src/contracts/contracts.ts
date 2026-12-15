@@ -1822,10 +1822,9 @@ export const HOST_CONTRACTS: readonly HostContract[] = [
         path: 'shell.editView',
         kind: 'action',
         group: 'appearance',
-        ambient: true,
         args: [{ name: 'id', type: 'string' }],
         description:
-          'Opens the host’s editor on a stored view where the space draws it — the way back to one made for a slot. Answers whether it opened: a view that is not a stored copy (a built-in, a module’s) is not edited in place.',
+          'Opens the host’s editor on a view where the space draws it — the way back to one made for a slot. A built-in view or page (a module’s too) is first copied into the space, in its place for every member, and the copy edited; only whoever runs the space may. Answers whether it opened.',
         events: [],
       },
       {

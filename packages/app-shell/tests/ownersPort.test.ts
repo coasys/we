@@ -14,6 +14,8 @@ function setup(opts: { admin?: boolean; inSpace?: boolean } = {}) {
   const spaceTemplates: TemplateSchema[] = [];
   let enabled = ['about', 'cards', 'graph'];
   const writes: string[][] = [];
+  /** The slot choices made for the space: slot key, then the view. */
+  const slotChoices: [string, string][] = [];
   /** How each save was asked to behave — whether it was to become the template on screen. */
   const saves: { activate?: boolean; rename?: boolean }[] = [];
   const switches: string[] = [];
@@ -29,6 +31,22 @@ function setup(opts: { admin?: boolean; inSpace?: boolean } = {}) {
   const port = createOwnersPort({
     space: {
       routableViews: () => [view],
+      slotViewPool: () => [
+        {
+          id: 'slot:flow',
+          schema: {
+            type: 'Column',
+            meta: { name: 'Flow', role: 'view', draws: [{ subject: 'record', entity: 'Workflow' }] },
+          },
+        },
+        {
+          id: 'slot:record',
+          schema: { type: 'Column', meta: { name: 'Record', role: 'view', draws: [{ subject: 'record' }] } },
+        },
+      ],
+      setSlotView: async (slot: string, viewId: string) => {
+        slotChoices.push([slot, viewId]);
+      },
       enabledViewIds: () => enabled,
       setViewEnabled: async (id: string, on: boolean) => {
         enabled = on ? [...enabled, id] : enabled.filter((v) => v !== id);
@@ -70,27 +88,44 @@ function setup(opts: { admin?: boolean; inSpace?: boolean } = {}) {
       },
     } as never,
   });
-  return { port, enabled: () => enabled, writes, spaceTemplates, saves, switches, screen };
+  return { port, slotChoices, enabled: () => enabled, writes, spaceTemplates, saves, switches, screen };
 }
+
+describe('copying the page of a slot', () => {
+  it('is a view built into the product, copied for the space', () => {
+    const { port } = setup();
+    expect(port.view('slot:flow')).toMatchObject({ name: 'Flow', forkBlocked: '' });
+    expect(port.view('slot:flow')?.source).toMatch(/^built into /);
+  });
+
+  // The copy itself is `forkViewIntoSpace`'s, judged in forkView.test.ts; the port hands it the stores.
+  it('saves the copy and makes it the slot choice, leaving the section list alone', async () => {
+    const { port, enabled, spaceTemplates, slotChoices } = setup();
+    expect(await port.forkView!('slot:flow')).toBe('cards-yours');
+    expect(spaceTemplates[0].forkedFrom).toBe('slot:flow');
+    expect(slotChoices).toEqual([['flow', 'cards-yours']]);
+    expect(enabled()).toEqual(['about', 'cards', 'graph']);
+  });
+
+  it('says why it cannot be copied to somebody who does not run the space', () => {
+    expect(setup({ admin: false }).port.view('slot:flow')?.forkBlocked).toMatch(/runs this space/);
+  });
+
+  it('says why a page that shows every kind of record cannot be copied', () => {
+    expect(setup().port.view('slot:record')?.forkBlocked).toMatch(/every kind of record/);
+  });
+});
 
 describe('copying a section in its place', () => {
   it('puts the copy where the original was, and the original out of the list', async () => {
-    const { port, enabled, spaceTemplates, saves } = setup();
-    const id = await port.forkView!('cards');
-    expect(id).toBe('cards-yours');
+    const { port, enabled, saves } = setup();
+    expect(await port.forkView!('cards')).toBe('cards-yours');
     expect(enabled()).toEqual(['about', 'cards-yours', 'graph']);
-    expect(spaceTemplates[0].forkedFrom).toBe('cards');
-    expect(spaceTemplates[0].meta?.role).toBe('view');
-    // Not made the template on screen, which replaced the whole shell with the one section; and not
-    // renamed "(yours)", which every member would read in the nav.
     expect(saves).toEqual([{ activate: false, rename: false }]);
   });
 
-  it('is refused to somebody who does not run the space, and says so', async () => {
-    const { port, enabled } = setup({ admin: false });
-    expect(port.view('cards')?.forkBlocked).toMatch(/runs this space/);
-    expect(await port.forkView!('cards')).toBeNull();
-    expect(enabled()).toEqual(['about', 'cards', 'graph']);
+  it('says why it cannot be copied to somebody who does not run the space', () => {
+    expect(setup({ admin: false }).port.view('cards')?.forkBlocked).toMatch(/runs this space/);
   });
 
   it('is offered only inside a space', () => {

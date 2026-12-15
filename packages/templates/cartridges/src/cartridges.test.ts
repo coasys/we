@@ -2475,3 +2475,68 @@ describe('the Coasys base: Settings before a session', () => {
     expect(JSON.stringify(phone.props.else)).toContain('Where to keep your spaces');
   });
 });
+
+/*
+  Feed, Calls and This space have no view row to carry the edit action a view has, so their own rows
+  carry it: go to the page, then edit whatever the community has there — its copy once one was made.
+*/
+describe('editing a page from its row in the tree', () => {
+  type Step = { $invoke?: string; args?: { $: string }[] };
+  const editButtons = (): { when: unknown; steps: Step[] }[] => {
+    const found: { when: unknown; steps: Step[] }[] = [];
+    const walk = (node: unknown, when?: unknown): void => {
+      if (Array.isArray(node)) return node.forEach((n) => walk(n, when));
+      if (!node || typeof node !== 'object') return;
+      const n = node as SchemaNode;
+      if (n.type === '$if') when = (n.props?.condition as { $?: string } | undefined)?.$ ?? when;
+      const onClick = n.props?.onClick;
+      if (Array.isArray(onClick) && JSON.stringify(onClick).includes('shell.editView') && n.type === 'we-button') {
+        const steps = onClick as Step[];
+        if (steps.some((s) => s.$invoke === 'shell.editView') && !JSON.stringify(steps).includes("'view-'"))
+          found.push({ when, steps });
+      }
+      Object.values(n.props ?? {}).forEach((v) => walk(v, when));
+      walk(n.children, when);
+    };
+    walk(treeSection);
+    return found;
+  };
+  const viewIds = (slotViews: unknown) =>
+    editButtons().map(({ steps }) => {
+      const source = steps.find((s) => s.$invoke === 'shell.editView')!.args![0].$;
+      return evaluateExpression(parseExpression(source), {
+        root: (name) => ({
+          bound: name === 'spaceSettings',
+          value: { currentSpace: { slotViews } },
+        }),
+        call: () => undefined,
+      });
+    });
+
+  it('is offered on Feed, Calls and This space, to whoever runs the space, where there is an editor', () => {
+    const buttons = editButtons();
+    expect(buttons).toHaveLength(3);
+    for (const { when } of buttons) expect(when).toBe('shell && spaceSettings.canAdministerCurrentSpace');
+    const text = JSON.stringify(buttons.map((b) => b.steps));
+    expect(text).toContain('spaceSettings.currentSpace.root');
+    expect(text).toContain("navigation.spacePath + '/calls'");
+    expect(text).toContain("navigation.spacePath + '/dna'");
+    // Each goes to its page and leaves behind the view chosen for a part, as pressing the row does.
+    for (const { steps } of buttons) {
+      expect(steps[0].$invoke).toBe('navigation.navigate');
+      expect(JSON.stringify(steps[0])).toContain('keep: false');
+    }
+  });
+
+  it('edits the built-in page of each until the community has made a copy', () => {
+    expect(viewIds(undefined)).toEqual(['slot:channel', 'slot:calls', 'slot:dna']);
+  });
+
+  it("edits the community's copy once there is one, rather than making a second", () => {
+    expect(viewIds({ channel: 'feed-ours', calls: 'calls-ours', dna: 'dna-ours' })).toEqual([
+      'feed-ours',
+      'calls-ours',
+      'dna-ours',
+    ]);
+  });
+});

@@ -104,6 +104,10 @@ person, the canvas — without anyone forking it. It marks the part as a view sl
 
 - id: lower-case, stable. A reader's choice is the address parameter view-<id>; the community's
   is set in the space's settings. With neither, the slot draws default.
+- default, when it is a node, is itself a view: built into the template, named for the slot's label,
+  with the id slot:<id>. Editing it in a space makes the space its own copy and picks it for the
+  slot, for every member. Every save of that copy is logged, and the editor's History restores one.
+  A slot that accepts any record has no one choice to put a copy in, so its page is not copied.
 - accepts: what the slot hands its view — { subject: 'space' }, { subject: 'agent' }, or
   { subject: 'record', entity?, kind? }. Only views that say they draw it are offered.
 - subject: an expression answering what the slot shows, ALWAYS with an id: { type: 'space', id },

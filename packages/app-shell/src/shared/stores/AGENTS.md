@@ -226,7 +226,7 @@ shell (the shell contract, 0.7.0):
   - startFork(): opens the host's dialog for naming a copy of the template on screen. Copies nothing until the person presses its button. Needs a press
   - startFresh(): opens the host's dialog for naming a new, empty template. Needs a press
   - startView(slot): opens the host's dialog for naming a new view for a view slot — pass a row of spaceSettings.viewSlots. Once named, the view is made drawing what the slot hands over (saved in the space by default), shown in the slot for this reader and edited there. Needs a press
-  - editView(id): opens the host's editor on a stored view where the space draws it — the way back to one made for a slot (show it in its slot first). Answers false for a view that is not a stored copy. Needs a press
+  - editView(id): opens the host's editor on a view where the space draws it — the way back to one made for a slot (show it in its slot first). A built-in view or page is first copied into the space, in its place for every member (admins only), and the copy edited. Answers false when nothing opened. Needs a press
   - enterTemplateEditing(action?: 'edit' | 'fork' | 'fresh'): opens the host's editor on the template on screen, or the dialog for a copy or a new one. Resolves whether a session opened: a built-in offers its copy instead
   - enterThemeEditing(themeId?: string): opens the host's theme editor on that theme, else the one being edited, else the theme on screen
   - startThemeFork(themeId?: string): opens the host's dialog for naming a new theme, a copy of the one named or of the theme on screen. Needs a press

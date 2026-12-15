@@ -409,6 +409,12 @@ Template extends WeNode:
   Relations:
   - screenshots: HasMany → ImageBlock [we://screenshot]
 
+TemplateVersion extends Ad4mModel:
+  Fields:
+  - template: string [we://version_of_template]
+  - version: number = 1 [we://version_number]
+  - schema: string = null [we://version_schema]
+
 TextBlock extends WeNode:
   Fields:
   - style: string = 'normal' [we://style]

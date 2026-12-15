@@ -12,6 +12,7 @@ import {
   MEMBERS,
   peopleRow,
   peopleTooltip,
+  type RowAction,
   spaceFace,
   TREE_LEAD,
   treeRow,
@@ -88,10 +89,12 @@ const group = (
     expandable?: SchemaProp;
     nested?: boolean;
     kind?: string;
+    actions?: RowAction[];
   },
 ): SchemaNode =>
   treeRow({
     ...(opts.nested ? { nested: true } : {}),
+    ...(opts.actions ? { actions: opts.actions } : {}),
     value: `${opts.kind ?? 'group'}|${key}`,
     label,
     icon,
@@ -116,6 +119,33 @@ const group = (
   });
 
 /**
+ * Edit a page of the space where it is drawn, from its row: go to the page as pressing the row does
+ * (its own address, the view chosen for a part left behind), then open the editor on it. `slot` is the
+ * page's view slot. The page is edited as the community has it — its copy once one was made, the
+ * built-in page otherwise, which the editor copies into the space first — so a second press edits the
+ * copy and does not make another. Whoever runs the space only, and where the host has an editor.
+ */
+const editPage = (slot: string, path: string, query = '{}'): { actions: RowAction[] } => ({
+  actions: [
+    {
+      icon: 'pencil-simple',
+      tooltip: 'Edit this page',
+      when: { $: 'shell && spaceSettings.canAdministerCurrentSpace' },
+      onClick: [
+        {
+          $invoke: 'navigation.navigate',
+          args: [{ $: path }, { $: `{ query: ${query}, keep: false }` }],
+        },
+        {
+          $invoke: 'shell.editView',
+          args: [{ $: `(spaceSettings.currentSpace.slotViews ?? {})['${slot}'] ?? 'slot:${slot}'` }],
+        },
+      ],
+    },
+  ],
+});
+
+/**
  * The Feed: the space's own conversation, every call and message and what was found in them, in one
  * stream — the root channel, drawn by the Feed module. One row rather than a group of channels: a
  * space starts as one integrated conversation, and channels of its own come later, each a whole
@@ -125,6 +155,7 @@ const feedRow = treeRow({
   value: { $: "'channel|' + spaceSettings.currentSpace.root" },
   label: 'Feed',
   icon: 'chats-circle',
+  ...editPage('channel', channelPath('spaceSettings.currentSpace.root')),
 });
 
 /*
@@ -285,7 +316,11 @@ const calls = group(
       ],
     },
   ],
-  { count: 'count(local.calls)', tone: { $: "count(modules.call.liveCalls) ? 'success' : ''" } },
+  {
+    count: 'count(local.calls)',
+    tone: { $: "count(modules.call.liveCalls) ? 'success' : ''" },
+    ...editPage('calls', "navigation.spacePath + '/calls'"),
+  },
 );
 
 const FLOWS_PAGE = "navigation.spacePath + '/workflows'";
@@ -422,8 +457,16 @@ const partHeading = (key: string, label: string): SchemaNode =>
   treeRow({ nested: true, heading: true, value: { $: `'bundlepart|' + ${key} + '|${label}'` }, label });
 
 /** One bundle: its name, its version and how much it brings, opening into its Shapes and Flows. */
-const bundleRow = (opts: { key: string; label: string; version: string; shapes: string; flows: string }): SchemaNode =>
+const bundleRow = (opts: {
+  key: string;
+  label: string;
+  version: string;
+  shapes: string;
+  flows: string;
+  actions?: RowAction[];
+}): SchemaNode =>
   treeRow({
+    ...(opts.actions ? { actions: opts.actions } : {}),
     value: { $: `'bundle|' + ${opts.key}` },
     label: { $: opts.label },
     icon: 'dna',
@@ -506,7 +549,14 @@ const socialDnaRows: SchemaNode[] = [
     type: '$if',
     props: {
       condition: { $: `count(${OWN_SHAPES}) + count(${OWN_FLOWS}) > 0` },
-      then: bundleRow({ key: "'space'", label: "'This space'", version: "''", shapes: OWN_SHAPES, flows: OWN_FLOWS }),
+      then: bundleRow({
+        key: "'space'",
+        label: "'This space'",
+        version: "''",
+        shapes: OWN_SHAPES,
+        flows: OWN_FLOWS,
+        ...editPage('dna', "navigation.spacePath + '/dna'", `{ ${DNA_PARAM}: 'all' }`),
+      }),
     },
   },
 ];

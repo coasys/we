@@ -62,6 +62,19 @@ export interface TemplatePort {
   installFromMarketplace: (templateId: string) => Promise<void>;
   deleteMarketplaceTemplate: (templateId: string) => Promise<void>;
   publishToMarketplace: (options: PublishOptions) => Promise<unknown>;
+  /** The saved versions of a view template, newest first. Nothing for a template that is not a view. */
+  versionsOf: (template: TemplateSchema) => Promise<TemplateVersionEntry[]>;
+}
+
+/** One saved version of a view: what it held, who saved it, and when. */
+export interface TemplateVersionEntry {
+  id: string;
+  version: number;
+  schema: TemplateSchema;
+  /** The DID of whoever saved it. */
+  author: string;
+  /** Milliseconds since the epoch. */
+  at: number;
 }
 
 /**
@@ -151,6 +164,12 @@ export interface EditorSession {
    * `templates.persistCurrentTemplate`, so whether an edit can be saved stays the host's question.
    */
   commitEdit: () => Promise<void>;
+  /** The template being edited is a view, whose saves are logged. */
+  isEditingView: () => boolean;
+  /** The saved versions of the view being edited, newest first. */
+  viewVersions: () => Promise<TemplateVersionEntry[]>;
+  /** Put a saved version back as the working copy, in one undoable step, and save it as a new version. */
+  restoreVersion: (version: TemplateVersionEntry) => Promise<void>;
 
   // The template being worked on
   templateName: () => string;
@@ -162,10 +181,11 @@ export interface EditorSession {
   /** Name a new view for a view slot: made drawing what the slot hands over, shown in it and edited there. */
   startView: (slot: { id: string; label: string; accepts: ViewDraws }) => void;
   /**
-   * Edit a stored view where it is drawn: a session opened on it, as one made for a slot is. False
-   * for a view that is not a stored copy — a built-in, a module's, an installed app's.
+   * Edit a view where it is drawn: a session opened on it, as one made for a slot is. A built-in
+   * view, a module's or an installed app's is copied into the space first, and the copy edited. False
+   * when there is nothing to edit — no such view, or a copy the person may not make.
    */
-  editView: (id: string) => boolean;
+  editView: (id: string) => Promise<boolean>;
   pickerOpen: () => boolean;
   pickerAction: () => 'fork' | 'fresh' | 'view';
   pickerDefaultName: () => string;
@@ -597,6 +617,12 @@ export interface EditorSessionHost {
    * (`keep_part`, `use_part`, `find_building_blocks`). Absent: the chat is not offered them.
    */
   library?: () => Omit<LibraryHost, 'tree' | 'kinds'> | undefined;
+  /**
+   * Copy a built-in page (a section, or the page of a slot) into the space, in its place for every
+   * member. Resolves to the copy's id; null when it cannot be copied, the host having said why. Absent:
+   * only stored views are edited.
+   */
+  forkView?: (id: string) => Promise<string | null>;
   /**
    * Show a view in a view slot, for this reader — what a view made for a slot is drawn in as soon as
    * it exists, so it is edited where it will be seen. Absent where the host has no slots.

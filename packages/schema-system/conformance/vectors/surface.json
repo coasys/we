@@ -1281,6 +1281,9 @@
     "spaceStore.reorderViews": {
       "wiring": true
     },
+    "spaceStore.setSlotView": {
+      "wiring": true
+    },
     "spaceStore.installedModules": {
       "wiring": true
     },
@@ -2047,6 +2050,9 @@
       "wiring": true
     },
     "templateStore.writtenElsewhere": {
+      "wiring": true
+    },
+    "templateStore.versionsOf": {
       "wiring": true
     },
     "templateStore.openDraft": {
@@ -3440,8 +3446,7 @@
     },
     "editorStore.editView": {
       "group": "appearance",
-      "kind": "action",
-      "ambient": true
+      "kind": "action"
     },
     "editorStore.confirmPicker": {
       "group": "editor",

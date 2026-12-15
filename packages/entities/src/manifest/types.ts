@@ -406,6 +406,12 @@ export interface TemplateRecord extends WeNodeRecord {
   setScreenshots(values: (string | { id: string })[], batch?: string): Promise<unknown>;
 }
 
+export interface TemplateVersionRecord extends RecordInstance {
+  template: string;
+  version: number;
+  schema: string | null;
+}
+
 export interface TextBlockRecord extends WeNodeRecord {
   style: string;
   listItem: string;

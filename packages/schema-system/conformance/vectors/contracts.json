@@ -13956,6 +13956,11 @@
             "source": "core"
           },
           {
+            "name": "TemplateVersion",
+            "plumbing": false,
+            "source": "core"
+          },
+          {
             "name": "TextBlock",
             "plumbing": false,
             "source": "core"
@@ -14433,6 +14438,11 @@
           {
             "name": "Template",
             "plumbing": true,
+            "source": "core"
+          },
+          {
+            "name": "TemplateVersion",
+            "plumbing": false,
             "source": "core"
           },
           {

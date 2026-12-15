@@ -881,6 +881,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     */
     setViewEnabled: WIRING,
     reorderViews: WIRING,
+    // Which view a slot shows for the space, for host code: a template invokes `ops.core.setSlotView`.
+    setSlotView: WIRING,
 
     // ── agent: this agent's own preferences, private to them ──
     installedModules: WIRING,
@@ -1210,6 +1212,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // edit to an agent on the backend. A template that could reach them could edit any template.
     storedAt: WIRING,
     writtenElsewhere: WIRING,
+    // The log of a view's saves, for the editor's History list. It resolves with a promise.
+    versionsOf: WIRING,
     openDraft: WIRING,
     updateDraft: WIRING,
     closeDraft: WIRING,
@@ -1881,7 +1885,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     startFresh: ambient('appearance'),
     // A view for a slot, named and made where it is seen — the same act as starting a template.
     startView: ambient('appearance'),
-    editView: ambient('appearance'),
+    // Writes when the view is built in: the space keeps a copy, in its place for every member.
+    editView: action('appearance'),
     confirmPicker: action('editor'),
     cancelPicker: ambient('editor'),
     enterTemplateEditing: action('appearance'),

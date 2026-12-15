@@ -76,6 +76,8 @@ export type Theme = M.ThemeRecord;
 export const Theme = defineEntity('Theme') as unknown as EntityStatic<M.ThemeRecord>;
 export type SpaceLandmark = M.SpaceLandmarkRecord;
 export const SpaceLandmark = defineEntity('SpaceLandmark') as unknown as EntityStatic<M.SpaceLandmarkRecord>;
+export type TemplateVersion = M.TemplateVersionRecord;
+export const TemplateVersion = defineEntity('TemplateVersion') as unknown as EntityStatic<M.TemplateVersionRecord>;
 export type TypeStyle = M.TypeStyleRecord;
 export const TypeStyle = defineEntity('TypeStyle') as unknown as EntityStatic<M.TypeStyleRecord>;
 export { modelToThemeData } from './utils/themeData';
