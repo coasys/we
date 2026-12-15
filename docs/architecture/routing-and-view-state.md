@@ -23,7 +23,7 @@ every member. Each agent's private hiding of a view is tier 3. See
 [when to use a route, `$views`, a view slot or a record's page](./views.md#which-one-do-i-use).
 
 **One record is tier 1 too**, at `/record/:entity?id=…` — injected by the host
-into every space template, beside the space's views where it has them. "Look at this one thing" is a location and needs an address; expanding a
+into every space template that has routes, beside the space's views where it has them. "Look at this one thing" is a location and needs an address; expanding a
 card is not one, and cannot be sent to anybody. The entity is in the path because
 a schema cannot ask what type an id is: `$query` needs an entity to query.
 

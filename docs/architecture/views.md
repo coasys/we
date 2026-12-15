@@ -68,9 +68,9 @@ routes: [{ path: VIEWS_MARKER }]; // '$views'
 `expandViewRoutes` replaces the marker with one route for each view that could be drawn here, at
 `/<segment>`, plus the host's own pages (a record's) and a route for the space's bare address.
 
-**No redirect is written into the table.** Opening a space lands on its first view because an effect in
-`TemplateProvider` moves the address there, and it moves anyone off a view the community has turned off
-the same way. A redirect would name a view, so the table would change whenever one was switched on or
+**No redirect is written into the table.** Opening a space lands on the first view in the reader's own nav because an
+effect in `TemplateProvider` moves the address there, and it moves anyone off a view the community has
+turned off the same way. With no view in their nav there is nowhere to go, so the address stays. A redirect would name a view, so the table would change whenever one was switched on or
 off, and a changed table remounts the router and everything under it. For the same reason a view that is
 turned off keeps its route, and says it is not in this space.
 
@@ -178,7 +178,7 @@ record's address:
 ```ts
 // The record's page: says what it draws, and reads the record it was handed.
 meta: { role: 'view', draws: [{ subject: 'record', entity: 'WorkItem' }], … },
-$queries: { item: { entity: 'WorkItem', where: { id: { $: 'subject.id' } }, limit: 1, … } },
+$queries: { item: { entity: 'WorkItem', where: { id: { $: 'subject.id' } }, when: { $: 'subject.id' }, limit: 1 } },
 
 // A row in the list: goes to the record's address.
 onClick: {
@@ -190,6 +190,8 @@ onClick: {
 - **The page reads `subject`, never the address.** It then draws the record wherever it is handed one: the
   record page, or a slot that accepts that type. A page that reads a parameter of its own, `?item=`,
   works only where something writes that parameter.
+- **The query waits for the id.** A `where` value that is missing is dropped, so without `when` an address
+  with no id would draw some other record.
 - **The list navigates.** The record gets an address to share, and Back returns to the list. The link
   works anywhere in the space the list, or the page itself, is drawn. Setting `view-<slot>` instead works only while
   that slot is on screen; anywhere else the press does nothing. `setParam` also replaces the history
@@ -198,8 +200,9 @@ onClick: {
   space. Saying it does, so that a slot showing the space will offer it, puts a page with no record in
   that slot's switcher.
 
-The kit's `recordLink` is the same link as a button with a real `href`, for a list that is also drawn
-outside the space's own router, in Settings.
+The kit's `recordLink` is a button with a real `href` to the same page, for a list that is also drawn
+outside the space's own router, in Settings. It writes the id into the address as it is, so an id holding
+`&`, `+`, `#` or `%` arrives changed; `navigate` encodes it.
 
 ## View slots: one place, several views
 
