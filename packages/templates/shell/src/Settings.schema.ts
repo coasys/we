@@ -1639,17 +1639,18 @@ function mockPeopleControl(): SchemaNode {
       },
       {
         type: 'we-button',
-        props: { size: 'sm', variant: 'outline', label: 'Add 4', onClick: { $invoke: 'modules.live.addMockPeople' } },
+        props: { size: 'sm', variant: 'outline', onClick: { $invoke: 'modules.live.addMockPeople' } },
+        children: ['Add 4'],
       },
       {
         type: 'we-button',
         props: {
           size: 'sm',
           variant: 'ghost',
-          label: 'Remove all',
           disabled: { $: '!modules.live.mockPeopleCount' },
           onClick: { $invoke: 'modules.live.removeMockPeople' },
         },
+        children: ['Remove all'],
       },
     ],
   };

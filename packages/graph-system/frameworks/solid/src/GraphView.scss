@@ -924,6 +924,8 @@
 }
 .we-graph__presence-face {
   --we-avatar-size: 14px;
+  /* The ring follows the circle, not the element's square box. */
+  border-radius: var(--we-radius-full);
   box-shadow: 0 0 0 1.5px var(--we-role-surface);
 }
 .we-graph__presence-face + .we-graph__presence-face {

@@ -652,7 +652,9 @@ export function createLiveStore(deps: ModuleStoreDeps) {
 
   /** Mock people's pointers on the canvas on screen, drawn as a real person's is. Development only. */
   function mockMarks(): LiveDecoration[] {
-    if (!devCursorsAvailable || !devCursorsVisible()) return [];
+    // The build flag only: "Add" is the request. The Test people switch is not a signal, so a gate on it
+    // left a canvas that drew its marks while it was off never drawing them.
+    if (!devCursorsAvailable) return [];
     const surface = canvasSurface();
     if (!surface) return [];
     return mockPointers().map((pointer, index) => {
@@ -1066,7 +1068,7 @@ export function createLiveStore(deps: ModuleStoreDeps) {
 
   /** Everyone else with the sidebar row they are on; mock people among them in a development build. */
   function peopleAtList(): LiveWhere[] {
-    const out: LiveWhere[] = devCursorsAvailable && devCursorsVisible() ? [...mockPeople()] : [];
+    const out: LiveWhere[] = devCursorsAvailable ? [...mockPeople()] : [];
     for (const peer of others()) {
       const at = field(activityOf(peer, 'where'), 'at');
       if (typeof at !== 'string' || !at) continue;

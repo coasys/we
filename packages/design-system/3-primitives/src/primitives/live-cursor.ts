@@ -70,6 +70,9 @@ const styles = css`
     display: block;
     width: var(--we-live-cursor-size);
     height: var(--we-live-cursor-size);
+    /* The host is zero-sized, and the shrink-to-fit base gives an SVG no minimum width: without this
+       the arrow is drawn 0 px wide. */
+    min-width: var(--we-live-cursor-size);
     /* Separation from whatever is behind it, in the page's own colour — so it works on a pale canvas
        and on a dark one without asking which. Drawn by the path's stroke rather than a filter, which
        would cost a composite layer per cursor. */
