@@ -21,6 +21,7 @@
  * graphs on one page share an expansion state, which is not a thing anyone wants.
  */
 import { defineModule, type ModuleDefinition, type ModuleHost } from '@we/module-shared';
+import type { SchemaNode } from '@we/schema-shared';
 
 import { contentTree, knowledgeMap, schemaMap, staticDiagram } from './fragments';
 import { graphFunctions } from './functions';
@@ -32,6 +33,12 @@ export * from './library';
 export { GRAPH_LIBRARY_PARTS } from './parts';
 export type { GraphLibraryPart } from './parts';
 export * from './samples';
+
+/**
+ * A graph as it is placed: with a height of its own. The fragments fill whatever box they are given,
+ * which is right in a page built round one and draws nothing at all where the box has no height.
+ */
+const placed = (graph: SchemaNode): SchemaNode => ({ ...graph, props: { ...graph.props, height: '420px' } });
 
 /**
  * Build the module definition.
@@ -64,15 +71,23 @@ export function createGraphModule(graphViewComponent: unknown, functions?: Modul
        */
       parts: {
         schemaMap: {
-          node: schemaMap,
+          node: placed(schemaMap),
           label: 'Schema map',
           description: 'The kinds of thing this space holds, and how they connect.',
         },
-        contentTree: { node: contentTree, label: 'Content tree', description: 'What this space holds, as a tree.' },
-        staticDiagram: { node: staticDiagram, label: 'Diagram', description: 'A small fixed diagram, to start from.' },
+        contentTree: {
+          node: placed(contentTree),
+          label: 'Content tree',
+          description: 'What this space holds, as a tree.',
+        },
+        staticDiagram: {
+          node: placed(staticDiagram),
+          label: 'Diagram',
+          description: 'A small fixed diagram, to start from.',
+        },
         knowledgeMapPosts: {
-          node: knowledgeMap({ entity: 'Post' }),
-          label: 'Knowledge map',
+          node: placed(knowledgeMap({ entity: 'CollectionBlock', where: { kind: 'post' } })),
+          label: 'Post map',
           description: 'The posts here and what connects them.',
         },
         ...GRAPH_LIBRARY_PARTS,
