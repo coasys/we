@@ -31,6 +31,7 @@ import {
   TREE_REFRAME,
   TREE_RELATIONS,
   TREE_SIZE_BY,
+  TREE_UNSTAMPED_RULE,
   TREE_VOICE_SUMMARY,
   TREE_WEIGH,
   TREE_WEIGHTS,
@@ -467,6 +468,12 @@ export const canvasPane: SchemaNode = {
                 survives. See `TREE_CARD_STYLE`.
               */
                 { style: TREE_CARD_STYLE },
+                /*
+                A node the seed did not stamp — a call's node is one on purpose — takes the uniform
+                box too, rather than the canvas size the stamped references defer to. See
+                `TREE_UNSTAMPED_RULE`.
+              */
+                TREE_UNSTAMPED_RULE,
                 ...SUGGESTION_STYLES,
               ],
               /*

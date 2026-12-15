@@ -9,7 +9,7 @@ import { nodeVisual, resolveStyle } from '@we/graph-core';
 import { evaluateExpression, listFunctions, parseExpression } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { SIZE_CARD_RULES, TREE_CARD_STYLE, TREE_LOCALS, TREE_REFRAME, TREE_SIZE_BY, treeLayout } from './canvasTree.ts';
+import { SIZE_CARD_RULES, TREE_CARD_STYLE, TREE_LOCALS, TREE_REFRAME, TREE_SIZE_BY, TREE_UNSTAMPED_RULE, treeLayout } from './canvasTree.ts';
 
 /** A graph's node, as the style resolver reads one. */
 type GraphNode = Extract<Parameters<typeof resolveStyle>[0], { kind: string }>;
@@ -111,6 +111,39 @@ describe('the card rules', () => {
     const visual = visualOf(node('a', {}), true) as { width?: number };
     expect(visual.width).toBe(160);
     expect(run(SIZE_CARD_RULES, { local: { sizeByContents: false } })).toEqual([]);
+  });
+
+  it('gives a node the seed did not stamp the uniform box in the tree, not its canvas size', () => {
+    /*
+      A call's node stands in for its record and is stamped with nothing on purpose, but the record's
+      own placement fields ride along — so the stamped references defer and the card's canvas size
+      would answer in their place. The last rule says the box instead. Run through the list as the
+      canvas orders it: the seed's rules, the card's own, the tree's, the unstamped fall.
+    */
+    const card = node('a', { canvasWidth: 360, canvasHeight: 240, canvasContentScale: 2 });
+    const local = { sizeByContents: true, treeMode: true, cardSize: 'md', order: 'manual', signalType: '', treeSignalTypes: [] };
+    const treeStyle = Object.fromEntries(Object.entries(TREE_CARD_STYLE).map(([k, v]) => [k, run(v, { local })]));
+    const rules = [
+      { style: { shape: 'card' } },
+      ...(run(SIZE_CARD_RULES, { local }) as never[]),
+      {
+        style: {
+          width: { from: 'data.canvasWidth' },
+          height: { from: 'data.canvasHeight' },
+          contentScale: { from: 'data.canvasContentScale' },
+        },
+      },
+      { style: treeStyle },
+      ...(run(TREE_UNSTAMPED_RULE, { local }) as never[]),
+    ];
+    const visual = nodeVisual(card, resolveStyle(card, rules as never) as never, new Map()) as {
+      width?: number;
+      height?: number;
+      contentScale?: number;
+    };
+    expect(visual).toMatchObject({ width: 180, height: 135, contentScale: 1 });
+    // Off the tree the rule emits nothing — a card holds out the size it was given there.
+    expect(run(TREE_UNSTAMPED_RULE, { local: { ...local, treeMode: false } })).toEqual([]);
   });
 });
 

@@ -630,6 +630,29 @@ export const TREE_CARD_STYLE = {
   badge: { $: `${TREE_ON} && ${BY_SIGNAL} ? 'reaction' : ''` },
 };
 
+/**
+ * A node carrying no `sizeBy` stamp still gets the uniform box — for the end of a `nodeStyle` list,
+ * after `TREE_CARD_STYLE`.
+ *
+ * `TREE_CARD_STYLE`'s stamped references defer when the node cannot answer them, and what they defer
+ * *to* is the card's own canvas size — the very claim the tree sets aside. A call's node is stamped
+ * with nothing on purpose (what it holds is a different claim from the record's own children — see
+ * `SIZE_CARD_RULES`), so a call record somebody once resized on the freeform canvas would rank at
+ * that chosen size, while every other card stands uniform. The same deferral serves it here: this
+ * rule's plain numbers override the deferred `canvasWidth`, and the stamp's own fields still win for
+ * every node that carries them, since this rule only matches where they do not.
+ *
+ * Emitted only while the tree is drawn *and* the preference that stamps exists — off the preference
+ * the tree style answers numbers already, and off the tree the field a node holds out is the size it
+ * was given, which is the point of the canvas.
+ */
+export const TREE_UNSTAMPED_RULE: SchemaProp = {
+  $:
+    `${TREE_ON} && ${SIZE_BY_CONTENTS} ? [` +
+    `{ when: { 'data.sizeForm': { exists: false } },` +
+    ` style: { width: (${CARD_BOX}).width, height: (${CARD_BOX}).height, contentScale: 1 } }] : []`,
+};
+
 /*
   Every child hangs off the bottom of its parent and is met at its own top.
 

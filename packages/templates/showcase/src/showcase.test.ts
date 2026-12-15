@@ -2226,8 +2226,9 @@ describe('the workshop’s tree', () => {
   });
 
   it('brings the tree back into view when its cards change size', () => {
-    // Large cards make a larger tree, and one left where it was pushed cards off the screen.
-    expect(canvas).toContain('"reframeOn":{"$":"local.treeMode ? local.cardSize : \'\'"}');
+    // Large cards make a larger tree, and one left where it was pushed cards off the screen — and a
+    // card's box is also its contents' count while the size preference holds.
+    expect(canvas).toContain('"reframeOn":{"$":"local.treeMode ? local.cardSize + (local.sizeByContents ? \'+sized\' : \'\') : \'\'"}');
   });
 
   it('offers the date order both ways', () => {
@@ -2301,7 +2302,7 @@ describe('the workshop’s tree', () => {
   it('gives every card one box in the tree, and its own on the canvas', () => {
     // A rank reads as significance, so cards at the sizes somebody chose while arranging a wall would
     // claim an importance the data does not support.
-    expect(canvas).toContain("local.treeMode ? ((local.cardSize == 'sm'");
+    expect(canvas).toContain("local.treeMode ? ((local.sizeByContents) ? { from: 'data.sizeWidth' } : ((local.cardSize == 'sm'");
     expect(canvas).toContain("{ from: 'data.canvasWidth' }");
   });
 
