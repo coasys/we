@@ -7,6 +7,7 @@
 import type { LivePage, LiveQuery, Snapshot } from '@we/query';
 import { describe, expect, it } from 'vitest';
 
+import { followRead } from '../src/shared/graphWatch';
 import { fillStates, recordState, type RunStateSource, splitRead, withRunStates } from '../src/shared/runStates';
 
 function source(runs: Record<string, string>) {
@@ -24,7 +25,7 @@ function source(runs: Record<string, string>) {
   };
   const move = (record: string, state: string) => {
     states[record] = state;
-    for (const listener of listeners) listener();
+    for (const listener of [...listeners]) listener();
   };
   return { src, move };
 }
@@ -79,7 +80,7 @@ function backend(rows: typeof ROWS) {
   const cls = {
     findAll: (_d: unknown, query?: { where?: Record<string, unknown> }) => Promise.resolve(matching(query)),
     findOne: (_d: unknown, query?: { where?: Record<string, unknown> }) => Promise.resolve(matching(query)[0] ?? null),
-    query: (_d: unknown, query?: { where?: Record<string, unknown> }): LiveQuery<LivePage<unknown>> => {
+    query: (_d: unknown, query?: { where?: Record<string, unknown>; limit?: number }): LiveQuery<LivePage<unknown>> => {
       const page = { results: matching(query) } as unknown as LivePage<unknown>;
       const snapshot: Snapshot<LivePage<unknown>> = { status: 'ready', data: page, initial: true } as never;
       return {
@@ -123,5 +124,66 @@ describe('withRunStates', () => {
     move('t2', 'review');
     expect(seen).toEqual([['t1'], ['t1', 't2']]);
     live.dispose();
+  });
+
+  it('fills a live read opened before any run was known, once the runs arrive', async () => {
+    const { src, move } = source({});
+    const { cls } = backend(ROWS);
+    const live = withRunStates(src, cls, ['TaskBlock']).query('ds');
+    const seen: string[][] = [];
+    live.subscribe((snap) =>
+      seen.push(((snap.data as LivePage<{ status: string }>)?.results ?? []).map((r) => r.status)),
+    );
+    move('t1', 'done');
+    expect(seen).toEqual([
+      ['todo', 'todo', 'done'],
+      ['done', 'todo', 'done'],
+    ]);
+    live.dispose();
+  });
+
+  it('judges a live read’s condition on the state here once the runs arrive, not before', async () => {
+    const { src, move } = source({});
+    const { cls, asked } = backend(ROWS);
+    const live = withRunStates(src, cls, ['TaskBlock']).query('ds', { where: { status: 'done' }, limit: 5 });
+    const seen: string[][] = [];
+    live.subscribe((snap) => seen.push(((snap.data as LivePage<{ id: string }>)?.results ?? []).map((r) => r.id)));
+    expect(asked).toEqual([{ where: { status: 'done' }, limit: 5 }]);
+    move('t1', 'done');
+    expect(seen).toEqual([['t3'], ['t1', 't3']]);
+    move('t1', 'review');
+    expect(seen.at(-1)).toEqual(['t3']);
+    expect(asked).toHaveLength(2);
+    live.dispose();
+    move('t2', 'done');
+    expect(seen).toHaveLength(3);
+  });
+
+  it('says a page filled again is a change, and says nothing of a run that moves none of its rows', () => {
+    const { src, move } = source({});
+    const { cls } = backend(ROWS);
+    const live = withRunStates(src, cls, ['TaskBlock']).query('ds');
+    const initial: boolean[] = [];
+    live.subscribe((snap) => initial.push(Boolean(snap.initial)));
+    move('t1', 'done');
+    move('elsewhere', 'done');
+    move('t1', 'done');
+    expect(initial).toEqual([true, false]);
+    live.dispose();
+  });
+
+  it('has the canvas read again when a run moves one of the records it drew', async () => {
+    const { src, move } = source({});
+    const { cls } = backend(ROWS);
+    const changes: unknown[] = [];
+    const stop = followRead(withRunStates(src, cls, ['TaskBlock']).query('ds'), {
+      seen: () => ROWS.map((row) => row.id),
+      onChange: (page) => changes.push((page.results as { status: string }[])[0].status),
+      onError: () => undefined,
+    });
+    expect(changes).toEqual([]);
+    move('t1', 'done');
+    expect(changes).toEqual(['done']);
+    stop();
   });
 });
