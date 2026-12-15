@@ -75,11 +75,21 @@ guessing:
 A workflow governs moves, not writes: a record's other fields stay as writable as the dataset's
 [policy](../policy/README.md) makes them.
 
-The one exception is a field that mirrors the record's state (a task's `status`, where the task's
-workflow is written from its states). A write of that field which would put the record into a state
-asking for agreement is refused (`needs-agreement`, [Policy: refusals](../policy/judgement.md#refusals)):
-the move is asked for instead, and the field follows once the move happens. Where the field and the
-workflow disagree, the workflow's state is the one a reader trusts.
+The one exception is a field naming the record's state where no workflow governs it (a task's
+`status`, where the task's workflow is written from the dataset's states). A write of that field which
+would put the record into a state asking for agreement is refused (`needs-agreement`, [Policy:
+refusals](../policy/judgement.md#refusals)): the move is asked for instead.
+
+### A record's state
+
+A record's state in a workflow is where the workflow has it, derived from the asks and moves, and
+nobody writes it. A record the workflow has not seen has no state in it. Where a dataset also keeps a
+field naming a record's state, for records no workflow governs, a reader takes **the workflow's state
+where the record has one, and the field's otherwise**, and nothing writes the workflow's state back
+into the field: a field that copied it would be a second state, which a write could put out of step
+with the asks. A record that stood somewhere before its workflow did enters the workflow there on its
+first move ([Moves](moves.md#entering-a-workflow)), so a workflow that begins to govern records needs
+nothing done to them.
 
 ## Terms
 

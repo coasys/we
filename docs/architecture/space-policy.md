@@ -168,7 +168,8 @@ through the record, which is an edit.) For the same reason, setting a relation's
   state into a state that asks for agreement, past the space's workflow, is refused with the reason
   `needs-agreement` ("Moving this to Review needs agreement. Ask for the move instead."), and while the
   space's states cannot be read, a write changing a task's state is refused as `unreadable`. The move
-  is asked for instead, and the state is written once it has happened (see
+  is asked for instead, and once it has happened the task's state is its run's, never written to the
+  task (see
   [boards.md](./boards.md), "When a state asks for agreement"). The space store composes the two rules
   into the one check the composition registers.
 - **What agreement asks for.** The policy check refuses, to anybody who does not administer the space,

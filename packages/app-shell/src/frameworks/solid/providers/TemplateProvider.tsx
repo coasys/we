@@ -33,6 +33,7 @@ import {
 } from '@shared/registries/templateSurface';
 import { ENABLED_VIEWS, notHereNode, noViewsNode } from '@shared/registries/viewGate';
 import { viewRegistry } from '@shared/registries/viewRegistry';
+import { withRunStateReads } from '@shared/runStates';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
 import { hostSourceBag, withSite } from '@shared/sources';
 import { viewerLanguages } from '@shared/sources/t';
@@ -626,25 +627,31 @@ export default function TemplateProvider() {
   });
   const modelsForBindings = () => [...datasetStore.currentDatasetEntities(), ...coreEntries, ...moduleEntries()];
 
-  // Every read a template makes draws the writes this agent has invoked and not yet seen land.
+  /*
+    Every read a template makes draws the writes this agent has invoked and not yet seen land, over the
+    states of the records a workflow governs, filled from their runs.
+  */
   const boundBindings = createMemo(() =>
     withPredictedReads(
-      sessionStore.backendPorts()?.dataBindings({
-        // The backend's own handle, not the shell's ref — these bindings feed model calls.
-        currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
-        currentDatasetEntities: modelsForBindings,
-        profiles: profileStore.profiles,
-        // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache. A
-        // device's DID is answered with its person's profile; which device signed stays the host's.
-        profileFor: (did: string) => {
-          const profile = profileStore.profileFor(did);
-          if (!profile?.device && !profile?.devices) return profile;
-          const { device: _signer, devices: _keys, ...person } = profile;
-          return person;
-        },
-        fetchProfile: profileStore.fetchProfile,
-        ephemeral: sessionStore.ephemeralPort,
-      }),
+      withRunStateReads(
+        sessionStore.backendPorts()?.dataBindings({
+          // The backend's own handle, not the shell's ref — these bindings feed model calls.
+          currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
+          currentDatasetEntities: modelsForBindings,
+          profiles: profileStore.profiles,
+          // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache. A
+          // device's DID is answered with its person's profile; which device signed stays the host's.
+          profileFor: (did: string) => {
+            const profile = profileStore.profileFor(did);
+            if (!profile?.device && !profile?.devices) return profile;
+            const { device: _signer, devices: _keys, ...person } = profile;
+            return person;
+          },
+          fetchProfile: profileStore.fetchProfile,
+          ephemeral: sessionStore.ephemeralPort,
+        }),
+        spaceStore.runStates,
+      ),
       operations.predictions,
     ),
   );

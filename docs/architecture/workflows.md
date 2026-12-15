@@ -122,9 +122,10 @@ The task-state workflow is listed and shown read-only: it is written from the sp
 record moves through any workflow by `workflows.move(workflow, record, to, note?)`, which answers what
 the ask came to (`moved`, `waiting`, `not-allowed` …), and `workflows.withdraw` takes back the viewer's
 own ask. For the task-state workflow `move` is the one way a task's state changes where a state asks
-for agreement: the board, Approve, an agent and Keep on a suggestion all call it, and once the move has
-happened it writes the task's `status`; a board chains `ops.core.moveCard` on `moved` to place the card
-where it was dropped. A write of `status`
+for agreement: the board, Approve, an agent and Keep on a suggestion all call it. Once the move has
+happened the task's state is its run's, and nothing is written to the task; every read a template makes
+has the run's state in the task's `status` (`runStates.ts`); a board chains `ops.core.moveCard` with
+`keepState` on `moved` to place the card where it was dropped. A write of `status`
 straight into a state that asks for agreement is refused by the write check (see
 [boards.md](./boards.md), "When a state asks for agreement").
 

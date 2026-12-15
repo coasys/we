@@ -45,6 +45,7 @@ import { heldRecord } from '../../heldFirst';
 import type { HostSteps } from '../../invokeOperation';
 import { taskStatusRefusal, type TaskStatusWorkflow } from '../../kernels/taskStatusWrite';
 import { oneAtATime } from '../../oneAtATime';
+import type { RunStateSource } from '../../runStates';
 import type { SpaceShapeView } from '../../shapes/spaceShapes';
 import { stableList } from '../../stableList';
 import { isSystemDataset } from '../../systemDatasets';
@@ -80,12 +81,13 @@ const LEDGER_BACKSTOP_MS = 5 * 60_000;
 const DISABLED: TaskStatusWorkflow = { status: 'disabled' };
 const UNKNOWN: TaskStatusWorkflow = { status: 'unknown' };
 
+/** How long after a move a report of the watch that still has the task elsewhere is taken to be behind it. */
+const REPORT_LAG_MS = 3_000;
+
 /** A move this agent's own ask made happen, held until the watch says where the task is. */
 interface AgreedMove {
   state: string;
   since: number;
-  /** The state field has been written after it (or the write failed): a report about the task may retire it. */
-  written: boolean;
 }
 
 export interface TaskStateWorkflowDeps extends Pick<
@@ -309,10 +311,10 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
   };
 
   /*
-    Any report of the watch about a task, once its state has been written after an agreed move, retires
-    the ledger's entry for it, whatever state the report says: from then on the watch alone answers. A
-    report that arrives while the write is still going is not counted, since the write is the one thing
-    the entry is held for.
+    A report of the watch that has a task where an agreed move put it retires the ledger's entry for it:
+    from then on the watch alone answers. A report that still has the task elsewhere is believed over
+    the entry once a moment has passed since the move (`agreedState`) — before that it is the watch
+    running behind the move — so a later move by somebody else is never hidden behind a stale "agreed".
   */
   let lastReport: unknown;
   effect(() => {
@@ -323,8 +325,21 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     untrack(() => {
       const entries = ledger.get(id);
       if (!entries) return;
-      for (const [task, entry] of entries) if (entry.written && itemFor(held.view, task)) entries.delete(task);
+      for (const [task, entry] of entries) if (itemFor(held.view, task)?.state === entry.state) entries.delete(task);
     });
+  });
+
+  /*
+    The ledger is a plain map, read by the write check and by every read the run states fill; a change
+    to it is told to those reads here.
+  */
+  const stateListeners = new Set<() => void>();
+  const ledgerChanged = () => {
+    for (const listener of [...stateListeners]) listener();
+  };
+  effect(() => {
+    taskWorkflowView();
+    untrack(ledgerChanged);
   });
 
   /** Where the workflow is known to have a task in the space on screen: an agreed move first, then the watch. */
@@ -332,9 +347,23 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     const id = datasetStore.currentDataset()?.id;
     const entries = id ? ledger.get(id) : undefined;
     const entry = entries?.get(task);
-    if (entry && platform.now() - entry.since < LEDGER_BACKSTOP_MS) return entry.state;
-    if (entry) entries!.delete(task);
-    return workflowStateOf(taskWorkflowView(), task);
+    const watched = workflowStateOf(taskWorkflowView(), task);
+    if (entry) {
+      const age = platform.now() - entry.since;
+      // Held a moment over whatever the watch says, and past that only while the watch knows nothing of the task.
+      if (age < REPORT_LAG_MS || (watched === undefined && age < LEDGER_BACKSTOP_MS)) return entry.state;
+      entries!.delete(task);
+    }
+    return watched;
+  }
+
+  /** Note a move this agent's ask made happen, unless the watch has it there already. */
+  function noteMove(dataset: string, task: string, state: string): void {
+    if (workflowStateOf(untrack(taskWorkflowView), task) === state) return;
+    ledgerOf(dataset).set(task, { state, since: platform.now() });
+    ledgerChanged();
+    // Read again once the watch is believed over it, so every read shows what the watch says by then.
+    platform.timers.setTimeout(ledgerChanged, REPORT_LAG_MS + 10);
   }
 
   /**
@@ -478,9 +507,8 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
   }
 
   /**
-   * Write the state a move left a task in (`core.setTaskState`). A board places the card itself, with
-   * `core.moveCard` chained on the move's answer. Invoked as the host invokes every operation, so it is
-   * drawn before it lands and queued with the card's other moves.
+   * Write a task's state where no workflow governs it (`core.setTaskState`). Invoked as the host invokes
+   * every operation, so it is drawn before it lands and queued with the card's other moves.
    */
   async function writeMove(task: string, move: RecordMove, dataset: DatasetHandle) {
     await operations.invoke('core.setTaskState', { task, state: move.to }, { dataset });
@@ -513,10 +541,11 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
    * 2. Refuse a move the space's rule does not allow, before anything is sent.
    * 3. Settle a staged suggestion for the task's state, so a later Keep cannot overwrite the move.
    * 4. Ask the workflow, from where it has the task, else from the state field. A move that happened is
-   *    noted, for the write check.
-   * 5. Write the state it left the task in.
-   * 6. Say what it came to, once, and answer with it.
+   *    noted, for the write check and for every read of the task's state until the watch reports it.
+   *    Nothing is written to the task: from its first move on, its state is its run's.
+   * 5. Say what it came to, once, and answer with it.
    *
+   * Where nothing asks for agreement, the state is the task's field, and step 4 is the write of it.
    * A move that is waiting writes nothing, so nothing is drawn ahead of it either.
    */
   function moveTask(task: string, move: RecordMove, options: { settle?: boolean } = {}): Promise<MoveOutcome> {
@@ -549,15 +578,9 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
       }
       if (settle) await settleSuggestion(dataset, task);
       const outcome = (await taskWorkflow.move(task, from, to)) ?? 'moved';
-      if (outcome === 'moved' || outcome === 'already-there') {
-        const agreed: AgreedMove = { state: to, since: platform.now(), written: false };
-        ledgerOf(current.id).set(task, agreed);
-        try {
-          await writeMove(task, move, dataset);
-        } finally {
-          agreed.written = true;
-        }
-      }
+      // The task's state is now its run's: nothing is written to the task. Noted for the write check
+      // and for every read, until the watch reports the move.
+      if (outcome === 'moved' || outcome === 'already-there') noteMove(current.id, task, to);
       say(outcome, from, to);
       return outcome;
     } catch (error) {
@@ -679,6 +702,70 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
   );
 
   // Putting a workflow away is `core.setWorkflowArchived`, which a template invokes itself.
+  // ─── A record's state, from its run ─────────────────────────────────────────
+
+  /** Every field holding a record's state, among WE's own kinds and the models the space adopted. */
+  function stateFields(): string[] {
+    const names = [
+      ...Object.keys(CORE_MANIFEST.entities),
+      ...(deps.shapes ? untrack(deps.shapes).map((shape) => shape.name) : []),
+    ];
+    return [...new Set(names.map(stateFieldOf).filter((field): field is string => Boolean(field)))];
+  }
+
+  /**
+   * What every read of the space on screen fills a governed record's state from — see `runStates.ts`:
+   * the move this agent's ask just made, then the watched run. Only for the space on screen, the one
+   * whose runs are watched; a read of another dataset reads the field.
+   */
+  const runStates: RunStateSource = {
+    fieldOf: stateFieldOf,
+    fields: stateFields,
+    stateOf: (dataset, record) => (onScreen(dataset) ? agreedState(record) : undefined),
+    governs: (dataset) => {
+      if (!onScreen(dataset)) return false;
+      const id = datasetStore.currentDataset()?.id;
+      return Boolean(untrack(taskWorkflowView)?.view.items.length || (id && ledger.get(id)?.size));
+    },
+    onChange: (listener) => {
+      stateListeners.add(listener);
+      return () => void stateListeners.delete(listener);
+    },
+  };
+
+  /*
+    Turning agreement off hands each governed task's state back to its field. While a workflow governs a
+    task nothing writes its field, so a task's field still says where it stood before its first move
+    through the workflow; once no state asks for agreement the field is the task's state again, and
+    without this every task would step back to it. Done by whoever administers the space, as the
+    install is, from the last runs the watch reported. A state the field already holds writes nothing.
+  */
+  let lastRuns: { dataset: string; handle: DatasetHandle; items: WorkflowItem[] } | undefined;
+  effect(() => {
+    const view = taskWorkflowView();
+    const current = datasetStore.currentDataset();
+    if (view && current?.handle) lastRuns = { dataset: current.id, handle: current.handle, items: view.view.items };
+  });
+  effect(() => {
+    const read = taskStatesRead();
+    const definition = taskWorkflowDefinition();
+    const current = datasetStore.currentDataset();
+    if (!read || definition || !current || !lastRuns || lastRuns.dataset !== current.id) return;
+    const { handle, items } = lastRuns;
+    lastRuns = undefined;
+    if (!untrack(canAdministerCurrentSpace) || !untrack(() => session.me()?.did)) return;
+    void (async () => {
+      for (const item of items) {
+        if (!item.state) continue;
+        try {
+          await operations.invoke('core.setTaskState', { task: item.record, state: item.state }, { dataset: handle });
+        } catch (error) {
+          console.warn('WorkflowStore: could not hand a task’s state back to it', error);
+        }
+      }
+    })();
+  });
+
   /** The agreement a record's state field is held to, as the write check reads it — see `agreementCheck`. */
   function taskAgreement(entity: string, record: string): CanAgreement | undefined {
     const field = stateFieldOf(entity);
@@ -687,16 +774,18 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     return { field, workflow: workflowStatus(), ...(agreed ? { agreed } : {}) };
   }
 
-  const members: Pick<SpaceStore, 'taskFlow' | 'archivedWorkflows' | 'taskAgreement'> = {
+  const members: Pick<SpaceStore, 'taskFlow' | 'archivedWorkflows' | 'taskAgreement' | 'runStates'> = {
     taskFlow,
     archivedWorkflows,
     taskAgreement,
+    runStates,
   };
 
   return {
     members,
     taskFlow,
     taskRuns,
+    runStates,
     archivedWorkflows,
     agreementCheck,
     hostSteps,
