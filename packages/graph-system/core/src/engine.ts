@@ -765,7 +765,20 @@ export class GraphEngine {
       return this.refreshing;
     }
     let fromWatches = watched;
-    const cycle = (async () => {
+    /*
+      The cycle's promise is installed before its body runs, not after. `loadSeeds` announces its
+      status synchronously inside `refreshOnce`'s begin, and a listener asking for a refresh in that
+      window reads `refreshing` — assigned afterwards it would still read `null`, so the request
+      would start a second cycle and supersede this one's reads rather than queue one more pass.
+    */
+    let settle!: () => void;
+    let fail!: (error: unknown) => void;
+    const cycle = new Promise<void>((resolve, reject) => {
+      settle = resolve;
+      fail = reject;
+    });
+    this.refreshing = cycle;
+    void (async () => {
       try {
         do {
           this.refreshPending = false;
@@ -773,11 +786,13 @@ export class GraphEngine {
           await this.refreshOnce(fromWatches);
           fromWatches = !this.refreshFetches;
         } while (this.refreshPending && !this.disposed);
+        settle();
+      } catch (error) {
+        fail(error);
       } finally {
         this.refreshing = null;
       }
     })();
-    this.refreshing = cycle;
     return cycle;
   }
 

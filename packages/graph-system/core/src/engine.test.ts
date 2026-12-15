@@ -570,6 +570,54 @@ describe('refreshing keeps the graph the user is looking at', () => {
     expect(landed).toBe(true);
   });
 
+  it('folds a refresh asked for from inside the cycle’s own status notification into that cycle', async () => {
+    /*
+      `refresh` publishes its cycle before `refreshOnce` begins — `loadSeeds` announces its status
+      synchronously inside that begin, and a listener asking for a refresh in the window reads
+      `refreshing`. Published afterwards it would still read `null`, so the request started a second
+      cycle that superseded the first load’s reads instead of queueing one more pass.
+    */
+    const seed = mutableSeed(['seed-0']);
+    const releases: (() => void)[] = [];
+    let calls = 0;
+    const held: SeedSource = {
+      id: 'test',
+      async seed(options, context, signal) {
+        calls += 1;
+        // The load `start` runs passes freely; each refresh pass waits to be released.
+        if (calls > 1) await new Promise<void>((resolve) => releases.push(resolve));
+        return seed.seed(options, context, signal);
+      },
+    };
+    const registry = new PluginRegistry({ seeds: [held], layouts });
+    const engine = engineWith({ seeds: { source: 'test' }, layout: { type: 'grid' } }, registry);
+    await engine.start();
+
+    let asked = false;
+    const stop = engine.subscribe((reason) => {
+      if (reason !== 'status' || asked) return;
+      asked = true;
+      void engine.refresh();
+    });
+    let landed = false;
+    const refresh = engine.refresh().then(() => {
+      landed = true;
+    });
+
+    // One pass held reading, with the listener's request folded into it — not a second cycle
+    // running beside it, which would be a second held read before the first has settled.
+    expect(releases).toHaveLength(1);
+    releases[0]!();
+    for (let i = 0; i < 100 && releases.length < 2; i += 1) await new Promise((resolve) => setTimeout(resolve, 0));
+    expect(releases).toHaveLength(2);
+    expect(landed).toBe(false);
+
+    releases[1]!();
+    await refresh;
+    stop();
+    expect(landed).toBe(true);
+  });
+
   it('keeps every node on a refresh past half the budget', async () => {
     // The nodes a refresh hands back are mostly the ones already held, and those cost no room.
     const rows = Array.from({ length: 15 }, (_, i) => `seed-${i}`);
