@@ -156,8 +156,12 @@ through the record, which is an edit.) For the same reason, setting a relation's
   carrying it, with nothing written; the refusal is shown in a toast where it is judged. Before this,
   anybody could ask and only whose asks _counted_ was restricted (a state's `approvals.from`); that
   still decides whose asks count. The conformance case `workflows.asks-judged` holds every backend to
-  asking. Completing a run (`<workflow>.complete`) is named but not yet a step of its own, so nothing
-  asks it.
+  asking. Completing a run (`<workflow>.complete`) is asked when an ask agrees a move into a final
+  state that calls an operation (`onComplete`), for the person whose ask agreed it, before the
+  operation writes anything. Refused, the move waits with the ask recorded (`held`), and the next ask
+  from somebody the policy lets complete it moves the record; the operation's own writes are then
+  judged as that person's, each by the write check. Under the presets every member may complete, as
+  every member may ask.
 - **Setting a space up for an app.** `Bundle.install` is judged by the bundle store when a set-up
   starts (`policyStore.may`), for each space ticked, and the set-up list offers only the spaces whose
   rules allow it (`policyStore.mayOffer`, from the rules as last read). A set-up is many writes of
@@ -217,7 +221,11 @@ with the reads it is made of. What a step's evidence or approvals count is read 
 template passes (`related`); the host holds none of those records itself (involvements are a
 template's live query), so without them the answer says what it could not tell.
 
-Not listed yet: completing a run (`<workflow>.complete`, there is no completion step yet), creates at
+Completing a run is listed beside an open ask into a final state that calls an operation (kind
+`complete`, `<workflow>.complete`), judged by the policy alone and sent as the ask it rides on: what
+the operation then writes is judged when it runs, and is not listed.
+
+Not listed yet: creates at
 a collection or at the space unless named (`actions: ['Post.create']`), and declared operations,
 whose params do not say which kind of record they take.
 
@@ -267,6 +275,12 @@ out from what it writes, is for.
   edit of the `Space` record, under every preset. So who may change them is the space's policy's to say,
   and the same for every caller; the host's own work around them (the spaces list, the discovery
   listing) is registered against each operation and runs whoever invokes it.
+- **An operation a workflow calls on completion** runs as the person whose ask completed the move,
+  with every write judged as theirs, and reads only the record that completed, the records its
+  relations reach and what it makes — the closed list, refused `closedRead` beyond it and checked
+  when the workflow is installed. So completing a run can do nothing its completer could not, and
+  nothing that depends on the rest of the dataset. See `docs/spec/operations/execution.md`, "Run as a
+  workflow's completion".
 - **A second write to a record made earlier in the same operation** must be judged against the record
   as the operation has staged it, with its real author, on every backend. That is a rule each backend
   keeps in its write path, not something the runner passes in: a caller-supplied "record as it stands"

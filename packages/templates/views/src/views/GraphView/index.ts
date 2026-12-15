@@ -235,7 +235,7 @@ export const graphView: TemplateSchema = {
         history: '^0.1',
         'we://app/content': '^0.1',
       },
-      functions: { reactions: '^0.1', permissions: '^0.4' },
+      functions: { reactions: '^0.1', permissions: '^0.5' },
     },
   },
   type: 'Column',

@@ -40,6 +40,14 @@ backend enforces it:
   the record. The in-memory engine judges every rule form and declares the `consensus` level; the graph
   backend's adapter keeps a vote against as a link the voter signs beside the flow's accepts, and declares only
   counts, so it refuses a definition with any other rule.
+- **A final state may call a declared operation** (`onComplete: { call, args }`, the `completion`
+  level). When an ask agrees the move into it, the engine asks the policy whether that person may
+  complete the run (`<workflow>.complete`), then runs the operation as them through
+  `runOperation`'s `completion` mode — args read from `this` (the record) and `receipt` (the move),
+  reads held to the record and what its relations reach — and records the move only once the writes
+  have landed. A refusal or a failed operation answers `waiting` with `held`, the ask recorded. The
+  in-memory engine declares the level; the graph backend's engine moves a run on whichever replica
+  derives it, so it cannot hold a move back for the writes and refuses such a definition.
 - **`withdraw`** takes back only the caller's own votes on moves still waiting — never a move that
   happened.
 - **`watch`** reports each record's state (`null` when the backend cannot say yet), its waiting moves
@@ -149,5 +157,8 @@ written. `workflows.list` carries each workflow's `steps` and `moves` for both.
 ## Not built yet
 
 - Workflow-level AI context, a step's AI check (`semanticCheck`) and a final step's outputs with
-  receipts — AD4M has all three; the contract does not carry them yet.
+  receipts — AD4M has all three; the contract does not carry them yet. A completion's receipt is
+  handed to the operation it calls, and not stored.
+- A declared operation that itself needs agreement (invoking it opens a one-step workflow whose
+  completion calls it, and answers `pending` until others agree).
 - The board over any workflow, with task states only its display details.
