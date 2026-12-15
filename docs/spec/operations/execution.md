@@ -49,6 +49,102 @@ The runner MUST fail with static `unknownOperation` when no operation is registe
 and with static `versionMismatch` when `version` is given, the namespace was registered with a
 version, and the two differ.
 
+### Run as a workflow's completion
+
+A workflow's final state may name an operation that a record entering it calls
+([Workflows: completion](../workflows/definition.md#completion)). The workflow engine invokes it with
+one more field, **`completion`**: the record that completed, its record type, the call's `args`
+as written, and the **receipt**, the move that completed it:
+
+| Receipt member  | Value                                                                                             |
+| --------------- | ------------------------------------------------------------------------------------------------- |
+| `workflow`      | The workflow's name.                                                                              |
+| `record`        | The record's id; absent for an opened run about no record.                                        |
+| `run`, `params` | For an [opened run](../workflows/moves.md#opened-runs): its address, and what it was opened with. |
+| `from`, `to`    | The state the record left and the final state it entered.                                         |
+| `by`            | Who completed it: the person whose ask made the move.                                             |
+| `approvers`     | Whose asks made the move.                                                                         |
+| `evidence`      | The ids of the records that met the state's evidence requirements.                                |
+| `at`            | When it completed, ISO 8601 text in UTC. Also `invokedAt`.                                        |
+| `note`          | What the first asker said about the move, or absent.                                              |
+
+Such an invocation differs from a live call in three ways:
+
+1. **Its args are computed.** The call's `args` are values in this format, evaluated once, before any
+   step runs, against two names and no others: `this`, the record as it stands when the run begins
+   (bound as a [record as bound](#running-the-steps) is), and `receipt`. What they come to is the
+   invocation's `args`, checked against the params as any are ([Args](#args)).
+2. **Who it runs as is the completer.** `invoker` is the key of the person whose ask completed the
+   move, and every write is judged by the write check as theirs ([The write check](#the-write-check)).
+   `invocationId` is derived from the workflow, the record and the move, so completing the same move
+   twice makes the same ids, and the second is refused (`recordExists`) rather than duplicated.
+3. **It reads only within the closed list.** See [below](#the-closed-list).
+
+#### The closed list
+
+What a completion does must be a function of the record it is on and the move that completed it, not
+of the rest of the dataset, so that anybody reading the move can say what it wrote. Its steps, and
+the steps of every operation it calls, may reach only these records, **the closed list**:
+
+- the record that completed (none, for an opened run about no record);
+- every record its relations hold, as its record type declares them, when the run begins;
+- for an opened run, every record its params name by id ([Needing agreement](#needing-agreement));
+- every record a `find` [scoped](format.md#scope) under a record on the list returns, and every record
+  a `find` naming records on the list by `id` returns;
+- every record the run creates.
+
+So:
+
+- A `find` MUST either be scoped under a record on the list, or have a `where` whose `id` names
+  only records on the list (an id, a list of ids, or `{ "eq": id }`). Any other find fails with static
+  **`closedRead`**, before it reads anything. A find whose `where` compares with no value reads
+  nothing, and is allowed.
+- The record a write reaches, its `id` (and an `unlink`'s `moveTo`, and a `create`'s `parent.id`), MUST
+  be on the list; otherwise static `closedRead`, before anything is written. A relation's `target` is
+  a value written, not a record reached, and is not judged.
+
+An operation a workflow's final state names is also checked when the workflow is installed: a `find`
+in it, or in any operation it calls, that is neither scoped nor names its records by `id` would read
+the dataset at large, and the definition is refused. So is an operation that is not registered, and
+args reading any name but `this` and `receipt`. A scoped find, or one by id, is judged again when it
+runs, against the records it actually names.
+
+> **Why a closed list.** An operation run as somebody's own call answers to them. One run because a
+> workflow completed answers to everybody whose agreement completed it, and they agreed to a move of
+> this record, not to whatever the rest of the dataset happened to hold when the last ask arrived.
+
+### Needing agreement
+
+An operation with [`agreement`](format.md#agreement) is never run by a call. Run straight, by a call
+or by another operation's `call` step, it fails with static **`needsAgreement`** before anything is
+read. Invoking it instead, a host:
+
+1. checks the args against the params, as for any call ([Args](#args)); args that would fail fail
+   the invocation, and nothing is opened;
+2. installs the one-step workflow the operation is short for, when the dataset does not hold it as
+   derived, refusing if another workflow holds the derived name;
+3. opens a run of it ([Workflows: opened runs](../workflows/moves.md#opened-runs)), about the record
+   `on` names, keeping the args given as the run's params, and asks it into `agreed` as the invoker.
+
+Nothing is written but the run. The invocation answers:
+
+- **pending**, `why` `approvals`, with the run's address, the workflow, who has agreed so far and
+  the rule still to hold; or `why` `held` when the agreement holds and completing it was refused or
+  failed;
+- the operation's result, when the invoker's own ask meets the agreement and it ran at once;
+- a refusal, when opening or the first ask is refused (the policy's reason, or the workflow's).
+
+The args stay with the run until it completes. Others agree, or vote against, by asking for the run's
+move into `agreed`, addressed by the run; when the agreement holds, the ask that makes it hold runs the
+operation as a [workflow's completion](#run-as-a-workflows-completion): as that person, with
+`invocationId` derived from the workflow, the run and the move, and its args read from the run's
+params (`receipt.params`). Each run completes once, so each invocation runs once at most. A record may
+have many runs waiting at once.
+
+The closed list of such a run is the record `on` names (when it names one) and what its relations
+hold, the records the run creates, and every record the run's params name by id, at their top or in a
+list: the people who agreed saw those ids.
+
 ### Args
 
 Before any step runs, `args` is checked against the operation's `params`:
@@ -575,7 +671,9 @@ what a record holds.
 An implementation's access-control records (the ones its write check reads to decide who may write
 what) MUST NOT be written by any operation. A write naming one, literally or through a chosen
 entity, fails with static `protectedEntity`, and a manifest whose operations name one literally in a
-write fails its static checks. In WE these are `Policy`, `Role`, `RoleGrant` and `RoleRevocation`.
+write fails its static checks. In WE these are `Policy`, `Role`, `RoleGrant`, `RoleRevocation` and
+`Wiring`, known by their class (`we://Policy` and so on): a record type of the same name under another
+class is not one of them.
 
 Because an operation cannot write them, an operation's own writes never change the policy its
 writes are judged by.
@@ -608,6 +706,8 @@ way; the fault is in the definition or the call.
 | `forEachKey`       | A `forEach` item has no key, or two items share one.                                                                                                                                                                                          |
 | `notAList`         | A `forEach`'s `in` or a `setRelation`'s `targets` is not a list.                                                                                                                                                                              |
 | `callDepth`        | Calls nest more than 16 deep.                                                                                                                                                                                                                 |
+| `closedRead`       | Run as a workflow's completion, a step reads or writes a record beyond the [closed list](#the-closed-list).                                                                                                                                   |
+| `needsAgreement`   | An operation with `agreement` is run by a call, or called by another operation, rather than invoked to ask for the agreement ([Needing agreement](#needing-agreement)).                                                                       |
 
 **`precondition`**: the data was not as the operation requires. Running it again later may succeed.
 
@@ -833,5 +933,8 @@ operation has staged"), [`entities/tests/operations.test.ts`](../../../packages/
 ("record ids", "the effect summary"), the conformance cases in
 [`writes.ts`](../../../packages/backend-system/conformance/src/writes.ts),
 [`sameBatch.ts`](../../../packages/backend-system/conformance/src/sameBatch.ts),
-[`stagedChecks.ts`](../../../packages/backend-system/conformance/src/stagedChecks.ts) and the
-[operations vectors](conformance.md).
+[`stagedChecks.ts`](../../../packages/backend-system/conformance/src/stagedChecks.ts), the
+[operations vectors](conformance.md), and, for a run as a workflow's completion, the completion vectors
+([`completion.json`](../../../packages/backend-system/conformance/vectors/workflows/completion.json),
+replayed through each workflow engine declaring the completion level); [`validate.ts`](../../../packages/entities/src/operations/validate.ts)
+(`completionProblems`) checks a completion when its workflow is installed.

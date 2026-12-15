@@ -135,7 +135,7 @@ export const aboutView: TemplateSchema & { id: string } = {
     segment: 'stories',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { 'record-types': '^0.6', navigation: '^0.5', 'space-settings': '^0.5', 'view-state': '^0.3' },
+      contracts: { 'record-types': '^0.6', navigation: '^0.5', 'space-settings': '^0.6', 'view-state': '^0.3' },
     },
   },
   // A wrapping row, as on the declaration: the rail above the page on a phone, beside it from md.

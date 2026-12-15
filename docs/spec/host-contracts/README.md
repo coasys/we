@@ -54,6 +54,14 @@ template can rely on, never how a host is built.
 The listing in [Members](members.md) and [`contracts.json`](contracts.json) is normative; the
 descriptions in it are part of each member's meaning.
 
+> **A judgement over members is a host function, not a member.** What the viewer may do to a record
+> depends on the record, which a member — read with no arguments — cannot be given. So it is
+> `canAt({ record })` in the `permissions` catalog ([Function catalogs](../host-functions/catalogs.md#permissions)),
+> answered by the host from what its members already hold: the rules (`spaceSettings.policy`), where
+> the record stands in each workflow (`workflows.runs`), the kinds of record (`recordTypes.declared`).
+> A host providing those members and that catalog answers every template that asks; one that judges
+> writes itself answers with its own judgement.
+
 ## Members
 
 A member has a **name**, a **kind**, a **capability group**, and either a **shape** or **arguments**.

@@ -338,6 +338,15 @@ export interface BackendPorts {
    * {@link SignerPort}.
    */
   signer?: SignerPort;
+  /**
+   * Whether WE holds people to a space's rules here: who may write what, and who administers the
+   * space. Absent, they are not held to: the rules and roles are kept and shown, and nobody is
+   * refused by them. Governance belongs to the backend, so a backend says so once it enforces the
+   * rules itself; until then WE refusing some people's writes would only be a rule in one app.
+   *
+   * What moving work needs agreement on, and records that are only ever added, are not among these.
+   */
+  enforcesSpaceRules?: true;
 }
 
 /**

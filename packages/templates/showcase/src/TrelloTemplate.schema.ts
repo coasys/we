@@ -243,9 +243,9 @@ export const trelloTemplate: TemplateSchema = {
       contracts: {
         navigation: '^0.5',
         identity: '^0.5',
-        'space-settings': '^0.5',
+        'space-settings': '^0.6',
         vocabulary: '^0.2',
-        workflows: '^0.3',
+        workflows: '^0.6',
       },
       functions: { boards: '^0.1' },
       modules: { transcribe: '*' },

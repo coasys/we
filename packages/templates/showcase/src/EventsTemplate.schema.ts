@@ -121,7 +121,7 @@ export const eventsTemplate: TemplateSchema = {
     themeId: 'retro',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { identity: '^0.5', 'space-settings': '^0.5', vocabulary: '^0.2' },
+      contracts: { identity: '^0.5', 'space-settings': '^0.6', vocabulary: '^0.2' },
       functions: { involvements: '^0.1' },
     },
   },

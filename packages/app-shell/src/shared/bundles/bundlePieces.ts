@@ -22,6 +22,7 @@ import {
   type TemplateSchema,
 } from '@we/schema-shared';
 
+import { type SlotNeed, slotNeedsOf } from '../wiring';
 import { requiredRecordTypesOf } from './requiredRecordTypes';
 
 export interface BundlePieces {
@@ -43,6 +44,8 @@ export interface BundlePieces {
   requiredRecordTypes: Record<string, string>;
   /** The workflows its records move through, installed when a space is set up for it. */
   workflows: WorkflowDefinition[];
+  /** The slots its workflows count by (`needsRoles`, `needsParts`), which each space wires to its own roles. */
+  slots: SlotNeed[];
   /** Its declared operations, by bare name — registered under its id while it is here. */
   operations: Record<string, OperationDefinition>;
   /** The policy, with the template it names already put under the bundle's id. */
@@ -105,6 +108,7 @@ export function bundlePieces(bundle: Bundle): BundlePieces {
       bundle.base,
     ]),
     workflows: bundle.workflows ?? [],
+    slots: slotNeedsOf(bundle),
     operations: bundle.operations ?? {},
     ...(bundle.display
       ? {

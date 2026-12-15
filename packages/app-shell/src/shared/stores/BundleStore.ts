@@ -13,14 +13,15 @@
  * A file is the weakest provenance there is — nothing attests to who made it — so the prompt says so,
  * and shows only what was worked out from the bundle's templates (`judgeBundle`), never what the file
  * says about itself. Its record types and sections belong to spaces, and change what a shared space
- * holds for everybody in it, so they go only into spaces this agent runs and only the ones ticked: the
+ * holds for everybody in it, so they go only into spaces whose rules let this agent set them up for an
+ * app (`Bundle.install`, admins' under the presets) and only the ones ticked: the
  * prompt lists them, with the one on screen ticked when there is one. Any other is set up later, from
  * Settings, through the same list.
  *
  * A seed's bundles are built in rather than installed (see `seedBundles.ts`), so they are never asked
  * about and cannot be removed — but a space can be set up for one all the same, and it is listed.
  */
-import type { WorkflowDefinition } from '@we/backend-shared';
+import { BUNDLE_INSTALL, type WorkflowDefinition } from '@we/backend-shared';
 import { saveFile } from '@we/design-utils';
 import { asFileField, BundleListing, decodeJsonFile, encodeJsonFileData } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
@@ -62,6 +63,7 @@ import { moduleRegistry } from '../registries/moduleRegistry';
 import { seedBundlePieces } from '../registries/seedBundles';
 import type { Toasts } from '../toasts';
 import { explain } from '../userMessage';
+import { type SlotNeed, slotNeedsOf, unwiredOf, wiredWorkflow } from '../wiring';
 import type { DatasetStore } from './DatasetStore';
 import { createLibraryFlow, type LibraryEntity } from './libraryFlow';
 import type { PolicyStore } from './PolicyStore';
@@ -131,14 +133,14 @@ export interface InstalledBundleView {
   /** The names of the flows it brings. */
   flows: string[];
   /**
-   * Whether the spaces this agent runs have what the app needs — its record types and sections.
-   * `none` when it needs nothing or this agent runs no space; `done` when every one of them is set up;
+   * Whether the spaces this agent may set up for it have what the app needs — its record types and
+   * sections. `none` when it needs nothing or this agent may set up no space; `done` when every one of them is set up;
    * `available` otherwise.
    */
   setUp: 'done' | 'available' | 'none';
 }
 
-/** A space this agent runs, as the set-up list shows it. */
+/** A space this agent may set up for an app, as the set-up list shows it. */
 export interface BundleSpaceChoice {
   id: string;
   name: string;
@@ -155,7 +157,7 @@ export interface BundleStore {
   pendingInstall: Accessor<PendingBundleInstall | null>;
   installed: Accessor<InstalledBundleView[]>;
   busy: Accessor<boolean>;
-  /** The spaces this agent runs, for the app the prompt or the picker is about; empty with neither open. */
+  /** The spaces this agent may set up, for the app the prompt or the picker is about; empty with neither open. */
   spaceChoices: Accessor<BundleSpaceChoice[]>;
   /** The app the set-up picker is open for, or null. */
   setUpPicker: Accessor<{ id: string; name: string; icon: string } | null>;
@@ -203,6 +205,8 @@ interface SetUpSource {
   requiredRecordTypes: Record<string, string>;
   /** The workflows its records move through, installed after the record types they are about. */
   workflows: WorkflowDefinition[];
+  /** The slots those workflows count by, which the space wires to its own roles as it is set up. */
+  slots: SlotNeed[];
   /**
    * Whether its sections have to be copied into the space for everyone in it to have them. An installed
    * app's live in one person's library; a deployment's are built in for every member already.
@@ -212,6 +216,33 @@ interface SetUpSource {
 
 const plural = (n: number, one: string, many: string) => `${n} ${n === 1 ? one : many}`;
 const named = (names: string[]) => names.map((name) => `“${name}”`).join(', ');
+
+/**
+ * What the install prompt says of an app's slots: which it has, and the one guess setting a space up
+ * makes — a role or kind of involvement of the slot's own name fills it; nothing else is chosen or made.
+ */
+function slotsSentence(slots: readonly SlotNeed[]): string {
+  const roles = slots.filter((slot) => slot.kind === 'role').map((slot) => slot.slot);
+  const parts = slots.filter((slot) => slot.kind === 'part').map((slot) => slot.slot);
+  const lists = [
+    ...(roles.length ? [`${plural(roles.length, 'role', 'roles')} (${named(roles)})`] : []),
+    ...(parts.length ? [`${plural(parts.length, 'part', 'parts')} in a record (${named(parts)})`] : []),
+  ];
+  return (
+    `Its workflows count ${lists.join(' and ')} that each space fills with its own: a space’s role or ` +
+    `kind of involvement of the same name fills one as it is set up, and the rest wait, under People, for ` +
+    `whoever may change which roles fill an app’s slots`
+  );
+}
+
+/** What a set-up left for People to wire, a sentence: `“reviewer” waits to be wired in “Garden”`. */
+const unwiredSentence = (left: readonly { space: string; slots: string[] }[]) =>
+  left
+    .map(
+      ({ space, slots }) =>
+        `${named(slots)} ${slots.length === 1 ? 'waits' : 'wait'} to be wired in “${space}” (People)`,
+    )
+    .join('; ');
 
 /**
  * The picked file, however a control reports it — the token the host holds it under, the file itself,
@@ -240,11 +271,9 @@ export interface BundleSpaceRow {
   name: string;
   avatar: string;
   kind: string;
-  /** `null` while the space's rules have not been read this session: see `governance`. */
-  canAdminister: boolean | null;
 }
 
-/** What it reads and writes of the spaces: which this agent runs, and the modules and sections on. */
+/** What it reads and writes of the spaces: which this agent has, and the modules and sections on. */
 export interface BundleSpaces {
   spaces: Accessor<BundleSpaceRow[]>;
   /** Each held space's sections, with whether each is on, by dataset id. */
@@ -267,8 +296,11 @@ export interface BundleStoreDeps {
   /** What it reads and writes of a space's models: which it has, and an app's record types added. */
   shapeStore: Pick<ShapeStore, 'spaceDefined' | 'addRecordTypes'>;
   spaceStore: BundleSpaces;
-  /** Reads a space's rules, so a space not on screen can say whether this agent runs it. */
-  policyStore: Pick<PolicyStore, 'governance'>;
+  /**
+   * Reads a space's rules, so a space not on screen can say whether this agent may set it up
+   * (`mayOffer`), and judges the set-up at the press (`may`).
+   */
+  policyStore: Pick<PolicyStore, 'governance' | 'may' | 'mayOffer' | 'wireApp'>;
   /** Where the boot snapshot is kept, and the clock an install is dated by. */
   platform: Pick<PlatformPort, 'storage' | 'now' | 'images'>;
   /** The host's safety prompts, where an app read from a file waits for a person's answer. */
@@ -382,6 +414,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       recordTypes: pieces.recordTypes,
       requiredRecordTypes: pieces.requiredRecordTypes,
       workflows: pieces.workflows,
+      slots: pieces.slots,
       copyViews: false,
     })),
     ...installedList().map((entry) => ({
@@ -391,6 +424,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       recordTypes: entry.recordTypes,
       requiredRecordTypes: entry.requiredRecordTypes ?? {},
       workflows: entry.workflows ?? [],
+      slots: entry.slots ?? [],
       copyViews: true,
     })),
   ];
@@ -399,17 +433,23 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   const [pickerFor, setPickerFor] = distinctSignal<string | null>(reactivity, null);
 
   const candidates = memo(() => spaceStore.spaces().filter((row) => row.kind === 'personal' || row.kind === 'shared'));
-  /** The spaces this agent runs — the only ones an app's record types and sections may go into. */
-  const spacesYouRun = memo(() => candidates().filter((row) => row.canAdminister === true));
+  /**
+   * The spaces whose rules let this agent set them up for an app (`Bundle.install`) — the only ones an
+   * app's record types, workflows and sections may go into.
+   */
+  const spacesYouMaySetUp = memo(() =>
+    candidates().filter((row) => deps.policyStore.mayOffer(row.id, BUNDLE_INSTALL) === true),
+  );
   /*
-    Whether this agent runs a space not on screen is known only once its rules have been read, which
-    happens when something offers it — here, when the install prompt opens, for every space it could
-    offer. Never at boot.
+    Whether a space not on screen lets this agent set it up is known only once its rules have been
+    read, which happens when something offers it — here, when the install prompt opens, for every
+    space it could offer. Never at boot.
   */
   effect(() => {
     if (!pending()) return;
     for (const row of untrack(candidates))
-      if (row.canAdminister === null) void deps.policyStore.governance(row.id).catch(() => undefined);
+      if (untrack(() => deps.policyStore.mayOffer(row.id, BUNDLE_INSTALL)) === null)
+        void deps.policyStore.governance(row.id).catch(() => undefined);
   });
 
   const needsSpace = (source: Pick<SetUpSource, 'recordTypes' | 'views'> & { workflows?: unknown[] }) =>
@@ -421,7 +461,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
    * for it and for no other.
    */
   const isSetUpIn = (source: Pick<SetUpSource, 'recordTypes' | 'views'>, spaceId: string) => {
-    const row = spacesYouRun().find((r) => r.id === spaceId);
+    const row = spacesYouMaySetUp().find((r) => r.id === spaceId);
     if (!row) return false;
     const views = spaceStore.spaceFeatures()[row.id]?.views ?? [];
     const enabled = new Set(views.filter((view) => view.enabled).map((view) => view.id));
@@ -432,8 +472,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   };
 
   const setUpState = (source: SetUpSource): InstalledBundleView['setUp'] => {
-    if (!needsSpace(source) || !spacesYouRun().length) return 'none';
-    return spacesYouRun().every((row) => isSetUpIn(source, row.id)) ? 'done' : 'available';
+    if (!needsSpace(source) || !spacesYouMaySetUp().length) return 'none';
+    return spacesYouMaySetUp().every((row) => isSetUpIn(source, row.id)) ? 'done' : 'available';
   };
 
   const installed = memo<InstalledBundleView[]>(() => [
@@ -460,13 +500,15 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
   ]);
 
   /** What the list is about: the app being installed, or the one the picker was opened for. */
-  const subject = (): Pick<SetUpSource, 'recordTypes' | 'views'> | null => {
+  const subject = (): Pick<SetUpSource, 'recordTypes' | 'views' | 'workflows'> | null => {
     const request = pending();
     if (request) {
       const pieces = bundlePieces(request.bundle);
+      // Its workflows too: an app that brings only workflows still has a space to set up.
       return {
         recordTypes: request.bundle.recordTypes ?? [],
         views: pieces.views.map((view) => view.id ?? ''),
+        workflows: pieces.workflows,
       };
     }
     const id = pickerFor();
@@ -478,7 +520,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     if (!about || !needsSpace(about)) return [];
     const ticked = new Set(chosen());
     const here = datasetStore.currentDataset()?.id;
-    return spacesYouRun().map((row) => {
+    return spacesYouMaySetUp().map((row) => {
       const done = isSetUpIn(about, row.id);
       return {
         id: row.id,
@@ -491,10 +533,10 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     });
   });
 
-  /** The space on screen, ticked to start with when it is one this agent runs: where they asked from. */
+  /** The space on screen, ticked to start with when this agent may set it up: where they asked from. */
   const startingChoice = () => {
     const here = datasetStore.currentDataset()?.id;
-    return here && spacesYouRun().some((row) => row.id === here) ? [here] : [];
+    return here && spacesYouMaySetUp().some((row) => row.id === here) ? [here] : [];
   };
 
   const toggleSpace = (spaceId: string) => {
@@ -579,6 +621,8 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       adds.push(
         `${plural(judged.adds.workflows.length, 'workflow', 'workflows')} its records move through: ${named(judged.adds.workflows)}`,
       );
+    const slots = slotNeedsOf(bundle);
+    if (slots.length) adds.push(slotsSentence(slots));
     if (judged.adds.brand) adds.push(`Its own name and look: it calls itself “${judged.adds.brand}”`);
     if (judged.adds.bootScreen) adds.push('Its own sign-in screen, around the app’s password field');
     if (judged.adds.base) adds.push('Its own screens before sign-in, shown only in a build that includes this app');
@@ -711,7 +755,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       });
 
       if (pieces.app) await templateStore.setAppTemplate(pieces.app.id);
-      const unset = await setUpSpaces(bundle.id, spaces);
+      const { problems: unset, unwired } = await setUpSpaces(bundle.id, spaces);
       /*
         The views a space was set up with are copies, so without this an update reached the
         installer's own library and no one else: every other member of a space set up for the old
@@ -728,7 +772,10 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       }
 
       const done = view.updates ? `“${bundle.name}” updated to ${bundle.version}` : `“${bundle.name}” installed`;
-      if (!unset.length) toasts.success(spaces.length ? `${done}, and ${spacesAre(spaces)} set up for it` : done);
+      if (!unset.length)
+        toasts.success(
+          spaces.length ? `${done}, and ${spacesAre(spaces)} set up for it${unwired ? ` — ${unwired}` : ''}` : done,
+        );
       else toasts.error(`${done}, but ${unset[0]}`);
     } catch (error) {
       toasts.error(explain(error, `Could not install “${bundle.name}”`));
@@ -755,19 +802,24 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
    * Set each chosen space up for a bundle, one after another. Resolves with what went wrong, a
    * sentence each, so a caller can say it once; a space that fails leaves the rest to go on.
    */
-  async function setUpSpaces(bundleId: string, spaces: readonly BundleSpaceChoice[]): Promise<string[]> {
+  async function setUpSpaces(
+    bundleId: string,
+    spaces: readonly BundleSpaceChoice[],
+  ): Promise<{ problems: string[]; unwired: string }> {
     const source = sources().find((s) => s.id === bundleId);
-    if (!source) return [];
+    if (!source) return { problems: [], unwired: '' };
     const problems: string[] = [];
+    const left: { space: string; slots: string[] }[] = [];
     for (const space of spaces) {
       try {
-        const left = await setUpSpace(source, space.id);
-        if (left.length) problems.push(`“${space.name}” was not set up: ${left[0]}`);
+        const set = await setUpSpace(source, space.id);
+        if (set.problems.length) problems.push(`“${space.name}” was not set up: ${set.problems[0]}`);
+        else if (set.unwired.length) left.push({ space: space.name, slots: set.unwired });
       } catch (error) {
         problems.push(explain(error, `“${space.name}” could not be set up`));
       }
     }
-    return problems;
+    return { problems, unwired: unwiredSentence(left) };
   }
 
   /*
@@ -785,10 +837,16 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     if (views.length) await templateStore.writeSpaceTemplates(views, 'bundle', spaceId);
   }
 
-  /** Add a bundle's record types to one space this agent runs, copy its sections in, and switch them on. */
-  async function setUpSpace(source: SetUpSource, spaceId: string): Promise<string[]> {
-    if (!spacesYouRun().some((row) => row.id === spaceId))
-      return ['only whoever runs a space can set it up for an app'];
+  /**
+   * Add a bundle's record types and workflows to one space, copy its sections in, and switch them on —
+   * when the space's rules let this agent set it up for an app (`Bundle.install`). Its workflows go in
+   * as the space wires the app's slots (`wireApp`); what is left unwired is said back, by slot.
+   */
+  async function setUpSpace(source: SetUpSource, spaceId: string): Promise<{ problems: string[]; unwired: string[] }> {
+    // Judged at the press, under the rules as they stand, whatever the list offered.
+    if (!(await deps.policyStore.may(spaceId, BUNDLE_INSTALL)))
+      return { problems: ['this space’s rules do not let you set it up for an app'], unwired: [] };
+    let unwired: string[] = [];
     // A section reading a record type the space holds under another definition would draw its
     // records as though they were this app's, so a space that refused one gets no sections either.
     const problems = await setUpForApp({
@@ -796,12 +854,19 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
         source.recordTypes.length || Object.keys(source.requiredRecordTypes).length
           ? shapeStore.addRecordTypes(source.id, source.recordTypes, spaceId, source.requiredRecordTypes)
           : [],
-      installWorkflows: () =>
-        installBundleWorkflows(
+      installWorkflows: async () => {
+        // Wired before the workflows go in, so each counts what fills its slots from its first ask.
+        const wiring = source.slots.length
+          ? await deps.policyStore.wireApp(spaceId, { id: source.id, slots: source.slots, workflows: source.workflows })
+          : { entries: [], problems: [] };
+        unwired = unwiredOf(wiring.entries);
+        if (wiring.problems.length) console.warn(`The slots of “${source.name}” were not wired:`, wiring.problems);
+        return installBundleWorkflows(
           session.backendPorts()?.workflows,
           datasetStore.datasets().find((dataset) => dataset.id === spaceId)?.handle,
-          source.workflows,
-        ),
+          source.workflows.map((workflow) => wiredWorkflow(workflow, wiring.entries)),
+        );
+      },
       finish: async () => {
         await copySectionsInto(source, spaceId);
         const views = spaceStore.spaceFeatures()[spaceId]?.views ?? [];
@@ -811,7 +876,7 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
       },
     });
     if (problems.length) console.warn(`Not setting a space up for “${source.name}”:`, problems);
-    return problems;
+    return { problems, unwired };
   }
 
   function openSetUp(bundleId: string): void {
@@ -829,9 +894,9 @@ export function createBundleStore(deps: BundleStoreDeps): BundleStore {
     if (!source || !spaces.length) return;
     setBusy(true);
     try {
-      const problems = await setUpSpaces(source.id, spaces);
+      const { problems, unwired } = await setUpSpaces(source.id, spaces);
       if (problems.length) toasts.error(problems[0]);
-      else toasts.success(`${spacesAre(spaces)} set up for “${source.name}”`);
+      else toasts.success(`${spacesAre(spaces)} set up for “${source.name}”${unwired ? ` — ${unwired}` : ''}`);
     } finally {
       setBusy(false);
     }
