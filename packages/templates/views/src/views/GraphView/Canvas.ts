@@ -3,6 +3,7 @@ import {
   canvasDelete,
   canvasEditing,
   canvasUndo,
+  canvasUndoButtons,
   composerModal,
   emptyState,
   field,
@@ -431,60 +432,9 @@ export const canvasBar: SchemaNode = {
               children: [{ type: 'we-icon', props: { name: 'selection' } }, 'Select'],
             },
             /*
-              Undo and redo, beside the tools rather than only on the keyboard.
-
-              The keys work while the canvas has focus, which is most of the time and not all of it
-              — clicking into the inspector to edit a label moves focus away, and the press that
-              follows would go nowhere. Buttons work wherever focus is, and they are also the only
-              sign the canvas remembers anything at all.
-
-              Disabled rather than hidden, and titled with what the press would put back: a control
-              that appears and disappears as you work is harder to aim at than one that greys.
+              Undo and redo, beside the tools rather than only on the keyboard: see `canvasUndoButtons`.
             */
-            {
-              type: 'we-tooltip',
-              props: {
-                content: {
-                  $: `${UNDO.undoLabel} ? 'Undo ' + ${UNDO.undoLabel} : 'Nothing to undo'`,
-                },
-              },
-              children: [
-                {
-                  type: 'we-button',
-                  props: {
-                    size: 'sm',
-                    variant: 'ghost',
-                    square: true,
-                    label: 'Undo',
-                    disabled: { $: `!${UNDO.canUndo}` },
-                    onClick: UNDO.undo,
-                  },
-                  children: [{ type: 'we-icon', props: { name: 'arrow-counter-clockwise' } }],
-                },
-              ],
-            },
-            {
-              type: 'we-tooltip',
-              props: {
-                content: {
-                  $: `${UNDO.redoLabel} ? 'Redo ' + ${UNDO.redoLabel} : 'Nothing to redo'`,
-                },
-              },
-              children: [
-                {
-                  type: 'we-button',
-                  props: {
-                    size: 'sm',
-                    variant: 'ghost',
-                    square: true,
-                    label: 'Redo',
-                    disabled: { $: `!${UNDO.canRedo}` },
-                    onClick: UNDO.redo,
-                  },
-                  children: [{ type: 'we-icon', props: { name: 'arrow-clockwise' } }],
-                },
-              ],
-            },
+            ...canvasUndoButtons(UNDO, 'sm'),
             /*
               The key, which is also where a type's colour is set.
 

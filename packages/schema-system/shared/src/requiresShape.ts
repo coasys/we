@@ -11,7 +11,7 @@
  *   "modules":           { "call": "*" },
  *   "parts":             { "host.sidebar": "^1" },
  *   "catalogs":          { "core": "^1" },
- *   "models":            { "Sighting": "https://birds.example/#Sighting" }
+ *   "recordTypes":       { "Sighting": "https://birds.example/#Sighting" }
  * }
  * ```
  *
@@ -45,8 +45,8 @@ export const VERSIONED_REQUIRE_KEYS = [
 ] as const;
 export type VersionedRequireKey = (typeof VERSIONED_REQUIRE_KEYS)[number];
 
-/** The keys whose entries are names to IRIs (`models.ts`). */
-export const NAMED_REQUIRE_KEYS = ['models', 'workflows', 'operations'] as const;
+/** The keys whose entries are names to IRIs: every record type, workflow and operation a template uses (`contracts/recordTypes.ts`). */
+export const NAMED_REQUIRE_KEYS = ['recordTypes', 'workflows', 'operations'] as const;
 
 /** Every key `requires` may hold. A host that meets another refuses the install rather than ignore it. */
 export const REQUIRE_KEYS: readonly string[] = [...VERSIONED_REQUIRE_KEYS, ...NAMED_REQUIRE_KEYS];

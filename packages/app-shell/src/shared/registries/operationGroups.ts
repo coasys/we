@@ -47,6 +47,27 @@ export function entityGroup(entity: string): CapabilityGroup {
 }
 
 /**
+ * Whether the host asks before a destructive action a template requested.
+ *
+ * Not for a delete of a space's content alone (cards, lines, notes, posts): a template may already
+ * rewrite that content with no question, so a question in front of its delete guarded little and
+ * put a dialog in front of every card and line removed from a canvas. A delete that reaches past
+ * content (a task state, a relationship type, a theme), names no entity, or any other destructive
+ * action is still asked about.
+ */
+export function asksBeforeDestructive(path: string, args: unknown[]): boolean {
+  let entities: unknown[] = [];
+  if (path === 'record.delete') entities = [args[0]];
+  if (path === 'ops.core.deleteRecords') {
+    const records = (args[0] as { records?: unknown } | undefined)?.records;
+    if (Array.isArray(records)) entities = records.map((record) => (record as { entity?: unknown } | null)?.entity);
+  }
+  const contentOnly = (entity: unknown) =>
+    typeof entity === 'string' && entity !== '' && entityGroup(entity) === 'content';
+  return entities.length === 0 || !entities.every(contentOnly);
+}
+
+/**
  * Narrowest first. The space tier's groups before the chrome tier's, so an operation reaching
  * anything a space template is not granted lands in a group only chrome holds.
  */

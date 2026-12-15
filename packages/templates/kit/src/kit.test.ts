@@ -45,6 +45,8 @@ import {
   treeStrip,
   VOCABULARY_BUCKETS,
   VOCABULARY_OPENS,
+  workflowModals,
+  workflowPane,
   workflowsPage,
 } from './index.ts';
 
@@ -1519,6 +1521,12 @@ describe('the vocabulary map’s classes from other apps', () => {
 });
 
 describe('the flows page', () => {
+  it('labels the new flow’s name field, so it is seen and not only announced', () => {
+    const field = JSON.stringify(workflowModals[0]);
+    expect(field).toContain('"type":"we-form-field","props":{"label":"Name"}');
+    expect(field).toContain('local.workflowLabel');
+  });
+
   // Which workflow is shown is the page's own state: its local, or the address where a link opens it.
   it('shows the workflow its own state names, read from the workflows contract', () => {
     const local = JSON.stringify(workflowsPage({}));
@@ -1553,12 +1561,36 @@ describe('the flows page', () => {
 });
 
 describe('the flows page’s records', () => {
-  // A record chosen from the space tree opened the page at its flow with nothing to say which it was:
-  // choosing another record of the same flow changed nothing on screen.
-  it('marks the record chosen as a selection is marked everywhere else', () => {
-    const page = JSON.stringify(workflowsPage({}));
-    expect(page).toContain("(rec.record == navigation.params.card) ? '1px solid accent' : '1px solid border'");
-    expect(page).toContain("(rec.record == navigation.params.card) ? 'accent-soft' : 'surface'");
+  type Branch = { props: { condition: { $: string }; then: Branch; else: Branch; items: { $: string } } };
+  // workflowPane: not editing → a flow shown → a record of it named, or the flow.
+  const named = (workflowPane(ADDRESS_FLOW) as unknown as Branch).props.else.props.then;
+  const records = [
+    { record: 'r1', title: 'Should we rebuild sync?' },
+    { record: 'r2', title: 'Ship v2.4' },
+  ];
+  const evaluate = (source: string, card: string) => {
+    const scope: Record<string, unknown> = {
+      navigation: { params: { flow: 'decision', card } },
+      workflows: { details: { decision: { label: 'Decision', records } } },
+    };
+    return evaluateExpression(parseExpression(source), {
+      root: (name) => ({ bound: name in scope, value: scope[name] }),
+      call: (name, args) =>
+        listFunctions()
+          .find((f) => f.name === name)
+          ?.impl(args, { context: {}, stores: {} }),
+    });
+  };
+
+  // A record opened from the tree or the Flows page drew the whole flow, with the record one row of it.
+  it('gives a record of the flow that the address names the page to itself', () => {
+    expect(evaluate(named.props.condition.$, 'r2')).toBeTruthy();
+    expect(evaluate(named.props.then.props.items.$, 'r2')).toEqual([records[1]]);
+  });
+
+  it('shows the flow when the address names no record of it', () => {
+    expect(evaluate(named.props.condition.$, '')).toBeFalsy();
+    expect(evaluate(named.props.condition.$, 'elsewhere')).toBeFalsy();
   });
 });
 

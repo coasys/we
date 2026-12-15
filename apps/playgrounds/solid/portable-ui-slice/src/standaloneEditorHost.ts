@@ -55,6 +55,8 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       deleteMarketplaceTemplate: async () => {},
       publishToSpace: () => Promise.resolve(false),
       publishToMarketplace: () => Promise.resolve(undefined),
+      // A stand-in with one template that is not a view: there is no log to read.
+      versionsOf: () => Promise.resolve([]),
     },
 
     theme: {
@@ -111,6 +113,9 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       // Nothing to keep: this stand-in holds its schema in a signal, so the save a real host makes
       // here has no counterpart. The editor calls it after every direct manipulation.
       commitEdit: async () => {},
+      isEditingView: () => false,
+      viewVersions: () => Promise.resolve([]),
+      restoreVersion: async () => {},
 
       templateName: () => 'Demo feed',
       templateIcon: () => 'list',
@@ -118,7 +123,7 @@ export function createStandaloneEditorHost(initial: TemplateSchema): {
       startFork: () => {},
       startFresh: () => {},
       startView: () => {},
-      editView: () => false,
+      editView: () => Promise.resolve(false),
       pickerOpen: () => false,
       pickerAction: () => 'fork',
       pickerDefaultName: () => '',
