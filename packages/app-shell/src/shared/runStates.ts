@@ -127,7 +127,21 @@ function finish(rows: unknown[], split: Split): unknown[] {
   return split.limit === undefined ? kept.slice(from) : kept.slice(from, from + split.limit);
 }
 
-/** A live query whose pages carry each governed record's state, read again whenever a run moves. */
+/** Whether two fillings of the same rows say the same: each row, and the rows included under it. */
+function sameFilled(a: unknown, b: unknown): boolean {
+  if (a === b) return true;
+  if (Array.isArray(a) && Array.isArray(b)) return a.length === b.length && a.every((v, i) => sameFilled(v, b[i]));
+  if (!isRow(a) || !isRow(b)) return false;
+  return a.id === b.id && Object.keys(a).every((key) => sameFilled(a[key], b[key]));
+}
+
+/**
+ * A live query whose pages carry each governed record's state, read again whenever a run moves.
+ *
+ * A page filled again because a run moved is a change, so it is never `initial`, whatever the page it
+ * was filled from says: a reader that has drawn the first page skips one marked so (`graphWatch.ts`).
+ * A run that moves none of these rows makes no new page.
+ */
 function withStatePages<T>(
   live: LiveQuery<LivePage<T>>,
   fill: (results: readonly T[]) => T[],
@@ -140,7 +154,13 @@ function withStatePages<T>(
     if (from.status !== 'ready' || !from.data) return from;
     if (made && made.from === from && made.version === version) return made.snapshot;
     const results = fill(from.data.results);
-    const snapshot = results === from.data.results ? from : { ...from, data: { ...from.data, results } };
+    const again = made?.from === from ? made.snapshot : undefined;
+    const snapshot: Snap =
+      again && sameFilled(again.data?.results, results)
+        ? again
+        : results === from.data.results && !again
+          ? from
+          : { ...from, initial: again ? false : from.initial, data: { ...from.data, results } };
     made = { from, version, snapshot };
     return snapshot;
   };
@@ -192,6 +212,73 @@ function withStatePages<T>(
   };
 }
 
+/**
+ * A live read filtering on the state, opened while no record of its dataset was known to have a run: the
+ * backend's own answer until one is, then `governed`'s, which judges the condition on filled rows. Runs
+ * are read after a page opens its reads, so most reads open before any is known.
+ */
+function untilGoverned<T>(
+  asked: LiveQuery<LivePage<T>>,
+  governed: () => LiveQuery<LivePage<T>>,
+  governs: () => boolean,
+  source: RunStateSource,
+): LiveQuery<LivePage<T>> {
+  type Snap = ReturnType<LiveQuery<LivePage<T>>['getSnapshot']>;
+  const listeners = new Set<(snapshot: Snap) => void>();
+  let live = asked;
+  let last: Snap | undefined;
+  let stop: (() => void) | undefined;
+  const current = (): Snap => {
+    const now = live.getSnapshot();
+    // The rows already drawn stay until the second read answers, rather than a moment of loading.
+    return now.status === 'loading' && last ? last : now;
+  };
+  const follow = () => {
+    stop = live.subscribe((snapshot) => {
+      if (snapshot.status === 'loading' || snapshot === last) return;
+      last = snapshot;
+      for (const fn of [...listeners]) fn(snapshot);
+    });
+  };
+  const stopWaiting = source.onChange(() => {
+    if (live !== asked || !governs()) return;
+    last ??= asked.getSnapshot().status === 'ready' ? asked.getSnapshot() : undefined;
+    const following = stop;
+    live = governed();
+    live.first.catch(() => undefined);
+    following?.();
+    asked.dispose();
+    if (following) follow();
+  });
+  const first = asked.first.catch((error: unknown) => {
+    // Put away for the second read before it answered: that read's answer is the first.
+    if (live !== asked) return live.first;
+    throw error;
+  });
+  first.catch(() => undefined);
+  let disposed = false;
+  return {
+    first,
+    getSnapshot: current,
+    subscribe: (fn) => {
+      if (disposed) return () => undefined;
+      if (!stop) follow();
+      listeners.add(fn);
+      const now = current();
+      if (now.status !== 'loading') fn(now);
+      return () => void listeners.delete(fn);
+    },
+    dispose: () => {
+      if (disposed) return;
+      disposed = true;
+      listeners.clear();
+      stopWaiting();
+      stop?.();
+      live.dispose();
+    },
+  };
+}
+
 const isLiveQuery = (value: unknown): value is LiveQuery<LivePage<unknown>> =>
   !!value &&
   typeof (value as LiveQuery<unknown>).subscribe === 'function' &&
@@ -213,12 +300,28 @@ export function withRunStates<C extends object>(source: RunStateSource, cls: C, 
       if (cached) return cached;
       const fn = function (this: unknown, dataset: unknown, query?: unknown, ...rest: unknown[]) {
         const read = Reflect.get(target, prop) as (this: unknown, ...args: unknown[]) => unknown;
+        const self = this ?? target;
+        const governed = source.governs(dataset);
+        // A live read outlives this moment, so it is wrapped whether or not a run is known yet.
+        if (prop === 'query') {
+          const split = splitRead(query, field);
+          const fill = <T>(rows: readonly T[]) => finish(fillStates(rows, source, dataset, field), split) as T[];
+          const filled = (answer: unknown) => (isLiveQuery(answer) ? withStatePages(answer, fill, source) : answer);
+          if (governed || !split.condition) return filled(read.call(self, dataset, split.query, ...rest));
+          const asked = read.call(self, dataset, query, ...rest);
+          if (!isLiveQuery(asked)) return asked;
+          return untilGoverned(
+            asked,
+            () => filled(read.call(self, dataset, split.query, ...rest)) as typeof asked,
+            () => source.governs(dataset),
+            source,
+          );
+        }
         // Nothing governed in this dataset is the usual case, and costs one test.
-        if (!source.governs(dataset)) return read.call(this ?? target, dataset, query, ...rest);
+        if (!governed) return read.call(self, dataset, query, ...rest);
         const split = prop === 'findOne' ? { query } : splitRead(query, field);
-        const answer = read.call(this ?? target, dataset, split.query, ...rest);
+        const answer = read.call(self, dataset, split.query, ...rest);
         const fill = <T>(rows: readonly T[]) => finish(fillStates(rows, source, dataset, field), split) as T[];
-        if (prop === 'query') return isLiveQuery(answer) ? withStatePages(answer, fill, source) : answer;
         return Promise.resolve(answer).then((found) => {
           if (prop === 'findAll') return fill((found ?? []) as unknown[]);
           return found ? (fill([found])[0] ?? null) : found;
