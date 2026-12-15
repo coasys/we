@@ -17,11 +17,18 @@ bundle gets its own row under Social DNA, and its four views sit under that row.
 
 ## Shapes
 
-- **StateOfAffair** is the goal node. Its fields are `title`, `modality` (kept), `description` (SoA v1's
+People see **Goal** and **Work item**: each shape sets `display.label`, the one optional display name a record
+type can carry, read by the sidebar, the shape page, pickers and kind labels through `typeLabel`
+(`packages/app-shell/src/shared/shapes/recordDisplay.ts`). The stored class names stay `StateOfAffair` and
+`WorkItem`, with the `soa://` predicates, so the bundle stays compatible with SoA v1.
+
+- **StateOfAffair** (shown as "Goal") is the goal node. Its fields are `title`, `modality` (kept in the data,
+  default `intention`, never shown or asked for by a view; the AI extraction writes `intention` for goals),
+  `description` (SoA v1's
   `outcome`), `status`, `confidence`, `priority`, `assignee`, `tags` and `source`, on the `soa://` predicates
   v1 used. The tree is the existing containment relation (`children`, predicate `we://child`, read backwards as
   `partOf`), ordered and many-valued, so there is no `rel_parent`.
-- **WorkItem** is `title`, `description`, `priority` (urgent, high, medium, low), `rank` (a number, so the
+- **WorkItem** (shown as "Work item") is `title`, `description`, `priority` (urgent, high, medium, low), `rank` (a number, so the
   backlog orders numerically), `size` (S, M, L), `owner`, `due` and `link`. It sits under a StateOfAffair, in
   its `children`.
 

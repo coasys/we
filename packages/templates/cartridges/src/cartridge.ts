@@ -113,6 +113,8 @@ export function toFixture(cartridge: Cartridge): Fixture {
 export function shape(
   name: string,
   options: {
+    /** What people call the type, when its class name is not the word (`display.label`). */
+    label?: string;
     icon: string;
     description: string;
     hint?: string;
@@ -161,8 +163,14 @@ export function shape(
           ...(options.extractable ? { extractable: true } : {}),
           properties: withPredicate(options.properties),
           relations: withPredicate(options.relations ?? {}),
-          ...(options.title
-            ? { display: { title: options.title, ...(options.summary ? { summary: options.summary } : {}) } }
+          ...(options.title || options.label
+            ? {
+                display: {
+                  ...(options.label ? { label: options.label } : {}),
+                  ...(options.title ? { title: options.title } : {}),
+                  ...(options.summary ? { summary: options.summary } : {}),
+                },
+              }
             : {}),
         },
       },

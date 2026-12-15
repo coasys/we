@@ -136,7 +136,7 @@ export const PLAN: Goal = {
       children: [
         {
           title: 'Goals as a tree',
-          description: 'The state of affairs reads at a glance, to any depth.',
+          description: 'Where the team stands reads at a glance, to any depth.',
           children: [
             {
               item: true,

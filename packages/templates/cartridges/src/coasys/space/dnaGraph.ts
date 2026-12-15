@@ -235,7 +235,10 @@ const spaceModel: SchemaNode = {
       type: 'Column',
       props: { gap: '300' },
       children: [
-        header({ $: "shape.icon ? shape.icon : 'cube'" }, { $: 'shape.name' }),
+        header(
+          { $: "shape.icon ? shape.icon : 'cube'" },
+          { $: 'recordTypes.displays[shape.name].label ?? shape.name' },
+        ),
         text(
           {
             $: `${DECLARED} ? \`\${${FIELD_COUNT}} \${plural(${FIELD_COUNT}, 'field', 'fields')} · v\${shape.version}\` : \`v\${shape.version}\``,

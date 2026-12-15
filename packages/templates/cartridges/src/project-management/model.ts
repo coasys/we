@@ -51,10 +51,13 @@ const RELATIONS: Array<[member: string, predicate: string, hint: string]> = [
 ];
 
 export const stateOfAffairShape = shape('StateOfAffair', {
+  label: 'Goal',
   icon: 'flag',
   description:
-    'A node in a State of Affairs tree: a sentence about the world as the team wants it. It is broken down into child nodes until the leaves are day-sized work.',
-  hint: 'A node in a State of Affairs tree: a present-tense sentence describing the world as the team wants it to be. If it is true it is green; if not, it is broken down into child nodes until the leaves are day-sized work. A goal, a belief or a plan the speakers state is a node. A single task to do is a work item, not a node.',
+    'A goal: a sentence about the world as the team wants it. It is broken down into smaller goals until the leaves are day-sized work.',
+  // The AI reads the class name, so the hint keeps saying what a goal is in its terms: a StateOfAffair
+  // whose modality is "intention".
+  hint: 'A goal, stored as a StateOfAffair node with modality "intention": a present-tense sentence describing the world as the team wants it to be. If it is true it is green; if not, it is broken down into smaller goals until the leaves are day-sized work. Always write modality "intention" for a goal. A belief, observation, vision or plan the speakers state is a node with that modality. A single task to do is a work item, not a goal.',
   title: 'title',
   summary: 'description',
   extractable: true,
@@ -136,10 +139,11 @@ export const stateOfAffairShape = shape('StateOfAffair', {
 });
 
 export const workItemShape = shape('WorkItem', {
+  label: 'Work item',
   icon: 'check-square',
   description:
-    'One piece of work under a State of Affairs node. It moves across the Work flow and can link to an issue or pull request on any host.',
-  hint: 'A piece of work the speakers say needs doing and is not done yet: "we need to…", "I will…", "someone should…". Small enough for one person to take on in about a day or a few. A goal the team wants to reach is a state of affairs node, not a work item.',
+    'One piece of work under a goal. It moves across the Work flow and can link to an issue or pull request on any host.',
+  hint: 'A piece of work the speakers say needs doing and is not done yet: "we need to…", "I will…", "someone should…". Small enough for one person to take on in about a day or a few. A goal the team wants to reach is a goal, not a work item.',
   title: 'title',
   summary: 'owner',
   extractable: true,

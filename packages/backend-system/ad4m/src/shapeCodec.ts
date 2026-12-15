@@ -179,6 +179,8 @@ function nodesOf(links: readonly LinkLike[]): { shapeUri: string; fields: Map<st
 function displayByRoles(
   display: NonNullable<EntitySchema['display']>,
 ): Map<string, { role: string; order?: number }> | null {
+  // A type's label belongs to the type, not to a field, so roles cannot carry it.
+  if (display.label) return null;
   const byField = new Map<string, { role: string; order?: number }>();
   const claim = (field: string | undefined, role: string, order?: number) => {
     if (!field) return true;

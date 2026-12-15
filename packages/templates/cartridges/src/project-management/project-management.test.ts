@@ -26,6 +26,7 @@ type Entity = {
   extends?: string;
   extractable?: boolean;
   interpretationHint?: string;
+  display?: { label?: string };
   properties: Record<string, { type: string; predicate: string; interpretationHint?: string; options?: string[] }>;
   relations?: Record<
     string,
@@ -46,6 +47,23 @@ const entityOf = (name: string): Entity => {
 };
 
 describe('the classes', () => {
+  it('shows people "Goal" and "Work item" while the stored classes keep their names', () => {
+    expect(entityOf('StateOfAffair').display?.label).toBe('Goal');
+    expect(entityOf('WorkItem').display?.label).toBe('Work item');
+    expect(projectManagementShapes.map((s) => s.name)).toEqual(['StateOfAffair', 'WorkItem']);
+  });
+
+  it('tells the AI a goal is a StateOfAffair with modality "intention"', () => {
+    const hint = entityOf('StateOfAffair').interpretationHint ?? '';
+    expect(hint).toContain('StateOfAffair');
+    expect(hint).toContain('modality "intention"');
+    expect(entityOf('StateOfAffair').properties.modality.interpretationHint).toContain('"intention" for a goal');
+  });
+
+  it('shows no description that names the internal class', () => {
+    for (const shape of projectManagementShapes) expect(shape.description).not.toMatch(/state of affair/i);
+  });
+
   it('has the State of Affairs class on its soa:// predicates, extending WeNode', () => {
     const soa = entityOf('StateOfAffair');
     expect(soa.extends).toBe('WeNode');

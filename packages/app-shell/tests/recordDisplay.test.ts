@@ -2,7 +2,7 @@ import type { EntitySchema } from '@we/backend-shared';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { describe, expect, it } from 'vitest';
 
-import { displayFor, fieldEditValue, kindFor, modelLabel } from '../src/shared/shapes/recordDisplay';
+import { displayFor, fieldEditValue, kindFor, modelLabel, typeLabel } from '../src/shared/shapes/recordDisplay';
 
 const sighting: EntitySchema = {
   properties: {
@@ -323,5 +323,20 @@ describe('fieldEditValue', () => {
     expect(fieldEditValue('text', { a: 1 })).toBe('{"a":1}');
     expect(fieldEditValue('text', 7)).toBe('7');
     expect(fieldEditValue(undefined, 'kept')).toBe('kept');
+  });
+});
+
+describe('typeLabel', () => {
+  it('prefers the declared display.label, whatever the class is called', () => {
+    const schema = { properties: {}, relations: {}, display: { label: 'Goal' } };
+    expect(typeLabel('StateOfAffair', schema, true)).toBe('Goal');
+    expect(typeLabel('StateOfAffair', schema)).toBe('Goal');
+  });
+
+  it('falls back to the class name for a community type and to modelLabel for a built-in', () => {
+    const bare = { properties: {}, relations: {} };
+    expect(typeLabel('UfoSighting', bare, true)).toBe('UfoSighting');
+    expect(typeLabel('EventBlock', bare)).toBe('Event');
+    expect(typeLabel('Sighting', { properties: {}, relations: {}, display: { label: '  ' } }, true)).toBe('Sighting');
   });
 });

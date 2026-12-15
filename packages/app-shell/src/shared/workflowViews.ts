@@ -339,7 +339,7 @@ export function recordView(
     id: item.record,
     record: item.record,
     title: subjectLabel(subject, item.record),
-    kind: subject.entity ? modelLabel(subject.entity) : '',
+    kind: subject.kind || (subject.entity ? modelLabel(subject.entity) : ''),
     startedAt: isoOf(item.since),
     state: item.state,
     stateLabel: item.state ? labels.state(item.state) : '',

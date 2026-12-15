@@ -45,8 +45,10 @@ import { type ActionOutcome, done, LOADING, pending, type ReadStatus, READY, ref
 
 import { distinctSignal } from '../distinctSignal';
 import type { FirstScreen } from '../firstScreen';
+import { kindSchemaOf } from '../kernels/recordCatalog';
 import { toLanes } from '../kernels/workflowLanes';
 import { modelLabel } from '../shapes/recordDisplay';
+import { CORE_CATALOG } from '../shapes/spaceShapes';
 import { stableList } from '../stableList';
 import { type MoveOutcome, readMoveResult, TASK_WORKFLOW } from '../taskWorkflow';
 import type { Toasts } from '../toasts';
@@ -560,6 +562,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
             found[row.id] = {
               title: subjectTitleOf(row, namePropertyFor(read.value.entity)),
               entity: read.value.entity,
+              kind: kindSchemaOf(CORE_CATALOG, shapeStore.spaceDefined(), read.value.entity)?.label,
             };
           }
         }
@@ -679,7 +682,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
           label: workflowLabelOf(name),
           record: item.record,
           title: subjectLabel(subject, item.record),
-          kind: subject.entity ? modelLabel(subject.entity) : '',
+          kind: subject.kind || (subject.entity ? modelLabel(subject.entity) : ''),
           state: item.state,
           stateLabel: item.state ? labels.state(item.state) : '',
           lastActivity: isoOf(at),

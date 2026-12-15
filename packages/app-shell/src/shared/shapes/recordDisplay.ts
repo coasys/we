@@ -145,6 +145,19 @@ export function modelLabel(entity: string): string {
   return humanise(bare);
 }
 
+/**
+ * What a record type is called on screen: the label its declaration gives (`display.label`), else
+ * the name as its author wrote it for a community's own type, else {@link modelLabel} for a built-in.
+ *
+ * The one place that decides, so the sidebar, the shape page, pickers and kind labels agree. The class
+ * name stays the type's identity; a label only changes what a person reads.
+ */
+export function typeLabel(entity: string, schema?: Pick<EntitySchema, 'display'>, community = false): string {
+  const declared = schema?.display?.label?.trim();
+  if (declared) return declared;
+  return community ? entity : modelLabel(entity);
+}
+
 /** Property names that read as a picture when the declaration only says "a file". */
 const IMAGE_NAMES = /image|avatar|photo|picture|thumbnail|cover|src|poster/i;
 

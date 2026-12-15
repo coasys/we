@@ -33,8 +33,7 @@ export function projectManagementBundle(version = '1.0.0'): Bundle {
     id: BUNDLE_ID,
     version,
     name: 'Project management',
-    description:
-      'Goals as a State of Affairs tree, and the work under them: work items, a Work flow, a backlog and a board.',
+    description: 'Goals as a tree, and the work under them: work items, a Work flow, a backlog and a board.',
     icon: 'kanban',
     author: { name: 'WE' },
     templates: planViews,
