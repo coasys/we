@@ -35,6 +35,7 @@ import {
 
 import { hostPartInputs, hostPartNode, isHostPart } from './hostParts';
 import { moduleRegistry } from './moduleRegistry';
+import { slotRegistry } from './slotRegistry';
 
 /**
  * A part by its id: a module's published part, or one of WE's own chrome pieces an app template
@@ -264,8 +265,13 @@ export function resolveParts(node: SchemaNode): SchemaNode | SchemaNode[] {
     */
     const subject = part.whileShown && part.subject ? (subjectExpression(props.subject) ?? part.subject) : undefined;
 
-    // Recursive: a part may itself be composed of parts, which is how a module's own panel is built.
-    const expanded = resolveParts(instantiate(node, part));
+    /*
+      Recursive: a part may itself be composed of parts, which is how a module's own panel is built.
+      Its `$slot` markers are filled first, as a panel's are (`PanelHost`): the call stage placed on
+      a page carries the control bar's anchors, and an unfilled marker is an unknown component.
+    */
+    const filled = slotRegistry.resolve(instantiate(node, part));
+    const expanded = (Array.isArray(filled) ? filled : [filled]).flatMap((n) => resolveParts(n));
     return frame(Array.isArray(expanded) ? expanded : [expanded], subject);
   }
 
