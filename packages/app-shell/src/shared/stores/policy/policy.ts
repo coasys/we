@@ -81,7 +81,7 @@ export function createSpacePolicy(deps: SpacePolicyDeps) {
     creator: roles.authorPerson() ?? currentSpace()?.author ?? null,
     history: { roles: roles.roleRows(), grants: roles.grantRows() },
   });
-  const currentPolicy = memo(() => policyInForce(policyRows(), currentStanding()));
+  const currentPolicy = memo(() => policyInForce(policyRows(), currentStanding(), rulesHeld(session)));
   const currentPolicyView = memo<SpacePolicyView>(() =>
     policyView(
       currentPolicy(),

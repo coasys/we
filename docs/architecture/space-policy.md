@@ -121,7 +121,9 @@ before its record can be read.
 **Only where the backend enforces it.** A backend says it does with `BackendPorts.enforcesSpaceRules`.
 Where that is absent, as it is on AD4M today, the policy and the roles are kept, shown and editable,
 and nobody is refused by them: the write check judges no write, `can()` and `canAt()` answer yes, the
-policy view says `enforced: false`, and an operation's own `notAdmin` checks are waived. The rest of
+policy view says `enforced: false`, an operation's own `notAdmin` checks are waived, and the newest
+version of the rules is in force whoever wrote it. Once the backend enforces them, the versions are
+judged in full again, so one written by somebody who could not write it stops counting. The rest of
 this page describes a backend that enforces them, as the in-memory one does. What moving work needs
 agreement on, and append-only records, apply on every backend. `rulesHeld` in
 `stores/policy/context.ts` is the one place that reads the flag.

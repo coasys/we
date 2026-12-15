@@ -191,13 +191,21 @@ const timeOf = (version: PolicyVersion) => momentOf(version.createdAt) ?? 0;
  * Each is judged by the roles held when it was written, not now: a version an admin wrote stays in
  * force after they step down, and granting somebody a role today does not bring back a version they
  * wrote before they held it. That is why a revoked grant is kept rather than deleted.
+ *
+ * `held: false` is a space nobody is held to the rules of (`BackendPorts.enforcesSpaceRules`): the
+ * newest version that parses is in force, whoever wrote it, as their write was not refused. The
+ * versions are judged in full again once the rules are enforced.
  */
-export function policyInForce(versions: readonly PolicyVersion[], standing: SpaceStanding): Policy {
+export function policyInForce(versions: readonly PolicyVersion[], standing: SpaceStanding, held = true): Policy {
   let current = OPEN_POLICY;
   const ordered = [...versions].sort((a, b) => timeOf(a) - timeOf(b) || a.id.localeCompare(b.id));
   for (const version of ordered) {
     const next = readPolicy(version.document);
     if (!next) continue;
+    if (!held) {
+      current = next;
+      continue;
+    }
     const author = version.author ?? null;
     const then = standingAt(standing, momentOf(version.createdAt));
     if (evaluate(current, { action: POLICY_EDIT, author }, actorFacts(then, author))) continue;

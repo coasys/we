@@ -513,6 +513,10 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(roles.store.administersCurrentSpace()).toBe(false);
 
     await expect(RoleGrant.create(handle, { role: 'moderator', agent: ME })).resolves.toBeTruthy();
+    // The rules they choose are the ones shown, though they administer nothing.
+    const other = roles.store.policy().preset === 'community' ? 'open' : 'community';
+    await roles.store.setPolicyPreset(other);
+    expect(roles.store.policy().preset).toBe(other);
     // Rules that cannot be read refuse nothing either: they are not asked.
     const failing = failRead('Policy');
     await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();

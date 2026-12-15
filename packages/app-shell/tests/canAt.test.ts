@@ -242,6 +242,7 @@ describe('can and why, as one action of canAt', () => {
     const admin = { ...host(s), policy: () => ({ ...view(), roles: ['admin'] }) };
     expect(can({ action: 'Wiring.edit' }, admin)).toBe(true);
     expect(why({ action: 'Wiring.edit' }, host(s))?.why).toBe('not-permitted');
+    expect(can({ action: 'Wiring.edit' }, { ...host(s), policy: () => ({ ...view(), enforced: false }) })).toBe(true);
     // The record itself is still kept as it was written.
     const answer = canAt({ record: mine, entity: 'Wiring' }, admin) as CanAnswer;
     expect(answer.closed.map((a) => a.why)).toContain('append-only');
