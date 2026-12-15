@@ -120,6 +120,14 @@ export const inspect = (id: string, type: SchemaProp, canvas?: string): SchemaPr
   { $invoke: 'viewState.openTemplatePanel', args: [INSPECTOR_PANEL] },
 ];
 
+/** Put the inspector away: nothing chosen, and its panel closed. */
+export const CLOSE_INSPECTOR: SchemaProp[] = [
+  { $invoke: 'navigation.setParam', args: ['card', ''] },
+  { $invoke: 'navigation.setParam', args: ['cardType', ''] },
+  { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, ''] },
+  { $invoke: 'viewState.closeTemplatePanel', args: [INSPECTOR_PANEL] },
+];
+
 /** A definition read in the inspector beside a page lights its class's row. */
 const INSPECTED_DNA = `navigation.params.cardType in ${VOCABULARY_NAMES}`;
 

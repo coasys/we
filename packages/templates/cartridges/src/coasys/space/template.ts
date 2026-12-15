@@ -2,7 +2,7 @@ import type { TemplateSchema } from '@we/schema-shared';
 import { canvasDelete, inspectorPanel, landmarksQuery } from '@we/template-kit';
 
 import { CALL, CANVAS } from './canvas.ts';
-import { CARD_ON_PARAM, INSPECTOR_PANEL, openedOn, viewSlot } from './paths.ts';
+import { CLOSE_INSPECTOR, INSPECTOR_PANEL, openedOn, viewSlot } from './paths.ts';
 import { treeSection } from './tree.ts';
 import { callPage, spaceRoutes } from './views.ts';
 
@@ -29,13 +29,6 @@ import { callPage, spaceRoutes } from './views.ts';
  * tree, the whole width, and its close puts the tree back (`PanelLane`'s `foldEmpty`).
  */
 
-/** Put the inspector away: nothing chosen, and its panel closed. */
-const CLOSE_INSPECTOR = [
-  { $invoke: 'navigation.setParam', args: ['card', ''] },
-  { $invoke: 'navigation.setParam', args: ['cardType', ''] },
-  { $invoke: 'navigation.setParam', args: [CARD_ON_PARAM, ''] },
-  { $invoke: 'viewState.closeTemplatePanel', args: [INSPECTOR_PANEL] },
-];
 export const coasysSpace: TemplateSchema & { id: string } = {
   schemaVersion: 2,
   id: 'coasys-space',
@@ -91,30 +84,50 @@ export const coasysSpace: TemplateSchema & { id: string } = {
       },
       {
         id: INSPECTOR_PANEL,
-        // A slot for any record: a view drawing one kind of record can stand in for the kit's
-        // inspector while that kind is chosen. See `viewSlot`.
-        node: viewSlot(
-          'inspector',
-          'Inspector',
-          { subject: 'record' },
-          "{ type: 'record', entity: navigation.params.cardType, id: navigation.params.card }",
-          (() => {
-            const panel = inspectorPanel({
-              call: { $: CALL },
-              empty: 'Choose something in the tree, or on the canvas, to look inside it.',
-              close: CLOSE_INSPECTOR,
-              workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
-              // The delete of the canvas the card was opened from, so that canvas's undo forgets the card
-              // (the tree view's own undo is the page's).
-              deleteRecords: canvasDelete({ $: openedOn(CANVAS.$) }),
-            });
-            // The landmarks bound in the panel's own scope, so that delete can name the space's canvas;
-            // only the canvas pane bound them, and from here the key read as `canvas:` with no canvas.
-            return { ...panel, $queries: { ...panel.$queries, ...landmarksQuery() } };
-          })(),
-          // A record whose shape has a view that suits a panel (a work item) is looked into with that page.
-          { byShape: true },
-        ),
+        /*
+          Escape puts the inspector away while the keyboard is anywhere in it: on the panel itself (a
+          press inside focuses it, `tabIndex: -1`) or in one of its fields, which gives up its edit with
+          the panel. Around the slot rather than in the kit's panel, so a bundle's own view standing in
+          for the inspector closes the same way. A key in a field elsewhere never reaches it: key events
+          go to the focused element's ancestors only.
+        */
+        node: {
+          type: 'Column',
+          props: {
+            width: '100%',
+            height: '100%',
+            // The whole lane, so a press anywhere in it lands here and not on the host around it.
+            flex: '1',
+            tabIndex: -1,
+            onKeyDown: { $if: { condition: { $: "event.key == 'Escape'" }, then: CLOSE_INSPECTOR } },
+          },
+          children: [
+            // A slot for any record: a view drawing one kind of record can stand in for the kit's
+            // inspector while that kind is chosen. See `viewSlot`.
+            viewSlot(
+              'inspector',
+              'Inspector',
+              { subject: 'record' },
+              "{ type: 'record', entity: navigation.params.cardType, id: navigation.params.card }",
+              (() => {
+                const panel = inspectorPanel({
+                  call: { $: CALL },
+                  empty: 'Choose something in the tree, or on the canvas, to look inside it.',
+                  close: CLOSE_INSPECTOR,
+                  workflowsPath: { $: '`${navigation.spacePath}/workflows`' },
+                  // The delete of the canvas the card was opened from, so that canvas's undo forgets the card
+                  // (the tree view's own undo is the page's).
+                  deleteRecords: canvasDelete({ $: openedOn(CANVAS.$) }),
+                });
+                // The landmarks bound in the panel's own scope, so that delete can name the space's canvas;
+                // only the canvas pane bound them, and from here the key read as `canvas:` with no canvas.
+                return { ...panel, $queries: { ...panel.$queries, ...landmarksQuery() } };
+              })(),
+              // A record whose shape has a view that suits a panel (a work item) is looked into with that page.
+              { byShape: true },
+            ),
+          ],
+        },
         title: 'Inspector',
         home: 'inspector',
         snap: 'right',

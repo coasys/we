@@ -52,6 +52,7 @@ import {
 } from './coasys/space/dna.ts';
 import {
   callPath,
+  CLOSE_INSPECTOR,
   DNA_FOCUS,
   IN_CANVAS,
   INSPECTOR_PANEL,
@@ -843,8 +844,15 @@ describe('the Coasys cartridge', () => {
     it('opens a definition in the inspector, from the tree or the map', () => {
       const map = findNode(canvasPane, (n) => n.type === '$if' && JSON.stringify(n).includes('source":"vocabulary'));
       const vocab = findNode(map, (n) => n.type === 'GraphView')!;
-      const onNodeClick = (vocab.props as { onNodeClick: { $if: { condition: unknown; then: unknown } }[] })
-        .onNodeClick[1];
+      // Pressing only selects: it moves the focus and opens nothing.
+      const press = (vocab.props as { onNodeClick: { $if: { then: { $invoke: string } } } }).onNodeClick;
+      expect(JSON.stringify(press)).not.toContain('openTemplatePanel');
+      expect(press.$if.then.$invoke).toBe('navigation.setParam');
+      // A double-click opens the definition, and takes the place of the map's open-or-close.
+      expect((vocab.props as { behaviours: string[] }).behaviours).toContain('node-double-click');
+      expect((vocab.props as { behaviours: string[] }).behaviours).not.toContain('expand-on-double-click');
+      const onNodeClick = (vocab.props as { onNodeDoubleClick: { $if: { condition: unknown; then: unknown } } })
+        .onNodeDoubleClick;
       expect(onNodeClick.$if.then).toEqual([
         { $invoke: 'navigation.setParam', args: ['cardType', { $: 'event.recordType' }] },
         { $invoke: 'navigation.setParam', args: ['card', { $: 'event.recordId' }] },
@@ -870,8 +878,14 @@ describe('the Coasys cartridge', () => {
     // definitions (`$schema`) and clusters are not records.
     it('opens a card in the inspector, and not a node that is no record', () => {
       const graph = spaceCanvasGraph;
-      const { onNodeClick } = graph.props as { onNodeClick: { $if: { condition: unknown } } };
-      const pressed = (event: Record<string, string>) => at(['canvas'], {}, { event })(onNodeClick.$if.condition);
+      const { onNodeClick, onNodeDoubleClick } = graph.props as {
+        onNodeClick?: unknown;
+        onNodeDoubleClick: { $if: { else: { $if: { condition: unknown } } } };
+      };
+      // A press only selects; the double-click opens.
+      expect(onNodeClick).toBeUndefined();
+      const opens = onNodeDoubleClick.$if.else;
+      const pressed = (event: Record<string, string>) => at(['canvas'], {}, { event })(opens.$if.condition);
       expect(pressed({ recordId: 't1', recordType: 'TaskBlock' })).toBeTruthy();
       expect(pressed({ recordId: 'x', recordType: '$schema' })).toBeFalsy();
       expect(pressed({ recordId: '', recordType: '' })).toBeFalsy();
@@ -923,10 +937,13 @@ describe('the Coasys cartridge', () => {
         // A canvas card on the space's canvas opens that canvas, on a fresh address.
         expect(JSON.stringify(feed.onNodeDoubleClick)).toContain("event.data.kind == 'canvas'");
         expect(JSON.stringify(feed.onNodeDoubleClick)).toContain('canvas: event.recordId');
-        // Any other card opens its record page, with the id as a query value, which the address
-        // encodes: an interpreted record's id holds encoded parts of its own.
-        expect(JSON.stringify(feed.onNodeDoubleClick)).toContain('query: { id: event.recordId }');
-        expect(JSON.stringify(feed.onNodeDoubleClick)).not.toContain("'?id='");
+        // Any other card opens in the inspector, and never navigates: its page is the inspector's button.
+        expect(JSON.stringify(feed.onNodeDoubleClick)).toContain('openTemplatePanel');
+        expect(JSON.stringify((feed.onNodeDoubleClick as Props).$if.else)).not.toContain('navigation.navigate');
+        // A press only selects.
+        expect(feed.onNodeClick).toBeUndefined();
+        expect(view().onNodeClick).toBeUndefined();
+        expect((madeCanvasGraph.props as Props).onNodeClick).toBeUndefined();
       });
 
       // Narrowing the finds: only unaccepted cards of the shapes switched off in the address are left off.
@@ -990,6 +1007,72 @@ describe('the Coasys cartridge', () => {
       });
 
       /*
+        A press selects and a double-click looks inside; Escape puts the inspector away. The record's
+        own page is the inspector's "Open the full page", and a card's toolbar has "Inspect".
+      */
+      describe('the inspector, and the keys that reach it', () => {
+        const panels = coasysSpace.meta.panels as { id: string; node?: SchemaNode }[];
+        const inspector = panels.find((p) => p.id === INSPECTOR_PANEL)!.node!;
+        const graphs = [feed, view(), madeCanvasGraph.props as Props];
+
+        it('opens nothing on a press of a card, on any canvas', () => {
+          for (const props of graphs) expect(props.onNodeClick).toBeUndefined();
+        });
+
+        it('opens the inspector on a double-click, on every canvas, and navigates nowhere from one', () => {
+          for (const props of graphs) {
+            expect(JSON.stringify(props.onNodeDoubleClick)).toContain('viewState.openTemplatePanel');
+          }
+          // Only a canvas card goes anywhere: to that canvas, on the space's own.
+          expect(JSON.stringify(view().onNodeDoubleClick)).not.toContain('navigation.navigate');
+          expect(JSON.stringify((madeCanvasGraph.props as Props).onNodeDoubleClick)).not.toContain(
+            'navigation.navigate',
+          );
+          expect(JSON.stringify(feed.onNodeDoubleClick)).toContain('canvas: event.recordId');
+        });
+
+        it('offers Inspect on a card, which does what the double-click does', () => {
+          for (const props of graphs) {
+            expect((props.nodeActions as { id: string }[]).map((a) => a.id)).toContain('inspect');
+            expect(JSON.stringify(props.onNodeAction)).toContain("event.action == 'inspect'");
+            expect(JSON.stringify(props.onNodeAction)).toContain('viewState.openTemplatePanel');
+          }
+        });
+
+        it('puts the inspector away on Escape from the canvas, and only while one is open', () => {
+          for (const props of graphs) {
+            expect(props.onEscape).toEqual({
+              $if: { condition: { $: 'navigation.params.card' }, then: CLOSE_INSPECTOR },
+            });
+          }
+          expect(JSON.stringify(CLOSE_INSPECTOR)).toContain('closeTemplatePanel');
+        });
+
+        it('puts the inspector away on Escape from inside it, and on nothing else', () => {
+          // On the panel's own node, around the slot: a bundle's view standing in for the kit's
+          // inspector closes the same way. A press inside focuses it, so the keys reach it.
+          const props = inspector.props as Props;
+          expect(inspector.children?.[0]).toMatchObject({ type: '$viewSlot' });
+          expect(props.tabIndex).toBe(-1);
+          const onKeyDown = props.onKeyDown;
+          const pressed = (key: string) => at(['canvas'], {}, { event: { key } })(onKeyDown.$if.condition);
+          expect(pressed('Escape')).toBe(true);
+          expect(pressed('Enter')).toBe(false);
+          expect(onKeyDown.$if.then).toBe(CLOSE_INSPECTOR);
+        });
+
+        // The page of a record that the double-click used to open is reached from the inspector, with
+        // the id a query value so the address encodes it.
+        it("has the record's full page one press away", () => {
+          const open = findNode(inspector, (n) => (n.props as Props | undefined)?.label === 'Open the full page')!;
+          const onClick = (open.props as Props).onClick;
+          expect(onClick.$invoke).toBe('navigation.navigate');
+          expect(onClick.args[0].$).toContain("'/record/' + navigation.params.cardType");
+          expect(onClick.args[1].$).toContain('query: { id: navigation.params.card }');
+        });
+      });
+
+      /*
         A delete forgets the undo of the canvas the card was opened from: left behind, "undo move
         card" would move the placement of a card nobody can see. Where the card was found says nothing
         about that: a call's finds are loose on the Feed while the call's own node is filtered out.
@@ -1009,7 +1092,7 @@ describe('the Coasys cartridge', () => {
           const run = (action: unknown): void => {
             if (Array.isArray(action)) return action.forEach(run);
             const { $if, $invoke, args } = action as Props;
-            if ($if) return evaluate($if.condition) ? run($if.then) : undefined;
+            if ($if) return evaluate($if.condition) ? run($if.then) : $if.else ? run($if.else) : undefined;
             if ($invoke !== 'navigation.setParam') return;
             const [name, value] = args as [string, unknown];
             const written = typeof value === 'string' ? value : String(evaluate(value) ?? '');
@@ -1024,21 +1107,21 @@ describe('the Coasys cartridge', () => {
           at([], params, { local: { card: [{ extractedFrom: { id: 'call-1' } }], spaceLandmarks: feedCanvas } })(
             (button.props as Props).onClick.args[1],
           );
-        const card = (recordId: string) => ({ recordId, recordType: 'TaskBlock', kind: 'entity' });
+        const card = (recordId: string) => ({ recordId, recordType: 'TaskBlock', kind: 'entity', data: {} });
 
         it('uses the call canvas for a card opened from the call’s frame', () => {
-          expect(underKey(press(view().onNodeClick, card('t1')))).toEqual(callKey);
+          expect(underKey(press(view().onNodeDoubleClick, card('t1')))).toEqual(callKey);
           const review = { ...card('t1'), action: 'review' };
           expect(underKey(press(view().onNodeAction, review))).toEqual(callKey);
         });
 
         // Its call hidden or filtered out, a find sits loose on the Feed and is arranged there.
         it('uses the space canvas for a card opened from the Feed, a call’s find included', () => {
-          const fromFrame = press(view().onNodeClick, card('t1'));
-          expect(underKey(press(feed.onNodeClick, card('t1'), fromFrame))).toEqual(spaceKey);
+          const fromFrame = press(view().onNodeDoubleClick, card('t1'));
+          expect(underKey(press(feed.onNodeDoubleClick, card('t1'), fromFrame))).toEqual(spaceKey);
           const review = { ...card('t1'), action: 'review' };
           expect(underKey(press(feed.onNodeAction, review, fromFrame))).toEqual(spaceKey);
-          expect(underKey(press(feed.onNodeClick, card('by-hand')))).toEqual(spaceKey);
+          expect(underKey(press(feed.onNodeDoubleClick, card('by-hand')))).toEqual(spaceKey);
         });
 
         // On a canvas somebody made, the card's delete is that canvas's, not the space's.
@@ -1050,7 +1133,7 @@ describe('the Coasys cartridge', () => {
             const walk = (a: unknown): void => {
               if (Array.isArray(a)) return a.forEach(walk);
               const { $if, $invoke, args } = a as Props;
-              if ($if) return evaluate($if.condition) ? walk($if.then) : undefined;
+              if ($if) return evaluate($if.condition) ? walk($if.then) : $if.else ? walk($if.else) : undefined;
               if ($invoke !== 'navigation.setParam') return;
               const [name, value] = args as [string, unknown];
               params[name] = typeof value === 'string' ? value : String(evaluate(value) ?? '');
@@ -1058,7 +1141,7 @@ describe('the Coasys cartridge', () => {
             walk(action);
             return params;
           };
-          const key = at([], run(made.onNodeClick), { local: { card: [{}], spaceLandmarks: feedCanvas } })(
+          const key = at([], run(made.onNodeDoubleClick), { local: { card: [{}], spaceLandmarks: feedCanvas } })(
             (button.props as Props).onClick.args[1],
           );
           expect(key).toEqual({ history: 'canvas:k1', label: 'delete' });
@@ -1066,7 +1149,7 @@ describe('the Coasys cartridge', () => {
 
         // A connection's other end, or a row of a page: opened with no canvas, after one that had one.
         it('does not carry a canvas over to a card opened some other way', () => {
-          const fromFrame = press(view().onNodeClick, card('t1'));
+          const fromFrame = press(view().onNodeDoubleClick, card('t1'));
           const elsewhere = press(openRecord("'t2'", 'TaskBlock'), {}, fromFrame);
           expect(elsewhere.card).toBe('t2');
           expect(underKey(elsewhere)).toEqual(spaceKey);
@@ -1074,7 +1157,7 @@ describe('the Coasys cartridge', () => {
 
         // Out to a connection's other end and back again is a new way in, though the card is the same.
         it('forgets the canvas once the inspector has moved on, even back to the same card', () => {
-          const fromFrame = press(view().onNodeClick, card('t1'));
+          const fromFrame = press(view().onNodeDoubleClick, card('t1'));
           const away = press(openRecord("'t2'", 'TaskBlock'), {}, fromFrame);
           const back = press(openRecord("'t1'", 'TaskBlock'), {}, away);
           expect(back.card).toBe('t1');
@@ -1110,8 +1193,8 @@ describe('the Coasys cartridge', () => {
     it('moves the focus to what is pressed on the map, and opens the tree around it', () => {
       const map = findNode(canvasPane, (n) => n.type === '$if' && JSON.stringify(n).includes('source":"vocabulary'));
       const vocab = findNode(map, (n) => n.type === 'GraphView')!;
-      const press = (vocab.props as { onNodeClick: { $if: { condition: unknown; then: { args: unknown[] } } }[] })
-        .onNodeClick[0].$if;
+      const press = (vocab.props as { onNodeClick: { $if: { condition: unknown; then: { args: unknown[] } } } })
+        .onNodeClick.$if;
       const focusOf = (event: Record<string, unknown>) => {
         const evaluate = at(['canvas'], { dna: 'model|TaskState' }, { event });
         return evaluate(press.condition) ? [press.then.args[0], evaluate(press.then.args[1])] : null;
@@ -2992,8 +3075,9 @@ describe('the Coasys space’s inspector', () => {
   it('binds the space’s landmarks, so its delete can name the canvas', () => {
     const panels = (coasysSpace.meta as { panels?: { id: string; node: { $queries?: Record<string, unknown> } }[] })
       .panels;
-    const slot = panels?.find((panel) => panel.id === INSPECTOR_PANEL)?.node as
-      { type?: string; props?: { default?: { $queries?: Record<string, unknown> } } } | undefined;
+    // The slot is the one child of the panel's node, which takes the Escape key around it.
+    const slot = (panels?.find((panel) => panel.id === INSPECTOR_PANEL)?.node as { children?: unknown[] })
+      ?.children?.[0] as { type?: string; props?: { default?: { $queries?: Record<string, unknown> } } } | undefined;
     // The panel is a view slot; the kit's inspector is its default, and binds them in its own scope.
     expect(slot?.type).toBe('$viewSlot');
     const inspector = slot?.props?.default;

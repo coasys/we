@@ -203,6 +203,16 @@ export interface CanvasEditingOptions {
    * to read old against new — an inspector, the record's own page — not on a clipped card.
    */
   onReview: SchemaProp;
+  /**
+   * What "Inspect" on a card's toolbar does — the card's menu entry for what a double-click does, for
+   * a reader who would rather press a button. Absent, the toolbar has no such entry.
+   */
+  onInspect?: SchemaProp;
+  /**
+   * What Escape does while the canvas has focus and nothing in it is being typed into: put the
+   * inspector away. Absent, the canvas leaves the key alone.
+   */
+  onEscape?: SchemaProp;
   /** What follows a line being drawn: `result` is the new connection's id, empty if it failed. */
   afterConnect?: SchemaProp[];
   /** What follows a colour being chosen for a card — the workshop turns its lenses off. */
@@ -330,6 +340,8 @@ const STYLE_FIELDS = "['color', 'cardShape', 'contentScale']";
 export function canvasEditing({
   canvas,
   onReview,
+  onInspect,
+  onEscape,
   afterConnect = [],
   afterColour = [],
   treeOn,
@@ -439,6 +451,7 @@ export function canvasEditing({
       Undo over this canvas's arrangement — a move, a resize, a colour, a card taken off — replayed as
       new forward writes, whole or not at all, so a peer rearranging the same canvas loses nothing.
     */
+    ...(onEscape ? { onEscape } : {}),
     onUndo: undo.undo,
     onRedo: undo.redo,
     // What a selection of several offers: recolour them, or delete them.
@@ -491,6 +504,9 @@ export function canvasEditing({
       content size nor Delete: it draws no content, and Delete would delete the record behind it.
     */
     nodeActions: [
+      ...(onInspect
+        ? [{ id: 'inspect', icon: 'sidebar-simple', title: 'Inspect', when: { kind: { not: 'cluster' } } }]
+        : []),
       { id: 'accept', icon: 'check', title: 'Accept', when: { 'data.pending': true }, tone: 'positive' },
       { id: 'reject', icon: 'x', title: 'Reject', when: { 'data.pending': true }, tone: 'danger' },
       { id: 'review', icon: 'pencil-simple-line', title: 'Review pending change', when: { 'data.changed': true } },
@@ -525,6 +541,7 @@ export function canvasEditing({
     ],
     onNodeAction: [
       { $if: { condition: { $: "event.action == 'review'" }, then: onReview } },
+      ...(onInspect ? [{ $if: { condition: { $: "event.action == 'inspect'" }, then: onInspect } }] : []),
       {
         $if: {
           condition: { $: "event.action == 'accept'" },
