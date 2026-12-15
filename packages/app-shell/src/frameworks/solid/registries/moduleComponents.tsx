@@ -13,10 +13,11 @@
  * Rollup still gives every chunk the same `solid-js`, so the single-instance guarantee holds.
  */
 import { deviceHints, engineChoiceFrom, imageryChoiceFrom, ionTokenFrom, resolveEngine } from '@we/module-globe';
-import { createMemo, lazy, Show } from 'solid-js';
+import { createMemo, Show } from 'solid-js';
 
 import { appClocks } from '../../../shared/clocks';
 import { moduleRegistry } from '../../../shared/registries/moduleRegistry';
+import { onDemand } from './onDemand';
 
 /**
  * The globe, drawn by whichever engine the globe module's `engine` setting resolves to on this device:
@@ -31,7 +32,7 @@ import { moduleRegistry } from '../../../shared/registries/moduleRegistry';
  */
 const globeSettings = () => moduleRegistry.settingsOf('globe');
 
-const CesiumEngine = lazy(async () => {
+const CesiumEngine = onDemand(async () => {
   const [{ CesiumGlobe }, { layerKinds }] = await Promise.all([
     import('@we/globe-widget'),
     import('@we/module-globe/layers'),
@@ -49,7 +50,7 @@ const CesiumEngine = lazy(async () => {
   };
 });
 
-const MapLibreEngine = lazy(async () => {
+const MapLibreEngine = onDemand(async () => {
   const [{ MapLibreGlobe }, { maplibreLayerKinds }] = await Promise.all([
     import('@we/globe-widget/maplibre'),
     import('@we/module-globe/layers-maplibre'),
@@ -78,13 +79,13 @@ export function GlobeOnDemand(props: Record<string, unknown>) {
 }
 
 /** The graph engine, its expanders, layouts and d3-force — loaded when a template first draws one. */
-export const GraphViewOnDemand = lazy(() => import('../components/GraphHost'));
+export const GraphViewOnDemand = onDemand(() => import('../components/GraphHost'));
 
 /**
  * The chart, loaded when a template first draws one. The app's clocks are filled in here, as they
  * are for the globe, so a spec's `time.clock` names the same clock a scrubber or a globe follows.
  */
-const VisChartEngine = lazy(async () => {
+const VisChartEngine = onDemand(async () => {
   const { VisChart } = await import('@we/vis-solid');
   return { default: (props: Record<string, unknown>) => <VisChart {...props} clocks={appClocks()} /> };
 });
