@@ -229,5 +229,51 @@ for (const [topology, mode] of [
       assert.ok(!(await text(tabB)).includes(REPLACED), 'the first device was not told the call moved');
       await waitVideos(tabB, 1, "the first device's own video still moving");
     });
+
+    step('a reload puts the tab back in its call', async () => {
+      await tabB.reload();
+      await waitInCall(tabB, 1, 'tab B back in the call after a reload');
+    });
+
+    step("the call link, alone with the camera off, opens the call's page", async () => {
+      // A call starts with the camera off, so the rejoined tab is alone with no picture: the hint shows.
+      await laptop.context.grantPermissions(['clipboard-read', 'clipboard-write'], { origin: new URL(app.url).origin });
+      await tabB.getByRole('button', { name: 'Copy call link' }).first().click({ timeout: 30_000 });
+      const link = await h.until(
+        () => tabB.evaluate(() => navigator.clipboard.readText()),
+        (copied) => copied.includes('/record/'),
+        { timeout: 10_000, what: 'the call link on the clipboard' },
+      );
+      assert.match(link, /\/record\/CollectionBlock\?kind=call&id=.+&call=/);
+      // Opened where somebody sent the link would open it: a device that has not been in this call.
+      const tablet = await h.device(browser, executor, account, { name: `${topology}-tablet` });
+      opened.push(tablet);
+      const sent = await tablet.tab('D');
+      await sent.goto(link);
+      /*
+        The call's page, with its way in. "Pick it back up" when this device does not yet see the call
+        as running, which it joins all the same: after another device of this agent hung up and this
+        tab reloaded, a device opening the space sees the call as over for up to a minute.
+      */
+      await sent
+        .getByRole('button', { name: /^(Join|Pick it back up)$/ })
+        .first()
+        .waitFor({ timeout: 30_000 });
+      assert.match(sent.url(), /\/record\/CollectionBlock\?kind=call&id=/);
+    });
+
+    step('a reload after leaving does not join again', async () => {
+      await leaveCall(tabB);
+      await h.until(
+        () => inTheCall(tabB),
+        (n) => n === null,
+        { what: 'tab B out of the call' },
+      );
+      await tabB.reload();
+      await tabB.locator('we-tree').first().waitFor({ timeout: 60_000 });
+      // Long enough for a rejoin that was going to happen to have done so.
+      await h.sleep(10_000);
+      assert.equal(await inTheCall(tabB), null, 'tab B stays out of the call');
+    });
   });
 }

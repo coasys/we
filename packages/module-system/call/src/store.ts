@@ -48,6 +48,7 @@ import { devPeers, devPeersAvailable, readDevPeerCount, stopDevPeers, writeDevPe
 import { createMediaController, type MediaController } from './media';
 import { type CallMesh, createCallMesh, type RecoveryRung } from './mesh';
 import { CALL_KIND, CALL_PROTOCOL_VERSION, recordCallId } from './protocol';
+import { clearResume, readResume, writeResume } from './rejoin';
 import { solveStrip } from './strip';
 
 // ── Session backend ──────────────────────────────────────────────────
@@ -1460,6 +1461,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
     controller = null;
     scopeHandle?.dispose();
     scopeHandle = null;
+    // Every way out of a call comes through here — leaving, the space deleted, signing out, the call
+    // replaced by another — so this is the one place that forgets it, and a reload after any of them
+    // starts nothing.
+    clearResume();
     setLocalAudio(null);
     remoteSessions = new Map();
     peerStates = new Map();
@@ -1619,6 +1624,19 @@ export function createCallStore(deps: ModuleStoreDeps) {
   }
 
   /**
+   * Remember the running call for a reload: its space, its record and the node it is about.
+   *
+   * A tab can come back only to a call with a record. A call joined from the roster before anyone has
+   * published its record has none, so the entry is cleared: left in place, it would name the call
+   * before this one.
+   */
+  function rememberCall() {
+    const recordId = callRecord();
+    if (!recordId || !anchor?.datasetUri) return clearResume();
+    writeResume({ datasetUri: anchor.datasetUri, recordId, nodeId: anchor.nodeId });
+  }
+
+  /**
    * Start a call **on a record that already exists** — picking a past conversation back up.
    *
    * `startCall` writes a record and joins the call that record names. Continuing one is the same act
@@ -1633,7 +1651,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * wants, so "is something else running" is not the question. `join` tears down whatever is running
    * before it starts, which is the same one-call-at-a-time rule every other entry point obeys.
    */
-  async function continueCall(recordId: string) {
+  async function continueCall(recordId: string, nodeId?: string) {
     if (!recordId) return;
     continuedRecord = recordId;
     const uri = datasetUri?.() ?? null;
@@ -1652,7 +1670,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
       return;
     }
 
-    await join(recordCallId(recordId), { datasetUri: uri }, recordId, opened.scope);
+    await join(recordCallId(recordId), { datasetUri: uri, ...(nodeId ? { nodeId } : {}) }, recordId, opened.scope);
   }
 
   /**
@@ -1715,6 +1733,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
 
     scopeHandle = scope;
     setCallId(id);
+    rememberCall();
     /*
       Starting a call shows the call.
 
@@ -2007,7 +2026,44 @@ export function createCallStore(deps: ModuleStoreDeps) {
       hadIdentity = true;
       return;
     }
-    if (hadIdentity && callId()) teardown();
+    if (!hadIdentity) return;
+    if (callId()) teardown();
+    // A call remembered for another space is this agent's too, and is not the next one's to join.
+    else clearResume();
+  });
+
+  /*
+    Back into the call this tab was in when it was reloaded, as soon as its space is on screen.
+
+    Waits for what a join needs — the space's dataset and a signed-in agent — and for the space the
+    entry names: a boot passes through other spaces on its way to the one in the address, and an
+    entry for a call elsewhere is left for when that space is on screen. It is `continueCall`, the
+    path "pick this call back up" already takes, so the join, its refusals and its message are not a
+    second copy.
+
+    No check that somebody else is still in the call: a lone agent's own presence is what a reload
+    drops, so "is it live" would read false exactly when this matters most. The record is what is
+    resumed, and every way of ending a call forgets it (see `teardown`).
+
+    A duplicated tab carries the entry too, and its join takes the call over from the original, as a
+    join from any second tab of the agent's does: one agent is never in a call twice.
+  */
+  let resumeTried = false;
+  effect?.(() => {
+    const uri = datasetUri?.() ?? null;
+    if (resumeTried || !uri || !dataset?.() || !selfId?.()) return;
+    const remembered = readResume();
+    if (!remembered) {
+      resumeTried = true;
+      return;
+    }
+    if (remembered.datasetUri !== uri) return;
+    resumeTried = true;
+    // After this effect, so the join's own reads do not become what it follows.
+    queueMicrotask(() => {
+      if (!callId() && datasetUri?.() === remembered.datasetUri)
+        void continueCall(remembered.recordId, remembered.nodeId);
+    });
   });
 
   // ── Load call config when the dataset changes ─────────────────────────
@@ -2767,6 +2823,7 @@ export function createCallStore(deps: ModuleStoreDeps) {
       if (!callId() || !uri || !nodeId) return;
       anchor = { datasetUri: uri, nodeId };
       publishActivity();
+      rememberCall();
     }, 'Make the running call about the record whose id is given, without rejoining it.'),
 
     /**

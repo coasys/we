@@ -1,3 +1,5 @@
+import { beforeEach } from 'vitest';
+
 /**
  * `MediaStream` for a Node test run.
  *
@@ -40,3 +42,9 @@ class FakeMediaStream {
 if (!(globalThis as { MediaStream?: unknown }).MediaStream) {
   (globalThis as { MediaStream?: unknown }).MediaStream = FakeMediaStream;
 }
+
+/*
+  Node has a `sessionStorage` that lives as long as the test file. A call that one test joins is
+  remembered there for a reload, so without this the next test's store would rejoin it.
+*/
+beforeEach(() => globalThis.sessionStorage?.clear());

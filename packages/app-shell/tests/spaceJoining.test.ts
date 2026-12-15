@@ -9,6 +9,7 @@ import {
   joinErrorMessage,
   joinTargetOf,
   sharedIdOf,
+  shareLinkOf,
   transportGaveUp,
 } from '../src/shared/stores/space/joining';
 
@@ -63,5 +64,32 @@ describe('transportGaveUp and joinErrorMessage', () => {
   it('treats any other error as the backend having answered', () => {
     expect(transportGaveUp(new Error('No neighbourhood at that address'))).toBe(false);
     expect(joinErrorMessage(new Error('No neighbourhood at that address'))).toMatch(/Check the link/);
+  });
+});
+
+describe('shareLinkOf', () => {
+  const ds = { sharedId: 'abc123', sharedUri: 'neighbourhood://abc123' };
+  const web = { protocol: 'https:', origin: 'https://we.example' };
+  const desktop = { protocol: 'tauri:', origin: 'tauri://localhost' };
+  const callPage = 'record/CollectionBlock?kind=call&id=ad4m://obj/c9&call=ad4m://obj/c9';
+
+  it('is the space itself when no page is named', () => {
+    expect(shareLinkOf(ds, web)).toBe('https://we.example/space/abc123');
+    expect(shareLinkOf(ds, web, '')).toBe('https://we.example/space/abc123');
+  });
+
+  it('is that page of the space when one is named, its query kept as written', () => {
+    expect(shareLinkOf(ds, web, callPage)).toBe(`https://we.example/space/abc123/${callPage}`);
+    expect(shareLinkOf(ds, web, `/${callPage}`)).toBe(`https://we.example/space/abc123/${callPage}`);
+    // `~/`, a template's way to name the space's root, is the same page.
+    expect(shareLinkOf(ds, web, `~/${callPage}`)).toBe(`https://we.example/space/abc123/${callPage}`);
+  });
+
+  it('is the backend URI off the web, with no page — the desktop link form is not decided', () => {
+    expect(shareLinkOf(ds, desktop, callPage)).toBe('neighbourhood://abc123');
+  });
+
+  it('is empty for a space that is not shared', () => {
+    expect(shareLinkOf({}, web, callPage)).toBe('');
   });
 });

@@ -1451,8 +1451,11 @@ const controls: SchemaNode = {
  * What a call with nobody else in it says, and the one thing to do about it.
  *
  * A call that has just started shows one picture of yourself and nothing to say why it is quiet. The
- * hint names that and offers the space's own invite — `weApp.spaces.copyShareLink`, the action the
- * space's settings use, so there is one way to invite and one place it is defined. The button is
+ * hint names that and offers a link to *this call* — `weApp.spaces.copyShareLink`, the action the
+ * space's settings use, given the call's page so the link opens it (a member lands on it, a
+ * non-member joins the space and lands on it) rather than the space's front door. There is one way
+ * to make a link and one place it is defined; on a desktop build the link is still the backend's URI
+ * for the space, because how those are addressed from outside is not decided. The button is
  * offered only where there is a link to copy (`spaceInvites[id].shareLink`): a personal space, or a
  * space still being shared, has none, and a button that cannot work is worse than no button.
  *
@@ -1466,6 +1469,13 @@ const controls: SchemaNode = {
  */
 export const SOLO_HINT_WHEN =
   'modules.call.active && !modules.call.elsewhere && count(modules.call.tiles) == 1 && !modules.call.media.videoEnabled && !modules.call.media.screenShareEnabled';
+/**
+ * The call's page inside the space, empty until the call's record is known: the host's record page
+ * with the kind in the address, which is how it picks the call's view (`recordViews.ts`), and `call`,
+ * which this module's and transcribe's panels read as the call on screen.
+ */
+const CALL_PAGE =
+  "modules.call.callRecordId ? 'record/CollectionBlock?kind=call&id=' + modules.call.callRecordId + '&call=' + modules.call.callRecordId : ''";
 export const INVITE_LINK = 'weApp.spaces.spaceInvites[weApp.spaces.currentDataset.id].shareLink';
 
 export const soloHint: SchemaNode = {
@@ -1486,9 +1496,12 @@ export const soloHint: SchemaNode = {
           props: {
             size: 'sm',
             variant: 'soft',
-            onClick: { $invoke: 'weApp.spaces.copyShareLink', args: [{ $: 'weApp.spaces.currentDataset.id' }] },
+            onClick: {
+              $invoke: 'weApp.spaces.copyShareLink',
+              args: [{ $: 'weApp.spaces.currentDataset.id' }, { $: CALL_PAGE }],
+            },
           },
-          children: [{ type: 'we-icon', props: { name: 'user-plus', slot: 'start' } }, 'Copy invite link'],
+          children: [{ type: 'we-icon', props: { name: 'user-plus', slot: 'start' } }, 'Copy call link'],
         },
       },
     },
