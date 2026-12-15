@@ -103,8 +103,8 @@ On Linux the webview keeps its data (local storage, IndexedDB, cookies) in
 `<appId>.tauri`, before it makes a window (`src-tauri/src/data_folder.rs`). The move is a rename. If
 the new folder exists already, the app changes neither folder. Nothing else moves, because the
 identifier names nothing else: the executor's data is at `ad4m.dataPath`, and the custody service
-keeps the master key in `<data dir>/coasys/custody` and in keychain items with constant names (a staging
-build: `<data dir>/coasys-staging/custody` and items named `staging:…`; the network is `seed_runtime::NETWORK`).
+keeps the master key in `<data dir>/coasys/custody` and in keychain items with constant names (a production
+build: `<data dir>/coasys-production/custody` and items named `production:…`; the network is `seed_runtime::NETWORK`).
 
 ## The identity: custody and the identity window
 

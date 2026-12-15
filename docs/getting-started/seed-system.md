@@ -45,13 +45,13 @@ is `production` or `staging` (also when unset, so every development build is
 staging). `scripts/seed.cjs` (`networkOf`) refuses any other value. There is no
 switch in the app.
 
-|                                                      | Production                                               | Staging                                                      |
-| ---------------------------------------------------- | -------------------------------------------------------- | ------------------------------------------------------------ |
-| Name (`desktop.productName`, `mobile.productName`)   | as the seed says                                         | the seed's name + " Staging"                                 |
-| App ids (`desktop.appId`, `tauriId`, `mobile.appId`) | as the seed says                                         | the seed's id + `.staging`                                   |
-| Executor data (`ad4m.dataPath`)                      | as the seed says                                         | the seed's path + `-staging`                                 |
-| Custody (master key)                                 | `<data dir>/coasys/custody`, secret-store items as named | `<data dir>/coasys-staging/custody`, items named `staging:…` |
-| iOS (`APP_BUNDLE_ID`, `APP_DISPLAY_NAME`)            | set by the production release                            | the project's defaults                                       |
+|                                                      | Production                                                         | Staging                                                                                                  |
+| ---------------------------------------------------- | ------------------------------------------------------------------ | -------------------------------------------------------------------------------------------------------- |
+| Name (`desktop.productName`, `mobile.productName`)   | as the seed says                                                   | the seed's name + " Staging"                                                                             |
+| App ids (`desktop.appId`, `tauriId`, `mobile.appId`) | as the seed says                                                   | the seed's id + `.staging`                                                                               |
+| Executor data (`ad4m.dataPath`)                      | as the seed says                                                   | the seed's path + `-staging`                                                                             |
+| Custody (master key)                                 | `<data dir>/coasys-production/custody`, items named `production:…` | `<data dir>/coasys/custody`, secret-store items as named (the place of the builds made before the split) |
+| iOS (`APP_BUNDLE_ID`, `APP_DISPLAY_NAME`)            | set by the production release                                      | the project's defaults                                                                                   |
 
 So a staging app and a production app install side by side on one device and
 share no data: not the executor's folder, not the webview's, not the master

@@ -93,8 +93,10 @@ keeps the seed's names; a staging app is another app on the same machine: produc
 application id + `.staging` (Electron `appId`, Tauri identifier, Android `applicationId`, iOS bundle id),
 and its executor's data folder gets `-staging` (`~/.ad4m-staging`). Its `userData` follows the product name,
 so it is separate too. So is its desktop custody service (`ad4m-custody --network`, which both desktop apps
-pass): a staging app keeps its sealed master keys and pending incepts in `coasys-staging/custody` beside
-production's `coasys/custody`, and its keychain / Secret Service items start with `staging:`. A direct iOS
+pass): a production app keeps its sealed master keys and pending incepts in `coasys-production/custody`
+beside staging's `coasys/custody`, and its keychain / Secret Service items start with `production:`.
+Staging keeps the folder and names of the builds made before the split, which were staging builds, so a
+production app never sees their keys. A direct iOS
 build (`cap sync`, `xcodebuild`, no ad4m script) is a staging app: the Xcode project's `APP_BUNDLE_ID` and
 `APP_DISPLAY_NAME` default to staging's, and `build-we.sh` overrides them for production. The apps of the two
 networks share no data folder, custody folder or secret-store item; they run the same machine's other

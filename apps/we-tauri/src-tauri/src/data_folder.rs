@@ -10,10 +10,10 @@
 //!
 //! - the executor's data is where `ad4m.dataPath` or the account registry says;
 //! - the custody service keeps its sealed files and `pending-incepts.json` in
-//!   `<data dir>/coasys/custody` (`coasys-staging` on a staging build; [`ad4m_custody::host::custody_dir`]),
+//!   `<data dir>/coasys/custody` (`coasys-production` on a production build; [`ad4m_custody::host::custody_dir`]),
 //!   and names its keychain items by the service `org.coasys.app` (macOS) or the attribute
-//!   `coasys-identity` (Secret Service), both constants of `ad4m-custody`, with `staging:` in front of
-//!   the item name on a staging build. A master key kept before the move is where it was after it.
+//!   `coasys-identity` (Secret Service), both constants of `ad4m-custody`, with `production:` in front of
+//!   the item name on a production build. A master key kept before the move is where it was after it.
 //!
 //! On macOS the webview's data is in a folder WebKit names by the bundle identifier, which the app
 //! does not move: no macOS build of the Tauri app was released under the former identifier.
@@ -118,10 +118,19 @@ mod tests {
     #[test]
     fn the_custody_folder_is_named_by_no_identifier() {
         // The custody service's folder is the shared crate's, the same for the Electron sidecar.
-        let dir = ad4m_custody::host::custody_dir(Path::new("/home/someone"));
-        assert!(dir.ends_with("coasys/custody"), "{dir:?}");
-        for identifier in [FORMER, NEW, "io.weco.we.tauri"] {
-            assert!(!dir.iter().any(|part| part == identifier), "{dir:?}");
+        use ad4m_custody::host::{custody_dir, Network};
+        let home = Path::new("/home/someone");
+        let staging = custody_dir(home, Network::Staging);
+        let production = custody_dir(home, Network::Production);
+        assert!(staging.ends_with("coasys/custody"), "{staging:?}");
+        assert!(
+            production.ends_with("coasys-production/custody"),
+            "{production:?}"
+        );
+        for dir in [staging, production] {
+            for identifier in [FORMER, NEW, "io.weco.we.tauri"] {
+                assert!(!dir.iter().any(|part| part == identifier), "{dir:?}");
+            }
         }
     }
 
