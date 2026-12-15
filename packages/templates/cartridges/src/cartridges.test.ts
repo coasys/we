@@ -38,7 +38,6 @@ import { coasysBase } from './coasys/base.ts';
 import { coasysFirstRun } from './coasys/firstRun.ts';
 import { canvasPane } from './coasys/space/canvas.ts';
 import {
-  BLOCK_CLASSES,
   CLASS_GROUPS,
   CLASS_ROWS,
   CLASS_ROWS_COUNT,
@@ -531,11 +530,13 @@ describe('the Coasys cartridge', () => {
       expect(ids).toEqual(['coasys-space', 'space::ours', 'mine']);
     });
 
-    // They are the tree's: Social DNA's Templates holds the templates, then Themes, Views and Blocks.
-    it('has the templates and themes in the tree, without the actions their pickers offer', () => {
+    // The tree has no rows for them: the pickers are where a template or a theme is worn and made.
+    it('leaves the templates and themes to their pickers, with none of their rows or actions in the tree', () => {
       const tree = JSON.stringify(treeSection);
-      expect(tree).toContain(JSON.stringify(templateChoice().selected));
-      expect(tree).toContain(JSON.stringify(themeChoice().selected));
+      expect(tree).not.toContain(JSON.stringify(templateChoice().selected));
+      expect(tree).not.toContain(JSON.stringify(themeChoice().selected));
+      expect(tree).not.toContain("'template|' + template.id");
+      expect(tree).not.toContain("'theme|' + theme.id");
       for (const action of [...templateChoice().actions, ...themeChoice().actions]) {
         expect(tree).not.toContain(JSON.stringify(action.onClick));
       }
@@ -1060,26 +1061,16 @@ describe('the Coasys cartridge', () => {
       // What a definition is used for leaves the focus where it was.
       expect(focusOf({ type: 'TaskBlock', recordId: 't1', data: {} })).toBeNull();
 
-      // The tree opens Social DNA and the group around a class in focus, and nothing else.
-      // A row by its value: a literal one (Social DNA) as written, an expression by its open state.
-      const row = (value: string) =>
-        findNode(
-          treeSection,
-          (n) =>
-            (n.props as { value?: unknown } | undefined)?.value === value.replace(/'/g, '') ||
-            String(JSON.stringify((n.props as { open?: unknown } | undefined)?.open)).includes(
-              `((${value}) in local.openRows)`,
-            ),
-        )!;
-      const open = (value: string, params: Record<string, string>, extra = {}) =>
-        at(['canvas'], params, { local: { openRows: [] }, ...extra })((row(value).props as { open: unknown }).open);
-      const onCanvas = { dna: 'model|SignalType|like' };
-      const we = { group: { key: 'models', classes: [{ id: 'SignalType' }, { id: 'TaskBlock' }] } };
-      const other = { group: { key: 'models', classes: [{ id: 'Question' }] } };
-      expect(open("'group|dna'", onCanvas)).toBe(true);
-      expect(open("'dnagroup|' + group.key", onCanvas, we)).toBe(true);
-      expect(open("'dnagroup|' + group.key", onCanvas, other)).toBe(false);
-      expect(open("'dnagroup|' + group.key", { dna: 'all' }, we)).toBe(false);
+      // A bundle's row is open only when it is among the open rows: a class in focus holds nothing open.
+      const bundle = findNode(
+        treeSection,
+        (n) =>
+          JSON.stringify((n.props as { value?: unknown } | undefined)?.value) === '{"$":"\'bundle|\' + bundle.id"}',
+      )!;
+      const open = (openRows: string[], params: Record<string, string>) =>
+        at(['canvas'], params, { local: { openRows }, bundle: { id: 'b1' } })((bundle.props as { open: unknown }).open);
+      expect(open(['bundle|b1'], {})).toBe(true);
+      expect(open([], { dna: 'model|SignalType|like' })).toBe(false);
     });
 
     /*
@@ -1119,92 +1110,214 @@ describe('the Coasys cartridge', () => {
       expect(tree).not.toContain('dnaLens');
       expect(tree).not.toContain('dnakind|signal');
       expect(tree).not.toContain('group.sub');
-      expect(tree).toContain("'dna|model|' + cls.id");
+      // A class opens on the Social DNA map from its row under the bundle that brings it.
+      expect(tree).toContain("'dna|model|' + shape");
     });
 
     /*
-      The sidebar has five rows: the Feed, the Canvas, Calls, Flows and Social DNA. People is the strip
-      of faces above Find or ask, not a row. Flows lists the records still running; Social DNA holds the
-      Record types, the flow types written and Templates, and no count. Templates holds the templates,
-      then Themes, Views and Blocks. What only a builder needs — WE's vocabulary classes and the policy —
-      is in the space's settings.
+      The sidebar is three sections, each its own tree under a quiet heading: Knowledge, the Space with
+      the Feed, Calls and the views placed there, and Social DNA, which holds one row for each bundle and
+      for this space. A bundle's Shapes, Flows and Views are headings over their rows, never rows to
+      press. What only a builder needs — WE's vocabulary classes and the policy — is in the settings.
     */
-    it('has five rows, with Social DNA holding Record types, Flow types and Templates, and no builder rows', () => {
-      type Node = { type?: string; slot?: string; props?: Record<string, unknown>; children?: unknown[] };
-      const label = (row: Node) =>
-        ((row.children?.[0] as Node).children as Node[]).find((c) => c.type === 'we-text')?.children?.[0];
-      const describe = (row: Node) =>
-        row.type === '$each'
-          ? (row.props?.items as { $: string }).$ === CLASS_GROUPS
-            ? 'Record types'
-            : '?'
-          : label(row);
-      const tree = findNode(treeSection, (n) => n.type === 'we-tree') as Node;
-      const top = tree.children as Node[];
-      expect(top.map((row) => row.props?.value)).toEqual([
+    type Node = { type?: string; slot?: string; props?: Record<string, unknown>; children?: Node[] };
+    // `findNode`, said in the shape of a tree row: its callback and its result are read as `Node`.
+    const look = (root: unknown, match: (node: Node) => boolean) =>
+      findNode(root, match as (node: { type?: string; props?: unknown }) => boolean) as Node | undefined;
+    const sections = () => {
+      const column = (treeSection.children as Node[])[3];
+      return (column.children as Node[]).map((s) => ({
+        title: String(((s.children![0].children as Node[])[1].children as unknown as string[])[0]),
+        tree: s.children![1],
+      }));
+    };
+    const labelOf = (row: Node) =>
+      (
+        (row.children?.[0].children as Node[]).flatMap((c) =>
+          c.type === 'div' ? (c.children as Node[]) : [c],
+        ) as Node[]
+      ).find((c) => c.type === 'we-text')?.children?.[0];
+    /** The "This space" row of Social DNA: the one the space's own shapes, flows and views sit under. */
+    const thisSpaceRow = () => (sections()[2].tree.children as Node[])[1].props?.then as Node;
+
+    it('has three sections: Knowledge, the Space and Social DNA, with no Views section', () => {
+      const found = sections();
+      expect(found.map((s) => s.title)).toEqual(['Knowledge', 'Space', 'Social DNA']);
+      expect(JSON.stringify(treeSection)).not.toContain('"Views","graph"');
+      const [knowledge, space, dna] = found.map((s) => s.tree.children as Node[]);
+      expect(knowledge.map((row) => row.props?.value)).toEqual(['knowledge|root']);
+      // The Feed and Calls come first and fixed; the placed views follow them.
+      expect(space.slice(0, 2).map((row) => row.props?.value)).toEqual([
         { $: "'channel|' + spaceSettings.currentSpace.root" },
-        'canvas|space',
         'group|calls',
-        'group|flows',
-        'group|dna',
       ]);
-      expect(top.map(label)).toEqual(['Feed', 'Canvas', 'Calls', 'Flows', 'Social DNA']);
+      expect(space.slice(0, 2).map(labelOf)).toEqual(['Feed', 'Calls']);
+      expect(space).toHaveLength(3);
+      expect(JSON.stringify(space[2])).toContain('spaceSettings.currentSpace.placedViews');
+      // One bundle row for each bundle the space has, then the space's own.
+      expect(dna[0].type).toBe('$each');
+      expect((dna[0].props?.items as { $: string }).$).toContain('weApp.bundles.installed');
+      expect(labelOf(dna[1].props?.then as Node)).toEqual({ $: "'This space'" });
       // People is the strip above the tree, opening the people page, not a row with a row per member.
       expect(findNode(treeSection, (n) => (n.props as { value?: unknown })?.value === 'group|people')).toBeFalsy();
       expect(JSON.stringify(treeSection)).toContain("navigation.spacePath + '/people'");
-
-      const dna = top.find((row) => row.props?.value === 'group|dna')!;
-      const inside = (dna.children as Node[]).slice(1);
-      expect(inside.map(describe)).toEqual(['Record types', 'Flow types', 'Templates']);
-      // Every row inside Social DNA is nested in its children slot.
-      for (const row of inside)
-        expect(row.type === '$each' ? (row.children?.[0] as Node).slot : row.slot).toBe('children');
-      // Social DNA carries no count.
-      expect(JSON.stringify(dna.props?.badge ?? null)).not.toContain('count(');
       // The policy and WE's vocabulary classes are not in the tree; they are in the settings.
       const whole = JSON.stringify(treeSection);
       for (const gone of ['dnakind|policy', 'dnaprop|policy|', 'Built in', 'dnagroup|we'])
         expect(whole, gone).not.toContain(gone);
+    });
 
-      // Templates: its templates, then Themes, Views and Blocks, each nested, in that order.
-      const templates = inside[2];
-      expect(templates.props?.value).toBe('group|templates');
-      expect(templates.slot).toBe('children');
-      expect(JSON.stringify(templates.children?.[0])).toContain(`count(${SPACE_TEMPLATE_CHOICES})`);
-      expect(JSON.stringify(templates.children?.[0])).toContain('New template');
-      const held = (templates.children as Node[]).filter((c) => c.slot === 'children' || c.type === '$each');
-      const kinds = held.map((c) => (c.type === '$each' ? '$each' : String(c.props?.value)));
-      expect(kinds).toEqual(['$each', 'group|themes', 'group|views', 'dnagroup|blocks']);
-      expect(JSON.stringify(held[0])).toContain("'template|' + template.id");
-      const [themes, views, blocks] = held.slice(1);
-      for (const sub of [themes, views, blocks]) expect(sub.slot).toBe('children');
-      expect(JSON.stringify(themes.children?.[0])).toContain('New theme');
-      expect(JSON.stringify(themes)).toContain("'theme|' + theme.id");
-      expect(JSON.stringify(views.children?.[0])).toContain('New view');
-      expect(JSON.stringify(views)).toContain("'view|' + slot.id + '|' + option.id");
-      // Blocks: WE's built-in blocks, opening on the Social DNA map like any class, and no + to make one.
-      expect(JSON.stringify(blocks.children?.[0])).not.toContain('"name":"plus"');
-      expect(JSON.stringify(blocks)).toContain(BLOCK_CLASSES);
-      expect(JSON.stringify(blocks)).toContain("'dna|model|' + cls.id");
-      // A vocabulary class is not a block: the list leaves it out.
-      expect(BLOCK_CLASSES).toContain('!(k.value in [');
+    /*
+      Shapes, Flows and Views under a bundle are section headers, not items: marked `heading` so the tree
+      never lights them, gives them no pointer and keeps them out of keyboard travel.
+    */
+    it('draws Shapes, Flows and Views as headings, never as rows to press', () => {
+      const thisSpace = thisSpaceRow();
+      const [bundleEach] = sections()[2].tree.children as Node[];
+      const inBundle = (bundleEach.children![0].children as Node[]).map((c) =>
+        c.type === '$if' ? (c.props?.then as Node) : c,
+      );
+      const headings = [
+        ...inBundle,
+        ...(thisSpace.children as Node[]).map((c) => (c.type === '$if' ? (c.props?.then as Node) : c)),
+      ].filter((c) => c.type === 'we-tree-item' && c.props?.heading === true);
+      expect(headings.map(labelOf)).toEqual(['Shapes', 'Flows', 'Shapes', 'Flows', 'Views']);
+      for (const heading of headings) {
+        expect(heading.slot).toBe('children');
+        // No caret, no actions, no badge: nothing on it to press.
+        expect(heading.props?.expandable).toBeUndefined();
+        expect(JSON.stringify(heading)).not.toContain('onClick');
+      }
+      // Each heading's value names its bundle, so two bundles' headings are never one row.
+      expect(headings.every((h) => String((h.props?.value as { $: string }).$).startsWith("'bundlepart|' + "))).toBe(
+        true,
+      );
+    });
 
-      // Flow types lists the flows written, each opening as before, with the + that writes one.
-      const flows = inside[1];
-      expect(flows.props?.value).toBe('dnagroup|flows');
-      expect(JSON.stringify(flows)).toContain("'workflow|' + workflow.name");
-      expect(JSON.stringify(flows)).toContain('"New flow"');
-      // A flow is a definition, counted no more than a model is: what is running is counted at the top.
-      expect(JSON.stringify(flows)).not.toContain('workflow.records');
+    it('has the views under "This space", after its Shapes and Flows, each pressed to show it in its part', () => {
+      const thisSpace = thisSpaceRow();
+      expect(JSON.stringify(thisSpace.props?.value)).toContain("'bundle|' + 'space'");
+      const kids = thisSpace.children as Node[];
+      const order = kids.map((c) =>
+        c.type === '$if' ? String(labelOf(c.props?.then as Node)) : c.type === '$each' ? 'rows' : (c.type ?? '?'),
+      );
+      // Heading and rows, twice, then the Views heading and its list.
+      expect(order.slice(1)).toEqual(['Shapes', 'rows', 'Flows', 'rows', 'Views', 'undefined']);
+      const list = kids[kids.length - 1];
+      expect(JSON.stringify(list)).toContain("'view|' + entry.slot.id + '|' + entry.option.id");
+      expect(JSON.stringify(list)).toContain('Edit this view');
+      expect(JSON.stringify(list)).not.toContain('Remove from Space');
+      // Every view of every slot is listed there, and the row counts them.
+      expect(JSON.stringify(thisSpace.props?.expandable)).toContain('flat(spaceSettings.viewSlots');
+    });
 
-      // Flows lists a row for each record still running, and opens like any group with rows.
-      const active = top[3];
-      const runs = (active.children as Node[]).find((c) => c.type === '$each')!;
-      expect(runs.props?.items).toEqual({ $: 'workflows.active' });
-      expect((runs.children?.[0] as Node).props?.value).toEqual({ $: "'run|' + run.workflow + '|' + run.record" });
-      expect(active.props?.expandable).toEqual({ $: 'count(workflows.active) > 0' });
-      // Its count is its rows, so it adds up when opened.
-      expect(JSON.stringify(active)).toContain('count(workflows.active)');
+    it('keeps the copy actions on the Feed, Calls and "This space", and puts the + for a view on "This space"', () => {
+      const [, space, dna] = sections().map((s) => s.tree.children as Node[]);
+      // An action is a tooltip round a button, inside an `$if` where it is not always there.
+      const tips = (row: Node) =>
+        (row.children?.[0].children as Node[])
+          .map((c) => (c.type === '$if' ? (c.props?.then as Node) : c))
+          .flatMap((c) => (c.type === 'we-tooltip' ? [String(c.props?.content)] : []));
+      expect(tips(space[0])).toContain('Make a view from this page');
+      expect(tips(dna[1].props?.then as Node)).toEqual(['Make a view from this page', 'Make a view']);
+      // Only whoever runs the space, and where there is an editor, and a part to make it for.
+      expect(JSON.stringify(dna[1].props?.then)).toContain(
+        'shell && count(spaceSettings.viewSlots) > 0 && spaceSettings.canAdministerCurrentSpace',
+      );
+    });
+
+    /*
+      The Space list: the views placed under the Feed and Calls, from the space's stored list, ordered.
+      Admins drag into and within it; anyone else gets plain rows.
+    */
+    describe('the Space list', () => {
+      const list = () => (sections()[1].tree.children as Node[])[2];
+      const slots = [
+        { id: 'canvas', label: 'Canvas', options: [{ id: 'map', name: 'Map', icon: 'map-trifold' }] },
+        {
+          id: 'calls',
+          label: 'Calls',
+          options: [
+            { id: 'grid', name: 'Grid', icon: 'squares-four' },
+            { id: 'list', name: 'List', icon: 'list' },
+          ],
+        },
+      ];
+      const read = (placedViews: string[] | undefined, expression: unknown) =>
+        at([], {}, { spaceSettings: { currentSpace: { id: 's1', placedViews }, viewSlots: slots } })(expression);
+      const placedExpression = () => (look(list(), (n) => n.type === '$each')!.props as { items: unknown }).items;
+
+      it('is built from the stored list, in its order, leaving out a view that is gone', () => {
+        const names = (placed: string[] | undefined) =>
+          (read(placed, placedExpression()) as { option: { name: string } }[]).map((e) => e.option.name);
+        expect(names(['calls|list', 'canvas|map', 'calls|grid'])).toEqual(['List', 'Map', 'Grid']);
+        expect(names(['calls|list', 'calls|gone', 'nowhere|x'])).toEqual(['List']);
+        expect(names(undefined)).toEqual([]);
+      });
+
+      it('gives an admin a sortable of the shared group, and everyone else plain rows', () => {
+        const gate = list().props as { condition: { $: string }; then: Node; else: Node };
+        expect(gate.condition.$).toBe('spaceSettings.canAdministerCurrentSpace');
+        expect(gate.then.type).toBe('we-sortable');
+        expect(gate.then.props).toMatchObject({ zone: 'placed', group: 'views', locked: false });
+        expect(gate.else.type).toBe('$each');
+        expect(JSON.stringify(gate.else)).not.toContain('data-we-id');
+        expect(JSON.stringify(gate.else)).not.toContain('data-we-handle');
+      });
+
+      it("has each row carry its pair as the id and a grab area, so a press elsewhere is still the tree's", () => {
+        const sortable = list().props?.then as Node;
+        const item = look(sortable, (n) => n.type === 'div' && 'data-we-id' in (n.props ?? {}))!;
+        expect(item.props?.['data-we-id']).toEqual({ $: "entry.slot.id + '|' + entry.option.id" });
+        expect(item.props?.tabindex).toBe(-1);
+        const row = item.children![0];
+        expect(row.props?.value).toEqual({ $: "'view|' + entry.slot.id + '|' + entry.option.id" });
+        expect(look(row, (n) => n.type === 'div' && 'data-we-handle' in (n.props ?? {}))).toBeDefined();
+      });
+
+      it('places a view dropped from Social DNA at the drop, and moves one dragged within the list', () => {
+        const evaluate = (detail: Record<string, unknown>, expression: unknown) =>
+          at([], {}, { spaceSettings: { currentSpace: { id: 's1' } }, event: { detail } })(expression);
+        // Dragged within the list, or into it from Social DNA: one operation, the index the drop gave.
+        const within = (list().props?.then as Node).props?.onMoved as { $invoke: string; args: unknown[] };
+        expect(within.$invoke).toBe('ops.core.placeView');
+        expect(evaluate({ id: 'calls|grid', index: 1 }, within.args[0])).toEqual({
+          space: 's1',
+          view: 'calls|grid',
+          index: 1,
+        });
+        // The lists under Social DNA refuse drops, and place only what lands in the Space list.
+        const dna = sections()[2].tree.children as Node[];
+        const sources = [dna[0], dna[1].props?.then as Node].flatMap((row) =>
+          look(row, (n) => n.type === 'we-sortable') ? [look(row, (n) => n.type === 'we-sortable')!] : [],
+        );
+        expect(sources.length).toBeGreaterThan(0);
+        for (const source of sources) {
+          expect(source.props).toMatchObject({ group: 'views', locked: true });
+          expect(source.slot).toBe('children');
+          const moved = source.props?.onMoved as { $if: { condition: { $: string }; then: { $invoke: string } } };
+          expect(moved.$if.condition.$).toBe("event.detail.to == 'placed'");
+          expect(moved.$if.then.$invoke).toBe('ops.core.placeView');
+        }
+      });
+
+      it('has a remove action on a placed row, for an admin only, and none under Social DNA', () => {
+        const row = look(list().props?.then, (n) => n.type === 'we-tree-item')!;
+        const remove = look(row, (n) => n.type === 'we-tooltip' && n.props?.content === 'Remove from Space')!;
+        expect(remove).toBeDefined();
+        const button = look(remove, (n) => n.type === 'we-button')!;
+        expect((button.props?.onClick as { $invoke: string }).$invoke).toBe('ops.core.removePlacedView');
+        const gated = look(row, (n) => n.type === '$if' && n.props?.then === remove)!;
+        expect((gated.props?.condition as { $: string }).$).toBe('spaceSettings.canAdministerCurrentSpace');
+        const dna = JSON.stringify(sections()[2].tree);
+        expect(dna).not.toContain('Remove from Space');
+        expect(dna).not.toContain('ops.core.removePlacedView');
+      });
+
+      it('lights a placed row and its Social DNA row together, by the one value both carry', () => {
+        const lit = at(['canvas'], { 'view-canvas': 'map' })({ $: SELECTED_EXPR });
+        expect(lit).toBe('view|canvas|map');
+      });
     });
 
     // A record's row opens its flow on the flows page with the record chosen, and is lit there.
@@ -1225,20 +1338,29 @@ describe('the Coasys cartridge', () => {
       A flow opened from the flows page has to be seen lit, not chosen inside a closed row: a chosen
       flow holds the rows above it open. Active flows open holds nothing else open — it is its own row.
     */
-    it('opens Social DNA around a flow chosen, and only around that', () => {
-      const rowOf = (value: string) => findNode(treeSection, (n) => (n.props as { value?: unknown })?.value === value)!;
-      const open = (value: string, openRows: string[], path: string[] = [], params = {}) =>
-        at(path, params, { local: { openRows } })((rowOf(value).props as { open: unknown }).open);
-      expect(open('group|dna', ['group|dna'])).toBe(true);
-      expect(open('group|dna', ['group|workflows'])).toBe(false);
-      expect(open('dnagroup|flows', ['group|workflows'])).toBe(false);
-      // A flow chosen on the flows page lights its row, so the rows above it open.
-      const chosen = { flow: 'review' };
-      expect(open('group|dna', [], ['workflows'], chosen)).toBe(true);
-      expect(open('dnagroup|flows', [], ['workflows'], chosen)).toBe(true);
-      // Nothing saved and nothing chosen: closed.
-      expect(open('group|dna', [])).toBe(false);
-      expect(open('dnagroup|flows', [], ['workflows'])).toBe(false);
+    it('lights a flow chosen under its bundle, and opens a bundle only as the open rows say', () => {
+      const flowRow = look(
+        treeSection,
+        (n) => JSON.stringify((n.props as { value?: unknown } | undefined)?.value) === '{"$":"\'workflow|\' + flow"}',
+      )!;
+      expect(flowRow).toBeDefined();
+      expect(flowRow.slot).toBe('children');
+      const lit = (params: Record<string, string>) => at(['workflows'], params)({ $: SELECTED_EXPR });
+      expect(lit({ flow: 'review' })).toBe('workflow|review');
+      // A bundle is open as the person left it: choosing a flow holds nothing open.
+      const bundle = findNode(
+        treeSection,
+        (n) =>
+          JSON.stringify((n.props as { value?: unknown } | undefined)?.value) === '{"$":"\'bundle|\' + bundle.id"}',
+      )!;
+      const open = (openRows: string[]) =>
+        at(
+          ['workflows'],
+          { flow: 'review' },
+          { local: { openRows }, bundle: { id: 'b1' } },
+        )((bundle.props as { open: unknown }).open);
+      expect(open([])).toBe(false);
+      expect(open(['bundle|b1'])).toBe(true);
     });
 
     /** The graph on the Social DNA page, and a reading of the seed's lists over stand-in contracts. */
@@ -1431,7 +1553,8 @@ describe('the Coasys cartridge', () => {
     it('shows Social DNA as a page of its own in Page mode, never the settings', () => {
       expect(JSON.stringify(treeSection)).not.toContain('"shell.openSpaceSettings","args":["vocabulary"');
       expect(spaceRoutes.map((route) => route.path)).toContain('/dna');
-      expect(at(['dna'], { dna: 'all' })({ $: SELECTED_EXPR })).toBe('group|dna');
+      // The whole map has no one row to light: a bundle's row is the way in, not a place lit.
+      expect(at(['dna'], { dna: 'all' })({ $: SELECTED_EXPR })).toBe('');
       expect(at(['dna'], { dna: 'model|SignalType' })({ $: SELECTED_EXPR })).toBe('dna|model|SignalType');
       expect(at(['dna'], { dna: 'model|SignalType|like' })({ $: SELECTED_EXPR })).toBe('dna|model|SignalType');
       expect(at(['dna'], { dna: 'policy' })({ $: SELECTED_EXPR })).toBe('dnakind|policy');
@@ -2116,10 +2239,9 @@ describe('the Coasys space on a phone', () => {
     'channel|ad4m://obj/feed',
     'call|c1',
     'workflow|w1',
-    'canvas|space',
+    'knowledge|root',
     'group|calls',
-    'group|flows',
-    'group|dna',
+    'bundle|b1',
     'group|templates',
     'group|themes',
     'dna|signal|s1',
@@ -2130,7 +2252,7 @@ describe('the Coasys space on a phone', () => {
   it('leaves the flow chosen in the main view alone when Social DNA is pressed', () => {
     // Its page may only come forward from a dock, so the main view keeps its page, and its flow with it.
     const flowCleared = (action: unknown) => JSON.stringify(action).includes('"navigation.setParam","args":["flow"');
-    expect(actionsFor('group|dna').some(flowCleared)).toBe(false);
+    expect(actionsFor('bundle|b1').some(flowCleared)).toBe(false);
   });
 
   /*
@@ -2139,7 +2261,7 @@ describe('the Coasys space on a phone', () => {
     the press did nothing at all. A row states its query, empty or not, so it goes to its own address.
   */
   it.each([
-    ['canvas|space', '/space/s1/canvas', {}],
+    ['knowledge|root', '/space/s1/canvas', {}],
     ['group|calls', '/space/s1/calls', {}],
     ['workflow|w1', '/space/s1/workflows', { flow: 'w1' }],
   ])('goes to exactly the address of "%s", with no query left from before', (value, path, query) => {

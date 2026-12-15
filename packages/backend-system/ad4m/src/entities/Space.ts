@@ -95,6 +95,15 @@ export class Space extends WeNode {
   slotViews?: unknown;
 
   /**
+   * The views the space has put in its sidebar's Space list, under the Feed and the calls, in order —
+   * each as `<slot id>|<view id>`, the pair a view row names. Every member sees the same list. Not
+   * `enabledViews`: that list is the space's routable sections, and a slot's view is not one. A value
+   * rather than a relation, for the same reason as there. Empty means none placed.
+   */
+  @Property({ through: 'we://placed_views' })
+  placedViews?: unknown;
+
+  /**
    * Which candidate models a new collection here starts out interpreting — a call, a channel, the
    * space's own collection — as a list of entity names.
    *

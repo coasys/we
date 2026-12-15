@@ -417,7 +417,7 @@ inside an `$if` on the same open state, so nothing is read for a row nobody has 
 `open` is the template's to hold, as `selected` is the tree's: the row asks (`openchange`, `{ open }`,
 bound as `onOpenChange`) and the template answers by setting it, so a row's open state can live in the address, in local
 state or anywhere else.
-  Props: value: string = '', label: string = '', open: boolean = false, expandable: boolean = false, selected: boolean = false, tabStop: boolean = false, level: number = 0, scope: boolean = false, caretAt: 'start' | 'end' = 'start'
+  Props: value: string = '', label: string = '', open: boolean = false, expandable: boolean = false, heading: boolean = false, selected: boolean = false, tabStop: boolean = false, level: number = 0, scope: boolean = false, caretAt: 'start' | 'end' = 'start'
 - we-typewriter (DesignSystemElement) — A line whose last part types itself, holds, deletes and types the next phrase — "We are building
 a global brain", then "We are building intelligence no one owns".
 

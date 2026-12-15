@@ -35,10 +35,10 @@ import {
 } from './paths.ts';
 
 /**
- * The space as four trees, under the space's name and who is in it: Knowledge (the space itself and
- * what it holds, the canvas's minimap), Space (the Feed and the calls), Social DNA (each bundle's
- * Shapes and Flows) and Views (the views people made of the space's parts). Nico's sidebar, built on
- * `we-tree`.
+ * The space as three trees, under the space's name and who is in it: Knowledge (the space itself and
+ * what it holds, the canvas's minimap), Space (the Feed, the calls, then the views the space placed
+ * there) and Social DNA (each bundle's Shapes, Flows and Views, where the views are edited and from where
+ * they are dragged to the Space list). Nico's sidebar, built on `we-tree`.
  *
  * Each group is a query, not a list somebody keeps: a call held, a workflow written, a member joining
  * — each appears here because it exists. Choosing a row navigates; the view beside the tree draws
@@ -344,10 +344,10 @@ export const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => (
 
 /**
  * The views this space can show in place of one of its own parts — a flow builder, a map of the
- * calls, another person page — under the part they would take. Pressing one shows it there for this
- * reader, goes there and lights its row; any other row goes back to the space's default. Making one the default
- * for everyone is in the space's settings. The + makes a new one for a part, named in the host's
- * dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
+ * calls, another person page. Pressing one (under Social DNA, or in the Space list) shows it in its part
+ * for this reader, goes there and lights its row; any other row goes back to the space's default. Making
+ * one the default for everyone is in the space's settings. The + on "This space" makes a new one for a
+ * part, named in the host's dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
  */
 /** Where each part of the space that has a page of its own is, for a view row to go to. */
 const SLOT_PAGES = `{ canvas: '/canvas', channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
@@ -373,56 +373,137 @@ export const SLOTS_WITH_VIEWS = 'spaceSettings.viewSlots.filter(s, count(s.optio
 const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
 const VIEW_OF = "split(event.detail.value, '|')[2]";
 
-/** Each view somebody made, a row, under Views. */
-const viewRows: SchemaNode = {
-  type: '$each',
-  props: { items: { $: SLOTS_WITH_VIEWS }, as: 'slot' },
-  children: [
-    {
-      type: '$each',
-      props: { items: { $: 'slot.options' }, as: 'option' },
-      children: [
-        treeRow({
-          value: { $: "'view|' + slot.id + '|' + option.id" },
-          label: { $: "option.name + ' · ' + slot.label" },
-          icon: { $: 'option.icon' },
-          /*
-            Edit it where it is drawn: shown in its part, then the editor opened on it there. Only a
-            stored copy, and one of the space's own only for whoever runs the space; editing needs the
-            host's editor (`shell`).
-          */
-          actions: [
-            {
-              icon: 'pencil-simple',
-              tooltip: 'Edit this view',
-              when: {
-                $: 'shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
-              },
-              onClick: [
-                ...showViewIn('slot.id', 'option.id'),
-                { $invoke: 'shell.editView', args: [{ $: 'option.id' }] },
-              ],
-            },
-          ],
-        }),
-      ],
-    },
-  ],
+/**
+ * Every view of every slot, as `{ slot, option }`: what a view row draws. They are listed under Social DNA,
+ * where they are edited; a view a bundle brings would sit under its bundle, but a bundle does not say
+ * which views it brings, so they all sit under "This space".
+ */
+const ALL_VIEWS = 'flat(spaceSettings.viewSlots.map(s, s.options.map(o, { slot: s, option: o })))';
+
+/**
+ * The views the space has placed in its Space list, in its order, each as `{ slot, option }`. The list
+ * holds `<slot id>|<view id>`; one whose view is gone is left out, not shown.
+ */
+const PLACED_VIEWS = [
+  "(spaceSettings.currentSpace.placedViews ?? []).map(p, [find(spaceSettings.viewSlots, { id: split(p, '|')[0] })]",
+  ".map(s, { slot: s, option: find(s.options, { id: split(p, '|')[1] }) })[0]).filter(e, e.option)",
+].join('');
+
+/** A view row's pair, `<slot id>|<view id>`: what the Space list stores and a drag carries. */
+const VIEW_PAIR = "entry.slot.id + '|' + entry.option.id";
+
+/** The zone the Space list's rows sit in, and the group it shares with every list of views to place from. */
+const PLACED_ZONE = 'placed';
+const VIEW_GROUP = 'views';
+
+/** Put the view a drop carried in the Space list, at the place it was dropped. */
+const placeDropped: SchemaProp = {
+  $invoke: 'ops.core.placeView',
+  args: [{ $: '{ space: spaceSettings.currentSpace.id, view: event.detail.id, index: event.detail.index }' }],
 };
 
-/** Views' +: the host's editor, making a new view for the part on screen. */
-const newView: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: 'shell && count(spaceSettings.viewSlots) > 0' },
-    then: newButton('New view', {
-      $invoke: 'shell.startView',
-      args: [
-        {
-          $: `find(spaceSettings.viewSlots, { id: ${SLOT_ON_SCREEN} }) ?? find(spaceSettings.viewSlots, { id: 'canvas' })`,
+/**
+ * One view's row. Under Social DNA it is edited where it is drawn: shown in its part, then the editor
+ * opened on it there — only a stored copy, and one of the space's own only for whoever runs the space;
+ * editing needs the host's editor (`shell`). In the Space list it is taken out again, by whoever runs the
+ * space. Both are pressed to show the view in its part. Reads the entry as `entry`.
+ */
+const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean }): SchemaNode =>
+  treeRow({
+    ...(opts.nested ? { nested: true } : {}),
+    ...(opts.grab ? { grab: true } : {}),
+    value: { $: `'view|' + ${VIEW_PAIR}` },
+    label: { $: opts.placed ? 'entry.option.name' : "entry.option.name + ' · ' + entry.slot.label" },
+    icon: { $: 'entry.option.icon' },
+    actions: opts.placed
+      ? [
+          {
+            icon: 'x',
+            tooltip: 'Remove from Space',
+            when: { $: 'spaceSettings.canAdministerCurrentSpace' },
+            onClick: {
+              $invoke: 'ops.core.removePlacedView',
+              args: [{ $: `{ space: spaceSettings.currentSpace.id, view: ${VIEW_PAIR} }` }],
+            },
+          },
+        ]
+      : [
+          {
+            icon: 'pencil-simple',
+            tooltip: 'Edit this view',
+            when: {
+              $: 'shell && entry.option.editable && (!entry.option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
+            },
+            onClick: [
+              ...showViewIn('entry.slot.id', 'entry.option.id'),
+              { $invoke: 'shell.editView', args: [{ $: 'entry.option.id' }] },
+            ],
+          },
+        ],
+  });
+
+/**
+ * A list of view rows. For whoever runs the space they are dragged: a row's glyph and label are its
+ * grab area, in a `we-sortable` of the shared group, so a view dropped on the Space list is placed there
+ * and one dragged within it is moved. The lists under Social DNA refuse drops (`locked`) and the Space
+ * list takes them. Everyone else gets plain rows. `entries` is an expression for the `{ slot, option }`
+ * list, and `under` says the rows go under a bundle's row, in its `children` slot.
+ */
+const viewList = (entries: string, under: boolean): SchemaNode => {
+  const placed = !under;
+  const rows = (drag: boolean): SchemaNode => ({
+    type: '$each',
+    props: { items: { $: entries }, as: 'entry' },
+    children: [
+      drag
+        ? {
+            type: 'div',
+            // A native box: `we-sortable` reads `data-we-id` from the DOM. Not a tab stop of its own: the tree's rows are.
+            props: { 'data-we-id': { $: VIEW_PAIR }, tabindex: -1, style: { width: '100%' } },
+            children: [viewRow({ placed, grab: true })],
+          }
+        : viewRow({ placed, nested: under }),
+    ],
+  });
+  return {
+    type: '$if',
+    props: {
+      condition: { $: 'spaceSettings.canAdministerCurrentSpace' },
+      then: {
+        type: 'we-sortable',
+        ...(under ? { slot: 'children' } : {}),
+        props: {
+          zone: placed ? PLACED_ZONE : `${VIEW_GROUP}-from`,
+          group: VIEW_GROUP,
+          locked: under,
+          // An empty Space list is still somewhere to drop.
+          ...(placed ? { minHeight: '1.5rem' } : {}),
+          onMoved: placed
+            ? placeDropped
+            : { $if: { condition: { $: `event.detail.to == '${PLACED_ZONE}'` }, then: placeDropped } },
         },
-      ],
-    }),
+        children: [rows(true)],
+      },
+      else: rows(false),
+    },
+  };
+};
+
+/** The Space list: the views the space placed under the Feed and the calls. */
+const placedViewList: SchemaNode = viewList(PLACED_VIEWS, false);
+
+/** The + that makes a view, from the "This space" row: the host's editor, for the part on screen. */
+const newView: RowAction = {
+  icon: 'plus',
+  tooltip: 'Make a view',
+  when: { $: 'shell && count(spaceSettings.viewSlots) > 0 && spaceSettings.canAdministerCurrentSpace' },
+  onClick: {
+    $invoke: 'shell.startView',
+    args: [
+      {
+        $: `find(spaceSettings.viewSlots, { id: ${SLOT_ON_SCREEN} }) ?? find(spaceSettings.viewSlots, { id: 'canvas' })`,
+      },
+    ],
   },
 };
 
@@ -463,6 +544,8 @@ const bundleRow = (opts: {
   version: string;
   shapes: string;
   flows: string;
+  /** An expression for the views it holds, `{ slot, option }` each; none where it brings none. */
+  views?: string;
   actions?: RowAction[];
 }): SchemaNode =>
   treeRow({
@@ -472,7 +555,9 @@ const bundleRow = (opts: {
     icon: 'dna',
     open: { $: `('bundle|' + ${opts.key}) in ${OPEN}` },
     onOpenChange: { $toggleLocalIn: 'openRows', value: { $: `'bundle|' + ${opts.key}` } },
-    expandable: { $: `count(${opts.shapes}) + count(${opts.flows}) > 0` },
+    expandable: {
+      $: `count(${opts.shapes}) + count(${opts.flows}) + ${opts.views ? `count(${opts.views})` : '0'} > 0`,
+    },
     badge: {
       type: 'Row',
       props: { gap: '100', ay: 'center' },
@@ -488,7 +573,7 @@ const bundleRow = (opts: {
             },
           },
         },
-        countPill(`count(${opts.shapes}) + count(${opts.flows})`),
+        countPill(`count(${opts.shapes}) + count(${opts.flows})${opts.views ? ` + count(${opts.views})` : ''}`),
       ],
     },
     children: [
@@ -519,6 +604,15 @@ const bundleRow = (opts: {
           }),
         ],
       },
+      ...(opts.views
+        ? [
+            {
+              type: '$if',
+              props: { condition: { $: `count(${opts.views}) > 0` }, then: partHeading(opts.key, 'Views') },
+            },
+            viewList(opts.views, true),
+          ]
+        : []),
     ],
   });
 
@@ -548,14 +642,15 @@ const socialDnaRows: SchemaNode[] = [
   {
     type: '$if',
     props: {
-      condition: { $: `count(${OWN_SHAPES}) + count(${OWN_FLOWS}) > 0` },
+      condition: { $: `count(${OWN_SHAPES}) + count(${OWN_FLOWS}) + count(${ALL_VIEWS}) > 0` },
       then: bundleRow({
         key: "'space'",
         label: "'This space'",
         version: "''",
         shapes: OWN_SHAPES,
         flows: OWN_FLOWS,
-        ...copyPage('dna', "navigation.spacePath + '/dna'", `{ ${DNA_PARAM}: 'all' }`),
+        views: ALL_VIEWS,
+        actions: [...copyPage('dna', "navigation.spacePath + '/dna'", `{ ${DNA_PARAM}: 'all' }`).actions, newView],
       }),
     },
   },
@@ -1025,9 +1120,8 @@ export const treeSection: SchemaNode = {
       props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '200', gap: '300' },
       children: [
         section('Knowledge', 'graph', 'Knowledge', [knowledgeRoot]),
-        section('Space', 'squares-four', 'This space', [feedRow, calls]),
+        section('Space', 'squares-four', 'This space', [feedRow, calls, placedViewList]),
         section('Social DNA', 'dna', 'Social DNA', socialDnaRows, addBundle),
-        section('Views', 'layout', 'Views', [viewRows], newView),
       ],
     },
     callButton,

@@ -156,6 +156,63 @@ describe('a tree', () => {
     expect(byValue(tree, 'people').selected).toBe(false);
   });
 
+  describe('a heading', () => {
+    const withHeading: Row[] = [
+      [
+        'group',
+        'Group',
+        [
+          ['h', 'Shapes'],
+          ['s1', 'One'],
+          ['s2', 'Two'],
+        ],
+        true,
+      ],
+    ];
+    const make = async (selected = '') => {
+      const tree = await makeTree(withHeading, selected);
+      (byValue(tree, 'h') as ItemEl & { heading: boolean }).heading = true;
+      await settle(tree);
+      return tree;
+    };
+
+    it('is never chosen, by click, key or selection, and starts no drag', async () => {
+      const tree = await make('h');
+      const chosen: string[] = [];
+      const dragged: string[] = [];
+      tree.addEventListener('select', (event) => chosen.push((event as CustomEvent<{ value: string }>).detail.value));
+      tree.addEventListener('rowdrag', (event) => dragged.push((event as CustomEvent<{ value: string }>).detail.value));
+      rowOf(byValue(tree, 'h')).click();
+      expect(chosen).toEqual([]);
+      expect(byValue(tree, 'h').selected).toBe(false);
+      rowOf(byValue(tree, 'h')).dispatchEvent(
+        new PointerEvent('pointerdown', {
+          button: 0,
+          clientX: 0,
+          clientY: 0,
+          pointerId: 1,
+          bubbles: true,
+          composed: true,
+        }),
+      );
+      window.dispatchEvent(new PointerEvent('pointermove', { clientX: 30, clientY: 0, pointerId: 1 }));
+      window.dispatchEvent(new PointerEvent('pointerup', { pointerId: 1 }));
+      expect(dragged).toEqual([]);
+    });
+
+    it('is no stop for the keyboard and no role for a screen reader', async () => {
+      const tree = await make();
+      expect(byValue(tree, 'h').tabStop).toBe(false);
+      expect(rowOf(byValue(tree, 'h')).getAttribute('role')).toBe('presentation');
+      expect(rowOf(byValue(tree, 'h')).hasAttribute('tabindex')).toBe(false);
+      rowOf(byValue(tree, 'group')).focus();
+      press(byValue(tree, 'group'), 'ArrowDown');
+      expect(focused(tree)).toBe('s1');
+      press(byValue(tree, 's1'), 'ArrowUp');
+      expect(focused(tree)).toBe('group');
+    });
+  });
+
   it('leaves a press on a control in the row to the control, however deep it lands', async () => {
     const tree = await makeTree(rows);
     const chosen: string[] = [];

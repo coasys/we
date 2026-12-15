@@ -3929,6 +3929,10 @@
       "group": "content",
       "chosen": []
     },
+    "core.placeView": {
+      "group": "space-settings",
+      "chosen": []
+    },
     "core.rankCards": {
       "group": "content",
       "chosen": []
@@ -3941,6 +3945,10 @@
       "group": "content",
       "chosen": [],
       "destructive": true
+    },
+    "core.removePlacedView": {
+      "group": "space-settings",
+      "chosen": []
     },
     "core.removeTaskStateEvidence": {
       "group": "space-settings",

@@ -15,7 +15,10 @@ export interface TreeRowOptions {
   avatar?: { src: SchemaProp; name: SchemaProp; hash: SchemaProp };
   /** Something small after the label: a count, a "Live" tag. */
   badge?: SchemaNode;
-  /** Quieter than an ordinary row — a heading over a group rather than a thing. */
+  /**
+   * A heading over the rows that follow rather than a row: quiet text, no hover, no pointer, less
+   * height, never chosen or focused (`we-tree-item`'s `heading`). Give it no caret, actions or badge.
+   */
   heading?: boolean;
   /**
    * Rows under this one, drawn while it is open. Each is a `treeRow` with `nested`, or an `$each` or
@@ -34,6 +37,12 @@ export interface TreeRowOptions {
   isDefault?: SchemaProp;
   /** Things to do to what the row stands for, after its label — as a picker's row offers them. */
   actions?: RowAction[];
+  /**
+   * The row is an item of a `we-sortable`: its glyph and label are the grab area (`data-we-handle`), so
+   * a press there drags it and the row's own keys (Enter, Space) stay the tree's, never a pickup. The
+   * caller wraps the row in the sortable's item box.
+   */
+  grab?: boolean;
 }
 
 /**
@@ -64,11 +73,26 @@ export function treeRow(opts: TreeRowOptions): SchemaNode {
       ? [{ type: 'we-icon', props: { name: opts.icon, size: 'sm', color: opts.iconColor ?? 'text-faint' } }]
       : [];
   const nested = opts.children ?? [];
+  // A native box, since `we-sortable` reads the attribute from the DOM and a component's props are properties.
+  const grabbed = (content: SchemaNode[]): SchemaNode[] =>
+    opts.grab
+      ? [
+          {
+            type: 'div',
+            props: {
+              'data-we-handle': '',
+              style: { display: 'flex', alignItems: 'center', gap: 'var(--we-space-200)', flex: '1', minWidth: '0' },
+            },
+            children: content,
+          },
+        ]
+      : content;
   return {
     type: 'we-tree-item',
     ...(opts.nested ? { slot: 'children' } : {}),
     props: {
       value: opts.value,
+      ...(opts.heading ? { heading: true } : {}),
       // What the row is called in words, for type-to-find and a page dragged out of it: a label that is
       // text or an expression, never a node.
       ...(typeof opts.label === 'string' || (opts.label && typeof opts.label === 'object' && '$' in opts.label)
@@ -83,17 +107,19 @@ export function treeRow(opts: TreeRowOptions): SchemaNode {
         type: 'Row',
         props: { gap: '200', ay: 'center', minWidth: '0', width: '100%' },
         children: [
-          ...lead,
-          {
-            type: 'we-text',
-            props: {
-              truncate: true,
-              flex: '1',
-              minWidth: '0',
-              ...(opts.heading ? { variant: 'footnote', color: 'text-muted', fontWeight: 'medium' } : {}),
+          ...grabbed([
+            ...lead,
+            {
+              type: 'we-text',
+              props: {
+                truncate: true,
+                flex: '1',
+                minWidth: '0',
+                ...(opts.heading ? { variant: 'footnote', color: 'text-muted', fontWeight: 'medium' } : {}),
+              },
+              children: [opts.label],
             },
-            children: [opts.label],
-          },
+          ]),
           ...(opts.badge ? [opts.badge] : []),
           ...(opts.isDefault === undefined ? [] : [defaultMark(opts.isDefault)]),
           ...rowActions(opts.actions ?? []),

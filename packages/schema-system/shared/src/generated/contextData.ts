@@ -777,6 +777,7 @@ export const contextData: ContextData = {
         { name: 'label', type: 'string', optional: false, default: "''" },
         { name: 'open', type: 'boolean', optional: false, default: 'false' },
         { name: 'expandable', type: 'boolean', optional: false, default: 'false' },
+        { name: 'heading', type: 'boolean', optional: false, default: 'false' },
         { name: 'selected', type: 'boolean', optional: false, default: 'false' },
         { name: 'tabStop', type: 'boolean', optional: false, default: 'false' },
         { name: 'level', type: 'number', optional: false, default: '0' },
@@ -1910,6 +1911,7 @@ export const contextData: ContextData = {
         { name: 'enabledModules', type: 'json', predicate: 'we://enabled_modules', required: false },
         { name: 'enabledViews', type: 'json', predicate: 'we://enabled_views', required: false },
         { name: 'slotViews', type: 'json', predicate: 'we://slot_views', required: false },
+        { name: 'placedViews', type: 'json', predicate: 'we://placed_views', required: false },
         { name: 'extractionTargets', type: 'json', predicate: 'we://extraction_targets', required: false },
         { name: 'autoInterpret', type: 'boolean', predicate: 'we://auto_interpret', required: false, default: 'true' },
         { name: 'threadMode', type: 'string', predicate: 'we://thread_mode', required: false, default: "'fractal'" },
@@ -6791,6 +6793,18 @@ export const contextData: ContextData = {
       },
     },
     {
+      name: 'core.placeView',
+      description:
+        'Put a view in the space’s Space list at a position, or move it there if it is already listed — for every member. Without a position it goes last.',
+      params: {
+        space: { type: 'string', required: true, description: 'The space record’s id.' },
+        view: { type: 'string', required: true, description: 'The view’s row: `<slot id>|<view id>`.' },
+        index: { type: 'number', description: 'Its position among the other listed views, from 0.' },
+      },
+      returns: true,
+      effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
+    },
+    {
       name: 'core.rankCards',
       description:
         'Write the ranks that order cards among their siblings in a tree read as arranged, all at once, so the tree never reads a half-written row.',
@@ -6830,6 +6844,16 @@ export const contextData: ContextData = {
         bulk: false,
         destructive: true,
       },
+    },
+    {
+      name: 'core.removePlacedView',
+      description: 'Take a view out of the space’s Space list, for every member. The view itself stays.',
+      params: {
+        space: { type: 'string', required: true, description: 'The space record’s id.' },
+        view: { type: 'string', required: true, description: 'The view’s row: `<slot id>|<view id>`.' },
+      },
+      returns: true,
+      effects: { entities: { Space: ['edit'] }, categories: {}, bulk: false, destructive: false },
     },
     {
       name: 'core.removeTaskStateEvidence',

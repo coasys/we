@@ -117,7 +117,8 @@ export class Tree extends DesignSystemElement {
 
   /** Rows a person can see: every ancestor open. */
   private get visibleItems(): TreeItem[] {
-    return this.items.filter((item) => item.isVisibleInTree());
+    // A heading is a label over rows: the keyboard, the tab stop and type-to-find all pass it by.
+    return this.items.filter((item) => !item.heading && item.isVisibleInTree());
   }
 
   updated(changed: Map<PropertyKey, unknown>) {
@@ -156,7 +157,7 @@ export class Tree extends DesignSystemElement {
   private syncItems() {
     const visible = this.visibleItems;
     for (const item of this.items) {
-      item.selected = !!this.selected && item.value === this.selected;
+      item.selected = !item.heading && !!this.selected && item.value === this.selected;
       item.level = item.depthInTree();
       item.caretAt = this.caret === 'end' ? 'end' : 'start';
     }
@@ -346,6 +347,18 @@ const ITEM_STYLES = css`
     box-sizing: border-box;
     position: relative;
   }
+  /*
+    A heading is a label over rows, not a row: no pointer, no hover, no lit state, and a little less
+    room than a row so it reads as a section title. The template draws its text quiet.
+  */
+  :host([heading]) [part='row'],
+  :host([heading]) [part='row']:hover {
+    cursor: default;
+    background: none;
+    min-height: var(--we-tree-heading-height, 22px);
+    padding-block: 0;
+    color: var(--we-role-text-muted);
+  }
   [part='row']:hover {
     background: var(--we-role-item-hover);
     color: var(--we-role-text);
@@ -473,6 +486,11 @@ export class TreeItem extends DesignSystemElement {
    * loaded until it opens; otherwise the caret appears once there are children to show.
    */
   @property({ type: Boolean }) expandable = false;
+  /**
+   * A heading over the rows that follow: it cannot be chosen, focused or dragged, draws no hover and
+   * no pointer, and takes less height than a row. The tree's keyboard skips it.
+   */
+  @property({ type: Boolean, reflect: true }) heading = false;
   /** Set by the tree. */
   @property({ type: Boolean, reflect: true }) selected = false;
   /** Set by the tree: whether this row is the tree's one tab stop. */
@@ -522,6 +540,12 @@ export class TreeItem extends DesignSystemElement {
     when what is under it changes, rather than only when one of its own properties does.
   */
   private readonly rowsUnder = new MutationObserver(() => this.requestUpdate());
+
+  override willUpdate(changed: Map<PropertyKey, unknown>) {
+    super.willUpdate?.(changed);
+    // Whatever the tree said before the row was made a heading, it is not the selected row.
+    if (this.heading && this.selected) this.selected = false;
+  }
 
   override connectedCallback() {
     super.connectedCallback();
@@ -576,7 +600,7 @@ export class TreeItem extends DesignSystemElement {
   private endPress?: () => void;
 
   private onRowClick = (event: MouseEvent) => {
-    if (this.dragged) return;
+    if (this.heading || this.dragged) return;
     if (this.onControl(event)) return;
     this.choose();
   };
@@ -586,7 +610,7 @@ export class TreeItem extends DesignSystemElement {
     the window, since the pointer leaves the row at once; they come off when the press ends either way.
   */
   private onRowPointerDown = (event: PointerEvent) => {
-    if (event.button !== 0 || this.onControl(event)) return;
+    if (this.heading || event.button !== 0 || this.onControl(event)) return;
     this.endPress?.();
     this.dragged = false;
     const { clientX: x0, clientY: y0, pointerId } = event;
@@ -642,11 +666,11 @@ export class TreeItem extends DesignSystemElement {
       <div part="base">
         <div
           part="row"
-          role="treeitem"
-          tabindex=${this.tabStop ? '0' : '-1'}
-          aria-level=${this.level + 1}
-          aria-selected=${this.selected ? 'true' : 'false'}
-          aria-expanded=${ifDefined(expandable ? (this.open ? 'true' : 'false') : undefined)}
+          role=${this.heading ? 'presentation' : 'treeitem'}
+          tabindex=${ifDefined(this.heading ? undefined : this.tabStop ? '0' : '-1')}
+          aria-level=${ifDefined(this.heading ? undefined : this.level + 1)}
+          aria-selected=${ifDefined(this.heading ? undefined : this.selected ? 'true' : 'false')}
+          aria-expanded=${ifDefined(expandable && !this.heading ? (this.open ? 'true' : 'false') : undefined)}
           style=${`--we-tree-level: ${this.level}`}
           @click=${this.onRowClick}
           @pointerdown=${this.onRowPointerDown}

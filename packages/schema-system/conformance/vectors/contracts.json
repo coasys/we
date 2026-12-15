@@ -6812,6 +6812,9 @@
           "type": "string",
           "default": ""
         },
+        "placedViews": {
+          "type": "json"
+        },
         "slotViews": {
           "type": "json"
         },

@@ -323,6 +323,7 @@ export interface SpaceRecord extends WeNodeRecord {
   enabledModules?: unknown;
   enabledViews?: unknown;
   slotViews?: unknown;
+  placedViews?: unknown;
   extractionTargets?: unknown;
   autoInterpret: boolean;
   threadMode: string;
