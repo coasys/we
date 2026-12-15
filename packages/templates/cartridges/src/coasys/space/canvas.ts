@@ -379,6 +379,8 @@ export const canvasPane: SchemaNode = {
                       }),
                       // Of the space's collections, only calls are cards: a channel or a canvas is a place, not a record.
                       hideWhere: { type: 'CollectionBlock', 'data.kind': { not: 'call' } },
+                      // A call nobody named is "Call", as the sidebar's list names it.
+                      untitled: { CollectionBlock: 'Call' },
                       /*
                   What each card weighs, whenever the tree is shown or the order is a reaction — read
                   early so ordering by one is a re-sort rather than a reload. See `TREE_WEIGH`.
@@ -416,6 +418,11 @@ export const canvasPane: SchemaNode = {
                 survives. See `TREE_CARD_STYLE`.
               */
                     { style: TREE_CARD_STYLE },
+                    // A call's card is its name and the phone, not an empty record body: what it found is on "This call".
+                    {
+                      when: { type: 'CollectionBlock' },
+                      style: { icon: 'phone', contentMinZoom: 100, height: 56, borderColor: 'accent', borderWidth: 2 },
+                    },
                     ...SUGGESTION_STYLES,
                   ],
                   /*
