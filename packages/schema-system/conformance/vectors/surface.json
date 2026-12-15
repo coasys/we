@@ -339,6 +339,26 @@
       "group": "runtime-admin",
       "kind": "action"
     },
+    "runtimeStore.hostingReachabilityStatus": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingReachabilityVerified": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.hostingPublicUrlChanged": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingVerifyReachability": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.hostingUpdateListingUrl": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
     "runtimeStore.hostingBusy": {
       "group": "runtime-admin",
       "kind": "state"
