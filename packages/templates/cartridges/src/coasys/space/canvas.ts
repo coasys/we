@@ -11,6 +11,7 @@ import {
   connectNew,
   focusDimWhere,
   heldRecordForm,
+  hideSuggestedShapes,
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,
   kindGlyph,
@@ -20,6 +21,7 @@ import {
   newThingChooser,
   PLACED_CARD_STYLE,
   SUGGESTION_STYLES,
+  suggestionShapeFilter,
   TREE_BEHAVIOURS,
   TREE_CARD_STYLE,
   TREE_EDGE_RULES,
@@ -286,7 +288,8 @@ const callGraph: SchemaNode = {
         neighbours: true,
         // Not the space's own record, which every find is filed under.
         hidden: [{ $: 'spaceSettings.currentSpace.root' }],
-        hideWhere: PLACES,
+        // Places are never cards; and the unaccepted finds of the shapes the bar switched off.
+        hideWhere: hideSuggestedShapes(PLACES),
       },
     },
     layout: {
@@ -380,7 +383,7 @@ const contentGraph = (made: boolean): SchemaNode => ({
         ),
         ...(made ? { neighbours: true } : {}),
         // The space's canvas draws the canvases as cards, which open on a double-click; none draws itself.
-        hideWhere: made ? PLACES : PLACES.filter((place) => place['data.kind'] !== 'canvas'),
+        hideWhere: hideSuggestedShapes(made ? PLACES : PLACES.filter((place) => place['data.kind'] !== 'canvas')),
         ...(made ? {} : { hidden: [CANVAS] }),
         /*
           What each card weighs, whenever the tree is shown or the order is a reaction — read
@@ -505,6 +508,20 @@ export const canvasPane: SchemaNode = {
   children: [
     viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
       callView,
+      /*
+        Which shapes of unaccepted finds the canvas shows. On "This call" the call's own, anywhere else
+        every call's, since a find of any call may be drawn on a canvas of the space. The choice is in the
+        address (`hideShapes`), so it is per canvas.
+      */
+      {
+        type: '$if',
+        props: {
+          condition: { $: `!(${ON_DNA})` },
+          then: suggestionShapeFilter({
+            proposals: `((${ON_CALL}) ? modules.transcribe.proposalsFor[${CALL_ID}] : modules.transcribe.pendingProposals)`,
+          }),
+        },
+      },
       {
         type: '$if',
         props: {

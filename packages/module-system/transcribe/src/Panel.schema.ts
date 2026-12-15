@@ -197,6 +197,29 @@ const NEW_PROPOSALS = `${PROPOSALS}.filter(p, p.kind != 'update')`;
 const CHANGE_PROPOSALS = `${PROPOSALS}.filter(p, p.kind == 'update')`;
 
 /**
+ * Which shapes the new suggestions are of, and how many of each.
+ *
+ * A long call stages a few hundred, and nobody means to accept them all: a person looks at the goals
+ * first, then the questions. The shapes are read off the suggestions themselves rather than off the
+ * extraction targets, so a shape a pass proposed and that has since been switched off for the next
+ * pass still has its chip while its suggestions are waiting.
+ */
+export const PROPOSAL_SHAPES = `distinct(${NEW_PROPOSALS}.map(p, p.entity))`;
+
+/** How many new suggestions are of the shape a chip stands for (`shape` in the chip's `$each`). */
+export const PROPOSALS_OF_SHAPE = `count(${NEW_PROPOSALS}.filter(p, p.entity == shape))`;
+
+/**
+ * The new suggestions left once the shapes switched off are put away. `local.hiddenShapes` holds the
+ * switched-off shapes and starts empty, so nothing is hidden until somebody narrows the list. Accepted
+ * records are not in this list at all: the filter only ever narrows what is waiting.
+ */
+export const SHOWN_NEW_PROPOSALS = `${NEW_PROPOSALS}.filter(p, !(p.entity in local.hiddenShapes))`;
+
+/** A shape as the chip says it: the model's own name for it, or a plain word for one the backend could not classify. */
+const SHAPE_LABEL = "(shape ? (recordTypes.displays[shape].label ?? shape) : 'Other')";
+
+/**
  * Everything the passes wrote here, newest first — one subscription, whatever the types.
  *
  * Read through `CollectionBlock.extracted` rather than through `children`, which is the difference
@@ -1220,6 +1243,84 @@ const suggestedChangesGroup: SchemaNode = {
   },
 };
 
+/**
+ * Narrow the list of suggestions to some shapes, and read the call again.
+ *
+ * One chip per shape with how many are waiting. Filled is shown, outlined is put away — the state is in
+ * the weight of the chip, as on the extraction chips below. Putting a shape away hides its suggestions
+ * here and nothing else: they stay staged, and neither Keep nor Discard is applied to them.
+ *
+ * A single shape needs no filter, so the chips wait for a second one. "Interpret again" is there
+ * always, since it is the other half of the same decision: change what is looked for (the chips under
+ * "Things to interpret", or the space's models), then read the call once more. It reads the whole
+ * conversation against the models as they are now, and the engine updates what it already found rather
+ * than making second copies.
+ */
+const shapeFilter: SchemaNode = {
+  type: 'Row',
+  props: { gap: '100', wrap: true, ay: 'center', width: '100%' },
+  children: [
+    {
+      type: '$if',
+      props: {
+        condition: { $: `count(${PROPOSAL_SHAPES}) > 1 || count(local.hiddenShapes) > 0` },
+        then: {
+          type: 'Row',
+          // `flex` so the reading sits at the far end of the row, away from the chips.
+          props: { gap: '100', wrap: true, ay: 'center', flex: '1' },
+          children: [
+            {
+              type: '$each',
+              props: { items: { $: PROPOSAL_SHAPES }, as: 'shape' },
+              children: [
+                {
+                  type: 'we-button',
+                  props: {
+                    size: 'sm',
+                    r: 'pill',
+                    gap: '100',
+                    variant: { $: "shape in local.hiddenShapes ? 'outline' : 'soft'" },
+                    onClick: { $toggleLocalIn: 'hiddenShapes', value: { $: 'shape' } },
+                  },
+                  children: [{ $: `\`\${${SHAPE_LABEL}} · \${${PROPOSALS_OF_SHAPE}}\`` }],
+                },
+              ],
+            },
+            {
+              type: '$if',
+              props: {
+                condition: { $: 'count(local.hiddenShapes) > 0' },
+                then: {
+                  type: 'we-button',
+                  props: { size: 'sm', variant: 'ghost', onClick: { $setLocal: 'hiddenShapes', value: [] } },
+                  children: ['Show all'],
+                },
+              },
+            },
+          ],
+        },
+      },
+    },
+    {
+      type: 'we-button',
+      props: {
+        size: 'sm',
+        variant: 'ghost',
+        gap: '100',
+        // `canInterpret` already says whether anything has been said and whether anything is ticked.
+        disabled: {
+          $: `!${forSubject('canInterpret').$} || modules.transcribe.interpretStatus == 'running'`,
+        },
+        onClick: { $invoke: 'modules.transcribe.interpretCollection', args: [INTERPRETATION_SUBJECT] },
+      },
+      children: [
+        { type: 'we-icon', props: { name: 'arrows-clockwise' } },
+        { $: "modules.transcribe.interpretStatus == 'running' ? 'Reading…' : 'Interpret again'" },
+      ],
+    },
+  ],
+};
+
 const proposals: SchemaNode = {
   /*
     Nothing at all outside a call, and the gate is a node rather than a clause.
@@ -1277,13 +1378,25 @@ const proposals: SchemaNode = {
                     foldingBody({
                       open: { field: 'proposalsOpen' },
                       children: [
+                        shapeFilter,
+                        {
+                          type: '$if',
+                          props: {
+                            condition: { $: `!count(${SHOWN_NEW_PROPOSALS})` },
+                            then: {
+                              type: 'we-text',
+                              props: { variant: 'footnote', color: 'text-muted' },
+                              children: ['Every suggestion is hidden by the shapes switched off above.'],
+                            },
+                          },
+                        },
                         {
                           type: 'Grid',
                           props: { minChildWidth: '240px', gap: '200', width: '100%' },
                           children: [
                             {
                               type: '$each',
-                              props: { items: { $: NEW_PROPOSALS }, as: 'proposal' },
+                              props: { items: { $: SHOWN_NEW_PROPOSALS }, as: 'proposal' },
                               children: [
                                 {
                                   /*
@@ -4015,6 +4128,9 @@ export const interpretationPanel: SchemaNode = {
             */
                 $localState: {
                   proposalsOpen: { type: 'boolean', initial: true, persist: 'transcribe.proposalsOpen' },
+                  // The shapes whose suggestions are put away in the list. Not persisted: a filter that
+                  // outlived the call it was made on would hide the next call's suggestions without a trace.
+                  hiddenShapes: { type: 'array', initial: [] },
                   changesListOpen: { type: 'boolean', initial: true, persist: 'transcribe.changesListOpen' },
                   extractedOpen: { type: 'boolean', initial: true, persist: 'transcribe.extractedOpen' },
                   amendmentsOpen: { type: 'boolean', initial: true, persist: 'transcribe.amendmentsOpen' },

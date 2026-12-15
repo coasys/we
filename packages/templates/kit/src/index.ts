@@ -63,6 +63,8 @@ export {
   withoutHiddenSuggestions,
 } from './we/suggestions.ts';
 export type { SuggestedChangesOptions, SuggestionsToggleOptions } from './we/suggestions.ts';
+export { HIDDEN_SHAPES, hideSuggestedShapes, SHAPES_PARAM, suggestionShapeFilter } from './we/suggestionShapes.ts';
+export type { ShapeFilterOptions } from './we/suggestionShapes.ts';
 export { BRAND_NAME } from './we/brand.ts';
 export { holdThenReact, REACTION_ORDER, REACTIONS_BY_USE } from './we/reactionOrder.ts';
 export { GENERATED_BY } from './we/generatedBy.ts';

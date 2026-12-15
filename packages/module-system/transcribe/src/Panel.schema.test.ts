@@ -15,6 +15,7 @@ import { SECTION_LABEL_PROPS } from '@we/schema-kit';
 import {
   evaluateExpression,
   getFunction,
+  listFunctions,
   markReactive,
   namespace,
   parseCached,
@@ -34,6 +35,9 @@ import {
   interpretationTargets,
   panel,
   pendingUtterance,
+  PROPOSAL_SHAPES,
+  PROPOSALS_OF_SHAPE,
+  SHOWN_NEW_PROPOSALS,
   SUBJECT_EXPR,
   transcriptComposer,
   transcriptFeed,
@@ -2361,5 +2365,77 @@ describe('the way to AI settings', () => {
           '{"$":"modules.transcribe.modelUnready"}',
     );
     expect(JSON.stringify(unready)).toContain(opensAiSettings);
+  });
+});
+
+/**
+ * Narrowing the suggestions to some shapes: the counts the chips show and the list that is left. The
+ * panel's own expressions, evaluated by the real expression functions against a call with a mixed bag
+ * of suggestions.
+ */
+describe('the shape filter on the suggestions', () => {
+  const rows = [
+    { id: 'g1', kind: 'create', entity: 'StateOfAffair' },
+    { id: 'g2', kind: 'create', entity: 'StateOfAffair' },
+    { id: 'q1', kind: 'create', entity: 'Question' },
+    { id: 'w1', kind: 'create', entity: 'WorkItem' },
+    // A suggested change to an agreed record is not a new suggestion: not counted, not filtered.
+    { id: 'w2', kind: 'update', entity: 'WorkItem' },
+  ];
+
+  const read = (source: string, hidden: string[], shape?: string) =>
+    evaluateExpression(parseCached(source), {
+      root: (name) => {
+        const roots: Record<string, unknown> = {
+          navigation: { params: { call: 'c1' } },
+          modules: { transcribe: { callId: '', proposalsFor: { c1: rows } } },
+          spaceSettings: { currentSpace: { root: 'space' } },
+          local: { hiddenShapes: hidden },
+          shape,
+        };
+        return name in roots ? { bound: true, value: roots[name] } : { bound: false, value: undefined };
+      },
+      call: (name, args) =>
+        listFunctions()
+          .find((f) => f.name === name)
+          ?.impl(args, { context: {}, stores: {} }),
+    });
+
+  it('lists each shape once, in the order they arrived, leaving out suggested changes', () => {
+    expect(read(PROPOSAL_SHAPES, [])).toEqual(['StateOfAffair', 'Question', 'WorkItem']);
+  });
+
+  it('counts the new suggestions of each shape', () => {
+    expect(read(PROPOSALS_OF_SHAPE, [], 'StateOfAffair')).toBe(2);
+    expect(read(PROPOSALS_OF_SHAPE, [], 'Question')).toBe(1);
+    // The change to a work item is not a new work item.
+    expect(read(PROPOSALS_OF_SHAPE, [], 'WorkItem')).toBe(1);
+  });
+
+  it('shows every new suggestion until a shape is switched off', () => {
+    expect((read(SHOWN_NEW_PROPOSALS, []) as { id: string }[]).map((p) => p.id)).toEqual(['g1', 'g2', 'q1', 'w1']);
+  });
+
+  it('puts away only the suggestions of the shapes switched off', () => {
+    expect((read(SHOWN_NEW_PROPOSALS, ['StateOfAffair']) as { id: string }[]).map((p) => p.id)).toEqual(['q1', 'w1']);
+    expect(read(SHOWN_NEW_PROPOSALS, ['StateOfAffair', 'Question', 'WorkItem'])).toEqual([]);
+  });
+
+  it('keeps counting a shape that is switched off, so its chip says what is waiting behind it', () => {
+    expect(read(PROPOSALS_OF_SHAPE, ['StateOfAffair'], 'StateOfAffair')).toBe(2);
+  });
+
+  it('offers the chips and a second reading beside them, filtering the list the cards are drawn from', () => {
+    const json = JSON.stringify(interpretationPanel);
+    expect(json).toContain('Interpret again');
+    expect(json).toContain('"$toggleLocalIn":"hiddenShapes"');
+    expect(json).toContain('"hiddenShapes":{"type":"array","initial":[]}');
+    // The new-suggestions grid draws the filtered list, not the whole one.
+    expect(json).toContain(`"items":{"$":${JSON.stringify(SHOWN_NEW_PROPOSALS)}},"as":"proposal"`);
+  });
+
+  it('reads the call again with the shapes chosen under Things to interpret, as Interpret now does', () => {
+    const again = JSON.stringify(interpretationPanel).split('Interpret again')[0].split('"type":"we-button"').pop()!;
+    expect(again).toContain('modules.transcribe.interpretCollection');
   });
 });
