@@ -112,11 +112,6 @@ export interface CanvasSeedOptions {
    * or found in the feed" is two. An empty clause hides nothing rather than everything.
    */
   hideWhere?: MatchClause | MatchClause[] | null;
-  /**
-   * The label a card of a kind gets when its record has no name of its own, by kind: a call has no
-   * title until somebody names it, and "Call" says what it is where the kind's name would not.
-   */
-  untitled?: Record<string, string>;
   /** Entity holding coordinates. */
   placementEntity?: string;
   /**
@@ -994,11 +989,7 @@ export function canvasSeed(): SeedSource {
       ];
       for (const { entity, row } of cards) {
         const shape = shapes.find((s) => s.name === entity);
-        const read = rowToNode(row, entity, dataset, shape, 'canvas');
-        const node =
-          read && read.label === entity && options.untitled?.[entity]
-            ? { ...read, label: options.untitled[entity] }
-            : read;
+        const node = rowToNode(row, entity, dataset, shape, 'canvas');
         if (!node) {
           dropped += 1;
           context.trace?.('canvas:row-dropped', { entity, keys: Object.keys(row).slice(0, 8) });

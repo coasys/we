@@ -160,8 +160,13 @@ const KNOWLEDGE_QUERIES = {
   knowledgeLinks: { entity: 'Relationship', select: ['source', 'target'], limit: 1000, subscribe: true },
 };
 
-/** Placements whose card loaded. */
-const PLACED = 'local.knowledgePlacements.filter(p, p.node && p.node.id)';
+/**
+ * Placements whose card loaded. A call, a channel or a canvas is a place rather than a card: one that
+ * holds a placement from before (a call card dragged on the canvas) is left out, else it reads as
+ * the kind's bare name, "Collection".
+ */
+const PLACED =
+  "local.knowledgePlacements.filter(p, p.node && p.node.id && !(p.node.kind in ['call', 'channel', 'canvas']))";
 
 /** Truthy when `id` has a connection to another card on the canvas, so it sits under that card. */
 const POINTS_ON = (id: string) =>

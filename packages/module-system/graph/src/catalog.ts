@@ -139,12 +139,6 @@ export const GRAPH_PLUGIN_CATALOG: PluginCatalog = {
             "Also draw what the cards relate to, one hop out, both directions, through every relation their class declares. Needed on a canvas over one record's finds (`members`), where a line to a record outside would otherwise end nowhere. The extra cards are unplaced and carry `data.neighbour: true`, for a style rule to mark them as belonging elsewhere. Not walked from.",
         },
         {
-          name: 'untitled',
-          type: 'object',
-          description:
-            'The label a card of a kind gets when its record has no name, by kind: `{ "CollectionBlock": "Call" }` names an untitled call "Call".',
-        },
-        {
           name: 'origin',
           type: 'string',
           description:

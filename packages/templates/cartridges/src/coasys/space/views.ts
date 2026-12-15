@@ -520,7 +520,7 @@ export const callBarAside = (callId: string): SchemaNode[] => {
     },
     exportTranscriptButton(callId),
     /*
-      Minimise: the space's canvas on "This call", and the call shrunk to its small floating stage. The way back is that stage's own "go to the call".
+      Minimise: the canvas on "This call" (this call is the one held, so the address needs no id), and the call shrunk to its small floating stage. The way back is that stage's own "go to the call".
     */
     {
       type: 'we-tooltip',
@@ -531,7 +531,7 @@ export const callBarAside = (callId: string): SchemaNode[] => {
           props: {
             variant: 'soft',
             size: 'sm',
-            onClick: navigateTo(`navigation.spacePath + '/canvas?canvas=call&call=' + (${callId})`),
+            onClick: navigateTo(`navigation.spacePath + '/canvas?canvas=call'`),
           },
           children: [{ type: 'we-icon', props: { name: 'squares-four' } }, 'Canvas'],
         },
