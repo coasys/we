@@ -17,7 +17,7 @@ policy as [Policy](../policy/README.md) does.
 | [Involvements](#involvements) `involvements` | 0.1.0 | `involvement`, `involvementMenu` |
 | [Boards](#boards) `boards` | 0.1.0 | `arrangedBoard`, `entryFor` |
 | [Requirements and workflows](#requirements) `requirements` | 0.3.0 | `requirementLabel`, `workflowDraftOpen`, `workflowDraftApply`, `workflowDraftView`, `workflowDefinition`, `workflowLanes` |
-| [Permissions](#permissions) `permissions` | 0.2.0 | `can`, `why` |
+| [Permissions](#permissions) `permissions` | 0.3.0 | `can`, `why`, `canAt` |
 | [Records](#records) `records` | 0.1.0 | `recordForm`, `recordFormArgs`, `recordFormChanged`, `placedValues`, `placeEntry` |
 | [Messages](#messages) `messages` | 0.1.0 | `t` |
 
@@ -283,7 +283,7 @@ Answers `{ rule, fits, lanes: { id, index, main, leaves, leavesLabel, rejoins, r
 
 ## permissions
 
-**Permissions, version 0.2.0.** Whether the viewer may take an action under the space’s policy, and why not. The host judges, under the policy of the space on screen, so another host answers with its own evaluator; the write is judged again when it is made.
+**Permissions, version 0.3.0.** What the viewer may do: every action on a record, open or closed with why (`canAt`), and one action’s answer (`can`, `why`), which read one entry of it. The host judges, under the policy of the space on screen and from what it has read of the space — its kinds of record, where each record stands in each workflow — with the same judgement the write gets, so another host answers with its own evaluator; the write is judged again when it is made.
 
 ### can
 
@@ -299,7 +299,7 @@ Answers `boolean`. For example, `can({ action: 'CollectionBlock.delete', record:
 
 ### why
 
-Why the viewer may not take an action, or null when they may. `why` is the policy’s reason (`not-permitted`, `condition`, `frozen`, …, as Policy names its refusals), or `pending` while the host cannot judge yet; `message` is the sentence for a person. Same judgement as `can`: `can` is true exactly when this is null.
+Why the viewer may not take an action, or null when they may. `why` is the policy’s reason (`not-permitted`, `condition`, `frozen`, …, as Policy names its refusals), a kind’s (`append-only`) or a workflow’s (`not-allowed`, `unmet`), or `pending` while the host cannot judge yet; `message` is the sentence for a person. Same judgement as `can`: `can` is true exactly when this is null. Both read one action of `canAt`.
 
 Answers `{ why: string, message: string } \| null`. For example, `why({ action: 'TaskBlock.edit', record: task }).message`.
 
@@ -308,6 +308,23 @@ Answers `{ why: string, message: string } \| null`. For example, `why({ action: 
 | `action` | `string` | no | As `can` takes it. |
 | `record` | `Record` | yes | As `can` takes it. |
 | `policy` | `Policy` | yes | As `can` takes it. |
+
+### canAt
+
+Every action the viewer could take on a record, each open (`actions`) or closed with why (`closed`), judged exactly as the write would be: editing and deleting it and adding to or removing from each of its relations (`TaskBlock.edit`, `TaskBlock.children.add`), and in each workflow it is going through, one entry per move out of where it stands, named as the policy names it (`review.done.propose` when nobody else has asked for that move, `review.done.vote` when somebody has), or putting it into a workflow it is not in (`review.start`). An open action carries `send`: what to invoke and its first arguments, with `params` the caller adds — for an edit, which fields it may change (`rules`) and the changes refused whatever it sends (`refused`: a field only administrators change, a state entered only by asking). An ask carries `counts`: whether the viewer’s ask counts toward the move (`yes`, null where who counts was not passed in `related`), how many counted asks it has, and how many it needs; and `mine` once the viewer has asked. `why` is the refusal’s reason (`not-permitted`, `condition`, `append-only`, `needs-agreement`, `not-allowed`, `unmet`, …) and `message` its sentence. While the rules or the record’s workflows have not arrived, `status.state` is `loading` and what cannot be judged yet is in `pending` — not a refusal. Live: it is answered again when a vote lands, a role is granted or the rules change. Advice only: the write is judged again when it is made.
+
+Answers `{ at: string \| null, status: { state: 'loading' \| 'ready', why? }, states: { workflow, state, label }[], actions: Action[], closed: Action[], pending: Action[] } — or, with `records`, one per record by id. Action: { name, kind, label?, relation?, workflow?, to?, send?: { invoke, args, params: { name, type, optional?, rules?, refused? }[] }, counts?: { yes, agreed, need }, mine?, unchecked?, why?, message? }`. For example, `canAt({ record: task, entity: 'TaskBlock' }).actions`.
+
+| Option | Type | Optional | What it is |
+| --- | --- | --- | --- |
+| `record` | `Record` | yes | The record asked about, as a query returned it (with its `id` and `author`). |
+| `records` | `Record[]` | yes | Several records at once — every card on a board: the answer is then one per record, by id. Judged from what is already read, so a board of hundreds asks nothing more of the backend. |
+| `entity` | `string` | yes | The kind of the record (or records), as the query named it. Without it no record write is listed, only workflow actions. |
+| `actions` | `string[]` | yes | Only these actions, by name, judged whether or not they would be listed — what `can` and `why` ask. With no record, an action at the space: "Post.create", "Policy.edit". |
+| `policy` | `Policy` | yes | As `can` takes it. |
+| `related` | `Record<string, Record[]>` | yes | Rows of the kinds a workflow step counts, by kind, as the template’s own queries hold them (involvements, attached documents): with them an ask says whether the viewer’s ask counts, and a move whose step asks for something to be there is judged; without, `counts.yes` is null and the move carries `unchecked: ["evidence"]`. |
+| `workflows` | `{ definition, item?, startable?, label?, entersAt? }[]` | yes | The workflows to judge the record’s workflow actions against, instead of the space’s as the host has read them: each definition, where the record stands in it (`item`, as `workflows.runs` holds one; absent, not in it), and whether a record is started on it (default true) or enters it by its first move, at `entersAt`. |
+| `recordType` | `{ relations: string[], appendOnly?: boolean }` | yes | What the record’s kind is, instead of the space’s declaration: its relations, and whether it is append-only. |
 
 ## records
 

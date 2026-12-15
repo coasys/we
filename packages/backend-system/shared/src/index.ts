@@ -309,6 +309,7 @@ export { MasterKeptError, NO_IDENTITY_CAPABILITIES, THIS_COMPUTER_ID, UnlinkUnce
 export { SELF_PERSONS } from './persons';
 export {
   actionOf,
+  allowedBy,
   describeRefusal,
   evaluate,
   isAction,

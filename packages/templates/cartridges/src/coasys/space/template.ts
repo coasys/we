@@ -67,7 +67,7 @@ export const coasysSpace: TemplateSchema & { id: string } = {
         reactions: '^0.1',
         involvements: '^0.1',
         requirements: '^0.3',
-        permissions: '^0.2',
+        permissions: '^0.3',
         records: '^0.1',
       },
       modules: { call: '*', feed: '*', transcribe: '*', graph: '*' },

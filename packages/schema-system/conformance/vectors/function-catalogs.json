@@ -897,6 +897,1285 @@
       "result": false
     },
     {
+      "id": "permissions.canAt.1",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:them",
+          "status": "todo"
+        },
+        "entity": "TaskBlock",
+        "recordType": {
+          "relations": ["mentions"]
+        }
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [
+          {
+            "name": "TaskBlock.edit",
+            "kind": "edit",
+            "send": {
+              "invoke": "record.update",
+              "args": ["TaskBlock", "t:1"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object",
+                  "rules": [
+                    {
+                      "only": ["status"]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "TaskBlock.mentions.add",
+            "kind": "add",
+            "relation": "mentions",
+            "send": {
+              "invoke": "record.update",
+              "args": ["TaskBlock", "t:1"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object",
+                  "rules": [
+                    {
+                      "only": ["mentions"]
+                    }
+                  ]
+                }
+              ]
+            }
+          },
+          {
+            "name": "TaskBlock.mentions.remove",
+            "kind": "remove",
+            "relation": "mentions",
+            "send": {
+              "invoke": "record.update",
+              "args": ["TaskBlock", "t:1"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object",
+                  "rules": [
+                    {
+                      "only": ["mentions"]
+                    }
+                  ]
+                }
+              ]
+            }
+          }
+        ],
+        "closed": [
+          {
+            "name": "TaskBlock.delete",
+            "kind": "delete",
+            "why": "not-permitted",
+            "message": "This space's rules do not let you do that (TaskBlock.delete)."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.2",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:me"
+        },
+        "workflows": [
+          {
+            "definition": {
+              "name": "review",
+              "entities": [],
+              "states": [
+                {
+                  "name": "draft"
+                },
+                {
+                  "name": "done",
+                  "requires": [
+                    {
+                      "kind": "approvals",
+                      "count": 2,
+                      "from": {
+                        "entity": "Reviewer",
+                        "agentField": "agent",
+                        "recordField": "task"
+                      }
+                    }
+                  ]
+                },
+                {
+                  "name": "shipped",
+                  "requires": [
+                    {
+                      "kind": "evidence",
+                      "entity": "Release",
+                      "via": {
+                        "field": "of"
+                      }
+                    }
+                  ]
+                }
+              ],
+              "transitions": [
+                {
+                  "from": "draft",
+                  "to": "done"
+                },
+                {
+                  "from": "draft",
+                  "to": "shipped"
+                }
+              ]
+            },
+            "item": {
+              "record": "t:1",
+              "state": "draft",
+              "waiting": [
+                {
+                  "to": "done",
+                  "approvers": ["did:them"]
+                }
+              ],
+              "stalled": false
+            }
+          }
+        ],
+        "related": {
+          "Reviewer": [
+            {
+              "agent": "did:me",
+              "task": "t:1"
+            }
+          ],
+          "Release": []
+        }
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [
+          {
+            "workflow": "review",
+            "state": "draft",
+            "label": "draft"
+          }
+        ],
+        "actions": [
+          {
+            "name": "review.done.vote",
+            "kind": "vote",
+            "workflow": "review",
+            "to": "done",
+            "label": "done",
+            "send": {
+              "invoke": "workflows.move",
+              "args": ["review", "t:1", "done"],
+              "params": [
+                {
+                  "name": "note",
+                  "type": "string",
+                  "optional": true
+                }
+              ]
+            },
+            "counts": {
+              "yes": true,
+              "agreed": 0,
+              "need": 2
+            }
+          }
+        ],
+        "closed": [
+          {
+            "name": "review.shipped.propose",
+            "kind": "propose",
+            "workflow": "review",
+            "to": "shipped",
+            "label": "shipped",
+            "why": "unmet",
+            "message": "Not yet — what that step asks for is not there."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.3",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:me"
+        },
+        "workflows": [
+          {
+            "definition": {
+              "name": "review",
+              "entities": [],
+              "states": [
+                {
+                  "name": "draft"
+                }
+              ],
+              "transitions": []
+            },
+            "item": null
+          }
+        ]
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [
+          {
+            "name": "review.start",
+            "kind": "start",
+            "workflow": "review",
+            "label": "review",
+            "send": {
+              "invoke": "workflows.start",
+              "args": ["review", "t:1"],
+              "params": []
+            }
+          }
+        ],
+        "closed": [],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.4",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "record": {
+          "id": "g:1",
+          "author": "did:me"
+        },
+        "entity": "RoleGrant",
+        "recordType": {
+          "relations": [],
+          "appendOnly": true
+        }
+      },
+      "result": {
+        "at": "g:1",
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [],
+        "closed": [
+          {
+            "name": "RoleGrant.edit",
+            "kind": "edit",
+            "why": "append-only",
+            "message": "This kind of record is kept as it was written: it cannot be changed or removed (RoleGrant.edit)."
+          },
+          {
+            "name": "RoleGrant.delete",
+            "kind": "delete",
+            "why": "append-only",
+            "message": "This kind of record is kept as it was written: it cannot be changed or removed (RoleGrant.delete)."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.5",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": false
+        },
+        "record": {
+          "id": "t:1",
+          "author": "did:me"
+        },
+        "entity": "TaskBlock"
+      },
+      "result": {
+        "at": "t:1",
+        "status": {
+          "state": "loading",
+          "why": "This space's rules have not arrived yet, so this cannot be judged."
+        },
+        "states": [],
+        "actions": [],
+        "closed": [],
+        "pending": [
+          {
+            "name": "TaskBlock.edit",
+            "kind": "edit",
+            "why": "pending",
+            "message": "This space's rules have not arrived yet, so this cannot be judged."
+          },
+          {
+            "name": "TaskBlock.delete",
+            "kind": "delete",
+            "why": "pending",
+            "message": "This space's rules have not arrived yet, so this cannot be judged."
+          }
+        ]
+      }
+    },
+    {
+      "id": "permissions.canAt.6",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "records": [
+          {
+            "id": "t:1",
+            "author": "did:me"
+          },
+          {
+            "id": "t:2",
+            "author": "did:them"
+          },
+          {
+            "title": "no id"
+          }
+        ],
+        "entity": "TaskBlock"
+      },
+      "result": {
+        "t:1": {
+          "at": "t:1",
+          "status": {
+            "state": "ready"
+          },
+          "states": [],
+          "actions": [
+            {
+              "name": "TaskBlock.edit",
+              "kind": "edit",
+              "send": {
+                "invoke": "record.update",
+                "args": ["TaskBlock", "t:1"],
+                "params": [
+                  {
+                    "name": "fields",
+                    "type": "object",
+                    "rules": []
+                  }
+                ]
+              }
+            },
+            {
+              "name": "TaskBlock.delete",
+              "kind": "delete",
+              "send": {
+                "invoke": "record.delete",
+                "args": ["TaskBlock", "t:1"],
+                "params": []
+              }
+            }
+          ],
+          "closed": [],
+          "pending": []
+        },
+        "t:2": {
+          "at": "t:2",
+          "status": {
+            "state": "ready"
+          },
+          "states": [],
+          "actions": [
+            {
+              "name": "TaskBlock.edit",
+              "kind": "edit",
+              "send": {
+                "invoke": "record.update",
+                "args": ["TaskBlock", "t:2"],
+                "params": [
+                  {
+                    "name": "fields",
+                    "type": "object",
+                    "rules": [
+                      {
+                        "only": ["status"]
+                      }
+                    ]
+                  }
+                ]
+              }
+            }
+          ],
+          "closed": [
+            {
+              "name": "TaskBlock.delete",
+              "kind": "delete",
+              "why": "not-permitted",
+              "message": "This space's rules do not let you do that (TaskBlock.delete)."
+            }
+          ],
+          "pending": []
+        }
+      }
+    },
+    {
+      "id": "permissions.canAt.7",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "policy": {
+          "loaded": true,
+          "format": 1,
+          "frozen": false,
+          "me": "did:me",
+          "roles": [],
+          "permissions": [
+            {
+              "action": "*.create",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.delete",
+              "by": [
+                "author",
+                {
+                  "role": "moderator"
+                },
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "*.*.add",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.remove",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.start",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.propose",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "*.*.vote",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": [
+                "author",
+                {
+                  "role": "admin"
+                }
+              ],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ]
+            },
+            {
+              "action": "TaskBlock.edit",
+              "by": ["member"],
+              "except": [
+                {
+                  "role": "muted"
+                }
+              ],
+              "when": {
+                "change": {
+                  "only": ["status"]
+                }
+              }
+            },
+            {
+              "action": "Policy.edit",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            }
+          ]
+        },
+        "actions": ["TaskBlock.create", "Policy.edit"]
+      },
+      "result": {
+        "at": null,
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [
+          {
+            "name": "TaskBlock.create",
+            "kind": "create",
+            "send": {
+              "invoke": "record.create",
+              "args": ["TaskBlock"],
+              "params": [
+                {
+                  "name": "fields",
+                  "type": "object"
+                }
+              ]
+            }
+          }
+        ],
+        "closed": [
+          {
+            "name": "Policy.edit",
+            "kind": "edit",
+            "why": "not-permitted",
+            "message": "This space's rules do not let you do that (Policy.edit)."
+          }
+        ],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.8",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "entity": "TaskBlock"
+      },
+      "result": {
+        "at": null,
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [],
+        "closed": [],
+        "pending": []
+      }
+    },
+    {
+      "id": "permissions.canAt.9",
+      "note": "canAt, from the permissions catalog",
+      "catalog": "permissions",
+      "fn": "canAt",
+      "options": {
+        "$undefined": true
+      },
+      "result": {
+        "at": null,
+        "status": {
+          "state": "ready"
+        },
+        "states": [],
+        "actions": [],
+        "closed": [],
+        "pending": []
+      }
+    },
+    {
       "id": "reactions.signalTypesByUse.6",
       "note": "signalTypesByUse, from the reactions catalog",
       "catalog": "reactions",

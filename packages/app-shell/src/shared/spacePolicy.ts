@@ -23,6 +23,7 @@ import {
   POLICY_FORMAT,
   PolicyRefusal,
   readPolicy,
+  type Refusal,
 } from '@we/backend-shared';
 import type { EntityWrite, EntityWriteCheck, FlowAction, FlowActionCheck } from '@we/entities';
 
@@ -234,7 +235,7 @@ const isSpaceArriving = (error: unknown): boolean => (error as { name?: unknown 
  * here, in the one check every write passes, beside the policy rather than in it, since a policy only
  * ever allows. A delete of a state takes all of what it asks for away at once, so it is held too.
  */
-const AGREEMENT_FIELDS: Readonly<Record<string, readonly string[]>> = {
+export const AGREEMENT_FIELDS: Readonly<Record<string, readonly string[]>> = {
   TaskState: ['approvals', 'approverKind', 'evidence'],
   Space: ['taskWorkflowRule'],
 };
@@ -446,6 +447,12 @@ export function canFrom(
   return whyFrom(view, action, record, personOf) === null;
 }
 
+/** What `why()` says while the space's rules have not been read: the host cannot judge yet. */
+export const PENDING_WHY = {
+  why: 'pending',
+  message: "This space's rules have not arrived yet, so this cannot be judged.",
+} as const;
+
 /**
  * Why the viewer may not take `action`, or null when they may — what `why()` answers a template. The
  * reason is the policy's own (`not-permitted`, `condition`, `frozen`, …), with its sentence. While the
@@ -457,8 +464,36 @@ export function whyFrom(
   record?: unknown,
   personOf: (did: string) => string = (did) => did,
 ): { why: string; message: string } | null {
-  if (!view || !view.loaded)
-    return { why: 'pending', message: "This space's rules have not arrived yet, so this cannot be judged." };
+  if (!view || !view.loaded) return { ...PENDING_WHY };
+  const refusal = refusalFrom(view, action, record, personOf);
+  return refusal ? { why: refusal.reason, message: describeRefusal(refusal) } : null;
+}
+
+/** The policy `spaceSettings.policy` holds, as the format reads it. */
+export const policyOfView = (view: SpacePolicyView): Policy => ({
+  format: view.format,
+  permissions: view.permissions,
+  frozen: view.frozen,
+});
+
+/** Who the viewer is to the policy, as the write check reads them: a member, with their roles here. */
+export const viewerFacts = (view: SpacePolicyView): ActorFacts => ({
+  person: view.me,
+  member: Boolean(view.me),
+  roles: view.roles,
+});
+
+/**
+ * The request the policy judges for `action` on `record`, as the write check builds it: the record as
+ * it stands and its author as a person (`personOf`), or, for a create with no record, the viewer as the
+ * author. An edit is judged on the record as it stands; what it may change is the permission's `when`.
+ */
+export function requestFrom(
+  view: SpacePolicyView,
+  action: string,
+  record: unknown,
+  personOf: (did: string) => string = (did) => did,
+): ActionRequest {
   const row = record && typeof record === 'object' ? (record as Record<string, unknown>) : null;
   const request: ActionRequest = { action };
   if (row) {
@@ -467,9 +502,20 @@ export function whyFrom(
   } else if (action.endsWith('.create')) {
     request.author = view.me;
   }
-  const policy: Policy = { format: view.format, permissions: view.permissions, frozen: view.frozen };
-  const refusal = evaluate(policy, request, { person: view.me, member: Boolean(view.me), roles: view.roles });
-  return refusal ? { why: refusal.reason, message: describeRefusal(refusal) } : null;
+  return request;
+}
+
+/**
+ * The policy's refusal of `action` on `record` for the viewer, or null when it allows it — the one
+ * judgement `can()`, `why()` and `canAt()` share, read from a policy that has been read.
+ */
+export function refusalFrom(
+  view: SpacePolicyView,
+  action: string,
+  record: unknown,
+  personOf: (did: string) => string = (did) => did,
+): Refusal | null {
+  return evaluate(policyOfView(view), requestFrom(view, action, record, personOf), viewerFacts(view));
 }
 
 const NOUNS: Record<string, string> = {

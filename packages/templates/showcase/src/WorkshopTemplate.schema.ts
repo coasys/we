@@ -3505,7 +3505,7 @@ export const workshopTemplate: TemplateSchema = {
         involvements: '^0.1',
         boards: '^0.1',
         requirements: '^0.3',
-        permissions: '^0.2',
+        permissions: '^0.3',
         records: '^0.1',
       },
       modules: { call: '*', transcribe: '*', graph: '*' },

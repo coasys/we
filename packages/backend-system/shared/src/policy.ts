@@ -335,15 +335,34 @@ export function evaluate(policy: Policy, request: ActionRequest, who: ActorFacts
   if (policy.format > POLICY_FORMAT) return { reason: 'newer-format', action, format: policy.format };
   if (action === POLICY_EDIT && policy.frozen) return { reason: 'frozen', action };
   let conditional: number | null = null;
-  for (const { permission, index } of permissionsFor(policy, action)) {
-    if (!permission.by.some((actor) => actorMatches(actor, who, request.author))) continue;
-    if ((permission.except ?? []).some((actor) => actorMatches(actor, who, request.author))) continue;
+  for (const { permission, index } of reaching(policy, request, who)) {
     if (conditionHolds(permission.when, request)) return null;
     conditional ??= index;
   }
   return conditional === null
     ? { reason: 'not-permitted', action }
     : { reason: 'condition', action, permission: conditional };
+}
+
+/** The permissions governing the request whose `by` reaches the actor and whose `except` does not. */
+function reaching(policy: Policy, request: ActionRequest, who: ActorFacts) {
+  return permissionsFor(policy, request.action).filter(
+    ({ permission }) =>
+      permission.by.some((actor) => actorMatches(actor, who, request.author)) &&
+      !(permission.except ?? []).some((actor) => actorMatches(actor, who, request.author)),
+  );
+}
+
+/**
+ * The permissions that allow `request` for `who` — the ones {@link evaluate} finds when it answers
+ * `null` — so something offering the action can say what each lets the actor do: an edit allowed by a
+ * permission whose `when.change` names fields may touch only those. Empty when the request is refused.
+ */
+export function allowedBy(policy: Policy, request: ActionRequest, who: ActorFacts): Permission[] {
+  if (evaluate(policy, request, who)) return [];
+  return reaching(policy, request, who)
+    .filter(({ permission }) => conditionHolds(permission.when, request))
+    .map(({ permission }) => permission);
 }
 
 // ─── Checking a policy ─────────────────────────────────────────────────────────

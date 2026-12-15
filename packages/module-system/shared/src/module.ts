@@ -473,6 +473,15 @@ export interface FunctionHost {
    */
   policy?: () => unknown;
   /**
+   * What the host has read of the space on screen beyond its policy, so `canAt()` (and `can()` and
+   * `why()`, which read one action of it) judge workflow actions and the rules a record's kind carries
+   * without a template passing them: the kinds of record (their relations, whether they are
+   * append-only), where each record stands in each workflow, the agreement its states ask for, and the
+   * viewer's DIDs. Read as the host's `CanStanding` (`app-shell`'s `shared/canStanding.ts`). Absent
+   * where the host has none to lend: only what the template passes is judged.
+   */
+  standing?: () => unknown;
+  /**
    * The viewer's languages, most wanted first, as BCP 47 tags: what `t()` picks a table by. Absent
    * where the host knows none, and `t()` reads the template's own language.
    */
