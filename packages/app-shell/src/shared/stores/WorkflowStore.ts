@@ -784,6 +784,7 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     const why = refusalWords(untrack(definitions)[workflow], from, to, outcome, labelsFor(workflow));
     if (outcome === 'unmet') toasts.error(why ?? 'Not yet — what that step asks for is not there');
     else if (outcome === 'not-allowed') toasts.error(why ?? 'It cannot move there from where it is');
+    else if (outcome === 'unwired') toasts.error(why ?? 'Not yet — nobody in this space is wired to agree to that');
     else if (outcome === 'stalled') toasts.error('Stuck between two agreed moves — one of them has to be withdrawn');
     else if (outcome === 'slow') toasts.info('Still being counted — it will move when it has');
     return asOutcome(outcome, why ?? refusedBy);

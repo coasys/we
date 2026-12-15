@@ -281,7 +281,10 @@ export {
   asksForMore,
   evidenceFor,
   isFinalState,
+  isSlotRef,
   itemFor,
+  SLOT_NAME,
+  unwiredSlotOf,
   validateWorkflowDefinition,
 } from './workflows';
 export type {
@@ -296,6 +299,7 @@ export type {
   Requirement,
   RequirementKind,
   AgentQuery,
+  SlotRef,
   WorkflowState,
   Move,
   WorkflowSummary,

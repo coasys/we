@@ -19,6 +19,7 @@ import type {
   EvidenceRequirement,
   Move,
   MoveResult,
+  SlotRef,
   WorkflowCapabilities,
   WorkflowDefinition,
   WorkflowItem,
@@ -31,6 +32,8 @@ import {
   approvalsFor,
   evidenceFor,
   isPolicyRefusal,
+  isSlotRef,
+  unwiredSlotOf,
   validateWorkflowDefinition,
 } from '@we/backend-shared';
 import { checkFlowAction, getEntityForDataset } from '@we/entities';
@@ -125,9 +128,10 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
       .filter(([, schema]) => !schema.abstract)
       .map(([name]) => name);
 
-  /** Everyone the query counts, for this record. `null` when anybody counts. */
-  async function eligible(dataset: DatasetHandle, query: AgentQuery | undefined, record: string) {
+  /** Everyone the query counts, for this record. `null` when anybody counts; nobody for an unwired slot. */
+  async function eligible(dataset: DatasetHandle, query: AgentQuery | SlotRef | undefined, record: string) {
     if (!query) return null;
+    if (isSlotRef(query)) return new Set<string>();
     const Entity = finder(query.entity, dataset);
     if (!Entity) return new Set<string>();
     const dids = new Set<string>();
@@ -310,6 +314,11 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
         return { outcome: 'refused', reason: 'not-allowed', state: item.state };
       }
       const target = definition.states.find((s) => s.name === to);
+      const slot = unwiredSlotOf(target);
+      if (slot !== undefined) {
+        if (fresh) notify(store);
+        return { outcome: 'refused', reason: 'unwired', slot, state: item.state };
+      }
       const evidence = await evidenceHolds(dataset, definition, evidenceFor(target), record);
       if (!evidence.ok) {
         if (fresh) notify(store);

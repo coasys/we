@@ -72,11 +72,14 @@ import type {
   WorkflowSummary,
 } from '@we/backend-shared';
 import {
+  allowedMoves,
   approvalsFor,
   evidenceFor,
   isPolicyRefusal,
+  isSlotRef,
   trace,
   tracing,
+  unwiredSlotOf,
   validateWorkflowDefinition,
 } from '@we/backend-shared';
 import { checkFlowAction } from '@we/entities';
@@ -107,6 +110,12 @@ const HAS_TRANSITION = 'ad4m://hasTransition';
 const ACCEPTED_BY = 'ad4m://acceptedBy';
 /** The engine's name for the record a run is about, substituted where a rule or guard is read. */
 const BASE = '$flow.base';
+/**
+ * The class a rule counts for a slot of an app the space has not wired (`SlotRef`): one no record is
+ * ever of, so the engine counts nobody, and the slot reads back by its name. The adapter refuses an ask
+ * into such a state before the engine is reached.
+ */
+const UNWIRED_SLOT_CLASS = 'we://unwired-slot/';
 
 /**
  * Every predicate `SHACLFlow.toLinks` writes — the only links {@link install} will remove.
@@ -172,7 +181,9 @@ function ruleFor(state: WorkflowState): Record<string, unknown> | undefined {
   const { count, from } = approvalsFor(state);
   if (count === 1 && !from) return undefined;
   const rule: Record<string, unknown> = { n: count };
-  if (from) {
+  if (isSlotRef(from)) {
+    rule.fromRole = { className: `${UNWIRED_SLOT_CLASS}${from.slot}`, where: {}, didProperty: '' };
+  } else if (from) {
     const where: Record<string, string | number | boolean> = { ...(from.where ?? {}) };
     if (from.recordField) where[from.recordField] = BASE;
     rule.fromRole = { className: from.entity, where: sortedWhere(where), didProperty: from.agentField };
@@ -257,7 +268,9 @@ export function fromShaclFlow(flow: SHACLFlow): WorkflowDefinition {
       const rule = state.consensusRule ?? flow.consensusRule;
       if (rule && (rule.n > 1 || rule.fromRole)) {
         const approvals: ApprovalsRequirement = { kind: 'approvals', count: rule.n };
-        if (rule.fromRole) {
+        if (rule.fromRole?.className.startsWith(UNWIRED_SLOT_CLASS)) {
+          approvals.from = { slot: rule.fromRole.className.slice(UNWIRED_SLOT_CLASS.length) };
+        } else if (rule.fromRole) {
           const { field, rest } = splitBase(rule.fromRole.where);
           const from: AgentQuery = { entity: rule.fromRole.className, agentField: rule.fromRole.didProperty ?? '' };
           if (Object.keys(rest).length) from.where = rest;
@@ -921,6 +934,14 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
         if (state === to) {
           poke(perspective);
           return { outcome: 'moved', state: to, moves: [] };
+        }
+        // A move the workflow has, into a state counting a slot this space has not wired: nobody's ask
+        // could count, so none is written. A move it does not have is the engine's to refuse.
+        const definition = fromShaclFlow(flow);
+        const slot = unwiredSlotOf(definition.states.find((s) => s.name === to));
+        if (slot !== undefined && allowedMoves(definition, state).includes(to)) {
+          poke(perspective);
+          return { outcome: 'refused', reason: 'unwired', slot, state };
         }
         const result = await timed('propose', { run: run.id, to }, () =>
           perspective.proposeFlowTransition(run.id, to, opts?.note),

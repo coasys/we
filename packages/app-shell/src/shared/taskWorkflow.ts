@@ -282,6 +282,7 @@ export type MoveOutcome =
   | 'already-approved'
   | 'not-allowed'
   | 'unmet'
+  | 'unwired'
   | 'stalled'
   | 'slow'
   | Refusal['reason'];

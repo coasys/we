@@ -307,6 +307,7 @@ export const CONFORMANCE_CASES = [
   'workflows.evidence',
   'workflows.remove-refused-with-records',
   'workflows.asks-judged',
+  'workflows.unwired',
 ] as const;
 
 /**
@@ -1562,6 +1563,56 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
             }
           } finally {
             release();
+          }
+        },
+      );
+
+      test(
+        'workflows.unwired',
+        'refuses an ask into a state counting a slot the space has not wired, and reads the slot back',
+        async () => {
+          const workflows = subject.ports.workflows;
+          if (!workflows) return;
+          const unwired: WorkflowDefinition = {
+            name: 'Unwired',
+            entities: ['TaskBlock'],
+            states: [
+              { name: 'todo' },
+              { name: 'doing' },
+              { name: 'done', requires: [{ kind: 'approvals', count: 1, from: { slot: 'reviewer' } }] },
+            ],
+            transitions: [
+              { from: 'todo', to: 'doing' },
+              { from: 'doing', to: 'done' },
+            ],
+          };
+          await workflows.install(subject.dataset, unwired);
+          expect(movesAsSet(await workflows.read(subject.dataset, unwired.name))).toEqual(movesAsSet(unwired));
+          const task = (await model('TaskBlock').create(subject.dataset, { title: 'Wire it' })).id;
+          // A move that counts no slot goes as ever; one the workflow does not have is still `not-allowed`.
+          expect(await workflows.move(subject.dataset, unwired.name, task, 'doing')).toMatchObject({
+            outcome: 'moved',
+          });
+          expect(await workflows.move(subject.dataset, unwired.name, task, 'todo')).toMatchObject({
+            outcome: 'refused',
+            reason: 'not-allowed',
+          });
+          expect(await workflows.move(subject.dataset, unwired.name, task, 'done')).toMatchObject({
+            outcome: 'refused',
+            reason: 'unwired',
+            slot: 'reviewer',
+            state: 'doing',
+          });
+          // Nothing was asked: the record waits on no move.
+          const views: WorkflowView[] = [];
+          const stop = await workflows.watch(subject.dataset, unwired.name, (view) => void views.push(view));
+          try {
+            await eventually(
+              () => expect(itemFor(views.at(-1), task)).toMatchObject({ state: 'doing', waiting: [] }),
+              settle,
+            );
+          } finally {
+            stop();
           }
         },
       );

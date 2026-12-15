@@ -50,7 +50,10 @@ const STANDING: SpaceStanding = {
   creator: ANN,
 };
 
-/** Moves into `done` need two; into `archived`, a topic somewhere — and there is none. */
+/**
+ * Moves into `done` need two; into `archived`, a topic somewhere — and there is none; into `signed`,
+ * whoever fills an app's `signer` slot, which this space has not wired.
+ */
 const REVIEW: WorkflowDefinition = {
   name: 'review',
   entities: ['TaskBlock'],
@@ -59,12 +62,14 @@ const REVIEW: WorkflowDefinition = {
     { name: 'inReview' },
     { name: 'done', requires: [{ kind: 'approvals', count: 2 }] },
     { name: 'archived', requires: [{ kind: 'evidence', entity: 'Topic', min: 1 }] },
+    { name: 'signed', requires: [{ kind: 'approvals', count: 1, from: { slot: 'signer' } }] },
   ],
   transitions: [
     { from: 'draft', to: 'inReview' },
     { from: 'inReview', to: 'done' },
     { from: 'inReview', to: 'draft' },
     { from: 'inReview', to: 'archived' },
+    { from: 'inReview', to: 'signed' },
   ],
 };
 
@@ -327,7 +332,14 @@ describe('canAt agrees with the writes', () => {
 
   it('reached every kind of action and every reason between them', () => {
     expect([...seen.kinds].sort()).toEqual(['add', 'delete', 'edit', 'propose', 'remove', 'start', 'vote']);
-    expect([...seen.reasons].sort()).toEqual(['append-only', 'condition', 'needs-agreement', 'not-permitted', 'unmet']);
+    expect([...seen.reasons].sort()).toEqual([
+      'append-only',
+      'condition',
+      'needs-agreement',
+      'not-permitted',
+      'unmet',
+      'unwired',
+    ]);
   });
 
   it('names an ask as the engine does: a vote once somebody else has asked, a proposal from the one who asked', async () => {

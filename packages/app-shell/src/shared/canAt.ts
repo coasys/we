@@ -34,8 +34,11 @@ import {
   flowActionOf,
   type FlowVerb,
   isFlowAction,
+  isSlotRef,
   POLICY_EDIT,
   type Refusal,
+  type SlotRef,
+  unwiredSlotOf,
   WIRING_EDIT,
   type WorkflowDefinition,
   type WorkflowItem,
@@ -111,6 +114,8 @@ export interface CanEntry {
   /** Closed or pending: the reason, as the refusing spec names it, and its sentence. */
   why?: string;
   message?: string;
+  /** Closed as `unwired`: the app's slot the step counts, which no role in the space fills yet. */
+  slot?: string;
 }
 
 /** The answer for one record, or for the space when no record is named. */
@@ -187,6 +192,7 @@ const ENTITY_ACTION = /^([A-Za-z][A-Za-z0-9_]*)\.(?:(create|edit|delete)|([A-Za-
 const FLOW_WORDS: Record<string, string> = {
   'not-allowed': 'It cannot move there from where it is.',
   unmet: 'Not yet — what that step asks for is not there.',
+  unwired: 'Not yet — nobody in this space fills the slot that step counts.',
 };
 
 const idOf = (value: unknown): string | undefined =>
@@ -440,6 +446,9 @@ function judgeFlow(
   if (!definition || !to || verb === 'complete') return { open: entry };
   if (!allowedMoves(definition, standing).includes(to)) return { closed: closedFor(entry, 'not-allowed') };
   const target = definition.states.find((s) => s.name === to);
+  // A step counting an app's slot that the space has not wired: nobody can agree to it, as engines refuse it.
+  const slot = unwiredSlotOf(target);
+  if (slot) return { closed: { ...closedFor(entry, 'unwired'), slot } };
   const evidence = evidenceHolds(facts, evidenceFor(target), id);
   if (evidence === false) return { closed: closedFor(entry, 'unmet') };
   const ask = item?.waiting.find((w) => w.to === to);
@@ -482,12 +491,13 @@ function eligible(facts: CanFacts, query: AgentQuery, id: string | undefined): S
 
 function countsOf(
   facts: CanFacts,
-  approvals: { count: number; from?: AgentQuery },
+  approvals: { count: number; from?: AgentQuery | SlotRef },
   approvers: readonly string[],
   id: string | undefined,
   dids: ReadonlySet<string>,
 ): NonNullable<CanEntry['counts']> {
   if (!approvals.from) return { yes: true, agreed: new Set(approvers).size, need: approvals.count };
+  if (isSlotRef(approvals.from)) return { yes: false, agreed: 0, need: approvals.count };
   const counted = eligible(facts, approvals.from, id);
   if (!counted) return { yes: null, agreed: null, need: approvals.count };
   return {

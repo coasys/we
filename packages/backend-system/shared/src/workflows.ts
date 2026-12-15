@@ -78,14 +78,37 @@ export interface AgentQuery {
  */
 export type Via = { relation: string } | { field: string };
 
+/**
+ * Who counts, named by a slot of the app the workflow came with — `reviewer` — rather than by the
+ * space's own words. An app cannot know what a community calls its positions, so it declares the slots
+ * its workflows need and each space wires them to its own roles and kinds of involvement (a `Wiring`
+ * record). The host fills a wired slot in before installing the workflow, with the query its wiring
+ * says; a slot still in a definition an engine holds is one the space has not wired.
+ *
+ * **An unwired slot matches nobody**: an ask for a move into a state that counts it is refused
+ * (`unwired`), since nobody's agreement could ever move the record there.
+ */
+export interface SlotRef {
+  /** The slot's name, as the app declares it: lowercase letters, digits and `-`. */
+  slot: string;
+}
+
 /** Distinct agents who count must ask for the move. */
 export interface ApprovalsRequirement {
   kind: 'approvals';
   /** At least 1. */
   count: number;
-  /** Who counts. Absent, anybody does. */
-  from?: AgentQuery;
+  /** Who counts: records naming them, or a slot of the app the workflow came with. Absent, anybody does. */
+  from?: AgentQuery | SlotRef;
 }
+
+/** Whether who counts is named by a slot rather than by records. */
+export function isSlotRef(from: AgentQuery | SlotRef | undefined): from is SlotRef {
+  return typeof (from as SlotRef | undefined)?.slot === 'string';
+}
+
+/** A slot's name: lowercase letters, digits and `-`, starting with a letter. */
+export const SLOT_NAME = /^[a-z][a-z0-9-]*$/;
 
 /**
  * Records matching a query must exist — "a document attached", "a comment from a reviewer" — or, with
@@ -232,6 +255,12 @@ export type MoveResult =
    */
   | { outcome: 'refused'; reason: 'not-allowed' | 'unmet'; state: string | null }
   /**
+   * Nothing written: who counts toward entering the state is a slot of the app the workflow came with
+   * that this space has not wired to one of its roles or kinds of involvement ({@link SlotRef}), so
+   * nobody's ask could count.
+   */
+  | { outcome: 'refused'; reason: 'unwired'; slot: string; state: string | null }
+  /**
    * Nothing written: the space's policy does not let the caller ask for this move, or put the record
    * into the workflow. `reason` is the policy's own (`not-permitted`, `condition`, `unreadable`, …),
    * and `refusal` the whole of it.
@@ -366,6 +395,11 @@ export function validateWorkflowDefinition(
           `"${state.name}" asks for ${requirement.count} approvals; it must be a whole number, at least 1.`,
         );
       }
+      if (requirement.kind === 'approvals' && isSlotRef(requirement.from) && !SLOT_NAME.test(requirement.from.slot)) {
+        problems.push(
+          `"${state.name}" counts the slot "${requirement.from.slot}", which is not a slot name: lowercase letters, digits and "-".`,
+        );
+      }
       if (requirement.kind === 'evidence') {
         const min = requirement.min ?? 1;
         if (!(Number.isInteger(min) && min >= 0))
@@ -408,11 +442,21 @@ export function isFinalState(definition: WorkflowDefinition, state: string): boo
 }
 
 /** How many approvals entering a state takes, and from whom. One from anybody when it says nothing. */
-export function approvalsFor(state: WorkflowState | undefined): { count: number; from?: AgentQuery } {
+export function approvalsFor(state: WorkflowState | undefined): { count: number; from?: AgentQuery | SlotRef } {
   const rule = state?.requires?.find((r): r is ApprovalsRequirement => r.kind === 'approvals');
   return rule
     ? { count: Math.max(1, Math.floor(rule.count)), ...(rule.from ? { from: rule.from } : {}) }
     : { count: 1 };
+}
+
+/**
+ * The slot entering a state counts and this space has not wired, or `undefined`: a move into it is
+ * refused `unwired`, after whether the move exists and before its evidence, by every engine and by
+ * `canAt`.
+ */
+export function unwiredSlotOf(state: WorkflowState | undefined): string | undefined {
+  const { from } = approvalsFor(state);
+  return isSlotRef(from) ? from.slot : undefined;
 }
 
 /** The evidence entering a state takes. */

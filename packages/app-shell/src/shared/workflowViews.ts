@@ -10,11 +10,12 @@ import type {
   ApprovalsRequirement,
   EvidenceRequirement,
   Move,
+  SlotRef,
   Via,
   WorkflowDefinition,
   WorkflowItem,
 } from '@we/backend-shared';
-import { allowedMoves, approvalsFor, evidenceFor } from '@we/backend-shared';
+import { allowedMoves, approvalsFor, evidenceFor, isSlotRef, unwiredSlotOf } from '@we/backend-shared';
 
 import { subjectOfEvidence } from './evidenceSubjects';
 import { finalStates, toLanes, walkOf, type WorkflowLanes, type WorkflowSequenceRule } from './kernels/workflowLanes';
@@ -29,8 +30,8 @@ export function involvementRole(kind: string): AgentQuery {
 }
 
 /** The involvement kind a role names, when it is the one {@link involvementRole} writes. */
-export function kindOf(role: AgentQuery | undefined): string {
-  if (!role || role.entity !== 'Involvement' || role.recordField !== 'node') return '';
+export function kindOf(role: AgentQuery | SlotRef | undefined): string {
+  if (!role || isSlotRef(role) || role.entity !== 'Involvement' || role.recordField !== 'node') return '';
   const kind = role.where?.kind;
   return typeof kind === 'string' ? kind : '';
 }
@@ -164,6 +165,12 @@ export function refusalWords(
       ? `From ${labels.state(from)} it can only move to ${orList(allowed)}.`
       : `Nothing moves on from ${labels.state(from)}.`;
   }
+  if (reason === 'unwired') {
+    const slot = unwiredSlotOf(definition.states.find((s) => s.name === to));
+    return slot
+      ? `Not yet — ${labels.state(to)} counts the app’s “${slot}”, which no role in this space fills yet.`
+      : null;
+  }
   if (reason === 'unmet') {
     const evidence = evidenceFor(definition.states.find((s) => s.name === to));
     if (!evidence.length) return null;
@@ -174,9 +181,15 @@ export function refusalWords(
 
 function stepView(definition: WorkflowDefinition, name: string, labels: WorkflowLabels, finals: Set<string>): StepView {
   const state = definition.states.find((s) => s.name === name);
-  const approvals: { count: number; from?: AgentQuery } = approvalsFor(state);
+  const approvals = approvalsFor(state);
   const kind = kindOf(approvals.from);
-  const approverLabel = approvals.from ? (kind ? labels.kind(kind) : approvals.from.entity) : '';
+  const approverLabel = !approvals.from
+    ? ''
+    : isSlotRef(approvals.from)
+      ? `whoever fills “${approvals.from.slot}”`
+      : kind
+        ? labels.kind(kind)
+        : approvals.from.entity;
   const evidence = evidenceFor(state).map((requirement): EvidenceView => ({
     entity: requirement.entity,
     via: viaOf(requirement.via),

@@ -148,6 +148,23 @@ describe('fromShaclFlow', () => {
     expect(fromShaclFlow(toShaclFlow(FLOW))).toEqual(FLOW);
   });
 
+  it('keeps a slot the space has not wired, as a class no record is of, and reads it back by name', () => {
+    const unwired: WorkflowDefinition = {
+      ...FLOW,
+      states: [
+        { name: 'todo' },
+        { name: 'done', requires: [{ kind: 'approvals', count: 2, from: { slot: 'reviewer' } }] },
+      ],
+      transitions: [{ from: 'todo', to: 'done' }],
+    };
+    expect(rules(unwired).done).toEqual({
+      n: 2,
+      fromRole: { className: 'we://unwired-slot/reviewer', where: {}, didProperty: '' },
+    });
+    expect(fromShaclFlow(toShaclFlow(unwired))).toEqual(unwired);
+    expect(isEditable(toShaclFlow(unwired))).toBe(true);
+  });
+
   it('calls a flow WE wrote editable, and one carrying what the contract cannot hold not', () => {
     expect(isEditable(toShaclFlow(FLOW))).toBe(true);
     const foreign = toShaclFlow(FLOW);
