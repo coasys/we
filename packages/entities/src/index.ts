@@ -132,6 +132,7 @@ export { decodeFileAsString, decodeFileAsJson, decodeJsonFile, encodeJsonFileDat
 export { createJsonShapeStore } from './shapeStore';
 export { decodeTemplateFile, encodeTemplateFile, type StoredSchema, TEMPLATE_FILE_NAME } from './utils/templateFile';
 export {
+  ALWAYS_INTERPRETED,
   collectionInterpretationDefaults,
   entityListOf,
   LEGACY_INTERPRETATION_TARGETS,

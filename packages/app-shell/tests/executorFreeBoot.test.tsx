@@ -4215,7 +4215,8 @@ describe('what a collection interprets', () => {
       .targets(root)
       .filter((t) => t.selected)
       .map((t) => t.entity);
-    expect([...mine()[0].classes].sort()).toEqual([...decided].sort());
+    // Connections are always looked for, so no chip decides them.
+    expect([...mine()[0].classes].sort()).toEqual([...decided, 'Relationship'].sort());
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(mine()).toHaveLength(1);
     expect(removed).not.toContain(watchId(root));
@@ -4644,7 +4645,7 @@ describe('what a collection interprets', () => {
     // Registered on Here's dataset, with Here's call's own list — not Elsewhere's.
     const registered = port.registrations.find((r) => r.watchId === watchId(call.id));
     expect(registered?.dataset).toBe(handleA);
-    expect(registered?.classes).toEqual(['TaskBlock']);
+    expect(registered?.classes).toEqual(['Relationship', 'TaskBlock']);
   }, 15000);
 
   it('refuses a call whose own switch is off, though the space on screen’s is on', async () => {
@@ -4891,7 +4892,7 @@ describe('what a collection interprets', () => {
     await kernel().runOnCollection(call.id);
 
     expect(requests).toHaveLength(1);
-    expect(requests[0].classes).toEqual(['EventBlock']);
+    expect(requests[0].classes).toEqual(['EventBlock', 'Relationship']);
   }, 15000);
 
   /*
@@ -5002,7 +5003,7 @@ describe('what a collection interprets', () => {
 
     expect(requests).toHaveLength(1);
     expect(requests[0].dataset).toBe(handleA);
-    expect(requests[0].classes).toEqual(['TaskBlock']);
+    expect(requests[0].classes).toEqual(['Relationship', 'TaskBlock']);
   }, 15000);
 
   /*
@@ -5082,9 +5083,9 @@ describe('what a collection interprets', () => {
     expect(saved).toHaveLength(1);
     const log = saved[0].text;
     expect(log).toContain('- Space: Made in');
-    expect(log).toContain('- Looking for, on this call: TaskBlock\n');
+    expect(log).toContain('- Looking for, on this call: Relationship, TaskBlock\n');
     // Candidate order, the way the picker's list reads — the export resolves by the same rule.
-    expect(log).toContain('- Space default: EventBlock, TaskBlock');
+    expect(log).toContain('- Space default: EventBlock, Relationship, TaskBlock');
     expect(log).toContain('- Interprets automatically as the call happens: yes');
   }, 15000);
 
@@ -5283,7 +5284,10 @@ describe('what a collection interprets', () => {
       expect(stores.records.entitiesLoaded()).toBe(false);
 
       await kernel().watchCollection(call.id, { dataset: a });
-      expect(port.registrations.find((r) => r.watchId === watchId(call.id))?.classes).toEqual(['Sighting']);
+      expect(port.registrations.find((r) => r.watchId === watchId(call.id))?.classes).toEqual([
+        'Relationship',
+        'Sighting',
+      ]);
     } finally {
       release();
       spy.mockRestore();
@@ -5321,7 +5325,7 @@ describe('what a collection interprets', () => {
     });
 
     await kernel().watchCollection(call.id, { dataset: a });
-    expect(port.registrations.find((r) => r.watchId === watchId(call.id))?.classes).toEqual(['Heron']);
+    expect(port.registrations.find((r) => r.watchId === watchId(call.id))?.classes).toEqual(['Relationship', 'Heron']);
   }, 15000);
 
   /*
@@ -5631,7 +5635,7 @@ describe('what a collection interprets', () => {
 
     const registered = port.registrations.find((r) => r.watchId === watchId(call.id));
     expect(registered?.dataset).toBe(handleA);
-    expect(registered?.classes).toEqual(['Sighting']);
+    expect(registered?.classes).toEqual(['Relationship', 'Sighting']);
   }, 15000);
 });
 

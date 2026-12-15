@@ -39,6 +39,28 @@
 export const LEGACY_INTERPRETATION_TARGETS = ['TaskBlock', 'EventBlock'];
 
 /**
+ * Models an extraction pass always writes, whatever a space or a conversation chose.
+ *
+ * A `Relationship` is what links the records a pass finds to each other and to what they were found
+ * in, so a pass without it leaves found records loose. It is not a choice: the resolvers below add it
+ * wherever it is a candidate and something else is looked for, and no screen offers it as a switch.
+ */
+export const ALWAYS_INTERPRETED = ['Relationship'];
+
+/**
+ * The candidates a list names, plus the always-on ones among them, in the candidates' order.
+ *
+ * Only alongside something else: a pass is shown the records of the models it looks for and no
+ * others, so `Relationship` on its own has nothing to connect. A list naming nothing extractable is
+ * still a conversation looking for nothing, and answers `[]`.
+ */
+const withAlwaysOn = (candidates: readonly string[], chosen: readonly string[]): string[] => {
+  const named = candidates.filter((entity) => chosen.includes(entity) && !ALWAYS_INTERPRETED.includes(entity));
+  if (named.length === 0) return [];
+  return candidates.filter((entity) => named.includes(entity) || ALWAYS_INTERPRETED.includes(entity));
+};
+
+/**
  * The entity names `Space.extractionTargets` or `CollectionBlock.extractionTargets` holds.
  *
  * `null` means "nothing was written" — or something that is not a list, which is no decision
@@ -51,7 +73,7 @@ export function entityListOf(value: unknown): string[] | null {
 
 /**
  * The models this space's new collections start with: its own list where it has one, else the
- * floor — narrowed to what is actually extractable here.
+ * floor — narrowed to what is actually extractable here, and with `ALWAYS_INTERPRETED` added.
  *
  * Narrowing matters beyond tidiness: a pass whose dataset has no shape for a listed model fails
  * `assertShapesInstalled` and takes the whole pass down, so a list naming a model since deleted, or
@@ -60,8 +82,7 @@ export function entityListOf(value: unknown): string[] | null {
  * whatever order somebody happened to tick things.
  */
 export function resolveSpaceInterpretationTargets(candidates: readonly string[], spaceTargets: unknown): string[] {
-  const chosen = entityListOf(spaceTargets) ?? LEGACY_INTERPRETATION_TARGETS;
-  return candidates.filter((entity) => chosen.includes(entity));
+  return withAlwaysOn(candidates, entityListOf(spaceTargets) ?? LEGACY_INTERPRETATION_TARGETS);
 }
 
 /**
@@ -75,7 +96,7 @@ export function resolveCollectionInterpretationTargets(
 ): string[] {
   const own = entityListOf(ownTargets);
   if (!own) return resolveSpaceInterpretationTargets(candidates, spaceTargets);
-  return candidates.filter((entity) => own.includes(entity));
+  return withAlwaysOn(candidates, own);
 }
 
 /** Whether one collection is extracted as it grows: its own answer, else the space's default. */

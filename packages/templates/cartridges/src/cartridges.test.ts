@@ -567,16 +567,18 @@ describe('the Coasys cartridge', () => {
       expect(ids).toEqual(['coasys-space', 'space::ours', 'mine']);
     });
 
-    // The tree has no rows for them: the pickers are where a template or a theme is worn and made.
-    it('leaves the templates and themes to their pickers, with none of their rows or actions in the tree', () => {
+    // The Look section draws them as the pickers do: the same ticked row, the same actions.
+    it("draws the templates and themes under Look with the pickers' rows and actions, and nowhere else", () => {
       const tree = JSON.stringify(treeSection);
-      expect(tree).not.toContain(JSON.stringify(templateChoice().selected));
-      expect(tree).not.toContain(JSON.stringify(themeChoice().selected));
-      expect(tree).not.toContain("'template|' + template.id");
-      expect(tree).not.toContain("'theme|' + theme.id");
+      const look = JSON.stringify((treeSection.children as { children?: unknown[] }[])[3].children?.at(-1));
+      expect(look).toContain(JSON.stringify(templateChoice().selected));
+      expect(look).toContain(JSON.stringify(themeChoice().selected));
+      expect(look).toContain("'template|' + template.id");
+      expect(look).toContain("'theme|' + theme.id");
       for (const action of [...templateChoice().actions, ...themeChoice().actions]) {
-        expect(tree).not.toContain(JSON.stringify(action.onClick));
+        expect(look).toContain(JSON.stringify(action.onClick));
       }
+      expect(tree.split("'template|' + template.id")).toHaveLength(2);
     });
   });
 
@@ -1177,11 +1179,13 @@ describe('the Coasys cartridge', () => {
     /** The "This space" row of Social DNA: the one the space's own shapes, flows and views sit under. */
     const thisSpaceRow = () => (sections()[2].tree.children as Node[])[1];
 
-    it('has three sections: Knowledge, the Space and Social DNA, with no Views section', () => {
+    it('has four sections: Knowledge, the Space, Social DNA and Look, with no Views section', () => {
       const found = sections();
-      expect(found.map((s) => s.title)).toEqual(['Knowledge', 'Space', 'Social DNA']);
+      expect(found.map((s) => s.title)).toEqual(['Knowledge', 'Space', 'Social DNA', 'Look']);
       expect(JSON.stringify(treeSection)).not.toContain('"Views","graph"');
       const [knowledge, space, dna] = found.map((s) => s.tree.children as Node[]);
+      // The space's own row says it is the root.
+      expect(JSON.stringify(knowledge[0])).toContain('"root"');
       // The space's own canvas row first, then one row for each canvas somebody made.
       expect(knowledge).toHaveLength(2);
       expect(knowledge[0].props?.value).toBe('knowledge|root');
@@ -1207,6 +1211,59 @@ describe('the Coasys cartridge', () => {
       const whole = JSON.stringify(treeSection);
       for (const gone of ['dnakind|policy', 'dnaprop|policy|', 'Built in', 'dnagroup|we'])
         expect(whole, gone).not.toContain(gone);
+    });
+
+    it("has a Look section: the templates and the themes, each with the pickers' edit action", () => {
+      const rows = sections()[3].tree.children as Node[];
+      expect(rows.map((r) => (r.type === '$each' ? r.props?.as : labelOf(r)))).toEqual([
+        'Templates',
+        'template',
+        'Themes',
+        'theme',
+      ]);
+      expect(JSON.stringify(rows[1])).toContain('shell.enterTemplateEditing');
+      expect(JSON.stringify(rows[1])).toContain('Edit this template');
+      expect(JSON.stringify(rows[3])).toContain('shell.enterThemeEditing');
+      expect(JSON.stringify(rows[3])).toContain('Edit this theme');
+      // Pressing a row wears it, as in the rail's pickers.
+      expect(JSON.stringify(treeSection)).toContain("startsWith(event.detail.value, 'template|')");
+    });
+
+    /*
+      A card can hold two placements on the canvas (two people placing it before either synced, or one
+      for another breakpoint). Knowledge is read from placements, so each would be a row: the same record
+      twice in the same place.
+    */
+    it('shows a card once in Knowledge however many placements it holds', () => {
+      const evaluate = (source: string, roots: Record<string, unknown>) =>
+        evaluateExpression(parseExpression(source), {
+          root: (name) => ({ bound: name in roots, value: roots[name] }),
+          call: (name, args) =>
+            listFunctions()
+              .find((f) => f.name === name)
+              ?.impl(args, { context: {}, stores: {} }),
+        });
+      const card = (id: string) => ({ id, kind: 'task', title: id });
+      const placement = (id: string, node: string) => ({ id, node: card(node), nodeType: 'Task' });
+      const local = {
+        knowledgePlacements: [
+          placement('p1', 'goal'),
+          placement('p2', 'goal'),
+          placement('p3', 'a'),
+          placement('p4', 'a'),
+        ],
+        // `a` is part of `goal`, said twice.
+        knowledgeLinks: [
+          { source: 'a', target: 'goal' },
+          { source: 'a', target: 'goal' },
+        ],
+      };
+      const items = (node: Node) => (node.props!.items as { $: string }).$;
+      const ids = (list: unknown) => (list as Array<{ node: { id: string } }>).map((p) => p.node.id);
+      const rootEach = look(sections()[0].tree.children![0], (n) => n.type === '$each' && n.props?.as === 'k0')!;
+      expect(ids(evaluate(items(rootEach), { local }))).toEqual(['goal']);
+      const underEach = look(rootEach, (n) => n.type === '$each' && n.props?.as === 'k1')!;
+      expect(ids(evaluate(items(underEach), { local, k0: local.knowledgePlacements[0] }))).toEqual(['a']);
     });
 
     /*
@@ -1255,7 +1312,7 @@ describe('the Coasys cartridge', () => {
       const list = kids[kids.length - 1];
       expect(JSON.stringify(list)).toContain("'view|' + entry.slot.id + '|' + entry.option.id");
       expect(JSON.stringify(list)).toContain('Edit this view');
-      expect(JSON.stringify(list)).not.toContain('Remove from Space');
+      expect(JSON.stringify(list)).not.toContain('Unpin from space');
       // Every view of every slot is listed there, and the row counts them; it always opens.
       expect(JSON.stringify(thisSpace)).toContain('count(flat(spaceSettings.viewSlots');
       expect(thisSpace.props?.expandable).toBe(true);
@@ -1416,16 +1473,18 @@ describe('the Coasys cartridge', () => {
         }
       });
 
-      it('has a remove action on a placed row, for an admin only, and none under Social DNA', () => {
+      it('has an unpin action (a pin, not an X) on a placed row, for an admin only, and none under Social DNA', () => {
         const row = look(list().props?.then, (n) => n.type === 'we-tree-item')!;
-        const remove = look(row, (n) => n.type === 'we-tooltip' && n.props?.content === 'Remove from Space')!;
+        const remove = look(row, (n) => n.type === 'we-tooltip' && n.props?.content === 'Unpin from space')!;
         expect(remove).toBeDefined();
         const button = look(remove, (n) => n.type === 'we-button')!;
+        expect(JSON.stringify(button)).toContain('push-pin-slash');
+        expect(JSON.stringify(button)).not.toContain('"name":"x"');
         expect((button.props?.onClick as { $invoke: string }).$invoke).toBe('ops.core.removePlacedView');
         const gated = look(row, (n) => n.type === '$if' && n.props?.then === remove)!;
         expect((gated.props?.condition as { $: string }).$).toBe('spaceSettings.canAdministerCurrentSpace');
         const dna = JSON.stringify(sections()[2].tree);
-        expect(dna).not.toContain('Remove from Space');
+        expect(dna).not.toContain('Unpin from space');
         expect(dna).not.toContain('ops.core.removePlacedView');
       });
 

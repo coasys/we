@@ -1213,7 +1213,7 @@ const interpretationTargetsSection: SchemaNode = {
           children: [
             {
               type: '$each',
-              props: { items: { $: 'recordTypes.interpretable' }, as: 'candidate' },
+              props: { items: { $: "recordTypes.interpretable.filter(c, c != 'Relationship')" }, as: 'candidate' },
               children: [
                 {
                   type: 'Row',
@@ -1235,24 +1235,13 @@ const interpretationTargetsSection: SchemaNode = {
               ],
             },
             /*
-              What a connection can reach, said where the choice is made.
-
-              A pass is shown the existing records of the models it is looking for and no others, so a
-              connection can only join things of those models. Relationship on its own therefore finds
-              nothing to connect, every pass, with nothing anywhere saying why.
+              Relationship is not a row above: it is always on (`ALWAYS_INTERPRETED`), so found records
+              are always linked. Said once, where the choices are, so its absence is not a puzzle.
             */
             {
-              type: '$if',
-              props: {
-                condition: { $: "'Relationship' in weApp.spaces.interpretationTargets" },
-                then: {
-                  type: 'we-text',
-                  props: { variant: 'footnote', color: 'text-faint' },
-                  children: [
-                    'Relationship connects things of the other models switched on here, new or already found. On its own it has nothing to connect.',
-                  ],
-                },
-              },
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-faint' },
+              children: ['Connections between what is found are always added.'],
             },
           ],
         },
