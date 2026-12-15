@@ -49,26 +49,28 @@ export async function check({ evaluate, partStyle, screenshot }) {
   });
   if (exported !== 'call-1') problems.push(`the export button gave ${exported}, not call-1`);
 
-  // The Interpretation button does what its rail entry does in WE: it launches the panel's dock.
-  const launched = await evaluate(async () => {
-    const button = [...document.querySelectorAll('we-button')].find(
-      (b) => b.getAttribute('label') === 'Interpretation' || b.label === 'Interpretation',
-    );
+  // The Interpretation button opens the call page's own drawer, and shuts it on a second press.
+  const drawer = await evaluate(async () => {
+    const find = () =>
+      [...document.querySelectorAll('we-button')].find(
+        (b) => b.getAttribute('label') === 'Interpretation' || b.label === 'Interpretation',
+      );
+    const button = find();
     if (!button) return 'no button';
-    const expanded = button.expanded;
+    const before = button.expanded;
     button.click();
     await new Promise((r) => setTimeout(r, 50));
-    return { id: globalThis.__launched ?? 'not called', expanded };
+    const open = find()?.expanded;
+    find()?.click();
+    await new Promise((r) => setTimeout(r, 50));
+    return { before, open, shut: find()?.expanded };
   });
-  if (launched === 'no button') {
+  if (drawer === 'no button') {
     problems.push('no Interpretation button');
-  } else {
-    if (launched.id !== 'transcribe:interpretation') {
-      problems.push(`the Interpretation button launched ${launched.id}, not transcribe:interpretation`);
-    }
-    if (launched.expanded !== false) {
-      problems.push(`the Interpretation button's expanded is ${launched.expanded}, not false`);
-    }
+  } else if (drawer.before !== false || drawer.open !== true || drawer.shut !== false) {
+    problems.push(
+      `the Interpretation drawer went ${drawer.before} → ${drawer.open} → ${drawer.shut}, not false → true → false`,
+    );
   }
 
   return problems;
