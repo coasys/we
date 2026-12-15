@@ -1296,6 +1296,39 @@ describe('the Coasys cartridge', () => {
     });
 
     /*
+      A card connected to two cards was a row under each, with one value, so choosing it lit both. The
+      tree gives each card one parent: the first card it is connected to.
+    */
+    it('shows a card connected to several cards once, under the first of them', () => {
+      const evaluate = (source: string, roots: Record<string, unknown>) =>
+        evaluateExpression(parseExpression(source), {
+          root: (name) => ({ bound: name in roots, value: roots[name] }),
+          call: (name, args) =>
+            listFunctions()
+              .find((f) => f.name === name)
+              ?.impl(args, { context: {}, stores: {} }),
+        });
+      const placement = (id: string) => ({ id: `p-${id}`, node: { id, kind: 'task', title: id }, nodeType: 'Task' });
+      const local = {
+        knowledgePlacements: ['goal', 'other', 'a'].map(placement),
+        // `a` is part of `goal` and of `other`.
+        knowledgeLinks: [
+          { source: 'a', target: 'goal' },
+          { source: 'a', target: 'other' },
+        ],
+      };
+      const items = (node: Node) => (node.props!.items as { $: string }).$;
+      const ids = (list: unknown) => (list as Array<{ node: { id: string } }>).map((p) => p.node.id);
+      const rootEach = look(sections()[0].tree.children![0], (n) => n.type === '$each' && n.props?.as === 'k0')!;
+      expect(ids(evaluate(items(rootEach), { local }))).toEqual(['goal', 'other']);
+      const underEach = look(rootEach, (n) => n.type === '$each' && n.props?.as === 'k1')!;
+      const under = (parent: number) =>
+        ids(evaluate(items(underEach), { local, k0: local.knowledgePlacements[parent] }));
+      expect(under(0)).toEqual(['a']);
+      expect(under(1)).toEqual([]);
+    });
+
+    /*
       Shapes, Flows and Views under a bundle are section headers, not items: marked `heading` so the tree
       never lights them, gives them no pointer and keeps them out of keyboard travel.
     */

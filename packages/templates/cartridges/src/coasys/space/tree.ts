@@ -183,13 +183,19 @@ const PLACED = [
   '.filter(p, indexOf(local.knowledgePlacements.map(q, q.node.id), p.node.id) == indexOf(local.knowledgePlacements, p))',
 ].join('');
 
-/** Truthy when `id` has a connection to another card on the canvas, so it sits under that card. */
-const POINTS_ON = (id: string) =>
-  `local.knowledgeLinks.exists(l, l.source == ${id} && l.target != ${id} && ${PLACED}.exists(q, q.node.id == l.target))`;
+/** The cards on the canvas that `id` has a connection to, in the order the connections were read. */
+const POINTS_AT = (id: string) =>
+  `local.knowledgeLinks.filter(l, l.source == ${id} && l.target != ${id} && ${PLACED}.exists(q, q.node.id == l.target)).map(l, l.target)`;
 
-/** The cards with a connection to `id`. */
-const UNDER = (id: string) =>
-  `${PLACED}.filter(c, c.node.id != ${id} && local.knowledgeLinks.exists(l, l.target == ${id} && l.source == c.node.id))`;
+/** Truthy when `id` has a connection to another card on the canvas, so it sits under that card. */
+const POINTS_ON = (id: string) => `count(${POINTS_AT(id)}) > 0`;
+
+/**
+ * The cards that sit under `id`. A tree has one parent per row: a card connected to several cards sits
+ * under the first of them only, else it is a row under each, the same value lit in several places. Its
+ * other connections are lines on the canvas.
+ */
+const UNDER = (id: string) => `${PLACED}.filter(c, ${POINTS_AT('c.node.id')}[0] == ${id})`;
 
 /** How deep the tree nests: a cycle of connections stops here. */
 const KNOWLEDGE_DEPTH = 5;
