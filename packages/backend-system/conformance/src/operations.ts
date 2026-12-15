@@ -49,7 +49,11 @@ import {
 import { CORE_MANIFEST, CORE_OPERATIONS } from '@we/entities/manifest';
 import { beforeEach, describe, expect, it } from 'vitest';
 
+import { runCase } from '../runners/operations.mjs';
+import { expectCaseMatches } from './expectCase';
 import type { ConformanceHarness, ConformanceSubject } from './index';
+import { coreCalls } from './suites/effects';
+import { operationsHeader, type VectorSetHeader } from './vectorSets';
 
 /** The namespace the cases' operations are registered under. */
 export const VECTOR_NAMESPACE = 'conformance';
@@ -305,8 +309,7 @@ export const isRetired = (vector: OperationVector | RetiredVector): vector is Re
 export type VectorInput = Omit<OperationVector, 'outcome' | 'records'>;
 
 /** The whole file: what every case shares, and the cases. */
-export interface OperationVectorFile {
-  version: 2;
+export interface OperationVectorFile extends VectorSetHeader {
   /** Every entity a case names, and every entity those relate to, by name. */
   entities: Record<string, VectorEntity>;
   /** The access-control entities: no operation may write one. */
@@ -3834,21 +3837,6 @@ const sortedKeys = <T>(record: Record<string, T>): Record<string, T> =>
       .map((key) => [key, record[key]]),
   );
 
-/** WE's own operations a case's operations call, at any depth, by qualified name, sorted. */
-function coreCalls(operations: Record<string, OperationDefinition>): Record<string, OperationDefinition> {
-  const found: Record<string, OperationDefinition> = {};
-  const visit = (current: OperationDefinition) => {
-    for (const name of callsOf(current)) {
-      const callee = name.startsWith('core.') ? CORE_OPERATIONS[name.slice('core.'.length)] : undefined;
-      if (!callee || name in found) continue;
-      found[name] = callee;
-      visit(callee);
-    }
-  };
-  for (const op of Object.values(operations)) visit(op);
-  return sortedKeys(found);
-}
-
 type StepBody = {
   entity?: unknown;
   oneOf?: unknown[];
@@ -4213,7 +4201,12 @@ export const OPERATION_VECTOR_SUITES = [FORMAT_VECTOR_SUITE, CORE_VECTOR_SUITE] 
 /** A file's shared sections, as the cases written here need them. */
 export function vectorContext(suite: OperationVectorSuite = FORMAT_VECTOR_SUITE): Omit<OperationVectorFile, 'cases'> {
   return {
-    version: 2,
+    ...operationsHeader(
+      suite.profile === 'format' ? './operations.schema.json' : '../operations.schema.json',
+      suite.profile === 'format'
+        ? 'The operations format’s rules as cases, over a few neutral entities and operations written for the suite. For each case, on a fresh dataset holding entities: seed dataset, register the manifest and calls, invoke operation under policy (as a workflow’s completion when the case has completion: its args read from this and receipt, its reads and writes held to the closed list), observe, and compare { outcome, records } with the case’s.'
+        : 'WE’s core operations as cases, over WE’s entities, under the same rules as the format’s file: seed, register, invoke, observe, and compare { outcome, records } with the case’s.',
+    ),
     entities: vectorEntities(suite.cases, suite.schemas),
     protectedEntities: VECTOR_PROTECTED_ENTITIES,
     policy: suite.policy,
@@ -4322,7 +4315,9 @@ function describeSuite(name: string, suite: OperationVectorSuite, harness: Confo
         expect(vector, `no vector recorded for ${c.id}`).toBeDefined();
         // The case as written must still be the case as recorded, or the vector is stale.
         expect(vectorOf(c, { outcome: vector!.outcome, records: vector!.records })).toEqual(vector);
-        expect(await runVector(subject, file, vector!)).toEqual({ outcome: vector!.outcome, records: vector!.records });
+        // Run as any implementation runs it: the runner hands the case to run(file, case), and compares by the file's rule.
+        const run = (f: unknown, v: unknown) => runVector(subject, f as OperationVectorFile, v as OperationVector);
+        expectCaseMatches(await runCase(file, vector!, { run }), file.compare);
       };
       const gap = harness.knownGaps?.[id];
       const intermittent = harness.knownIntermittent?.[id];

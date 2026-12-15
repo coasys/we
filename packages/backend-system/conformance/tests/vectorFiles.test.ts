@@ -15,7 +15,7 @@ import { describe, expect, it } from 'vitest';
 const VECTORS = fileURLToPath(new URL('../vectors/', import.meta.url));
 
 /** The families whose files are self-describing. */
-const PORTABLE_FAMILIES = ['policy'] as const;
+const PORTABLE_FAMILIES = ['policy', 'operations'] as const;
 
 const read = (path: string): unknown => JSON.parse(readFileSync(path, 'utf8'));
 
@@ -33,11 +33,30 @@ function filesOf(folder: string): string[] {
 function schemaErrors(file: string): string[] {
   const vectors = read(file) as { $schema?: unknown };
   if (typeof vectors.$schema !== 'string') return ['names no schema in $schema'];
-  const ajv = new Ajv2020({ allErrors: true, strict: true });
+  const ajv = new Ajv2020({ allErrors: true, strict: true, allowUnionTypes: true });
   const validate = ajv.compile(read(join(dirname(file), vectors.$schema)) as object);
   if (validate(vectors)) return [];
   return (validate.errors ?? []).map((e) => `${e.instancePath || '/'} ${e.message ?? ''}`.trim());
 }
+
+/** Every schema of every family, by path. */
+const SCHEMAS = PORTABLE_FAMILIES.flatMap((family) =>
+  readdirSync(join(VECTORS, family))
+    .filter((name) => name.endsWith('.schema.json'))
+    .map((name) => join(VECTORS, family, name)),
+);
+
+describe('vector schemas', () => {
+  it('say the same of what every file shares: the version, the comparison rule, a pointer', () => {
+    // Each schema stands alone, so an implementer can take one family's; the shared part is copied, and held equal here.
+    const shared = (path: string) => {
+      const defs = (read(path) as { $defs: Record<string, unknown> }).$defs;
+      return { semver: defs.semver, compare: defs.compare, pointer: defs.pointer };
+    };
+    const first = shared(SCHEMAS[0]);
+    for (const path of SCHEMAS) expect(shared(path), relative(VECTORS, path)).toEqual(first);
+  });
+});
 
 for (const family of PORTABLE_FAMILIES)
   describe(`${family} vectors`, () => {

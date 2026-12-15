@@ -1,5 +1,16 @@
 {
-  "version": 2,
+  "$schema": "../operations.schema.json",
+  "family": "operations",
+  "version": "1.1.0",
+  "spec": {
+    "name": "operations",
+    "version": "1.4"
+  },
+  "about": "WE’s core operations as cases, over WE’s entities, under the same rules as the format’s file: seed, register, invoke, observe, and compare { outcome, records } with the case’s.",
+  "compare": {
+    "ignore": [],
+    "unordered": []
+  },
   "entities": {
     "Amendment": {
       "properties": {

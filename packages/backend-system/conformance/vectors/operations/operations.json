@@ -1,5 +1,16 @@
 {
-  "version": 2,
+  "$schema": "./operations.schema.json",
+  "family": "operations",
+  "version": "1.1.0",
+  "spec": {
+    "name": "operations",
+    "version": "1.4"
+  },
+  "about": "The operations format’s rules as cases, over a few neutral entities and operations written for the suite. For each case, on a fresh dataset holding entities: seed dataset, register the manifest and calls, invoke operation under policy (as a workflow’s completion when the case has completion: its args read from this and receipt, its reads and writes held to the closed list), observe, and compare { outcome, records } with the case’s.",
+  "compare": {
+    "ignore": [],
+    "unordered": []
+  },
   "entities": {
     "Card": {
       "properties": {

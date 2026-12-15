@@ -1,7 +1,8 @@
 /**
  * The operation suites that need no backend, held to the committed files twice over: each file
- * re-records to what is committed, and each case is run again from the file alone, as another
- * implementation would run it, through the reference's own functions.
+ * re-records to what is committed, and each case is run again from the file alone, through
+ * `runners/operations.mjs` (the runner any implementation uses) with the reference's own functions
+ * bound to its contract.
  */
 import { readFileSync } from 'node:fs';
 
@@ -9,14 +10,54 @@ import type { OperationDefinition } from '@we/backend-shared';
 import { CORE_MANIFEST, CORE_OPERATIONS } from '@we/entities/manifest';
 import { describe, expect, it } from 'vitest';
 
+import {
+  type OperationsFile,
+  type OperationsImplementation,
+  readOperationsFile,
+  runCase,
+} from '../runners/operations.mjs';
+import { expectCaseMatches } from '../src/expectCase';
 import { FORMAT_ENTITIES, isRetired, OPERATION_VECTOR_SUITES, readOperationVectors } from '../src/operations';
-import { type EffectCase, permissionOf, recordEffects, summaryOf } from '../src/suites/effects';
+import { recordEffects, summaryOf } from '../src/suites/effects';
 import { derivedId, type IdCase, recordIds, segmentsOf } from '../src/suites/ids';
-import { fromNQuads, OPERATIONS_CONTEXT_PATH, recordRdf, summaryNQuads, toNQuads } from '../src/suites/rdf';
+import {
+  fromNQuads,
+  OPERATIONS_CONTEXT_PATH,
+  type OperationsDocument,
+  recordRdf,
+  summaryNQuads,
+  toNQuads,
+} from '../src/suites/rdf';
 import { recordStaticChecks, staticIssues } from '../src/suites/staticChecks';
 
 const load = <T>(name: string): T =>
   JSON.parse(readFileSync(new URL(`../vectors/operations/${name}`, import.meta.url), 'utf8')) as T;
+const loadFile = (name: string): OperationsFile =>
+  readOperationsFile(new URL(`../vectors/operations/${name}`, import.meta.url));
+
+type Operations = Record<string, OperationDefinition>;
+
+/** WE's reference, bound to the runner's contract: what another implementation writes for itself. */
+const WE: OperationsImplementation = {
+  check: (file, c) => {
+    const { entities, namespace } = file as { entities: Record<string, unknown>; namespace: string };
+    return staticIssues((c as { operations: Record<string, unknown> }).operations, entities, namespace);
+  },
+  summarise: (operation, calls) =>
+    summaryOf({ operation: operation as OperationDefinition, calls: calls as Operations }),
+  deriveId: (c) => derivedId(c as IdCase),
+  toNQuads: (document) => toNQuads(document as OperationsDocument),
+  fromNQuads: (nquads) => fromNQuads(nquads),
+  effectNQuads: (name, operation, calls) =>
+    summaryNQuads(name, summaryOf({ operation: operation as OperationDefinition, calls: calls as Operations })),
+};
+
+/** Run each case of a file through the runner, one test each. */
+function eachCase(name: string, title: (c: { id: string }) => string) {
+  const file = loadFile(name);
+  for (const c of file.cases as { id: string }[])
+    it(title(c), async () => expectCaseMatches(await runCase(file, c, WE), file.compare));
+}
 
 /** JSON compared as values: an object's keys in any order. */
 const canonical = (value: unknown): unknown =>
@@ -37,12 +78,11 @@ describe('static-checks.json', () => {
     expect(recordStaticChecks()).toEqual(file);
   });
 
-  for (const c of file.cases)
-    it(`${c.id}: ${c.refused ? 'refused at its paths' : 'accepted'}`, () => {
-      const paths = staticIssues(c.operations);
-      expect(paths.length > 0).toBe(c.refused);
-      expect(paths).toEqual(c.paths);
-    });
+  eachCase('static-checks.json', (c) => `${c.id}: refused or accepted, as the file says`);
+
+  it('the reference refuses each case at the paths the file records', () => {
+    for (const c of file.cases) expect(staticIssues(c.operations), c.id).toEqual(c.paths);
+  });
 
   it('has a refused case for every check the spec lists, and one that passes', () => {
     const refused = new Set(file.cases.filter((c) => c.refused).map((c) => c.check));
@@ -62,12 +102,7 @@ for (const [name, profile] of [
       expect(recordEffects(profile)).toEqual(file);
     });
 
-    for (const c of file.cases)
-      it(`${c.id}: the summary and what invoking it needs`, () => {
-        const summary = summaryOf(c as unknown as EffectCase);
-        expect(summary).toEqual(c.summary);
-        expect(permissionOf(summary, file.groups)).toEqual(c.permission);
-      });
+    eachCase(name, (c) => `${c.id}: the summary and what invoking it needs`);
   });
 
 describe('ids.json', () => {
@@ -78,7 +113,7 @@ describe('ids.json', () => {
   });
 
   for (const c of file.cases)
-    it(`${c.id}: ${c.result}`, async () => {
+    it(`${c.id}: framed as the spec words it`, async () => {
       // The framing as the spec words it, written out here rather than taken from the reference.
       const framed = segmentsOf(c)
         .map((part) => `${new TextEncoder().encode(part).length}:${part}`)
@@ -91,8 +126,9 @@ describe('ids.json', () => {
       const hex = Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
       const uuid = `urn:uuid:${hex.slice(0, 8)}-${hex.slice(8, 12)}-${hex.slice(12, 16)}-${hex.slice(16, 20)}-${hex.slice(20)}`;
       expect(uuid).toBe(c.result);
-      expect(await derivedId(c)).toBe(c.result);
     });
+
+  eachCase('ids.json', (c) => `${c.id}: derived as recorded`);
 });
 
 describe('rdf.json', () => {
@@ -102,15 +138,7 @@ describe('rdf.json', () => {
     expect(await recordRdf()).toEqual(file);
   });
 
-  for (const c of file.cases)
-    it(`${c.id}: its triples, its summaries, and back to the document`, async () => {
-      expect(await toNQuads(c.document)).toEqual(c.nquads);
-      expect(canonical(await fromNQuads(c.nquads))).toEqual(canonical(c.document));
-      for (const [name, definition] of Object.entries(c.document.operations))
-        expect(await summaryNQuads(`conformance.${name}`, summaryOf({ operation: definition }))).toEqual(
-          c.summaries[name],
-        );
-    });
+  eachCase('rdf.json', (c) => `${c.id}: its triples, its summaries, and back to the document`);
 
   it('maps every key the format defines, so a processor drops none', () => {
     const context = (

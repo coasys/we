@@ -95,6 +95,8 @@ import { describeStagedChecks, STAGED_CHECK_CASES, type StagedCheckCase } from '
 import { describeTemplateQueries, TEMPLATE_QUERY_CASES, type TemplateQueryCase } from './templateQueries';
 import { describeWriteCases, WRITE_CASES, type WriteCase } from './writes';
 
+export { expectCaseMatches } from './expectCase';
+export { runCase } from '../runners/operations.mjs';
 export {
   CORE_OPERATION_CASES,
   CORE_VECTOR_SUITE,

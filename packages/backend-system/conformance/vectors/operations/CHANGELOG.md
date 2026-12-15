@@ -1,0 +1,34 @@
+# Operations vectors: changes
+
+An implementation states the version of this set it passes. The version is in every file of the set
+(`version`): `operations.json`, `static-checks.json`, `effects.json`, `ids.json`, `rdf.json`, and
+WE's core operations under `we-core/`. A major version changes a file's shape or an answer a case
+expects; a minor one adds cases; a patch changes wording only.
+
+## 1.1.0
+
+Pins the operations spec 1.4: an operation run as a workflow's completion. No case's answer changed.
+
+- `operations.json`: a case may carry `completion` (the record that completed, its entity, the call's
+  args read from `this` and `receipt`, and the receipt), and five cases do: the args read from the
+  record and the move, a find scoped under the record reaching what its relations hold, a find by an id
+  its relations hold, and a find or a write off the closed list failing `closedRead` with nothing
+  written. The file's entities add `Wiring`, which is protected.
+- `static-checks.json` and `we-core/operations.json`: `Wiring` is a protected entity.
+- `we-core/`: WE's `core.moveCard` takes `keepState` (a card the space's workflow moved keeps the state
+  its run gave it), and `core.setTaskState` is described as writing the state of a task no workflow
+  governs.
+
+## 1.0.0
+
+The first versioned set, pinning the operations spec 1.3. No case's answer changed.
+
+- Every file says what it is: its schema beside it, its family and version, the spec version it pins,
+  what a runner does with a case (`about`) and how answers are compared (`compare`). The integer
+  `version` each file had (`operations.json` and `we-core/operations.json` at 2, the rest at 1) is
+  replaced by the set's version.
+- Every operation a case's summary reaches through a call is in the case: `we-core/effects.json`
+  carries `calls` for each core operation that calls another, and `rdf.json` for each document that
+  does. A runner resolves calls from the file alone; before, those cases needed WE's core operations
+  from its source.
+- `we-core/placement-drawn.json`'s `note` is its `about`.
