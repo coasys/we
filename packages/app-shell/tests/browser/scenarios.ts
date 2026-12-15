@@ -3166,8 +3166,7 @@ const borderWithHover = (): Scenario => ({
 });
 
 /**
- * A Coasys view's bar, with the Page / Canvas switch at its end, in Glow — on the Canvas side — and a
- * trail three steps long, the first two ways back up.
+ * A Coasys view's bar in Glow, with a trail three steps long, the first two ways back up.
  */
 const coasysBar = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -3193,8 +3192,8 @@ const coasysBar = (): Scenario => {
     tables: {},
     stores: {
       routeStore: {
-        params: { view: 'canvas' },
-        templateSegments: [],
+        params: {},
+        templateSegments: ['canvas'],
         setParam: () => {},
         navigate: (to: string) => ((globalThis as { __navigated?: string }).__navigated = to),
       },
@@ -3205,7 +3204,7 @@ const coasysBar = (): Scenario => {
 
 /**
  * A running call's bar: Live, the way to the interpretation panel and the transcript export at its end,
- * beside Page and Canvas, in Glow.
+ * in Glow.
  */
 const coasysCallBar = (live = true): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -3241,10 +3240,6 @@ const coasysCallBar = (live = true): Scenario => {
   };
 };
 
-/**
- * The Coasys flows page, from the bundle itself, under Glow: one flow shown (`?flow=`) with three
- * records going through it, the second chosen (`?card=`) as a row under Active flows chooses it.
- */
 /** The Coasys spec map: the page as the bundle carries it, in the theme it is seen in. */
 const coasysSpecMap = (): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
@@ -3304,7 +3299,11 @@ function hostStandIns(): Record<string, unknown> {
   return Object.fromEntries(keys.map((key) => [key, store()]));
 }
 
-const coasysFlowsPage = (): Scenario => {
+/**
+ * The Coasys flows page, from the bundle itself, under Glow: one flow shown (`?flow=`) with three
+ * records going through it, and `card` the one chosen (`?card=`), as a row under Flows chooses it.
+ */
+const coasysFlowsPage = (card = ''): Scenario => {
   const glow = BUNDLE_LAB_THEMES.find((t) => t.label === 'coasys-glow')?.theme ?? {};
   const find = (node: unknown): SchemaNode | undefined => {
     if (!node || typeof node !== 'object') return undefined;
@@ -3346,7 +3345,7 @@ const coasysFlowsPage = (): Scenario => {
     tables: {},
     stores: {
       routeStore: {
-        params: { flow: 'review', card: 'r2' },
+        params: { flow: 'review', card },
         templateSegments: ['workflows'],
         setParam: () => {},
         navigate: () => {},
@@ -3534,7 +3533,7 @@ const coasysTreeDna = (): Scenario => {
     },
     stores: {
       // A flow written, three records through it and two still running, and one put away: Social DNA
-      // lists the first, and Active flows lists the two running in it, the latest first.
+      // lists the first, and Flows lists the two running in it, the latest first.
       workflowStore: {
         list: [
           { name: 'review', label: 'Review', archived: false, records: 3, running: 2, editable: true, entities: [] },
@@ -3769,6 +3768,7 @@ const devicesOnPhone = (): Scenario => {
     endedHolders: [],
     requests: [],
     masterWaiting: false,
+    recordOwed: false,
     thisDevice: { keyId: 'd2', kind: 'phone-app', form: 'phone' },
     anotherCopy: false,
     encMismatch: false,
@@ -3865,6 +3865,7 @@ const devicesEncMismatch = (): Scenario => {
         // What the store answers while `encMismatch` holds, a master key waiting or not.
         canAskMaster: false,
         masterWaiting: false,
+        recordOwed: false,
         encMismatch: true,
         requests: [],
         error: '',
@@ -3920,6 +3921,7 @@ const devicesEndedHolders = (): Scenario => {
         canShowCode: false,
         canAskMaster: false,
         masterWaiting: false,
+        recordOwed: false,
         encMismatch: false,
         requests: [],
         error: '',
@@ -4515,7 +4517,8 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'coasys:call-bar': () => coasysCallBar(),
   'coasys:call-bar-ended': () => coasysCallBar(false),
   'coasys:calls-page': coasysCallsPage,
-  'coasys:flows-page': coasysFlowsPage,
+  'coasys:flows-page': () => coasysFlowsPage(),
+  'coasys:flows-record': () => coasysFlowsPage('r2'),
   'coasys:spec-map': coasysSpecMap,
   'viewSlot:own': () => viewSlotScenario('own'),
   'viewSlot:reader': () => viewSlotScenario('reader'),

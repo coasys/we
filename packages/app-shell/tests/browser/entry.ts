@@ -956,7 +956,8 @@ function ownerCardProbe(
     | 'copied-inner'
     | 'copied-outer'
     | 'section-alone'
-    | 'targets',
+    | 'targets'
+    | 'targets-view',
 ): void {
   const record = (key: string, value: unknown) => {
     const bag = globalThis as unknown as Record<string, unknown[]>;
@@ -1003,9 +1004,13 @@ function ownerCardProbe(
     template.children = [feed];
   }
   const [barApp, setBarApp] = createSignal<{ name: string } | null>(null);
+  // A session opened on a view: scoped to it until it is left.
+  const [barView, setBarView] = createSignal<{ id: string; name: string } | null>(
+    kind === 'targets-view' ? { id: 'channel-view', name: 'Channel view' } : null,
+  );
   const host = {
     targets: {
-      view: () => null,
+      view: barView,
       // Only the copy, and only where the shell draws it so it can be edited in place.
       canEditView: (id: string) => kind === 'view-editable' && id === 'about-yours',
       enterView: (id: string) => {
@@ -1019,6 +1024,7 @@ function ownerCardProbe(
       },
       leave: () => {
         setBarApp(null);
+        setBarView(null);
         record('__probeLeft', true);
       },
     },
@@ -1137,7 +1143,7 @@ function ownerCardProbe(
                 return createComponent(SuppliedPanelNote, { nodeId: 'bbbbbbbbbb' });
               if (kind.startsWith('copied-')) return createComponent(CopiedPartNote, { nodeId: 'vvvvvvvvvv' });
               if (kind === 'section-alone') return createComponent(ViewOnItsOwnBar, {});
-              if (kind === 'targets')
+              if (kind === 'targets' || kind === 'targets-view')
                 return [createComponent(EditTargetSwitch, {}), createComponent(EditingViewBar, {})];
               if (kind === 'part-node')
                 return createComponent(OwnerCard, {

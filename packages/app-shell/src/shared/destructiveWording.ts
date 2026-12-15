@@ -84,7 +84,7 @@ export function describeDestructive(path: string, args: unknown[]): { title: str
       };
     case 'shell.deleteRecordType':
       return {
-        title: 'Delete this model?',
+        title: 'Delete this shape?',
         body: 'Records already created keep their data — only the definition goes, and nothing can be created from it afterwards.',
       };
     default:

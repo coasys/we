@@ -1,5 +1,6 @@
 import { agentDataKernel, documentAccess } from '@shared/agentData';
 import { buildStrangerBag } from '@shared/bundles/appTier';
+import { createCanStanding } from '@shared/canStanding';
 import { createComposerWrites } from '@shared/composerWrites';
 import { datasetAddressedBy } from '@shared/datasetIdentity';
 import { linkNewMentions, type MentionWriter, prepareMentionUpdate } from '@shared/lineMentions';
@@ -11,6 +12,7 @@ import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
+import { asksBeforeDestructive } from '@shared/registries/operationGroups';
 import { RECORD_SLOT, recordSlot } from '@shared/registries/recordSlot';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
 import {
@@ -19,6 +21,7 @@ import {
   provideModuleCardBags,
   provideSignInBag,
   provideTemplateBag,
+  provideTemplatePages,
 } from '@shared/registries/templateBag';
 import {
   buildTemplateBag,
@@ -32,6 +35,7 @@ import {
 } from '@shared/registries/templateSurface';
 import { ENABLED_VIEWS, notHereNode, noViewsNode } from '@shared/registries/viewGate';
 import { viewRegistry } from '@shared/registries/viewRegistry';
+import { withRunStateReads } from '@shared/runStates';
 import { installRenderSettleOnExit, installSafeModeShortcut } from '@shared/safeMode';
 import { hostSourceBag, withSite } from '@shared/sources';
 import { viewerLanguages } from '@shared/sources/t';
@@ -65,7 +69,7 @@ import { manifestEntries, type RecordInstance } from '@we/backend-shared';
 import { BlockDisplayOverrides, BlockHostProvider, colorFor } from '@we/block-solid';
 import { RecordFormHostContext, toastService } from '@we/components/solid';
 import type { DatasetProxy } from '@we/entities';
-import { getEntity, Space } from '@we/entities';
+import { getEntity, isAppendOnlyEntity, Space } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { holdTopLayer, installTopLayerGuard } from '@we/primitives/top-layer';
 import type { ResolvedView, SchemaNode, TemplateSchema } from '@we/schema-shared';
@@ -625,25 +629,31 @@ export default function TemplateProvider() {
   });
   const modelsForBindings = () => [...datasetStore.currentDatasetEntities(), ...coreEntries, ...moduleEntries()];
 
-  // Every read a template makes draws the writes this agent has invoked and not yet seen land.
+  /*
+    Every read a template makes draws the writes this agent has invoked and not yet seen land, over the
+    states of the records a workflow governs, filled from their runs.
+  */
   const boundBindings = createMemo(() =>
     withPredictedReads(
-      sessionStore.backendPorts()?.dataBindings({
-        // The backend's own handle, not the shell's ref — these bindings feed model calls.
-        currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
-        currentDatasetEntities: modelsForBindings,
-        profiles: profileStore.profiles,
-        // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache. A
-        // device's DID is answered with its person's profile; which device signed stays the host's.
-        profileFor: (did: string) => {
-          const profile = profileStore.profileFor(did);
-          if (!profile?.device && !profile?.devices) return profile;
-          const { device: _signer, devices: _keys, ...person } = profile;
-          return person;
-        },
-        fetchProfile: profileStore.fetchProfile,
-        ephemeral: sessionStore.ephemeralPort,
-      }),
+      withRunStateReads(
+        sessionStore.backendPorts()?.dataBindings({
+          // The backend's own handle, not the shell's ref — these bindings feed model calls.
+          currentDataset: () => datasetStore.currentDataset()?.handle ?? null,
+          currentDatasetEntities: modelsForBindings,
+          profiles: profileStore.profiles,
+          // Per-DID, so a `$agent` row depends on its own agent rather than on the whole cache. A
+          // device's DID is answered with its person's profile; which device signed stays the host's.
+          profileFor: (did: string) => {
+            const profile = profileStore.profileFor(did);
+            if (!profile?.device && !profile?.devices) return profile;
+            const { device: _signer, devices: _keys, ...person } = profile;
+            return person;
+          },
+          fetchProfile: profileStore.fetchProfile,
+          ephemeral: sessionStore.ephemeralPort,
+        }),
+        spaceStore.runStates,
+      ),
       operations.predictions,
     ),
   );
@@ -664,9 +674,20 @@ export default function TemplateProvider() {
   // Who each DID speaks for, and the space's policy, which every function is lent: `can()` and `why()`
   // judge under the policy of the space on screen when a template names none.
   // And the viewer's languages, which `t()` picks a template's table by.
+  // And what the host has read of the space beside its policy, so `canAt()` judges a record's
+  // workflow actions and its kind's rules from data already on screen.
+  const canStanding = createCanStanding({
+    memo: (compute) => createMemo(compute),
+    declared: () => recordStore.declared(),
+    appendOnly: (entity) => isAppendOnlyEntity(entity, datasetStore.currentDataset()?.handle),
+    workflows: () => workflowStore.standing(),
+    agreement: (entity, record) => spaceStore.taskAgreement(entity, record),
+    dids: () => sessionStore.ownDids(),
+  });
   const functionHost: FunctionHost = {
     personOf: profileStore.personOf,
     policy: () => policyStore.policy(),
+    standing: () => canStanding,
     languages: viewerLanguages,
   };
   const hostSources = hostSourceBag(functionHost);
@@ -802,9 +823,11 @@ export default function TemplateProvider() {
   */
   /*
     The host's confirmation, in front of a destructive action from anything a stranger wrote — a space
-    template, an installed app, its sign-in screen, in the host's own words.
+    template, an installed app, its sign-in screen, in the host's own words. Not in front of a delete
+    of a space's content alone (`asksBeforeDestructive`).
   */
-  const confirmDestructive = (path: string, args: unknown[]) => shellStore.requestDestructive(path, args);
+  const confirmDestructive = (path: string, args: unknown[]) =>
+    asksBeforeDestructive(path, args) ? shellStore.requestDestructive(path, args) : Promise.resolve(true);
   // And before a space a stranger's template asks to join: joining shares who the person is.
   const confirmJoin = (link: string) => shellStore.requestJoin(link);
   const strangerBag = (grants: readonly CapabilityGroup[], owner?: () => string) =>
@@ -849,6 +872,32 @@ export default function TemplateProvider() {
   onCleanup(provideSignInBag(strangerBag(PRE_SIGN_IN_TIER)));
 
   onCleanup(provideTemplateBag(templateBag));
+  /*
+    And what a `$page` draws a page of the template with: the same routes, and this bag over a route
+    store of the page's own. The stores are the host's with that one replaced — and the router binding
+    behind `syncParam` with it, so a page's view state is in its own address and not the window's.
+  */
+  onCleanup(
+    provideTemplatePages({
+      routes: () => routesWithViews(),
+      bag: (pageRoutes) =>
+        buildStrangerBag(
+          {
+            ...stores,
+            routeStore: pageRoutes,
+            $routeParams: {
+              get: (name: string) => pageRoutes.params()[name],
+              set: (name: string, value: string | null, options?: { push?: boolean }) =>
+                pageRoutes.setParam(name, value, options),
+            },
+          },
+          SPACE_TIER,
+          { destructive: confirmDestructive, join: confirmJoin },
+          templateOwner,
+        ),
+      release: dropPreviews,
+    }),
+  );
   onCleanup(provideBuiltInBag(builtInBag));
   // And the chrome bag, for WE's own parts an app places. See `templateBag.ts`.
   onCleanup(provideChromeBag(chromeBag));

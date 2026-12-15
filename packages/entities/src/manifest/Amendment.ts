@@ -32,7 +32,6 @@ import type { CoreEntityDef } from './defs';
 export const Amendment: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://amendment' },
     properties: {
       /**
        * The property that changed, by its name on the model — `status`, `dueDate`.

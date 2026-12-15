@@ -26,7 +26,7 @@ export function placeholderView(p: PlannedPage): TemplateSchema & { id: string }
       icon: p.icon,
       role: 'view',
       segment: p.segment,
-      requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.3' } },
+      requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.4' } },
     },
     type: 'Column',
     props: { width: '100%' },

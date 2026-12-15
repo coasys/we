@@ -77,7 +77,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
           currentSpace: onScreen,
           taskStates: states.taskStates,
           taskStatesRead: states.taskStatesRead,
-          canAdministerCurrentSpace: () => admin.yes,
+          administersCurrentSpace: () => admin.yes,
           watches,
         });
         workflowStore = createWorkflowStore({

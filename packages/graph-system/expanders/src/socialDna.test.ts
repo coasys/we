@@ -116,6 +116,8 @@ describe('the social-dna seed', () => {
     expect(find(nodes, DNA_MODEL_TYPE, 'Person').data).not.toHaveProperty('rows');
     expect(find(nodes, DNA_MODEL_TYPE, 'Task').data).not.toHaveProperty('builtIn');
     expect(edges.map((e) => [e.source, e.target])).toEqual([[model('Task'), model('Person')]]);
+    // The space's own shape says it is a shape, with the cube a shape display falls back to as well.
+    expect(find(nodes, DNA_MODEL_TYPE, 'Task').data).toMatchObject({ note: 'shape', icon: 'cube' });
   });
 
   it('lists eight fields of a long model, the related and flow-written ones among them, and counts the rest', async () => {

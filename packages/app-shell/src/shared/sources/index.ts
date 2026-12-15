@@ -28,7 +28,7 @@ import {
   calendarProblems,
   calendarSpan,
 } from './calendarSystem';
-import { can, why } from './can';
+import { can, canAt, why } from './can';
 import { entryFor } from './entryFor';
 import { inArea } from './inArea';
 import { involvement } from './involvement';
@@ -89,6 +89,7 @@ export const catalogFunctions: Readonly<Record<string, Implementation>> = {
   // permissions
   can,
   why,
+  canAt,
   // records
   recordForm,
   recordFormArgs,

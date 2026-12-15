@@ -100,7 +100,7 @@ export function addStep(draft: WorkflowDraft, lane: number, label: string, after
   const name = fresh(draft, label);
   if (typeof name !== 'string') return name;
   const target = draft.model.lanes[lane];
-  if (!target) return { refused: 'There is no such lane.' };
+  if (!target) return { refused: 'There is no such line.' };
   const at = after === undefined ? 0 : target.states.indexOf(after) + 1;
   if (after !== undefined && at === 0) return { refused: `"${stateLabelOf(after)}" is not on that lane.` };
   const states = [...target.states.slice(0, at), name, ...target.states.slice(at)];
@@ -118,7 +118,7 @@ export function removeStep(draft: WorkflowDraft, name: string): DraftEdit {
     return { refused: `A branch leaves from or rejoins at "${stateLabelOf(name)}". Move or remove the branch first.` };
   }
   if (lanes[0].states.length === 1 && lanes[0].states[0] === name) {
-    return { refused: 'A workflow needs at least one step on its main line.' };
+    return { refused: 'A flow needs at least one step on its main line.' };
   }
   const next = lanes.map((lane) => ({ ...lane, states: lane.states.filter((s) => s !== name) }));
   const { [name]: _removed, ...states } = draft.states;
@@ -214,8 +214,8 @@ export function setRule(draft: WorkflowDraft, rule: WorkflowSequenceRule): Draft
 export function addException(draft: WorkflowDraft, from: string, to: string, name?: string): DraftEdit {
   const states = allStates(draft);
   if (!states.includes(from) || !states.includes(to))
-    return { refused: 'Both ends of a move must be steps of this workflow.' };
-  if (from === to) return { refused: 'A move from a step to itself goes nowhere.' };
+    return { refused: 'A next step must go between two steps of this flow.' };
+  if (from === to) return { refused: 'A step cannot lead to itself.' };
   if (definitionOf(draft).transitions.some((m) => m.from === from && m.to === to)) {
     return { refused: `"${stateLabelOf(from)}" already moves to "${stateLabelOf(to)}".` };
   }
@@ -244,7 +244,7 @@ export function setStepHint(draft: WorkflowDraft, name: string, hint: string): D
 export type WorkflowPreset = 'blank' | 'review' | 'proposal';
 
 /**
- * What "New workflow" starts from. A preset is a draft, not a stored record: nothing is written into a
+ * What "New flow" starts from. A preset is a draft, not a stored record: nothing is written into a
  * space until somebody saves.
  *
  * What a step requires is about *entering* it, whichever move leads there — so a way out that one

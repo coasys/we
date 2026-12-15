@@ -195,7 +195,7 @@ export const arkhiveSpace: TemplateSchema & { id: string } = {
       catalogs: { core: '^1' },
       functions: ['calendar'],
       modules: ['vis'],
-      contracts: { navigation: '^0.5', 'view-state': '^0.3', 'space-settings': '^0.5', identity: '^0.5' },
+      contracts: { navigation: '^0.5', 'view-state': '^0.4', 'space-settings': '^0.6', identity: '^0.5' },
     },
   },
   type: 'Column',

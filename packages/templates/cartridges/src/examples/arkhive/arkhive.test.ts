@@ -8,13 +8,16 @@ import { resolve } from 'node:path';
 
 import {
   buildValidationContext,
+  bundleNameSources,
   readBundle,
   type TemplateSchema,
   validateSemantic,
+  withBundle,
   withEntities,
 } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
+import { toBundle } from '../../cartridge.ts';
 import { toExampleEntry } from '../index.ts';
 import { arkhive } from './index.ts';
 import { records, runs, shapes, workflows, zid, ZOMES } from './model.ts';
@@ -27,19 +30,22 @@ const context = withEntities(
   shapes.map((shape) => shape.name),
 );
 
-const errorsOf = (template: TemplateSchema) =>
-  validateSemantic(template, context)
+// As the bundle carries them: every name they use listed, the bundle's own included.
+const bundle = toBundle(arkhive.cartridge);
+const asCarried = withBundle(context, bundleNameSources(bundle));
+
+const errorsOf = (template: TemplateSchema, against = context) =>
+  validateSemantic(template, against)
     .errors.filter((e) => e.severity === 'error')
     .map((e) => `${template.id}: ${e.path}: ${e.message}`);
 
 describe('the Arkhive example', () => {
   it('has valid templates once its shapes are known', () => {
-    const { spaceTemplate, views } = arkhive.cartridge;
-    expect([spaceTemplate, ...views].flatMap(errorsOf)).toEqual([]);
+    expect((bundle.templates ?? []).flatMap((template) => errorsOf(template, asCarried))).toEqual([]);
   });
 
   it('has valid parts, each with a sample to draw', () => {
-    expect(arkhive.parts.flatMap(errorsOf)).toEqual([]);
+    expect(arkhive.parts.flatMap((part) => errorsOf(part))).toEqual([]);
     for (const part of arkhive.parts) expect(part.meta?.sample, part.id).toBeDefined();
   });
 

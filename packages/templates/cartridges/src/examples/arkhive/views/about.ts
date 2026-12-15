@@ -107,7 +107,7 @@ export const aboutView: TemplateSchema & { id: string } = {
     segment: 'story',
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', 'view-state': '^0.3', 'space-settings': '^0.5' },
+      contracts: { navigation: '^0.5', 'view-state': '^0.4', 'space-settings': '^0.6' },
     },
   },
   type: 'Column',

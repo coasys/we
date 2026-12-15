@@ -12,11 +12,13 @@ import { describe, expect, it } from 'vitest';
 import {
   checkEntityWrite,
   type EntityClass,
+  entityClassIri,
   getEntity,
   getEntityForDataset,
   getEntityNameByTargetClass,
   getRegisteredEntityNames,
   isAppendOnlyEntity,
+  isProtectedEntity,
   registerDynamicEntities,
   registerEntity,
   registerEntityWriteCheck,
@@ -118,6 +120,30 @@ describe('getEntityNameByTargetClass', () => {
     registerEntity('Broken', Native);
     expect(getEntityNameByTargetClass('nowhere://X')).toBeUndefined();
     unregisterEntity('Broken');
+  });
+});
+
+describe('governance records, by class', () => {
+  it("are WE's own types of those names, registered yet or not", () => {
+    for (const name of ['Policy', 'Role', 'RoleGrant', 'RoleRevocation', 'Wiring']) {
+      expect(entityClassIri(name)).toBe(`we://${name}`);
+      expect(isProtectedEntity(name)).toBe(true);
+    }
+    registerEntity('Role', classOf('we://Role'));
+    expect(isProtectedEntity('Role', { uuid: 'uuid-any' })).toBe(true);
+    unregisterEntity('Role');
+    expect(isProtectedEntity('TaskBlock')).toBe(false);
+  });
+
+  it("are not another app's type that shares a name with one, reached under its own class", () => {
+    registerDynamicEntities('uuid-guild', { Role: classOf('https://example.org/guild#Role') });
+    const dataset = { uuid: 'uuid-guild' };
+    expect(entityClassIri('Role', dataset)).toBe('https://example.org/guild#Role');
+    expect(isProtectedEntity('Role', dataset)).toBe(false);
+    // Once WE's own is registered, the name is WE's again, as every lookup reads it.
+    registerEntity('Role', classOf('we://Role'));
+    expect(isProtectedEntity('Role', dataset)).toBe(true);
+    unregisterEntity('Role');
   });
 });
 
