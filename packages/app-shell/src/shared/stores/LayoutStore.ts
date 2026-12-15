@@ -358,6 +358,49 @@ export interface LayoutStore {
       viaTemplate?: boolean;
     },
   ) => string;
+  /**
+   * Bring forward an instance `openPanel` opened with these inputs, and answer its dock id — or answer
+   * '' and do nothing where there is none. How a template asks "is this page already open somewhere?"
+   * and shows it when it is, as one question: the instance is the one `openPanel` would open. Its record
+   * is not written again, so a page in it keeps where it has gone since.
+   */
+  revealPanel: (
+    panel: string,
+    inputs?: Record<string, unknown>,
+    options?: {
+      key?: string;
+      /** As on `openPanel`. */
+      scope?: string;
+      viaTemplate?: boolean;
+    },
+  ) => string;
+  /**
+   * Take an instance out by the pointer that is pressing. `pointer` is where the drag began, in
+   * viewport pixels, and the pointer's id, which the drag follows alone.
+   *
+   * Nothing opens while the pointer is held: the snap guides and an outline of what is carried show
+   * where it would go (the tab drag's own), and the instance is opened — as `openPanel` does — at the
+   * snap point or lane edge under the pointer when it is released there. Released over none, or
+   * cancelled, nothing opens and nothing changes. An instance already open with these inputs is not
+   * opened again: that one is moved, by the dock's own drag (`beginDockMove`, `moveDock`,
+   * `endDockMove`), wherever it is released.
+   *
+   * Only while a person is pressing — a template cannot start a drag unasked; without one nothing
+   * opens. Answers when the pointer is let go, with the instance's dock id, or '' where nothing was
+   * opened or moved.
+   */
+  dragPanel: (
+    panel: string,
+    inputs: Record<string, unknown> | undefined,
+    pointer: { x: number; y: number; pointerId?: number },
+    options?: {
+      key?: string;
+      title?: string;
+      /** As on `openPanel`. */
+      scope?: string;
+      viaTemplate?: boolean;
+    },
+  ) => Promise<string>;
   /** Close an instance `openPanel` opened. Its placement goes with it. */
   closePanel: (instance: string) => void;
   /** The instances open in the interface on screen — which panel each is of, and its inputs. */
@@ -618,7 +661,7 @@ export function createLayoutStore(deps: LayoutStoreDeps): LayoutStore {
   const arrangement = createLayoutArrangement({ reactivity, platform, host });
   const docks = createLayoutDocks({ reactivity, platform, host, views, arrangement });
   const drag = createLayoutDockDrag({ reactivity, platform, arrangement, host, docks });
-  const templatePanels = createLayoutTemplatePanels({ reactivity, platform, views, arrangement, docks });
+  const templatePanels = createLayoutTemplatePanels({ reactivity, platform, views, arrangement, docks, drag });
   const narrowViewport = reactivity.memo(() => docks.viewport().width < NARROW_VIEWPORT_PX);
 
   return {

@@ -15,6 +15,33 @@ function cssAttr(value) {
 /** A call's node on the canvas: it stands for what was interpreted from the call. */
 export const CALL_NODE = '.we-graph__node[data-type="origin"] .we-graph__card';
 
+/**
+ * A page of the space by its row in one of the sidebar's trees (the Space list by default), as a
+ * person opens it. The same lookup as `treeRow` in `steps.mjs`, which this file may not import.
+ */
+const pressRow = (page, name, tree = 'This space') =>
+  page
+    .locator('we-tree')
+    .filter({ has: page.getByRole('tree', { name: tree, exact: true }) })
+    .getByRole('treeitem', { name })
+    .first()
+    .click();
+
+/**
+ * The canvas is a page of the space (`/canvas`), opened from the root row of the Knowledge tree: the
+ * space itself, named as the space is, the first row of its tree.
+ */
+export const showCanvas = (page) =>
+  page
+    .locator('we-tree')
+    .filter({ has: page.getByRole('tree', { name: 'Knowledge', exact: true }) })
+    .getByRole('treeitem')
+    .first()
+    .click();
+
+/** The Feed page, opened from its row: the way back from the canvas. */
+export const showFeed = (page) => pressRow(page, /^Feed\b/);
+
 /** The graph of the call whose view is open, framed over the Feed canvas: the second graph. */
 export const callView = (page) => page.locator('.we-graph').nth(1);
 
@@ -81,7 +108,7 @@ export async function feedPositions(page) {
  * in that call's own view, which is opened when the card is not on the Feed canvas.
  */
 export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW } = {}) {
-  await page.getByRole('button', { name: 'Canvas', exact: true }).click();
+  await showCanvas(page);
   const typed = type ? `[data-type="${cssAttr(type)}"]` : '';
   let nodes = page.locator(`.we-graph__node.we-graph__node--card${typed}`).filter({
     has: page.getByText(title, { exact: true }),

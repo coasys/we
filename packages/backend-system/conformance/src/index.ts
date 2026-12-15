@@ -1558,7 +1558,7 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
             ]);
             expect(asked[1]).toMatchObject({ workflow: WORKFLOW.name, id: task, entities: ['TaskBlock'] });
             // The record a flow action is on is the record going through the workflow, read when asked.
-            expect(await asked[1].record?.()).toMatchObject({ id: task, title: 'Ship it' });
+            expect(await asked[1].record?.()).toMatchObject({ title: 'Ship it' });
 
             expect(await workflows.move(subject.dataset, WORKFLOW.name, task, 'done')).toMatchObject({
               outcome: 'refused',

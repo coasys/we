@@ -282,6 +282,13 @@ export type GraphEvent =
    */
   | { type: 'edgeCreate'; source: GraphNode; target: GraphNode }
   /**
+   * The user dragged a line from a node and let go on empty canvas, at this point in world space.
+   *
+   * Intent, as `edgeCreate` is: "connect this to something new, made here". A canvas asks what goes
+   * there and connects what is made; a consumer that does not listen gets nothing, as before.
+   */
+  | { type: 'edgeDrop'; source: GraphNode; at: Point }
+  /**
    * The user double-clicked empty canvas, at this point in world space.
    *
    * Intent again, and the position is the whole of it: "make something here" is a different request
