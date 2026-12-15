@@ -119,33 +119,6 @@ const group = (
   });
 
 /**
- * Make a view from the Social DNA page, from the "This space" row: go to the page as pressing the row does (its
- * own address, the view chosen for a part left behind), then open the editor on the built-in page,
- * which the editor copies into the space as a new view and shows in the page's slot. `slot` is the
- * page's view slot. The page itself is never changed, so every press makes another view. Whoever runs
- * the space only, and where the host has an editor.
- */
-const copyPage = (slot: string, path: string, query = '{}'): { actions: RowAction[] } => ({
-  actions: [
-    {
-      icon: 'copy',
-      tooltip: 'Make a view from this page',
-      when: { $: 'shell && spaceSettings.canAdministerCurrentSpace' },
-      onClick: [
-        {
-          $invoke: 'navigation.navigate',
-          args: [{ $: path }, { $: `{ query: ${query}, keep: false }` }],
-        },
-        {
-          $invoke: 'shell.editView',
-          args: [{ $: `'slot:${slot}'` }],
-        },
-      ],
-    },
-  ],
-});
-
-/**
  * The Feed: the space's own conversation, every call and message and what was found in them, in one
  * stream — the root channel, drawn by the Feed module. One row rather than a group of channels: a
  * space starts as one integrated conversation, and channels of its own come later, each a whole
@@ -648,7 +621,7 @@ const socialDnaRows: SchemaNode[] = [
         shapes: OWN_SHAPES,
         flows: OWN_FLOWS,
         views: ALL_VIEWS,
-        actions: [...copyPage('dna', "navigation.spacePath + '/dna'", `{ ${DNA_PARAM}: 'all' }`).actions, newView],
+        actions: [newView],
       }),
     },
   },

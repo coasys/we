@@ -1211,7 +1211,7 @@ describe('the Coasys cartridge', () => {
       expect(JSON.stringify(thisSpace.props?.expandable)).toContain('flat(spaceSettings.viewSlots');
     });
 
-    it('keeps the copy action on "This space" only, and puts the + for a view there', () => {
+    it('puts the + for a view on "This space", and no copy action on any page row', () => {
       const [, space, dna] = sections().map((s) => s.tree.children as Node[]);
       // An action is a tooltip round a button, inside an `$if` where it is not always there.
       const tips = (row: Node) =>
@@ -1219,7 +1219,7 @@ describe('the Coasys cartridge', () => {
           .map((c) => (c.type === '$if' ? (c.props?.then as Node) : c))
           .flatMap((c) => (c.type === 'we-tooltip' ? [String(c.props?.content)] : []));
       expect(tips(space[0])).not.toContain('Make a view from this page');
-      expect(tips(dna[1].props?.then as Node)).toEqual(['Make a view from this page', 'Make a view']);
+      expect(tips(dna[1].props?.then as Node)).toEqual(['Make a view']);
       // Only whoever runs the space, and where there is an editor, and a part to make it for.
       expect(JSON.stringify(dna[1].props?.then)).toContain(
         'shell && count(spaceSettings.viewSlots) > 0 && spaceSettings.canAdministerCurrentSpace',
@@ -2595,68 +2595,5 @@ describe('the Coasys base: Settings before a session', () => {
     expect(then).toContain('"Choose a host"');
     expect(then).toContain('This phone opens your spaces from a host, a computer that stays online.');
     expect(JSON.stringify(phone.props.else)).toContain('Where to keep your spaces');
-  });
-});
-
-/*
-  Feed, Calls and This space are never edited. The "This space" row carries an action that makes a
-  view from the built-in Social DNA page — go to the page, then copy it, as often as pressed. Feed and
-  Calls carry none: a view of them is made from the editor.
-*/
-describe('making a view from a page in the tree', () => {
-  type Step = { $invoke?: string; args?: { $: string }[] };
-  const editButtons = (): { when: unknown; steps: Step[]; label: unknown; icon: unknown }[] => {
-    const found: { when: unknown; steps: Step[]; label: unknown; icon: unknown }[] = [];
-    const walk = (node: unknown, when?: unknown, tip?: unknown): void => {
-      if (Array.isArray(node)) return node.forEach((n) => walk(n, when, tip));
-      if (!node || typeof node !== 'object') return;
-      const n = node as SchemaNode;
-      if (n.type === '$if') when = (n.props?.condition as { $?: string } | undefined)?.$ ?? when;
-      if (n.type === 'we-tooltip') tip = n.props?.content;
-      const onClick = n.props?.onClick;
-      if (Array.isArray(onClick) && JSON.stringify(onClick).includes('shell.editView') && n.type === 'we-button') {
-        const steps = onClick as Step[];
-        if (steps.some((s) => s.$invoke === 'shell.editView') && !JSON.stringify(steps).includes("'view-'"))
-          found.push({
-            when,
-            steps,
-            label: tip,
-            icon: (n.children as SchemaNode[] | undefined)?.find((c) => c.type === 'we-icon')?.props?.name,
-          });
-      }
-      Object.values(n.props ?? {}).forEach((v) => walk(v, when, tip));
-      walk(n.children, when, tip);
-    };
-    walk(treeSection);
-    return found;
-  };
-  const viewIds = () =>
-    editButtons().map(({ steps }) => {
-      const source = steps.find((s) => s.$invoke === 'shell.editView')!.args![0].$;
-      return evaluateExpression(parseExpression(source), {
-        root: () => ({ bound: false, value: undefined }),
-        call: () => undefined,
-      });
-    });
-
-  it('is offered on This space only, to whoever runs the space, where there is an editor', () => {
-    const buttons = editButtons();
-    expect(buttons).toHaveLength(1);
-    for (const { when, label, icon } of buttons) {
-      expect(when).toBe('shell && spaceSettings.canAdministerCurrentSpace');
-      expect(label).toBe('Make a view from this page');
-      expect(icon).toBe('copy');
-    }
-    expect(JSON.stringify(buttons.map((b) => b.steps))).toContain("navigation.spacePath + '/dna'");
-    // Each goes to its page and leaves behind the view chosen for a part, as pressing the row does.
-    for (const { steps } of buttons) {
-      expect(steps[0].$invoke).toBe('navigation.navigate');
-      expect(JSON.stringify(steps[0])).toContain('keep: false');
-    }
-  });
-
-  it('always copies the built-in page, whatever the community has chosen', () => {
-    expect(viewIds()).toEqual(['slot:dna']);
-    expect(JSON.stringify(editButtons().map((b) => b.steps))).not.toContain('slotViews');
   });
 });
