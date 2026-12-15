@@ -7,7 +7,7 @@
  * field the codec forgets, or one the SDK stores differently from how the codec reads it, fails here
  * rather than as a model that loses a field the first time somebody opens it.
  */
-import { SHACLShape } from '@coasys/ad4m';
+import { Literal, SHACLShape } from '@coasys/ad4m';
 import { type EntityManifest, type EntitySchema, type ShapeInput, shapeNamespace } from '@we/backend-shared';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { describe, expect, it } from 'vitest';
@@ -260,19 +260,22 @@ describe('whether a stored model can be saved from WE without loss', () => {
     expect(sameShape(extra, rebuilt(extra))).toBe(false);
   });
 
-  it('is, for a shape stored before the compilers wrote sh:node and sh:in', () => {
-    // A model saved before `extends` and `options` reached SHACL lacks the links a rebuild now
-    // writes for them. Writing more loses nothing, so the model is still editable — exact
-    // equality read every model stored that way as foreign instead.
+  it('is, for a shape stored before the compilers wrote sh:node', () => {
+    // A model saved before `extends` reached SHACL lacks the link a rebuild now writes for it.
+    // Writing more loses nothing, so the model is still editable — exact equality read every model
+    // stored that way as foreign instead.
     const resolveWeNode = (name: string) => (name === 'WeNode' ? WeNode : undefined);
     const links = storedLinks(input(SIGHTING), resolveWeNode);
-    // The shape under test carries both links the old compiler did not write.
     expect(links.filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#node')).toHaveLength(1);
-    expect(links.filter((l) => l.predicate === 'http://www.w3.org/ns/shacl#in')).toHaveLength(1);
-    const prePR = links.filter(
-      (l) => l.predicate !== 'http://www.w3.org/ns/shacl#node' && l.predicate !== 'http://www.w3.org/ns/shacl#in',
-    );
+    const prePR = links.filter((l) => l.predicate !== 'http://www.w3.org/ns/shacl#node');
     expect(same(prePR, rebuilt(prePR, resolveWeNode))).toBe(true);
+  });
+
+  it('is not, when the closed value set is missing: the shape is where options are kept', () => {
+    const links = storedLinks(input(SIGHTING));
+    const open = links.filter((l) => l.predicate !== 'http://www.w3.org/ns/shacl#in');
+    expect(readShape(held(open))?.manifest.entities.Sighting.properties.certainty.options).toBeUndefined();
+    expect(same(open, { shape: held(links).shape, links: annotationLinks(input(SIGHTING), open) })).toBe(false);
   });
 
   it('is not, when the stored shape says something a save would drop', () => {
@@ -310,16 +313,13 @@ describe('whether a stored model can be saved from WE without loss', () => {
     return [...rest, { source: field, predicate: 'http://www.w3.org/ns/shacl#in', target }];
   }
 
-  function without(links: readonly LinkLike[], predicate: string, source?: string): LinkLike[] {
-    return links.filter((l) => l.predicate !== predicate || (source !== undefined && l.source !== source));
-  }
-
-  it('is not, when storage narrowed an enum the annotation still lists in full', () => {
-    // The annotation still says sure/probably/not sure. Storage kept only sure. A save compiles the
-    // annotation and writes the wide set back, so the narrowing would not survive.
+  it('reads a narrowed enum as the options it allows, and a save keeps it narrowed', () => {
+    // The shape is the one place options are kept, so a value set somebody narrowed in storage is
+    // what the model now says.
     const links = storedLinks(input(SIGHTING));
     const narrowed = replaceIn(links, CERTAINTY, [{ value: 'sure' }]);
-    expect(same(narrowed, rebuilt(narrowed))).toBe(false);
+    expect(readHeld(narrowed)?.manifest.entities.Sighting.properties.certainty.options).toEqual(['sure']);
+    expect(same(narrowed, rebuilt(narrowed))).toBe(true);
   });
 
   it('is, when the allowed values are the same set in another order', () => {
@@ -328,18 +328,11 @@ describe('whether a stored model can be saved from WE without loss', () => {
     expect(same(reordered, rebuilt(reordered))).toBe(true);
   });
 
-  it('is not, when storage denies every value and the annotation still allows some', () => {
+  it('is not, when storage denies every value', () => {
     // `in: []` is a constraint that accepts nothing. An empty list is not an absent one, and a
-    // save that writes the annotation's values would open the field.
+    // save that writes no constraint would open the field.
     const links = storedLinks(input(SIGHTING));
     const denied = replaceIn(links, CERTAINTY, []);
-    expect(same(denied, rebuilt(denied))).toBe(false);
-  });
-
-  it('is not, when a deny-all constraint has no options annotation to explain it', () => {
-    const links = storedLinks(input(SIGHTING));
-    const field = propertyNode(links, CERTAINTY);
-    const denied = without(replaceIn(links, CERTAINTY, []), ANNOTATION.options, field);
     expect(same(denied, rebuilt(denied))).toBe(false);
   });
 
@@ -353,10 +346,8 @@ describe('whether a stored model can be saved from WE without loss', () => {
     expect(same(duplicated, rebuilt(duplicated))).toBe(false);
   });
 
-  it('is not, when sh:in appears on a property that has no options annotation', () => {
-    // A missing sh:in is legacy only beside that property's own we://options.
-    // count has none. certainty does. The matching annotation on certainty must
-    // not make a new constraint on count editable.
+  it('is not, when sh:in appears on a property the manifest gives no options', () => {
+    // count has none. certainty does. Its value set must not make a new constraint on count editable.
     const links = storedLinks(input(SIGHTING));
     const count = propertyNode(links, 'we://module/shape/x/count');
     const gained = [
@@ -432,10 +423,9 @@ describe('reading options, abstract and extends from the shape itself', () => {
     ];
   }
 
-  it('recovers string options from sh:in when the annotation is absent', () => {
+  it('reads string options from sh:in', () => {
     const links = storedLinks(input(SIGHTING));
-    const field = propertyNode(links, CERTAINTY);
-    const native = links.filter((l) => !(l.source === field && l.predicate === ANNOTATION.options));
+    const native = links;
     expect(readHeld(native)?.manifest.entities.Sighting.properties.certainty.options).toEqual([
       'sure',
       'probably',
@@ -455,23 +445,17 @@ describe('reading options, abstract and extends from the shape itself', () => {
       },
     };
     const links = storedLinks(input(manifest));
-    const field = propertyNode(links, 'we://module/shape/x/rating');
-    const native = links.filter((l) => !(l.source === field && l.predicate === ANNOTATION.options));
+    const native = links;
     expect(readHeld(native)?.manifest.entities.Note.properties.rating.options).toEqual([1, 2, 3]);
     const mixed = replaceIn(native, 'we://module/shape/x/rating', [{ value: '2' }, { value: '2.0' }]);
     expect(readHeld(mixed)?.manifest.entities.Note.properties.rating.options).toEqual([2, '2.0']);
   });
 
-  it('recovers bare strings from sh:in and stays editable without the annotation', () => {
+  it('reads bare strings from sh:in and stays editable', () => {
     // A native list can be the strings themselves. The compiler writes `{ value }` objects for the
     // same set. The shape stays editable when nothing but that spelling differs.
     const links = storedLinks(input(SIGHTING));
-    const field = propertyNode(links, CERTAINTY);
-    const native = replaceIn(
-      links.filter((l) => !(l.source === field && l.predicate === ANNOTATION.options)),
-      CERTAINTY,
-      ['sure', 'probably', 'not sure'],
-    );
+    const native = replaceIn(links, CERTAINTY, ['sure', 'probably', 'not sure']);
     expect(readHeld(native)?.manifest.entities.Sighting.properties.certainty.options).toEqual([
       'sure',
       'probably',
@@ -480,7 +464,7 @@ describe('reading options, abstract and extends from the shape itself', () => {
     expect(same(native, rebuilt(native))).toBe(true);
   });
 
-  it('recovers numeric value objects without an annotation and stays editable', () => {
+  it('reads numeric value objects from sh:in and stays editable', () => {
     // `{ value: 2 }` is a number, not the string the compiler writes back. Reading it has to keep
     // the number, and saving it has to count as the same set.
     const manifest: EntityManifest = {
@@ -493,12 +477,7 @@ describe('reading options, abstract and extends from the shape itself', () => {
       },
     };
     const links = storedLinks(input(manifest));
-    const field = propertyNode(links, 'we://module/shape/x/rating');
-    const native = replaceIn(
-      links.filter((l) => !(l.source === field && l.predicate === ANNOTATION.options)),
-      'we://module/shape/x/rating',
-      [{ value: 1 }, { value: 2 }, { value: 3 }],
-    );
+    const native = replaceIn(links, 'we://module/shape/x/rating', [{ value: 1 }, { value: 2 }, { value: 3 }]);
     expect(readHeld(native)?.manifest.entities.Note.properties.rating.options).toEqual([1, 2, 3]);
     expect(same(native, rebuilt(native))).toBe(true);
   });
@@ -520,33 +499,17 @@ describe('reading options, abstract and extends from the shape itself', () => {
 
   it('reads option values from a labelled sh:in and refuses to drop the labels', () => {
     const links = storedLinks(input(SIGHTING));
-    const field = propertyNode(links, CERTAINTY);
-    const labelled = replaceIn(
-      links.filter((l) => !(l.source === field && l.predicate === ANNOTATION.options)),
-      CERTAINTY,
-      [
-        { value: 'sure', label: 'Sure' },
-        { value: 'probably', label: 'Maybe' },
-        { value: 'not sure', label: 'No' },
-      ],
-    );
+    const labelled = replaceIn(links, CERTAINTY, [
+      { value: 'sure', label: 'Sure' },
+      { value: 'probably', label: 'Maybe' },
+      { value: 'not sure', label: 'No' },
+    ]);
     expect(readHeld(labelled)?.manifest.entities.Sighting.properties.certainty.options).toEqual([
       'sure',
       'probably',
       'not sure',
     ]);
     expect(same(labelled, rebuilt(labelled))).toBe(false);
-  });
-
-  it('keeps the annotation when it disagrees with sh:in, and then the shape is not editable', () => {
-    const links = storedLinks(input(SIGHTING));
-    const narrowed = replaceIn(links, CERTAINTY, [{ value: 'sure' }]);
-    expect(readHeld(narrowed)?.manifest.entities.Sighting.properties.certainty.options).toEqual([
-      'sure',
-      'probably',
-      'not sure',
-    ]);
-    expect(same(narrowed, rebuilt(narrowed))).toBe(false);
   });
 
   it('reads abstract from ad4m://abstract when the annotation is absent', () => {
@@ -651,6 +614,62 @@ describe('the annotations', () => {
     const annotations = held.links.filter(isAnnotation);
     expect(annotations.length).toBeGreaterThan(10);
     for (const link of annotations) expect(nodes.has(link.source)).toBe(true);
+  });
+
+  it('are in the Records spec’s RDF terms, with nothing of WE’s own beside them', () => {
+    const resolveWeNode = (name: string) => (name === 'WeNode' ? WeNode : undefined);
+    const held = stored(input(SIGHTING), resolveWeNode);
+    const annotations = held.links.filter(isAnnotation);
+    expect(annotations.filter((l) => l.predicate!.startsWith('we://'))).toEqual([]);
+    const shapeUri = held.shape.nodeShapeUri;
+    const on = (source: string, predicate: string) =>
+      annotations.filter((l) => l.source === source && l.predicate === predicate).map((l) => l.target);
+    // The parent is its class's IRI, not a name.
+    expect(on(shapeUri, 'http://www.w3.org/2000/01/rdf-schema#subClassOf')).toEqual(['we://WeNode']);
+    // Everything the reading has no statement for is one JSON value on the node.
+    const [notes] = on(shapeUri, 'https://we.example/ns/records#annotations');
+    expect(Literal.fromUrl(notes).get()).toEqual({
+      authoring: { fields: ['species', 'count', 'notes'] },
+      display: { title: 'species', summary: 'notes', media: 'photo', fields: ['count', 'seenAt'] },
+      extractable: true,
+      icon: 'bird',
+      manifestVersion: '1',
+    });
+    const node = (field: string) => shapeNodes(held.shape).find((uri) => uri.endsWith(`.${field}`))!;
+    expect(Literal.fromUrl(on(node('notes'), 'https://we.example/ns/records#annotations')[0]).get()).toEqual({
+      control: 'textarea',
+    });
+    expect(Literal.fromUrl(on(node('seenAt'), 'https://we.example/ns/records#annotations')[0]).get()).toEqual({
+      control: 'datetime',
+      type: 'datetime',
+    });
+    // A closed value set is the shape's own `sh:in`, and nothing else repeats it.
+    expect(on(node('certainty'), 'https://we.example/ns/records#annotations')).toEqual([]);
+  });
+
+  it('keep a reverse relation’s forward and a relation’s polymorphism as rec: statements', () => {
+    const manifest: EntityManifest = {
+      version: '1',
+      entities: {
+        Doc: {
+          properties: { title: { type: 'string', predicate: 'we://shape/test/title' } },
+          relations: {
+            folder: { target: 'Doc', cardinality: 'one', reverseOf: 'items' },
+            items: { target: 'Doc', cardinality: 'many', predicate: 'we://shape/test/items', polymorphic: false },
+          },
+        },
+      },
+    };
+    const held = stored(input(manifest));
+    const node = (field: string) => shapeNodes(held.shape).find((uri) => uri.endsWith(`.${field}`))!;
+    const value = (source: string, predicate: string) =>
+      Literal.fromUrl(held.links.find((l) => l.source === source && l.predicate === predicate)!.target).get();
+    expect(value(node('folder'), 'https://we.example/ns/records#reverseOf')).toBe('items');
+    expect(value(node('items'), 'https://we.example/ns/records#polymorphic')).toBe(false);
+    // A reverse relation reads back naming the predicate it reads, which is the forward's IRI.
+    const folder = { ...manifest.entities.Doc.relations.folder, predicate: 'we://shape/test/items' };
+    expect(readShape(held)?.manifest.entities.Doc.relations).toEqual({ ...manifest.entities.Doc.relations, folder });
+    expect(sameShape(held, rebuilt(held))).toBe(true);
   });
 });
 

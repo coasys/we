@@ -119,6 +119,7 @@ export type {
 } from './manifest';
 export { allFields, classIri, CORE_RECORD_NAMESPACE, fieldIri, manifestIris, namespaceOf } from './recordIris';
 export type { IriOptions, ManifestIris } from './recordIris';
+export { REC, RECORDS_NAMESPACE } from './recordRdf';
 
 /**
  * How one record names another that lives in a different dataset — the address a gathered item, an
