@@ -126,7 +126,7 @@ export const textField = (label: string, key: string, props: Record<string, unkn
   children: [
     {
       type: 'we-input',
-      props: { value: { $: `local.${key}` }, onInput: { $setLocal: key, value: { $: 'event.value' } }, ...props },
+      props: { value: { $: `local.${key}` }, onInput: { $setLocal: key, value: { $: 'event.detail' } }, ...props },
     },
   ],
 });

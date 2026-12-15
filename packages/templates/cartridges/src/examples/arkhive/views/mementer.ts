@@ -291,7 +291,7 @@ const askBirth: SchemaNode = {
           props: {
             type: 'date',
             value: { $: 'local.birthDraft' },
-            onInput: { $setLocal: 'birthDraft', value: { $: 'event.value' } },
+            onInput: { $setLocal: 'birthDraft', value: { $: 'event.detail' } },
           },
         },
       ],
