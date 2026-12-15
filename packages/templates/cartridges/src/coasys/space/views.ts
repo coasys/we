@@ -1,7 +1,17 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import { ADDRESS_FLOW, FLOWS_LOCALS, lineComposer, viewSwitcher, WORKFLOW, workflowsPage } from '@we/template-kit';
+import {
+  ADDRESS_FLOW,
+  emptyNote,
+  FLOWS_LOCALS,
+  lineComposer,
+  NEW_FLOW_TITLE,
+  WORKFLOW,
+  workflowModals,
+  workflowPane,
+} from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
+import { canvasPane } from './canvas.ts';
 import { groupRoutes } from './groups.ts';
 import { exportTranscriptButton, liveDot } from './marks.ts';
 import {
@@ -11,6 +21,7 @@ import {
   groupPath,
   IN_ROOT_EXPR,
   ROOT_KNOWN_EXPR,
+  slotTitle,
   SPACE_SUBJECT,
   viewSlot,
 } from './paths.ts';
@@ -19,12 +30,15 @@ import { dnaRoute } from './socialDna.ts';
 import { LATEST_CALLS } from './tree.ts';
 
 /**
- * The pages beside the tree: the Feed, the space's workflows, and — as its own page — a call. Each is
- * what a row of the tree shows in Page mode; Canvas mode is `canvas.ts`.
+ * The pages beside the tree: the Feed, the space's flows, the canvas (`canvas.ts`), and — as its
+ * own page — a call. Each is what a row of the tree shows, in the main view or docked.
  */
 
 /** The channel record, for its title. The root channel is the space's own collection: the Feed. */
-const CHANNEL_TITLE = `${IN_ROOT_EXPR} ? 'Feed' : (first(local.channelRecord).title ? first(local.channelRecord).title : 'Channel')`;
+const CHANNEL_TITLE = slotTitle(
+  'channel',
+  `(${IN_ROOT_EXPR} ? 'Feed' : (first(local.channelRecord).title ? first(local.channelRecord).title : 'Channel'))`,
+);
 
 /** Go to an address, an expression. */
 export const navigateTo = (path: string): SchemaProp => ({ $invoke: 'navigation.navigate', args: [{ $: path }] });
@@ -276,7 +290,7 @@ const chatRoute: RouteSchema = {
         { label: { $: CHANNEL_TITLE } },
       ],
       { $: `!(${ROOT_KNOWN_EXPR}) ? '' : (${IN_ROOT_EXPR}) ? 'chats-circle' : 'hash'` },
-      [viewSwitcher('channel')],
+      [],
       [],
       { $: CHAT_COVERS },
     ),
@@ -306,11 +320,17 @@ const chatRoute: RouteSchema = {
 };
 
 /**
- * The space's workflows: WE's own Workflows page — every workflow down the left, the one chosen beside it with
- * the records going through it, and the editor for a new or changed one. `?new=1` opens the new-flow
- * dialog, which is what the + on the tree's Flows row, under Social DNA, goes to. Its crumb says Flows, as
- * the tree does.
+ * One of the space's flows: the flow chosen in the address at the full width, with the records going
+ * through it, or one of those records alone (`card`), and the editor for a new or changed one. There is
+ * no list of flows: the sidebar lists them, under Social DNA. The flow's name in the bar goes back from
+ * a record to the flow. `?new=1` opens the new-flow dialog, which is what the + on the sidebar's Flows
+ * heading goes to.
  */
+/** The flow the address names. */
+const OPEN_FLOW = WORKFLOW('navigation.params.flow');
+/** The record of the open flow that the address names (`card`): the page shows it alone. */
+const OPEN_RUN = `find(${OPEN_FLOW}.records ?? [], { record: navigation.params.card })`;
+
 const workflowsRoute: RouteSchema = {
   path: '/workflows',
   type: 'Column',
@@ -320,25 +340,37 @@ const workflowsRoute: RouteSchema = {
     viewBar(
       [
         {
-          label: 'Flows',
-          onClick: navigateTo(groupPath('workflows')),
+          // A new flow being made is named, not the flow it was started from or the page's own name.
+          label: { $: `(${NEW_FLOW_TITLE}) ? (${NEW_FLOW_TITLE}) : ${OPEN_FLOW} ? ${OPEN_FLOW}.label : 'Flows'` },
+          onClick: { $invoke: 'navigation.setParam', args: ['card', ''] },
         },
-        { label: { $: `${WORKFLOW('navigation.params.flow')}.label` }, when: WORKFLOW('navigation.params.flow') },
+        { label: { $: `${OPEN_RUN}.title` }, when: OPEN_RUN },
       ],
       'flow-arrow',
-      [viewSwitcher('flows')],
+      [],
     ),
     viewSlot('flows', 'Flows', { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',
-      props: { flex: '1', minHeight: '0', overflowY: 'auto' },
-      children: [workflowsPage({ pt: '500', pb: '600' }, ADDRESS_FLOW)],
+      props: { flex: '1', minHeight: '0', overflowY: 'auto', ax: 'center', px: '400' },
+      children: [
+        {
+          type: 'Column',
+          props: { width: '100%', maxWidth: 'var(--we-layout-lg)', gap: '400', pt: '500', pb: '600' },
+          children: [workflowPane(ADDRESS_FLOW, emptyNote('Choose a flow in the sidebar.'))],
+        },
+        ...workflowModals,
+      ],
     }),
   ],
 };
 
+/** The space's canvas, a page like the others: the tree's Canvas row goes to it, and a dock can hold it. */
+const canvasRoute: RouteSchema = { ...canvasPane, path: '/canvas' };
+
 export const spaceRoutes: RouteSchema[] = [
   chatRoute,
   workflowsRoute,
+  canvasRoute,
   ...groupRoutes,
   dnaRoute,
   personRoute,
@@ -374,7 +406,7 @@ const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}
  *
  * The way in is for somebody not in the call: Join while it runs, Pick it back up once it has ended.
  * Somebody in it has the call's own controls instead. The button and the badge are `sm` so they
- * stand the height of the Page / Canvas switch beside them rather than over it. The export is
+ * stand the height of the bar's other buttons beside them rather than over them. The export is
  * offered whether the call is running or over, to everyone — see `exportTranscriptButton`.
  *
  * The Interpretation button does what the panel's rail entry does in WE — `launchModule` on the

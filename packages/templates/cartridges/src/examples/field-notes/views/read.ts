@@ -354,7 +354,7 @@ export const readView: TemplateSchema & { id: string } = {
     icon: 'book-open-text',
     role: 'view',
     segment: 'read',
-    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.2' } },
+    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.3' } },
   },
   type: 'Column',
   props: { width: '100%' },

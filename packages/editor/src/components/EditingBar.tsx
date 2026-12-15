@@ -6,6 +6,7 @@ import { Portal } from 'solid-js/web';
 import { useEditorHost } from '../host';
 import { EditTargetSwitch } from './OwnerCard';
 import { PublishToMarketplaceModal } from './PublishToMarketplaceModal';
+import { ViewHistory } from './ViewHistory';
 
 /**
  * The controls that belong to a live editing session: history, mode, sharing, and the way out.
@@ -156,6 +157,10 @@ export function EditingBar() {
                 <we-icon name="arrow-u-up-right" />
               </we-button>
             </we-tooltip>
+            {/* A view's saves are logged: its versions, and the way back to one. */}
+            <Show when={session.isEditingTemplate() && session.isEditingView()}>
+              <ViewHistory />
+            </Show>
           </Row>
 
           {/* What is edited — the page or the app around it — template editing only */}

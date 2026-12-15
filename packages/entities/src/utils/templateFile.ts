@@ -28,10 +28,16 @@ export const TEMPLATE_FILE_NAME = 'template-schema.json';
  *
  * `savedAt` marks a save of an existing record: it makes the file unique to the moment, which a
  * content-addressed store needs to accept the same schema twice (after an undo, say). A record's
- * first write does without it.
+ * first write does without it. `version` is the save's number, written by a `TemplateVersion`: the
+ * same schema kept for the log is then a different file from the one the template holds, so neither
+ * write is refused as a copy of the other.
  */
-export function encodeTemplateFile(schema: object, options: { savedAt?: number } = {}): FileData {
-  const body = options.savedAt === undefined ? { schema } : { schema, savedAt: options.savedAt };
+export function encodeTemplateFile(schema: object, options: { savedAt?: number; version?: number } = {}): FileData {
+  const body = {
+    schema,
+    ...(options.savedAt === undefined ? {} : { savedAt: options.savedAt }),
+    ...(options.version === undefined ? {} : { version: options.version }),
+  };
   const bytes = new TextEncoder().encode(JSON.stringify(body));
   // UTF-8 first, since btoa takes only Latin-1 and a template is full of em dashes; in chunks,
   // since a large template is hundreds of thousands of bytes.

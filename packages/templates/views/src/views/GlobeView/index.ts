@@ -25,7 +25,7 @@ export const globeView: TemplateSchema = {
     // spaces the person has joined is the host's list of them, which only a host drawing app chrome has.
     requires: {
       catalogs: { core: '^1' },
-      contracts: { navigation: '^0.5', 'view-state': '^0.2', identity: '^0.5', 'space-settings': '^0.5' },
+      contracts: { navigation: '^0.5', 'view-state': '^0.3', identity: '^0.5', 'space-settings': '^0.5' },
       optionalContracts: { shell: '^0.7' },
       optionalModules: { globe: '*' },
     },

@@ -2055,6 +2055,9 @@
     "templateStore.writtenElsewhere": {
       "wiring": true
     },
+    "templateStore.versionsOf": {
+      "wiring": true
+    },
     "templateStore.openDraft": {
       "wiring": true
     },
@@ -2598,6 +2601,30 @@
         }
       }
     },
+    "layoutStore.dragPanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true,
+      "options": {
+        "at": 3,
+        "drop": ["scope"],
+        "set": {
+          "viaTemplate": true
+        }
+      }
+    },
+    "layoutStore.revealPanel": {
+      "group": "view-state",
+      "kind": "action",
+      "ambient": true,
+      "options": {
+        "at": 2,
+        "drop": ["scope"],
+        "set": {
+          "viaTemplate": true
+        }
+      }
+    },
     "layoutStore.closePanel": {
       "group": "view-state",
       "kind": "action",
@@ -2673,7 +2700,7 @@
       "kind": "state"
     },
     "bundleStore.installed": {
-      "group": "library",
+      "group": "appearance",
       "kind": "state"
     },
     "bundleStore.busy": {
@@ -3134,6 +3161,10 @@
       "group": "devices",
       "kind": "state"
     },
+    "deviceStore.recordOwed": {
+      "group": "devices",
+      "kind": "state"
+    },
     "deviceStore.encMismatch": {
       "group": "devices",
       "kind": "state"
@@ -3425,8 +3456,7 @@
     },
     "editorStore.editView": {
       "group": "appearance",
-      "kind": "action",
-      "ambient": true
+      "kind": "action"
     },
     "editorStore.confirmPicker": {
       "group": "editor",
@@ -3661,7 +3691,15 @@
       "spaceStore": ["spacePath", "viewNav", "navigateToSpace", "openRecordRef", "joinSpace"]
     },
     "viewState": {
-      "layoutStore": ["panelInstances", "openTemplatePanel", "closeTemplatePanel", "openPanel", "closePanel"],
+      "layoutStore": [
+        "panelInstances",
+        "openTemplatePanel",
+        "closeTemplatePanel",
+        "openPanel",
+        "revealPanel",
+        "dragPanel",
+        "closePanel"
+      ],
       "shellStore": ["scrollToId"],
       "clockStore": ["clocks", "play", "pause", "toggle", "seek", "seekProgress", "setSpeed", "setLoop", "configure"],
       "spaceStore": ["reactionOrders", "holdReactionOrder"]
@@ -3904,6 +3942,10 @@
       "group": "content",
       "chosen": []
     },
+    "core.placeView": {
+      "group": "space-settings",
+      "chosen": []
+    },
     "core.rankCards": {
       "group": "content",
       "chosen": []
@@ -3916,6 +3958,10 @@
       "group": "content",
       "chosen": [],
       "destructive": true
+    },
+    "core.removePlacedView": {
+      "group": "space-settings",
+      "chosen": []
     },
     "core.removeTaskStateEvidence": {
       "group": "space-settings",
