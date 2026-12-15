@@ -47,9 +47,27 @@ rulebook stops being readable.
 
 Changing the policy is the action `Policy.edit`, and handing out roles is `RoleGrant.create`. These
 are ordinary permissions, and **no wildcard reaches them, or anything else on `Policy`, `Role`,
-`RoleGrant` or `RoleRevocation`, or `Bundle.install` and `Bundle.uninstall`**. A line opening
+`RoleGrant`, `RoleRevocation` or `Wiring`, or `Bundle.install` and `Bundle.uninstall`**. A line opening
 "everything" to members must not hand them the rules as well, and an app brings record types and
 workflows the rules then govern.
+
+These record types are known by their **class IRI** (`GOVERNANCE_CLASSES` in `policy.ts`:
+`we://Policy`, `we://Role`, …), not their names. The write check passes the class written
+(`entityClassIri` in `@we/entities`) as the request's `classIri`, and `isGovernanceAction`,
+`wildcardCovers` and the protected-entity checks read it, so an app's own `Role` type under its own
+class is an ordinary type that wildcards reach. A name with no class resolves as the runtime resolves
+it: a core type of that name wins.
+
+## Who fills an app's slots
+
+An app's workflows count people by slots it declares (`needsRoles`, `needsParts`), never by a space's
+roles. Each space wires them in a `Wiring` record per app — append-only, newest version in force,
+every write `Wiring.edit`, which both presets give to admins and no wildcard reaches. Setting a space
+up writes it (filling a slot only with a role or kind of involvement of the slot's own name) and
+installs the app's workflows with each wired slot replaced by who it is wired to; the People page
+rewires one (`policyStore.rewire`) and installs the workflows again. An ask into a state counting a
+slot still unwired is refused `unwired` by the engines and closed the same way by `canAt()`. See
+[Apps as data: Slots](./apps-as-data.md#slots).
 
 `validatePolicy` refuses a policy nobody could ever edit again unless it says `frozen: true`, and
 `policyWarnings` points out a policy that keeps its own editing to a role more people may hand out.
@@ -100,6 +118,16 @@ before its record can be read.
 
 ## Where it is enforced
 
+**Only where the backend enforces it.** A backend says it does with `BackendPorts.enforcesSpaceRules`.
+Where that is absent, as it is on AD4M today, the policy and the roles are kept, shown and editable,
+and nobody is refused by them: the write check judges no write, `can()` and `canAt()` answer yes, the
+policy view says `enforced: false`, an operation's own `notAdmin` checks are waived, and the newest
+version of the rules is in force whoever wrote it. Once the backend enforces them, the versions are
+judged in full again, so one written by somebody who could not write it stops counting. The rest of
+this page describes a backend that enforces them, as the in-memory one does. What moving work needs
+agreement on, and append-only records, apply on every backend. `rulesHeld` in
+`stores/policy/context.ts` is the one place that reads the flag.
+
 `@we/entities` holds one **write check**, which the host registers (`registerEntityWriteCheck`). Every
 backend asks it from its own write path before a create, an edit, a delete, or a relation add or
 remove. A refused write rejects with a `PolicyRefusal` and writes nothing. Registering returns the
@@ -138,8 +166,16 @@ through the record, which is an edit.) For the same reason, setting a relation's
   carrying it, with nothing written; the refusal is shown in a toast where it is judged. Before this,
   anybody could ask and only whose asks _counted_ was restricted (a state's `approvals.from`); that
   still decides whose asks count. The conformance case `workflows.asks-judged` holds every backend to
-  asking. Completing a run (`<workflow>.complete`) is named but not yet a step of its own, so nothing
-  asks it.
+  asking. Completing a run (`<workflow>.complete`) is asked when an ask agrees a move into a final
+  state that calls an operation (`onComplete`), for the person whose ask agreed it, before the
+  operation writes anything. Refused, the move waits with the ask recorded (`held`), and the next ask
+  from somebody the policy lets complete it moves the record; the operation's own writes are then
+  judged as that person's, each by the write check. Under the presets every member may complete, as
+  every member may ask. An operation that needs agreement is judged the same way under the workflow it is short for
+  (its qualified name camel-cased, `polls.close` → `pollsClose`): invoking it is
+  `<workflow>.start` then `<workflow>.agreed.propose`, agreeing `<workflow>.agreed.vote`, and the
+  agreement that completes it `<workflow>.complete`. The operation's own writes are judged only then,
+  as the completer's; invoking it writes nothing.
 - **Setting a space up for an app.** `Bundle.install` is judged by the bundle store when a set-up
   starts (`policyStore.may`), for each space ticked, and the set-up list offers only the spaces whose
   rules allow it (`policyStore.mayOffer`, from the rules as last read). A set-up is many writes of
@@ -150,7 +186,8 @@ through the record, which is an edit.) For the same reason, setting a relation's
   state into a state that asks for agreement, past the space's workflow, is refused with the reason
   `needs-agreement` ("Moving this to Review needs agreement. Ask for the move instead."), and while the
   space's states cannot be read, a write changing a task's state is refused as `unreadable`. The move
-  is asked for instead, and the state is written once it has happened (see
+  is asked for instead, and once it has happened the task's state is its run's, never written to the
+  task (see
   [boards.md](./boards.md), "When a state asks for agreement"). The space store composes the two rules
   into the one check the composition registers.
 - **What agreement asks for.** The policy check refuses, to anybody who does not administer the space,
@@ -198,7 +235,11 @@ with the reads it is made of. What a step's evidence or approvals count is read 
 template passes (`related`); the host holds none of those records itself (involvements are a
 template's live query), so without them the answer says what it could not tell.
 
-Not listed yet: completing a run (`<workflow>.complete`, there is no completion step yet), creates at
+Completing a run is listed beside an open ask into a final state that calls an operation (kind
+`complete`, `<workflow>.complete`), judged by the policy alone and sent as the ask it rides on: what
+the operation then writes is judged when it runs, and is not listed.
+
+Not listed yet: creates at
 a collection or at the space unless named (`actions: ['Post.create']`), and declared operations,
 whose params do not say which kind of record they take.
 
@@ -217,7 +258,7 @@ out from what it writes, is for.
   `Refusal` itself as `refusal`, and none of the operation's writes land, the ones before the refused
   write included. Rules that cannot be read refuse an operation's writes as they refuse any other
   (`unreadable`).
-- **Operations may not write `Policy`, `Role`, `RoleGrant` or `RoleRevocation`.** Refused when the manifest is validated
+- **Operations may not write `Policy`, `Role`, `RoleGrant`, `RoleRevocation` or `Wiring`.** Refused when the manifest is validated
   (`validateOperations`) and again when the operation runs, whatever the policy says. Changing the rules
   or handing out roles stays an act somebody makes on its own, where it can be seen for what it is,
   and never a step inside something else. Reading them is allowed, so a `check` may ask what the
@@ -248,6 +289,12 @@ out from what it writes, is for.
   edit of the `Space` record, under every preset. So who may change them is the space's policy's to say,
   and the same for every caller; the host's own work around them (the spaces list, the discovery
   listing) is registered against each operation and runs whoever invokes it.
+- **An operation a workflow calls on completion** runs as the person whose ask completed the move,
+  with every write judged as theirs, and reads only the record that completed, the records its
+  relations reach and what it makes — the closed list, refused `closedRead` beyond it and checked
+  when the workflow is installed. So completing a run can do nothing its completer could not, and
+  nothing that depends on the rest of the dataset. See `docs/spec/operations/execution.md`, "Run as a
+  workflow's completion".
 - **A second write to a record made earlier in the same operation** must be judged against the record
   as the operation has staged it, with its real author, on every backend. That is a rule each backend
   keeps in its write path, not something the runner passes in: a caller-supplied "record as it stands"

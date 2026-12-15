@@ -317,6 +317,7 @@ export {
   bundlePieceId,
   type BundleProblem,
   type BundleRecordType,
+  type BundleSlot,
   type BundleWorkflow,
   type BundleTheme,
   bundleThemes,

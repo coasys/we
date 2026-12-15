@@ -9,9 +9,12 @@ import {
   actionOf,
   type ActorFacts,
   BUNDLE_INSTALL,
+  classOfName,
   evaluate,
   flowActionOf,
   isAction,
+  isGovernanceAction,
+  isGovernanceClass,
   isPolicyRefusal,
   needsRecord,
   type Policy,
@@ -20,6 +23,7 @@ import {
   policyWarnings,
   readPolicy,
   validatePolicy,
+  WIRING_EDIT,
 } from './policy';
 
 const ADMIN_EDITS = { action: 'Policy.edit', by: [{ role: 'admin' }] };
@@ -111,6 +115,28 @@ describe('evaluate', () => {
       expect(evaluate(open, { action }, ann)?.reason).toBe('not-permitted');
     }
     expect(evaluate(open, { action: 'Policy.edit' }, admin)).toBeNull();
+  });
+
+  it('knows a governance write by the class written, not by its name', () => {
+    const open: Policy = { format: 1, permissions: [{ action: '*', by: ['member'] }, ADMIN_EDITS] };
+    // WE's own, said or read from a bare name: no wildcard reaches them.
+    for (const name of ['Role', 'RoleGrant', 'RoleRevocation', 'Wiring', 'Policy']) {
+      expect(isGovernanceClass(classOfName(name))).toBe(true);
+      expect(isGovernanceAction(`${name}.create`)).toBe(true);
+      expect(isGovernanceAction(`${name}.create`, `we://${name}`)).toBe(true);
+    }
+    expect(evaluate(open, { action: 'Role.create', classIri: 'we://Role' }, ann)?.reason).toBe('not-permitted');
+    // An app's own type called Role, under its own namespace, is an ordinary type the wildcards reach.
+    const theirs = 'https://example.org/guild#Role';
+    expect(isGovernanceAction('Role.create', theirs)).toBe(false);
+    expect(evaluate(open, { action: 'Role.create', classIri: theirs }, ann)).toBeNull();
+    expect(evaluate(open, { action: 'Role.members.add', classIri: theirs }, ann)).toBeNull();
+    // Every write to WE's Wiring is the one governance action; another app's Wiring has its own three.
+    expect(actionOf('Wiring', 'create')).toBe(WIRING_EDIT);
+    expect(actionOf('Wiring', 'delete', undefined, 'we://Wiring')).toBe(WIRING_EDIT);
+    expect(actionOf('Wiring', 'create', undefined, 'https://example.org/electrics#Wiring')).toBe('Wiring.create');
+    expect(actionOf('Policy', 'create', undefined, 'https://example.org/insurance#Policy')).toBe('Policy.create');
+    expect(evaluate(open, { action: WIRING_EDIT }, ann)?.reason).toBe('not-permitted');
   });
 
   it('covers a relation with the relation wildcards only', () => {

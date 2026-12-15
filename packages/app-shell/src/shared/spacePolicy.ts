@@ -24,8 +24,15 @@ import {
   PolicyRefusal,
   readPolicy,
   type Refusal,
+  WIRING_EDIT,
 } from '@we/backend-shared';
-import type { EntityWrite, EntityWriteCheck, FlowAction, FlowActionCheck } from '@we/entities';
+import {
+  entityClassIri,
+  type EntityWrite,
+  type EntityWriteCheck,
+  type FlowAction,
+  type FlowActionCheck,
+} from '@we/entities';
 
 import {
   ADMIN_ROLE,
@@ -42,12 +49,16 @@ const admin = { role: ADMIN_ROLE } as const;
 const moderator = { role: 'moderator' } as const;
 const muted = { role: 'muted' } as const;
 
-/** Who may change the rules and the roles, and set the space up for apps, in every preset: admins. */
+/**
+ * Who may change the rules and the roles, say which roles fill an app's slots, and set the space up
+ * for apps, in every preset: admins.
+ */
 const GOVERNANCE: Permission[] = [
   { action: POLICY_EDIT, by: [admin] },
   ...['Role', 'RoleGrant', 'RoleRevocation'].flatMap((entity) =>
     ['create', 'edit', 'delete'].map((verb) => ({ action: `${entity}.${verb}`, by: [admin] })),
   ),
+  { action: WIRING_EDIT, by: [admin] },
   { action: BUNDLE_INSTALL, by: [admin] },
   { action: BUNDLE_UNINSTALL, by: [admin] },
 ];
@@ -180,13 +191,21 @@ const timeOf = (version: PolicyVersion) => momentOf(version.createdAt) ?? 0;
  * Each is judged by the roles held when it was written, not now: a version an admin wrote stays in
  * force after they step down, and granting somebody a role today does not bring back a version they
  * wrote before they held it. That is why a revoked grant is kept rather than deleted.
+ *
+ * `held: false` is a space nobody is held to the rules of (`BackendPorts.enforcesSpaceRules`): the
+ * newest version that parses is in force, whoever wrote it, as their write was not refused. The
+ * versions are judged in full again once the rules are enforced.
  */
-export function policyInForce(versions: readonly PolicyVersion[], standing: SpaceStanding): Policy {
+export function policyInForce(versions: readonly PolicyVersion[], standing: SpaceStanding, held = true): Policy {
   let current = OPEN_POLICY;
   const ordered = [...versions].sort((a, b) => timeOf(a) - timeOf(b) || a.id.localeCompare(b.id));
   for (const version of ordered) {
     const next = readPolicy(version.document);
     if (!next) continue;
+    if (!held) {
+      current = next;
+      continue;
+    }
     const author = version.author ?? null;
     const then = standingAt(standing, momentOf(version.createdAt));
     if (evaluate(current, { action: POLICY_EDIT, author }, actorFacts(then, author))) continue;
@@ -270,7 +289,9 @@ async function changesAgreement(write: EntityWrite): Promise<boolean> {
  */
 export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
   return async (write: EntityWrite) => {
-    const action = actionOf(write.entity, write.kind, write.relation);
+    // Whether the write is governance is the class's to say, not the name's.
+    const classIri = entityClassIri(write.entity, write.dataset);
+    const action = actionOf(write.entity, write.kind, write.relation, classIri);
     // Rules that could not be read judge nothing, so the write waits until they can be.
     const space = await deps.space(write.dataset).catch((error: unknown) => {
       const arriving = isSpaceArriving(error);
@@ -280,11 +301,11 @@ export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
     });
     if (!space) return;
     const person = await deps.me();
-    const request: ActionRequest = { action };
+    const request: ActionRequest = { action, ...(classIri ? { classIri } : {}) };
     if (write.kind === 'create') {
       request.author = person;
       request.after = write.data ?? {};
-    } else if (needsRecord(space.policy, action)) {
+    } else if (needsRecord(space.policy, action, classIri)) {
       const record = (await write.record?.()) ?? null;
       request.author = record?.author ? await deps.personOf(record.author) : null;
       request.before = record;
@@ -356,6 +377,11 @@ export function mayIn(
 export interface SpacePolicyView {
   /** The space has been asked for its policy. */
   loaded: boolean;
+  /**
+   * Whether people are held to it (`BackendPorts.enforcesSpaceRules`). False, it is kept and shown, and
+   * `can()`, `why()` and `canAt()` allow the viewer everything it would have judged. Absent: true.
+   */
+  enforced?: boolean;
   /** The preset it is exactly, or `null` for a policy the community wrote itself. */
   preset: PolicyPreset | null;
   format: number;
@@ -380,9 +406,11 @@ export function policyView(
   standing: SpaceStanding,
   me: string | null,
   loaded: boolean,
+  enforced = true,
 ): SpacePolicyView {
   return {
     loaded,
+    enforced,
     preset: presetOf(policy),
     format: policy.format,
     permissions: policy.permissions,
@@ -464,10 +492,15 @@ export function whyFrom(
   record?: unknown,
   personOf: (did: string) => string = (did) => did,
 ): { why: string; message: string } | null {
+  if (view?.enforced === false) return null;
   if (!view || !view.loaded) return { ...PENDING_WHY };
   const refusal = refusalFrom(view, action, record, personOf);
   return refusal ? { why: refusal.reason, message: describeRefusal(refusal) } : null;
 }
+
+/** Whether the viewer's actions can be judged yet: the rules are in, or nobody is held to them. */
+export const judgeable = (view: SpacePolicyView | null | undefined): view is SpacePolicyView =>
+  Boolean(view && (view.loaded || view.enforced === false));
 
 /** The policy `spaceSettings.policy` holds, as the format reads it. */
 export const policyOfView = (view: SpacePolicyView): Policy => ({
@@ -493,9 +526,10 @@ export function requestFrom(
   action: string,
   record: unknown,
   personOf: (did: string) => string = (did) => did,
+  classIri?: string,
 ): ActionRequest {
   const row = record && typeof record === 'object' ? (record as Record<string, unknown>) : null;
-  const request: ActionRequest = { action };
+  const request: ActionRequest = { action, ...(classIri ? { classIri } : {}) };
   if (row) {
     request.before = row;
     request.author = typeof row.author === 'string' ? row.author && personOf(row.author) : null;
@@ -514,8 +548,10 @@ export function refusalFrom(
   action: string,
   record: unknown,
   personOf: (did: string) => string = (did) => did,
+  classIri?: string,
 ): Refusal | null {
-  return evaluate(policyOfView(view), requestFrom(view, action, record, personOf), viewerFacts(view));
+  if (view.enforced === false) return null;
+  return evaluate(policyOfView(view), requestFrom(view, action, record, personOf, classIri), viewerFacts(view));
 }
 
 const NOUNS: Record<string, string> = {
@@ -533,6 +569,7 @@ const NOUNS: Record<string, string> = {
   Role: 'roles',
   RoleGrant: 'who holds which role',
   RoleRevocation: 'roles taken back',
+  Wiring: 'which roles fill each app’s slots',
 };
 
 const VERBS: Record<string, string> = { create: 'make', edit: 'edit', delete: 'delete' };
@@ -573,6 +610,7 @@ function flowActionWords(parts: string[]): string {
 function actionWords(action: string): string {
   if (action === '*') return 'do anything';
   if (action === POLICY_EDIT) return 'change these rules';
+  if (action === WIRING_EDIT) return 'say which roles fill each app’s slots';
   if (action === BUNDLE_INSTALL) return 'set the space up for apps';
   if (action === BUNDLE_UNINSTALL) return 'take apps out of the space';
   // The space is its settings to edit, and the space itself to delete.

@@ -1355,6 +1355,18 @@
               "agreed": 0,
               "need": 2
             }
+          },
+          {
+            "name": "review.done.vote",
+            "kind": "reject",
+            "workflow": "review",
+            "to": "done",
+            "label": "done",
+            "send": {
+              "invoke": "workflows.reject",
+              "args": ["review", "t:1", "done"],
+              "params": []
+            }
           }
         ],
         "closed": [

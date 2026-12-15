@@ -24,6 +24,7 @@ import type { SettingRow, SettingValue } from '../moduleSettings';
 import type { ModuleHostServices } from '../registries/moduleHostServices';
 import type { ModuleSurface } from '../registries/moduleRegistry';
 import { SPACE_SETTINGS_DOCK_ID } from '../registries/shellDocks';
+import type { RunStateSource } from '../runStates';
 import type { SharingPickerOption } from '../sharingOptions';
 import type { SignalOrder } from '../signalOrder';
 import type { SpaceAppearance } from '../spaceAppearance';
@@ -445,6 +446,12 @@ export interface SpaceStore {
    * by, lent to `canAt()` so it says which states an edit may not set.
    */
   taskAgreement: (entity: string, record: string) => CanAgreement | undefined;
+  /**
+   * Where every read of the space on screen fills a governed record's state from: its run in the
+   * space's task workflow, which a task's moves go through once any state asks for agreement. The host
+   * lays it over the reads a template makes (`runStates.ts`); never a template's to read.
+   */
+  runStates: RunStateSource;
   navigateToSpace: (spaceId: string, view?: string) => Promise<void>;
   openRecordRef: (ref: string) => Promise<void>;
   /** By record id, the order its reaction types were held in on a press, until the address changes. */
@@ -632,6 +639,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   */
   const canAdministerSpace = (datasetId: string) => deps.administration()?.canAdministerSpace(datasetId) ?? null;
   const canAdministerCurrentSpace = () => deps.administration()?.canAdministerCurrentSpace() ?? false;
+  const administersCurrentSpace = () => deps.administration()?.administersCurrentSpace() ?? false;
 
   /*
     The person's list of spaces: a row per joined dataset in their order, its columns answered by each
@@ -701,7 +709,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     taskStates: vocabulary.taskStates,
     taskStatesRead: vocabulary.taskStatesRead,
     shapes: shapeStore.spaceDefined,
-    canAdministerCurrentSpace,
+    administersCurrentSpace,
     watches: deps.workflowWatches,
   });
 

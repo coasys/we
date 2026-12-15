@@ -100,6 +100,10 @@ export class TaskBlock extends WeNode {
    * A slug this list does not contain is not an error — a community's own state, or one since
    * retired, reads exactly the same way. What must never happen is a task being dropped for
    * holding a state nothing recognises, which would hide work rather than show it oddly.
+   *
+   * Where the space's states ask for agreement, a task's state is its run in the space's workflow
+   * once it has moved, and this field is not written after that: the host fills a governed task's
+   * state from its run in every read (`runStates.ts` in the app shell).
    */
   @Property({
     through: 'we://status',

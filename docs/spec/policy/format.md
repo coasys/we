@@ -58,12 +58,12 @@ both actions where it does both. A to-one relation is written by an edit.
 A [workflow](../workflows/definition.md) has actions too, named by the workflow's `name` and, for a
 move, the name of the state the move asks for:
 
-| Action        | Is                                                                                                    |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| `F.start`     | putting a record into workflow `F` ([Entering a workflow](../workflows/moves.md#entering-a-workflow)) |
-| `F.s.propose` | the first ask for a record in `F` to move into state `s`                                              |
-| `F.s.vote`    | a later ask for that move, by somebody other than those who asked already: agreeing with it           |
-| `F.complete`  | completing a record's run through `F`                                                                 |
+| Action        | Is                                                                                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `F.start`     | putting a record into workflow `F` ([Entering a workflow](../workflows/moves.md#entering-a-workflow))                                                                   |
+| `F.s.propose` | the first ask for a record in `F` to move into state `s`                                                                                                                |
+| `F.s.vote`    | a later ask for that move, by somebody other than those who asked already: agreeing with it                                                                             |
+| `F.complete`  | completing a record's run through `F`: the ask that agrees a move into a final state calling an operation ([Moves: completing](../workflows/moves.md#completing-a-run)) |
 
 A move is named by the state it enters, not by the state it leaves: what a move takes belongs to the
 state entered ([Definition](../workflows/definition.md#states)), so a rule about who may ask a record
@@ -79,7 +79,9 @@ Setting a dataset up for an app ([Apps as data](../../architecture/apps-as-data.
 taking an app's pieces back out of it is `Bundle.uninstall`.
 
 Every write to a `Policy` record (create, edit or delete) is the one action `Policy.edit`: a new
-version is how a policy changes, and removing one changes which version is in force.
+version is how a policy changes, and removing one changes which version is in force. Every write to a
+`Wiring` record — which of the dataset's roles fill an app's slots
+([Apps as data](../../architecture/apps-as-data.md#slots)) — is likewise the one action `Wiring.edit`.
 
 ### Wildcards
 
@@ -106,11 +108,18 @@ permission still only allows.
 
 ### Governance actions
 
-The governance record types are `Policy`, `Role`, `RoleGrant` and `RoleRevocation`, and the
-governance actions are every action on them, with `Bundle.install` and `Bundle.uninstall`. **No
+The governance record types are `Policy`, `Role`, `RoleGrant`, `RoleRevocation` and `Wiring`, and
+the governance actions are every action on them, with `Bundle.install` and `Bundle.uninstall`. **No
 wildcard reaches a governance action**: who may change the policy, define roles, grant or revoke
-them, or change which apps the dataset is set up for is said only by permissions naming those actions
-exactly, so a rule opening everything to members cannot hand them the rules as well. An app brings
+them, say which roles fill an app's slots, or change which apps the dataset is set up for is said only
+by permissions naming those actions exactly, so a rule opening everything to members cannot hand them
+the rules as well.
+
+A governance record type is known by its **class**, not its name: `we://Policy`, `we://Role`,
+`we://RoleGrant`, `we://RoleRevocation` and `we://Wiring`. A record type an app brings that happens to
+be called `Role`, under a class of its own, is an ordinary type: wildcards reach its actions, and it is
+not protected. A request names the class written (`classIri`) wherever the reader knows it; one that
+does not is read as the core type of its name. An app brings
 record types and workflows whose actions the policy then governs, so setting one up is a change to
 what the rules are about.
 

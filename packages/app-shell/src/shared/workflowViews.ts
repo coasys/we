@@ -8,13 +8,24 @@
 import type {
   AgentQuery,
   ApprovalsRequirement,
+  ConsensusRule,
   EvidenceRequirement,
   Move,
+  SlotRef,
   Via,
+  Who,
   WorkflowDefinition,
   WorkflowItem,
 } from '@we/backend-shared';
-import { allowedMoves, approvalsFor, evidenceFor } from '@we/backend-shared';
+import {
+  allowedMoves,
+  approvalsFor,
+  consensusOf,
+  evidenceFor,
+  isPlainCount,
+  isSlotRef,
+  unwiredSlotOf,
+} from '@we/backend-shared';
 
 import { subjectOfEvidence } from './evidenceSubjects';
 import { finalStates, toLanes, walkOf, type WorkflowLanes, type WorkflowSequenceRule } from './kernels/workflowLanes';
@@ -29,8 +40,8 @@ export function involvementRole(kind: string): AgentQuery {
 }
 
 /** The involvement kind a role names, when it is the one {@link involvementRole} writes. */
-export function kindOf(role: AgentQuery | undefined): string {
-  if (!role || role.entity !== 'Involvement' || role.recordField !== 'node') return '';
+export function kindOf(role: AgentQuery | SlotRef | undefined): string {
+  if (!role || isSlotRef(role) || role.entity !== 'Involvement' || role.recordField !== 'node') return '';
   const kind = role.where?.kind;
   return typeof kind === 'string' ? kind : '';
 }
@@ -164,6 +175,12 @@ export function refusalWords(
       ? `From ${labels.state(from)} it can only move to ${orList(allowed)}.`
       : `Nothing moves on from ${labels.state(from)}.`;
   }
+  if (reason === 'unwired') {
+    const slot = unwiredSlotOf(definition.states.find((s) => s.name === to));
+    return slot
+      ? `Not yet — ${labels.state(to)} counts the app’s “${slot}”, which no role in this space fills yet.`
+      : null;
+  }
   if (reason === 'unmet') {
     const evidence = evidenceFor(definition.states.find((s) => s.name === to));
     if (!evidence.length) return null;
@@ -172,11 +189,43 @@ export function refusalWords(
   return null;
 }
 
+/** Who a rule counts, in words. */
+function whoWords(who: Who | undefined, labels: WorkflowLabels): string {
+  if (who === undefined || who === 'members') return 'anybody';
+  if ('role' in who) return `the ${who.role} role`;
+  if ('part' in who) return labels.kind(who.part);
+  if ('slot' in who) return `whoever fills “${who.slot}”`;
+  const kind = kindOf(who);
+  return kind
+    ? labels.kind(kind)
+    : who.entity === 'RoleGrant' && typeof who.where?.role === 'string'
+      ? `the ${who.where.role} role`
+      : who.entity;
+}
+
+/** What a consensus rule asks, as one phrase: "a majority of reviewers and no objection from the lead role". */
+export function ruleWords(rule: ConsensusRule, labels: WorkflowLabels = defaultLabels): string {
+  if ('allOf' in rule) return rule.allOf.map((part) => ruleWords(part, labels)).join(' and ');
+  if ('anyOf' in rule) return rule.anyOf.map((part) => ruleWords(part, labels)).join(', or ');
+  const who = whoWords(rule.of, labels);
+  if ('atLeast' in rule) return `${rule.atLeast} approval${rule.atLeast === 1 ? '' : 's'} from ${who}`;
+  if ('ratio' in rule) return `${Math.round(rule.ratio * 100)}% of ${who} agreeing`;
+  if ('majority' in rule) return `more of ${who} for than against`;
+  if ('every' in rule) return `every one of ${who} agreeing`;
+  return `no objection from ${who}`;
+}
+
 function stepView(definition: WorkflowDefinition, name: string, labels: WorkflowLabels, finals: Set<string>): StepView {
   const state = definition.states.find((s) => s.name === name);
-  const approvals: { count: number; from?: AgentQuery } = approvalsFor(state);
+  const approvals = approvalsFor(state);
   const kind = kindOf(approvals.from);
-  const approverLabel = approvals.from ? (kind ? labels.kind(kind) : approvals.from.entity) : '';
+  const approverLabel = !approvals.from
+    ? ''
+    : isSlotRef(approvals.from)
+      ? `whoever fills “${approvals.from.slot}”`
+      : kind
+        ? labels.kind(kind)
+        : approvals.from.entity;
   const evidence = evidenceFor(state).map((requirement): EvidenceView => ({
     entity: requirement.entity,
     via: viaOf(requirement.via),
@@ -184,12 +233,15 @@ function stepView(definition: WorkflowDefinition, name: string, labels: Workflow
     max: requirement.max ?? null,
     label: evidenceLabel(requirement),
   }));
+  const rule = consensusOf(state);
   const requires = [
-    ...(approvals.count > 1 || approvals.from
-      ? [
-          `${approvals.count} approval${approvals.count === 1 ? '' : 's'}${approverLabel ? ` from ${approverLabel}` : ''}`,
-        ]
-      : []),
+    ...(!isPlainCount(rule)
+      ? [ruleWords(rule, labels)]
+      : approvals.count > 1 || approvals.from
+        ? [
+            `${approvals.count} approval${approvals.count === 1 ? '' : 's'}${approverLabel ? ` from ${approverLabel}` : ''}`,
+          ]
+        : []),
     ...evidence.map((g) => g.label),
   ];
   return {
@@ -297,6 +349,8 @@ export interface RecordView {
     to: string;
     toLabel: string;
     approvers: string[];
+    /** Everyone whose last vote is against it. */
+    rejecters: string[];
     needs: number;
     note: string;
     /** The viewer has asked for it, from any of their devices. */
@@ -348,6 +402,7 @@ export function recordView(
       to: move.to,
       toLabel: labels.state(move.to),
       approvers: move.approvers,
+      rejecters: move.rejecters ?? [],
       needs: approvalsFor(definition.states.find((s) => s.name === move.to)).count,
       note: move.note ?? '',
       mine: move.approvers.some((did) => selves.has(did)),

@@ -31,6 +31,8 @@ interface WorkflowOption {
   startable?: boolean;
   label?: string;
   entersAt?: string;
+  /** Runs opened apart from records that are about this one. */
+  runs?: WorkflowItem[];
 }
 
 interface Options {
@@ -70,6 +72,7 @@ function workflowsOf(value: unknown): CanWorkflow[] | undefined {
       item: isRow(one.item) ? one.item : null,
       ...(typeof one.label === 'string' ? { label: one.label } : {}),
       ...(typeof one.entersAt === 'string' ? { entersAt: one.entersAt } : {}),
+      ...(Array.isArray(one.runs) ? { runs: one.runs.filter(isRow) } : {}),
     }));
 }
 
