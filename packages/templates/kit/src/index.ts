@@ -95,6 +95,7 @@ export {
   canvasDelete,
   canvasEditing,
   canvasUndo,
+  canvasUndoButtons,
   canvasUndoKey,
   CANVAS_CARDS_PER_KIND,
   CANVAS_MAX_CARDS,
@@ -147,7 +148,14 @@ export {
   vocabularyMap,
 } from './we/vocabularyMap.ts';
 export type { VocabularyMapOptions } from './we/vocabularyMap.ts';
-export { askWhatGoesHere, BACK_TO_CHOOSER, CARD_LOCALS, newNoteModal, newThingChooser } from './we/canvasCards.ts';
+export {
+  askWhatGoesHere,
+  BACK_TO_CHOOSER,
+  CARD_LOCALS,
+  connectNew,
+  newNoteModal,
+  newThingChooser,
+} from './we/canvasCards.ts';
 export {
   KIND_CARD_RULES,
   KIND_STYLES_QUERY,

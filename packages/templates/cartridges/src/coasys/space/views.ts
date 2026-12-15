@@ -1,13 +1,5 @@
 import type { RouteSchema, SchemaNode, SchemaProp } from '@we/schema-shared';
-import {
-  ADDRESS_FLOW,
-  FLOWS_LOCALS,
-  lineComposer,
-  newFlowButton,
-  viewSwitcher,
-  WORKFLOW,
-  workflowsPage,
-} from '@we/template-kit';
+import { ADDRESS_FLOW, FLOWS_LOCALS, lineComposer, newFlowButton, WORKFLOW, workflowsPage } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import { canvasPane } from './canvas.ts';
@@ -285,7 +277,7 @@ const chatRoute: RouteSchema = {
         { label: { $: CHANNEL_TITLE } },
       ],
       { $: `!(${ROOT_KNOWN_EXPR}) ? '' : (${IN_ROOT_EXPR}) ? 'chats-circle' : 'hash'` },
-      [viewSwitcher('channel')],
+      [],
       [],
       { $: CHAT_COVERS },
     ),
@@ -347,7 +339,7 @@ const workflowsRoute: RouteSchema = {
         { label: { $: `${OPEN_RUN}.title` }, when: OPEN_RUN },
       ],
       'flow-arrow',
-      [newFlowButton, viewSwitcher('flows', 'Change view')],
+      [newFlowButton],
     ),
     viewSlot('flows', 'Flows', { subject: 'space' }, SPACE_SUBJECT, {
       type: 'Column',

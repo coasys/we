@@ -5,7 +5,10 @@ import {
   CANVAS_MAX_CARDS,
   canvasEditing,
   canvasSeedOptions,
+  canvasUndo,
+  canvasUndoButtons,
   CARD_LOCALS,
+  connectNew,
   focusDimWhere,
   heldRecordForm,
   KIND_CARD_RULES,
@@ -31,7 +34,6 @@ import {
   treeArrange,
   treeLayout,
   treeStrip,
-  viewSwitcher,
   vocabularyMap,
 } from '@we/template-kit';
 
@@ -346,8 +348,19 @@ export const canvasPane: SchemaNode = {
   },
   children: [
     viewBar(CRUMBS, { $: `(${ON_DNA}) ? 'dna' : 'squares-four'` }, [
-      { type: '$if', props: { condition: { $: ON_DNA }, then: editDna } },
-      viewSwitcher('canvas'),
+      {
+        type: '$if',
+        props: {
+          condition: { $: ON_DNA },
+          then: editDna,
+          // The canvas's undo and redo, as its keys press them (`canvasEditing`).
+          else: {
+            type: 'Row',
+            props: { gap: '100', ay: 'center' },
+            children: canvasUndoButtons(canvasUndo(CANVAS, TREE_ON)),
+          },
+        },
+      },
     ]),
     /*
       The canvas is a view slot too: another way of drawing the space's canvas — a timeline of it, a
@@ -470,6 +483,8 @@ export const canvasPane: SchemaNode = {
               // Who answered with the reaction the tree is weighed by, for the strip's list of voices.
               onSeedSummary: TREE_VOICE_SUMMARY,
               onCanvasDoubleClick: askWhatGoesHere(CANVAS),
+              // A line let go on empty canvas: the same chooser, and what is made is connected to its card.
+              onEdgeDrop: askWhatGoesHere(CANVAS),
               // Out of the canvas onto the page of the record, or of the call, leaving the canvas's view choice behind.
               onNodeDoubleClick: {
                 $invoke: 'navigation.navigate',
@@ -513,7 +528,13 @@ export const canvasPane: SchemaNode = {
       },
     ),
     // The record form the chooser opens on a kind: the kit's held form, for its Back to the chooser.
-    heldRecordForm({ back: BACK_TO_CHOOSER, entityPicker: false, iconColor: kindGlyph }),
+    heldRecordForm({
+      back: BACK_TO_CHOOSER,
+      entityPicker: false,
+      iconColor: kindGlyph,
+      onCreated: connectNew('result', 'local.newKind'),
+      onCancel: [{ $setLocal: 'newFrom', value: null }],
+    }),
     newThingChooser(CANVAS),
     newNoteModal(CANVAS),
   ],

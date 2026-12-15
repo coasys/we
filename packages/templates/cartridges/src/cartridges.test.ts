@@ -47,9 +47,9 @@ import {
   editDna,
   OTHER_CLASSES,
 } from './coasys/space/dna.ts';
-import { callPath, CANVAS_ROW, DNA_FOCUS, IN_CANVAS, INSPECTOR_PANEL, SELECTED_EXPR } from './coasys/space/paths.ts';
+import { callPath, DNA_FOCUS, IN_CANVAS, INSPECTOR_PANEL, SELECTED_EXPR } from './coasys/space/paths.ts';
 import { coasysSpace } from './coasys/space/template.ts';
-import { ROW_PAGE, treeSection } from './coasys/space/tree.ts';
+import { KNOWLEDGE_ROOT, ROW_PAGE, treeSection } from './coasys/space/tree.ts';
 import { callBarAside, callPage, spaceRoutes } from './coasys/space/views.ts';
 import { WE_VOCABULARY } from './coasys/space/vocabulary.ts';
 import { examples, toExampleEntry } from './examples/index.ts';
@@ -580,10 +580,11 @@ describe('the Coasys cartridge', () => {
       expect(JSON.stringify(coasys.spaceTemplate)).not.toContain('params.view ==');
     });
 
-    it('is in the address as a page, and lights the Canvas row', () => {
+    it('is in the address as a page, and lights the space row in Knowledge, or the card chosen', () => {
       expect(at(['canvas'], {})({ $: IN_CANVAS })).toBe(true);
       expect(at([], {})({ $: IN_CANVAS })).toBe(false);
-      expect(at(['canvas'], {})({ $: SELECTED_EXPR })).toBe(CANVAS_ROW);
+      expect(at(['canvas'], {})({ $: SELECTED_EXPR })).toBe(KNOWLEDGE_ROOT);
+      expect(at(['canvas'], { card: 'c1', cardType: 'TaskBlock' })({ $: SELECTED_EXPR })).toBe('item|TaskBlock|c1');
       // Not a parameter any more: an old address with one is the Feed.
       expect(at([], { view: 'canvas' })({ $: IN_CANVAS })).toBe(false);
     });
@@ -592,13 +593,20 @@ describe('the Coasys cartridge', () => {
       expect(SELECTED_EXPR.length).toBeLessThan(4000);
     });
 
+    it('lights a view shown in the part on screen, and the page itself with no view', () => {
+      expect(at([], { 'view-channel': 'v1' })({ $: SELECTED_EXPR })).toBe('view|channel|v1');
+      expect(at(['calls'], { 'view-calls': 'v2' })({ $: SELECTED_EXPR })).toBe('view|calls|v2');
+      expect(at(['calls'], {})({ $: SELECTED_EXPR })).toBe('group|calls');
+    });
+
     describe('a row dragged out of the tree', () => {
       const treeNodeProps = () => findNode(treeSection, (n) => n.type === 'we-tree')!.props as Record<string, unknown>;
       const rowAt = (value: string) => at(['feed'], {}, { event: { detail: { value } } });
       const pageOf = (value: string) => rowAt(value)({ $: ROW_PAGE });
 
       it('is one mapping from a row to its page, which pressing and dragging both read', () => {
-        expect(pageOf('canvas|space')).toEqual({ path: '/space/s1/canvas' });
+        expect(pageOf(KNOWLEDGE_ROOT)).toEqual({ path: '/space/s1/canvas' });
+        expect(pageOf('bundle|space')).toEqual({ path: '/space/s1/dna', query: { dna: 'all' } });
         expect(pageOf('group|calls')).toEqual({ path: '/space/s1/calls' });
         expect(pageOf('call|c1')).toMatchObject({ path: expect.stringContaining('c1') });
         expect(pageOf('workflow|review')).toMatchObject({ query: { flow: 'review' } });
@@ -2143,7 +2151,8 @@ describe('the Coasys space on a phone', () => {
       event: { detail: { value } },
     };
     expect(evaluate(navigate.args[0].$, stores)).toBe(path);
-    expect(evaluate(navigate.args[1].$, stores)).toEqual({ query });
+    // `keep: false`: a view chosen for a part stays with that part, not the page this row opens.
+    expect(evaluate(navigate.args[1].$, stores)).toEqual({ query, keep: false });
   });
 
   it.each(['template|t1', 'theme|t1'])('leaves the sidebar open behind "%s", which only opens or wears', (value) => {

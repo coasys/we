@@ -1,44 +1,43 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
-  type Choice,
   chooseTemplate,
   chooseTheme,
   closeWhenCompact,
   field,
   formModal,
+  KIND_STYLES_QUERY,
+  kindGlyph,
+  landmark,
+  landmarksQuery,
   MEMBERS,
   peopleRow,
   peopleTooltip,
-  SPACE_TEMPLATE_CHOICES,
-  SPACE_THEME_CHOICES,
   spaceFace,
-  templateChoice,
-  themeChoice,
   TREE_LEAD,
   treeRow,
 } from '@we/template-kit';
 
-import { BLOCK_CLASSES, CLASS_GROUPS, FLOW_DEFINITIONS, MODEL } from './dna.ts';
+import { FLOW_DEFINITIONS, MODEL, SPACE_CLASSES } from './dna.ts';
 import { countPill, liveDot } from './marks.ts';
 import {
   callPath,
-  CANVAS_ROW,
   channelPath,
-  DNA_AT,
   DNA_PARAM,
-  DNA_SHOWN,
   dnaPage,
   GROUP_PAGES,
   IN_CANVAS,
-  PAGE_EXPR,
+  INSPECTOR_PANEL,
   ROW_ID,
   SELECTED_EXPR,
   showDna,
+  SLOT_ON_SCREEN,
 } from './paths.ts';
 
 /**
- * The space as a tree: its Feed, its calls, its running flows and its Social DNA (its Record types,
- * Flow types and Templates), under the space's name, what it is for and who is in it. Nico's d12 inner sidebar, built on `we-tree`.
+ * The space as four trees, under the space's name and who is in it: Knowledge (the space itself and
+ * what it holds, the canvas's minimap), Space (the Feed and the calls), Social DNA (each bundle's
+ * Shapes and Flows) and Views (the views people made of the space's parts). Nico's sidebar, built on
+ * `we-tree`.
  *
  * Each group is a query, not a list somebody keeps: a call held, a workflow written, a member joining
  * — each appears here because it exists. Choosing a row navigates; the view beside the tree draws
@@ -62,30 +61,6 @@ const INSET = '300';
 const OPEN = 'local.openRows';
 const isOpen = (value: string): SchemaProp => ({ $: `'${value}' in ${OPEN}` });
 const toggle = (value: SchemaProp): SchemaProp => ({ $toggleLocalIn: 'openRows', value });
-
-/**
- * A row open while its own key is saved open, or while one of `within` holds — something chosen
- * inside it. So a flow opened from the flows page is seen lit rather than chosen inside a closed row.
- *
- * Closing it forgets its key, and does each `up` whose `when` holds — moving the choice up to the row,
- * as `revealing` does — so it closes when asked. `press` is the flip a press on the row's label runs
- * (`onSelect`): it asks only what is saved, so pressing a row that is open because of what is chosen
- * keeps it open and saves it.
- */
-const holding = (value: string, within: { when: string; up: SchemaProp }[]) => {
-  const saved = `'${value}' in ${OPEN}`;
-  const isOpenNow = [saved, ...within.map((w) => `(${w.when})`)].join(' || ');
-  const open = { $if: { condition: { $: `!(${saved})` }, then: toggle(value) } };
-  const close = [
-    { $setLocal: 'openRows', value: { $: `${OPEN}.filter(k, k != '${value}')` } },
-    ...within.map((w) => ({ $if: { condition: { $: w.when }, then: w.up } })),
-  ];
-  return {
-    open: { $: isOpenNow },
-    onOpenChange: { $if: { condition: { $: 'event.detail.open' }, then: open, else: close } },
-    press: { $if: { condition: { $: saved }, then: close, else: open } } as SchemaProp,
-  };
-};
 
 /**
  * A group: one of the space's kinds of thing, with its glyph, opened or closed by a press anywhere on
@@ -140,19 +115,6 @@ const group = (
     children,
   });
 
-/** A small + at the end of a group's row, for making one more of what it holds. */
-const addButton = (label: string, onClick: SchemaProp): SchemaNode => ({
-  type: 'we-tooltip',
-  props: { content: label, placement: 'right' },
-  children: [
-    {
-      type: 'we-button',
-      props: { variant: 'ghost', size: 'xs', square: true, label, onClick },
-      children: [{ type: 'we-icon', props: { name: 'plus' } }],
-    },
-  ],
-});
-
 /**
  * The Feed: the space's own conversation, every call and message and what was found in them, in one
  * stream — the root channel, drawn by the Feed module. One row rather than a group of channels: a
@@ -165,8 +127,94 @@ const feedRow = treeRow({
   icon: 'chats-circle',
 });
 
-/** The space's canvas: a place of its own, as the Feed is — every other row leaves it. See `canvas.ts`. */
-const canvasRow = treeRow({ value: CANVAS_ROW, label: 'Canvas', icon: 'squares-four' });
+/*
+  Knowledge: the space's shared second brain, as a tree. Its first row is the space itself — the same
+  node as the centre of the canvas, so choosing either lights both. Under it, the cards on the space's
+  canvas (its `Placement`s), each with a dot in its kind's colour. A connection drawn between two
+  cards (a `Relationship`, source → target) puts the source under the target: a line from a task to a
+  goal reads "this task is part of that goal". A card that points at no other card sits at the top.
+  Choosing a row goes
+  to the canvas with that card chosen and open in the inspector. The tree is the canvas's minimap.
+*/
+
+/** The space's own row, `knowledge|root`: the canvas with nothing chosen. */
+export const KNOWLEDGE_ROOT = 'knowledge|root';
+
+/** The space's canvas, by its landmark. */
+const SPACE_CANVAS = `${landmark('canvas')} ?? ''`;
+
+/** The canvas's cards and the connections between them, read once for the whole tree. */
+const KNOWLEDGE_QUERIES = {
+  ...landmarksQuery(),
+  knowledgePlacements: {
+    entity: 'Placement',
+    scope: { anchor: 'CollectionBlock', via: 'children', anchorId: { $: SPACE_CANVAS } },
+    include: { node: true },
+    limit: 300,
+    subscribe: true,
+    when: { $: SPACE_CANVAS },
+  },
+  knowledgeLinks: { entity: 'Relationship', select: ['source', 'target'], limit: 1000, subscribe: true },
+};
+
+/** Placements whose card loaded. */
+const PLACED = 'local.knowledgePlacements.filter(p, p.node && p.node.id)';
+
+/** Truthy when `id` has a connection to another card on the canvas, so it sits under that card. */
+const POINTS_ON = (id: string) =>
+  `local.knowledgeLinks.exists(l, l.source == ${id} && l.target != ${id} && ${PLACED}.exists(q, q.node.id == l.target))`;
+
+/** The cards with a connection to `id`. */
+const UNDER = (id: string) =>
+  `${PLACED}.filter(c, c.node.id != ${id} && local.knowledgeLinks.exists(l, l.target == ${id} && l.source == c.node.id))`;
+
+/** How deep the tree nests: a cycle of connections stops here. */
+const KNOWLEDGE_DEPTH = 5;
+
+/** A card's name: its title, else its name, else its text (a note's is `textContent`), else its kind's. */
+const cardLabel = (p: string) =>
+  `${p}.node.title ? ${p}.node.title : ${p}.node.name ? ${p}.node.name : ${p}.node.text ? ${p}.node.text : ${p}.node.textContent ? ${p}.node.textContent : (recordTypes.displays[${p}.nodeType].label ?? ${p}.nodeType)`;
+
+/** One card's row, and the cards under it down to `KNOWLEDGE_DEPTH`. */
+function cardRows(items: string, depth: number): SchemaNode {
+  const p = `k${depth}`;
+  const value = `'item|' + ${p}.nodeType + '|' + ${p}.node.id`;
+  const deeper = depth + 1 < KNOWLEDGE_DEPTH;
+  return {
+    type: '$each',
+    props: { items: { $: items }, as: p },
+    children: [
+      treeRow({
+        nested: true,
+        value: { $: value },
+        label: { $: cardLabel(p) },
+        icon: 'circle',
+        iconColor: { $: kindGlyph(`${p}.nodeType`) },
+        ...(deeper
+          ? {
+              open: { $: `!((${value}) in local.closedRows)` },
+              onOpenChange: { $toggleLocalIn: 'closedRows', value: { $: value } },
+              expandable: { $: `${UNDER(`${p}.node.id`)}.length > 0` },
+              children: [cardRows(UNDER(`${p}.node.id`), depth + 1)],
+            }
+          : {}),
+      }),
+    ],
+  };
+}
+
+const knowledgeItems = cardRows(`${PLACED}.filter(p, !(${POINTS_ON('p.node.id')}))`, 0);
+
+const knowledgeRoot = treeRow({
+  value: KNOWLEDGE_ROOT,
+  label: { $: 'spaceSettings.currentSpace.name' },
+  icon: 'graph',
+  open: { $: `!('${KNOWLEDGE_ROOT}' in local.closedRows)` },
+  onOpenChange: { $toggleLocalIn: 'closedRows', value: KNOWLEDGE_ROOT },
+  expandable: true,
+  badge: { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: ['root'] },
+  children: [knowledgeItems],
+});
 
 /** A call still running carries a Live tag, so the way back into it is on the row. */
 export const LIVE = 'find(modules.call.liveCalls, { recordId: call.id })';
@@ -242,194 +290,9 @@ const calls = group(
 
 const FLOWS_PAGE = "navigation.spacePath + '/workflows'";
 
-/** A flow is chosen on the flows page — its row, under Social DNA's Flows, is the one lit. */
-const FLOW_CHOSEN = `(${PAGE_EXPR}) == 'workflows' && navigation.params.flow`;
-const flowChosen = { when: FLOW_CHOSEN, up: { $invoke: 'navigation.setParam', args: ['flow', ''] } as SchemaProp };
-
-/** Social DNA's Flows: open while saved open, or while a flow is chosen. */
-const FLOWS_HELD = holding('dnagroup|flows', [flowChosen]);
-
 /** A running record's row, as `run|<workflow>|<record>`. */
 const RUN_WORKFLOW = "split(event.detail.value, '|')[1]";
 const RUN_RECORD = "split(event.detail.value, '|')[2]";
-
-/**
- * Flows: what is going on in the space — every record still going through one of its flows,
- * the one with the latest activity first, named by what it is and marked with the step it is at. A
- * record in two flows is two rows. Its row opens the Flows page (`group|flows`), the list of them; a
- * record's row opens its flow with the record chosen. What a flow *is* is Social DNA's Flow types.
- */
-const activeFlows = group(
-  'flows',
-  'Flows',
-  'flow-arrow',
-  [
-    {
-      type: '$each',
-      props: { items: { $: 'workflows.active' }, as: 'run' },
-      children: [
-        treeRow({
-          nested: true,
-          value: { $: "'run|' + run.workflow + '|' + run.record" },
-          label: { $: 'run.title' },
-          icon: { $: "run.stalled ? 'warning' : run.waiting ? 'hourglass-medium' : 'flow-arrow'" },
-          badge: {
-            type: 'we-text',
-            props: { variant: 'footnote', color: 'text-faint', truncate: true, maxWidth: '96px' },
-            children: [{ $: 'run.stateLabel' }],
-          },
-        }),
-      ],
-    },
-  ],
-  { count: 'count(workflows.active)' },
-);
-
-/**
- * The flows written for this space, under Social DNA: a row each, opening it, and the + that writes another.
- * "Flow types", as "Record types" beside it: Social DNA defines types, and the tree's top-level Flows
- * lists the flows running on records.
- */
-const flowDefinitions = group(
-  'flows',
-  'Flow types',
-  'flow-arrow',
-  [
-    {
-      type: '$each',
-      props: { items: { $: FLOW_DEFINITIONS }, as: 'workflow' },
-      children: [
-        treeRow({
-          nested: true,
-          value: { $: "'workflow|' + workflow.name" },
-          label: { $: 'workflow.label' },
-          icon: 'flow-arrow',
-        }),
-      ],
-    },
-  ],
-  {
-    kind: 'dnagroup',
-    nested: true,
-    openness: FLOWS_HELD,
-    count: `count(${FLOW_DEFINITIONS})`,
-    action: addButton('New flow', { $invoke: 'navigation.navigate', args: [{ $: `${FLOWS_PAGE} + '?new=1'` }] }),
-  },
-);
-
-/*
-  Social DNA: what the space has defined about itself — its Record types (its own and other apps'
-  classes), its Flows and its Templates. Three levels — the group, each group in it, each class, flow or
-  template — so the tree is the space's own graph read as an outline. Templates holds the space's
-  templates, then its Themes, Views and Blocks. WE's vocabulary classes and the policy are not rows: a
-  member edits them in the space's settings (Vocabulary, People) and sees them on the Social DNA page.
-
-  Values are `dnagroup|<group>` for the record types (`models`), the flows (`dnagroup|flows`) and the
-  blocks (`dnagroup|blocks`), `group|templates`, `group|themes` and `group|views` for the rest of
-  Templates, and `dna|model|<name>` for a class — any class, whoever wrote it. A class is a
-  leaf: its records are on its page (or on the vocabulary map, over the canvas), never rows under it
-  here, since a class can hold thousands.
-*/
-
-/**
- * A Social DNA row, open while what is in focus is inside it — so a definition chosen on the vocabulary
- * map is shown lit in the tree, not lit inside a row that is closed. `inside` is that condition, and
- * `up` the focus that is not inside it: closing the row moves the focus up to the row itself, rather
- * than leaving a row that will not close.
- */
-const revealing = (value: string, inside: string, up: string) => {
-  const within = `(${DNA_SHOWN}) && (${inside})`;
-  const toggle = { $toggleLocalIn: 'openRows', value: { $: value } };
-  return {
-    open: { $: `((${value}) in ${OPEN}) || (${within})` },
-    onOpenChange: {
-      $if: {
-        condition: { $: `!event.detail.open && (${within})` },
-        then: [
-          { $invoke: 'navigation.setParam', args: [DNA_PARAM, { $: up }] },
-          { $if: { condition: { $: `(${value}) in ${OPEN}` }, then: toggle } },
-        ],
-        else: toggle,
-      },
-    },
-  };
-};
-
-/** Another app's class says its namespace after its name, quietly — the first to carry that name; one name is one row. */
-const namespace: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: 'cls.namespace' },
-    then: {
-      type: 'we-text',
-      props: { variant: 'footnote', color: 'text-faint', truncate: true, maxWidth: '96px' },
-      children: [{ $: 'cls.namespace' }],
-    },
-  },
-};
-
-/** A class: a leaf, opening its page. */
-const classRows = (items: string): SchemaNode => ({
-  type: '$each',
-  props: { items: { $: items }, as: 'cls' },
-  children: [
-    treeRow({
-      nested: true,
-      value: { $: `'dna|${MODEL}|' + cls.id` },
-      label: { $: 'cls.label' },
-      icon: { $: 'cls.icon' },
-      badge: namespace,
-    }),
-  ],
-});
-
-/** Some class in `classes` is in focus — what keeps a row around it open. */
-const holdsFocus = (classes: string) =>
-  `startsWith(${DNA_AT}, '${MODEL}|') && ${classes}.exists(c, c.id == split(${DNA_AT}, '|')[1])`;
-
-/**
- * The group of classes, open while a class in it is in focus: its classes a row each. `items` lists
- * the group.
- */
-const classGroupRows = (items: string): SchemaNode => ({
-  type: '$each',
-  props: { items: { $: items }, as: 'group' },
-  children: [
-    treeRow({
-      nested: true,
-      value: { $: "'dnagroup|' + group.key" },
-      label: { $: 'group.label' },
-      icon: 'shapes',
-      ...revealing("'dnagroup|' + group.key", holdsFocus('group.classes'), "'all'"),
-      expandable: { $: 'count(group.classes) > 0' },
-      badge: countPill('count(group.classes)'),
-      children: [classRows('group.rows')],
-    }),
-  ],
-});
-
-/*
-  Templates: how the space looks and is made — the templates and the themes somebody would switch
-  between here, each with the star on the space's default. What a row *is* is the template kit's
-  (`templateChoice`, `themeChoice`), shared with the rail's pickers; this only draws it as a tree row.
-  The one in use is ticked, since the tree's own selection follows the address. The row's actions
-  (reset the layout, edit, fork) stay in the pickers: three levels down, their buttons would leave the
-  name no room.
-*/
-
-/** A template or theme as a row of the tree, by what the kit says the row is. */
-const choiceRow = (kind: 'template' | 'theme', choice: Choice): SchemaNode =>
-  treeRow({
-    nested: true,
-    value: { $: `'${kind}|' + ${kind}.id` },
-    label: choice.label,
-    icon: choice.icon,
-    isDefault: choice.isDefault,
-    badge: {
-      type: '$if',
-      props: { condition: choice.selected, then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } } },
-    },
-  });
 
 /** The + beside a group's count: make another. */
 export const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => ({
@@ -447,25 +310,16 @@ export const newButton = (tooltip: string, onClick: SchemaProp): SchemaNode => (
 /**
  * The views this space can show in place of one of its own parts — a flow builder, a map of the
  * calls, another person page — under the part they would take. Pressing one shows it there for this
- * reader, and goes there; pressing it again goes back to the space's default. Making one the default
+ * reader, goes there and lights its row; any other row goes back to the space's default. Making one the default
  * for everyone is in the space's settings. The + makes a new one for a part, named in the host's
  * dialog and edited where it is drawn. See `viewSlot` in `paths.ts`.
  */
 /** Where each part of the space that has a page of its own is, for a view row to go to. */
 const SLOT_PAGES = `{ canvas: '/canvas', channels: '/channels', calls: '/calls', people: '/people', dna: '/dna', flows: '/workflows' }`;
 
-/**
- * Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions.
- * With `toggle`, a view already shown there goes back to the space's default instead.
- */
-export const showViewIn = (slot: string, view: string, toggle = false): SchemaProp[] => [
-  {
-    $invoke: 'navigation.setParam',
-    args: [
-      { $: `'view-' + ${slot}` },
-      { $: toggle ? `navigation.params['view-' + ${slot}] == ${view} ? null : ${view}` : view },
-    ],
-  },
+/** Show a view in its part, for this reader, and go to that part — `slot` and `view` are expressions. */
+export const showViewIn = (slot: string, view: string): SchemaProp[] => [
+  { $invoke: 'navigation.setParam', args: [{ $: `'view-' + ${slot}` }, { $: view }] },
   {
     $if: {
       condition: { $: `${SLOT_PAGES}[${slot}]` },
@@ -484,169 +338,178 @@ export const SLOTS_WITH_VIEWS = 'spaceSettings.viewSlots.filter(s, count(s.optio
 const VIEW_SLOT_OF = "split(event.detail.value, '|')[1]";
 const VIEW_OF = "split(event.detail.value, '|')[2]";
 
-const viewsGroup = group(
-  'views',
-  'Views',
-  'squares-four',
-  [
+/** Each view somebody made, a row, under Views. */
+const viewRows: SchemaNode = {
+  type: '$each',
+  props: { items: { $: SLOTS_WITH_VIEWS }, as: 'slot' },
+  children: [
     {
       type: '$each',
-      props: { items: { $: SLOTS_WITH_VIEWS }, as: 'slot' },
+      props: { items: { $: 'slot.options' }, as: 'option' },
       children: [
-        {
-          type: '$each',
-          props: { items: { $: 'slot.options' }, as: 'option' },
-          children: [
-            treeRow({
-              nested: true,
-              value: { $: "'view|' + slot.id + '|' + option.id" },
-              label: { $: "option.name + ' · ' + slot.label" },
-              icon: { $: 'option.icon' },
-              /*
-                Edit it where it is drawn: shown in its part, then the editor opened on it there — as
-                a template's row offers its edit. Only a stored copy, and one of the space's own only
-                for whoever runs the space; editing needs the host's editor (`shell`).
-              */
-              actions: [
-                {
-                  icon: 'pencil-simple',
-                  tooltip: 'Edit this view',
-                  when: {
-                    $: 'shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
-                  },
-                  onClick: [
-                    ...showViewIn('slot.id', 'option.id'),
-                    { $invoke: 'shell.editView', args: [{ $: 'option.id' }] },
-                  ],
-                },
-              ],
-              badge: {
-                type: '$if',
-                props: {
-                  condition: { $: "navigation.params['view-' + slot.id] == option.id" },
-                  then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } },
-                },
+        treeRow({
+          value: { $: "'view|' + slot.id + '|' + option.id" },
+          label: { $: "option.name + ' · ' + slot.label" },
+          icon: { $: 'option.icon' },
+          /*
+            Edit it where it is drawn: shown in its part, then the editor opened on it there. Only a
+            stored copy, and one of the space's own only for whoever runs the space; editing needs the
+            host's editor (`shell`).
+          */
+          actions: [
+            {
+              icon: 'pencil-simple',
+              tooltip: 'Edit this view',
+              when: {
+                $: 'shell && option.editable && (!option.fromSpace || spaceSettings.canAdministerCurrentSpace)',
               },
-            }),
+              onClick: [
+                ...showViewIn('slot.id', 'option.id'),
+                { $invoke: 'shell.editView', args: [{ $: 'option.id' }] },
+              ],
+            },
           ],
-        },
+        }),
       ],
     },
   ],
-  {
-    nested: true,
-    count: `sum(${SLOTS_WITH_VIEWS}.map(s, count(s.options)))`,
-    // Which part the new view is for, then the host's dialog names it — see `shell.startView`.
-    action: {
-      type: '$if',
-      props: {
-        condition: { $: 'shell && count(spaceSettings.viewSlots) > 0' },
-        then: {
-          type: 'DropdownMenu',
+};
+
+/** Views' +: the host's editor, making a new view for the part on screen. */
+const newView: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'shell && count(spaceSettings.viewSlots) > 0' },
+    then: newButton('New view', {
+      $invoke: 'shell.startView',
+      args: [
+        {
+          $: `find(spaceSettings.viewSlots, { id: ${SLOT_ON_SCREEN} }) ?? find(spaceSettings.viewSlots, { id: 'canvas' })`,
+        },
+      ],
+    }),
+  },
+};
+
+/**
+ * Pressing a view: show it in its part and go there, its row lit. A view is a page of its own: Feed,
+ * Calls and every other row open their own page as before, with no view in it.
+ */
+const chooseView: SchemaProp[] = showViewIn(VIEW_SLOT_OF, VIEW_OF);
+
+/*
+  Social DNA, by bundle: a row for each bundle the space has (its name and version), opening into the
+  Shapes and Flows it brings, then "This space" for the shapes and flows the space wrote itself. A
+  shape is a leaf opening its page (`dna|model|<name>`), a flow opens the flows page with it chosen
+  (`workflow|<name>`). WE's vocabulary classes and the policy are on the Social DNA page, as before.
+*/
+
+const BUNDLES = 'weApp.bundles.installed';
+
+/** The flows the space has, by name. */
+const FLOW_NAMES = `${FLOW_DEFINITIONS}.map(f, f.name)`;
+
+/** What a bundle brings that this space has: its shapes the space can make, and its flows the space runs. */
+const bundleShapes = (bundle: string) => `${bundle}.shapes.filter(s, s in recordTypes.creatable.map(k, k.value))`;
+const bundleFlows = (bundle: string) => `${bundle}.flows.filter(f, f in ${FLOW_NAMES})`;
+
+/** The shapes and flows no bundle brought: the space's own. */
+const OWN_SHAPES = `${SPACE_CLASSES}.map(c, c.id).filter(s, !${BUNDLES}.exists(b, s in b.shapes))`;
+const OWN_FLOWS = `${FLOW_NAMES}.filter(f, !${BUNDLES}.exists(b, f in b.flows))`;
+
+/** A quiet heading inside a bundle — Shapes, Flows — that goes nowhere. */
+const partHeading = (key: string, label: string): SchemaNode =>
+  treeRow({ nested: true, heading: true, value: { $: `'bundlepart|' + ${key} + '|${label}'` }, label });
+
+/** One bundle: its name, its version and how much it brings, opening into its Shapes and Flows. */
+const bundleRow = (opts: { key: string; label: string; version: string; shapes: string; flows: string }): SchemaNode =>
+  treeRow({
+    value: { $: `'bundle|' + ${opts.key}` },
+    label: { $: opts.label },
+    icon: 'dna',
+    open: { $: `('bundle|' + ${opts.key}) in ${OPEN}` },
+    onOpenChange: { $toggleLocalIn: 'openRows', value: { $: `'bundle|' + ${opts.key}` } },
+    expandable: { $: `count(${opts.shapes}) + count(${opts.flows}) > 0` },
+    badge: {
+      type: 'Row',
+      props: { gap: '100', ay: 'center' },
+      children: [
+        {
+          type: '$if',
           props: {
-            triggerIcon: 'plus',
-            triggerVariant: 'ghost',
-            triggerTitle: 'New view',
-            size: 'xs',
-            itemSize: 'sm',
-            placement: 'bottom-end',
-            items: { $: "spaceSettings.viewSlots.map(s, { id: s.id, label: 'For ' + s.label })" },
-            onSelect: { $invoke: 'shell.startView', args: [{ $: 'find(spaceSettings.viewSlots, { id: arg.id })' }] },
+            condition: { $: opts.version },
+            then: {
+              type: 'we-text',
+              props: { variant: 'footnote', color: 'text-faint' },
+              children: [{ $: `'v' + ${opts.version}` }],
+            },
           },
         },
+        countPill(`count(${opts.shapes}) + count(${opts.flows})`),
+      ],
+    },
+    children: [
+      { type: '$if', props: { condition: { $: `count(${opts.shapes}) > 0` }, then: partHeading(opts.key, 'Shapes') } },
+      {
+        type: '$each',
+        props: { items: { $: opts.shapes }, as: 'shape' },
+        children: [
+          treeRow({
+            nested: true,
+            value: { $: `'dna|${MODEL}|' + shape` },
+            label: { $: 'recordTypes.displays[shape].label ?? shape' },
+            icon: 'circle',
+            iconColor: { $: kindGlyph('shape') },
+          }),
+        ],
       },
-    },
-  },
-);
+      { type: '$if', props: { condition: { $: `count(${opts.flows}) > 0` }, then: partHeading(opts.key, 'Flows') } },
+      {
+        type: '$each',
+        props: { items: { $: opts.flows }, as: 'flow' },
+        children: [
+          treeRow({
+            nested: true,
+            value: { $: "'workflow|' + flow" },
+            label: { $: `find(${FLOW_DEFINITIONS}, { name: flow }).label ?? flow` },
+            icon: 'flow-arrow',
+          }),
+        ],
+      },
+    ],
+  });
 
-/** Pressing a view: show it in its part, or go back to the default, and go to that part. */
-const chooseView: SchemaProp[] = showViewIn(VIEW_SLOT_OF, VIEW_OF, true);
-
-const themesGroup = group(
-  'themes',
-  'Themes',
-  'palette',
-  [
-    {
-      type: '$each',
-      props: { items: { $: SPACE_THEME_CHOICES }, as: 'theme' },
-      children: [choiceRow('theme', themeChoice())],
-    },
-  ],
-  {
-    nested: true,
-    count: `count(${SPACE_THEME_CHOICES})`,
-    action: newButton('New theme', { $invoke: 'shell.startThemeFork' }),
-  },
-);
-
-/**
- * WE's built-in blocks, one row a class like Record types': a leaf each, opening its page on the
- * vocabulary map. Open while a block is in focus. They have no + — a block is made where it is used.
- * WE's vocabulary classes are not blocks, and are not here (they are on the Social DNA page).
- */
-const blocksGroup = treeRow({
-  nested: true,
-  value: 'dnagroup|blocks',
-  label: 'Blocks',
-  icon: 'cube',
-  ...revealing("'dnagroup|blocks'", holdsFocus(BLOCK_CLASSES), "'all'"),
-  expandable: { $: `count(${BLOCK_CLASSES}) > 0` },
-  badge: countPill(`count(${BLOCK_CLASSES})`),
-  children: [classRows(BLOCK_CLASSES)],
+/** Social DNA's +: the bundles there are to add, in the marketplace. */
+const addBundle = newButton('Add a bundle', {
+  $invoke: 'shell.openView',
+  args: ['marketplace', { $: "weApp.spaces.marketplaceConfigured ? '/templates' : '/examples'" }],
 });
 
-/**
- * Templates: the templates the space can wear, then its Themes, Views and Blocks. Counted by its
- * templates. It always holds its three groups, so it always opens; it is open while a block is in
- * focus, so a block lit on the map is seen lit rather than inside a closed row.
- */
-const templatesGroup = group(
-  'templates',
-  'Templates',
-  'layout',
-  [
-    {
-      type: '$each',
-      props: { items: { $: SPACE_TEMPLATE_CHOICES }, as: 'template' },
-      children: [choiceRow('template', templateChoice())],
-    },
-    themesGroup,
-    viewsGroup,
-    blocksGroup,
-  ],
+const socialDnaRows: SchemaNode[] = [
   {
-    nested: true,
-    count: `count(${SPACE_TEMPLATE_CHOICES})`,
-    expandable: true,
-    openness: {
-      ...revealing("'group|templates'", holdsFocus(BLOCK_CLASSES), "'all'"),
+    type: '$each',
+    props: {
+      items: { $: `${BUNDLES}.filter(b, count(${bundleShapes('b')}) + count(${bundleFlows('b')}) > 0)` },
+      as: 'bundle',
     },
-    action: newButton('New template', { $invoke: 'shell.startFresh' }),
+    children: [
+      bundleRow({
+        key: 'bundle.id',
+        label: 'bundle.name',
+        version: 'bundle.version',
+        shapes: bundleShapes('bundle'),
+        flows: bundleFlows('bundle'),
+      }),
+    ],
   },
-);
-
-/**
- * Social DNA is open while saved open, or while something in it is in focus or chosen — a definition
- * on the vocabulary map, a flow on the flows page. Closing it then shows all of it.
- */
-const SOCIAL_DNA_HELD = holding('group|dna', [
   {
-    when: `(${DNA_SHOWN}) && ${DNA_AT} != 'all'`,
-    up: { $invoke: 'navigation.setParam', args: [DNA_PARAM, 'all'] },
+    type: '$if',
+    props: {
+      condition: { $: `count(${OWN_SHAPES}) + count(${OWN_FLOWS}) > 0` },
+      then: bundleRow({ key: "'space'", label: "'This space'", version: "''", shapes: OWN_SHAPES, flows: OWN_FLOWS }),
+    },
   },
-  flowChosen,
-]);
-
-/**
- * What the space has defined about itself — see above: its Record types, its Flows and its Templates,
- * in that order. It always opens, and shows no count. WE's vocabulary classes and the policy are on
- * the Social DNA page its row opens, and are edited in the space's settings (Vocabulary, People).
- */
-const socialDna = group('dna', 'Social DNA', 'dna', [classGroupRows(CLASS_GROUPS), flowDefinitions, templatesGroup], {
-  expandable: true,
-  openness: SOCIAL_DNA_HELD,
-});
+];
 
 /** A class row's kind and name — `dna|model|<name>`. */
 const DEF_KIND = "split(event.detail.value, '|')[1]";
@@ -687,9 +550,10 @@ const shutOnPhone = closeWhenCompact(
  * page was lit.
  */
 export const ROW_PAGE = [
-  `event.detail.value == '${CANVAS_ROW}' ? { path: navigation.spacePath + '/canvas' }`,
+  `event.detail.value == '${KNOWLEDGE_ROOT}' ? { path: navigation.spacePath + '/canvas' }`,
+  `: startsWith(event.detail.value, 'item|') ? { path: navigation.spacePath + '/canvas', query: { card: split(event.detail.value, '|')[2], cardType: split(event.detail.value, '|')[1] } }`,
   `: event.detail.value in [${GROUP_PAGES.map((p) => `'group|${p}'`).join(', ')}] ? { path: navigation.spacePath + '/' + ${ROW_ID} }`,
-  `: event.detail.value == 'group|dna' ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: 'all' } }`,
+  `: startsWith(event.detail.value, 'bundle|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: 'all' } }`,
   `: startsWith(event.detail.value, 'dna|') ? { path: navigation.spacePath + '/dna', query: { ${DNA_PARAM}: ${DEF_KIND} + '|' + ${DEF_ID} } }`,
   `: startsWith(event.detail.value, 'channel|') ? { path: ${channelPath(ROW_ID)} }`,
   `: startsWith(event.detail.value, 'call|') ? { path: ${callPath(ROW_ID)} }`,
@@ -727,8 +591,7 @@ const dnaRow = (focus: string): SchemaProp => ({
 const onSelect: SchemaProp = [
   {
     $if: {
-      // Social DNA opens and closes as `holding` says.
-      condition: { $: "startsWith(event.detail.value, 'group|') && event.detail.value != 'group|dna'" },
+      condition: { $: "startsWith(event.detail.value, 'group|')" },
       then: { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
     },
   },
@@ -738,20 +601,15 @@ const onSelect: SchemaProp = [
       then: { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
     },
   },
-  // Flow types opens as Social DNA's group does, and lists every flow: see `ROW_PAGE`.
-  {
-    $if: { condition: { $: "event.detail.value == 'dnagroup|flows'" }, then: FLOWS_HELD.press },
-  },
-  /*
-    Social DNA is the vocabulary map: over the canvas when the address is the canvas, its own page elsewhere.
-    A press flips only what is saved, not `SOCIAL_DNA_HELD.press`, whose close moves choices up: over the
-    canvas `dnaRow` already focuses all of it, and a page brought forward from a dock must leave the main
-    view's flow chosen.
-  */
+  // A bundle opens and closes on a press, as a group does, and opens the Social DNA page: the graph of the space's shapes, flows and templates.
   {
     $if: {
-      condition: { $: "event.detail.value == 'group|dna'" },
-      then: [toggle('group|dna'), dnaRow("'all'"), shutOnPhone],
+      condition: { $: "startsWith(event.detail.value, 'bundle|')" },
+      then: [
+        { $toggleLocalIn: 'openRows', value: { $: 'event.detail.value' } },
+        revealOr(dnaPage("'all'")),
+        shutOnPhone,
+      ],
     },
   },
   /*
@@ -768,20 +626,29 @@ const onSelect: SchemaProp = [
   {
     $if: {
       condition: {
-        $: `(${ROW_PAGE}) != '' && event.detail.value != 'group|dna' && !startsWith(event.detail.value, 'dna|')`,
+        $: `(${ROW_PAGE}) != '' && !startsWith(event.detail.value, 'bundle|') && !startsWith(event.detail.value, 'dna|')`,
       },
       /*
         A page already open in the dock is brought forward; only a page that is not goes to the main view.
         The query is always stated, empty too: a bare path brings back the query last seen there, so
-        the Canvas row reopened the card last inspected on the canvas.
+        the Canvas row reopened the card last inspected on the canvas. `keep: false` leaves behind the
+        view chosen for a part (`view-<slot>`), which the host otherwise carries to every page: a view
+        is a page of its own, and Feed, Calls and the rest open as themselves.
       */
       then: revealOr([
         {
           $invoke: 'navigation.navigate',
-          args: [{ $: `(${ROW_PAGE}).path` }, { $: `{ query: (${ROW_PAGE}).query ?? {} }` }],
+          args: [{ $: `(${ROW_PAGE}).path` }, { $: `{ query: (${ROW_PAGE}).query ?? {}, keep: false }` }],
         },
         shutOnPhone,
       ]),
+    },
+  },
+  // A record chosen in Knowledge is open in the inspector beside the canvas.
+  {
+    $if: {
+      condition: { $: "startsWith(event.detail.value, 'item|')" },
+      then: { $invoke: 'viewState.openTemplatePanel', args: [INSPECTOR_PANEL] },
     },
   },
   {
@@ -900,42 +767,6 @@ const header: SchemaNode = {
       ],
     },
   ],
-};
-
-/**
- * The way to say what the space is for, while nobody has: d12's dashed box, not yet written and a
- * press away from being. Once there is a description the header carries it.
- */
-const purpose: SchemaNode = {
-  type: '$if',
-  props: {
-    condition: { $: '!spaceSettings.currentSpace.description && spaceSettings.canAdministerCurrentSpace' },
-    then: {
-      type: 'Column',
-      props: { px: INSET, pb: '300' },
-      children: [
-        {
-          type: 'we-button',
-          props: {
-            variant: 'bare',
-            ax: 'start',
-            width: '100%',
-            p: '300',
-            r: 'surface',
-            border: '1px dashed border-strong',
-            onClick: { $invoke: 'shell.openSpaceSettings', args: ['about'] },
-          },
-          children: [
-            {
-              type: 'we-text',
-              props: { variant: 'overline', color: 'accent-text' },
-              children: ['What is this space for?'],
-            },
-          ],
-        },
-      ],
-    },
-  },
 };
 
 /**
@@ -1088,45 +919,65 @@ export const CALLS = {
  */
 export const LATEST_CALLS = { ...CALLS, limit: 12, when: { $: 'weApp.spaces.firstScreenOpen' } };
 
-/** The tree section, as the space template's left lane holds it — the lane paints the chrome behind it. */
+/**
+ * One section of the sidebar: a quiet heading, with an action at its end where it has one, over a tree
+ * of its rows. Every tree shares one choice (`SELECTED_EXPR`) and one way of pressing and dragging a row.
+ */
+const section = (title: string, icon: string, label: string, rows: SchemaNode[], action?: SchemaNode): SchemaNode => ({
+  type: 'Column',
+  children: [
+    {
+      type: 'Row',
+      props: { gap: '100', ay: 'center', px: '200', pb: '100' },
+      children: [
+        { type: 'we-icon', props: { name: icon, size: 'xs', color: 'text-faint' } },
+        { type: 'we-text', props: { variant: 'overline', flex: '1' }, children: [title] },
+        ...(action ? [action] : []),
+      ],
+    },
+    {
+      type: 'we-tree',
+      /*
+        The caret at the end: a row is a place, pressed to go there, and the caret beside its count
+        is the one thing that folds. Guides drop from each row's glyph, so a lead's width is given.
+      */
+      props: { label, selected: { $: SELECTED_EXPR }, onSelect, onRowDrag, caret: 'end', lead: TREE_LEAD },
+      children: rows,
+    },
+  ],
+});
+
+/**
+ * The tree section, as the space template's left lane holds it — the lane paints the chrome behind it.
+ * `zoom` draws the whole lane at 70%: its text, glyphs, padding and gaps shrink together, so the
+ * lane holds more rows and keeps its proportions.
+ */
 export const treeSection: SchemaNode = {
   type: 'Column',
-  props: { width: '100%', height: '100%' },
+  props: { width: '100%', height: '100%', zoom: '0.7' },
   $localState: {
     openRows: {
       type: 'array',
-      // Calls and Flows start open: what is going on in the space, before what it has defined.
-      initial: ['group|calls', 'group|flows'],
+      // Calls starts open: what is going on in the space, before what it has defined.
+      initial: ['group|calls'],
       persist: 'coasys.tree.open',
     },
+    // Rows open unless closed — the space's own row in Knowledge.
+    closedRows: { type: 'array', initial: [], persist: 'coasys.tree.closed' },
   },
-  $queries: { calls: LATEST_CALLS },
+  $queries: { calls: LATEST_CALLS, typeStyles: KIND_STYLES_QUERY, ...KNOWLEDGE_QUERIES },
   children: [
     header,
-    purpose,
     peopleStrip,
     findOrAsk,
     {
       type: 'Column',
-      props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '200' },
+      props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '200', gap: '300' },
       children: [
-        { type: 'we-text', props: { variant: 'overline', px: '200', pb: '100' }, children: ['Space'] },
-        {
-          type: 'we-tree',
-          /*
-            The caret at the end: a row is a place, pressed to go there, and the caret beside its count
-            is the one thing that folds. Guides drop from each row's glyph, so a lead's width is given.
-          */
-          props: {
-            label: 'This space',
-            selected: { $: SELECTED_EXPR },
-            onSelect,
-            onRowDrag,
-            caret: 'end',
-            lead: TREE_LEAD,
-          },
-          children: [feedRow, canvasRow, calls, activeFlows, socialDna],
-        },
+        section('Knowledge', 'graph', 'Knowledge', [knowledgeRoot]),
+        section('Space', 'squares-four', 'This space', [feedRow, calls]),
+        section('Social DNA', 'dna', 'Social DNA', socialDnaRows, addBundle),
+        section('Views', 'layout', 'Views', [viewRows], newView),
       ],
     },
     callButton,

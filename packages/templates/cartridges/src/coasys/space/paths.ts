@@ -20,8 +20,6 @@ export const PAGE_EXPR = "navigation.templateSegments[0] ?? ''";
  * the canvas. What the canvas focuses (`dna`, `card`) is set beside it, so that stays on the canvas.
  */
 export const IN_CANVAS = `(${PAGE_EXPR}) == 'canvas'`;
-/** The tree's Canvas row, which goes there. */
-export const CANVAS_ROW = 'canvas|space';
 
 /**
  * The Social DNA in focus — `all`, a class (`model|<name>`), one of its records (`model|<name>|<id>`),
@@ -170,16 +168,25 @@ export type GroupPage = (typeof GROUP_PAGES)[number];
 /** A group's page. */
 export const groupPath = (page: GroupPage): string => `navigation.spacePath + '/${page}'`;
 
+/** The part of the space the page on screen is, as a view slot — the canvas when the page is none of them. */
+export const SLOT_ON_SCREEN = `{ canvas: 'canvas', '': 'channel', channels: 'channels', calls: 'calls', people: 'people', dna: 'dna', workflows: 'flows', person: 'person' }[${PAGE_EXPR}] ?? 'canvas'`;
+
 /**
  * The tree row that matches the address, as `we-tree`'s `selected` takes it: `<kind>|<id>`. Each row
  * reports its value in the same form, so choosing one and arriving at it by link light the same row.
  * A group's page lights the group's row — every group with a page, not only Workflows.
+ *
+ * Under `MAX_EXPRESSION_LENGTH`: a longer one does not parse, and no row is lit. So each long part
+ * (`DNA_AT`, the slot on screen) is written once and bound with `.map`.
  */
 export const SELECTED_EXPR = [
-  // Social DNA in focus, on the canvas or its page.
-  // A class lights its row, with one of its records chosen as well.
-  `${DNA_SHOWN} ? (${DNA_AT} == 'all' ? 'group|dna' : startsWith(${DNA_AT}, 'policy|') ? 'dnaprop|' + ${DNA_AT} : startsWith(${DNA_AT}, 'model|') ? 'dna|model|' + split(${DNA_AT}, '|')[1] : 'dnakind|' + ${DNA_AT})`,
-  `: (${IN_CANVAS}) ? '${CANVAS_ROW}'`,
+  // A view shown in the part on screen lights its own row under Views.
+  `[${SLOT_ON_SCREEN}].map(s, navigation.params['view-' + s] ? 'view|' + s + '|' + navigation.params['view-' + s]`,
+  // Social DNA in focus, on the canvas or its page: a class lights its row, with one of its records
+  // chosen as well. The whole map has no one row to light.
+  `: ${DNA_SHOWN} ? [${DNA_AT}].map(a, a == 'all' ? '' : startsWith(a, 'policy|') ? 'dnaprop|' + a : startsWith(a, 'model|') ? 'dna|model|' + split(a, '|')[1] : 'dnakind|' + a)[0]`,
+  // On the canvas, the record chosen there lights its Knowledge row, and with none the space's own row does.
+  `: (${IN_CANVAS}) ? (navigation.params.card ? 'item|' + navigation.params.cardType + '|' + navigation.params.card : 'knowledge|root')`,
   `: navigation.params.card && ${INSPECTED_DNA} ? 'dna|model|' + navigation.params.cardType`,
   `: (${PAGE_EXPR}) == 'record' ? 'call|' + navigation.params.id`,
   `: (${PAGE_EXPR}) == 'record-types' ? 'dnagroup|models' : (${PAGE_EXPR}) == 'templates' ? 'group|templates'`,
@@ -190,7 +197,7 @@ export const SELECTED_EXPR = [
   */
   `: (${PAGE_EXPR}) == 'workflows' ? (navigation.params.flow ? (navigation.params.card ? 'run|' + navigation.params.flow + '|' + navigation.params.card : 'workflow|' + navigation.params.flow) : 'dnagroup|flows')`,
   `: (${PAGE_EXPR}) in [${GROUP_PAGES.map((p) => `'${p}'`).join(', ')}] ? 'group|' + (${PAGE_EXPR})`,
-  `: 'channel|' + (${CHANNEL_EXPR})`,
+  `: 'channel|' + (${CHANNEL_EXPR}))[0]`,
 ].join(' ');
 
 /** The id part of a tree row's value. */

@@ -9,6 +9,8 @@ export interface TreeRowOptions {
   label: Content;
   /** A Phosphor glyph before the label. Ignored when `avatar` is given. */
   icon?: SchemaProp;
+  /** The glyph's colour, a colour token: a kind's colour on a row that stands for a record. Faint by default. */
+  iconColor?: SchemaProp;
   /** A face before the label instead of a glyph — a person, a space. `hash` seeds its colour. */
   avatar?: { src: SchemaProp; name: SchemaProp; hash: SchemaProp };
   /** Something small after the label: a count, a "Live" tag. */
@@ -59,7 +61,7 @@ export function treeRow(opts: TreeRowOptions): SchemaNode {
         },
       ]
     : opts.icon
-      ? [{ type: 'we-icon', props: { name: opts.icon, size: 'sm', color: 'text-faint' } }]
+      ? [{ type: 'we-icon', props: { name: opts.icon, size: 'sm', color: opts.iconColor ?? 'text-faint' } }]
       : [];
   const nested = opts.children ?? [];
   return {

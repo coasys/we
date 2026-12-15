@@ -1,5 +1,5 @@
 import type { RouteSchema, SchemaNode } from '@we/schema-shared';
-import { emptyNote, FLOWS_LOCALS, viewSwitcher, workflowModals } from '@we/template-kit';
+import { emptyNote, FLOWS_LOCALS, workflowModals } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
 import {
@@ -137,7 +137,7 @@ export const dnaRoute: RouteSchema = {
   // `picked` is the node of the graph being edited, as `<node type>|<name>`.
   $localState: { ...FLOWS_LOCALS, picked: { type: 'string', initial: '' } },
   children: [
-    viewBar(dnaCrumbs(), 'dna', [editDna, viewSwitcher('dna')]),
+    viewBar(dnaCrumbs(), 'dna', [editDna]),
     // The graph and the class pages are the slot's default; another view of the space can take it.
     viewSlot('dna', 'Social DNA', { subject: 'space' }, SPACE_SUBJECT, {
       type: '$if',

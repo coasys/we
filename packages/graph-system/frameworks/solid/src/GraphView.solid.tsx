@@ -696,6 +696,20 @@ export function GraphView(props: GraphViewProps) {
           });
           break;
         }
+        case 'edgeDrop': {
+          // The same parsing as `edgeCreate`, for its one end: only an entity node stands for a record.
+          const source = engine.store.node(event.source.id);
+          const from = source ? parseAddress(source.id) : null;
+          if (!source || from?.kind !== 'entity') break;
+          props.onEdgeDrop?.({
+            x: event.at.x,
+            y: event.at.y,
+            sourceId: from.id ?? '',
+            sourceType: from.type ?? source.type,
+            sourceLabel: source.label ?? source.type,
+          });
+          break;
+        }
         case 'canvasDoubleClick':
           props.onCanvasDoubleClick?.({ x: event.at.x, y: event.at.y });
           break;
@@ -2742,6 +2756,15 @@ export function GraphView(props: GraphViewProps) {
       // The gesture owned the mark; it does not own what happens next. The surface re-establishes it
       // on the next move, and a drop that opens a dialog leaves no card lit behind it.
       setHovered(null);
+      // A release on empty canvas, away from the handle, asks for a new card there: `edgeDrop`.
+      // A press that never left the handle is a click, and says nothing.
+      if (!hit) {
+        const drop = at(ended);
+        const start = at(event);
+        if (Math.hypot(drop.x - start.x, drop.y - start.y) < 4) return;
+        ctx.emit({ type: 'edgeDrop', source: { id: source, kind: 'entity', type: '' }, at: ctx.toWorld(drop) });
+        return;
+      }
       const target = connectionTarget(hit, source);
       if (!target) return;
       ctx.emit({

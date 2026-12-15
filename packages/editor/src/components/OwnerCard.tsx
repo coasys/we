@@ -789,9 +789,11 @@ export function EditingViewBar() {
  * What the session is editing: the page — the template on screen — a view it draws, or the app
  * around it. One at a time, and this is the way across.
  *
- * A view being edited is named here as a third choice beside the two that are always offered. It
- * used to count as the page, so a session opened on a view made for a slot — which opens with no
- * page node selected and its inspector closed — said "Page" and nothing named what was edited.
+ * A view being edited is named here, alone. A session opened on a view is scoped to that view: the
+ * page and the app are other templates, and going across to one would drop the view's draft, so
+ * neither is offered until the view is left (Done, Escape or a press outside it). The name stays
+ * because such a session opens with no page node selected and its inspector closed, and nothing else
+ * on screen says what is edited.
  *
  * In the editor's bar rather than the inspector, so the app can be gone into without a page node
  * selected first, and so the choice is on screen for the whole session. Absent where the host has no
@@ -816,11 +818,13 @@ export function EditTargetSwitch() {
   return (
     <Show when={host.targets?.enterApp}>
       <Row ay="center" gap="100" data-we-edit-target-switch="">
-        <we-tooltip content="Edit the template on screen" placement="bottom">
-          <we-button variant={onPage() ? 'soft' : 'ghost'} onClick={toPage}>
-            Page
-          </we-button>
-        </we-tooltip>
+        <Show when={!onView()}>
+          <we-tooltip content="Edit the template on screen" placement="bottom">
+            <we-button variant={onPage() ? 'soft' : 'ghost'} onClick={toPage}>
+              Page
+            </we-button>
+          </we-tooltip>
+        </Show>
         <Show when={onView()}>
           {(view) => (
             <we-tooltip content="The view being edited, where the page draws it" placement="bottom">
@@ -831,11 +835,13 @@ export function EditTargetSwitch() {
             </we-tooltip>
           )}
         </Show>
-        <we-tooltip content="Edit the app around every space: the sidebar, the rail" placement="bottom">
-          <we-button variant={onApp() ? 'soft' : 'ghost'} onClick={toApp}>
-            App
-          </we-button>
-        </we-tooltip>
+        <Show when={!onView()}>
+          <we-tooltip content="Edit the app around every space: the sidebar, the rail" placement="bottom">
+            <we-button variant={onApp() ? 'soft' : 'ghost'} onClick={toApp}>
+              App
+            </we-button>
+          </we-tooltip>
+        </Show>
       </Row>
     </Show>
   );

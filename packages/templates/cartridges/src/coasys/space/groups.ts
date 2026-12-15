@@ -7,7 +7,6 @@ import {
   startFlowButton,
   templateChoice,
   themeChoice,
-  viewSwitcher,
 } from '@we/template-kit';
 
 import { viewBar } from './bar.ts';
@@ -140,7 +139,7 @@ const groupPage = (opts: {
   props: { width: '100%', height: '100%' },
   ...(opts.queries ? { $queries: opts.queries } : {}),
   children: [
-    viewBar([{ label: opts.title }], opts.icon, [viewSwitcher(opts.slot ?? opts.path.slice(1), 'Change view')]),
+    viewBar([{ label: opts.title }], opts.icon, []),
     // Each group's page is a view of the whole space, which another can take — a map of the calls,
     // a directory of the people. Keyed by the page's address, which names the group.
     viewSlot(opts.slot ?? opts.path.slice(1), opts.title, { subject: 'space' }, SPACE_SUBJECT, {

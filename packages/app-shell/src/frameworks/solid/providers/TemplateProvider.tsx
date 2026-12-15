@@ -11,6 +11,7 @@ import { HOST_PART_SLOTS } from '@shared/registries/hostParts';
 import { provideModuleHostServices } from '@shared/registries/moduleHostServices';
 import { resolveParts, resolvePartsInRoutes } from '@shared/registries/moduleParts';
 import { moduleRegistry, moduleStores } from '@shared/registries/moduleRegistry';
+import { asksBeforeDestructive } from '@shared/registries/operationGroups';
 import { RECORD_SLOT, recordSlot } from '@shared/registries/recordSlot';
 import { onSlotRegistryChanged, slotRegistry } from '@shared/registries/slotRegistry';
 import {
@@ -803,9 +804,11 @@ export default function TemplateProvider() {
   */
   /*
     The host's confirmation, in front of a destructive action from anything a stranger wrote — a space
-    template, an installed app, its sign-in screen, in the host's own words.
+    template, an installed app, its sign-in screen, in the host's own words. Not in front of a delete
+    of a space's content alone (`asksBeforeDestructive`).
   */
-  const confirmDestructive = (path: string, args: unknown[]) => shellStore.requestDestructive(path, args);
+  const confirmDestructive = (path: string, args: unknown[]) =>
+    asksBeforeDestructive(path, args) ? shellStore.requestDestructive(path, args) : Promise.resolve(true);
   // And before a space a stranger's template asks to join: joining shares who the person is.
   const confirmJoin = (link: string) => shellStore.requestJoin(link);
   const strangerBag = (grants: readonly CapabilityGroup[], owner?: () => string) =>
