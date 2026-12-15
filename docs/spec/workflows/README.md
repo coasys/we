@@ -25,7 +25,8 @@ votes they hold, both conform as long as they answer as this spec says.
 | [Query](../query/core.md#the-where-object) | The where-object, for the conditions of what a state requires.                                                                                                                                              |
 
 **Restricts:** of SCXML, flat states only (no nesting, no parallel states, no history states), no
-executable content, no events other than asking for a move.
+executable content but a final state's one call to a declared operation, no events other than asking
+for a move.
 
 **Adds:**
 
@@ -34,25 +35,32 @@ executable content, no events other than asking for a move.
 - **asking and agreeing as one act**: a move is asked for, and each further ask counts toward its
   approvals;
 - **the outcome of asking**, typed: moved, waiting, refused (and why), stalled, or pending;
+- **completion**: a final state may call a declared operation, whose writes land with the move into it;
+- **runs apart from records**: a run opened for one invocation of an operation needing agreement, with
+  the invocation's params kept until it completes, so one record can have many such runs, each
+  completing once;
 - **declared enforcement**: whether one authority keeps the rules or every replica does, whether a
   move's evidence is sealed, and what happens when two moves are agreed at once.
 
 ## Contents
 
-| File                        | What it specifies                                                                      |
-| --------------------------- | -------------------------------------------------------------------------------------- |
-| [This file](#levels)        | What a workflow is, levels, terms, what an engine declares.                            |
-| [Definition](definition.md) | A workflow's definition: states, transitions, requirements; a valid definition.        |
-| [Moves](moves.md)           | Starting a record, asking for a move and its outcomes, withdrawing, watching, history. |
+| File                          | What it specifies                                                                                     |
+| ----------------------------- | ----------------------------------------------------------------------------------------------------- |
+| [This file](#levels)          | What a workflow is, levels, terms, what an engine declares.                                           |
+| [Definition](definition.md)   | A workflow's definition: states, transitions, requirements; a valid definition.                       |
+| [Moves](moves.md)             | Starting a record, asking for a move and its outcomes, withdrawing, watching, history.                |
+| [Conformance](conformance.md) | The vectors: steps on a dataset and their answers, the runner contract, and how answers are compared. |
 
 ## Levels
 
-| Level         | What it holds                                                                                                        | Requires  |
-| ------------- | -------------------------------------------------------------------------------------------------------------------- | --------- |
-| **core**      | Definitions, states and transitions; starting, moving, withdrawing, watching and history; moves with no requirement. | —         |
-| **approvals** | The `approvals` requirement.                                                                                         | core      |
-| **evidence**  | The `evidence` requirement, and a move's evidence recorded.                                                          | core      |
-| **consensus** | An approvals requirement's `rule` beyond a plain count, and votes against and abstentions counted by it.             | approvals |
+| Level          | What it holds                                                                                                                             | Requires   |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| **core**       | Definitions, states and transitions; starting, moving, withdrawing, watching and history; moves with no requirement.                      | —          |
+| **approvals**  | The `approvals` requirement.                                                                                                              | core       |
+| **evidence**   | The `evidence` requirement, and a move's evidence recorded.                                                                               | core       |
+| **consensus**  | An approvals requirement's `rule` beyond a plain count, and votes against and abstentions counted by it.                                  | approvals  |
+| **completion** | A final state's `onComplete`: the operation a record entering it calls, as part of the move.                                              | core       |
+| **runs**       | Runs opened apart from records, each with params of its own ([Moves: opened runs](moves.md#opened-runs)), and a definition's `operation`. | completion |
 
 An engine refuses to install a definition using a requirement whose level it does not implement.
 
@@ -94,16 +102,20 @@ nothing done to them.
 
 ## Terms
 
-| Term            | Meaning                                                                                      |
-| --------------- | -------------------------------------------------------------------------------------------- |
-| **Workflow**    | A definition: states, transitions and what each state requires.                              |
-| **State**       | Where a record stands in a workflow.                                                         |
-| **Transition**  | A move a workflow allows, from one state to another.                                         |
-| **Requirement** | Something that must hold before a record enters a state.                                     |
-| **Ask**         | One person asking for a move. Asking again for a move already asked for is agreeing with it. |
-| **Vote**        | One person's last word on a waiting move: for it (an ask), against it, or abstaining.        |
-| **Move**        | A record going from one state to another, once what the state requires holds.                |
-| **Evidence**    | The records that met a state's evidence requirements when its move was asked for.            |
+| Term            | Meaning                                                                                         |
+| --------------- | ----------------------------------------------------------------------------------------------- |
+| **Workflow**    | A definition: states, transitions and what each state requires.                                 |
+| **State**       | Where a record stands in a workflow.                                                            |
+| **Transition**  | A move a workflow allows, from one state to another.                                            |
+| **Requirement** | Something that must hold before a record enters a state.                                        |
+| **Ask**         | One person asking for a move. Asking again for a move already asked for is agreeing with it.    |
+| **Vote**        | One person's last word on a waiting move: for it (an ask), against it, or abstaining.           |
+| **Move**        | A record going from one state to another, once what the state requires holds.                   |
+| **Evidence**    | The records that met a state's evidence requirements when its move was asked for.               |
+| **Completion**  | A record entering a final state, and the operation that state calls, as one.                    |
+| **Receipt**     | The move that completed a run, as a completion's args read it.                                  |
+| **Run**         | One way through a workflow: a record's own, or one opened apart from records, by its address.   |
+| **Opened run**  | A run opened for one invocation, about a record or none, holding the params it was opened with. |
 
 ## Open for the shared version
 
@@ -127,5 +139,5 @@ nothing done to them.
 Implemented by: [`workflows.ts`](../../../packages/backend-system/shared/src/workflows.ts)
 (`WorkflowPort`, `WorkflowDefinition`, `validateWorkflowDefinition`); the in-memory engine
 ([`inmemory/src/workflows.ts`](../../../packages/backend-system/inmemory/src/workflows.ts)) and the production adapter's ([`workflowPort.ts`](../../../packages/backend-system/ad4m/src/workflowPort.ts)).
-Pinned by: the backend conformance suite's `workflows.*` cases
-([`conformance/src/index.ts`](../../../packages/backend-system/conformance/src/index.ts)).
+Pinned by: the [workflow vectors](conformance.md), which every backend's conformance suite runs as
+its `workflows.*` cases.

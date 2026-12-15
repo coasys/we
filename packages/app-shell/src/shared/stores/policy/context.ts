@@ -12,6 +12,22 @@ import type { SessionStore } from '../SessionStore';
 
 export type PolicySession = Pick<SessionStore, 'me' | 'ownDids' | 'backendPorts'>;
 
+/**
+ * Whether people are held to a space's rules here — see `BackendPorts.enforcesSpaceRules`. With no
+ * backend connected there is nobody to say they are not, so they are.
+ */
+export const rulesHeld = (session: Pick<PolicySession, 'backendPorts'>): boolean => {
+  const ports = session.backendPorts();
+  return !ports || ports.enforcesSpaceRules === true;
+};
+
+/**
+ * The operation errors whose checks are passed over here: the space operations restate who administers
+ * a space in their own steps, so where nobody is held to that, those steps are not judged either.
+ */
+export const waivedErrors = (session: Pick<PolicySession, 'backendPorts'>): readonly string[] =>
+  rulesHeld(session) ? [] : ['notAdmin'];
+
 export type PolicyDatasets = Pick<
   DatasetStore,
   | 'currentDataset'

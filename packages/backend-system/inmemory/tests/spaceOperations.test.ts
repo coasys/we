@@ -100,6 +100,15 @@ describe('task states', () => {
     expect((await all('TaskState'))[0]?.approvals ?? 1).toBe(1);
   });
 
+  it('passes over a check whose error is waived, and judges every other', async () => {
+    await model('TaskState').create(dataset, { name: 'Doing', slug: 'doing', semantic: 'active' });
+    const waiving = (args: Record<string, unknown>) =>
+      runOperation('core.updateTaskState', args, { dataset, invoker: ME, waive: ['notAdmin'] });
+    await waiving({ slug: 'doing', approvals: 2 });
+    expect(await all('TaskState')).toMatchObject([{ slug: 'doing', approvals: 2 }]);
+    expect(await errorOf(waiving({ slug: 'nope', approvals: 2 }))).toBe('precondition:unknownState');
+  });
+
   it('adds and removes evidence requirements, and stores none as nothing', async () => {
     await administer();
     await run('createTaskState', { space: SPACE_RECORD, name: 'Done', semantic: 'done' });

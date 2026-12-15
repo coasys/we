@@ -1,6 +1,10 @@
 {
-  "version": 1,
-  "note": "Which of one card's placements on a canvas is drawn, and so moved: the canvas's reader (resolvePlacement) and the placement operations (placeCard, placeCards, styleCards) choose the same row. Only rows written for no width compete; the latest written wins, the highest id among equal stamps, and a row saying nothing about when it was written loses to any that does. updatedAt is read as epoch milliseconds: a number as it is, text that is wholly a number as that number, ISO text as the moment it names.",
+  "$schema": "../placement-drawn.schema.json",
+  "family": "operations",
+  "version": "1.2.0",
+  "spec": { "name": "operations", "version": "1.5" },
+  "about": "Which of one card's placements on a canvas is drawn, and so moved: the canvas's reader (resolvePlacement) and the placement operations (placeCard, placeCards, styleCards) choose the same row. Only rows written for no width compete; the latest written wins, the highest id among equal stamps, and a row saying nothing about when it was written loses to any that does. updatedAt is read as epoch milliseconds: a number as it is, text that is wholly a number as that number, ISO text as the moment it names.",
+  "compare": { "ignore": [], "unordered": [] },
   "cases": [
     {
       "id": "drawn.numeric",

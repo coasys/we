@@ -1,5 +1,16 @@
 {
-  "about": "Consensus rules as cases: a rule, the role grants it counts against, the votes in the order cast; whether the rule holds over the last votes, and the vote at which an engine moves the record (null: never). Made from @we/backend-shared by src/consensusVectors.test.ts.",
+  "$schema": "./consensus.schema.json",
+  "family": "workflows",
+  "version": "1.2.0",
+  "spec": {
+    "name": "workflows",
+    "version": "0.1"
+  },
+  "about": "Consensus rules as cases: a rule, the role grants it counts against (a revoked grant holds nothing), and the votes on one move in the order cast. Replay the votes, asking holds(rule, grants, votes) with each voter's last vote after every accept: the record moves at the first accept after which the rule holds (movesAt, null: never), and holds is the answer over everybody's last vote. Compare { holds, movesAt } with the case under compare. The inputs are written here by hand; holds and movesAt are recorded from the reference implementation.",
+  "compare": {
+    "ignore": [],
+    "unordered": []
+  },
   "cases": [
     {
       "id": "at-least-met",

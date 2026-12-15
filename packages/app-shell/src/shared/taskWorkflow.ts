@@ -279,6 +279,7 @@ export type MoveOutcome =
   | 'moved'
   | 'already-there'
   | 'waiting'
+  | 'held'
   | 'already-approved'
   | 'not-allowed'
   | 'unmet'
@@ -307,6 +308,8 @@ export function readMoveResult(result: MoveResult): MoveOutcome {
     case 'moved':
       return result.moves.length ? 'moved' : 'already-there';
     case 'waiting':
+      // Agreed, and completing it did not land: the ask is recorded and the move still waits.
+      if (result.held) return 'held';
       return result.approved ? 'waiting' : 'already-approved';
     case 'refused':
       return result.reason;

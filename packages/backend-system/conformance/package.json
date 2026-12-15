@@ -9,7 +9,8 @@
     "typecheck": "tsc --noEmit",
     "record:operations": "tsx scripts/recordOperationVectors.ts",
     "test": "vitest run",
-    "record:suites": "tsx scripts/recordOperationSuites.ts"
+    "record:suites": "tsx scripts/recordOperationSuites.ts",
+    "record:workflows": "tsx scripts/recordWorkflowVectors.ts"
   },
   "types": "dist/index.d.ts",
   "exports": {
@@ -31,6 +32,7 @@
     "@types/node": "^26.6.6",
     "@we/cli": "workspace:*",
     "@we/expressions": "workspace:*",
+    "ajv": "^8.20.0",
     "jsonld": "^8.3.3",
     "tsup": "^9.0.0",
     "tsx": "^4.23.15",

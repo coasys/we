@@ -1,0 +1,337 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Workflow completion vectors",
+  "description": "A final state that calls a declared operation when a record enters it, as cases. An implementation answers complete(file, case): it makes the case's records, installs a workflow from open into a final done that needs count approvals and calls onComplete, with the file's operations declared under namespace, and asks each move in order as its agent, letting no agent in deny complete a run. The answer is compared with the case's, each under complete, after applying the file's compare rule. Nothing outside this file is needed to run it.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "family",
+    "version",
+    "spec",
+    "about",
+    "compare",
+    "entities",
+    "namespace",
+    "operations",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "const": "./completion.schema.json"
+    },
+    "family": {
+      "const": "workflows"
+    },
+    "version": {
+      "$ref": "#/$defs/semver"
+    },
+    "spec": {
+      "description": "The spec, and its version, these cases pin.",
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "workflows"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "about": {
+      "type": "string"
+    },
+    "compare": {
+      "$ref": "#/$defs/compare"
+    },
+    "entities": {
+      "description": "The record types the cases make, in the data model.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/entity"
+      }
+    },
+    "namespace": {
+      "description": "The namespace the operations are declared under: onComplete calls <namespace>.<name>.",
+      "type": "string",
+      "minLength": 1
+    },
+    "operations": {
+      "description": "Declared operations by name, in the operations format (docs/spec/operations/format.md).",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["steps"],
+        "properties": {
+          "steps": {
+            "type": "array"
+          }
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    }
+  },
+  "$defs": {
+    "semver": {
+      "description": "The vector set's version: major for a change to the file's shape or to an answer, minor for cases added, patch for wording.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "compare": {
+      "description": "How an answer is compared with expected. Both are read as JSON values (an object's keys in any order, a list in order). Each JSON Pointer in ignore is removed from both first; each list at a JSON Pointer in unordered is compared as a set. A pointer segment * stands for every key or index.",
+      "type": "object",
+      "required": ["ignore", "unordered"],
+      "additionalProperties": false,
+      "properties": {
+        "ignore": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        },
+        "unordered": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        }
+      }
+    },
+    "pointer": {
+      "type": "string",
+      "pattern": "^(/[^/]*)*$"
+    },
+    "entity": {
+      "description": "An entity schema in the data model, inheritance applied.",
+      "type": "object",
+      "required": ["properties", "relations"],
+      "additionalProperties": false,
+      "properties": {
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "default": {}
+            }
+          }
+        },
+        "relations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["target", "cardinality"],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "string"
+              },
+              "cardinality": {
+                "enum": ["one", "many"]
+              },
+              "ordered": {
+                "type": "boolean"
+              },
+              "reverseOf": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "abstract": {
+          "type": "boolean"
+        },
+        "blockable": {
+          "type": "boolean"
+        },
+        "appendOnly": {
+          "type": "boolean"
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "required": ["id", "about", "records", "onComplete", "count", "asks"],
+      "additionalProperties": false,
+      "if": {
+        "required": ["refusedAtInstall"],
+        "properties": {
+          "refusedAtInstall": {
+            "const": true
+          }
+        }
+      },
+      "then": {
+        "properties": {
+          "asks": {
+            "type": "array",
+            "maxItems": 0
+          }
+        }
+      },
+      "else": {
+        "required": ["titles", "state"],
+        "properties": {
+          "titles": true,
+          "state": true
+        }
+      },
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "about": {
+          "type": "string"
+        },
+        "records": {
+          "description": "Errands made in order, by key; the last is the one that goes through the workflow. mentions names earlier records by key.",
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "object",
+            "required": ["key", "title"],
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string"
+              },
+              "mentions": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "onComplete": {
+          "description": "What the final state calls: an operation by qualified name, and its args (values in the operation format reading this and receipt; a string @key names the record made under that key).",
+          "type": "object",
+          "required": ["call"],
+          "additionalProperties": false,
+          "properties": {
+            "call": {
+              "type": "string",
+              "minLength": 1
+            },
+            "args": {
+              "type": "object"
+            }
+          }
+        },
+        "count": {
+          "description": "How many approvals done needs.",
+          "type": "integer",
+          "minimum": 1
+        },
+        "deny": {
+          "description": "Agents the policy does not let complete a run (the <workflow>.complete action).",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "refusedAtInstall": {
+          "description": "The workflow is refused when installed; the answer is { refusedAtInstall: true }.",
+          "const": true
+        },
+        "asks": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/ask"
+          }
+        },
+        "titles": {
+          "description": "Every record's title after the asks, by key.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "string"
+          }
+        },
+        "state": {
+          "description": "Where the record stands after the asks.",
+          "type": "string"
+        }
+      }
+    },
+    "ask": {
+      "type": "object",
+      "required": ["by", "outcome"],
+      "additionalProperties": false,
+      "properties": {
+        "by": {
+          "description": "Who asks.",
+          "type": "string",
+          "minLength": 1
+        },
+        "outcome": {
+          "enum": ["moved", "waiting", "refused", "stalled", "pending"]
+        },
+        "held": {
+          "description": "For a waiting move whose state's requirements hold: what held it back. policy: completing the run was refused; operation: the operation failed, with its error class and code.",
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["by"],
+              "additionalProperties": false,
+              "properties": {
+                "by": {
+                  "const": "policy"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["by", "error"],
+              "additionalProperties": false,
+              "properties": {
+                "by": {
+                  "const": "operation"
+                },
+                "error": {
+                  "type": "object",
+                  "required": ["class", "code"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "class": {
+                      "type": "string"
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            }
+          ]
+        },
+        "completed": {
+          "description": "For a move that completed: what the operation returned. Absent when it returned nothing."
+        }
+      }
+    }
+  }
+}

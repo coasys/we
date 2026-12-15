@@ -40,6 +40,24 @@ backend enforces it:
   the record. The in-memory engine judges every rule form and declares the `consensus` level; the graph
   backend's adapter keeps a vote against as a link the voter signs beside the flow's accepts, and declares only
   counts, so it refuses a definition with any other rule.
+- **A final state may call a declared operation** (`onComplete: { call, args }`, the `completion`
+  level). When an ask agrees the move into it, the engine asks the policy whether that person may
+  complete the run (`<workflow>.complete`), then runs the operation as them through
+  `runOperation`'s `completion` mode — args read from `this` (the record) and `receipt` (the move),
+  reads held to the record and what its relations reach — and records the move only once the writes
+  have landed. A refusal or a failed operation answers `waiting` with `held`, the ask recorded. The
+  in-memory engine declares the level; the graph backend's engine moves a run on whichever replica
+  derives it, so it cannot hold a move back for the writes and refuses such a definition.
+- **`open(workflow, { to, record?, params? })`** opens a run apart from any record (the `runs`
+  level), addressed by its own id (`run:…`) wherever a record id goes — `move`, `vote`, `withdraw`,
+  `history` — and keeps `params` for its completion to read (`receipt.params`). A record may have many
+  such runs at once, each completing once. It is how a declared operation that needs agreement runs:
+  invoking it opens a run of the one-step workflow it is short for (`proposed` → `agreed`, named from
+  the operation, `operation` set on the definition) holding the invoker's args, and answers `pending`;
+  the agreement that makes the rule hold completes the run, which calls the operation with those args
+  as any completion does. An ask straight on a record of such a workflow is refused. The in-memory
+  engine declares the level; the graph backend refuses a definition naming an `operation`, and so an
+  operation needing agreement, at install. `docs/spec/operations/format.md`, "Agreement".
 - **`withdraw`** takes back only the caller's own votes on moves still waiting — never a move that
   happened.
 - **`watch`** reports each record's state (`null` when the backend cannot say yet), its waiting moves
@@ -48,8 +66,10 @@ backend enforces it:
   those records would be left with nothing to move them and a workflow made later under the same name
   could pick them up.
 
-What is **not** in the contract: runs, proposal ids, an entry state, a state not yet derived here.
-Those are how a peer-to-peer backend works, and they stay in its adapter.
+What is **not** in the contract: a record's own run and proposal ids, an entry state, a state not yet
+derived here. Those are how a peer-to-peer backend works, and they stay in its adapter. A run opened
+apart from a record is the one run the contract names, because nothing else could hold an invocation's
+args.
 
 ### Where backends differ, they say so
 
@@ -149,5 +169,8 @@ written. `workflows.list` carries each workflow's `steps` and `moves` for both.
 ## Not built yet
 
 - Workflow-level AI context, a step's AI check (`semanticCheck`) and a final step's outputs with
-  receipts — AD4M has all three; the contract does not carry them yet.
+  receipts — AD4M has all three; the contract does not carry them yet. A completion's receipt is
+  handed to the operation it calls, and not stored.
+- Runs opened apart from a record on the graph backend: it refuses an operation needing agreement at
+  install rather than keep the args somewhere other members' software would not read them.
 - The board over any workflow, with task states only its display details.

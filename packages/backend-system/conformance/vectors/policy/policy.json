@@ -1,5 +1,16 @@
 {
-  "about": "The policy judgement as cases: every policy × request × actor, with the refusal (or null) it answers. Made from @we/backend-shared by src/policyVectors.test.ts.",
+  "$schema": "./policy.schema.json",
+  "family": "policy",
+  "version": "1.1.0",
+  "spec": {
+    "name": "policy",
+    "version": "0.1"
+  },
+  "about": "The policy judgement as cases: every policy × request × writer the file names, with the refusal (or null) the judgement answers. Run each case as judge(policy, request, who) and compare with expected under compare. The inputs are written here by hand; expected is recorded from the reference implementation.",
+  "compare": {
+    "ignore": [],
+    "unordered": []
+  },
   "policies": {
     "community": {
       "format": 1,

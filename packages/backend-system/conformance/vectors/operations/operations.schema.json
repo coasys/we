@@ -1,0 +1,484 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Operations vectors",
+  "description": "Declared operations as cases. For each case, on a fresh dataset holding the file's entities: seed dataset, register manifest.operations under conformance and each of calls under its own namespace, invoke conformance.<operation> under policy, observe, and compare { outcome, records } with the case's. The answer a runner produces is run(file, case) -> { outcome, records }.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "family",
+    "version",
+    "spec",
+    "about",
+    "compare",
+    "entities",
+    "protectedEntities",
+    "policy",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "enum": ["./operations.schema.json", "../operations.schema.json"]
+    },
+    "family": {
+      "const": "operations"
+    },
+    "version": {
+      "$ref": "#/$defs/semver"
+    },
+    "spec": {
+      "description": "The spec, and its version, these cases pin.",
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "operations"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "about": {
+      "type": "string"
+    },
+    "compare": {
+      "$ref": "#/$defs/compare"
+    },
+    "entities": {
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/entity"
+      }
+    },
+    "protectedEntities": {
+      "description": "The access-control entities: no operation may write one.",
+      "type": "array",
+      "items": {
+        "type": "string"
+      }
+    },
+    "policy": {
+      "description": "The write check every case runs under: rules is a policy document (the policy spec's format), invoker the facts about the invoker other than who they are.",
+      "type": "object",
+      "required": ["rules", "invoker"],
+      "additionalProperties": false,
+      "properties": {
+        "rules": {
+          "type": "object",
+          "required": ["format", "permissions"],
+          "properties": {
+            "format": {
+              "type": "integer",
+              "minimum": 1
+            },
+            "permissions": {
+              "type": "array"
+            },
+            "frozen": {
+              "type": "boolean"
+            }
+          }
+        },
+        "invoker": {
+          "type": "object",
+          "required": ["member", "roles"],
+          "additionalProperties": false,
+          "properties": {
+            "member": {
+              "type": "boolean"
+            },
+            "roles": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "$ref": "#/$defs/retired"
+          },
+          {
+            "$ref": "#/$defs/case"
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "semver": {
+      "description": "The vector set's version: major for a change to the file's shape or to an answer, minor for cases added, patch for wording.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "compare": {
+      "description": "How an answer is compared with expected. Both are read as JSON values (an object's keys in any order, a list in order). Each JSON Pointer in ignore is removed from both first; each list at a JSON Pointer in unordered is compared as a set. A pointer segment * stands for every key or index.",
+      "type": "object",
+      "required": ["ignore", "unordered"],
+      "additionalProperties": false,
+      "properties": {
+        "ignore": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        },
+        "unordered": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        }
+      }
+    },
+    "pointer": {
+      "type": "string",
+      "pattern": "^(/[^/]*)*$"
+    },
+    "operation": {
+      "description": "An operation definition in the operations format (docs/spec/operations/format.md). Not re-described here: the format's own static checks hold it.",
+      "type": "object",
+      "required": ["steps"],
+      "properties": {
+        "steps": {
+          "type": "array"
+        }
+      }
+    },
+    "entity": {
+      "description": "An entity schema in the data model, inheritance applied.",
+      "type": "object",
+      "required": ["properties", "relations"],
+      "additionalProperties": false,
+      "properties": {
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "default": {}
+            }
+          }
+        },
+        "relations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["target", "cardinality"],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "string"
+              },
+              "cardinality": {
+                "enum": ["one", "many"]
+              },
+              "ordered": {
+                "type": "boolean"
+              },
+              "reverseOf": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "abstract": {
+          "type": "boolean"
+        },
+        "blockable": {
+          "type": "boolean"
+        },
+        "appendOnly": {
+          "type": "boolean"
+        }
+      }
+    },
+    "seed": {
+      "description": "Records, as { entity, id, fields, relations? }; relations map a to-many relation to its members' ids in order.",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": ["entity", "id", "fields"],
+        "additionalProperties": false,
+        "properties": {
+          "entity": {
+            "type": "string"
+          },
+          "id": {
+            "type": "string"
+          },
+          "fields": {
+            "type": "object"
+          },
+          "relations": {
+            "type": "object",
+            "additionalProperties": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "required": [
+        "id",
+        "note",
+        "manifest",
+        "calls",
+        "dataset",
+        "operation",
+        "args",
+        "invoker",
+        "invocationId",
+        "invokedAt",
+        "observe",
+        "outcome",
+        "records"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string"
+        },
+        "manifest": {
+          "type": "object",
+          "required": ["version", "operations"],
+          "additionalProperties": false,
+          "properties": {
+            "version": {
+              "type": "string"
+            },
+            "operations": {
+              "description": "Operation definitions by name.",
+              "type": "object",
+              "additionalProperties": {
+                "$ref": "#/$defs/operation"
+              }
+            }
+          }
+        },
+        "calls": {
+          "description": "Every operation the case's operations call, at any depth, by qualified name (namespace.name). A runner resolves every call from here.",
+          "type": "object",
+          "propertyNames": {
+            "pattern": "^[^.]+\\.[^.]+$"
+          },
+          "additionalProperties": {
+            "$ref": "#/$defs/operation"
+          }
+        },
+        "dataset": {
+          "$ref": "#/$defs/seed"
+        },
+        "operation": {
+          "type": "string"
+        },
+        "args": {},
+        "completion": {
+          "description": "Run as a workflow’s completion: the record that completed and its entity (both absent for a run about no record), the call’s args (read from this and receipt, in place of args), the receipt of the move, and an opened run’s params. The run then reads and writes only within the closed list: the record, what its relations hold, what a find scoped under them reaches, and what the run makes.",
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "record": {
+              "type": "string"
+            },
+            "entity": {
+              "type": "string"
+            },
+            "args": {
+              "type": "object"
+            },
+            "receipt": {
+              "type": "object"
+            },
+            "params": {
+              "description": "What an opened run was asked with (an operation needing agreement): every id it names, at its top or in a list, is on the closed list.",
+              "type": "object"
+            }
+          }
+        },
+        "invoker": {
+          "type": "string"
+        },
+        "invokerDids": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "invocationId": {
+          "type": "string"
+        },
+        "invokedAt": {
+          "type": "string"
+        },
+        "concurrent": {
+          "$ref": "#/$defs/seed"
+        },
+        "domain": {
+          "oneOf": [
+            {
+              "type": "string"
+            },
+            {
+              "type": "object",
+              "required": ["arriving"],
+              "additionalProperties": false,
+              "properties": {
+                "arriving": {
+                  "const": true
+                }
+              }
+            }
+          ]
+        },
+        "version": {
+          "type": "string"
+        },
+        "deniedChosen": {
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        },
+        "inverse": {
+          "const": true
+        },
+        "revert": {},
+        "observe": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["entity", "fields", "relations"],
+            "additionalProperties": false,
+            "properties": {
+              "entity": {
+                "type": "string"
+              },
+              "fields": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "relations": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        },
+        "outcome": {
+          "oneOf": [
+            {
+              "type": "object",
+              "required": ["result"],
+              "additionalProperties": false,
+              "properties": {
+                "result": {},
+                "inverse": {},
+                "destroyed": {
+                  "type": "boolean"
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["error"],
+              "additionalProperties": false,
+              "properties": {
+                "error": {
+                  "type": "object",
+                  "required": ["class", "code"],
+                  "additionalProperties": false,
+                  "properties": {
+                    "class": {
+                      "enum": ["static", "precondition", "runtime"]
+                    },
+                    "code": {
+                      "type": "string"
+                    }
+                  }
+                }
+              }
+            },
+            {
+              "type": "object",
+              "required": ["applied"],
+              "additionalProperties": false,
+              "properties": {
+                "applied": {
+                  "type": "boolean"
+                },
+                "inverse": {},
+                "ids": {}
+              }
+            }
+          ]
+        },
+        "records": {
+          "description": "What the reads in observe produce: entity name to its records, sorted by id in code-point order.",
+          "type": "object",
+          "additionalProperties": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "required": ["id"],
+              "properties": {
+                "id": {
+                  "type": "string"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "retired": {
+      "description": "A case that no longer holds: run nothing for it. Its id is never reused.",
+      "type": "object",
+      "required": ["id", "note", "retired"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "note": {
+          "type": "string"
+        },
+        "retired": {
+          "type": "string"
+        }
+      }
+    }
+  }
+}

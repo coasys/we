@@ -174,6 +174,11 @@ export interface WorkflowStanding {
     startable: boolean;
     /** By record id, where each record going through it stands; undefined until its runs are read. */
     items: ReadonlyMap<string, WorkflowItem> | undefined;
+    /**
+     * By the record each is about, the runs opened apart from records (an operation needing agreement
+     * keeps one per invocation); undefined until its runs are read.
+     */
+    opened?: ReadonlyMap<string, readonly WorkflowItem[]>;
     stateLabel: (state: string) => string;
   }[];
 }
@@ -217,9 +222,11 @@ export interface WorkflowStore {
    */
   /**
    * Ask for a move, ending as an outcome: done once the record has moved (or already stood there),
-   * pending while the ask waits for agreement (`approvals`), for the engine to answer (`unconfirmed`)
-   * or for one of two agreed moves to be withdrawn (`stalled`), refused when nothing was written
-   * (`not-allowed`, `unmet`). The detail is `outcome`, as the engine said it.
+   * pending while the ask waits for agreement (`approvals`), for the engine to answer (`unconfirmed`),
+   * for one of two agreed moves to be withdrawn (`stalled`), or for an ask that can complete it
+   * (`held`: agreed, and the final state's operation was refused to this person or failed — the detail's
+   * `message` says which), refused when nothing was written (`not-allowed`, `unmet`). The detail is
+   * `outcome`, as the engine said it.
    */
   move: (workflow: string, record: string, to: string, note?: string) => Promise<ActionOutcome>;
   /**
@@ -412,10 +419,13 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     (name) => name,
   );
 
-  /* The ones a record can be started on: the task-state workflow is entered by a task's first move. */
+  /*
+    The ones a record can be started on: the task-state workflow is entered by a task's first move, and
+    one an operation needing agreement is short for has only the runs its invocations open.
+  */
   const startableNames = stableList(
     reactivity,
-    () => activeNames().filter((name) => name !== TASK_WORKFLOW),
+    () => activeNames().filter((name) => name !== TASK_WORKFLOW && !definitions()[name]?.operation),
     (name) => name,
   );
 
@@ -451,7 +461,8 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
         return {
           name: s.name,
           label: workflowLabelOf(s.name),
-          editable: s.editable && s.name !== TASK_WORKFLOW,
+          // Written from the operation it is short for, as the task-state one is from the task states.
+          editable: s.editable && s.name !== TASK_WORKFLOW && !definition?.operation,
           records: s.records,
           running: (watched[s.name] ?? []).filter(stillRunning(definition)).length,
           archived: archived.has(s.name),
@@ -727,6 +738,16 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       .map(({ at: _at, ...row }) => row);
   });
 
+  /** Opened runs by the record each is about; one about no record is under no record. */
+  const openedByRecord = (items: readonly WorkflowItem[]) => {
+    const out = new Map<string, WorkflowItem[]>();
+    for (const item of items) {
+      const about = item.opened?.record;
+      if (about !== undefined) out.set(about, [...(out.get(about) ?? []), item]);
+    }
+    return out;
+  };
+
   /*
     What `canAt()` reads, by record: indexed once per change of the runs, so asking about every card
     on a board is a lookup per card.
@@ -740,8 +761,11 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
         name,
         label: workflowLabelOf(name),
         definition: defs[name],
-        startable: name !== TASK_WORKFLOW,
-        items: all[name] ? new Map(all[name].map((item) => [item.record, item])) : undefined,
+        startable: name !== TASK_WORKFLOW && !defs[name]?.operation,
+        items: all[name]
+          ? new Map(all[name].filter((item) => !item.opened).map((item) => [item.record, item]))
+          : undefined,
+        opened: all[name] ? openedByRecord(all[name]) : undefined,
         stateLabel: labelsFor(name).state,
       })),
     };
@@ -783,6 +807,9 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
       outcome = readMoveResult(result);
       // Refused by the space's rules: said where it was judged, and its sentence ends the action.
       if (result.outcome === 'refused' && 'refusal' in result) refusedBy = describeRefusal(result.refusal);
+      // Agreed, and completing it did not land: why, in the policy's words or the operation's.
+      if (result.outcome === 'waiting' && result.held)
+        refusedBy = result.held.by === 'policy' ? describeRefusal(result.held.refusal) : result.held.error.message;
     } catch (error) {
       console.error('WorkflowStore: could not ask for that move', error);
       toasts.error('Could not ask for that move');
@@ -795,7 +822,9 @@ export function createWorkflowStore(deps: WorkflowStoreDeps): WorkflowStore {
     else if (outcome === 'unwired') toasts.error(why ?? 'Not yet — nobody in this space is wired to agree to that');
     else if (outcome === 'stalled') toasts.error('Stuck between two agreed moves — one of them has to be withdrawn');
     else if (outcome === 'slow') toasts.info('Still being counted — it will move when it has');
-    return asOutcome(outcome, why ?? refusedBy);
+    else if (outcome === 'held')
+      toasts.error(`Agreed, but it could not be completed${refusedBy ? `: ${refusedBy}` : ''}`);
+    return asOutcome(outcome, outcome === 'held' ? refusedBy : (why ?? refusedBy));
   }
 
   async function vote(
@@ -955,6 +984,9 @@ function asOutcome(outcome: MoveOutcome, message?: string): ActionOutcome {
       return pending('approvals', { outcome });
     case 'slow':
       return pending('unconfirmed', { outcome });
+    case 'held':
+      // Agreed, and the run could not be completed by this ask: somebody else's may.
+      return pending('held', { outcome, ...(message ? { message } : {}) });
     case 'stalled':
       return pending('stalled', { outcome });
     default:
