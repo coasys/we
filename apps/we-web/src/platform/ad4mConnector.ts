@@ -1,5 +1,5 @@
 import { getAd4mConnect } from '@coasys/ad4m-connect';
-import type { BackendConnector, BackendInitResult } from '@we/app-shell/shared';
+import { type BackendConnector, type BackendInitResult, lendScopeCan } from '@we/app-shell/shared';
 import { capabilitiesFromToken, createAd4mBackendPorts, holdsOperatorCredential } from '@we/backend-ad4m';
 import { createScopeBackendPortsForAd4mClient } from '@we/backend-scope';
 import weSeed from '@we/seed-file';
@@ -71,10 +71,13 @@ export const ad4mConnector: BackendConnector = {
       // A guest never operates the node, whatever the executor says about itself. This is the app
       // declining to offer node-wide controls, which is a decision it can make locally and should.
       ports: useScopeBackend()
-        ? // The experimental backend: the same client, spoken to only through ad4m-spec scopes.
-          createScopeBackendPortsForAd4mClient(client, ctx, {
-            linkServerUrl: (weSeed.ad4m as { linkServerUrl?: string }).linkServerUrl,
-          })
+        ? // The experimental backend: the same client, spoken to only through ad4m-spec scopes; `can()`
+          // asks the scopes' CAN for the actions they declare.
+          withScopeCan(
+            createScopeBackendPortsForAd4mClient(client, ctx, {
+              linkServerUrl: (weSeed.ad4m as { linkServerUrl?: string }).linkServerUrl,
+            }),
+          )
         : createAd4mBackendPorts(client, ctx, {
             administersNode: administersNode && !isGuest,
             // Whether the token is the executor's operator credential or a grant. The app token this
@@ -159,4 +162,10 @@ export function useScopeBackend(): boolean {
   } catch {
     return false;
   }
+}
+
+/** Lend the scope backend's CAN to `can()` (see `@we/app-shell`'s `scopeCan.ts`). */
+function withScopeCan<P extends { can: Parameters<typeof lendScopeCan>[0] }>(ports: P): P {
+  lendScopeCan(ports.can);
+  return ports;
 }

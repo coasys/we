@@ -6,6 +6,7 @@
  */
 import { type FunctionHost, NO_FUNCTION_HOST } from '@we/module-shared';
 
+import { scopeCanNow } from '../scopeCan';
 import { canFrom, type SpacePolicyView } from '../spacePolicy';
 
 export function can(
@@ -13,5 +14,8 @@ export function can(
   host: FunctionHost = NO_FUNCTION_HOST,
 ): boolean {
   if (!options || typeof options.action !== 'string') return false;
+  // An action the space's scope declares on this record is the scope's to judge (CAN).
+  const scoped = scopeCanNow()?.answer(options.action, options.record);
+  if (scoped !== undefined) return scoped;
   return canFrom(options.policy as SpacePolicyView | undefined, options.action, options.record, host.personOf);
 }

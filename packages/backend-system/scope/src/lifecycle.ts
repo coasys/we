@@ -33,6 +33,7 @@ import { getEntity, getEntityForDataset, registerFileStore, registerTransactionR
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { type QueryOptions } from '@we/query';
 
+import { createScopeCan, type ScopeCan } from './can';
 import { type EntityRuntime } from './entities';
 import { createScopeEphemeralPort } from './ephemeral';
 import { createScopeAgentSession, createScopeProfileDirectory, fetchFile, storeFile } from './home';
@@ -115,7 +116,7 @@ const isBookkeeping = (name: string | undefined) => !!name?.toLowerCase().starts
 const refusalText = (answer: Tree) => JSON.stringify(answer.children);
 
 /** Datasets as the home lists them; each handle a {@link ScopeDataset} keyed by its LOCAL address. */
-export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecyclePort {
+export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecyclePort & { scopesNow(): Scope[] } {
   const handles = new Map<string, ScopeDataset>();
   const { home } = opts;
 
@@ -163,6 +164,8 @@ export function createScopeLifecycle(opts: ScopeBackendOptions): DatasetLifecycl
   const addressOf = async (id: string) => (await byAddress(id))?.local ?? id;
 
   return {
+    /** The scopes of the datasets opened so far (what `can` asks CAN of). */
+    scopesNow: () => [...handles.values()].map((h) => h.scope),
     sharedIdOf: (uri) => uri.replace(/^[a-z0-9+.-]+:\/\//, ''),
 
     async list() {
@@ -292,6 +295,8 @@ export function createScopeBackendPorts(
 ): BackendPorts & {
   lifecycle: DatasetLifecyclePort;
   registry: SpecRegistry;
+  /** The scopes' own answer to "what may this agent do on this record" (CAN). */
+  can: ScopeCan;
   holdReads: () => () => void;
   /** Turn read push-down on or off (tests compare the two answers). */
   setPushDown: (on: boolean) => void;
@@ -364,6 +369,7 @@ export function createScopeBackendPorts(
   };
 
   return {
+    can: createScopeCan(() => lifecycle.scopesNow()),
     livePool,
     holdReads,
     registry,

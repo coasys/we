@@ -3,6 +3,7 @@ export * from './platform';
 
 // Data-layer connection contract
 export * from './backend';
+export { lendScopeCan, scopeCanNow, type LentScopeCan } from './scopeCan';
 
 // Registries
 export * from './registries/templateRegistry';
