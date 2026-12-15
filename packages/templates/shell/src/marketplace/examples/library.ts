@@ -20,7 +20,7 @@ export const firstThemeOf = (e: string) => `first(${themesOf(e)})`;
  * from (`from`, the example's name), which the From chips and the Parts shelf's groups read.
  */
 const fromExample = (e: string) =>
-  `example: ${e}.name, exampleId: ${e}.id, labels: ${e}.labels, from: ${e}.name, fromIcon: ${e}.icon ?? 'sparkle', module: null`;
+  `example: ${e}.name, exampleId: ${e}.id, labels: ${e}.labels, from: ${e}.name, fromIcon: ${e}.icon ?? 'sparkle', module: null, inputs: []`;
 
 /** The parts the modules here publish: the same list the editor's parts palette offers. */
 export const MODULE_PARTS = 'weApp.bundles.moduleParts';
@@ -32,7 +32,7 @@ export const MODULE_PARTS = 'weApp.bundles.moduleParts';
 const moduleItem = (p: string) =>
   `{ id: ${p}.id, partId: ${p}.id, name: ${p}.name, description: ${p}.description, kinds: [], schema: ${p}.schema, ` +
   `theme: null, example: '', exampleId: '', labels: { archetype: [], community: [], mood: [], density: '' }, ` +
-  `from: ${p}.module.name, fromIcon: ${p}.module.icon, module: ${p}.module }`;
+  `from: ${p}.module.name, fromIcon: ${p}.module.icon, module: ${p}.module, inputs: ${p}.inputs }`;
 
 /**
  * A font stack's first family, as a person reads it: `'UNK Press', Georgia, serif` is "UNK Press".

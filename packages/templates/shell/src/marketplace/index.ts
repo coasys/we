@@ -2,6 +2,7 @@ import type { TemplateSchema } from '@we/schema-shared';
 
 import { examplesBrowseRoute } from './examples/browse';
 import { exampleDetailRoute } from './examples/detail';
+import { partDetailRoute } from './examples/part';
 import { SHELF_STATE, SOURCE_SHELVES, sourceBrowseRoute } from './sources';
 
 /**
@@ -21,5 +22,6 @@ export const marketplaceTemplate: TemplateSchema = {
     ...SOURCE_SHELVES.map((spec) => ({ path: `/${spec.key}`, ...sourceBrowseRoute })),
     { path: '/examples', ...examplesBrowseRoute },
     { path: '/examples/composition', ...exampleDetailRoute },
+    { path: '/examples/part', ...partDetailRoute },
   ],
 };
