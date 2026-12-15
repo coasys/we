@@ -389,6 +389,8 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
     that had just laid out a set of freshly extracted cards perfectly well.
   */
   const parked = new Set<string>();
+  /** The top left of the box's first slot, kept from run to run. */
+  let boxOrigin: Point | null = null;
 
   return {
     id: 'manual',
@@ -547,27 +549,53 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
 
           Beside the content rather than in the view, because the view moves and the content does not:
           the same cards are in the same box after a reload, a pan or a visit from another computer.
+          After that first run it stays put (below).
           A canvas with nothing placed yet has no content to stand beside, so the box starts at the
           origin, which is where the camera fits a canvas holding only the box.
         */
         const columns = Math.max(1, Math.floor(options.unplacedColumns ?? 4));
         const gutter = Math.max(margin, 24) * 3;
         const inset = Math.max(margin, 16);
-        const right = taken.length ? Math.max(...taken.map((box) => box.right)) : -gutter;
-        const top = taken.length ? Math.min(...taken.map((box) => box.top)) : 0;
-        const originX = right + gutter + inset;
-        const originY = top + inset;
-        let widest = 0;
-        let lowest = originY;
-        toPark.forEach((node, index) => {
-          const own = sizeOf(node);
-          const at = {
-            x: originX + (index % columns) * pitch.x + size.width / 2,
-            y: originY + Math.floor(index / columns) * pitch.y + size.height / 2,
+        // The box goes round each card at its own size: one larger than a slot spills past the slot's edges.
+        const slots = (origin: Point) => {
+          const edges = { minX: origin.x, minY: origin.y, maxX: origin.x, maxY: origin.y };
+          const at = toPark.map((node, index) => {
+            const own = sizeOf(node);
+            const point = {
+              x: origin.x + (index % columns) * pitch.x + size.width / 2,
+              y: origin.y + Math.floor(index / columns) * pitch.y + size.height / 2,
+            };
+            edges.minX = Math.min(edges.minX, point.x - own.width / 2);
+            edges.minY = Math.min(edges.minY, point.y - own.height / 2);
+            edges.maxX = Math.max(edges.maxX, point.x + own.width / 2);
+            edges.maxY = Math.max(edges.maxY, point.y + own.height / 2);
+            return point;
+          });
+          const bounds = {
+            minX: edges.minX - inset,
+            minY: edges.minY - inset,
+            maxX: edges.maxX + inset,
+            maxY: edges.maxY + inset,
           };
-          positions.set(node.id, { ...at, fixed: true });
-          widest = Math.max(widest, at.x + own.width / 2);
-          lowest = Math.max(lowest, at.y + own.height / 2);
+          return { at, bounds };
+        };
+        /*
+          The box stays where it was while cards move around it. Worked out afresh from the content on
+          every run, it followed each drag of a placed card. It moves only when a card lands on it.
+        */
+        const clear = (bounds: { minX: number; minY: number; maxX: number; maxY: number }) =>
+          !taken.some((box) =>
+            overlaps(box, { left: bounds.minX, top: bounds.minY, right: bounds.maxX, bottom: bounds.maxY }),
+          );
+        let box = boxOrigin ? slots(boxOrigin) : undefined;
+        if (!box || !clear(box.bounds)) {
+          const right = taken.length ? Math.max(...taken.map((other) => other.right)) : -gutter;
+          const top = taken.length ? Math.min(...taken.map((other) => other.top)) : 0;
+          boxOrigin = { x: right + gutter + inset, y: top + inset };
+          box = slots(boxOrigin);
+        }
+        toPark.forEach((node, index) => {
+          positions.set(node.id, { ...box.at[index], fixed: true });
           parked.add(node.id);
           unplaced += 1;
         });
@@ -576,9 +604,11 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
           // The count is here because only the layout knows it, and a box whose size the reader has to
           // estimate says less than "12".
           label: `${options.unplacedLabel} · ${toPark.length}`,
-          bounds: { minX: originX - inset, minY: originY - inset, maxX: widest + inset, maxY: lowest + inset },
+          bounds: box.bounds,
         });
         toPark.length = 0;
+      } else {
+        boxOrigin = null;
       }
 
       const visible = input.visible;

@@ -60,6 +60,15 @@ export const Space: CoreEntityDef = {
        */
       slotViews: { type: 'json', predicate: 'we://slot_views' },
       /**
+       * The views the space has put in its sidebar's Space list, under the Feed and the calls, in order
+       * — each as `<slot id>|<view id>`, the pair a view row names. Every member sees the same list: what the
+       * space lists is a fact about the space, as `enabledViews` is. Not `enabledViews`: that list is the
+       * space's routable sections, and a slot's view is not one — a view a slot shows has no section of
+       * its own, and putting its id there would add a tab. A value rather than a relation, for the same
+       * reason as there: the ids come from a registry, not from records in the space. Empty means none placed.
+       */
+      placedViews: { type: 'json', predicate: 'we://placed_views' },
+      /**
        * Whether calls in this space are interpreted as they happen, rather than only when somebody
        * presses Interpret.
        *

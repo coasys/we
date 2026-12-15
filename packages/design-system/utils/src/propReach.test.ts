@@ -71,6 +71,7 @@ const SAMPLE: Record<string, unknown> = {
   overflowY: 'auto',
   scrollbarWidth: 'none',
   scrollbarGutter: 'stable',
+  zoom: '0.7',
   m: '400',
   mx: '400',
   my: '400',

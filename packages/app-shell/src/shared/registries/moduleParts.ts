@@ -207,6 +207,8 @@ export function resolveParts(node: SchemaNode): SchemaNode | SchemaNode[] {
     through untouched — `lane`, `direction`, `accepts` — and the node is otherwise a leaf.
   */
   if (node.type === '$panels') return { ...node, type: 'PanelLane' };
+  // A `$page` the same way: it reads the template's routes and bag, which only a host component reaches.
+  if (node.type === '$page') return { ...node, type: 'PageOutlet' };
 
   if (node.type === '$part') {
     const props = (node.props ?? {}) as { id?: unknown; subject?: unknown; inputs?: unknown };
