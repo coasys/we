@@ -36,6 +36,7 @@ import {
   isFlowAction,
   POLICY_EDIT,
   type Refusal,
+  WIRING_EDIT,
   type WorkflowDefinition,
   type WorkflowItem,
   type WriteKind,
@@ -131,6 +132,8 @@ export interface CanAnswer {
 /** What a kind of record is, as far as judging writes to it goes. */
 export interface CanRecordType {
   relations: readonly string[];
+  /** The kind's class, which decides whether a write to it is governance. Absent: WE's own type of that name. */
+  classIri?: string;
   /** Once written, kept as written: never edited or deleted, its relations never changed. */
   appendOnly?: boolean;
 }
@@ -281,17 +284,19 @@ function judgeWrite(
   relation?: string,
   named?: string,
 ): { open?: CanEntry; closed?: CanEntry; pending?: CanEntry } {
-  const name = named ?? actionOf(entity, kind, relation);
+  const type = facts.typeOf?.(entity);
+  const name = named ?? actionOf(entity, kind, relation, type?.classIri);
   const entry: CanEntry = { name, kind, ...(relation ? { relation } : {}) };
   // A fact about the record's kind, held before anybody's rules are read.
-  if (kind !== 'create' && facts.typeOf?.(entity)?.appendOnly)
+  if (kind !== 'create' && type?.appendOnly)
     return { closed: closedBy(entry, { reason: 'append-only', action: name }) };
   const view = facts.view;
   if (!view?.loaded) return { pending: { ...entry, ...PENDING_WHY } };
-  const refusal = refusalFrom(view, name, facts.record, facts.personOf);
+  const refusal = refusalFrom(view, name, facts.record, facts.personOf, type?.classIri);
   if (refusal) return { closed: closedBy(entry, refusal) };
-  // The rules change by a new version, through the host's own action, not by a record write a template sends.
-  if (name === POLICY_EDIT) return { open: entry };
+  // The rules and the wiring change by a new version, through the host's own action, not by a record
+  // write a template sends.
+  if (name === POLICY_EDIT || name === WIRING_EDIT) return { open: entry };
   const id = typeof facts.record?.id === 'string' ? facts.record.id : undefined;
   return { open: { ...entry, send: sendOf(facts, view, entity, kind, name, id, relation) } };
 }
@@ -322,7 +327,7 @@ function sendOf(
 function editFields(facts: CanFacts, view: SpacePolicyView, entity: string, name: string): CanParam {
   const allowing = allowedBy(
     policyOfView(view),
-    requestFrom(view, name, facts.record, facts.personOf),
+    requestFrom(view, name, facts.record, facts.personOf, facts.typeOf?.(entity)?.classIri),
     viewerFacts(view),
   );
   const rules = allowing.some((permission) => !permission.when?.change)

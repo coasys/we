@@ -57,6 +57,7 @@ const CONFIGURATION = new Set([
   'ReadMarker',
   'Role',
   'RoleGrant',
+  'RoleRevocation',
   'Shape',
   'Space',
   'SpaceLandmark',
@@ -65,6 +66,7 @@ const CONFIGURATION = new Set([
   'Template',
   'Theme',
   'TypeStyle',
+  'Wiring',
 ]);
 
 /**

@@ -1453,9 +1453,24 @@
         }
       },
       "abstract": true
+    },
+    "Wiring": {
+      "properties": {
+        "bundle": {
+          "type": "string",
+          "required": true,
+          "default": ""
+        },
+        "slots": {
+          "type": "json",
+          "required": true
+        }
+      },
+      "relations": {},
+      "appendOnly": true
     }
   },
-  "protectedEntities": ["Policy", "Role", "RoleGrant", "RoleRevocation"],
+  "protectedEntities": ["Policy", "Role", "RoleGrant", "RoleRevocation", "Wiring"],
   "policy": {
     "rules": {
       "format": 1,

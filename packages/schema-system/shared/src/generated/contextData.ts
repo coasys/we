@@ -1806,6 +1806,16 @@ export const contextData: ContextData = {
       relations: [],
     },
     {
+      name: 'Wiring',
+      className: 'Wiring',
+      extends: 'Ad4mModel',
+      fields: [
+        { name: 'bundle', type: 'string', predicate: 'we://wired_bundle', required: true },
+        { name: 'slots', type: 'json', predicate: 'we://wired_slots', required: true },
+      ],
+      relations: [],
+    },
+    {
       name: 'Policy',
       className: 'Policy',
       extends: 'Ad4mModel',

@@ -120,6 +120,14 @@ const REQUESTS: Record<string, ActionRequest> = {
   'add signal': { action: 'WeNode.signals.add', author: 'agent:ann' },
   'edit policy': { action: 'Policy.edit', author: 'agent:admin' },
   'grant role': { action: 'RoleGrant.create', author: 'agent:admin' },
+  'make role': { action: 'Role.create', author: 'agent:ann', classIri: 'we://Role' },
+  "make another app's Role": {
+    action: 'Role.create',
+    author: 'agent:ann',
+    after: { name: 'Bard' },
+    classIri: 'https://example.org/guild#Role',
+  },
+  'rewire app': { action: 'Wiring.edit', classIri: 'we://Wiring' },
   'edit note, rank 5': {
     action: 'Note.edit',
     author: 'agent:ann',

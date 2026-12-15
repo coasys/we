@@ -25,6 +25,7 @@ import {
 } from '@we/backend-shared';
 import { checkExpression, EXPRESSION_KEYWORDS, parseExpression, referencedRoots } from '@we/expressions';
 
+import { isProtectedEntity } from '../entityRegistry';
 import { notLeafReason } from './inverse';
 import {
   expressionsIn,
@@ -32,7 +33,6 @@ import {
   isExpressionToken,
   isPlainObject,
   MAX_FOREACH_DEPTH,
-  PROTECTED_ENTITIES,
   stepParts,
 } from './values';
 
@@ -172,7 +172,7 @@ export function validateOperations(manifest: EntityManifest, opts: ValidateOpera
         issue(path, `unknown entity "${name}"`);
         return undefined;
       }
-      if (write && PROTECTED_ENTITIES.has(name))
+      if (write && isProtectedEntity(name))
         issue(path, `an operation may not write ${name} — who may write what is never changed by one`);
       return found;
     };

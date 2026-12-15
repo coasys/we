@@ -284,6 +284,11 @@ RoleRevocation extends Ad4mModel:
   Fields:
   - grant: string (required) [we://revoked_grant]
 
+Wiring extends Ad4mModel:
+  Fields:
+  - bundle: string (required) [we://wired_bundle]
+  - slots: json (required) [we://wired_slots]
+
 Policy extends Ad4mModel:
   Fields:
   - document: json (required) [we://policy_document]

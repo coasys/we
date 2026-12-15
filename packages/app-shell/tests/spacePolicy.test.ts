@@ -3,7 +3,7 @@
  * newest one somebody was allowed to write, and the write check refuses what the rules do not allow.
  */
 import { evaluate, type Policy, PolicyRefusal, validatePolicy } from '@we/backend-shared';
-import type { EntityWrite, FlowAction } from '@we/entities';
+import { type EntityClass, type EntityWrite, type FlowAction, registerDynamicEntities } from '@we/entities';
 import { CORE_MANIFEST } from '@we/entities/manifest';
 import { describe, expect, it, vi } from 'vitest';
 
@@ -59,6 +59,8 @@ describe('the presets', () => {
     expect(judge(OPEN_POLICY, 'did:ann', { action: 'Policy.edit' })?.reason).toBe('not-permitted');
     expect(judge(OPEN_POLICY, 'did:ann', { action: 'RoleGrant.create' })?.reason).toBe('not-permitted');
     expect(judge(OPEN_POLICY, 'did:admin', { action: 'RoleGrant.create' })).toBeNull();
+    expect(judge(OPEN_POLICY, 'did:ann', { action: 'Wiring.edit' })?.reason).toBe('not-permitted');
+    expect(judge(OPEN_POLICY, 'did:admin', { action: 'Wiring.edit' })).toBeNull();
   });
 
   it('open: every member may put records into workflows and ask for moves; only admins set the space up for apps', () => {
@@ -224,6 +226,22 @@ describe('the write check', () => {
     });
     expect(record).toHaveBeenCalled();
     await expect(setup('did:bob')(write({ kind: 'delete', id: 'p1', record }))).resolves.toBeUndefined();
+  });
+
+  it('judges a write to a governance record by its class, not its name', async () => {
+    const open = (me: string) => setup(me, { ...standing, policy: OPEN_POLICY });
+    // WE's own: every write to a wiring is the governance action, which only admins take.
+    await expect(open('did:ann')(write({ entity: 'Wiring' }))).rejects.toMatchObject({
+      refusal: { reason: 'not-permitted', action: 'Wiring.edit' },
+    });
+    await expect(open('did:admin')(write({ entity: 'Wiring' }))).resolves.toBeUndefined();
+    // A class the write goes to that is not WE's governance class is an ordinary write.
+    registerDynamicEntities('uuid-guild', {
+      Guild: Object.assign(class {}, {
+        generateSHACL: () => ({ shape: { targetClass: 'https://example.org/guild#Guild' } }),
+      }) as unknown as EntityClass,
+    });
+    await expect(open('did:ann')(write({ dataset: { uuid: 'uuid-guild' }, entity: 'Guild' }))).resolves.toBeUndefined();
   });
 
   it('judges an edit by the fields it changes', async () => {

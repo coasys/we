@@ -46,6 +46,7 @@ import {
   type IdentityDomain,
   identityDomainOf,
   isDomainArriving,
+  isProtectedEntity,
   runEntityTransaction,
 } from '../entityRegistry';
 import {
@@ -67,14 +68,7 @@ import {
   registeredOperations,
 } from './registry';
 import { splitName } from './validate';
-import {
-  isExpressionToken,
-  isPlainObject,
-  MAX_FOREACH_DEPTH,
-  oneOfLabel,
-  PROTECTED_ENTITIES,
-  stepParts,
-} from './values';
+import { isExpressionToken, isPlainObject, MAX_FOREACH_DEPTH, oneOfLabel, stepParts } from './values';
 
 export interface RunOperationOptions {
   /** The dataset every step reads and writes. */
@@ -858,7 +852,7 @@ function keepForUndo(
 }
 
 function chosenEntity(run: Run, body: Record<string, unknown>, scope: Map<string, unknown>, step: string): string {
-  if (typeof body.entity === 'string') return writable(body.entity, step);
+  if (typeof body.entity === 'string') return writable(run, body.entity, step);
   const chosen = resolve(body.entity, scope, `${step}.entity`);
   const oneOf = (body.oneOf as OneOfEntry[] | undefined) ?? [];
   const allowed =
@@ -866,7 +860,7 @@ function chosenEntity(run: Run, body: Record<string, unknown>, scope: Map<string
     oneOf.some((entry) => (typeof entry === 'string' ? entry === chosen : inCategoryNow(entry.category, chosen, run)));
   if (!allowed)
     throw staticError('outsideOneOf', `${String(chosen)} is not one of ${oneOf.map(oneOfLabel).join(', ')}`, step);
-  writable(chosen, step);
+  writable(run, chosen, step);
   if (run.admitChosen && !run.admitChosen(chosen))
     throw staticError('notGranted', `The caller may not write ${chosen} through this operation`, step);
   return chosen;
@@ -917,8 +911,8 @@ function relationOf(body: Record<string, unknown>, scope: Map<string, unknown>, 
   return relation;
 }
 
-function writable(entity: string, step: string): string {
-  if (PROTECTED_ENTITIES.has(entity))
+function writable(run: Run, entity: string, step: string): string {
+  if (isProtectedEntity(entity, run.dataset))
     throw staticError('protectedEntity', `An operation may not write ${entity}`, step);
   return entity;
 }

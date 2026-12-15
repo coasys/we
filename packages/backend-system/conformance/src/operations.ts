@@ -128,6 +128,14 @@ export const FORMAT_ENTITIES: Record<string, VectorEntity> = {
     appendOnly: true,
   },
   Status: { properties: { name: { type: 'string', required: true }, slug: { type: 'string' } }, relations: {} },
+  Wiring: {
+    properties: {
+      bundle: { type: 'string', required: true, default: '' },
+      slots: { type: 'json', required: true },
+    },
+    relations: {},
+    appendOnly: true,
+  },
 };
 
 /** A record the dataset starts with. */

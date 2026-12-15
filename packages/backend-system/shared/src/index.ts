@@ -315,9 +315,12 @@ export {
   isAction,
   BUNDLE_INSTALL,
   BUNDLE_UNINSTALL,
+  classOfName,
   flowActionOf,
+  GOVERNANCE_CLASSES,
   isFlowAction,
   isGovernanceAction,
+  isGovernanceClass,
   isPolicyRefusal,
   needsRecord,
   permissionsFor,
@@ -327,6 +330,7 @@ export {
   policyWarnings,
   readPolicy,
   validatePolicy,
+  WIRING_EDIT,
 } from './policy';
 export type {
   ActionRequest,

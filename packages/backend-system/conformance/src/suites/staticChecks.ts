@@ -11,7 +11,7 @@
  * entities, which no write may name.
  */
 import { validateManifest } from '@we/backend-shared';
-import { validateOperations } from '@we/entities';
+import { PROTECTED_ENTITIES, validateOperations } from '@we/entities';
 
 /** The namespace every case's operations are registered under. */
 export const STATIC_NAMESPACE = 'conformance';
@@ -531,7 +531,7 @@ export function recordStaticChecks() {
   return {
     version: 1,
     namespace: STATIC_NAMESPACE,
-    protectedEntities: ['Policy', 'Role', 'RoleGrant', 'RoleRevocation'],
+    protectedEntities: [...PROTECTED_ENTITIES].sort(),
     entities: STATIC_ENTITIES,
     cases: STATIC_CASES.map((c) => {
       const paths = staticIssues(c.operations);

@@ -49,6 +49,7 @@ export * from './Theme';
 export * from './Topic';
 export * from './TypeStyle';
 export * from './VideoBlock';
+export * from './Wiring';
 export { WeNode } from './WeNode';
 
 // Type-only, and load-bearing: importing the conformance assertions is what places them in every

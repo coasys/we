@@ -338,6 +338,23 @@
       "action": "RoleGrant.create",
       "author": "agent:admin"
     },
+    "make role": {
+      "action": "Role.create",
+      "author": "agent:ann",
+      "classIri": "we://Role"
+    },
+    "make another app's Role": {
+      "action": "Role.create",
+      "author": "agent:ann",
+      "after": {
+        "name": "Bard"
+      },
+      "classIri": "https://example.org/guild#Role"
+    },
+    "rewire app": {
+      "action": "Wiring.edit",
+      "classIri": "we://Wiring"
+    },
     "edit note, rank 5": {
       "action": "Note.edit",
       "author": "agent:ann",
@@ -1031,6 +1048,125 @@
       "request": "grant role",
       "who": "nobody",
       "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "community",
+      "request": "make role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "community",
+      "request": "make role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "community",
+      "request": "make role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "community",
+      "request": "make role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "community",
+      "request": "make role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "community",
+      "request": "make role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "community",
+      "request": "make role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "community",
+      "request": "make role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    { "policy": "community", "request": "make another app's Role", "who": "ann", "expected": null },
+    { "policy": "community", "request": "make another app's Role", "who": "bob", "expected": null },
+    { "policy": "community", "request": "make another app's Role", "who": "mod", "expected": null },
+    { "policy": "community", "request": "make another app's Role", "who": "admin", "expected": null },
+    {
+      "policy": "community",
+      "request": "make another app's Role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    { "policy": "community", "request": "make another app's Role", "who": "editor", "expected": null },
+    {
+      "policy": "community",
+      "request": "make another app's Role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "community",
+      "request": "make another app's Role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "community",
+      "request": "rewire app",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "rewire app",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "rewire app",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "rewire app",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "rewire app",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "rewire app",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "rewire app",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "community",
+      "request": "rewire app",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
     },
     { "policy": "community", "request": "edit note, rank 5", "who": "ann", "expected": null },
     {
@@ -1905,6 +2041,110 @@
       "who": "nobody",
       "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
     },
+    {
+      "policy": "open",
+      "request": "make role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "open",
+      "request": "make role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "open",
+      "request": "make role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "open",
+      "request": "make role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "open",
+      "request": "make role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "open",
+      "request": "make role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "open",
+      "request": "make role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "open",
+      "request": "make role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    { "policy": "open", "request": "make another app's Role", "who": "ann", "expected": null },
+    { "policy": "open", "request": "make another app's Role", "who": "bob", "expected": null },
+    { "policy": "open", "request": "make another app's Role", "who": "mod", "expected": null },
+    { "policy": "open", "request": "make another app's Role", "who": "admin", "expected": null },
+    { "policy": "open", "request": "make another app's Role", "who": "muted", "expected": null },
+    { "policy": "open", "request": "make another app's Role", "who": "editor", "expected": null },
+    { "policy": "open", "request": "make another app's Role", "who": "stranger", "expected": null },
+    { "policy": "open", "request": "make another app's Role", "who": "nobody", "expected": null },
+    {
+      "policy": "open",
+      "request": "rewire app",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "open",
+      "request": "rewire app",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "open",
+      "request": "rewire app",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "open",
+      "request": "rewire app",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "open",
+      "request": "rewire app",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "open",
+      "request": "rewire app",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "open",
+      "request": "rewire app",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "open",
+      "request": "rewire app",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
     { "policy": "open", "request": "edit note, rank 5", "who": "ann", "expected": null },
     { "policy": "open", "request": "edit note, rank 5", "who": "bob", "expected": null },
     { "policy": "open", "request": "edit note, rank 5", "who": "mod", "expected": null },
@@ -2527,6 +2767,130 @@
       "request": "grant role",
       "who": "nobody",
       "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "make role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "make role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "make role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "make role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "make role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "make role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "make role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "make role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "make another app's Role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    { "policy": "frozen", "request": "make another app's Role", "who": "bob", "expected": null },
+    { "policy": "frozen", "request": "make another app's Role", "who": "mod", "expected": null },
+    { "policy": "frozen", "request": "make another app's Role", "who": "admin", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "make another app's Role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    { "policy": "frozen", "request": "make another app's Role", "who": "editor", "expected": null },
+    {
+      "policy": "frozen",
+      "request": "make another app's Role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "make another app's Role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "frozen",
+      "request": "rewire app",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "rewire app",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "rewire app",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "rewire app",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "rewire app",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "rewire app",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "rewire app",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "frozen",
+      "request": "rewire app",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
     },
     {
       "policy": "frozen",
@@ -3685,6 +4049,150 @@
       "request": "grant role",
       "who": "nobody",
       "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make another app's Role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make another app's Role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make another app's Role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make another app's Role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make another app's Role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make another app's Role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make another app's Role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "make another app's Role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "flows",
+      "request": "rewire app",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "rewire app",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "rewire app",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "rewire app",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "rewire app",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "rewire app",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "rewire app",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "flows",
+      "request": "rewire app",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
     },
     {
       "policy": "flows",
@@ -5038,6 +5546,150 @@
       "request": "grant role",
       "who": "nobody",
       "expected": { "reason": "newer-format", "action": "RoleGrant.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make role",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make role",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make role",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make role",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make role",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make role",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make role",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make role",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make another app's Role",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make another app's Role",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make another app's Role",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make another app's Role",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make another app's Role",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make another app's Role",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make another app's Role",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "make another app's Role",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Role.create", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "rewire app",
+      "who": "ann",
+      "expected": { "reason": "newer-format", "action": "Wiring.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "rewire app",
+      "who": "bob",
+      "expected": { "reason": "newer-format", "action": "Wiring.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "rewire app",
+      "who": "mod",
+      "expected": { "reason": "newer-format", "action": "Wiring.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "rewire app",
+      "who": "admin",
+      "expected": { "reason": "newer-format", "action": "Wiring.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "rewire app",
+      "who": "muted",
+      "expected": { "reason": "newer-format", "action": "Wiring.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "rewire app",
+      "who": "editor",
+      "expected": { "reason": "newer-format", "action": "Wiring.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "rewire app",
+      "who": "stranger",
+      "expected": { "reason": "newer-format", "action": "Wiring.edit", "format": 2 }
+    },
+    {
+      "policy": "newer",
+      "request": "rewire app",
+      "who": "nobody",
+      "expected": { "reason": "newer-format", "action": "Wiring.edit", "format": 2 }
     },
     {
       "policy": "newer",
@@ -6506,6 +7158,150 @@
       "request": "grant role",
       "who": "nobody",
       "expected": { "reason": "not-permitted", "action": "RoleGrant.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make another app's Role",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make another app's Role",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make another app's Role",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make another app's Role",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make another app's Role",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make another app's Role",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make another app's Role",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "make another app's Role",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Role.create" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "rewire app",
+      "who": "ann",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "rewire app",
+      "who": "bob",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "rewire app",
+      "who": "mod",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "rewire app",
+      "who": "admin",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "rewire app",
+      "who": "muted",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "rewire app",
+      "who": "editor",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "rewire app",
+      "who": "stranger",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
+    },
+    {
+      "policy": "sloppy",
+      "request": "rewire app",
+      "who": "nobody",
+      "expected": { "reason": "not-permitted", "action": "Wiring.edit" }
     },
     {
       "policy": "sloppy",

@@ -31,11 +31,18 @@
  * ## The policy governs itself
  *
  * Changing the policy is the action `Policy.edit`, handing out roles is `RoleGrant.create` and taking
- * one back is `RoleRevocation.create`, and setting the space up for an app or taking one out of it is
- * `Bundle.install` and `Bundle.uninstall`: ordinary permissions, with nothing special about how a policy is amended. They are the
+ * one back is `RoleRevocation.create`, saying which roles fill an app's slots is `Wiring.edit`, and
+ * setting the space up for an app or taking one out of it is `Bundle.install` and `Bundle.uninstall`:
+ * ordinary permissions, with nothing special about how a policy is amended. They are the
  * **governance actions**, and no wildcard ever matches them — a line opening "everything" to
  * members must not quietly hand members the rules. A policy that names nobody who may edit it is
  * refused ({@link validatePolicy}) unless it says it is `frozen`.
+ *
+ * A write is a governance action because of the **class** of the record written, never its name:
+ * WE's own `Policy`, `Role`, `RoleGrant`, `RoleRevocation` and `Wiring` ({@link GOVERNANCE_CLASSES}).
+ * An app's own type that happens to be called `Role`, under its own namespace, is an ordinary type,
+ * and the wildcards reach it as they reach any other. A bare name with no class said is read as WE's
+ * own type of that name, which is what it resolves to in a space.
  *
  * Pure, synchronous and backend-free: the host evaluates it on every write and for every `can()` a
  * template asks, so it has to be cheap, and a backend that evaluates rules itself evaluates these.
@@ -87,12 +94,39 @@ export interface Policy {
 
 /** The governance actions — the ones no wildcard reaches. */
 export const POLICY_EDIT = 'Policy.edit';
+/** Saying which of the space's roles and kinds of involvement fill an app's slots: every write to a `Wiring`. */
+export const WIRING_EDIT = 'Wiring.edit';
 /** Setting a space up for an app: its record types, workflows and sections put into the space. */
 export const BUNDLE_INSTALL = 'Bundle.install';
 /** Taking an app's pieces back out of a space. */
 export const BUNDLE_UNINSTALL = 'Bundle.uninstall';
-const GOVERNANCE_ENTITIES = new Set(['Policy', 'Role', 'RoleGrant', 'RoleRevocation']);
 const GOVERNANCE_ACTIONS = new Set([BUNDLE_INSTALL, BUNDLE_UNINSTALL]);
+
+/** The namespace of WE's own record types, as `recordIris.ts` names them. */
+const CORE_NAMESPACE = 'we://';
+
+/**
+ * The record types whose writes are governance, by class IRI: WE's own `Policy`, `Role`, `RoleGrant`,
+ * `RoleRevocation` and `Wiring`. A type is one of them by its class, so another app's `Role` under its
+ * own namespace is not.
+ */
+export const GOVERNANCE_CLASSES: ReadonlySet<string> = new Set(
+  ['Policy', 'Role', 'RoleGrant', 'RoleRevocation', 'Wiring'].map((name) => `${CORE_NAMESPACE}${name}`),
+);
+
+/** The class a bare type name is read as when nothing says which: WE's own type of that name. */
+export const classOfName = (entity: string): string => `${CORE_NAMESPACE}${entity}`;
+
+/** Whether records of the class `classIri` are governance records: what decides who may write. */
+export function isGovernanceClass(classIri: string | undefined): boolean {
+  return classIri !== undefined && GOVERNANCE_CLASSES.has(classIri);
+}
+
+/** Every write to these classes is one action, named here: a new version is how each changes. */
+const VERSIONED: ReadonlyMap<string, string> = new Map([
+  [classOfName('Policy'), POLICY_EDIT],
+  [classOfName('Wiring'), WIRING_EDIT],
+]);
 
 /** What kind of write an action is. */
 export type WriteKind = 'create' | 'edit' | 'delete' | 'add' | 'remove';
@@ -106,11 +140,14 @@ export type FlowVerb = 'start' | 'propose' | 'vote' | 'complete';
 /**
  * The action a write is.
  *
- * Every write to a `Policy` record is `Policy.edit`: a new version is how a policy changes, and
- * removing one changes which version is in force, so there is one thing to permit, not three.
+ * Every write to WE's `Policy` is `Policy.edit`, and every write to its `Wiring` is `Wiring.edit`: a
+ * new version is how each changes, and removing one changes which version is in force, so there is
+ * one thing to permit, not three. `classIri` is the class of the record written; absent, the name is
+ * read as WE's own type of that name ({@link classOfName}).
  */
-export function actionOf(entity: string, kind: WriteKind, relation?: string): string {
-  if (entity === 'Policy') return POLICY_EDIT;
+export function actionOf(entity: string, kind: WriteKind, relation?: string, classIri?: string): string {
+  const versioned = VERSIONED.get(classIri ?? classOfName(entity));
+  if (versioned) return versioned;
   if (kind === 'add' || kind === 'remove') return `${entity}.${relation ?? ''}.${kind}`;
   return `${entity}.${kind}`;
 }
@@ -160,17 +197,19 @@ export function isAction(action: string): boolean {
 
 const isWildcard = (action: string) => WILDCARDS.has(action) || FLOW_WILDCARD.test(action);
 
-/** Whether `action` is a governance action: one no wildcard reaches. */
-export function isGovernanceAction(action: string): boolean {
-  return (
-    GOVERNANCE_ACTIONS.has(action) ||
-    (ENTITY_ACTION.test(action) && GOVERNANCE_ENTITIES.has(action.slice(0, action.indexOf('.')))) ||
-    action === POLICY_EDIT
-  );
+/**
+ * Whether `action` is a governance action: one no wildcard reaches. For a record write, `classIri` is
+ * the class of the record written — a governance action when it is one of {@link GOVERNANCE_CLASSES};
+ * absent, the name is read as WE's own type of that name.
+ */
+export function isGovernanceAction(action: string, classIri?: string): boolean {
+  if (GOVERNANCE_ACTIONS.has(action)) return true;
+  if (!ENTITY_ACTION.test(action)) return false;
+  return isGovernanceClass(classIri ?? classOfName(action.slice(0, action.indexOf('.'))));
 }
 
-function wildcardCovers(pattern: string, action: string): boolean {
-  if (isGovernanceAction(action)) return false;
+function wildcardCovers(pattern: string, action: string, classIri?: string): boolean {
+  if (isGovernanceAction(action, classIri)) return false;
   if (pattern === '*') return true;
   const parts = action.split('.');
   const verb = parts[parts.length - 1];
@@ -182,12 +221,21 @@ function wildcardCovers(pattern: string, action: string): boolean {
   return parts.length === 3 ? pattern === `*.*.${verb}` : pattern === `*.${verb}`;
 }
 
-/** The permissions that govern `action`: those naming it exactly, or, when none does, the wildcards covering it. */
-export function permissionsFor(policy: Policy, action: string): { permission: Permission; index: number }[] {
+/**
+ * The permissions that govern `action`: those naming it exactly, or, when none does, the wildcards
+ * covering it. `classIri` is the class of the record a write is to, as for {@link isGovernanceAction}.
+ */
+export function permissionsFor(
+  policy: Policy,
+  action: string,
+  classIri?: string,
+): { permission: Permission; index: number }[] {
   const all = policy.permissions.map((permission, index) => ({ permission, index }));
   const exact = all.filter(({ permission }) => permission.action === action);
   if (exact.length) return exact;
-  return all.filter(({ permission }) => isWildcard(permission.action) && wildcardCovers(permission.action, action));
+  return all.filter(
+    ({ permission }) => isWildcard(permission.action) && wildcardCovers(permission.action, action, classIri),
+  );
 }
 
 /** Who is acting, as the host knows them. */
@@ -210,6 +258,12 @@ export interface ActionRequest {
   after?: Record<string, unknown> | null;
   /** The fields an edit changes. */
   changed?: readonly string[];
+  /**
+   * For a record write: the class of the record, which decides whether the write is a governance
+   * action ({@link GOVERNANCE_CLASSES}). Absent, the action's type name is read as WE's own type of
+   * that name.
+   */
+  classIri?: string;
 }
 
 /** Why an action is not allowed. */
@@ -315,8 +369,8 @@ function conditionHolds(when: Condition | undefined, request: ActionRequest): bo
  * Whether judging `action` reads the record — its author, or its fields — so a caller that has not
  * loaded it knows to before calling {@link evaluate}.
  */
-export function needsRecord(policy: Policy, action: string): boolean {
-  return permissionsFor(policy, action).some(
+export function needsRecord(policy: Policy, action: string, classIri?: string): boolean {
+  return permissionsFor(policy, action, classIri).some(
     ({ permission }) =>
       Boolean(permission.when?.record) || [...permission.by, ...(permission.except ?? [])].includes('author'),
   );
@@ -333,7 +387,8 @@ export function needsRecord(policy: Policy, action: string): boolean {
 export function evaluate(policy: Policy, request: ActionRequest, who: ActorFacts): Refusal | null {
   const { action } = request;
   if (policy.format > POLICY_FORMAT) return { reason: 'newer-format', action, format: policy.format };
-  if (action === POLICY_EDIT && policy.frozen) return { reason: 'frozen', action };
+  if (action === POLICY_EDIT && policy.frozen && isGovernanceAction(action, request.classIri))
+    return { reason: 'frozen', action };
   let conditional: number | null = null;
   for (const { permission, index } of reaching(policy, request, who)) {
     if (conditionHolds(permission.when, request)) return null;
@@ -346,7 +401,7 @@ export function evaluate(policy: Policy, request: ActionRequest, who: ActorFacts
 
 /** The permissions governing the request whose `by` reaches the actor and whose `except` does not. */
 function reaching(policy: Policy, request: ActionRequest, who: ActorFacts) {
-  return permissionsFor(policy, request.action).filter(
+  return permissionsFor(policy, request.action, request.classIri).filter(
     ({ permission }) =>
       permission.by.some((actor) => actorMatches(actor, who, request.author)) &&
       !(permission.except ?? []).some((actor) => actorMatches(actor, who, request.author)),

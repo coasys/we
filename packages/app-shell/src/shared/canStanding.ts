@@ -7,6 +7,8 @@
  * for — so judging every card on a board reads nothing more from the backend. Each is reactive: a
  * template reading `canAt()` is drawn again when a vote lands, a grant changes or the rules do.
  */
+import { classOfName } from '@we/backend-shared';
+
 import type { CanAgreement, CanRecordType, CanWorkflow } from './canAt';
 import type { DeclaredClass } from './kernels/recordCatalog';
 import type { WorkflowStanding } from './stores/WorkflowStore';
@@ -46,7 +48,12 @@ export function createCanStanding(deps: CanStandingDeps): CanStanding {
     recordType(entity) {
       const declared = types().get(entity);
       if (!declared) return undefined;
-      return { relations: Object.keys(declared.relations ?? {}), appendOnly: deps.appendOnly(entity) };
+      const classIri = declared.source === 'core' ? classOfName(entity) : declared.targetClass;
+      return {
+        relations: Object.keys(declared.relations ?? {}),
+        appendOnly: deps.appendOnly(entity),
+        ...(classIri ? { classIri } : {}),
+      };
     },
     workflowsOn(record, entity, row) {
       const standing = deps.workflows();

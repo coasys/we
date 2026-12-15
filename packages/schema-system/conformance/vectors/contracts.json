@@ -13980,6 +13980,11 @@
             "name": "WeNode",
             "plumbing": false,
             "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
+            "source": "core"
           }
         ],
         "recordTypes.spaceDefined": [],
@@ -14464,6 +14469,11 @@
           {
             "name": "WeNode",
             "plumbing": false,
+            "source": "core"
+          },
+          {
+            "name": "Wiring",
+            "plumbing": true,
             "source": "core"
           }
         ],
@@ -18709,6 +18719,14 @@
             },
             {
               "action": "RoleRevocation.delete",
+              "by": [
+                {
+                  "role": "admin"
+                }
+              ]
+            },
+            {
+              "action": "Wiring.edit",
               "by": [
                 {
                   "role": "admin"

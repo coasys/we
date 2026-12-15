@@ -1,7 +1,7 @@
 {
   "version": 1,
   "namespace": "conformance",
-  "protectedEntities": ["Policy", "Role", "RoleGrant", "RoleRevocation"],
+  "protectedEntities": ["Policy", "Role", "RoleGrant", "RoleRevocation", "Wiring"],
   "entities": {
     "Board": {
       "properties": {

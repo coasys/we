@@ -24,8 +24,15 @@ import {
   PolicyRefusal,
   readPolicy,
   type Refusal,
+  WIRING_EDIT,
 } from '@we/backend-shared';
-import type { EntityWrite, EntityWriteCheck, FlowAction, FlowActionCheck } from '@we/entities';
+import {
+  entityClassIri,
+  type EntityWrite,
+  type EntityWriteCheck,
+  type FlowAction,
+  type FlowActionCheck,
+} from '@we/entities';
 
 import {
   ADMIN_ROLE,
@@ -42,12 +49,16 @@ const admin = { role: ADMIN_ROLE } as const;
 const moderator = { role: 'moderator' } as const;
 const muted = { role: 'muted' } as const;
 
-/** Who may change the rules and the roles, and set the space up for apps, in every preset: admins. */
+/**
+ * Who may change the rules and the roles, say which roles fill an app's slots, and set the space up
+ * for apps, in every preset: admins.
+ */
 const GOVERNANCE: Permission[] = [
   { action: POLICY_EDIT, by: [admin] },
   ...['Role', 'RoleGrant', 'RoleRevocation'].flatMap((entity) =>
     ['create', 'edit', 'delete'].map((verb) => ({ action: `${entity}.${verb}`, by: [admin] })),
   ),
+  { action: WIRING_EDIT, by: [admin] },
   { action: BUNDLE_INSTALL, by: [admin] },
   { action: BUNDLE_UNINSTALL, by: [admin] },
 ];
@@ -270,7 +281,9 @@ async function changesAgreement(write: EntityWrite): Promise<boolean> {
  */
 export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
   return async (write: EntityWrite) => {
-    const action = actionOf(write.entity, write.kind, write.relation);
+    // Whether the write is governance is the class's to say, not the name's.
+    const classIri = entityClassIri(write.entity, write.dataset);
+    const action = actionOf(write.entity, write.kind, write.relation, classIri);
     // Rules that could not be read judge nothing, so the write waits until they can be.
     const space = await deps.space(write.dataset).catch((error: unknown) => {
       const arriving = isSpaceArriving(error);
@@ -280,11 +293,11 @@ export function createPolicyCheck(deps: PolicyCheckDeps): EntityWriteCheck {
     });
     if (!space) return;
     const person = await deps.me();
-    const request: ActionRequest = { action };
+    const request: ActionRequest = { action, ...(classIri ? { classIri } : {}) };
     if (write.kind === 'create') {
       request.author = person;
       request.after = write.data ?? {};
-    } else if (needsRecord(space.policy, action)) {
+    } else if (needsRecord(space.policy, action, classIri)) {
       const record = (await write.record?.()) ?? null;
       request.author = record?.author ? await deps.personOf(record.author) : null;
       request.before = record;
@@ -493,9 +506,10 @@ export function requestFrom(
   action: string,
   record: unknown,
   personOf: (did: string) => string = (did) => did,
+  classIri?: string,
 ): ActionRequest {
   const row = record && typeof record === 'object' ? (record as Record<string, unknown>) : null;
-  const request: ActionRequest = { action };
+  const request: ActionRequest = { action, ...(classIri ? { classIri } : {}) };
   if (row) {
     request.before = row;
     request.author = typeof row.author === 'string' ? row.author && personOf(row.author) : null;
@@ -514,8 +528,9 @@ export function refusalFrom(
   action: string,
   record: unknown,
   personOf: (did: string) => string = (did) => did,
+  classIri?: string,
 ): Refusal | null {
-  return evaluate(policyOfView(view), requestFrom(view, action, record, personOf), viewerFacts(view));
+  return evaluate(policyOfView(view), requestFrom(view, action, record, personOf, classIri), viewerFacts(view));
 }
 
 const NOUNS: Record<string, string> = {
@@ -533,6 +548,7 @@ const NOUNS: Record<string, string> = {
   Role: 'roles',
   RoleGrant: 'who holds which role',
   RoleRevocation: 'roles taken back',
+  Wiring: 'which roles fill each app’s slots',
 };
 
 const VERBS: Record<string, string> = { create: 'make', edit: 'edit', delete: 'delete' };
@@ -573,6 +589,7 @@ function flowActionWords(parts: string[]): string {
 function actionWords(action: string): string {
   if (action === '*') return 'do anything';
   if (action === POLICY_EDIT) return 'change these rules';
+  if (action === WIRING_EDIT) return 'say which roles fill each app’s slots';
   if (action === BUNDLE_INSTALL) return 'set the space up for apps';
   if (action === BUNDLE_UNINSTALL) return 'take apps out of the space';
   // The space is its settings to edit, and the space itself to delete.
