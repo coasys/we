@@ -50,9 +50,9 @@ export type TaskStateSemantic = 'open' | 'active' | 'blocked' | 'done' | 'cancel
  * through `Space.taskStates`, which is an ordered relation and converges; this is the reading order
  * for a state nobody has positioned.
  */
-@Model({ name: 'TaskState' })
+@Model({ name: 'TaskState', namespace: 'we://' })
 export class TaskState extends WeNode {
-  @Flag({ through: 'we://flag', value: 'we://task_state' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://TaskState' })
   flag: string = '';
 
   @Property({ through: 'we://name', required: true })

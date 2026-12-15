@@ -10,21 +10,21 @@ import { VOCABULARY_NAMES } from './vocabulary.ts';
  * same few expressions, so they are written here rather than twice.
  */
 
+/** Which part of the page the address is on — '' for a channel's chat. */
+export const PAGE_EXPR = "navigation.templateSegments[0] ?? ''";
+
 /**
- * Page or Canvas: how whatever the tree has chosen is seen.
+ * The canvas: a page of the space like the Feed, at `/canvas`, which the tree's Canvas row goes to.
  *
- * In the address (`?view=canvas`), so a link to somebody's work on the canvas opens on the canvas. The
- * space template names it in `meta.keepParams`, so the host carries it on every navigation inside the
- * space: in Canvas, choosing one thing after another in the tree shows each on the canvas rather than
- * leaving it, whoever wrote the link.
+ * A route, so a link to somebody's work on the canvas opens on the canvas and a docked page can be
+ * the canvas. What the canvas focuses (`dna`, `card`) is set beside it, so that stays on the canvas.
  */
-export const VIEW_PARAM = 'view';
-export const IN_CANVAS = `navigation.params.${VIEW_PARAM} == 'canvas'`;
+export const IN_CANVAS = `(${PAGE_EXPR}) == 'canvas'`;
 
 /**
  * The Social DNA in focus — `all`, a class (`model|<name>`), one of its records (`model|<name>|<id>`),
- * the policy (`policy`) or one rule of it (`policy|<rule>`) — drawn as the vocabulary map: over the canvas in Canvas mode, as its own
- * page (`/dna`) in Page mode. A definition is read in the inspector as well, which follows `card`.
+ * the policy (`policy`) or one rule of it (`policy|<rule>`) — drawn as the vocabulary map: over the canvas when the address is the canvas, as its own
+ * page (`/dna`) elsewhere. A definition is read in the inspector as well, which follows `card`.
  */
 export const DNA_PARAM = 'dna';
 export const DNA_FOCUS = `navigation.params.${DNA_PARAM}`;
@@ -51,13 +51,13 @@ const LEGACY_AT = `{ ${LEGACY_CLASSES.map(([k, v]) => `${k}: '${v}'`).join(', ')
  */
 export const DNA_AT = `(${DNA_FOCUS} ? [split(${DNA_FOCUS}, '|')].map(p, p[0] in ['all', 'policy', 'model'] ? ${DNA_FOCUS} : [p[0] == 'class' ? p[1] : ${LEGACY_AT}[p[0]]].map(c, c ? 'model|' + c + (p[p[0] == 'class' ? 2 : 1] ? '|' + p[p[0] == 'class' ? 2 : 1] : '') : 'all')[0])[0] : 'all')`;
 
-/** The vocabulary map is being shown, in either mode. */
+/** The vocabulary map is being shown: over the canvas, or as its own page. */
 export const ON_DNA_PAGE = "(navigation.templateSegments[0] ? navigation.templateSegments[0] : '') == 'dna'";
 export const DNA_SHOWN = `((${IN_CANVAS}) || ${ON_DNA_PAGE}) && ${DNA_FOCUS}`;
 
 /**
- * Show a focus of Social DNA: on the canvas in Canvas mode, which stays where it is; on the Social DNA
- * page otherwise, as every other group row opens its page. `focus` is an expression.
+ * Show a focus of Social DNA: on the canvas when the address is the canvas, which stays where it is; on
+ * the Social DNA page otherwise, as every other group row opens its page. `focus` is an expression.
  */
 export const showDna = (focus: string): SchemaProp => ({
   $if: {
@@ -67,7 +67,7 @@ export const showDna = (focus: string): SchemaProp => ({
   },
 });
 
-/** The Social DNA page, with `focus` in the address — and nothing else, so it is in Page mode. */
+/** The Social DNA page, with `focus` in the address. */
 export const dnaPage = (focus: string): SchemaProp => ({
   $invoke: 'navigation.navigate',
   args: [{ $: "navigation.spacePath + '/dna'" }, { $: `{ query: { ${DNA_PARAM}: ${focus} } }` }],
@@ -142,9 +142,6 @@ export const callPath = (idExpr: string): string =>
 /** A person's address: their profile, drawn as the view. */
 export const personPath = (didExpr: string): string => `navigation.spacePath + '/person?did=' + (${didExpr})`;
 
-/** Which part of the page the address is on — '' for a channel's chat. */
-export const PAGE_EXPR = "navigation.templateSegments[0] ? navigation.templateSegments[0] : ''";
-
 /**
  * A channel's chat covering the whole window: on a phone, once the tree lane is folded, the thread
  * is the window — the app's bar included — and its own bar's way back opens the lane again. Only on
@@ -163,38 +160,52 @@ export const CHAT_COVERS = "surface.tier == 'base' && ('tree' in layout.collapse
 /**
  * The groups of the tree that are pages as well: pressing the row opens the page, a full view of what
  * the group lists. The key is both the group's row (`group|<key>`) and the page's address segment.
- * Workflows is the one page that was already there.
  */
-export const GROUP_PAGES = ['channels', 'calls', 'workflows', 'people'] as const;
+export const GROUP_PAGES = ['channels', 'calls', 'people'] as const;
 export type GroupPage = (typeof GROUP_PAGES)[number];
 
 /** A group's page. */
 export const groupPath = (page: GroupPage): string => `navigation.spacePath + '/${page}'`;
 
+/** The part of the space the page on screen is, as a view slot — the canvas when the page is none of them. */
+export const SLOT_ON_SCREEN = `{ canvas: 'canvas', '': 'channel', channels: 'channels', calls: 'calls', people: 'people', dna: 'dna', workflows: 'flows', person: 'person' }[${PAGE_EXPR}] ?? 'canvas'`;
+
 /**
  * The tree row that matches the address, as `we-tree`'s `selected` takes it: `<kind>|<id>`. Each row
  * reports its value in the same form, so choosing one and arriving at it by link light the same row.
  * A group's page lights the group's row — every group with a page, not only Workflows.
+ *
+ * Under `MAX_EXPRESSION_LENGTH`: a longer one does not parse, and no row is lit. So each long part
+ * (`DNA_AT`, the slot on screen) is written once and bound with `.map`.
  */
 export const SELECTED_EXPR = [
-  // Social DNA in focus, on the canvas or its page.
-  // A class lights its row, with one of its records chosen as well.
-  `${DNA_SHOWN} ? (${DNA_AT} == 'all' ? 'group|dna' : startsWith(${DNA_AT}, 'policy|') ? 'dnaprop|' + ${DNA_AT} : startsWith(${DNA_AT}, 'model|') ? 'dna|model|' + split(${DNA_AT}, '|')[1] : 'dnakind|' + ${DNA_AT})`,
-  `:`,
-  `navigation.params.card && ${INSPECTED_DNA} ? 'dna|model|' + navigation.params.cardType`,
+  // A view shown in the part on screen lights one row: its row in the Space list where the space placed it
+  // there (`placed|`), else its row under Views (`view|`) — the two never share a value.
+  `[${SLOT_ON_SCREEN}].map(s, navigation.params['view-' + s] ? ((spaceSettings.currentSpace.placedViews ?? []).exists(p, p == s + '|' + navigation.params['view-' + s]) ? 'placed|' : 'view|') + s + '|' + navigation.params['view-' + s]`,
+  // Social DNA in focus, on the canvas or its page: a class lights its row, with one of its records
+  // chosen as well. The whole map has no one row to light.
+  `: ${DNA_SHOWN} ? [${DNA_AT}].map(a, a == 'all' ? '' : startsWith(a, 'policy|') ? 'dnaprop|' + a : startsWith(a, 'model|') ? 'dna|model|' + split(a, '|')[1] : 'dnakind|' + a)[0]`,
+  // On the canvas, the record chosen there lights its Knowledge row, and with none the space's own row does.
+  `: (${IN_CANVAS}) ? (navigation.params.card ? 'item|' + navigation.params.cardType + '|' + navigation.params.card : 'knowledge|root')`,
+  `: navigation.params.card && ${INSPECTED_DNA} ? 'dna|model|' + navigation.params.cardType`,
   `: (${PAGE_EXPR}) == 'record' ? 'call|' + navigation.params.id`,
-  `: (${PAGE_EXPR}) == 'person' ? 'person|' + navigation.params.did`,
-  /*
-    A record chosen on the flows page lights its row under Active flows. One that has finished has no
-    row there, so nothing is lit: asking whether it is still running would take this expression past
-    the length an expression may be.
-  */
-  `: (${PAGE_EXPR}) == 'workflows' ? (navigation.params.flow ? (navigation.params.card ? 'run|' + navigation.params.flow + '|' + navigation.params.card : 'workflow|' + navigation.params.flow) : 'group|workflows')`,
-  `: (${PAGE_EXPR}) in [${GROUP_PAGES.filter((p) => p !== 'workflows')
-    .map((p) => `'${p}'`)
-    .join(', ')}] ? 'group|' + (${PAGE_EXPR})`,
-  `: 'channel|' + (${CHANNEL_EXPR})`,
+  // A flow's page lights the flow's row under Social DNA, with one of its records open too.
+  `: (${PAGE_EXPR}) == 'workflows' ? 'workflow|' + navigation.params.flow`,
+  `: (${PAGE_EXPR}) in [${GROUP_PAGES.map((p) => `'${p}'`).join(', ')}] ? 'group|' + (${PAGE_EXPR})`,
+  `: 'channel|' + (${CHANNEL_EXPR}))[0]`,
 ].join(' ');
+
+/**
+ * The name of the view drawn in `slot`, as an expression, or `''` while the slot shows the template's
+ * own page. Most specific first, as the slot chooses: the reader's (`view-<slot>` in the address), then
+ * the community's (`chosen`). A bar names what is drawn under it, so it reads this for its title.
+ */
+export const chosenViewName = (slot: string): string =>
+  `[find(spaceSettings.viewSlots, { id: '${slot}' })].map(s, [navigation.params['view-${slot}'] ? navigation.params['view-${slot}'] : s.chosen].map(v, v ? find(s.options, { id: v }).name : '')[0])[0]`;
+
+/** A bar's title: the view drawn in `slot` when it has been given another, else `title` (a quoted expression). */
+export const slotTitle = (slot: string, title: string): string =>
+  `(${chosenViewName(slot)}) ? (${chosenViewName(slot)}) : ${title}`;
 
 /** The id part of a tree row's value. */
 export const ROW_ID = "split(event.detail.value, '|')[1]";

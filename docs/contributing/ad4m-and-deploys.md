@@ -50,6 +50,22 @@ re-resolves the snapshot can drop it: run `pnpm bump:ad4m <commit>` to put it ba
 Every web build writes `/build-info.json`: the WE version and branch, and which ad4m it was built
 against — the kind of pin, and its commit. The page logs the same line to the console.
 
+## Which server each deploy can be used with
+
+A deploy works with a server whose executor keeps data in the form that deploy's ad4m writes. ad4m can
+change that form without changing its version number, so compare commits: the deploy's are in its
+`/build-info.json`, and the staging server's is at `https://staging.ad4m.dev/status.json`.
+
+WE's `staging` branch deploys to `staging--coasys-we.netlify.app`. It is released by hand, pinned to the
+ad4m version the staging server runs. Use that one with `staging.ad4m.dev`. `dev` and the previews of
+pull requests pin ad4m's `dev`, which can be ahead of it.
+
+**WE opens nothing on a server whose store is older than it writes for**, and the boot screen says so
+(`packages/backend-system/ad4m/src/storeFormat.ts`). Opening a shared space brings its shapes up to
+date, which would change them for everybody still using the older version. This covers the change of
+ad4m#2166; a later change of form needs its own check there. A build from before the check is not
+covered: a preview gets it once its branch has merged `dev`.
+
 ## Releasing
 
 Merging `dev` into `main` is a release. There is no separate staging step.

@@ -20,7 +20,6 @@ export const EmbedBlock: CoreEntityDef = {
     description: 'A page from the web shown in place, or a card pointing at something in WE',
     // A URL and what to call it. A reference to a record is written by a drop, not typed.
     authoring: { fields: ['url', 'label'] },
-    flag: { predicate: 'we://flag', value: 'we://embed_block' },
     properties: {
       url: { type: 'string', predicate: 'we://url', default: '' },
       target: { type: 'string', predicate: 'we://target', default: '' },

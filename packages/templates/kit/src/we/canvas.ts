@@ -25,7 +25,7 @@
  * a call's finds, a note, a task — can be placed without being moved, the same record can sit on two
  * canvases in two places, and the placements never mix into what a feed reads from the space.
  */
-import type { SchemaProp } from '@we/schema-shared';
+import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
 import { CHANGED, UNCONFIRMED } from './suggestions.ts';
 
@@ -248,6 +248,42 @@ export function canvasUndo(canvas: SchemaProp, treeOn?: string) {
     undoLabel: state('undoLabel', "''"),
     redoLabel: state('redoLabel', "''"),
   };
+}
+
+/**
+ * Undo and redo as two buttons, for a canvas's bar or toolbar beside the keys.
+ *
+ * The keys work only while the canvas has focus: a click into the inspector moves focus away, and the
+ * key press after it goes nowhere. The buttons work wherever focus is, and they show that the canvas
+ * remembers. Disabled rather than hidden, and titled with what a press puts back: a control that
+ * comes and goes as you work is harder to aim at than one that greys.
+ */
+export function canvasUndoButtons(undo: ReturnType<typeof canvasUndo>, size?: 'sm'): SchemaNode[] {
+  const button = (word: 'Undo' | 'Redo', label: string, can: string, press: SchemaProp, icon: string): SchemaNode => ({
+    type: 'we-tooltip',
+    props: {
+      placement: 'bottom',
+      content: { $: `${label} ? '${word} ' + ${label} : 'Nothing to ${word.toLowerCase()}'` },
+    },
+    children: [
+      {
+        type: 'we-button',
+        props: {
+          ...(size ? { size } : {}),
+          variant: 'ghost',
+          square: true,
+          label: word,
+          disabled: { $: `!${can}` },
+          onClick: press,
+        },
+        children: [{ type: 'we-icon', props: { name: icon } }],
+      },
+    ],
+  });
+  return [
+    button('Undo', undo.undoLabel, undo.canUndo, undo.undo, 'arrow-counter-clockwise'),
+    button('Redo', undo.redoLabel, undo.canRedo, undo.redo, 'arrow-clockwise'),
+  ];
 }
 
 /**

@@ -115,18 +115,30 @@ describe('a task dropped into a column bound to a state', () => {
     expect(core.moveCard).not.toHaveBeenCalled();
   });
 
-  it('places the card where it landed once the move has happened', async () => {
+  it('places the card where it landed once the move has happened, leaving its state to the run', async () => {
     const { stores, moveRecord, core } = bag({ 'col-done': [] }, { answer: 'moved' });
     await fire(props(columnZone).onMoved, stores, context(), drop('col-todo', 'col-done', 't1', ['t1']));
     expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', 'done');
-    expect(core.moveCard).toHaveBeenCalledWith({ to: 'col-done', from: 'col-todo', card: 't1', ids: ['t1'] });
+    expect(core.moveCard).toHaveBeenCalledWith({
+      to: 'col-done',
+      from: 'col-todo',
+      card: 't1',
+      ids: ['t1'],
+      keepState: true,
+    });
   });
 
   it('asks from Unplaced, and places it leaving no column', async () => {
     const { stores, moveRecord, core } = bag({ 'col-done': ['a'] }, { answer: 'already-there' });
     await fire(props(unplacedZone).onMoved, stores, context(), drop('unplaced', 'col-done', 't1', ['a', 't1']));
     expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', 'done');
-    expect(core.moveCard).toHaveBeenCalledWith({ to: 'col-done', from: '', card: 't1', ids: ['a', 't1'] });
+    expect(core.moveCard).toHaveBeenCalledWith({
+      to: 'col-done',
+      from: '',
+      card: 't1',
+      ids: ['a', 't1'],
+      keepState: true,
+    });
   });
 
   it('asks from the move menu, appending', async () => {
@@ -135,7 +147,7 @@ describe('a task dropped into a column bound to a state', () => {
       id: 'col-done',
     });
     expect(moveRecord).toHaveBeenCalledWith('TaskStates', 't1', 'done');
-    expect(core.moveCard).toHaveBeenCalledWith({ to: 'col-done', from: 'col-todo', card: 't1' });
+    expect(core.moveCard).toHaveBeenCalledWith({ to: 'col-done', from: 'col-todo', card: 't1', keepState: true });
   });
 
   // Nothing to ask where the space's states ask for no agreement: the drop is the card's move.

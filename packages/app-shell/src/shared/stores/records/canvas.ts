@@ -120,7 +120,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
   async function createCardOnCanvas(
     editorState: unknown,
     options: { canvas: string; at?: { x: number; y: number } },
-  ): Promise<void> {
+  ): Promise<string | undefined> {
     const dataset = datasetStore.currentDataset();
     if (!dataset || !options.canvas) return;
     try {
@@ -128,7 +128,8 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
         kind: 'card',
         within: COMPOSE_CARD_POST,
       });
-      await deps.operations.invoke(
+      // `core.composeCard` answers with the card's id.
+      const card = await deps.operations.invoke(
         'core.composeCard',
         {
           root: args.root,
@@ -141,6 +142,7 @@ export function createRecordCanvas(deps: RecordCanvasDeps): RecordCanvas {
         },
         { dataset: dataset.handle, invocationId },
       );
+      return typeof card === 'string' ? card : undefined;
     } catch (error) {
       console.error('RecordStore: creating a card on a canvas failed', error);
       toasts.error('Could not add that card.');

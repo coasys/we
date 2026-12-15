@@ -643,6 +643,12 @@ export const masterKeyCards: SchemaNode[] = [
     ),
   ),
   when(
+    'weApp.devices.recordOwed',
+    stepCard('key', naming(`Finish setting up this ${THIS}`), 'Your device list wasn’t saved. Try again.', [
+      stepButton('Finish setting up', 'weApp.devices.takeMaster', runs('take-master')),
+    ]),
+  ),
+  when(
     'weApp.devices.masterUnsent',
     stepCard('key', 'Master key not sent', 'It hasn’t reached your other device yet.', [
       stepButton('Send master key', 'weApp.devices.sendMaster', runs('retry-send')),
