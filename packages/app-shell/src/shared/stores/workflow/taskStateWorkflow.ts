@@ -105,8 +105,8 @@ export interface TaskStateWorkflowDeps extends Pick<
   taskStatesRead: Accessor<boolean>;
   /** The models the space on screen adopted, whose declarations say which field holds a record's state. */
   shapes?: Accessor<SpaceShapeView[]>;
-  /** Whether this agent administers the space on screen — the roles' answer. */
-  canAdministerCurrentSpace: () => boolean;
+  /** Whether the roles name this agent as who administers the space on screen: whose app writes what all share. */
+  administersCurrentSpace: () => boolean;
   /** The composition's one watch per workflow. */
   watches: Pick<WorkflowWatches, 'hold' | 'views'>;
 }
@@ -122,7 +122,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     currentSpace,
     taskStates,
     taskStatesRead,
-    canAdministerCurrentSpace,
+    administersCurrentSpace,
     watches,
   } = deps;
   const { memo, effect, untrack, onCleanup } = reactivity;
@@ -260,7 +260,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
       release?.();
     });
     void (async () => {
-      if (untrack(canAdministerCurrentSpace)) {
+      if (untrack(administersCurrentSpace)) {
         try {
           await port.install(dataset, definition);
         } catch (error) {
@@ -753,7 +753,7 @@ export function createTaskStateWorkflow(deps: TaskStateWorkflowDeps) {
     if (!read || definition || !current || !lastRuns || lastRuns.dataset !== current.id) return;
     const { handle, items } = lastRuns;
     lastRuns = undefined;
-    if (!untrack(canAdministerCurrentSpace) || !untrack(() => session.me()?.did)) return;
+    if (!untrack(administersCurrentSpace) || !untrack(() => session.me()?.did)) return;
     void (async () => {
       for (const item of items) {
         if (!item.state) continue;

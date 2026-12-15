@@ -369,6 +369,11 @@ export function mayIn(
 export interface SpacePolicyView {
   /** The space has been asked for its policy. */
   loaded: boolean;
+  /**
+   * Whether people are held to it (`BackendPorts.enforcesSpaceRules`). False, it is kept and shown, and
+   * `can()`, `why()` and `canAt()` allow the viewer everything it would have judged. Absent: true.
+   */
+  enforced?: boolean;
   /** The preset it is exactly, or `null` for a policy the community wrote itself. */
   preset: PolicyPreset | null;
   format: number;
@@ -393,9 +398,11 @@ export function policyView(
   standing: SpaceStanding,
   me: string | null,
   loaded: boolean,
+  enforced = true,
 ): SpacePolicyView {
   return {
     loaded,
+    enforced,
     preset: presetOf(policy),
     format: policy.format,
     permissions: policy.permissions,
@@ -477,10 +484,15 @@ export function whyFrom(
   record?: unknown,
   personOf: (did: string) => string = (did) => did,
 ): { why: string; message: string } | null {
+  if (view?.enforced === false) return null;
   if (!view || !view.loaded) return { ...PENDING_WHY };
   const refusal = refusalFrom(view, action, record, personOf);
   return refusal ? { why: refusal.reason, message: describeRefusal(refusal) } : null;
 }
+
+/** Whether the viewer's actions can be judged yet: the rules are in, or nobody is held to them. */
+export const judgeable = (view: SpacePolicyView | null | undefined): view is SpacePolicyView =>
+  Boolean(view && (view.loaded || view.enforced === false));
 
 /** The policy `spaceSettings.policy` holds, as the format reads it. */
 export const policyOfView = (view: SpacePolicyView): Policy => ({
@@ -530,6 +542,7 @@ export function refusalFrom(
   personOf: (did: string) => string = (did) => did,
   classIri?: string,
 ): Refusal | null {
+  if (view.enforced === false) return null;
   return evaluate(policyOfView(view), requestFrom(view, action, record, personOf, classIri), viewerFacts(view));
 }
 

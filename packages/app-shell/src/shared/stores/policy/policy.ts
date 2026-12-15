@@ -22,7 +22,7 @@ import {
   type SpaceStanding,
   withRule,
 } from '../../spacePolicy';
-import type { PolicyContext } from './context';
+import { type PolicyContext, rulesHeld } from './context';
 import { myPerson, type PolicyRoles } from './roles';
 
 /**
@@ -83,7 +83,13 @@ export function createSpacePolicy(deps: SpacePolicyDeps) {
   });
   const currentPolicy = memo(() => policyInForce(policyRows(), currentStanding()));
   const currentPolicyView = memo<SpacePolicyView>(() =>
-    policyView(currentPolicy(), currentStanding(), myPerson(session), policyLoaded() && roles.rolesLoaded()),
+    policyView(
+      currentPolicy(),
+      currentStanding(),
+      myPerson(session),
+      policyLoaded() && roles.rolesLoaded(),
+      rulesHeld(session),
+    ),
   );
 
   /*

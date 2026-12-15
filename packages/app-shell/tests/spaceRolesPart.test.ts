@@ -19,6 +19,7 @@ import {
 import type { Setter } from '@we/reactivity';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
+import { canFrom } from '../src/shared/spacePolicy';
 import { ADMIN_ROLE, ADMIN_ROLE_RECORD, cannotRevoke } from '../src/shared/spaceRoles';
 import { writeAdminGrant } from '../src/shared/stores/policy/roles';
 import { composeWriteCheck } from '../src/shared/stores/policy/writeCheck';
@@ -480,6 +481,43 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     noSchemas.mockRestore();
     failing.mockRestore();
     foreign.forEach((spy) => spy.mockRestore());
+  });
+
+  it('holds nobody to the rules where the backend does not enforce them, and still keeps and shows them', async () => {
+    const built = await build();
+    const { h, roles } = built;
+    const handle = (await h.datasets.get('ds-a')).handle;
+    // Somebody else administers it, and only members' own posts may be deleted.
+    await Role.create(handle, { ...ADMIN_ROLE_RECORD });
+    await RoleGrant.create(handle, { role: ADMIN_ROLE, agent: SOMEBODY });
+    await enter(built, 'ds-a');
+    expect(roles.store.canAdministerCurrentSpace()).toBe(false);
+    expect(canFrom(roles.store.policy(), 'Policy.edit')).toBe(false);
+    await expect(RoleGrant.create(handle, { role: ADMIN_ROLE, agent: ME })).rejects.toMatchObject({
+      refusal: { reason: 'not-permitted' },
+    });
+
+    h.ports.enforcesSpaceRules = undefined;
+    await enter(built, 'ds-p');
+    // On screen or not, read or not: everybody may do anything.
+    expect(roles.store.canAdministerSpace('ds-a')).toBe(true);
+    expect(roles.store.mayOffer('ds-a', 'Bundle.install')).toBe(true);
+    expect(await roles.store.may('ds-a', 'Policy.edit')).toBe(true);
+    expect(roles.store.canAdministerSpace('ds-unknown')).toBe(false);
+    await enter(built, 'ds-a');
+    expect(roles.store.canAdministerCurrentSpace()).toBe(true);
+    // Kept and shown as they are, and the roles still say whose app does the space's shared work.
+    expect(roles.store.policy().enforced).toBe(false);
+    expect(roles.store.policy().sentences.length).toBeGreaterThan(0);
+    expect(roles.store.myRoles()).toEqual([]);
+    expect(roles.store.administersCurrentSpace()).toBe(false);
+
+    await expect(RoleGrant.create(handle, { role: 'moderator', agent: ME })).resolves.toBeTruthy();
+    // Rules that cannot be read refuse nothing either: they are not asked.
+    const failing = failRead('Policy');
+    await expect(CollectionBlock.create(handle, { kind: 'post' })).resolves.toBeTruthy();
+    expect(failing).not.toHaveBeenCalled();
+    failing.mockRestore();
   });
 
   it('forgets the last space’s roles on leaving it', async () => {

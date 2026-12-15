@@ -13,6 +13,10 @@
  * operations that only an administrator may run check the same thing in their own steps. Whether
  * somebody may change the rules themselves is a separate question with its own answer,
  * `can(Policy.edit)`.
+ *
+ * People are held to any of this only where the backend enforces a space's rules
+ * (`BackendPorts.enforcesSpaceRules`). Elsewhere the roles and rules are kept and shown, and everybody
+ * may do anything.
  */
 import type { Policy as PolicyDocument } from '@we/backend-shared';
 import type { EntityWriteCheck, FlowActionCheck } from '@we/entities';
@@ -38,6 +42,11 @@ export interface PolicyStore {
   canAdministerSpace: (datasetId: string) => boolean | null;
   /** The same, about the space on screen, as something an expression can read. */
   canAdministerCurrentSpace: Accessor<boolean>;
+  /**
+   * Whether the roles name this agent as who administers the space on screen, whether or not people are
+   * held to them: whose app does the shared work that only one should.
+   */
+  administersCurrentSpace: Accessor<boolean>;
   /**
    * Read a space's rules, and with them whether this agent administers it: the space on screen from
    * its live reads, any other through the write check's own reads, kept a few seconds. What the host
@@ -157,6 +166,7 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
   const store: PolicyStore = {
     canAdministerSpace: governance.canAdministerSpace,
     canAdministerCurrentSpace: governance.canAdministerCurrentSpace,
+    administersCurrentSpace: governance.administersCurrentSpace,
     governance: governance.governance,
     may: governance.may,
     mayOffer: governance.mayOffer,
@@ -183,4 +193,7 @@ export function createPolicyStore(deps: PolicyStoreDeps): PolicyStoreWithCheck {
 }
 
 /** The space store's half of what the policy store answers, lent once it is built. */
-export type SpaceAdministration = Pick<PolicyStore, 'canAdministerSpace' | 'canAdministerCurrentSpace'>;
+export type SpaceAdministration = Pick<
+  PolicyStore,
+  'canAdministerSpace' | 'canAdministerCurrentSpace' | 'administersCurrentSpace'
+>;
