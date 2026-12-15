@@ -584,7 +584,7 @@ describe('where the bar lives', () => {
           gate.type === '$if' &&
           walk(gate).includes(node) &&
           JSON.stringify(props(gate).condition) ===
-            JSON.stringify({ $: 'modules.call.active && !modules.call.stageOpen' }),
+            JSON.stringify({ $: 'modules.call.active && !modules.call.stageOpen && !modules.call.stageOnPage' }),
       );
       expect(gated, 'a floating call control outside the stage-closed strip').toBe(true);
     }

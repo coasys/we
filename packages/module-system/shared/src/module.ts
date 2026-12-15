@@ -859,6 +859,18 @@ export interface ModuleStoreDeps {
    */
   showCallOnScreen?: (recordId: string, datasetUri: string | null) => void;
   /**
+   * The call record whose own page is on screen, or `null` on any other page. Narrower than
+   * `callOnScreen`, which a canvas or a link also names: this one is true only where the page draws
+   * the call itself, so the call module can keep its floating stage away while the page has it.
+   */
+  callPageOnScreen?: () => string | null;
+  /**
+   * Go to a call's own page — full page, the call at its centre. For starting, joining or going back
+   * to a call. A record and the space it is in; the host owns the address and switches to the space
+   * first where it is not the one on screen.
+   */
+  showCallPage?: (recordId: string, datasetUri: string | null) => void;
+  /**
    * Go to the page of the space on screen that draws one of this module's parts (`<moduleId>.<name>`),
    * as the space's own navigation goes there. Answers whether there was one: `false`, going nowhere,
    * where the space's template draws the part on no page — and absent on a host that cannot say.

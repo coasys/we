@@ -295,6 +295,8 @@ export function createCallStore(deps: ModuleStoreDeps) {
     onDispose,
     callOnScreen,
     showCallOnScreen,
+    callPageOnScreen,
+    showCallPage,
     state,
     action,
   } = deps;
@@ -374,6 +376,10 @@ export function createCallStore(deps: ModuleStoreDeps) {
    * Closing is deliberately not routed through this: `closeStage` is how you leave the stage, not
    * how you reach it.
    */
+  const stageOnPage = (): boolean => {
+    const record = callRecord();
+    return !!record && callPageOnScreen?.() === record;
+  };
   const showStage = () => {
     setStageReveal(stageReveal() + 1);
     setVisible(true);
@@ -1740,7 +1746,11 @@ export function createCallStore(deps: ModuleStoreDeps) {
       whether to write; this only says which record, and which space it is in.
     */
     const record = callRecord();
-    if (record) showCallOnScreen?.(record, anchor?.datasetUri ?? uri);
+    if (record) {
+      // The call's own page, full screen, where the host can go there; otherwise just name it.
+      if (showCallPage) showCallPage(record, anchor?.datasetUri ?? uri);
+      else showCallOnScreen?.(record, anchor?.datasetUri ?? uri);
+    }
 
     controller = createMediaController({
       devices: mediaKernel
@@ -2382,7 +2392,14 @@ export function createCallStore(deps: ModuleStoreDeps) {
      * declaration's `open` key. Module-owned because it is a fact about the call, not the screen:
      * `join` raises it and `teardown` lowers it, and the host reads rather than holds it.
      */
-    stageOpen: visible,
+    stageOpen: () => visible() && !stageOnPage(),
+    /**
+     * Whether the call's own page is on screen for this call. The page draws the stage in its middle,
+     * so the floating panel is closed (`stageOpen`) and its stand-in strip is not shown while this is
+     * true — never two copies of the video. Leaving the page with the call running turns it false and
+     * the floating stage comes back.
+     */
+    stageOnPage,
     /**
      * Whether the tiles are hidden inside an open stage — the "Video" menu line's check.
      *
@@ -2714,6 +2731,13 @@ export function createCallStore(deps: ModuleStoreDeps) {
       // The call is somewhere else: take the user to it, and show it when they land. `returnToCall`
       // is left alone to be pure navigation — it is the bar's button, and the bar is already in the
       // call, so it has no business deciding whether the video is up.
+      // The call's own page is where the call is: the stage fills it, so going to the call is going there.
+      const record = callRecord();
+      if (record && showCallPage) {
+        showStage();
+        showCallPage(record, anchor?.datasetUri ?? datasetUri?.() ?? null);
+        return;
+      }
       if (callIsElsewhere()) {
         showStage();
         returnToCall();

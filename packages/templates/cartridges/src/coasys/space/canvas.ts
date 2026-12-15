@@ -76,13 +76,19 @@ export const CANVAS = { $: CANVAS_EXPR };
 /** A record's own page, which a double-click opens. */
 const RECORD_PAGE = "navigation.spacePath + '/record/' + event.recordType + '?id=' + event.recordId";
 
-/** The call whose graph is open over the canvas: the one the reader opened, until they close it. */
-const OPENED = 'local.callView.id';
-/** Opens that call's graph — the empty string closes whichever is open. */
-const openCall = (id: string): SchemaProp => ({
-  $setLocal: 'callView',
-  value: { $: `{ id: ${id} }` },
-});
+/**
+ * The call whose graph is open over the canvas: the one the address names (`?opencall=`, which the
+ * call page's Canvas button goes with), else the one the reader opened, until they close it.
+ */
+const OPENED = '(navigation.params.opencall ? navigation.params.opencall : local.callView.id)';
+/**
+ * Opens that call's graph — the empty string closes whichever is open. Writes both homes of the
+ * answer, so a close also clears the address and the graph does not open again from it.
+ */
+const openCall = (id: string): SchemaProp[] => [
+  { $setLocal: 'callView', value: { $: `{ id: ${id} }` } },
+  { $invoke: 'navigation.setParam', args: ['opencall', { $: id }] },
+];
 
 /** A card as both canvases draw it before anything about the record says otherwise. */
 const CARD_STYLE = { style: { shape: 'card', width: 200, height: 140, content: 'record', contentMinZoom: 0.4 } };

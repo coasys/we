@@ -236,6 +236,16 @@ export const transcribeModule = defineModule({
         label: 'What to interpret',
         description: 'Which kinds of thing a call is turned into.',
       },
+      /*
+        The interpretation panel's body, so a page can hold it in a drawer of its own (the call's
+        page does) rather than the user docking the panel. Same node as the panel — one UI, two homes.
+        No `subject`: the panel follows the call the address names, which is the page's call.
+      */
+      interpretation: {
+        node: interpretationPanel,
+        label: 'Interpretation',
+        description: 'What a call is turned into, and the suggestions waiting to be kept or dropped.',
+      },
       pendingUtterance: {
         node: pendingUtterance,
         label: 'Being heard',

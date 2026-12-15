@@ -380,6 +380,9 @@ export const spaceRoutes: RouteSchema[] = [
 /** The call on its own page is the record the address names. */
 const CALL_ID = 'navigation.params.id';
 
+/** Whether this agent is in the call the page is about: then the page holds the call itself. */
+const IN_THIS_CALL = `modules.call.callRecordId == ${CALL_ID}`;
+
 /**
  * The conversation the interpretation panel shows — its own subject, written out as the panel writes
  * it (`INTERPRETATION_SUBJECT_EXPR` in `@we/module-transcribe`), so the count on the button is what
@@ -409,10 +412,10 @@ const WAITING = `count(modules.transcribe.proposalsFor[${INTERPRETATION_SUBJECT}
  * stand the height of the bar's other buttons beside them rather than over them. The export is
  * offered whether the call is running or over, to everyone — see `exportTranscriptButton`.
  *
- * The Interpretation button does what the panel's rail entry does in WE — `launchModule` on the
- * panel's dock id, so a press toggles it and an open-but-hidden one is brought forward rather than
- * closed — because this interface has no rail for it to live on. The panel opens only by hand, so
- * without it there would be no way to it at all.
+ * The Transcript and Interpretation buttons open the call page's own side drawer (`toggleDrawer`),
+ * not a docked panel: the call is one page, and what is said and what was made of it sit beside it.
+ * The Canvas button minimises the call — the canvas with this call's graph open, the call itself
+ * shrunk to the small floating stage.
  *
  * So the button says what the panel holds: a badge counting the suggestions waiting on somebody, and
  * none at zero, and a spinner in place of its glyph while a pass runs, as the rail's button has. The
@@ -445,6 +448,31 @@ export const callBarAside = (callId: string): SchemaNode[] => {
       },
     },
     {
+      // In the call only: for everybody else the page's middle already is the transcript.
+      type: '$if',
+      props: {
+        condition: { $: `modules.call.callRecordId == ${callId}` },
+        then: {
+          type: 'we-tooltip',
+          props: { content: 'Transcript', placement: 'bottom' },
+          children: [
+            {
+              type: 'we-button',
+              props: {
+                variant: 'ghost',
+                size: 'md',
+                square: true,
+                label: 'Transcript',
+                expanded: { $: `local.drawer == 'transcript'` },
+                onClick: toggleDrawer('transcript'),
+              },
+              children: [{ type: 'we-icon', props: { name: 'waveform' } }],
+            },
+          ],
+        },
+      },
+    },
+    {
       type: '$if',
       props: {
         condition: { $: TRANSCRIBE_ON },
@@ -461,8 +489,8 @@ export const callBarAside = (callId: string): SchemaNode[] => {
                 label: {
                   $: `${WAITING} ? \`Interpretation, \${${WAITING}} \${plural(${WAITING}, 'suggestion', 'suggestions')} to review\` : 'Interpretation'`,
                 },
-                expanded: { $: 'modules.transcribe.interpretationOpen' },
-                onClick: { $invoke: 'shell.launchModule', args: ['transcribe:interpretation'] },
+                expanded: { $: `local.drawer == 'interpretation'` },
+                onClick: toggleDrawer('interpretation'),
               },
               children: [
                 {
@@ -491,23 +519,53 @@ export const callBarAside = (callId: string): SchemaNode[] => {
       },
     },
     exportTranscriptButton(callId),
+    /*
+      Minimise: the space's canvas with this call's graph open over it, and the call shrunk to its
+      small floating stage. The way back is that stage's own "go to the call".
+    */
+    {
+      type: 'we-tooltip',
+      props: { content: 'Back to the canvas', placement: 'bottom' },
+      children: [
+        {
+          type: 'we-button',
+          props: {
+            variant: 'soft',
+            size: 'sm',
+            onClick: navigateTo(`navigation.spacePath + '/canvas?opencall=' + (${callId})`),
+          },
+          children: [{ type: 'we-icon', props: { name: 'squares-four' } }, 'Canvas'],
+        },
+      ],
+    },
   ];
 };
+
+/**
+ * Open the call page's side drawer on `which`, or shut it if it is the one already open. One drawer
+ * at a time, held in the page's own `drawer` local; the empty string is shut.
+ */
+const toggleDrawer = (which: 'transcript' | 'interpretation'): SchemaProp => ({
+  $setLocal: 'drawer',
+  value: { $: `local.drawer == '${which}' ? '' : '${which}'` },
+});
 
 /**
  * A call, as its own page: what is being said and written in it.
  *
  * The space template's page for a call's record (`meta.recordViews`), so wherever a call is linked —
- * the tree, a message, a search — it opens here rather than as a generic record. Its body is the
- * Feed, pointed at this call: every line said, typed and answered in it, with the space Feed's own
- * Everything / Messages / Bots and its box, which writes into the call. Neither the controls nor the
- * people in the call are here: the call module's bar holds the controls on every page and its panel
- * draws everyone in the call, connecting and all, so a second set of either would be the same thing
- * twice. What the page adds, for somebody not in the call, is the way into it, in its bar.
+ * the tree, a message, a search — it opens here rather than as a generic record. Starting or joining
+ * a call lands here, full page. For somebody in the call its centre is the call module's stage —
+ * everyone's video and the controls — and the transcript (the Feed pointed at this call) and the
+ * interpretation open as a side drawer from the bar. For anybody else it is the Feed itself, with the
+ * space Feed's own Everything / Messages / Bots and its box, which writes into the call, and the
+ * way into the call in its bar. While this page shows the stage, the floating stage steps aside.
  */
 export const callPage: SchemaNode = {
   type: 'Column',
   props: { width: '100%', height: '100%', bg: 'page' },
+  // Which side drawer is open: 'transcript', 'interpretation', or '' for none.
+  $localState: { drawer: { type: 'string', initial: '' } },
   $queries: {
     callRecord: { entity: 'CollectionBlock', where: { id: { $: CALL_ID } }, limit: 1, when: { $: CALL_ID } },
   },
@@ -524,15 +582,66 @@ export const callPage: SchemaNode = {
         { type: '$part', props: { id: 'call.renameCallButton', subject: { $: CALL_ID } } },
       ],
     ),
-    /*
-      The call's Feed, pointed at the call the address names — the same for somebody in the call,
-      somebody outside it and somebody reading it after it ended: anybody here can write into it.
-      One column, so a phone holds it as a desk does.
-    */
     {
-      type: 'Column',
-      props: { flex: '1', minHeight: '0', minWidth: '0', px: '500', pb: '500' },
-      children: [{ type: '$part', props: { id: 'feed.callFeed', subject: { $: CALL_ID } } }],
+      type: 'Row',
+      props: { flex: '1', minHeight: '0', minWidth: '0' },
+      children: [
+        /*
+          The middle. In this call: the stage — everyone's video and the controls, the one copy of
+          them on screen (the floating stage steps aside while this page is up). Otherwise the call's
+          Feed pointed at the call the address names — somebody outside it, or reading it after it
+          ended: anybody here can write into it. One column, so a phone holds it as a desk does.
+        */
+        {
+          type: 'Column',
+          props: { flex: '1', minHeight: '0', minWidth: '0', px: '500', pb: '500' },
+          children: [
+            {
+              type: '$if',
+              props: {
+                condition: { $: IN_THIS_CALL },
+                then: { type: '$part', props: { id: 'call.stage' } },
+                else: { type: '$part', props: { id: 'feed.callFeed', subject: { $: CALL_ID } } },
+              },
+            },
+          ],
+        },
+        /*
+          The side drawer, shut until a bar button opens it: the transcript (the call's Feed) or the
+          interpretation panel's own body. Scrolls by itself so the stage beside it never moves.
+        */
+        {
+          type: '$if',
+          props: {
+            // The transcript only beside the stage: without it the page's middle is that same Feed.
+            condition: { $: `local.drawer == 'interpretation' || (local.drawer == 'transcript' && ${IN_THIS_CALL})` },
+            then: {
+              type: 'Column',
+              props: {
+                width: '400px',
+                flexShrink: '0',
+                minHeight: '0',
+                overflowY: 'auto',
+                borderLeft: '1px solid border',
+              },
+              children: [
+                {
+                  type: '$if',
+                  props: {
+                    condition: { $: `local.drawer == 'interpretation'` },
+                    then: { type: '$part', props: { id: 'transcribe.interpretation' } },
+                    else: {
+                      type: 'Column',
+                      props: { flex: '1', minHeight: '0', p: '300' },
+                      children: [{ type: '$part', props: { id: 'feed.callFeed', subject: { $: CALL_ID } } }],
+                    },
+                  },
+                },
+              ],
+            },
+          },
+        },
+      ],
     },
   ],
 };
