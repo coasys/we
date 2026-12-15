@@ -92,7 +92,7 @@ them. A call's page holds the stage, with Transcript and Interpretation drawers 
 that goes to `?canvas=call`. That canvas is the call: what was found in it is drawn as cards placed
 under the call record, and it is drawn only while `modules.call.callRecordId` is set, so leaving the
 call leaves nothing behind. On it the people in the call show as pointers (`we-live-cursor` with a
-`badge`), and the call window over it is a toggle (`modules.call.callWindowOnCanvas`).
+`badge`), and the floating call window stays over it until you hide it.
 
 Which canvas is shown is the `canvas` parameter on the address: `space`, `call`, or the id of a made
 canvas (a `CollectionBlock` of kind `canvas`, listed under Knowledge in the tree). Cards are written to

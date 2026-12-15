@@ -28,7 +28,7 @@ whether a module it uses optionally is installed.
 
 ### Calls (`call`)
 Audio, video and screen share with the people in a space.
-Needs: kernels records, presence, ephemeral, media, peerConnection, call, view; permissions microphone, camera, screen-share.
+Needs: kernels records, presence, ephemeral, media, peerConnection, call; permissions microphone, camera, screen-share.
 - State (read in an expression as `modules.call.<name>`):
   - active — Whether this agent is in a call right now.
   - arrangement — The { columns, rows } the stage is currently laid out in.
@@ -39,7 +39,6 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call, view; 
   - callId — The id of the call this agent is in, or null between calls.
   - callRecordId — The id of the call record this agent's call writes into — what a transcript, a board or a call's page follows — or empty between calls.
   - callSpace — The space the call is in as { uri, name, avatar } — name and avatar empty until the host knows them — or null between calls.
-  - callWindowOnCanvas — Whether the floating call window stays up over a canvas ("Call window") rather than people showing as pointers ("On canvas").
   - cameraOptions — The cameras as picker options, on the same terms as microphoneOptions.
   - cameras — The cameras this machine has, on the same terms as microphones.
   - canCall — Whether a call could be started here — false in a personal space, which has nobody to call.
@@ -54,7 +53,6 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call, view; 
   - microphoneOptions — The microphones as picker options, "System default" first — ready for a we-select.
   - microphones — The microphones this machine has — { deviceId, label, groupId } each. A label is empty until capture has been allowed once.
   - newCallsUseSfu — Whether this space's new calls start on the SFU rather than as a mesh. Running calls keep their own.
-  - onCanvas — Whether a canvas is on screen — in a call, people show there as pointers.
   - ongoing — Everyone in any call in the space on screen, as avatar faces { image, hash, initials, did }, whether or not this agent has joined.
   - pictureStyle — A tile picture's 16:9 box styles.
   - problem — Why the call could not start or a device could not be reached, as a sentence to show, or null.
@@ -91,7 +89,6 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call, view; 
   - saveCallConfig — Replace the entire call config.
   - setArrangement — Report the { columns, rows } a stage grid settled on, so fit-to-content can solve for it.
   - setCallConfigField — Write one field of the call config.
-  - setCallWindowOnCanvas — Choose "Call window" (true) or "On canvas" (false) for a canvas.
   - setDevice — Use a different microphone or camera; an empty id means whatever the system offers.
   - setNewCallsUseSfu — Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.
   - setStageBox — Report the stage grid's measured { width, height }.

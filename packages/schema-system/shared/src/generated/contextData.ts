@@ -4871,7 +4871,7 @@ export const contextData: ContextData = {
       icon: 'phone-call',
       scope: 'space',
       requires: {
-        kernels: ['records', 'presence', 'ephemeral', 'media', 'peerConnection', 'call', 'view'],
+        kernels: ['records', 'presence', 'ephemeral', 'media', 'peerConnection', 'call'],
         permissions: ['microphone', 'camera', 'screen-share'],
       },
       capabilities: [
@@ -4884,7 +4884,6 @@ export const contextData: ContextData = {
         'kernel:media',
         'kernel:peerConnection',
         'kernel:call',
-        'kernel:view',
         'dock',
         'slot:dock-bottom',
         'slot:overlay',
@@ -4923,11 +4922,6 @@ export const contextData: ContextData = {
           name: 'callSpace',
           kind: 'state',
           doc: 'The space the call is in as { uri, name, avatar } — name and avatar empty until the host knows them — or null between calls.',
-        },
-        {
-          name: 'callWindowOnCanvas',
-          kind: 'state',
-          doc: 'Whether the floating call window stays up over a canvas ("Call window") rather than people showing as pointers ("On canvas").',
         },
         {
           name: 'cameraOptions',
@@ -5026,11 +5020,6 @@ export const contextData: ContextData = {
           doc: "Whether this space's new calls start on the SFU rather than as a mesh. Running calls keep their own.",
         },
         {
-          name: 'onCanvas',
-          kind: 'state',
-          doc: 'Whether a canvas is on screen — in a call, people show there as pointers.',
-        },
-        {
           name: 'ongoing',
           kind: 'state',
           doc: 'Everyone in any call in the space on screen, as avatar faces { image, hash, initials, did }, whether or not this agent has joined.',
@@ -5067,11 +5056,6 @@ export const contextData: ContextData = {
           ambient: true,
         },
         { name: 'setCallConfigField', kind: 'action', doc: 'Write one field of the call config.' },
-        {
-          name: 'setCallWindowOnCanvas',
-          kind: 'action',
-          doc: 'Choose "Call window" (true) or "On canvas" (false) for a canvas.',
-        },
         {
           name: 'setDevice',
           kind: 'action',
