@@ -328,14 +328,36 @@ describe('in-memory workflows: completing a run', () => {
         states: [{ name: 'open' }, { name: 'closed', onComplete: { call: 'wf-test.stamp' } }],
         transitions: [{ from: 'open', to: 'closed' }],
       });
-      // Both asks begin before either has finished: each finds the move agreed and completes it.
-      signedIn = ALICE;
-      const first = workflows.move(dataset, 'Closing', task, 'closed');
-      signedIn = BOB;
-      const second = workflows.move(dataset, 'Closing', task, 'closed');
-      signedIn = ALICE;
-      expect(await first).toMatchObject({ outcome: 'moved', state: 'closed', completed: { call: 'wf-test.stamp' } });
-      expect(await second).toMatchObject({ outcome: 'moved', state: 'closed' });
+      /*
+        The first ask is held inside its completion — judged, agreed, its operation not yet run — while
+        the second is made. Each would find the move agreed and complete it; the second waits its turn
+        instead, and finds the record moved.
+      */
+      let letGo!: () => void;
+      const gate = new Promise<void>((resolve) => (letGo = resolve));
+      let completing = 0;
+      const release = registerFlowActionCheck(async (action) => {
+        if (action.verb === 'complete' && completing++ === 0) await gate;
+      });
+      try {
+        signedIn = ALICE;
+        const first = workflows.move(dataset, 'Closing', task, 'closed');
+        signedIn = BOB;
+        const second = workflows.move(dataset, 'Closing', task, 'closed');
+        signedIn = ALICE;
+        let secondAnswered = false;
+        void second.then(() => (secondAnswered = true));
+        // Everything either ask can do before the gate opens.
+        await new Promise((resolve) => setTimeout(resolve, 0));
+        expect(completing).toBe(1);
+        expect(secondAnswered).toBe(false);
+        letGo();
+        expect(await first).toMatchObject({ outcome: 'moved', state: 'closed', completed: { call: 'wf-test.stamp' } });
+        expect(await second).toEqual({ outcome: 'moved', state: 'closed', moves: [] });
+        expect(completing).toBe(1);
+      } finally {
+        release();
+      }
       const notes = await (
         getEntity('TextBlock') as unknown as { findAll(d: unknown): Promise<{ text?: string }[]> }
       ).findAll(dataset);

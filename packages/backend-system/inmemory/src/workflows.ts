@@ -14,8 +14,10 @@
  * through the same write path as any operation of theirs, reading only the record and what its
  * relations reach. The move is recorded only once the operation's writes have landed, and a refusal or
  * a failure leaves the move waiting with the ask recorded — so the move and its writes land together or
- * not at all. The operation's invocation id is derived from the workflow, the record and the move, so a
- * second completion of the same move is refused by the ids it would make rather than made twice.
+ * not at all. Asks, votes and withdrawals on one record's run take turns, so two asks agreeing the same
+ * move at once complete it once: the second finds the record moved. The operation's invocation id is
+ * derived from the workflow, the record and the move as well, so a completion repeated anyway is
+ * refused by the ids it would make rather than made twice.
  *
  * What it does not do: eligibility and evidence are judged against the records as they are at the
  * moment of the ask, and evidence is a list of ids rather than a seal over their content. Both are
@@ -91,6 +93,8 @@ interface WorkflowStore {
   /** By workflow, then by record. */
   items: Map<string, Map<string, Item>>;
   listeners: Set<() => void>;
+  /** The last vote on each record's run, by workflow and record: the next one waits for it. */
+  turns: Map<string, Promise<unknown>>;
 }
 
 type Row = Record<string, unknown> & { id?: string };
@@ -113,7 +117,7 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
     const key = dataset as object;
     let store = stores.get(key);
     if (!store) {
-      store = { workflows: new Map(), items: new Map(), listeners: new Set() };
+      store = { workflows: new Map(), items: new Map(), listeners: new Set(), turns: new Map() };
       stores.set(key, store);
     }
     return store;
@@ -303,6 +307,23 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
     return item;
   }
 
+  /**
+   * `work`, once every earlier ask, vote or withdrawal on the same record's run has finished. A move
+   * reads the votes, may run a completion and then writes the move; two of them interleaved would
+   * both find the move agreed, and the one whose operation lost to the other's would answer as held
+   * though the record was about to move. One at a time, the second finds the move made.
+   */
+  function inTurn<T>(store: WorkflowStore, workflow: string, record: string, work: () => Promise<T>): Promise<T> {
+    const key = `${workflow}\u0000${record}`;
+    const run = (store.turns.get(key) ?? Promise.resolve()).then(work, work);
+    const tail = run.catch(() => undefined);
+    store.turns.set(key, tail);
+    void tail.then(() => {
+      if (store.turns.get(key) === tail) store.turns.delete(key);
+    });
+    return run;
+  }
+
   return {
     capabilities: IN_MEMORY_WORKFLOW_CAPABILITIES,
 
@@ -360,192 +381,201 @@ export function createInMemoryWorkflowPort(selfId: () => string | undefined): Wo
     async move(dataset, workflow, record, to, opts): Promise<MoveResult> {
       const store = storeFor(dataset);
       const did = me();
-      const definition = workflowOf(store, workflow);
-      const existing = itemsOf(store, workflow).get(record);
-      const fresh = !existing;
-      /*
+      return inTurn(store, workflow, record, async (): Promise<MoveResult> => {
+        const definition = workflowOf(store, workflow);
+        const existing = itemsOf(store, workflow).get(record);
+        const fresh = !existing;
+        /*
         Judged before anything is written: the entry, for a record the workflow has not seen, and the
         ask, unless the record already stands where it is asked to go. An ask is a vote when somebody
         else has asked for this move already, and a proposal when nobody has.
       */
-      try {
-        const asked = { dataset, workflow, id: record, entities: definition.entities };
-        if (fresh) await checkFlowAction({ ...asked, verb: 'start' });
-        const standing = existing?.state ?? entryOf(definition, opts?.from);
-        const others = existing?.asks.get(to)?.approvers.some((v) => v.did !== did) ?? false;
-        if (standing !== to) await checkFlowAction({ ...asked, verb: others ? 'vote' : 'propose', to });
-      } catch (error) {
-        if (!isPolicyRefusal(error)) throw error;
-        const { refusal } = error;
-        return { outcome: 'refused', reason: refusal.reason, refusal, state: existing?.state ?? null };
-      }
-      const item = enter(store, definition, record, opts?.from);
-      if (item.state === to) {
-        if (fresh) notify(store);
-        return { outcome: 'moved', state: to, moves: [] };
-      }
-      if (!allowedMoves(definition, item.state).includes(to)) {
-        if (fresh) notify(store);
-        return { outcome: 'refused', reason: 'not-allowed', state: item.state };
-      }
-      const target = definition.states.find((s) => s.name === to);
-      const slot = unwiredSlotOf(target);
-      if (slot !== undefined) {
-        if (fresh) notify(store);
-        return { outcome: 'refused', reason: 'unwired', slot, state: item.state };
-      }
-      const evidence = await evidenceHolds(dataset, definition, evidenceFor(target), record);
-      if (!evidence.ok) {
-        if (fresh) notify(store);
-        return { outcome: 'refused', reason: 'unmet', state: item.state };
-      }
-
-      let ask = item.asks.get(to);
-      if (!ask) {
-        ask = {
-          approvers: [],
-          rejecters: [],
-          abstainers: [],
-          askedAt: now(),
-          ...(opts?.note ? { note: opts.note } : {}),
-        };
-        item.asks.set(to, ask);
-      }
-      // The caller's last vote is this one: an earlier vote against, or an abstention, gives way to it.
-      ask.rejecters = ask.rejecters.filter((v) => v.did !== did);
-      ask.abstainers = ask.abstainers.filter((v) => v.did !== did);
-      const approved = !ask.approvers.some((v) => v.did === did);
-      if (approved) ask.approvers.push({ did, at: now() });
-
-      const rule = consensusOf(target);
-      const { holds, counted } = await judge(dataset, rule, ask, record);
-      const waiting = (held?: CompletionHeld): MoveResult => {
-        notify(store);
-        return {
-          outcome: 'waiting',
-          state: item.state,
-          to,
-          approved,
-          approvers: ask.approvers.map((v) => v.did),
-          ...(held ? { held } : {}),
-        };
-      };
-      if (!holds) return waiting();
-      const move: Move = {
-        from: item.state,
-        to,
-        // The people whose asks made it: as many as a count takes, else every counted accept.
-        approvers: 'atLeast' in rule ? counted.slice(0, rule.atLeast) : counted,
-        at: ask.askedAt,
-        evidence: evidence.evidence,
-        ...(ask.note ? { note: ask.note } : {}),
-      };
-      let completed: { call: string; result: unknown } | undefined;
-      const completion = completionOf(target);
-      if (completion) {
-        // Completing the run is the asker's own act, judged before the operation writes anything.
         try {
-          await checkFlowAction({ dataset, workflow, verb: 'complete', to, id: record, entities: definition.entities });
+          const asked = { dataset, workflow, id: record, entities: definition.entities };
+          if (fresh) await checkFlowAction({ ...asked, verb: 'start' });
+          const standing = existing?.state ?? entryOf(definition, opts?.from);
+          const others = existing?.asks.get(to)?.approvers.some((v) => v.did !== did) ?? false;
+          if (standing !== to) await checkFlowAction({ ...asked, verb: others ? 'vote' : 'propose', to });
         } catch (error) {
           if (!isPolicyRefusal(error)) throw error;
-          return waiting({ by: 'policy', refusal: error.refusal });
+          const { refusal } = error;
+          return { outcome: 'refused', reason: refusal.reason, refusal, state: existing?.state ?? null };
         }
-        const entity = await entityOf(dataset, definition, record);
-        if (!entity) throw new Error(`workflows: no record ${record} to complete`);
-        const at = new Date().toISOString();
-        const receipt = {
-          workflow,
-          record,
-          from: move.from,
-          to,
-          by: did,
-          approvers: move.approvers,
-          evidence: move.evidence,
-          at,
-          ...(move.note ? { note: move.note } : {}),
-        };
-        try {
-          const result = await runOperation(completion.call, undefined, {
-            dataset,
-            invoker: did,
-            invokedAt: at,
-            invocationId: `${workflow}/${record}/${item.history.length}`,
-            completion: { record, entity, args: completion.args ?? {}, receipt },
-          });
-          completed = { call: completion.call, result };
-        } catch (error) {
-          if (!isOperationError(error)) throw error;
-          // Another ask completed the move while this one's ran: its writes are the move's, and this
-          // run's were refused by the ids they would have made.
-          if (item.state !== move.from) {
-            notify(store);
-            return { outcome: 'moved', state: item.state, moves: [] };
-          }
-          return waiting({
-            by: 'operation',
-            error: {
-              class: error.class,
-              code: error.code,
-              message: error.message,
-              ...(error.refusal ? { refusal: error.refusal } : {}),
-            },
-          });
+        const item = enter(store, definition, record, opts?.from);
+        if (item.state === to) {
+          if (fresh) notify(store);
+          return { outcome: 'moved', state: to, moves: [] };
         }
-        // Another ask completed the move while this one's operation ran: it stands where that one put it.
-        if (item.state !== move.from) {
+        if (!allowedMoves(definition, item.state).includes(to)) {
+          if (fresh) notify(store);
+          return { outcome: 'refused', reason: 'not-allowed', state: item.state };
+        }
+        const target = definition.states.find((s) => s.name === to);
+        const slot = unwiredSlotOf(target);
+        if (slot !== undefined) {
+          if (fresh) notify(store);
+          return { outcome: 'refused', reason: 'unwired', slot, state: item.state };
+        }
+        const evidence = await evidenceHolds(dataset, definition, evidenceFor(target), record);
+        if (!evidence.ok) {
+          if (fresh) notify(store);
+          return { outcome: 'refused', reason: 'unmet', state: item.state };
+        }
+
+        let ask = item.asks.get(to);
+        if (!ask) {
+          ask = {
+            approvers: [],
+            rejecters: [],
+            abstainers: [],
+            askedAt: now(),
+            ...(opts?.note ? { note: opts.note } : {}),
+          };
+          item.asks.set(to, ask);
+        }
+        // The caller's last vote is this one: an earlier vote against, or an abstention, gives way to it.
+        ask.rejecters = ask.rejecters.filter((v) => v.did !== did);
+        ask.abstainers = ask.abstainers.filter((v) => v.did !== did);
+        const approved = !ask.approvers.some((v) => v.did === did);
+        if (approved) ask.approvers.push({ did, at: now() });
+
+        const rule = consensusOf(target);
+        const { holds, counted } = await judge(dataset, rule, ask, record);
+        const waiting = (held?: CompletionHeld): MoveResult => {
           notify(store);
-          return { outcome: 'moved', state: item.state, moves: [] };
+          return {
+            outcome: 'waiting',
+            state: item.state,
+            to,
+            approved,
+            approvers: ask.approvers.map((v) => v.did),
+            ...(held ? { held } : {}),
+          };
+        };
+        if (!holds) return waiting();
+        const move: Move = {
+          from: item.state,
+          to,
+          // The people whose asks made it: as many as a count takes, else every counted accept.
+          approvers: 'atLeast' in rule ? counted.slice(0, rule.atLeast) : counted,
+          at: ask.askedAt,
+          evidence: evidence.evidence,
+          ...(ask.note ? { note: ask.note } : {}),
+        };
+        let completed: { call: string; result: unknown } | undefined;
+        const completion = completionOf(target);
+        if (completion) {
+          // Completing the run is the asker's own act, judged before the operation writes anything.
+          try {
+            await checkFlowAction({
+              dataset,
+              workflow,
+              verb: 'complete',
+              to,
+              id: record,
+              entities: definition.entities,
+            });
+          } catch (error) {
+            if (!isPolicyRefusal(error)) throw error;
+            return waiting({ by: 'policy', refusal: error.refusal });
+          }
+          const entity = await entityOf(dataset, definition, record);
+          if (!entity) throw new Error(`workflows: no record ${record} to complete`);
+          const at = new Date().toISOString();
+          const receipt = {
+            workflow,
+            record,
+            from: move.from,
+            to,
+            by: did,
+            approvers: move.approvers,
+            evidence: move.evidence,
+            at,
+            ...(move.note ? { note: move.note } : {}),
+          };
+          try {
+            const result = await runOperation(completion.call, undefined, {
+              dataset,
+              invoker: did,
+              invokedAt: at,
+              invocationId: `${workflow}/${record}/${item.history.length}`,
+              completion: { record, entity, args: completion.args ?? {}, receipt },
+            });
+            completed = { call: completion.call, result };
+          } catch (error) {
+            if (!isOperationError(error)) throw error;
+            return waiting({
+              by: 'operation',
+              error: {
+                class: error.class,
+                code: error.code,
+                message: error.message,
+                ...(error.refusal ? { refusal: error.refusal } : {}),
+              },
+            });
+          }
         }
-      }
-      item.history.push(move);
-      item.state = to;
-      item.asks.clear();
-      notify(store);
-      return { outcome: 'moved', state: to, moves: [move], ...(completed ? { completed } : {}) };
+        item.history.push(move);
+        item.state = to;
+        item.asks.clear();
+        notify(store);
+        return { outcome: 'moved', state: to, moves: [move], ...(completed ? { completed } : {}) };
+      });
     },
 
     async vote(dataset, workflow, record, to, value): Promise<MoveResult> {
       const store = storeFor(dataset);
       const did = me();
-      const definition = workflowOf(store, workflow);
-      const item = itemsOf(store, workflow).get(record);
-      // Judged before anything is written, as agreeing is: a vote, whatever it says.
-      try {
-        await checkFlowAction({ dataset, workflow, verb: 'vote', to, id: record, entities: definition.entities });
-      } catch (error) {
-        if (!isPolicyRefusal(error)) throw error;
-        const { refusal } = error;
-        return { outcome: 'refused', reason: refusal.reason, refusal, state: item?.state ?? null };
-      }
-      const ask = item?.asks.get(to);
-      if (!item || !ask) return { outcome: 'refused', reason: 'not-asked', state: item?.state ?? null };
-      ask.approvers = ask.approvers.filter((v) => v.did !== did);
-      ask.rejecters = ask.rejecters.filter((v) => v.did !== did);
-      ask.abstainers = ask.abstainers.filter((v) => v.did !== did);
-      (value === 'reject' ? ask.rejecters : ask.abstainers).push({ did, at: now() });
-      // A move nobody asks for any more is not waiting; the votes on it go with it.
-      if (!ask.approvers.length) item.asks.delete(to);
-      notify(store);
-      return { outcome: 'waiting', state: item.state, to, approved: false, approvers: ask.approvers.map((v) => v.did) };
-    },
-
-    // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so anything thrown on the way (a handle that is not an object, an unknown workflow, no agent, a listener) reaches the caller as a rejection, as the port promises.
-    async withdraw(dataset, workflow, record) {
-      const store = storeFor(dataset);
-      const did = me();
-      const item = itemsOf(store, workflow).get(record);
-      if (!item) return 0;
-      let withdrawn = 0;
-      for (const [to, ask] of item.asks) {
-        const before = ask.approvers.length + ask.rejecters.length + ask.abstainers.length;
+      return inTurn(store, workflow, record, async (): Promise<MoveResult> => {
+        const definition = workflowOf(store, workflow);
+        const item = itemsOf(store, workflow).get(record);
+        // Judged before anything is written, as agreeing is: a vote, whatever it says.
+        try {
+          await checkFlowAction({ dataset, workflow, verb: 'vote', to, id: record, entities: definition.entities });
+        } catch (error) {
+          if (!isPolicyRefusal(error)) throw error;
+          const { refusal } = error;
+          return { outcome: 'refused', reason: refusal.reason, refusal, state: item?.state ?? null };
+        }
+        const ask = item?.asks.get(to);
+        if (!item || !ask) return { outcome: 'refused', reason: 'not-asked', state: item?.state ?? null };
         ask.approvers = ask.approvers.filter((v) => v.did !== did);
         ask.rejecters = ask.rejecters.filter((v) => v.did !== did);
         ask.abstainers = ask.abstainers.filter((v) => v.did !== did);
-        withdrawn += before - (ask.approvers.length + ask.rejecters.length + ask.abstainers.length);
+        (value === 'reject' ? ask.rejecters : ask.abstainers).push({ did, at: now() });
+        // A move nobody asks for any more is not waiting; the votes on it go with it.
         if (!ask.approvers.length) item.asks.delete(to);
-      }
-      if (withdrawn) notify(store);
-      return withdrawn;
+        notify(store);
+        return {
+          outcome: 'waiting',
+          state: item.state,
+          to,
+          approved: false,
+          approvers: ask.approvers.map((v) => v.did),
+        };
+      });
+    },
+
+    // Async so anything thrown on the way (a handle that is not an object, no agent) reaches the caller as a rejection.
+    async withdraw(dataset, workflow, record) {
+      const store = storeFor(dataset);
+      const did = me();
+      // eslint-disable-next-line @typescript-eslint/require-await -- In turn with the run's moves, which are.
+      return inTurn(store, workflow, record, async () => {
+        const item = itemsOf(store, workflow).get(record);
+        if (!item) return 0;
+        let withdrawn = 0;
+        for (const [to, ask] of item.asks) {
+          const before = ask.approvers.length + ask.rejecters.length + ask.abstainers.length;
+          ask.approvers = ask.approvers.filter((v) => v.did !== did);
+          ask.rejecters = ask.rejecters.filter((v) => v.did !== did);
+          ask.abstainers = ask.abstainers.filter((v) => v.did !== did);
+          withdrawn += before - (ask.approvers.length + ask.rejecters.length + ask.abstainers.length);
+          if (!ask.approvers.length) item.asks.delete(to);
+        }
+        if (withdrawn) notify(store);
+        return withdrawn;
+      });
     },
 
     // eslint-disable-next-line @typescript-eslint/require-await -- Kept async so anything thrown on the way (a handle that is not an object, an unknown workflow, no agent, a listener) reaches the caller as a rejection, as the port promises.
