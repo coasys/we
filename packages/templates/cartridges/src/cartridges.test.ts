@@ -1407,7 +1407,8 @@ describe('the Coasys cartridge', () => {
         (
           evaluate((node.props!.items as { $: string }).$, { ...roots, ...extra }) as Array<{ option: { id: string } }>
         ).map((e) => e.option.id);
-      const [bundleEach] = sections()[2].tree.children as Node[];
+      // After the All row: the bundles' rows.
+      const [, bundleEach] = sections()[2].tree.children as Node[];
       const top = look(bundleEach, (n) => n.type === '$each' && n.props?.as === 'entry')!;
       const subs = look(bundleEach, (n) => n.type === '$each' && n.props?.as === 'sub')!;
       expect(ids(top)).toEqual(['pm--goals', 'pm--backlog', 'pm--board']);
