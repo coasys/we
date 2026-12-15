@@ -445,6 +445,28 @@ operation that needs a guarantee across people cannot get it from this version o
 > button needs; agreement across replicas is a property of the network beneath, not of the
 > operation.
 
+**One transaction per run.** The reference runner meets the definition with one write group per
+invocation: every step's writes, and the writes of every operation it [calls](#call), carry the same
+group, and the group commits once, after the last step and the [`expect`](#expect) re-reads, or is
+abandoned when anything before that fails. A backend supplies the group: the in-memory backend
+stages the writes and applies them together, notifying once; the graph backend runs the group as one
+batch in its store, sends the staged writes together and commits the batch, or discards it. The
+graph backend falls short in two places: a file field's content is stored before the commit and is
+not removed when the run fails (no record points at it, so no reader sees it), and the `expect`
+re-read is not part of the commit (see [`expect`](#expect)). Its transaction runner says so; its
+conformance results do not yet, since the suite has no way to list a gap that no case fails.
+
+Implemented by: [`run.ts`](../../../packages/entities/src/operations/run.ts) (`runOperation`, one
+group per invocation), [`entityRegistry.ts`](../../../packages/entities/src/entityRegistry.ts)
+(`runEntityTransaction`), [`inmemory/src/entities.ts`](../../../packages/backend-system/inmemory/src/entities.ts)
+(`runInMemoryTransaction`), the graph backend's [`transactions.ts`](../../../packages/backend-system/ad4m/src/transactions.ts).
+Pinned by: the conformance cases in [`operationAtomicity.ts`](../../../packages/backend-system/conformance/src/operationAtomicity.ts)
+(nothing of a run, its calls included, visible to a reader outside it until it resolves, and nothing
+at all when a call fails), [`writes.ts`](../../../packages/backend-system/conformance/src/writes.ts),
+the failing operations vectors (`rollback-on-check`, `refused-write`), and
+[`ad4m/src/operationTransactions.test.ts`](../../../packages/backend-system/ad4m/src/operationTransactions.test.ts)
+(one batch, one send and one commit per run; a failed step discards it).
+
 ## Serial
 
 An invocation whose operation declares [`serial`](format.md#serial) has a queue key: the expression
