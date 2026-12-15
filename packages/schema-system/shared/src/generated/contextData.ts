@@ -362,6 +362,8 @@ export const contextData: ContextData = {
         { name: 'hash', type: 'string', optional: false, default: "''" },
         { name: 'image', type: 'string', optional: false, default: "''" },
         { name: 'color', type: 'string', optional: false, default: "''" },
+        { name: 'badge', type: 'boolean', optional: false, default: 'false' },
+        { name: 'speaking', type: 'boolean', optional: false, default: 'false' },
       ],
     },
     {
@@ -764,6 +766,7 @@ export const contextData: ContextData = {
         { name: 'label', type: 'string', optional: false, default: "''" },
         { name: 'caret', type: "'start' | 'end'", optional: false, default: "'start'" },
         { name: 'lead', type: 'string', optional: false, default: "''" },
+        { name: 'presence', type: 'TreePerson[]', optional: false, default: '[]' },
       ],
     },
     {
@@ -782,6 +785,8 @@ export const contextData: ContextData = {
         { name: 'tabStop', type: 'boolean', optional: false, default: 'false' },
         { name: 'level', type: 'number', optional: false, default: '0' },
         { name: 'scope', type: 'boolean', optional: false, default: 'false' },
+        { name: 'faces', type: 'TreePerson[]', optional: false, default: '[]' },
+        { name: 'facesUnder', type: 'TreePerson[]', optional: false, default: '[]' },
         { name: 'caretAt', type: "'start' | 'end'", optional: false, default: "'start'" },
       ],
     },
@@ -4820,7 +4825,7 @@ export const contextData: ContextData = {
       icon: 'phone-call',
       scope: 'space',
       requires: {
-        kernels: ['records', 'presence', 'ephemeral', 'media', 'peerConnection', 'call'],
+        kernels: ['records', 'presence', 'ephemeral', 'media', 'peerConnection', 'call', 'view'],
         permissions: ['microphone', 'camera', 'screen-share'],
       },
       capabilities: [
@@ -4833,6 +4838,7 @@ export const contextData: ContextData = {
         'kernel:media',
         'kernel:peerConnection',
         'kernel:call',
+        'kernel:view',
         'dock',
         'slot:dock-bottom',
         'slot:overlay',
@@ -4871,6 +4877,11 @@ export const contextData: ContextData = {
           name: 'callSpace',
           kind: 'state',
           doc: 'The space the call is in as { uri, name, avatar } — name and avatar empty until the host knows them — or null between calls.',
+        },
+        {
+          name: 'callWindowOnCanvas',
+          kind: 'state',
+          doc: 'Whether the floating call window stays up over a canvas ("Call window") rather than people showing as pointers ("On canvas").',
         },
         {
           name: 'cameraOptions',
@@ -4969,6 +4980,11 @@ export const contextData: ContextData = {
           doc: "Whether this space's new calls start on the SFU rather than as a mesh. Running calls keep their own.",
         },
         {
+          name: 'onCanvas',
+          kind: 'state',
+          doc: 'Whether a canvas is on screen — in a call, people show there as pointers.',
+        },
+        {
           name: 'ongoing',
           kind: 'state',
           doc: 'Everyone in any call in the space on screen, as avatar faces { image, hash, initials, did }, whether or not this agent has joined.',
@@ -5004,6 +5020,11 @@ export const contextData: ContextData = {
           ambient: true,
         },
         { name: 'setCallConfigField', kind: 'action', doc: 'Write one field of the call config.' },
+        {
+          name: 'setCallWindowOnCanvas',
+          kind: 'action',
+          doc: 'Choose "Call window" (true) or "On canvas" (false) for a canvas.',
+        },
         {
           name: 'setDevice',
           kind: 'action',
@@ -5089,6 +5110,7 @@ export const contextData: ContextData = {
         },
         { name: 'deviceSettings' },
         { name: 'startCallButton' },
+        { name: 'stage' },
         {
           name: 'tile',
           inputs: [{ name: 'tile', description: 'the participant to show — one of modules.call.tiles' }],
@@ -5485,6 +5507,7 @@ export const contextData: ContextData = {
         { name: 'captureStatus' },
         { name: 'coverage' },
         { name: 'interpretationTargets' },
+        { name: 'interpretation' },
         { name: 'pendingUtterance' },
       ],
       panels: [
@@ -5699,6 +5722,11 @@ export const contextData: ContextData = {
       requires: { kernels: ['presence', 'ephemeral', 'view'] },
       capabilities: ['kernel:presence', 'kernel:ephemeral', 'kernel:view', 'slot:call-menu', 'slot:call-status'],
       members: [
+        {
+          name: 'addMockPeople',
+          kind: 'action',
+          doc: 'Add mock people: faces on sidebar rows and canvas cards, and pointers on a canvas. Local only; development builds only.',
+        },
         { name: 'canDrive', kind: 'state', doc: 'Whether taking the wheel is possible here.' },
         { name: 'canFollow', kind: 'state', doc: 'Whether somebody else is driving, so this agent could follow them.' },
         {
@@ -5720,13 +5748,20 @@ export const contextData: ContextData = {
         { name: 'follow', kind: 'action', doc: 'Follow whoever has the wheel.' },
         { name: 'following', kind: 'state', doc: 'Whether this agent is following somebody’s screen.' },
         { name: 'followingName', kind: 'state', doc: 'The name of whoever this agent is following.' },
+        { name: 'mockPeopleCount', kind: 'state', doc: 'How many mock people are here — development builds only.' },
         {
           name: 'peopleAt',
           kind: 'state',
           doc: 'Each other person here with the sidebar row they are on — { did, name, image, at }.',
         },
+        {
+          name: 'peopleOnRecords',
+          kind: 'state',
+          doc: 'Record id to the people whose sidebar row is that record — { did, name, image }[] each.',
+        },
         { name: 'problem', kind: 'state', doc: 'Why something could not be done, as a sentence to show, or empty.' },
         { name: 'releaseWheel', kind: 'action', doc: 'Give up the wheel.' },
+        { name: 'removeMockPeople', kind: 'action', doc: 'Remove every mock person.' },
         {
           name: 'setWhere',
           kind: 'action',

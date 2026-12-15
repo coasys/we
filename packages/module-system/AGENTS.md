@@ -28,7 +28,7 @@ whether a module it uses optionally is installed.
 
 ### Calls (`call`)
 Audio, video and screen share with the people in a space.
-Needs: kernels records, presence, ephemeral, media, peerConnection, call; permissions microphone, camera, screen-share.
+Needs: kernels records, presence, ephemeral, media, peerConnection, call, view; permissions microphone, camera, screen-share.
 - State (read in an expression as `modules.call.<name>`):
   - active — Whether this agent is in a call right now.
   - arrangement — The { columns, rows } the stage is currently laid out in.
@@ -39,6 +39,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - callId — The id of the call this agent is in, or null between calls.
   - callRecordId — The id of the call record this agent's call writes into — what a transcript, a board or a call's page follows — or empty between calls.
   - callSpace — The space the call is in as { uri, name, avatar } — name and avatar empty until the host knows them — or null between calls.
+  - callWindowOnCanvas — Whether the floating call window stays up over a canvas ("Call window") rather than people showing as pointers ("On canvas").
   - cameraOptions — The cameras as picker options, on the same terms as microphoneOptions.
   - cameras — The cameras this machine has, on the same terms as microphones.
   - canCall — Whether a call could be started here — false in a personal space, which has nobody to call.
@@ -53,6 +54,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - microphoneOptions — The microphones as picker options, "System default" first — ready for a we-select.
   - microphones — The microphones this machine has — { deviceId, label, groupId } each. A label is empty until capture has been allowed once.
   - newCallsUseSfu — Whether this space's new calls start on the SFU rather than as a mesh. Running calls keep their own.
+  - onCanvas — Whether a canvas is on screen — in a call, people show there as pointers.
   - ongoing — Everyone in any call in the space on screen, as avatar faces { image, hash, initials, did }, whether or not this agent has joined.
   - problem — Why the call could not start or a device could not be reached, as a sentence to show, or null.
   - solo — Whether the spotlight has the stage to itself, with everyone else hidden.
@@ -80,6 +82,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - saveCallConfig — Replace the entire call config.
   - setArrangement — Report the { columns, rows } a stage grid settled on, so fit-to-content can solve for it.
   - setCallConfigField — Write one field of the call config.
+  - setCallWindowOnCanvas — Choose "Call window" (true) or "On canvas" (false) for a canvas.
   - setDevice — Use a different microphone or camera; an empty id means whatever the system offers.
   - setNewCallsUseSfu — Make this space's new calls start on the SFU (true) or as a mesh (false). Running calls are not touched.
   - startCall — Start a new call in the space on screen, optionally about the record whose id is given; resolves once joined.
@@ -88,7 +91,7 @@ Needs: kernels records, presence, ephemeral, media, peerConnection, call; permis
   - toggleScreenShare — Start or stop sharing this agent’s screen; sharing replaces the camera until it stops.
   - toggleSolo — Hide everyone but the spotlight, or bring them back; does nothing while nobody is focused.
   - toggleVideo — Turn this agent’s camera on or off, reporting through problem when it is refused.
-- Parts: `call.anchoredCallButton` (needs node — the record the call is about — anything with an id), `call.continueCallButton`, `call.renameCallButton` (subject: navigation.params.call ? navigation.params.call : modules.call.callRecordId), `call.deviceSettings`, `call.startCallButton`, `call.tile` (needs tile — the participant to show — one of modules.call.tiles)
+- Parts: `call.anchoredCallButton` (needs node — the record the call is about — anything with an id), `call.continueCallButton`, `call.renameCallButton` (subject: navigation.params.call ? navigation.params.call : modules.call.callRecordId), `call.deviceSettings`, `call.startCallButton`, `call.stage`, `call.tile` (needs tile — the participant to show — one of modules.call.tiles)
 - Panels (`meta.panels[].dock`): `stage` "Call" (module-owned openness)
 - Presence activities: `call` { id: string, anchor: object, media: object, record: string, continued: boolean, topology: object }
 
@@ -190,7 +193,7 @@ Needs: kernels records, presence, media, transcription, interpretation; permissi
   - toggle — Starts or stops recording this agent’s microphone into the call, and opens the transcript when starting.
   - toggleAutoInterpret — Turns automatic interpretation on or off for one collection, for everyone in it; defaults to the live call.
   - toggleInterpretationTarget — Includes or excludes one model from what a call interprets, for everyone in it; defaults to the live call.
-- Parts: `transcribe.transcriptFeed` (subject: navigation.params.call ? navigation.params.call : modules.transcribe.collectionId), `transcribe.transcriptLines` (subject: modules.transcribe.collectionId), `transcribe.transcriptComposer`, `transcribe.captureMeter`, `transcribe.captureStatus`, `transcribe.coverage`, `transcribe.interpretationTargets`, `transcribe.pendingUtterance`
+- Parts: `transcribe.transcriptFeed` (subject: navigation.params.call ? navigation.params.call : modules.transcribe.collectionId), `transcribe.transcriptLines` (subject: modules.transcribe.collectionId), `transcribe.transcriptComposer`, `transcribe.captureMeter`, `transcribe.captureStatus`, `transcribe.coverage`, `transcribe.interpretationTargets`, `transcribe.interpretation`, `transcribe.pendingUtterance`
 - Panels (`meta.panels[].dock`): `transcript` "Transcript" (module-owned openness), `interpretation` "Interpretation" (module-owned openness)
 - Settings: `recordCalls` (boolean; deployment, agent, space, agent-in-space) — Record calls automatically; `timelineOrder` (enum; agent) — Newest messages
 - Presence activities: `transcribe` { id: string, recording: boolean, anchor: object, collection: string }
@@ -255,13 +258,17 @@ Needs: kernels presence, ephemeral, view.
   - faces — One entry per cursor on screen — { did, name, image }.
   - following — Whether this agent is following somebody’s screen.
   - followingName — The name of whoever this agent is following.
+  - mockPeopleCount — How many mock people are here — development builds only.
   - peopleAt — Each other person here with the sidebar row they are on — { did, name, image, at }.
+  - peopleOnRecords — Record id to the people whose sidebar row is that record — { did, name, image }[] each.
   - problem — Why something could not be done, as a sentence to show, or empty.
   - watching — How many other people here have live cursors on.
 - Actions (`{ "$invoke": "modules.live.<name>" }`):
+  - addMockPeople — Add mock people: faces on sidebar rows and canvas cards, and pointers on a canvas. Local only; development builds only.
   - dismissProblem — Dismiss the problem message.
   - follow — Follow whoever has the wheel.
   - releaseWheel — Give up the wheel.
+  - removeMockPeople — Remove every mock person.
   - setWhere — Say which sidebar row this agent is on (its value), or clear it with an empty string. Others see a face there.
   - takeWheel — Take the wheel, so anybody who opts in follows this screen.
   - toggleCursors — Share this agent’s pointer and show other people’s, or stop.

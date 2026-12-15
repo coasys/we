@@ -44,7 +44,7 @@ export const PUBLIC_PARTS: Record<string, readonly string[]> = {
   'we-image': ['base'],
   'we-input': ['base', 'input'],
   'we-link': ['base'],
-  'we-live-cursor': ['base', 'arrow', 'label', 'face', 'name'],
+  'we-live-cursor': ['base', 'arrow', 'label', 'face', 'name', 'badge', 'initials'],
   'we-location-picker': ['base', 'popover', 'map-container', 'footer'],
   'we-markdown': ['base'],
   'we-menu': ['base'],

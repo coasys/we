@@ -87,14 +87,18 @@ snap point or lane edge locks it there; released anywhere else it stays where it
 click still goes to the page in the main view, and both ask the same mapping (`ROW_PAGE` in
 `space/tree.ts`). Rows that go nowhere, such as a template or a theme being worn, do not drag out.
 
-On the space's canvas each interpreted call is one closed node saying what was found in it. What was
-found is drawn in a view of its own, a second graph in a frame over the canvas, where the call is the
-canvas: its cards are placed under the call record. The view opens from the node's corner button, or by
-itself for the call in focus, and the space's canvas does not move when it opens, closes or grows.
-While a call's node is filtered out (a lens hiding what is outside the focus, say), what was found in
-it is loose on the space's canvas and arranged there. So where a card was found does not say which
-canvas it is on: a delete in the inspector forgets the undo of the canvas the card was opened from,
-which the address names (`cardOn`), and the space's where it was opened any other way.
+Calls, channels and boards are places, never cards on a canvas, and the space's canvas does not draw
+them. A call's page holds the stage, with Transcript and Interpretation drawers and a Canvas button
+that goes to `?canvas=call`. That canvas is the call: what was found in it is drawn as cards placed
+under the call record, and it is drawn only while `modules.call.callRecordId` is set, so leaving the
+call leaves nothing behind. On it the people in the call show as pointers (`we-live-cursor` with a
+`badge`), and the call window over it is a toggle (`modules.call.callWindowOnCanvas`).
+
+Which canvas is shown is the `canvas` parameter on the address: `space`, `call`, or the id of a made
+canvas (a `CollectionBlock` of kind `canvas`, listed under Knowledge in the tree). Cards are written to
+the canvas the address names, so where a card was found does not say which canvas it is on: a delete in
+the inspector forgets the undo of the canvas the card was opened from (`cardOn`, or the made canvas
+for a card opened from one), and the space's where it was opened any other way.
 
 ## What is drawn and what waits
 

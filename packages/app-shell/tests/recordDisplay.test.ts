@@ -328,15 +328,15 @@ describe('fieldEditValue', () => {
 
 describe('typeLabel', () => {
   it('prefers the declared display.label, whatever the class is called', () => {
-    const schema = { properties: {}, relations: {}, display: { label: 'Goal' } };
+    const schema = { display: { label: 'Goal' } };
     expect(typeLabel('StateOfAffair', schema, true)).toBe('Goal');
     expect(typeLabel('StateOfAffair', schema)).toBe('Goal');
   });
 
   it('falls back to the class name for a community type and to modelLabel for a built-in', () => {
-    const bare = { properties: {}, relations: {} };
+    const bare = {};
     expect(typeLabel('UfoSighting', bare, true)).toBe('UfoSighting');
     expect(typeLabel('EventBlock', bare)).toBe('Event');
-    expect(typeLabel('Sighting', { properties: {}, relations: {}, display: { label: '  ' } }, true)).toBe('Sighting');
+    expect(typeLabel('Sighting', { display: { label: '  ' } }, true)).toBe('Sighting');
   });
 });

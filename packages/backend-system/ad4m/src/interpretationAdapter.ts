@@ -1797,9 +1797,15 @@ function sameRegistration(
   return (Object.keys(PROCESSOR_SCALARS) as (keyof typeof PROCESSOR_SCALARS)[]).every((field) => {
     // A setting the registration leaves out (no embedding model, so no dedup strategy) cannot be
     // cleared by registering — a scalar is only ever overwritten — so it is not a difference.
-    if (config[field] === undefined) return true;
+    const wanted = config[field];
+    if (wanted === undefined) return true;
+    // Scalars are strings, numbers and booleans; anything else is compared as the JSON it would be written as.
+    const text =
+      typeof wanted === 'string' || typeof wanted === 'number' || typeof wanted === 'boolean'
+        ? String(wanted)
+        : JSON.stringify(wanted);
     const held = existing.scalars.get(PROCESSOR_SCALARS[field]);
-    return held?.size === 1 && held.has(String(config[field]));
+    return held?.size === 1 && held.has(text);
   });
 }
 

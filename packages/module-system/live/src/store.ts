@@ -1046,6 +1046,8 @@ export function createLiveStore(deps: ModuleStoreDeps) {
   };
 
   const setMockCount = (count: number) => {
+    // Not a development build: there are no mock people to show, so no timer to keep either.
+    if (!devCursorsAvailable) return;
     const next = Math.max(0, Math.min(MOCK_PEOPLE_MAX, count));
     if (mockTimer) clearInterval(mockTimer);
     mockTimer = null;
@@ -1263,14 +1265,22 @@ export function createLiveStore(deps: ModuleStoreDeps) {
           fakeCursorCount: state(fakeCount, 'How many synthetic cursors are on screen — development only.'),
           addFakeCursor: action(() => setFakes(fakeCount() + 1), 'One more synthetic cursor.'),
           removeFakeCursor: action(() => setFakes(fakeCount() - 1), 'One fewer synthetic cursor.'),
-          mockPeopleCount: state(() => mockPeople().length, 'How many mock people are here — development only.'),
-          addMockPeople: action(
-            () => setMockCount(mockPeople().length + MOCK_PEOPLE_STEP),
-            'Add mock people: faces on sidebar rows and canvas cards, and pointers on a canvas. Local only.',
-          ),
-          removeMockPeople: action(() => setMockCount(0), 'Remove every mock person.'),
         }
       : {}),
+
+    /*
+      Mock people, the Settings → Developer controls over them. Public in every build, unlike the
+      synthetic cursors above: they are read by a template of the shell, which a space template's
+      validator judges against the members every build has, so a member that exists only in a
+      development build would be unknown to it. The people themselves are gated on the build flag —
+      `setMockCount` does nothing, and `peopleAt` lists none, outside a development build.
+    */
+    mockPeopleCount: state(() => mockPeople().length, 'How many mock people are here — development builds only.'),
+    addMockPeople: action(
+      () => setMockCount(mockPeople().length + MOCK_PEOPLE_STEP),
+      'Add mock people: faces on sidebar rows and canvas cards, and pointers on a canvas. Local only; development builds only.',
+    ),
+    removeMockPeople: action(() => setMockCount(0), 'Remove every mock person.'),
 
     toggleCursors: action(toggleCursors, 'Share this agent’s pointer and show other people’s, or stop.'),
     takeWheel: action(takeWheel, 'Take the wheel, so anybody who opts in follows this screen.'),

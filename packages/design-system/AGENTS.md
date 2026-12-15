@@ -244,7 +244,7 @@ development only.
 - we-link (DesignSystemElement)
   Props: href: string = '', target: string = '', rel: string = '', download: string = '', label: string = '', disabled: boolean = false
 - we-live-cursor (DesignSystemElement)
-  Props: name: string = '', hash: string = '', image: string = '', color: string = ''
+  Props: name: string = '', hash: string = '', image: string = '', color: string = '', badge: boolean = false, speaking: boolean = false
 - we-location-picker (DesignSystemElement)
   Props: latitude?: number | undefined, longitude?: number | undefined, placeholder: string = 'Set location…', disabled: boolean = false, reverseGeocode: boolean = true
 - we-markdown (DesignSystemElement)
@@ -406,7 +406,7 @@ when `relative` is enabled.
 - we-tooltip (LayoutElement)
   Props: open: boolean = false, content: string = '', placement: 'top' | 'bottom' | 'left' | 'right' | 'top-start' | 'top-end' | 'bottom-start' | 'bottom-end' | 'left-start' | 'left-end' | 'right-start' | 'right-end' = 'top', tooltipEl: HTMLElement, arrowEl: HTMLElement
 - we-tree (DesignSystemElement)
-  Props: selected: string = '', label: string = '', caret: 'start' | 'end' = 'start', lead: string = ''
+  Props: selected: string = '', label: string = '', caret: 'start' | 'end' = 'start', lead: string = '', presence: TreePerson[] = []
 - we-tree-item (DesignSystemElement) — One row of a `we-tree`, and the rows under it.
 
 The row's own content goes in the default slot — an icon, a label, a badge, a count, whatever the
@@ -417,7 +417,7 @@ inside an `$if` on the same open state, so nothing is read for a row nobody has 
 `open` is the template's to hold, as `selected` is the tree's: the row asks (`openchange`, `{ open }`,
 bound as `onOpenChange`) and the template answers by setting it, so a row's open state can live in the address, in local
 state or anywhere else.
-  Props: value: string = '', label: string = '', open: boolean = false, expandable: boolean = false, heading: boolean = false, selected: boolean = false, tabStop: boolean = false, level: number = 0, scope: boolean = false, caretAt: 'start' | 'end' = 'start'
+  Props: value: string = '', label: string = '', open: boolean = false, expandable: boolean = false, heading: boolean = false, selected: boolean = false, tabStop: boolean = false, level: number = 0, scope: boolean = false, faces: TreePerson[] = [], facesUnder: TreePerson[] = [], caretAt: 'start' | 'end' = 'start'
 - we-typewriter (DesignSystemElement) — A line whose last part types itself, holds, deletes and types the next phrase — "We are building
 a global brain", then "We are building intelligence no one owns".
 

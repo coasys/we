@@ -11161,36 +11161,7 @@
             "chosen": "",
             "id": "flows",
             "label": "Flows",
-            "options": [
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "tree-structure",
-                "id": "project-management--goals",
-                "name": "Goals"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "list-numbers",
-                "id": "project-management--backlog",
-                "name": "Backlog"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "kanban",
-                "id": "project-management--board",
-                "name": "Board"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "check-square",
-                "id": "project-management--item",
-                "name": "Work item"
-              }
-            ]
+            "options": []
           },
           {
             "accepts": {
@@ -11210,36 +11181,7 @@
             "chosen": "",
             "id": "channels",
             "label": "Channels",
-            "options": [
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "tree-structure",
-                "id": "project-management--goals",
-                "name": "Goals"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "list-numbers",
-                "id": "project-management--backlog",
-                "name": "Backlog"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "kanban",
-                "id": "project-management--board",
-                "name": "Board"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "check-square",
-                "id": "project-management--item",
-                "name": "Work item"
-              }
-            ]
+            "options": []
           },
           {
             "accepts": {
@@ -11248,36 +11190,7 @@
             "chosen": "",
             "id": "calls",
             "label": "Calls",
-            "options": [
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "tree-structure",
-                "id": "project-management--goals",
-                "name": "Goals"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "list-numbers",
-                "id": "project-management--backlog",
-                "name": "Backlog"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "kanban",
-                "id": "project-management--board",
-                "name": "Board"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "check-square",
-                "id": "project-management--item",
-                "name": "Work item"
-              }
-            ]
+            "options": []
           },
           {
             "accepts": {
@@ -11286,36 +11199,7 @@
             "chosen": "",
             "id": "people",
             "label": "People",
-            "options": [
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "tree-structure",
-                "id": "project-management--goals",
-                "name": "Goals"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "list-numbers",
-                "id": "project-management--backlog",
-                "name": "Backlog"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "kanban",
-                "id": "project-management--board",
-                "name": "Board"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "check-square",
-                "id": "project-management--item",
-                "name": "Work item"
-              }
-            ]
+            "options": []
           },
           {
             "accepts": {
@@ -11362,36 +11246,7 @@
             "chosen": "",
             "id": "dna",
             "label": "Social DNA",
-            "options": [
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "tree-structure",
-                "id": "project-management--goals",
-                "name": "Goals"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "list-numbers",
-                "id": "project-management--backlog",
-                "name": "Backlog"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "kanban",
-                "id": "project-management--board",
-                "name": "Board"
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "check-square",
-                "id": "project-management--item",
-                "name": "Work item"
-              }
-            ]
+            "options": []
           },
           {
             "accepts": {

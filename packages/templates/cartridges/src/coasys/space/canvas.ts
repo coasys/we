@@ -337,13 +337,18 @@ const callGraph: SchemaNode = {
   },
 };
 
-/** What the Feed canvas offers on a card and takes from a gesture; it writes to the canvas on screen. */
-const feedEditing = canvasEditing({
-  canvas: ACTIVE,
-  treeOn: TREE_ON,
-  // Read old against new in the inspector beside the canvas, as the workshop does.
-  onReview: inspect('event.recordId', { $: 'event.recordType' }),
-});
+/**
+ * What the canvas offers on a card and takes from a gesture; it writes to the canvas on screen. A card
+ * opened from a made canvas names it, so the inspector's delete forgets that canvas's undo and not the
+ * space's.
+ */
+const feedEditing = (made: boolean) =>
+  canvasEditing({
+    canvas: ACTIVE,
+    treeOn: TREE_ON,
+    // Read old against new in the inspector beside the canvas, as the workshop does.
+    onReview: inspect('event.recordId', { $: 'event.recordType' }, made ? USER_CANVAS : undefined),
+  });
 
 /**
  * The canvas of the space or of one somebody made, drawn as a freeform page or a tree.
@@ -446,7 +451,7 @@ const contentGraph = (made: boolean): SchemaNode => ({
         },
     emptyIcon: 'squares-four',
     emptyGradient: 'accent',
-    ...feedEditing,
+    ...feedEditing(made),
     // A drag in the tree writes the structure the layout reads, not a coordinate it then
     // erases — and the spine goes with it, which only the reader knows. See `treeArrange`.
     onNodeArrange: treeArrange(ACTIVE),
@@ -458,7 +463,7 @@ const contentGraph = (made: boolean): SchemaNode => ({
     // Out of the canvas onto the page of the record, leaving the canvas's view choice behind.
     onNodeDoubleClick: made ? OPEN_RECORD : OPEN_RECORD_OR_CANVAS,
     // A card opens in the inspector beside the canvas, which selects what the inspector shows.
-    onNodeClick: openInInspector(),
+    onNodeClick: openInInspector(made ? USER_CANVAS : undefined),
     focus: { $: 'navigation.params.card' },
     // Whoever's sidebar row is a card's record, as small faces on it. See `peopleOnRecords`.
     presence: { $: 'modules.live.peopleOnRecords' },
