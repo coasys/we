@@ -50,7 +50,7 @@ import type { SpaceContext } from './context';
 import { moduleSettingsFrom, registeredModules, resolveEnabledModules } from './enabledModules';
 import type { SpaceOnScreen } from './onScreen';
 import type { SpaceList } from './spaces';
-import type { LauncherRow, ViewSlotRow } from './types';
+import type { LauncherRow, ViewSlotOption, ViewSlotRow } from './types';
 import type { SpaceWrites } from './writes';
 
 const sameLauncher = (a: LauncherRow, b: LauncherRow) =>
@@ -490,37 +490,48 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    */
   const viewSlots = memo<ViewSlotRow[]>(() => {
     const chosen = (currentSpace()?.slotViews ?? {}) as Record<string, unknown>;
-    return collectViewSlots(templateStore.currentTemplate).map((slot) => ({
-      ...slot,
-      /*
-        Only views that fit whatever the slot shows. One that fits only some of it — a view for a
-        channel, in a slot for any record — answers there when a channel is shown, but listed it read
-        as a view for the slot itself, and every view for any record was listed under the inspector.
-      */
+    return collectViewSlots(templateStore.currentTemplate).map((slot) => {
+      const optionOf = (view: SlotView): ViewSlotOption => {
+        const stored = templateStore.allTemplates().find((t) => t.id === view.id);
+        const draws = drawsOf(view.schema).find((entry) => entry.subject === slot.accepts.subject);
+        return {
+          id: view.id,
+          name: view.schema.meta?.name ?? view.id,
+          icon: view.schema.meta?.icon || 'square',
+          ...(draws?.entity ? { entity: draws.entity } : {}),
+          ...(draws?.kind ? { kind: draws.kind } : {}),
+          /*
+            Whether it can be edited where it is drawn: a stored copy, not a built-in, a module's or
+            one an installed app brought. One of the space's own also needs whoever runs the space,
+            which a template asks of the space's settings beside this.
+          */
+          editable: !!stored && !(view.id in viewRegistry) && !(view.id in moduleRegistry.views()) && !stored.source,
+          fromSpace: !!stored?._fromSpace,
+        };
+      };
       // Not the slot's own page: that is what is shown with no choice, so it is no choice to list.
-      options: slotCandidates(slot.accepts, slotViewPool(), 'subject', slot.id)
-        .filter(({ view, when }) => when === '' && !slotOfViewId(view.id))
-        .map(({ view }) => {
-          const stored = templateStore.allTemplates().find((t) => t.id === view.id);
-          const draws = drawsOf(view.schema).find((entry) => entry.subject === slot.accepts.subject);
-          return {
-            id: view.id,
-            name: view.schema.meta?.name ?? view.id,
-            icon: view.schema.meta?.icon || 'square',
-            ...(draws?.entity ? { entity: draws.entity } : {}),
-            ...(draws?.kind ? { kind: draws.kind } : {}),
-            within: view.schema.meta?.within ?? [],
-            /*
-              Whether it can be edited where it is drawn: a stored copy, not a built-in, a module's or
-              one an installed app brought. One of the space's own also needs whoever runs the space,
-              which a template asks of the space's settings beside this.
-            */
-            editable: !!stored && !(view.id in viewRegistry) && !(view.id in moduleRegistry.views()) && !stored.source,
-            fromSpace: !!stored?._fromSpace,
-          };
-        }),
-      chosen: typeof chosen[slot.id] === 'string' ? (chosen[slot.id] as string) : '',
-    }));
+      const candidates = slotCandidates(slot.accepts, slotViewPool(), 'subject', slot.id).filter(
+        ({ view }) => !slotOfViewId(view.id),
+      );
+      return {
+        ...slot,
+        /*
+          Only views that fit whatever the slot shows. One that fits only some of it — a view for a
+          channel, in a slot for any record — answers there when a channel is shown, but listed it read
+          as a view for the slot itself, and every view for any record was listed under the inspector.
+        */
+        options: candidates.filter(({ when }) => when === '').map(({ view }) => optionOf(view)),
+        /*
+          Those views, in a slot for any record, are the record pages: one for each type of record
+          (a goal's, a work item's). They are not choices for the slot, but the sidebar lists each
+          under its shape, so it reads them here.
+        */
+        ...(slot.accepts.subject === 'record' && !slot.accepts.entity
+          ? { recordOptions: candidates.filter(({ when }) => when !== '').map(({ view }) => optionOf(view)) }
+          : {}),
+        chosen: typeof chosen[slot.id] === 'string' ? (chosen[slot.id] as string) : '',
+      };
+    });
   });
 
   /**

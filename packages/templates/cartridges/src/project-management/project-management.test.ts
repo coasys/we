@@ -172,38 +172,89 @@ describe('the bundle', () => {
     expect(errors).toEqual([]);
   });
 
-  it('has views that say they draw the space, so the plan slot can take them', () => {
+  it('has views that say what they draw, and are views', () => {
     for (const view of planViews) {
       expect(view.meta.role).toBe('view');
-      // Only the plan slot offers them: the other parts that show the space do not.
-      expect(view.meta.draws).toContainEqual({ subject: 'space', slot: 'plan' });
+      expect(view.meta.draws?.length).toBeGreaterThan(0);
       expect(view.meta.name).toBeTruthy();
       expect(view.meta.icon).toBeTruthy();
     }
   });
 
-  it('has the lists on their own, and a page for one record inside the lists that open it', () => {
+  it('has the lists draw the space in the plan slot, and a page for one record draw that record only', () => {
     const metaOf = (id: string) => planViews.find((v) => v.id === id)!.meta;
     for (const list of ['goals', 'backlog', 'board']) {
+      // Only the plan slot offers them: the other parts that show the space do not.
       expect(metaOf(list).draws).toEqual([{ subject: 'space', slot: 'plan' }]);
-      expect(metaOf(list).within).toBeUndefined();
+      expect(metaOf(list).contexts).toBeUndefined();
     }
-    // A page for a record draws that shape, so the record page and the inspector find it, and says where it sits.
-    expect(metaOf('goal').draws).toEqual([
-      { subject: 'record', entity: 'StateOfAffair' },
-      { subject: 'space', slot: 'plan' },
-    ]);
-    expect(metaOf('goal').within).toEqual(['project-management--goals']);
-    expect(metaOf('item').draws).toEqual([
-      { subject: 'record', entity: 'WorkItem' },
-      { subject: 'space', slot: 'plan' },
-    ]);
-    expect(metaOf('item').within).toEqual(['project-management--backlog', 'project-management--board']);
+    // A page for a record draws that shape, so the record page and the inspector find it. A page for one
+    // record does not draw the space.
+    expect(metaOf('goal').draws).toEqual([{ subject: 'record', entity: 'StateOfAffair' }]);
+    expect(metaOf('item').draws).toEqual([{ subject: 'record', entity: 'WorkItem' }]);
+    // Both suit a page and the inspector, so the inspector shows them for a record of their shape.
+    expect(metaOf('goal').contexts).toEqual(['page', 'panel']);
+    expect(metaOf('item').contexts).toEqual(['page', 'panel']);
+    for (const view of planViews) expect(view.meta).not.toHaveProperty('within');
   });
 
-  it('has every parent it names among its own views, so the sidebar can nest it', () => {
-    const ids = planViews.map((view) => `${BUNDLE_ID}--${view.id}`);
-    for (const view of planViews) for (const parent of view.meta.within ?? []) expect(ids).toContain(parent);
+  it('has views that read the record as subject.id, never the address', () => {
+    for (const view of [goalView, itemView]) {
+      const source = JSON.stringify(view);
+      expect(source).not.toContain('navigation.params');
+      expect(source).not.toContain('setParam');
+      expect(source).toContain('subject.id');
+    }
+  });
+
+  // The desktop app has no browser Back: the record page carries its own, as the generic page does.
+  // Only there: in the inspector the page is beside the canvas it was opened on.
+  it('gives a page for one record a Back of its own on the record page only', () => {
+    for (const view of [goalView, itemView]) {
+      const back = (view.children as SchemaNode[])[0] as {
+        type: string;
+        props: { condition: { $: string }; then: unknown };
+      };
+      expect(back.type).toBe('$if');
+      expect(back.props.condition.$).toBe("'record' in navigation.segments");
+      expect(JSON.stringify(back.props.then)).toContain('"$invoke":"navigation.back"');
+    }
+  });
+
+  it('opens every item and goal with navigation.navigate to the record page, never setParam', () => {
+    type Invoke = { $invoke?: string; args?: unknown[] };
+    /** Every invocation in a view, wherever it sits. */
+    const invokes = (value: unknown, found: Invoke[] = []): Invoke[] => {
+      if (Array.isArray(value)) value.forEach((entry) => invokes(entry, found));
+      else if (value && typeof value === 'object') {
+        if (typeof (value as Invoke).$invoke === 'string') found.push(value as Invoke);
+        Object.values(value).forEach((entry) => invokes(entry, found));
+      }
+      return found;
+    };
+    const opens = (view: string) =>
+      invokes(planViews.find((v) => v.id === view)).filter(
+        (call) => call.$invoke === 'navigation.navigate' && String(call.args?.[0]).startsWith('~/record/'),
+      );
+
+    // The lists open work and goals, and the goal page opens its own work and its smaller goals.
+    expect(opens('goals').map((call) => call.args?.[0])).toEqual(
+      expect.arrayContaining(['~/record/WorkItem', '~/record/StateOfAffair']),
+    );
+    expect(opens('backlog').map((call) => call.args?.[0])).toContain('~/record/WorkItem');
+    expect(opens('board').map((call) => call.args?.[0])).toContain('~/record/WorkItem');
+    expect(opens('goal').map((call) => call.args?.[0])).toEqual(
+      expect.arrayContaining(['~/record/WorkItem', '~/record/StateOfAffair']),
+    );
+    // Each link names the record's id as the query, which is the address the record page reads.
+    for (const view of planViews)
+      for (const call of opens(view.id))
+        expect(call.args?.[1]).toEqual({ $: expect.stringMatching(/^\{ query: \{ id: \w+\.id \} \}$/) });
+
+    // No view sets a parameter to open a record, and a pressed row never targets `view-plan` for one.
+    for (const view of planViews)
+      for (const call of invokes(view).filter((entry) => entry.$invoke === 'navigation.setParam'))
+        expect(['item', 'goal']).not.toContain(call.args?.[0]);
   });
 });
 
@@ -303,19 +354,13 @@ function draw(
   return out;
 }
 
-/** The record a sub-view is about: its subject when it was handed one, else the address, as the view reads it. */
-const recordId = (roots: Record<string, unknown>) => {
-  const { subject, navigation } = roots as {
-    subject: { type: string; id: string };
-    navigation: { params: { item?: string; goal?: string } };
-  };
-  return subject.type === 'record' ? subject.id : (navigation.params.item ?? navigation.params.goal);
-};
+/** The record a page is about: its subject, as the view reads it. */
+const recordId = (roots: Record<string, unknown>) => (roots as { subject: { id: string } }).subject.id;
 
 /** `handed`: the record is the subject, as the inspector and the record page hand it. Absent: the plan slot's. */
-const roots = (params: Record<string, string> = {}, handed?: { entity: string; id: string }) => ({
+const roots = (handed?: { entity: string; id: string }) => ({
   subject: handed ? { type: 'record', ...handed } : { type: 'space', id: 'space' },
-  navigation: { params, spacePath: '/space/plan' },
+  navigation: { params: {}, spacePath: '/space/plan' },
   workflows: { runs: { [FLOW]: runs }, moves: { [FLOW]: {} } },
 });
 
@@ -359,7 +404,7 @@ describe('the four views, drawn with the seed data', () => {
 
   it('draws one work item with its step, link, owner, due date and goal', () => {
     const item = items.find((w) => w.title === 'Link a second device from a QR code')!;
-    const { texts, hrefs } = draw(itemView, roots({ item: item.id }));
+    const { texts, hrefs } = draw(itemView, roots({ entity: 'WorkItem', id: item.id }));
     expect(texts).toContain(item.title);
     expect(texts).toContain(item.description);
     expect(hrefs).toContain('https://github.com/example/app/pull/47');
@@ -418,41 +463,25 @@ describe('the four views, drawn with the seed data', () => {
       expect(creates(view)).toEqual([{ entity: 'WorkItem', hasParent: false }]);
   });
 
-  it('draws nothing of a work item when none is chosen, and says how to open one', () => {
+  it('draws nothing of a work item when it is handed no record', () => {
     const { texts } = draw(itemView, roots());
     expect(texts).not.toContain('Link a second device from a QR code');
-    expect(texts).toContain('Open a work item from the Backlog or the Board to see it here.');
-  });
-
-  it('draws the same work item when it is handed the record, as the inspector and the record page do', () => {
-    const item = items.find((w) => w.title === 'Link a second device from a QR code')!;
-    const opened = draw(itemView, roots({ item: item.id })).texts;
-    const handed = draw(itemView, roots({}, { entity: 'WorkItem', id: item.id })).texts;
-    // One body: all that differs is the way back to the Backlog (the first word drawn), which a record
-    // handed over has no use for. "Backlog" is also a step, so the way back is the one extra.
-    expect(opened[0]).toBe('Backlog');
-    expect(handed).toEqual(opened.slice(1));
-    expect(handed).toContain(item.title);
   });
 
   it('draws one goal: its path, its progress, the work under it and the smaller goals', () => {
     const goal = goals.find((g) => g.title === 'Identity works on every device')!;
-    const { texts } = draw(goalView, roots({ goal: goal.id }));
+    const { texts } = draw(goalView, roots({ entity: 'StateOfAffair', id: goal.id }));
     expect(texts).toContain(goal.title);
     expect(texts).toContain('Launch the open beta');
     expect(texts).toContain('Link a second device from a QR code');
-    expect(texts).toContain('Goals');
     expect(texts).toContain('Add work item');
     // A leaf goal is not broken down yet, and says so.
     const leafGoal = goals.find((g) => g.title === 'Sign in with a passkey on a new phone');
-    if (leafGoal) expect(draw(goalView, roots({ goal: leafGoal.id })).texts).toContain('Not broken down yet.');
-  });
-
-  it('draws a goal handed as the record without the way back to the Goals page', () => {
-    const goal = goals.find((g) => g.title === 'Identity works on every device')!;
-    const { texts } = draw(goalView, roots({}, { entity: 'StateOfAffair', id: goal.id }));
-    expect(texts).toContain(goal.title);
-    expect(texts).not.toContain('Goals');
-    expect(draw(goalView, roots()).texts).toContain('Open a goal from the Goals page to see it here.');
+    if (leafGoal)
+      expect(draw(goalView, roots({ entity: 'StateOfAffair', id: leafGoal.id })).texts).toContain(
+        'Not broken down yet.',
+      );
+    // Handed no record it draws none.
+    expect(draw(goalView, roots()).texts).not.toContain(goal.title);
   });
 });

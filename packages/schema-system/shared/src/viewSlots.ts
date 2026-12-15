@@ -22,9 +22,9 @@
  * 1. **The reader's choice**, in the address (`?view-flow=<view id>`), so a shared link opens the
  *    same view and nobody else's default changes.
  * 2. **The community's choice**, `Space.slotViews[<slot id>]`, set in the space's settings.
- * 3. **The sub-view of the subject's shape**, for a slot that says `byShape`: a view that draws the
- *    record's entity and is `within` another view (`meta.within`) — a work item's own page, in the
- *    inspector.
+ * 3. **The view of the subject's shape**, for a slot that says `byShape`: a view that draws the
+ *    record's entity and says it suits a panel (`meta.contexts` has `'panel'`) — a work item's own
+ *    page, in the inspector.
  * 4. **The template's default**, `props.default`.
  *
  * A default that is a node is itself a view: the slot's own page, with the id `slot:<slot id>`, the
@@ -79,9 +79,10 @@ export interface ViewSlotProps {
   /** What the slot shows when nothing is chosen: a node of the template's, or a view's id. */
   default?: SchemaNode | string;
   /**
-   * For a slot that takes any record: show the sub-view of the record's shape (a view that draws its
-   * entity and says it is `within` another) when nothing is chosen, before `default`. The inspector
-   * says it, so a work item on a canvas is looked into with the work item's own page.
+   * For a slot that takes any record: show the view of the record's shape (a view that draws its
+   * entity and says it suits a panel, `meta.contexts`) when nothing is chosen, before `default`. The
+   * inspector says it, so a work item on a canvas is looked into with the work item's own page.
+   * A view that does not say `'panel'` never takes the slot over.
    */
   byShape?: boolean;
 }
@@ -352,11 +353,11 @@ function expandSlot(
       otherwise,
     );
 
-  // A sub-view of the subject's shape, for a slot that asks for it. Only one that names an entity: a
-  // view for any record has no shape to be found by.
+  // The view of the subject's shape, for a slot that asks for it. Only one that names an entity and
+  // says it suits a panel: a view for any record has no shape to be found by.
   const byShape = props.byShape
     ? candidates
-        .filter(({ view, when }) => when && (view.schema.meta?.within?.length ?? 0) > 0)
+        .filter(({ view, when }) => when && (view.schema.meta?.contexts ?? []).includes('panel'))
         .reduceRight<SchemaNode>(
           (rest, { view, when }) => ({
             type: '$if',

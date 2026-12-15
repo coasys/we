@@ -199,44 +199,43 @@ them, and every `view-<slot>` choice, on each navigation inside the space. No li
 `$if` and `$each` nodes, at the three places a host expands a template: its routes, its root node and
 its panels. The host's record page is a slot too (`registries/recordSlot.ts`).
 
-## Views inside views: an item view within a list view
+## A page for one record, opened from a list
 
-Some views are lists of one kind of record — Goals, the Backlog, the Board — and each record in
-them deserves a page of its own: a goal, a work item. That page is a **sub-view**, and nothing about
-it is a new mechanism: it is a view that draws a record, plus one line saying where it sits.
+Some views are lists of one kind of record: Goals, the Backlog, the Board. Each record in them
+deserves a page of its own: a goal, a work item. That page is a view that draws a record. Nothing
+about it is a new mechanism, and a list needs to declare nothing to reach it.
 
 ```ts
-// The Work item view, inside the Backlog and the Board:
+// The Work item view:
 meta: {
   role: 'view',
-  draws: [
-    { subject: 'record', entity: 'WorkItem' },   // the record page and the inspector hand it a record
-    { subject: 'space', slot: 'plan' },          // and its parents' part shows it when one is opened
-  ],
-  within: ['project-management--backlog', 'project-management--board'],
+  draws: [{ subject: 'record', entity: 'WorkItem' }],  // what it is handed: the record
+  contexts: ['page', 'panel'],                          // it suits a page and the inspector
 }
 ```
 
-- **Declared by the child.** `meta.within` lists the views a view is a sub-view of, by id (as they
-  land; a bundle's are `<bundle>--<piece>`). A parent names nothing: a view can gain a sub-view without
-  being edited, and a view with several parents (a work item in both the Backlog and the Board) is
-  written once. What it draws is `meta.draws`, as for any view: the shape is the one thing that
-  finds it.
-- **Found by shape.** Wherever a record is shown in a slot that takes any record, the sub-view that
-  draws its entity (and kind) is the default for it: the record page, which already looked for any
-  view that draws the type, and the inspector, whose slot says `byShape` (a `$viewSlot` prop). The
-  order in a `byShape` slot is the reader's choice in the address, the community's per-type choice,
-  the sub-view of the shape, then the slot's own default. Only a view with `within` is picked this
-  way: a view that merely draws a type (a call's page) is still chosen explicitly in the inspector.
-- **Opened from its parent** by showing it in the parent's slot (`?view-plan=<id>`) with the record in
-  the address (`?item=<id>`). The slot there hands the space as the subject, so a sub-view reads its
-  record as `subject.id` when it was handed one and from the address otherwise: one body, three
-  places. It says what it is to do with no record chosen.
-- **In the tree.** The sidebar's list of a bundle's views draws a sub-view as a row under each of its
-  parents, nested one level in the same `children` slot a bundle row uses, and not among the
-  top-level rows unless its parents are not listed. The row for a sub-view is the view's own: pressing it
-  shows the view, and its pencil edits it. `ViewSlotRow.options[].within` carries the declaration to
-  the sidebar.
+The pattern: the page reads `subject`, never the address. The list navigates: the record gets an
+address to share, and Back returns to the list. `draws` says what the view is handed, and nothing else.
+
+- **The list opens the record at the address it already has.** A row calls
+  `navigation.navigate('~/record/WorkItem', { query: { id: item.id } })`. The record page picks a
+  view by the entity it draws (`recordViewCandidates`) and hands it the record as `subject`. Do not
+  use `navigation.setParam` for this: it changes a parameter and not the path, so it does nothing on
+  a page that has no slot for the view, and it replaces the history entry, so Back skips the list.
+- **The page reads `subject.id` only.** It does not read `?item=` or any other parameter, and it
+  does not say it draws the space: a page for one record does not draw the space. The same body
+  works on the record page and in the inspector.
+- **In the inspector.** A `$viewSlot` that takes any record and says `byShape` shows, when nothing is
+  chosen, the view that draws the record's entity (and kind) and says `contexts` has `'panel'`. The
+  order is the reader's choice in the address, the community's per-type choice, the view of the
+  shape, then the slot's own default. A view that does not say `'panel'` (a call's page) is still
+  chosen explicitly in the inspector and never takes it over.
+- **In the tree.** The sidebar lists the page under its shape in Social DNA: the Goal view under the
+  Goal shape, the Work item view under Work item. The row is for finding the view and editing it
+  (its pencil), not for opening a page that has no record. The host offers these views to the tree
+  as `ViewSlotRow.recordOptions`: on a slot that takes any record, the views that draw one type of
+  record, each with its `entity`. They are not in `options`, because they are not choices for the
+  slot.
 
 ## Where to look
 

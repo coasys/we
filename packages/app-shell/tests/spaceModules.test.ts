@@ -196,6 +196,66 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
     expect(modules.members.viewSlots()[0].options.map((option) => option.id)).not.toContain('slot:flow');
   });
 
+  it('offers the views that draw one type of record apart from a record slot’s choices, for the sidebar', async () => {
+    const page = (id: string, draws: unknown[]) =>
+      ({
+        id,
+        meta: { role: 'view', name: id, description: '', icon: 'flag', draws },
+        type: 'Column',
+      }) as never;
+    moduleRegistry.unregister('notes');
+    register(
+      mod('notes', {
+        contributes: {
+          views: [
+            page('goal-page', [{ subject: 'record', entity: 'StateOfAffair' }]),
+            page('any-record', [{ subject: 'record' }]),
+            page('map', [{ subject: 'space' }]),
+          ],
+        },
+      }),
+    );
+    const { modules } = await build({
+      type: 'Column',
+      children: [
+        {
+          type: '$viewSlot',
+          props: {
+            id: 'inspector',
+            label: 'Inspector',
+            accepts: { subject: 'record' },
+            subject: { $: "{ type: 'record', id: '' }" },
+            default: { type: 'we-text', children: ['own'] },
+          },
+        },
+        {
+          type: '$viewSlot',
+          props: {
+            id: 'overview',
+            label: 'Overview',
+            accepts: { subject: 'space' },
+            subject: { $: "{ type: 'space' }" },
+            default: { type: 'we-text', children: ['own'] },
+          },
+        },
+      ],
+    });
+    const [inspector, overview] = modules.members.viewSlots();
+    // A choice for the slot fits whatever it shows: the view for any record, and not the goal's page.
+    // (The built-in views of the deployment's bundles are in the pool too, so look for these by id.)
+    const ids = (list?: { id: string }[]) => (list ?? []).map((option) => option.id);
+    expect(ids(inspector.options)).toContain('any-record');
+    expect(ids(inspector.options)).not.toContain('goal-page');
+    expect(ids(inspector.options)).not.toContain('map');
+    // The goal's page is offered per entity, with the entity it draws.
+    expect(inspector.recordOptions).toContainEqual(
+      expect.objectContaining({ id: 'goal-page', entity: 'StateOfAffair' }),
+    );
+    expect(ids(inspector.recordOptions)).not.toContain('any-record');
+    // A slot that does not take any record has no such list.
+    expect(overview.recordOptions).toBeUndefined();
+  });
+
   it('hands the rail the same row while nothing about its button changes', async () => {
     const { modules, h } = await build();
     // Read before the module arrives, as the rail has by then.

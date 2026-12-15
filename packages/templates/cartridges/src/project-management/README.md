@@ -40,25 +40,26 @@ type can carry, read by the sidebar, the shape page, pickers and kind labels thr
 
 ## Views
 
-All of them draw the space and sit in the `plan` slot (the page `/plan`), under the bundle's row. Each says
-`draws: [{ subject: 'space', slot: 'plan' }]`, so no other part that shows the space offers them. The
-sidebar names them plainly ("Goals", "Backlog", "Board", "Goal", "Work item"), and the page's bar shows the icon
-of the one on screen.
+Goals, Backlog and Board draw the space and sit in the `plan` slot (the page `/plan`), under the bundle's row.
+Each says `draws: [{ subject: 'space', slot: 'plan' }]`, so no other part that shows the space offers them. The
+page's bar shows the icon of the one on screen.
 
-Goal and Work item are **sub-views** (`meta.within`): the page for one record, inside the lists that open it.
-Each also draws a record of its shape (`{ subject: 'record', entity: 'StateOfAffair' }`, `'WorkItem'`), so it is
-also that record's page (`/record/WorkItem?id=…`) and what the inspector shows for it on a canvas. See
-`docs/architecture/views.md`, "Views inside views".
+Goal and Work item are pages for one record. Each says `draws: [{ subject: 'record', entity: 'StateOfAffair' }]`
+(`'WorkItem'`) and nothing else, and `contexts: ['page', 'panel']`. They read the record as `subject.id`, never the
+address. A list opens one with `navigation.navigate('~/record/WorkItem', { query: { id } })`, so the record has an
+address to share and Back returns to the list. The record page draws them, and so does the inspector on a canvas.
+The sidebar lists each under its shape in Social DNA ("Goal", "Work item"). See `docs/architecture/views.md`,
+"A page for one record, opened from a list".
 
 - **Goals** the goals as an outline with progress ("2 of 15 done") rolled up to each goal. **New goal** makes a
   goal at the top; **Add a smaller goal** and **Add work item** on a goal make one under it.
 - **Backlog** the work not done, in rank order, each with its link. **New work item** adds one, under no goal.
 - **Board** one column for each step, a card for each work item. **New work item** sits in the Backlog column.
   Where nothing exists yet, each page says what to do in one line.
-- **Goal** (in Goals) one goal: where it sits, how far it is, the work directly under it and the smaller goals
-  it breaks into. Opened from a goal's name, with `?goal=<id>`.
-- **Work item** (in Backlog and Board) one item: its fields, its link, a Back to Backlog button. Opened with
-  `?item=<id>`. As an inspector or a record page it is handed the record and has no back button.
+- **Goal** one goal: where it sits, how far it is, the work directly under it and the smaller goals
+  it breaks into. Opened from a goal's name at `/record/StateOfAffair?id=<id>`.
+- **Work item** one item: its fields, its link and its history. Opened from a row or a card at
+  `/record/WorkItem?id=<id>`. It has no back button of its own: the browser's Back returns to the list.
 
 ## What is not carried from SoA v1, and why
 

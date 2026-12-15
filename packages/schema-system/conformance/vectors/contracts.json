@@ -11141,7 +11141,25 @@
             "chosen": "",
             "id": "inspector",
             "label": "Inspector",
-            "options": []
+            "options": [],
+            "recordOptions": [
+              {
+                "editable": false,
+                "entity": "StateOfAffair",
+                "fromSpace": false,
+                "icon": "flag",
+                "id": "project-management--goal",
+                "name": "Goal"
+              },
+              {
+                "editable": false,
+                "entity": "WorkItem",
+                "fromSpace": false,
+                "icon": "check-square",
+                "id": "project-management--item",
+                "name": "Work item"
+              }
+            ]
           },
           {
             "accepts": {
@@ -11214,40 +11232,21 @@
                 "fromSpace": false,
                 "icon": "tree-structure",
                 "id": "project-management--goals",
-                "name": "Goals",
-                "within": []
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "flag",
-                "id": "project-management--goal",
-                "name": "Goal",
-                "within": ["project-management--goals"]
+                "name": "Goals"
               },
               {
                 "editable": false,
                 "fromSpace": false,
                 "icon": "list-numbers",
                 "id": "project-management--backlog",
-                "name": "Backlog",
-                "within": []
+                "name": "Backlog"
               },
               {
                 "editable": false,
                 "fromSpace": false,
                 "icon": "kanban",
                 "id": "project-management--board",
-                "name": "Board",
-                "within": []
-              },
-              {
-                "editable": false,
-                "fromSpace": false,
-                "icon": "check-square",
-                "id": "project-management--item",
-                "name": "Work item",
-                "within": ["project-management--backlog", "project-management--board"]
+                "name": "Board"
               }
             ]
           },

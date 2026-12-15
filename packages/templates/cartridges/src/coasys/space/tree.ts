@@ -397,13 +397,16 @@ const BUNDLE_VIEW_SLOT = 'plan';
 
 /** A bundle's views, as `{ slot, option }`, for its row to list. */
 const bundleViews = (bundle: string) =>
-  `${EVERY_VIEW}.filter(e, e.slot.id == '${BUNDLE_VIEW_SLOT}' && e.option.id in ${bundle}.views` +
-  // A sub-view is a row under its parent; it stands on its own only when none of its parents is listed here.
-  ` && !(e.option.within ?? []).exists(w, w in ${bundle}.views))`;
+  `${EVERY_VIEW}.filter(e, e.slot.id == '${BUNDLE_VIEW_SLOT}' && e.option.id in ${bundle}.views)`;
 
-/** The views within the one `entry` stands for, as `{ slot, option }`, for its row to list under it. */
-const subviewEntries = (entry: string) =>
-  `${EVERY_VIEW}.filter(s, s.slot.id == '${BUNDLE_VIEW_SLOT}' && ${entry}.option.id in (s.option.within ?? []))`;
+/**
+ * The pages for one record of a shape, as `{ slot, option }`, for the shape's row to list under it: the
+ * views that draw that type of record (a goal's page, a work item's), which a slot for any record
+ * offers as its `recordOptions`. They are listed to be found and edited. Pressing one opens nothing,
+ * since a page for a record needs a record.
+ */
+const recordPages = (shape: string) =>
+  `flat(spaceSettings.viewSlots.map(s, (s.recordOptions ?? []).filter(o, o.entity == ${shape}).map(o, { slot: s, option: o })))`;
 
 /**
  * The views the space has placed in its Space list, in its order, each as `{ slot, option }`. The list
@@ -439,17 +442,14 @@ const viewRow = (opts: {
   nested?: boolean;
   grab?: boolean;
   bare?: boolean;
-  /** The name the entry is bound to; a sub-view's row sits inside its parent's, so it needs its own. */
+  /** The name the entry is bound to; a page's row sits inside its shape's, so it needs its own. */
   as?: string;
-  /** An expression for the parent's view id, on a sub-view's row: the same view is a row under each parent. */
-  parent?: string;
-  /** Draw the views that are within this one under it. Only where the list is under a bundle. */
-  subviews?: boolean;
+  /** A page for one record, listed under its shape: edited where it is, and not opened (it needs a record). */
+  page?: boolean;
 }): SchemaNode => {
   const entry = opts.as ?? 'entry';
   const pair = viewPair(entry);
-  const key = `'${opts.placed ? 'placed' : 'view'}|' + ${pair}${opts.parent ? ` + '|' + ${opts.parent}` : ''}`;
-  const subs = opts.subviews ? subviewEntries(entry) : '';
+  const key = `'${opts.placed ? 'placed' : opts.page ? 'page' : 'view'}|' + ${pair}`;
   return treeRow({
     ...(opts.nested ? { nested: true } : {}),
     ...(opts.grab ? { grab: true } : {}),
@@ -480,28 +480,21 @@ const viewRow = (opts: {
               $: `shell && ${entry}.option.editable && (!${entry}.option.fromSpace || spaceSettings.canAdministerCurrentSpace)`,
             },
             onClick: [
-              ...showViewIn(`${entry}.slot.id`, `${entry}.option.id`),
+              // A page for a record is not shown in a slot first: it needs a record, and the editor opens on the view itself.
+              ...(opts.page ? [] : showViewIn(`${entry}.slot.id`, `${entry}.option.id`)),
               { $invoke: 'shell.editView', args: [{ $: `${entry}.option.id` }] },
             ],
           },
         ],
-    ...(opts.subviews
-      ? {
-          // Under its parent: a row for each view within it, one level in, opened by its caret.
-          expandable: { $: `count(${subs}) > 0` },
-          open: { $: `(${key}) in ${OPEN}` },
-          onOpenChange: { $toggleLocalIn: 'openRows', value: { $: key } },
-          children: [
-            {
-              type: '$each',
-              props: { items: { $: subs }, as: 'sub' },
-              children: [viewRow({ nested: true, bare: true, as: 'sub', parent: `${entry}.option.id` })],
-            },
-          ],
-        }
-      : {}),
   });
 };
+
+/** The rows of the pages for one record of a shape, one level in under the shape's row. */
+const recordPageRows = (shape: string): SchemaNode => ({
+  type: '$each',
+  props: { items: { $: recordPages(shape) }, as: 'page' },
+  children: [viewRow({ nested: true, bare: true, as: 'page', page: true })],
+});
 
 /**
  * A list of view rows. For whoever runs the space they are dragged: a row's glyph and label are its
@@ -521,9 +514,9 @@ const viewList = (entries: string, under: boolean, bare = false): SchemaNode => 
             type: 'div',
             // A native box: `we-sortable` reads `data-we-id` from the DOM. Not a tab stop of its own: the tree's rows are.
             props: { 'data-we-id': { $: VIEW_PAIR }, tabindex: -1, style: { width: '100%' } },
-            children: [viewRow({ placed, grab: true, bare, subviews: under })],
+            children: [viewRow({ placed, grab: true, bare })],
           }
-        : viewRow({ placed, nested: under, bare, subviews: under }),
+        : viewRow({ placed, nested: under, bare }),
     ],
   });
   return {
@@ -683,6 +676,11 @@ const bundleRow = (opts: {
             label: { $: 'recordTypes.displays[shape].label ?? shape' },
             icon: { $: SHAPE_ICON },
             iconColor: { $: kindGlyph('shape') },
+            // Under it, the pages for one record of this shape: found here, and edited by their pencil.
+            expandable: { $: `count(${recordPages('shape')}) > 0` },
+            open: { $: `('dna|${MODEL}|' + shape) in ${OPEN}` },
+            onOpenChange: { $toggleLocalIn: 'openRows', value: { $: `'dna|${MODEL}|' + shape` } },
+            children: [recordPageRows('shape')],
           }),
         ],
       },

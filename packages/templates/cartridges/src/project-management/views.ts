@@ -6,23 +6,21 @@ import { FLOW, STEPS } from './model.ts';
 
 /**
  * Project management's views: three lists — the goals outline, the backlog, the board — and a page for
- * one record of each kind, which sits inside the lists that open it: a goal (in Goals) and a work item
- * (in the Backlog and the Board).
+ * one record of each kind: a goal and a work item.
  *
  * They read the two record types of the bundle — `StateOfAffair`, the goal, and `WorkItem` — and its
  * `Work` flow. A goal's parts hang under it by the same containment every record has (`partOf`), so
  * the tree needs no relation of its own: a state of affairs sits under a state of affairs, a work item
  * under one, and a work item is always a leaf.
  *
- * Each is a view of the `plan` slot, which draws the space (`meta.draws`): the sidebar lists them under
- * the bundle's row, and pressing one shows it there (`view-plan`). They move between each other the
- * same way, so a view needs no page of its own. The open work item is `?item=<id>`, the open goal
- * `?goal=<id>`.
+ * The three lists are views of the `plan` slot, which draws the space (`meta.draws`): the sidebar lists
+ * them under the bundle's row, and pressing one shows it there (`view-plan`).
  *
- * The two record pages are sub-views (`meta.within`, `meta.draws` a record of their shape): the sidebar
- * lists each under its lists, the inspector shows them for a goal or a work item, and the record page
- * (`/record/WorkItem?id=`) is theirs too. They read the record as `subject.id` where handed one, and
- * from the address where opened in the plan slot (`RECORD_ID`). See docs/architecture/views.md.
+ * The two record pages draw a record of their shape and nothing else (`meta.draws`). The record page
+ * (`/record/WorkItem?id=`) and the inspector hand them the record as `subject`, and they read only
+ * `subject.id`, never the address. A list opens one with `navigation.navigate` to the record's own
+ * address, so the record can be shared and Back returns to the list. The sidebar lists each under its
+ * shape in Social DNA. See docs/architecture/views.md.
  *
  * The grammar has no recursion, so the outline is drawn to `DEPTH` levels of goals, written out once
  * by `goalLevel`. Five levels is deeper than a plan is usually read; a host source that hands the
@@ -170,17 +168,20 @@ const stepBadge = (item: string): SchemaNode => ({
   children: [{ $: NO_STEP(item) }],
 });
 
-/** Open a work item: its view in the plan slot, with `?item=` naming it. */
-const openItem = (item: string): SchemaProp => [
-  { $invoke: 'navigation.setParam', args: ['item', { $: `${item}.id` }] },
-  { $invoke: 'navigation.setParam', args: [`view-${PLAN_SLOT}`, viewId('item')] },
-];
+/**
+ * Open a record at the address it already has: `~/record/<Entity>?id=`. The record page draws the view
+ * that draws the entity. A new history entry is made, so Back returns to the list.
+ */
+const openRecord = (entity: string, record: string): SchemaProp => ({
+  $invoke: 'navigation.navigate',
+  args: [`~/record/${entity}`, { $: `{ query: { id: ${record}.id } }` }],
+});
 
-/** Open a goal: its view in the plan slot, with `?goal=` naming it. */
-const openGoal = (goal: string): SchemaProp => [
-  { $invoke: 'navigation.setParam', args: ['goal', { $: `${goal}.id` }] },
-  { $invoke: 'navigation.setParam', args: [`view-${PLAN_SLOT}`, viewId('goal')] },
-];
+/** Open a work item at its own address. */
+const openItem = (item: string): SchemaProp => openRecord('WorkItem', item);
+
+/** Open a goal at its own address. */
+const openGoal = (goal: string): SchemaProp => openRecord('StateOfAffair', goal);
 
 /** Show another of the four views in the plan slot. */
 const showPlanView = (piece: string): SchemaProp => ({
@@ -234,25 +235,24 @@ const tabs = (): SchemaNode => ({
   })),
 });
 
-/** What every view says about itself: a view of the plan slot, which draws the space. */
+/**
+ * What every view says about itself. A list draws the space, in the plan slot alone: the other parts
+ * that show the space do not offer it. A page for one record draws that record and nothing else, and
+ * suits a page and the inspector.
+ */
 const planMeta = (
   name: string,
   description: string,
   iconName: string,
-  /** For a page about one record: the shape it draws, and the list views it is within. */
-  sub?: { entity: string; within: string[] },
+  /** For a page about one record: the entity it draws. */
+  record?: string,
 ): TemplateSchema['meta'] => ({
   name,
   description,
   icon: iconName,
   role: 'view',
-  draws: [
-    // The record, from the record page and the inspector, which find it by this shape.
-    ...(sub ? [{ subject: 'record' as const, entity: sub.entity }] : []),
-    // The space, in the plan slot alone: the other parts that show the space do not offer these views.
-    { subject: 'space' as const, slot: PLAN_SLOT },
-  ],
-  ...(sub ? { within: sub.within } : {}),
+  draws: record ? [{ subject: 'record' as const, entity: record }] : [{ subject: 'space' as const, slot: PLAN_SLOT }],
+  ...(record ? { contexts: ['page' as const, 'panel' as const] } : {}),
   requires: {
     catalogs: { core: '^1' },
     contracts: { 'record-types': '^0.6', navigation: '^0.5', workflows: '^0.3' },
@@ -914,26 +914,27 @@ export const boardView = planPage({
 // ─── A work item ────────────────────────────────────────────────────────────────────────────────
 
 /**
- * The record a sub-view is about. The inspector and the record page hand it the record as its subject;
- * opened from its parent in the plan slot, which hands the space, it is the address's `?item=` / `?goal=`.
+ * The record a page is about. The record page and the inspector hand it the record as `subject`; the
+ * page never reads the address.
  */
-const RECORD_ID = (param: string) => `(subject.type == 'record' ? subject.id : navigation.params.${param})`;
-const ITEM_ID = RECORD_ID('item');
-const GOAL_ID = RECORD_ID('goal');
+const RECORD_ID = 'subject.id';
 
-/** The way back to a list, for a sub-view opened from one. Nothing where it was handed the record. */
-const backTo = (piece: string, label: string): SchemaNode =>
-  show(`subject.type != 'record'`, {
-    type: 'Row',
-    props: { gap: '100', px: '500', pt: '200' },
-    children: [
-      {
-        type: 'we-button',
-        props: { variant: 'ghost', size: 'sm', onClick: showPlanView(piece) },
-        children: [icon('arrow-left'), label],
-      },
-    ],
-  });
+/**
+ * Back to where the page was opened from: the list navigated here, so it is the entry before. On the
+ * record page only, as the generic record page has it: the desktop app has no browser Back, and the
+ * inspector is beside the page it was opened on.
+ */
+const back: SchemaNode = show(`'record' in navigation.segments`, {
+  type: 'Row',
+  props: { px: '500', pt: '200' },
+  children: [
+    {
+      type: 'we-button',
+      props: { variant: 'ghost', size: 'sm', onClick: { $invoke: 'navigation.back' } },
+      children: [icon('arrow-left'), 'Back'],
+    },
+  ],
+});
 
 const field2 = (label: string, value: SchemaNode): SchemaNode => ({
   type: 'Column',
@@ -972,10 +973,7 @@ const section = (label: string, children: SchemaNode[]): SchemaNode => ({
 export const itemView: TemplateSchema & { id: string } = {
   schemaVersion: 2,
   id: 'item',
-  meta: planMeta('Work item', 'One work item: its step, owner, link and history', 'check-square', {
-    entity: 'WorkItem',
-    within: [viewId('backlog'), viewId('board')],
-  }),
+  meta: planMeta('Work item', 'One work item: its step, owner, link and history', 'check-square', 'WorkItem'),
   type: 'Column',
   props: { width: '100%', height: '100%' },
   $localState: { history: { type: 'boolean', initial: false } },
@@ -984,18 +982,14 @@ export const itemView: TemplateSchema & { id: string } = {
     one: {
       entity: 'WorkItem',
       dataset: '$currentDataset',
-      where: { id: { $: ITEM_ID } },
+      where: { id: { $: RECORD_ID } },
       include: { partOf: true, extractedFrom: true },
       limit: 1,
-      when: { $: ITEM_ID },
+      when: { $: RECORD_ID },
     },
   },
   children: [
-    backTo('backlog', 'Backlog'),
-    show(
-      `!(${ITEM_ID})`,
-      muted('Open a work item from the Backlog or the Board to see it here.', { px: '500', py: '300' }),
-    ),
+    back,
     {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '300', gap: '300' },
@@ -1167,10 +1161,12 @@ export const itemView: TemplateSchema & { id: string } = {
 export const goalView: TemplateSchema & { id: string } = {
   schemaVersion: 2,
   id: 'goal',
-  meta: planMeta('Goal', 'One goal: how far it is, the work under it and the smaller goals it breaks into', 'flag', {
-    entity: 'StateOfAffair',
-    within: [viewId('goals')],
-  }),
+  meta: planMeta(
+    'Goal',
+    'One goal: how far it is, the work under it and the smaller goals it breaks into',
+    'flag',
+    'StateOfAffair',
+  ),
   type: 'Column',
   props: { width: '100%', height: '100%' },
   $localState: {
@@ -1182,15 +1178,14 @@ export const goalView: TemplateSchema & { id: string } = {
     one: {
       entity: 'StateOfAffair',
       dataset: '$currentDataset',
-      where: { id: { $: GOAL_ID } },
+      where: { id: { $: RECORD_ID } },
       include: { partOf: true },
       limit: 1,
-      when: { $: GOAL_ID },
+      when: { $: RECORD_ID },
     },
   },
   children: [
-    backTo('goals', 'Goals'),
-    show(`!(${GOAL_ID})`, muted('Open a goal from the Goals page to see it here.', { px: '500', py: '300' })),
+    back,
     {
       type: 'Column',
       props: { flex: '1', minHeight: '0', overflowY: 'auto', px: '500', py: '300', gap: '300' },

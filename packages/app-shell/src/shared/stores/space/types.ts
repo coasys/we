@@ -220,6 +220,17 @@ export type LauncherRow = {
  */
 export type LiveRows<T> = LiveQuery<Page<T>>;
 
+/** A view a slot can take, as a switcher or the space's settings list it. */
+export interface ViewSlotOption {
+  id: string;
+  name: string;
+  icon: string;
+  entity?: string;
+  kind?: string;
+  editable: boolean;
+  fromSpace: boolean;
+}
+
 /** One view slot of the space template on screen, as a switcher or the space's settings list it. */
 export interface ViewSlotRow {
   id: string;
@@ -229,17 +240,12 @@ export interface ViewSlotRow {
    * The views that fit, each with the entity and kind it draws where it names them, whether it can be
    * edited where it is drawn, and whether it is the space's own (which only whoever runs it may change).
    */
-  options: {
-    id: string;
-    name: string;
-    icon: string;
-    entity?: string;
-    kind?: string;
-    editable: boolean;
-    fromSpace: boolean;
-    /** The views it is a sub-view of (`meta.within`): the sidebar lists it under each. Empty for most. */
-    within: string[];
-  }[];
+  options: ViewSlotOption[];
+  /**
+   * For a slot that takes any record: the views that draw one type of record (a work item's page), each
+   * with its `entity`. Not choices for the slot, so not in `options`; the sidebar lists each under its shape.
+   */
+  recordOptions?: ViewSlotOption[];
   /** The community's choice for the slot, or '' for the template's own. */
   chosen: string;
 }

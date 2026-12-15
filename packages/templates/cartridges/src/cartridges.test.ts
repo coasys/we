@@ -1426,7 +1426,7 @@ describe('the Coasys cartridge', () => {
       expect(pairs(inSpace)).toEqual(['canvas|my-map', 'plan|my-map']);
     });
 
-    it("draws a sub-view as a row under each of its parents, and not among the bundle's top rows", () => {
+    it('lists the pages for one record under their shape in Social DNA, to be found and edited, not opened', () => {
       const evaluate = (source: string, roots: Record<string, unknown>) =>
         evaluateExpression(parseExpression(source), {
           root: (name) => ({ bound: name in roots, value: roots[name] }),
@@ -1436,13 +1436,18 @@ describe('the Coasys cartridge', () => {
               ?.impl(args, { context: {}, stores: {} }),
         });
       const brought = ['pm--goals', 'pm--goal', 'pm--backlog', 'pm--board', 'pm--item'];
-      const within: Record<string, string[]> = {
-        'pm--goal': ['pm--goals'],
-        'pm--item': ['pm--backlog', 'pm--board'],
-      };
-      const option = (id: string) => ({ id, name: id, within: within[id] });
+      const option = (id: string, entity?: string) => ({ id, name: id, ...(entity ? { entity } : {}) });
       const roots = {
-        spaceSettings: { viewSlots: [{ id: 'plan', options: brought.map(option) }] },
+        spaceSettings: {
+          viewSlots: [
+            { id: 'plan', options: ['pm--goals', 'pm--backlog', 'pm--board'].map((id) => option(id)) },
+            {
+              id: 'inspector',
+              options: [],
+              recordOptions: [option('pm--goal', 'StateOfAffair'), option('pm--item', 'WorkItem')],
+            },
+          ],
+        },
         weApp: { bundles: { installed: [{ id: 'pm', views: brought }] } },
         bundle: { id: 'pm', views: brought },
       };
@@ -1453,17 +1458,17 @@ describe('the Coasys cartridge', () => {
       // After the All row: the bundles' rows.
       const [, bundleEach] = sections()[2].tree.children as Node[];
       const top = look(bundleEach, (n) => n.type === '$each' && n.props?.as === 'entry')!;
-      const subs = look(bundleEach, (n) => n.type === '$each' && n.props?.as === 'sub')!;
+      // The lists are the bundle's views; the pages for one record are not among them, and need no parent.
       expect(ids(top)).toEqual(['pm--goals', 'pm--backlog', 'pm--board']);
-      const under = (parent: string) => ids(subs, { entry: { option: { id: parent } } });
-      expect(under('pm--goals')).toEqual(['pm--goal']);
-      expect(under('pm--backlog')).toEqual(['pm--item']);
-      expect(under('pm--board')).toEqual(['pm--item']);
-      // The same view is one row under each parent, so the row's value says which.
-      expect(JSON.stringify(subs)).toContain("'|' + entry.option.id");
-      // A sub-view has nothing within it, so its row has no children of its own.
-      expect(under('pm--goal')).toEqual([]);
-      expect(under('pm--item')).toEqual([]);
+      // Each page is a row under the row of its shape, in the same list the shape rows are in.
+      const pages = look(bundleEach, (n) => n.type === '$each' && n.props?.as === 'page')!;
+      expect(ids(pages, { shape: 'StateOfAffair' })).toEqual(['pm--goal']);
+      expect(ids(pages, { shape: 'WorkItem' })).toEqual(['pm--item']);
+      expect(ids(pages, { shape: 'Note' })).toEqual([]);
+      // Its row is its own: not opened (`page|`, which no press acts on), and edited by its pencil.
+      expect(JSON.stringify(pages)).toContain("'page|' + page.slot.id + '|' + page.option.id");
+      expect(JSON.stringify(pages)).toContain('Edit this view');
+      expect(JSON.stringify(pages)).not.toContain('view-');
     });
 
     it("names a bundle's views plainly, and the space's own by their part", () => {
@@ -2223,7 +2228,7 @@ describe('the Coasys cartridge', () => {
       The lane on the right holds the inspector and the space's settings in one place, as tabs, both
       closed until opened, and folds while neither is.
     */
-    it("finds the inspector's view by the shape of the record, among the views that sit within another", () => {
+    it("finds the inspector's view by the shape of the record, among the views that suit a panel", () => {
       const panels = (coasys.spaceTemplate.meta as { panels: { id: string; node?: Node }[] }).panels;
       const slots = panels.flatMap((panel) =>
         panel.node ? [findNode(panel.node, (n) => n.type === '$viewSlot')].filter((n): n is Node => !!n) : [],

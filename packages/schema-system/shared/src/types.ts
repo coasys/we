@@ -261,13 +261,12 @@ export type TemplateMeta = {
   draws?: ViewDraws[];
 
   /**
-   * The views this one is a sub-view of, by id: a page for one record (a goal, a work item) inside the
-   * list views that open it. Declared by the child, so a view gains a sub-view without being edited.
-   * A sub-view that draws a record is the default for that shape in a slot that says `byShape` (the
-   * inspector), is listed under each of its parents in the sidebar, and is opened from them in their
-   * slot. See `viewSlots.ts` and docs/architecture/views.md.
+   * Where the view suits being drawn: `'page'` is a page of its own (the record page), `'panel'` is a
+   * panel beside something else (the inspector). Absent means a page. A slot that says `byShape` shows,
+   * for a record, the view that draws its entity and says `'panel'`. A call's page does not say it, so
+   * it never takes the inspector over. See `viewSlots.ts` and docs/architecture/views.md.
    */
-  within?: string[];
+  contexts?: ('page' | 'panel')[];
 
   /**
    * How this template draws one record, by type: `'Entity'` or `'Entity:kind'` to a view node, or to

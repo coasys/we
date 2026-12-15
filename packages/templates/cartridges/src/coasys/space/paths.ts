@@ -253,7 +253,7 @@ export const viewSlot = (
   accepts: ViewDraws,
   subject: string,
   node: SchemaNode,
-  /** `byShape`: a record shows the sub-view of its shape before `node` (the inspector). */
+  /** `byShape`: a record shows the view of its shape that suits a panel before `node` (the inspector). */
   opts: { byShape?: boolean } = {},
 ): SchemaNode => ({
   type: '$viewSlot',
