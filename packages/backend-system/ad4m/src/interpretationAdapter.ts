@@ -34,9 +34,10 @@ import type {
   TranscriptTurn,
   WatchRequest,
 } from '@we/backend-shared';
-import { trace } from '@we/backend-shared';
+import { CORE_RECORD_NAMESPACE, trace } from '@we/backend-shared';
 import { getEntity, getEntityForDataset, getEntityTargetClass, getRegisteredEntityNames } from '@we/entities';
 
+import { RDF_TYPE } from './iris';
 import { recordMissingMethod } from './missingMethods';
 import { readShapeProperties } from './perspectiveHelpers';
 import { parentPredicate, predicateOfRelation } from './relationPredicates';
@@ -81,7 +82,7 @@ const filingNode = (watchId: string) => `ad4m://autoprocessor/${watchId}/filing`
 
 /** Where a turn's words live, and what marks a child as one rather than any other block. */
 const TEXT_PREDICATE = 'we://text';
-const TEXT_BLOCK_FLAG = { predicate: 'we://flag', value: 'we://text_block' } as const;
+const TEXT_BLOCK_TYPE = { predicate: RDF_TYPE, value: `${CORE_RECORD_NAMESPACE}TextBlock` } as const;
 /** The link from a thread's subject to every response under it — see {@link transcriptScopeQuery}. */
 const THREAD_PREDICATE = 'we://thread';
 /** Where a text line records how it came to be — see {@link transcriptScopeQuery}. */
@@ -1623,14 +1624,14 @@ function createLinkedInterpretationPort(selfId?: () => string | undefined) {
  * under that line, at any depth, one link each — so the replies are one hop from the lines rather
  * than a walk down `we://response`. A `UNION` rather than a `?` path, so every predicate is written
  * out as a full IRI, which is what the executor reads a query's predicates from. A call held about a
- * line is in its thread too, and is not a text block, so the flag below leaves it out.
+ * line is in its thread too, and is not a text block, so the type statement below leaves it out.
  */
 export function transcriptScopeQuery(parentId: string, childPredicate: string): string {
   return `SELECT ?speaker ?text ?timestamp WHERE {
   { <${parentId}> <${childPredicate}> ?m . }
   UNION
   { <${parentId}> <${childPredicate}> ?line . ?line <${THREAD_PREDICATE}> ?m . }
-  ?m <${TEXT_BLOCK_FLAG.predicate}> <${TEXT_BLOCK_FLAG.value}> .
+  ?m <${TEXT_BLOCK_TYPE.predicate}> <${TEXT_BLOCK_TYPE.value}> .
   ?m <${TEXT_SOURCE_PREDICATE}> ?source .
   FILTER(?source IN (${INPUT_SOURCES.map((source) => `"${source}"`).join(', ')}))
   ?m <${TEXT_PREDICATE}> ?text .

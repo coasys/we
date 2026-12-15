@@ -410,6 +410,18 @@
       "group": "runtime-admin",
       "kind": "state"
     },
+    "runtimeStore.canUpgradeRecords": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.recordUpgrades": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
+    "runtimeStore.recordUpgradeStatus": {
+      "group": "runtime-admin",
+      "kind": "state"
+    },
     "runtimeStore.pendingConsent": {
       "group": "runtime-admin",
       "kind": "state"
@@ -527,6 +539,15 @@
       "group": "runtime-admin",
       "kind": "action",
       "ambient": true
+    },
+    "runtimeStore.checkRecordUpgrades": {
+      "group": "runtime-admin",
+      "kind": "action"
+    },
+    "runtimeStore.upgradeRecords": {
+      "group": "runtime-admin",
+      "kind": "action",
+      "destructive": true
     },
     "runtimeStore.approveConsent": {
       "group": "runtime-admin",

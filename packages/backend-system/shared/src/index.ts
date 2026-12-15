@@ -131,6 +131,28 @@ export {
   workflowIri,
 } from './recordIris';
 export type { IriOptions, ManifestIris } from './recordIris';
+export {
+  blank,
+  canonicalDouble,
+  canonicalJson,
+  closedOptions,
+  iri,
+  literal,
+  propertyAnnotations,
+  propertyDatatype,
+  rdfList,
+  REC,
+  recordIri,
+  RECORDS_NAMESPACE,
+  recordTriples,
+  recordTypeTriples,
+  relationAnnotations,
+  TERM,
+  toNQuads,
+  typeAnnotations,
+  valueTerm,
+} from './recordRdf';
+export type { RecordInput, Term, Triple } from './recordRdf';
 
 /**
  * How one record names another that lives in a different dataset — the address a gathered item, an
@@ -205,6 +227,8 @@ export type {
   DataBindingDeps,
   EntityHintState,
   ProfileDirectoryPort,
+  RecordUpgrade,
+  RecordUpgradePort,
   ReferencePort,
   Referrer,
   SchemaPort,

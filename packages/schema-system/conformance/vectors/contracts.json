@@ -1531,10 +1531,6 @@
                       }
                     },
                     "relations": {},
-                    "flag": {
-                      "predicate": "we://flag",
-                      "value": "we://shape/sighting"
-                    },
                     "extractable": true
                   }
                 }
@@ -1778,10 +1774,6 @@
                       }
                     },
                     "relations": {},
-                    "flag": {
-                      "predicate": "we://flag",
-                      "value": "we://shape/sighting"
-                    },
                     "extractable": true
                   }
                 }

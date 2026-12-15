@@ -240,7 +240,6 @@ const SIGHTING = {
           seenAt: { type: 'string', predicate: 'we://shape/sighting/seen_at' },
         },
         relations: {},
-        flag: { predicate: 'we://flag', value: 'we://shape/sighting' },
         extractable: true,
       },
     },

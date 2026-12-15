@@ -374,6 +374,7 @@ function mountShell(): Stores {
       sessionStore,
       shellStore,
       prompts,
+      datasets: () => datasetStore.datasets(),
     });
     const modelAdminStore = createModelAdminStore({ reactivity: solidReactivity, platform, sessionStore, shellStore });
     const { store: datasetStore, lends: datasetLends } = createDatasetStore({
