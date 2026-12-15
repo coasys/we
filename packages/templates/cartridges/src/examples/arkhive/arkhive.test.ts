@@ -44,6 +44,13 @@ describe('the Arkhive example', () => {
     expect((bundle.templates ?? []).flatMap((template) => errorsOf(template, asCarried))).toEqual([]);
   });
 
+  it('names the space it changes by the one id a space has', () => {
+    // A read of a field the space does not carry is empty, and the save it was for is refused.
+    const reads = JSON.stringify(bundle.templates).match(/currentSpace\.\w*[iI]d\b/g) ?? [];
+    expect(reads.length).toBeGreaterThan(0);
+    expect([...new Set(reads)]).toEqual(['currentSpace.id']);
+  });
+
   it('has valid parts, each with a sample to draw', () => {
     expect(arkhive.parts.flatMap((part) => errorsOf(part))).toEqual([]);
     for (const part of arkhive.parts) expect(part.meta?.sample, part.id).toBeDefined();
