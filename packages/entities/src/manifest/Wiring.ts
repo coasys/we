@@ -31,7 +31,6 @@ import type { CoreEntityDef } from './defs';
 export const Wiring: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://wiring' },
     appendOnly: true,
     properties: {
       /** The app whose slots these are, by its id. */

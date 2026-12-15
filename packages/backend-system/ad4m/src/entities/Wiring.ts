@@ -34,12 +34,12 @@ import { Ad4mModel, Flag, Model, Property } from '@coasys/ad4m';
  *
  * Vocabulary, like {@link Role}: nobody replies to a wiring.
  */
-@Model({ name: 'Wiring' })
+@Model({ name: 'Wiring', namespace: 'we://' })
 export class Wiring extends Ad4mModel {
   /** Append-only: once written, a record of this type is never edited or deleted. */
   static readonly appendOnly = true;
 
-  @Flag({ through: 'we://flag', value: 'we://wiring' })
+  @Flag({ through: 'http://www.w3.org/1999/02/22-rdf-syntax-ns#type', value: 'we://Wiring' })
   flag: string = '';
 
   /** The app whose slots these are, by its id. */

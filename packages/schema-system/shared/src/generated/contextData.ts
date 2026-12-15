@@ -1811,6 +1811,16 @@ export const contextData: ContextData = {
       relations: [],
     },
     {
+      name: 'Wiring',
+      className: 'Wiring',
+      extends: 'Ad4mModel',
+      fields: [
+        { name: 'bundle', type: 'string', predicate: 'we://wired_bundle', required: true },
+        { name: 'slots', type: 'json', predicate: 'we://wired_slots', required: true },
+      ],
+      relations: [],
+    },
+    {
       name: 'Policy',
       className: 'Policy',
       extends: 'Ad4mModel',
@@ -2529,8 +2539,9 @@ export const contextData: ContextData = {
         viewSlots: { type: 'array' },
         policy: {
           type: 'object',
-          properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
+          properties: ['loaded', 'enforced', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
         },
+        wirings: { type: 'array' },
       },
       actions: ['prepareSpaceImage', 'setViewVisible', 'setModuleVisible', 'setMyModuleSetting'],
       homes: {
@@ -2543,6 +2554,7 @@ export const contextData: ContextData = {
         setModuleVisible: 'spaceStore',
         setMyModuleSetting: 'spaceStore',
         policy: 'policyStore',
+        wirings: 'policyStore',
       },
       needsArgs: ['prepareSpaceImage', 'setViewVisible', 'setModuleVisible', 'setMyModuleSetting'],
     },
@@ -2694,7 +2706,7 @@ export const contextData: ContextData = {
         },
         moves: { type: 'object' },
       },
-      actions: ['start', 'move', 'withdraw', 'loadMoves', 'save', 'remove'],
+      actions: ['start', 'move', 'reject', 'abstain', 'withdraw', 'loadMoves', 'save', 'remove'],
       homes: {
         workflowsAvailable: 'workflowStore',
         capabilities: 'workflowStore',
@@ -2706,6 +2718,8 @@ export const contextData: ContextData = {
         moves: 'workflowStore',
         start: 'workflowStore',
         move: 'workflowStore',
+        reject: 'workflowStore',
+        abstain: 'workflowStore',
         withdraw: 'workflowStore',
         loadMoves: 'workflowStore',
         save: 'workflowStore',
@@ -2713,7 +2727,7 @@ export const contextData: ContextData = {
       },
       ambient: ['loadMoves'],
       destructive: ['remove'],
-      needsArgs: ['start', 'move', 'withdraw', 'loadMoves', 'save', 'remove'],
+      needsArgs: ['start', 'move', 'reject', 'abstain', 'withdraw', 'loadMoves', 'save', 'remove'],
     },
     {
       name: 'history',
@@ -4731,7 +4745,15 @@ export const contextData: ContextData = {
     {
       name: 'weApp.policy',
       state: {},
-      actions: ['createRole', 'grantRole', 'revokeRole', 'setPolicyPreset', 'setPolicyRule', 'removePolicyRule'],
+      actions: [
+        'createRole',
+        'grantRole',
+        'revokeRole',
+        'setPolicyPreset',
+        'setPolicyRule',
+        'removePolicyRule',
+        'rewire',
+      ],
       homes: {
         createRole: 'policyStore',
         grantRole: 'policyStore',
@@ -4739,12 +4761,14 @@ export const contextData: ContextData = {
         setPolicyPreset: 'policyStore',
         setPolicyRule: 'policyStore',
         removePolicyRule: 'policyStore',
+        rewire: 'policyStore',
       },
       groups: {
         createRole: 'space-settings',
         grantRole: 'space-settings',
         removePolicyRule: 'space-settings',
         revokeRole: 'space-settings',
+        rewire: 'space-settings',
         setPolicyPreset: 'space-settings',
         setPolicyRule: 'space-settings',
       },
@@ -6699,7 +6723,7 @@ export const contextData: ContextData = {
     {
       name: 'core.moveCard',
       description:
-        'Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one.',
+        'Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one, unless keepState says the space’s workflow moved it there already.',
       params: {
         to: { type: 'string', required: true, description: 'The column it joins.' },
         from: { type: 'string', description: 'The column it leaves.' },
@@ -6707,6 +6731,11 @@ export const contextData: ContextData = {
         ids: {
           type: 'list',
           description: 'The joined column’s order with the card where it was dropped. Omit to append.',
+        },
+        keepState: {
+          type: 'boolean',
+          description:
+            'Leave the card’s state alone: a move through the space’s workflow has already put it there, and a task a workflow governs has its state from its run, never written to it.',
         },
       },
       returns: false,
@@ -7217,7 +7246,7 @@ export const contextData: ContextData = {
     {
       name: 'core.setTaskState',
       description:
-        'Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.',
+        'Write the state of a task no workflow governs — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together. A task the space’s workflow governs has its state from its run, and is moved by asking the workflow.',
       params: {
         task: { type: 'string', required: true, description: 'The task.' },
         state: { type: 'string', required: true, description: 'The state’s slug.' },
