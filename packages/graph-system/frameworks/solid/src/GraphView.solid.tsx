@@ -3671,7 +3671,14 @@ export function GraphView(props: GraphViewProps) {
         surface without leaving the graph. Bound there, a peer's cursor would blink out every time
         they passed over a card.
       */
-      onPointerLeave={() => reportPointer(null)}
+      onPointerLeave={() => {
+        reportPointer(null);
+        // Nothing under the pointer is also nothing to hover: a `hovered`/`hoveredEdge` that
+        // survived the exit kept the card's label and its record action lit over a graph nobody
+        // is pointing at — and `labelShown` had no way to tell them from a live hover.
+        setHovered(null);
+        setHoveredEdge(null);
+      }}
       style={{
         width: props.width ?? '100%',
         height: props.height ?? '100%',
