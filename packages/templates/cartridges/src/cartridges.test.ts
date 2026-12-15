@@ -1211,14 +1211,14 @@ describe('the Coasys cartridge', () => {
       expect(JSON.stringify(thisSpace.props?.expandable)).toContain('flat(spaceSettings.viewSlots');
     });
 
-    it('keeps the copy actions on the Feed, Calls and "This space", and puts the + for a view on "This space"', () => {
+    it('keeps the copy action on "This space" only, and puts the + for a view there', () => {
       const [, space, dna] = sections().map((s) => s.tree.children as Node[]);
       // An action is a tooltip round a button, inside an `$if` where it is not always there.
       const tips = (row: Node) =>
         (row.children?.[0].children as Node[])
           .map((c) => (c.type === '$if' ? (c.props?.then as Node) : c))
           .flatMap((c) => (c.type === 'we-tooltip' ? [String(c.props?.content)] : []));
-      expect(tips(space[0])).toContain('Make a view from this page');
+      expect(tips(space[0])).not.toContain('Make a view from this page');
       expect(tips(dna[1].props?.then as Node)).toEqual(['Make a view from this page', 'Make a view']);
       // Only whoever runs the space, and where there is an editor, and a part to make it for.
       expect(JSON.stringify(dna[1].props?.then)).toContain(
@@ -2599,8 +2599,9 @@ describe('the Coasys base: Settings before a session', () => {
 });
 
 /*
-  Feed, Calls and This space are never edited: their rows carry an action that makes a view from the
-  built-in page — go to the page, then copy it, as often as pressed.
+  Feed, Calls and This space are never edited. The "This space" row carries an action that makes a
+  view from the built-in Social DNA page — go to the page, then copy it, as often as pressed. Feed and
+  Calls carry none: a view of them is made from the editor.
 */
 describe('making a view from a page in the tree', () => {
   type Step = { $invoke?: string; args?: { $: string }[] };
@@ -2638,18 +2639,15 @@ describe('making a view from a page in the tree', () => {
       });
     });
 
-  it('is offered on Feed, Calls and This space, to whoever runs the space, where there is an editor', () => {
+  it('is offered on This space only, to whoever runs the space, where there is an editor', () => {
     const buttons = editButtons();
-    expect(buttons).toHaveLength(3);
+    expect(buttons).toHaveLength(1);
     for (const { when, label, icon } of buttons) {
       expect(when).toBe('shell && spaceSettings.canAdministerCurrentSpace');
       expect(label).toBe('Make a view from this page');
       expect(icon).toBe('copy');
     }
-    const text = JSON.stringify(buttons.map((b) => b.steps));
-    expect(text).toContain('spaceSettings.currentSpace.root');
-    expect(text).toContain("navigation.spacePath + '/calls'");
-    expect(text).toContain("navigation.spacePath + '/dna'");
+    expect(JSON.stringify(buttons.map((b) => b.steps))).toContain("navigation.spacePath + '/dna'");
     // Each goes to its page and leaves behind the view chosen for a part, as pressing the row does.
     for (const { steps } of buttons) {
       expect(steps[0].$invoke).toBe('navigation.navigate');
@@ -2658,7 +2656,7 @@ describe('making a view from a page in the tree', () => {
   });
 
   it('always copies the built-in page, whatever the community has chosen', () => {
-    expect(viewIds()).toEqual(['slot:channel', 'slot:calls', 'slot:dna']);
+    expect(viewIds()).toEqual(['slot:dna']);
     expect(JSON.stringify(editButtons().map((b) => b.steps))).not.toContain('slotViews');
   });
 });

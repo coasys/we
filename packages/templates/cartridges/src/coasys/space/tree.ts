@@ -119,7 +119,7 @@ const group = (
   });
 
 /**
- * Make a view from a page of the space, from its row: go to the page as pressing the row does (its
+ * Make a view from the Social DNA page, from the "This space" row: go to the page as pressing the row does (its
  * own address, the view chosen for a part left behind), then open the editor on the built-in page,
  * which the editor copies into the space as a new view and shows in the page's slot. `slot` is the
  * page's view slot. The page itself is never changed, so every press makes another view. Whoever runs
@@ -155,7 +155,6 @@ const feedRow = treeRow({
   value: { $: "'channel|' + spaceSettings.currentSpace.root" },
   label: 'Feed',
   icon: 'chats-circle',
-  ...copyPage('channel', channelPath('spaceSettings.currentSpace.root')),
 });
 
 /*
@@ -319,7 +318,6 @@ const calls = group(
   {
     count: 'count(local.calls)',
     tone: { $: "count(modules.call.liveCalls) ? 'success' : ''" },
-    ...copyPage('calls', "navigation.spacePath + '/calls'"),
   },
 );
 
