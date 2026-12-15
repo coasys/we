@@ -1,8 +1,9 @@
 /**
  * V2 — Call → transcript → interpretation. With the social DNA package installed and its classes chosen
- * as what new calls look for, Alice starts a call; what is said lands in the transcript; interpretation
- * makes records of the package's classes, linked to the call, that show on the canvas in the view of
- * the call's one node, and in the Feed; Alice accepts one; she leaves, and the call stops showing as live.
+ * as what new calls look for, Alice starts a call; what is said lands in the call page's Transcript
+ * drawer; interpretation makes records of the package's classes, linked to the call, that show on "This
+ * call", the canvas of the call she is in, and in the Feed; Alice accepts one; she leaves, and the call
+ * stops showing as live.
  */
 import assert from 'node:assert/strict';
 
@@ -10,17 +11,7 @@ import { getEntityForDataset } from '@we/backend-ad4m';
 
 import { createSpace } from '../steps/space.mjs';
 import { leaveCall, startCall, stopTranscribing, typeIntoCall, unmute, untilHeard, watchCall } from './call.mjs';
-import {
-  CALL_NODE,
-  callView,
-  dropPointOnCanvas,
-  feedPositions,
-  openCall,
-  parkCallStage,
-  pointOnCard,
-  showCanvas,
-  showFeed,
-} from './canvas.mjs';
+import { dropPointOnCanvas, openCallPage, openDrawer, pointOnCard, showFeed, showThisCall } from './canvas.mjs';
 import { SLOW, STUB, until, vertical, world } from './context.mjs';
 import { DNA, installDnaThroughUi, linked, spacePerspective } from './dna.mjs';
 import { HEARD, LINES } from './stub-llm.mjs';
@@ -69,7 +60,9 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
       await watchCall(alice, perspective, callId);
       await typeIntoCall(alice, perspective, callId, lines);
     }
-    await treeRow(alice.page, 'Call Live').click();
+    // The call's page holds the stage; what is said is in the Transcript drawer, opened from the header.
+    await openCallPage(alice.page);
+    await openDrawer(alice.page, 'Transcript');
     if (STUB) {
       for (const line of lines) await alice.page.getByText(line).first().waitFor({ timeout: SLOW });
       return;
@@ -106,17 +99,12 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
     if (STUB) assert.ok(joined.every(Boolean), 'every interpreted record is linked to the call');
   });
 
-  v.step("the found records show on the canvas, in the view of the call's one node", async () => {
+  v.step('the found records show on "This call", the canvas of the call Alice is in', async () => {
     const titles = STUB ? expectedRecords().map((r) => r.title) : [[...found.values()].flat()[0].title];
-    await showCanvas(alice.page);
-    const feed = alice.page.locator('.we-graph').first();
-    await feed.locator(CALL_NODE).first().waitFor({ timeout: SLOW });
-    assert.equal(await feed.locator(CALL_NODE).count(), 1, 'one node for the one call');
-    // In the view's own element: the Interpretation panel lists the same titles.
-    const view = await openCall(alice.page);
-    for (const title of titles) await view.getByText(title).first().waitFor({ timeout: SLOW });
-    // The call's stage floats over the lower part of the canvas, where a card may sit: park it.
-    await parkCallStage(alice.page);
+    await showThisCall(alice.page);
+    // In the canvas's own element: the Interpretation drawer lists the same titles.
+    const canvas = alice.page.locator('.we-graph').first();
+    for (const title of titles) await canvas.getByText(title).first().waitFor({ timeout: SLOW });
   });
 
   v.step(
@@ -132,14 +120,13 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
           .first();
       // The page's console from here: the canvas warns when it cannot read or watch its placements.
       const mark = alice.device.logs.length;
-      // Dragging a card in the call's view is how a person arranges it there. The press is on the canvas
+      // Dragging a card on "This call" is how a person arranges it there. The press is on the canvas
       // surface, at a point on the card.
       await card().waitFor({ timeout: SLOW });
-      const feed = await feedPositions(alice.page);
       const from = await pointOnCard(alice.page, card(), record.title);
       await alice.page.mouse.move(from.x, from.y);
       await alice.page.mouse.down();
-      // Released on this canvas's surface: over the view's title bar the drop goes to the Feed canvas instead.
+      // Released on this canvas's surface.
       const to = await dropPointOnCanvas(alice.page, card(), from);
       await alice.page.mouse.move((from.x + to.x) / 2, (from.y + to.y) / 2, { steps: 8 });
       await alice.page.mouse.move(to.x, to.y, { steps: 8 });
@@ -152,13 +139,13 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
       const onCall = () => naming({ parent: { id: callId, relation: 'children', entity: 'CollectionBlock' } });
       await until(onCall, Boolean, { timeout: 60_000, what: `a placement of "${record.title}" under the call` });
       assert.equal(await naming(), await onCall(), 'the move wrote no placement outside the call');
-      assert.deepEqual(await feedPositions(alice.page), feed, 'the move in the call view moved nothing on the Feed');
 
-      // Opened again: the Feed and back, which keeps the call going, so the canvas reads its placements anew.
+      // Opened again: the Feed and back to the call's canvas, which keeps the call going, so the canvas
+      // reads its placements anew.
       await showFeed(alice.page);
       await alice.page.locator('.we-graph').first().waitFor({ state: 'detached', timeout: 30_000 });
-      await showCanvas(alice.page);
-      await openCall(alice.page);
+      await openCallPage(alice.page);
+      await showThisCall(alice.page);
       await card().waitFor({ timeout: SLOW });
       // The read that failed refused with a warning, and every placement went with it: give it its time.
       await alice.page.waitForTimeout(5_000);

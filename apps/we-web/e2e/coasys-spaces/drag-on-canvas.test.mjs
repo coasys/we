@@ -8,7 +8,7 @@
  * `pointOnCard` returns a point where `elementFromPoint` is `.we-graph__surface` inside the card's
  * box — the centre when it is free, otherwise the upper third or the top-left. A descendant of the
  * card is not that point: the graph listens on the surface, and a descendant that takes the pointer
- * stops the press. `parkCallStage` moves the stage once, by its grip, before that probe.
+ * stops the press. The call stage is a small bar now, but anything that covers a card is handled the same.
  *
  * The page is the graph's hit model in miniature. The node layer sets `pointer-events: none`, and
  * that inherits, so a press on a card hits the surface. The surface listener moves the node, which
@@ -18,7 +18,7 @@ import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from
 
 import { launchBrowser } from '@we/e2e/browser';
 
-import { dropPointOnCanvas, parkCallStage, pointOnCard } from './canvas.mjs';
+import { dropPointOnCanvas, pointOnCard } from './canvas.mjs';
 
 /** Chrome's first launch on a CI runner can take longer than vitest's 10 s hook default. */
 const LAUNCH = 60_000;
@@ -60,7 +60,7 @@ function cardAt(x, y, { hole = false } = {}) {
   </div>`;
 }
 
-/** The call stage. The grip is the one `parkCallStage` drags, named the way the shell names it. */
+/** Something floating over the canvas, as the call stage did. It carries a grip the old stage had. */
 function stage({ left, top, width, height }) {
   return `<div class="call-stage" data-we-dock-frame="call:stage" aria-label="Call"
     style="left: ${left}px; top: ${top}px; width: ${width}px; height: ${height}px">
@@ -209,36 +209,6 @@ describe('pointOnCard', () => {
     await expect(pointOnCard(page, card(page), 'Should we rebuild the sync?')).rejects.toThrow(
       /"Should we rebuild the sync\?" is covered at its centre, its upper third and its top-left; the centre is under div\.call-stage\[aria-label="Call"\]/,
     );
-  });
-
-  it('moves the call stage by its grip to the bottom-right marker, then a drag of the card starts', async () => {
-    await show(page, graph(cardAt(400, 300), stage({ left: 260, top: 200, width: 300, height: 240 })));
-    // The marker the shell would draw. The helper aims at it; this page has no shell to draw one.
-    await page.evaluate(() => {
-      const marker = document.createElement('div');
-      marker.id = 'landing';
-      marker.style.cssText = [
-        'position:fixed',
-        `left:${window.innerWidth - 200}px`,
-        `top:${window.innerHeight - 180}px`,
-        'width:90px',
-        'height:70px',
-        'pointer-events:none',
-      ].join(';');
-      document.body.appendChild(marker);
-    });
-    const before = await page.locator('[data-we-dock-frame="call:stage"]').boundingBox();
-    const grip = await page.locator('[data-we-panel-grip="call:stage"]').boundingBox();
-    const marker = await page.locator('#landing').boundingBox();
-    await parkCallStage(page);
-    const after = await page.locator('[data-we-dock-frame="call:stage"]').boundingBox();
-    const dx = marker.x + marker.width / 2 - (grip.x + grip.width / 2);
-    const dy = marker.y + marker.height / 2 - (grip.y + grip.height / 2);
-    expect(after.x).toBeCloseTo(before.x + dx, 0);
-    expect(after.y).toBeCloseTo(before.y + dy, 0);
-    const point = await pointOnCard(page, card(page), 'Should we rebuild the sync?');
-    const moved = await dragFrom(page, point);
-    expect(moved).toEqual({ dx: 40, dy: -100 });
   });
 });
 

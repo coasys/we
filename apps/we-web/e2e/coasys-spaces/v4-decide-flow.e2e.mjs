@@ -6,7 +6,7 @@
 import assert from 'node:assert/strict';
 
 import { createSpace } from '../steps/space.mjs';
-import { openCall, showCanvas } from './canvas.mjs';
+import { showCanvas } from './canvas.mjs';
 import { CALL_STEP, SLOW, STUB, until, vertical } from './context.mjs';
 import { DNA, installDnaThroughUi, expectWorkflows, spacePerspective } from './dna.mjs';
 import { untilItem } from './flows.mjs';
@@ -175,10 +175,10 @@ vertical('V4 decide flow: two approvals', (v) => {
     // The record's card on the canvas names its workflow and the state it is in: "Decide · Decided".
     await openSpacePath(alice.page, shared);
     await showCanvas(alice.page);
-    // The Feed's canvas draws the call as one node; what it found is in the call's own view.
-    const canvas = await openCall(alice.page);
-    if (STUB) await canvas.getByText(question.title).first().waitFor({ timeout: 60_000 });
-    await canvas.getByText(`${FLOW.name} · ${GATED}`).first().waitFor({ timeout: 60_000 });
+    // The space's canvas holds what the call found, in its tray until somebody places it. A call is
+    // not a card there.
+    await alice.page.getByText(question.title).first().waitFor({ timeout: 60_000 });
+    await alice.page.getByText(`${FLOW.name} · ${GATED}`).first().waitFor({ timeout: 60_000 });
   });
 
   v.todo('the ring diagram of the flow, with "YOU ARE HERE" on the current step');
