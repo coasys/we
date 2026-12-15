@@ -49,11 +49,12 @@ import { type Ad4mHttpConnection, createAd4mLanguageModelPort } from './language
 import { type Ad4mLifecycleOptions, createAd4mAgentSession, createAd4mDatasetLifecycle } from './lifecycleAdapter';
 import { compileManifest, manifestToEntries } from './manifestCompiler';
 import { createAd4mModelAdmin } from './modelAdminAdapter';
-import { createAd4mShapeStore } from './nativeShapes';
+import { type Ad4mShapeStoreDeps, createAd4mShapeStore } from './nativeShapes';
 import { installParameterNames } from './parameterNames';
 import { installParentByRelation } from './parentByRelation';
 import { createAd4mPersonPort } from './personPort';
 import { buildEntityClasses, buildEntityManifest, getForeignShacl } from './perspectiveHelpers';
+import { createAd4mRecordUpgradePort } from './recordUpgrade';
 import { createAd4mReferencePort } from './referencePort';
 import { registerDeclaredRelations } from './relationPredicates';
 import { installRelationWrites } from './relationWrites';
@@ -151,13 +152,15 @@ export function createAd4mSchemaPort(backendClient: unknown): SchemaPort {
     resetInterpretationHints: (dataset, entity) => resetInterpretationHints(proxy(dataset), entity),
   };
   // A space's own models are kept as their SHACL, installed the way this port installs any entity.
-  port.shapes = createAd4mShapeStore({
-    declare: (dataset, manifest, opts) => port.declareInDataset(dataset, manifest, opts),
-    ensure: (dataset, cls) => port.ensure(dataset, cls),
-    resolveExternal: (dataset, name) => getEntityForDataset(name, dataset),
-  });
+  port.shapes = createAd4mShapeStore(shapeStoreDeps(port));
   return port;
 }
+
+const shapeStoreDeps = (schemas: SchemaPort): Ad4mShapeStoreDeps => ({
+  declare: (dataset, manifest, opts) => schemas.declareInDataset(dataset, manifest, opts),
+  ensure: (dataset, cls) => schemas.ensure(dataset, cls),
+  resolveExternal: (dataset, name) => getEntityForDataset(name, dataset),
+});
 
 export function createAd4mProfileDirectory(backendClient: unknown): ProfileDirectoryPort {
   return {
@@ -296,6 +299,8 @@ export function createAd4mBackendPorts(
     },
   });
 
+  const schemas = createAd4mSchemaPort(backendClient);
+
   return {
     livePool,
     agentSession: createAd4mAgentSession(backendClient, {
@@ -303,7 +308,8 @@ export function createAd4mBackendPorts(
       afterFirstScreen: ctx.afterFirstScreen,
     }),
     lifecycle: createAd4mDatasetLifecycle(backendClient, options),
-    schemas: createAd4mSchemaPort(backendClient),
+    schemas,
+    recordUpgrade: createAd4mRecordUpgradePort(shapeStoreDeps(schemas)),
     profiles: createAd4mProfileDirectory(backendClient),
     runtime: createAd4mRuntimeAdmin(backendClient, options),
     models: createAd4mModelAdmin(backendClient, options),

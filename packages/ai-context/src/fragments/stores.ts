@@ -107,6 +107,9 @@ export const storeEntries: StoreEntry[] = [
       peerInfosReadable: { type: 'string' },
       pending: { type: 'array' },
       error: { type: 'string' },
+      canUpgradeRecords: { type: 'boolean' },
+      recordUpgrades: { type: 'array', properties: ['id', 'name', 'shared', 'pending', 'summary'] },
+      recordUpgradeStatus: { type: 'string' },
       pendingConsent: { type: 'object', properties: ['kind', 'title', 'message', 'app', 'peerId'] },
       consentSecret: { type: 'string' },
     },
@@ -1305,6 +1308,10 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       pending:
         "string[] — names of the actions with a runtime call in flight. A control's spinner reads its own: { $: \"'loadPeerInfos' in weApp.runtime.pending\" }",
       error: 'string — the last runtime error, for display',
+      canUpgradeRecords: 'boolean — this backend can bring records an earlier version stored up to date',
+      recordUpgrades:
+        '{ id, name, shared, pending, summary }[] — the datasets the last check found older records in: summary says what, pending whether an upgrade would change anything, shared whether others hold it too. Empty until checkRecordUpgrades runs',
+      recordUpgradeStatus: 'string — what the last check or upgrade did, for display. Empty until one runs',
       pendingConsent:
         "ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)",
       consentSecret: 'string — a code an approval returned, to be relayed to the asking app',
@@ -1321,6 +1328,8 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
         '(): restarts the backend so written settings take effect. On this computer the app starts the backend again with the same arguments and reloads the window, so it does not return. On a server the app asks the server to restart through its own supervisor, which may refuse; the window is not reloaded, and a refusal lands in error',
       setExecutorConfigValue:
         '(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. A refused key lands in error with the backend’s reason',
+      checkRecordUpgrades: '(): looks through every dataset for records in an earlier form. Changes nothing',
+      upgradeRecords: '(datasetId: string): upgrades one dataset’s older records, for everybody who shares it',
       loadExecutorLogTail: '(): reads the newest lines of the backend’s log into executorLogTail',
       loadLanguages: '(): fetches the installed languages',
       installLanguage: '(address: string): installs a language by content address, then reloads the list',

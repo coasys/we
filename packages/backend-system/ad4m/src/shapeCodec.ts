@@ -142,6 +142,13 @@ export const decode = (target: string): unknown => {
   }
 };
 
+/** Whether a link names a model in the form before this one, which kept each value as JSON: its id is in quotes. */
+export function isOldShapeId(link: LinkLike): boolean {
+  if (link.predicate !== ANNOTATION.shapeId) return false;
+  const id = decode(link.target);
+  return typeof id === 'string' && id.startsWith('"');
+}
+
 /** JSON with its keys in order, so one value is one link whoever wrote it. */
 function sortedKeys(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(sortedKeys);
@@ -386,7 +393,8 @@ export function readShape({ shape, links }: HeldShape): ReadShape | null {
   };
 
   const shapeId = value(shapeUri, ANNOTATION.shapeId);
-  if (typeof shapeId !== 'string' || !shapeId) return null;
+  // One kept in the form before this one is `recordUpgrade.ts`'s to read; here it would come out wrong.
+  if (typeof shapeId !== 'string' || !shapeId || shapeId.startsWith('"')) return null;
 
   const json = shape.toJSON() as unknown as {
     target_class?: string;

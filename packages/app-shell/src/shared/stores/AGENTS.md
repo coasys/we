@@ -411,6 +411,9 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - executorConfigRows: { id, key, value, kind, choice, editable, note }[] — every key of that file: value ready to show (empty when the file leaves the key to its default, "Default" for a fixed one), kind the control it takes, from the key’s type rather than its value (boolean | number | text, or fixed for one only shown), choice for a boolean key’s three-way select (default | on | off, default while the file leaves it to the backend), editable, and note saying why one is not (a flag of this start sets it) or that it is changed only from this computer
   - executorLogTail: string — the newest lines of this run’s backend log, oldest first. Empty until loadExecutorLogTail runs
   - canRestartExecutor: boolean — a restart can be offered: the host starts the backend, or the server has not refused it as local-only
+  - canUpgradeRecords: boolean — this backend can bring records an earlier version stored up to date
+  - recordUpgrades: { id, name, shared, pending, summary }[] — the datasets the last check found older records in: summary says what, pending whether an upgrade would change anything, shared whether others hold it too. Empty until checkRecordUpgrades runs
+  - recordUpgradeStatus: string — what the last check or upgrade did, for display. Empty until one runs
   - pendingConsent: ConsentRequest | null — a request awaiting the user's decision (kind: 'capability' | 'trust', title, message, app, peerId)
   - consentSecret: string — a code an approval returned, to be relayed to the asking app
 - Actions:
@@ -438,6 +441,8 @@ weApp.runtime (WE's own we://app/runtime contract, 0.1.0; needs WE):
   - restartExecutor(): restarts the backend so written settings take effect. On this computer the app starts the backend again with the same arguments and reloads the window, so it does not return. On a server the app asks the server to restart through its own supervisor, which may refuse; the window is not reloaded, and a refusal lands in error
   - setExecutorConfigValue(key: string, value): writes one key of the config file — a row’s key and the control’s value (event.detail); an empty value returns it to its default. Takes effect at the next start. A refused key lands in error with the backend’s reason
   - loadExecutorLogTail(): reads the newest lines of the backend’s log into executorLogTail
+  - checkRecordUpgrades(): looks through every dataset for records in an earlier form. Changes nothing
+  - upgradeRecords(datasetId: string): upgrades one dataset’s older records, for everybody who shares it
   - approveConsent(): grants the pending request
   - denyConsent(): declines the pending request
   - dismissConsentSecret(): clears the confirmation code display

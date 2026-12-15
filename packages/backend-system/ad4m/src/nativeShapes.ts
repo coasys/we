@@ -30,7 +30,16 @@ import {
 } from '@we/backend-shared';
 
 import { compileManifest } from './manifestCompiler';
-import { ANNOTATION, annotationLinks, isAnnotation, linkKey, readShape, sameShape, shapeNodes } from './shapeCodec';
+import {
+  ANNOTATION,
+  annotationLinks,
+  type HeldShape,
+  isAnnotation,
+  linkKey,
+  readShape,
+  sameShape,
+  shapeNodes,
+} from './shapeCodec';
 
 const proxy = (dataset: DatasetHandle) => dataset as PerspectiveProxy;
 
@@ -68,6 +77,20 @@ function compiled(shape: ShapeInput, resolve: (name: string) => unknown = () => 
   return cls;
 }
 
+/** A model as a save would write it in this dataset. */
+export function rebuiltFrom(deps: Ad4mShapeStoreDeps, dataset: DatasetHandle, shape: ShapeInput): HeldShape {
+  const rebuilt = compiled(shape, (name) => deps.resolveExternal?.(dataset, name)).generateSHACL().shape;
+  return { shape: rebuilt, links: annotationLinks(shape, rebuilt.toLinks()) };
+}
+
+/** Make a model's classes known in one dataset, writing nothing. */
+export function declareModel(deps: Ad4mShapeStoreDeps, dataset: DatasetHandle, shape: ShapeInput) {
+  return deps.declare(dataset, shape.manifest, {
+    moduleId: moduleIdOf(shape.shapeId),
+    namespace: shapeNamespace(shape.shapeId),
+  });
+}
+
 /** Every link sourced at one of `nodes`, with the expression removing one needs. */
 async function linksOn(perspective: PerspectiveProxy, nodes: readonly string[]) {
   const found = await Promise.all(nodes.map((source) => perspective.get(new LinkQuery({ source }))));
@@ -95,10 +118,7 @@ async function writeAnnotations(perspective: PerspectiveProxy, shape: ShapeInput
 
 export function createAd4mShapeStore(deps: Ad4mShapeStoreDeps): ShapeStore {
   async function install(dataset: DatasetHandle, shape: ShapeInput): Promise<string> {
-    const classes = deps.declare(dataset, shape.manifest, {
-      moduleId: moduleIdOf(shape.shapeId),
-      namespace: shapeNamespace(shape.shapeId),
-    });
+    const classes = declareModel(deps, dataset, shape);
     for (const cls of Object.values(classes)) await deps.ensure(dataset, cls);
     return compiled(shape).generateSHACL().shape.nodeShapeUri;
   }
@@ -127,13 +147,7 @@ export function createAd4mShapeStore(deps: Ad4mShapeStoreDeps): ShapeStore {
           const { shapeUri: id, manifest, ...record } = read;
           let editable = false;
           try {
-            const rebuilt = compiled({ ...record, manifest }, (name) =>
-              deps.resolveExternal?.(dataset, name),
-            ).generateSHACL().shape;
-            editable = sameShape(held, {
-              shape: rebuilt,
-              links: annotationLinks({ ...record, manifest }, rebuilt.toLinks()),
-            });
+            editable = sameShape(held, rebuiltFrom(deps, dataset, { ...record, manifest }));
           } catch {
             // A manifest that does not compile again is one saving would change.
           }

@@ -185,7 +185,16 @@ export function composeStores(deps: StoreCompositionDeps): StoreRegistry {
   });
   // Straight after the session: it reads only the port bundle, and its consent subscription must be
   // live before anything can mount an embedded app that asks for credentials.
-  const runtimeStore = createRuntimeStore({ reactivity, toasts, platform, sessionStore, shellStore, prompts });
+  const runtimeStore = createRuntimeStore({
+    reactivity,
+    toasts,
+    platform,
+    sessionStore,
+    shellStore,
+    prompts,
+    // Made below; read only when somebody asks for an upgrade.
+    datasets: () => datasetStore.datasets(),
+  });
   // Beside it, over the backend's other administration port: the models, and a first run's AI step.
   const modelAdminStore = createModelAdminStore({ reactivity, platform, sessionStore, shellStore });
   // Beside Runtime and for the same reason: they read only the port bundle and the host's custody.

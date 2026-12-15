@@ -207,6 +207,8 @@ export type {
   DataBindingDeps,
   EntityHintState,
   ProfileDirectoryPort,
+  RecordUpgrade,
+  RecordUpgradePort,
   ReferencePort,
   Referrer,
   SchemaPort,

@@ -2,8 +2,8 @@
  * RuntimeStore — the backend process's own settings, and the consent prompts it raises.
  *
  * The store over `RuntimeAdminPort`, in parts: how the backend is started (`runtime/executor.ts`), who
- * and what it lets in (`runtime/access.ts`), its peer network (`runtime/network.ts`), and the consent
- * requests it raises (`runtime/consent.ts`). One call runner (`runtime/calls.ts`) serves them all, so
+ * and what it lets in (`runtime/access.ts`), its peer network (`runtime/network.ts`), the consent
+ * requests it raises (`runtime/consent.ts`), and what an earlier version stored (`runtime/recordUpgrade.ts`). One call runner (`runtime/calls.ts`) serves them all, so
  * the runtime's settings have one error line and each control spins for its own call. This file is the
  * interface and the composition. Administering models — the other port, `ModelAdminPort` — is
  * `ModelAdminStore`'s, with an error line of its own.
@@ -36,6 +36,7 @@ import { createRuntimeCalls } from './runtime/calls';
 import { createRuntimeConsent } from './runtime/consent';
 import { createExecutorAdmin, type ExecutorConfigRow } from './runtime/executor';
 import { createNetworkDiagnostics } from './runtime/network';
+import { createRecordUpgrades, type RecordUpgradeRow, type UpgradableDataset } from './runtime/recordUpgrade';
 import type { SessionStore } from './SessionStore';
 
 export interface RuntimeStore {
@@ -125,6 +126,12 @@ export interface RuntimeStore {
    * restarts only from its own machine by default, and once it has said so Restart is not offered.
    */
   canRestartExecutor: Accessor<boolean>;
+  /** The backend can bring records an earlier version stored up to date. */
+  canUpgradeRecords: Accessor<boolean>;
+  /** The datasets the last check found something in. Empty until one runs. */
+  recordUpgrades: Accessor<RecordUpgradeRow[]>;
+  /** What the last check or upgrade did, for display. Empty until one runs. */
+  recordUpgradeStatus: Accessor<string>;
   /** The consent request awaiting a decision, if any. Schemas render a modal on this. */
   pendingConsent: Accessor<ConsentRequest | null>;
   /** A secret returned by an approval that must be relayed to the asker by hand. */
@@ -169,6 +176,10 @@ export interface RuntimeStore {
   setExecutorConfigValue: (key: string, value: unknown) => Promise<void>;
   /** Read the newest lines of the backend's log. */
   loadExecutorLogTail: () => Promise<void>;
+  /** Look through every dataset for records in an earlier form. Writes nothing. */
+  checkRecordUpgrades: () => Promise<void>;
+  /** Upgrade one dataset's records, for everybody who shares it. */
+  upgradeRecords: (datasetId: string) => Promise<void>;
   approveConsent: () => Promise<void>;
   denyConsent: () => Promise<void>;
   dismissConsentSecret: () => void;
@@ -191,6 +202,8 @@ export interface RuntimeStoreDeps {
   shellStore: RuntimeShell;
   /** The host's safety prompts, where the consent dialog's state is held. */
   prompts: Pick<HostPrompts, 'cell'>;
+  /** Every dataset this agent holds, read when an upgrade of their records is asked for. */
+  datasets: () => readonly UpgradableDataset[];
 }
 
 /*
@@ -234,6 +247,13 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
   const network = createNetworkDiagnostics({ reactivity, toasts, calls, runtime, platform });
   const consent = createRuntimeConsent({ reactivity, calls, runtime, prompts, access });
 
+  const recordUpgrades = createRecordUpgrades({
+    reactivity,
+    calls,
+    port: () => session.backendPorts()?.recordUpgrade,
+    datasets: deps.datasets,
+  });
+
   // ── On-demand loading ────────────────────────────────────────────────────────
   // The schema language has no mount hook, and the alternatives are both worse than this: loading
   // at boot spends round trips on data most sessions never look at, while a "Load" button in each
@@ -263,6 +283,7 @@ export function createRuntimeStore(deps: RuntimeStoreDeps): RuntimeStore {
     ...executor.members,
     ...network,
     ...consent,
+    ...recordUpgrades,
     canAdminister,
     unsupportedCapabilities,
     pending: calls.pending,

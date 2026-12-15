@@ -1,0 +1,1747 @@
+{
+  "shape": {
+    "name": "Sighting",
+    "description": "A model a community made",
+    "icon": "bird",
+    "shapeId": "we://shapes/test",
+    "version": 3,
+    "forkedFrom": "we://shapes/upstream@2",
+    "manifest": {
+      "version": "1",
+      "entities": {
+        "Sighting": {
+          "extends": "WeNode",
+          "flag": {
+            "predicate": "we://flag",
+            "value": "we://module/shape/x/sighting"
+          },
+          "description": "A bird somebody saw",
+          "interpretationHint": "Somebody saying they saw a bird",
+          "extractable": true,
+          "authoring": {
+            "fields": ["species", "count", "notes"]
+          },
+          "display": {
+            "title": "species",
+            "summary": "notes",
+            "media": "photo",
+            "fields": ["count", "seenAt"]
+          },
+          "properties": {
+            "species": {
+              "type": "string",
+              "predicate": "we://module/shape/x/species",
+              "required": true,
+              "identity": true,
+              "interpretationHint": "Which bird",
+              "default": ""
+            },
+            "count": {
+              "type": "number",
+              "predicate": "we://module/shape/x/count",
+              "default": 1
+            },
+            "notes": {
+              "type": "string",
+              "predicate": "we://module/shape/x/notes",
+              "control": "textarea",
+              "default": ""
+            },
+            "seenAt": {
+              "type": "datetime",
+              "predicate": "we://module/shape/x/seen_at",
+              "control": "datetime"
+            },
+            "certainty": {
+              "type": "string",
+              "predicate": "we://module/shape/x/certainty",
+              "options": ["sure", "probably", "not sure"],
+              "default": "sure"
+            },
+            "photo": {
+              "type": "string",
+              "predicate": "we://module/shape/x/photo",
+              "format": "file",
+              "readAs": "dataUri",
+              "default": null
+            }
+          },
+          "relations": {
+            "place": {
+              "target": "LocationBlock",
+              "cardinality": "one",
+              "predicate": "we://module/shape/x/place"
+            },
+            "parts": {
+              "target": "",
+              "cardinality": "many",
+              "containment": true,
+              "ordered": true
+            }
+          }
+        }
+      }
+    }
+  },
+  "shacl": {
+    "node_shape_uri": "we://shape/test/SightingShape",
+    "target_class": "we://shape/test/Sighting",
+    "parent_shapes": ["we://WeNodeShape"],
+    "interpretation_hint": "Somebody saying they saw a bird",
+    "properties": [
+      {
+        "path": "ad4m://collection_order",
+        "name": "_collectionOrder",
+        "node_kind": "IRI"
+      },
+      {
+        "path": "we://module/shape/x/certainty",
+        "name": "certainty",
+        "datatype": "http://www.w3.org/2001/XMLSchema#string",
+        "max_count": 1,
+        "writable": true,
+        "setter": [
+          {
+            "action": "setSingleTarget",
+            "source": "this",
+            "predicate": "we://module/shape/x/certainty",
+            "target": "value"
+          }
+        ],
+        "in": [
+          {
+            "value": "sure"
+          },
+          {
+            "value": "probably"
+          },
+          {
+            "value": "not sure"
+          }
+        ]
+      },
+      {
+        "path": "we://module/shape/x/count",
+        "name": "count",
+        "datatype": "http://www.w3.org/2001/XMLSchema#decimal",
+        "max_count": 1,
+        "writable": true,
+        "setter": [
+          {
+            "action": "setSingleTarget",
+            "source": "this",
+            "predicate": "we://module/shape/x/count",
+            "target": "value"
+          }
+        ]
+      },
+      {
+        "path": "we://extracted",
+        "name": "extractedFrom",
+        "node_kind": "IRI",
+        "max_count": 1,
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "we://extracted",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "we://extracted",
+            "target": "value"
+          }
+        ],
+        "relation_kind": "belongsToOne",
+        "polymorphic": true
+      },
+      {
+        "path": "we://flag",
+        "name": "flag",
+        "datatype": "http://www.w3.org/2001/XMLSchema#string",
+        "min_count": 1,
+        "max_count": 1,
+        "has_value": "we://module/shape/x/sighting",
+        "writable": false
+      },
+      {
+        "path": "we://generated_by",
+        "name": "generatedBy",
+        "node_kind": "IRI",
+        "max_count": 1,
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "we://generated_by",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "we://generated_by",
+            "target": "value"
+          }
+        ],
+        "getter": "SELECT ?target WHERE { <Base> <we://generated_by> ?target . ?target <we://flag> <we://model_run> . }",
+        "conformance_conditions": [
+          {
+            "type": "flag",
+            "predicate": "we://flag",
+            "value": "we://model_run"
+          }
+        ],
+        "class": "we://ModelRunShape",
+        "relation_kind": "hasOne",
+        "target_class_name": "ModelRun"
+      },
+      {
+        "path": "we://thread",
+        "name": "inThread",
+        "node_kind": "IRI",
+        "max_count": 1,
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "we://thread",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "we://thread",
+            "target": "value"
+          }
+        ],
+        "relation_kind": "belongsToOne",
+        "polymorphic": true
+      },
+      {
+        "path": "we://mention",
+        "name": "mentions",
+        "node_kind": "IRI",
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "we://mention",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "we://mention",
+            "target": "value"
+          }
+        ],
+        "relation_kind": "hasMany",
+        "collection": true
+      },
+      {
+        "path": "we://module/shape/x/notes",
+        "name": "notes",
+        "datatype": "http://www.w3.org/2001/XMLSchema#string",
+        "max_count": 1,
+        "writable": true,
+        "setter": [
+          {
+            "action": "setSingleTarget",
+            "source": "this",
+            "predicate": "we://module/shape/x/notes",
+            "target": "value"
+          }
+        ]
+      },
+      {
+        "path": "ad4m://has_child",
+        "name": "partOf",
+        "node_kind": "IRI",
+        "max_count": 1,
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "ad4m://has_child",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "ad4m://has_child",
+            "target": "value"
+          }
+        ],
+        "relation_kind": "belongsToOne",
+        "polymorphic": true
+      },
+      {
+        "path": "we://participant",
+        "name": "participants",
+        "node_kind": "IRI",
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "we://participant",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "we://participant",
+            "target": "value"
+          }
+        ],
+        "relation_kind": "hasMany",
+        "collection": true
+      },
+      {
+        "path": "ad4m://has_child",
+        "name": "parts",
+        "node_kind": "IRI",
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "ad4m://has_child",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "ad4m://has_child",
+            "target": "value"
+          }
+        ],
+        "relation_kind": "hasMany",
+        "polymorphic": true,
+        "collection": true,
+        "ordering": "linkedList"
+      },
+      {
+        "path": "we://module/shape/x/photo",
+        "name": "photo",
+        "max_count": 1,
+        "writable": true,
+        "resolve_language": "QmzSYwddqhm49PrRMzSrJf3AvmmreXMKtr1u56nbTjBFVmCzS8N",
+        "setter": [
+          {
+            "action": "setSingleTarget",
+            "source": "this",
+            "predicate": "we://module/shape/x/photo",
+            "target": "value"
+          }
+        ],
+        "transform": {
+          "cond": {
+            "expr": {
+              "predicate": "file_storage://data_base64",
+              "type": "path"
+            },
+            "type": "exists"
+          },
+          "else": {
+            "type": "focus"
+          },
+          "then": {
+            "args": [
+              {
+                "type": "literal",
+                "value": "data:"
+              },
+              {
+                "args": [
+                  {
+                    "predicate": "file_storage://file_type",
+                    "type": "path"
+                  },
+                  {
+                    "type": "literal",
+                    "value": "image/png"
+                  }
+                ],
+                "type": "coalesce"
+              },
+              {
+                "type": "literal",
+                "value": ";base64,"
+              },
+              {
+                "predicate": "file_storage://data_base64",
+                "type": "path"
+              }
+            ],
+            "type": "concat"
+          },
+          "type": "if"
+        }
+      },
+      {
+        "path": "we://module/shape/x/place",
+        "name": "place",
+        "node_kind": "IRI",
+        "max_count": 1,
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "we://module/shape/x/place",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "we://module/shape/x/place",
+            "target": "value"
+          }
+        ],
+        "getter": "SELECT ?target WHERE { <Base> <we://module/shape/x/place> ?target . ?target <we://flag> <we://location_block> . }",
+        "conformance_conditions": [
+          {
+            "type": "flag",
+            "predicate": "we://flag",
+            "value": "we://location_block"
+          }
+        ],
+        "class": "we://LocationBlockShape",
+        "relation_kind": "hasOne",
+        "target_class_name": "LocationBlock"
+      },
+      {
+        "path": "we://response",
+        "name": "respondsTo",
+        "node_kind": "IRI",
+        "max_count": 1,
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "we://response",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "we://response",
+            "target": "value"
+          }
+        ],
+        "relation_kind": "belongsToOne",
+        "polymorphic": true
+      },
+      {
+        "path": "we://response",
+        "name": "responses",
+        "node_kind": "IRI",
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "we://response",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "we://response",
+            "target": "value"
+          }
+        ],
+        "relation_kind": "hasMany",
+        "polymorphic": true,
+        "collection": true
+      },
+      {
+        "path": "we://model_run",
+        "name": "runs",
+        "node_kind": "IRI",
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "we://model_run",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "we://model_run",
+            "target": "value"
+          }
+        ],
+        "getter": "SELECT ?target WHERE { <Base> <we://model_run> ?target . ?target <we://flag> <we://model_run> . }",
+        "conformance_conditions": [
+          {
+            "type": "flag",
+            "predicate": "we://flag",
+            "value": "we://model_run"
+          }
+        ],
+        "class": "we://ModelRunShape",
+        "relation_kind": "hasMany",
+        "collection": true,
+        "target_class_name": "ModelRun"
+      },
+      {
+        "path": "we://module/shape/x/seen_at",
+        "name": "seenAt",
+        "datatype": "http://www.w3.org/2001/XMLSchema#string",
+        "max_count": 1,
+        "writable": true,
+        "setter": [
+          {
+            "action": "setSingleTarget",
+            "source": "this",
+            "predicate": "we://module/shape/x/seen_at",
+            "target": "value"
+          }
+        ]
+      },
+      {
+        "path": "we://signal",
+        "name": "signals",
+        "node_kind": "IRI",
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "we://signal",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "we://signal",
+            "target": "value"
+          }
+        ],
+        "getter": "SELECT ?target WHERE { <Base> <we://signal> ?target . ?target <we://flag> <we://signal> . }",
+        "conformance_conditions": [
+          {
+            "type": "flag",
+            "predicate": "we://flag",
+            "value": "we://signal"
+          }
+        ],
+        "class": "we://SignalShape",
+        "relation_kind": "hasMany",
+        "collection": true,
+        "target_class_name": "Signal"
+      },
+      {
+        "path": "we://module/shape/x/species",
+        "name": "species",
+        "datatype": "http://www.w3.org/2001/XMLSchema#string",
+        "min_count": 1,
+        "max_count": 1,
+        "writable": true,
+        "setter": [
+          {
+            "action": "setSingleTarget",
+            "source": "this",
+            "predicate": "we://module/shape/x/species",
+            "target": "value"
+          }
+        ],
+        "interpretation_hint": "Which bird",
+        "identity": true
+      },
+      {
+        "path": "we://thread",
+        "name": "thread",
+        "node_kind": "IRI",
+        "adder": [
+          {
+            "action": "addLink",
+            "source": "this",
+            "predicate": "we://thread",
+            "target": "value"
+          }
+        ],
+        "remover": [
+          {
+            "action": "removeLink",
+            "source": "this",
+            "predicate": "we://thread",
+            "target": "value"
+          }
+        ],
+        "relation_kind": "hasMany",
+        "polymorphic": true,
+        "collection": true
+      }
+    ],
+    "constructor_actions": [
+      {
+        "action": "addLink",
+        "source": "this",
+        "predicate": "we://flag",
+        "target": "we://module/shape/x/sighting"
+      },
+      {
+        "action": "addLink",
+        "source": "this",
+        "predicate": "we://module/shape/x/species",
+        "target": "literal:string:uninitialized"
+      }
+    ],
+    "destructor_actions": [
+      {
+        "action": "removeLink",
+        "source": "this",
+        "predicate": "we://flag",
+        "target": "*"
+      },
+      {
+        "action": "removeLink",
+        "source": "this",
+        "predicate": "we://module/shape/x/species",
+        "target": "*"
+      }
+    ]
+  },
+  "links": [
+    {
+      "source": "we://shape/test/Sighting._collectionOrder",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting._collectionOrder",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting._collectionOrder",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "ad4m://collection_order"
+    },
+    {
+      "source": "we://shape/test/Sighting.certainty",
+      "predicate": "ad4m://setter",
+      "target": "literal:string:[{\"action\":\"setSingleTarget\",\"predicate\":\"we://module/shape/x/certainty\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.certainty",
+      "predicate": "ad4m://writable",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.certainty",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.certainty",
+      "predicate": "http://www.w3.org/ns/shacl#datatype",
+      "target": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "source": "we://shape/test/Sighting.certainty",
+      "predicate": "http://www.w3.org/ns/shacl#defaultValue",
+      "target": "literal:string:%22sure%22"
+    },
+    {
+      "source": "we://shape/test/Sighting.certainty",
+      "predicate": "http://www.w3.org/ns/shacl#in",
+      "target": "literal:string:[{\"value\":\"sure\"},{\"value\":\"probably\"},{\"value\":\"not sure\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.certainty",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.certainty",
+      "predicate": "http://www.w3.org/ns/shacl#order",
+      "target": "literal:string:4"
+    },
+    {
+      "source": "we://shape/test/Sighting.certainty",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://module/shape/x/certainty"
+    },
+    {
+      "source": "we://shape/test/Sighting.certainty",
+      "predicate": "we://options",
+      "target": "literal:string:%5B%22sure%22%2C%22probably%22%2C%22not%20sure%22%5D"
+    },
+    {
+      "source": "we://shape/test/Sighting.count",
+      "predicate": "ad4m://setter",
+      "target": "literal:string:[{\"action\":\"setSingleTarget\",\"predicate\":\"we://module/shape/x/count\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.count",
+      "predicate": "ad4m://writable",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.count",
+      "predicate": "http://datashapes.org/dash#propertyRole",
+      "target": "http://datashapes.org/dash#KeyInfoRole"
+    },
+    {
+      "source": "we://shape/test/Sighting.count",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.count",
+      "predicate": "http://www.w3.org/ns/shacl#datatype",
+      "target": "http://www.w3.org/2001/XMLSchema#decimal"
+    },
+    {
+      "source": "we://shape/test/Sighting.count",
+      "predicate": "http://www.w3.org/ns/shacl#defaultValue",
+      "target": "literal:string:1"
+    },
+    {
+      "source": "we://shape/test/Sighting.count",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.count",
+      "predicate": "http://www.w3.org/ns/shacl#order",
+      "target": "literal:string:1"
+    },
+    {
+      "source": "we://shape/test/Sighting.count",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://module/shape/x/count"
+    },
+    {
+      "source": "we://shape/test/Sighting.count",
+      "predicate": "we://display_order",
+      "target": "literal:string:0"
+    },
+    {
+      "source": "we://shape/test/Sighting.extractedFrom",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://extracted\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.extractedFrom",
+      "predicate": "ad4m://polymorphic",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.extractedFrom",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:belongsToOne"
+    },
+    {
+      "source": "we://shape/test/Sighting.extractedFrom",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://extracted\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.extractedFrom",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.extractedFrom",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.extractedFrom",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.extractedFrom",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://extracted"
+    },
+    {
+      "source": "we://shape/test/Sighting.flag",
+      "predicate": "ad4m://writable",
+      "target": "literal:false"
+    },
+    {
+      "source": "we://shape/test/Sighting.flag",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.flag",
+      "predicate": "http://www.w3.org/ns/shacl#datatype",
+      "target": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "source": "we://shape/test/Sighting.flag",
+      "predicate": "http://www.w3.org/ns/shacl#hasValue",
+      "target": "we://module/shape/x/sighting"
+    },
+    {
+      "source": "we://shape/test/Sighting.flag",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.flag",
+      "predicate": "http://www.w3.org/ns/shacl#minCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.flag",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://flag"
+    },
+    {
+      "source": "we://shape/test/Sighting.generatedBy",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://generated_by\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.generatedBy",
+      "predicate": "ad4m://conformanceConditions",
+      "target": "literal:string:[{\"predicate\":\"we://flag\",\"type\":\"flag\",\"value\":\"we://model_run\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.generatedBy",
+      "predicate": "ad4m://getter",
+      "target": "literal:string:SELECT ?target WHERE { <Base> <we://generated_by> ?target . ?target <we://flag> <we://model_run> . }"
+    },
+    {
+      "source": "we://shape/test/Sighting.generatedBy",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:hasOne"
+    },
+    {
+      "source": "we://shape/test/Sighting.generatedBy",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://generated_by\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.generatedBy",
+      "predicate": "ad4m://targetClassName",
+      "target": "literal:string:ModelRun"
+    },
+    {
+      "source": "we://shape/test/Sighting.generatedBy",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.generatedBy",
+      "predicate": "http://www.w3.org/ns/shacl#class",
+      "target": "we://ModelRunShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.generatedBy",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.generatedBy",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.generatedBy",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://generated_by"
+    },
+    {
+      "source": "we://shape/test/Sighting.inThread",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://thread\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.inThread",
+      "predicate": "ad4m://polymorphic",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.inThread",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:belongsToOne"
+    },
+    {
+      "source": "we://shape/test/Sighting.inThread",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://thread\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.inThread",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.inThread",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.inThread",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.inThread",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://thread"
+    },
+    {
+      "source": "we://shape/test/Sighting.mentions",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://mention\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.mentions",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:hasMany"
+    },
+    {
+      "source": "we://shape/test/Sighting.mentions",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://mention\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.mentions",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "ad4m://CollectionShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.mentions",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.mentions",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://mention"
+    },
+    {
+      "source": "we://shape/test/Sighting.notes",
+      "predicate": "ad4m://setter",
+      "target": "literal:string:[{\"action\":\"setSingleTarget\",\"predicate\":\"we://module/shape/x/notes\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.notes",
+      "predicate": "ad4m://writable",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.notes",
+      "predicate": "http://datashapes.org/dash#editor",
+      "target": "http://datashapes.org/dash#TextAreaEditor"
+    },
+    {
+      "source": "we://shape/test/Sighting.notes",
+      "predicate": "http://datashapes.org/dash#propertyRole",
+      "target": "http://datashapes.org/dash#DescriptionRole"
+    },
+    {
+      "source": "we://shape/test/Sighting.notes",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.notes",
+      "predicate": "http://www.w3.org/ns/shacl#datatype",
+      "target": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "source": "we://shape/test/Sighting.notes",
+      "predicate": "http://www.w3.org/ns/shacl#defaultValue",
+      "target": "literal:string:%22%22"
+    },
+    {
+      "source": "we://shape/test/Sighting.notes",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.notes",
+      "predicate": "http://www.w3.org/ns/shacl#order",
+      "target": "literal:string:2"
+    },
+    {
+      "source": "we://shape/test/Sighting.notes",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://module/shape/x/notes"
+    },
+    {
+      "source": "we://shape/test/Sighting.participants",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://participant\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.participants",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:hasMany"
+    },
+    {
+      "source": "we://shape/test/Sighting.participants",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://participant\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.participants",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "ad4m://CollectionShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.participants",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.participants",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://participant"
+    },
+    {
+      "source": "we://shape/test/Sighting.partOf",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"ad4m://has_child\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.partOf",
+      "predicate": "ad4m://polymorphic",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.partOf",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:belongsToOne"
+    },
+    {
+      "source": "we://shape/test/Sighting.partOf",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"ad4m://has_child\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.partOf",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.partOf",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.partOf",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.partOf",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "ad4m://has_child"
+    },
+    {
+      "source": "we://shape/test/Sighting.parts",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"ad4m://has_child\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.parts",
+      "predicate": "ad4m://ordering",
+      "target": "literal:string:linkedList"
+    },
+    {
+      "source": "we://shape/test/Sighting.parts",
+      "predicate": "ad4m://polymorphic",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.parts",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:hasMany"
+    },
+    {
+      "source": "we://shape/test/Sighting.parts",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"ad4m://has_child\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.parts",
+      "predicate": "http://datashapes.org/dash#composite",
+      "target": "literal:string:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.parts",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "ad4m://CollectionShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.parts",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.parts",
+      "predicate": "http://www.w3.org/ns/shacl#order",
+      "target": "literal:string:7"
+    },
+    {
+      "source": "we://shape/test/Sighting.parts",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "ad4m://has_child"
+    },
+    {
+      "source": "we://shape/test/Sighting.parts",
+      "predicate": "we://target",
+      "target": "literal:string:%22%22"
+    },
+    {
+      "source": "we://shape/test/Sighting.photo",
+      "predicate": "ad4m://resolveLanguage",
+      "target": "literal:string:QmzSYwddqhm49PrRMzSrJf3AvmmreXMKtr1u56nbTjBFVmCzS8N"
+    },
+    {
+      "source": "we://shape/test/Sighting.photo",
+      "predicate": "ad4m://setter",
+      "target": "literal:string:[{\"action\":\"setSingleTarget\",\"predicate\":\"we://module/shape/x/photo\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.photo",
+      "predicate": "ad4m://transform",
+      "target": "literal:string:{\"cond\":{\"expr\":{\"predicate\":\"file_storage://data_base64\",\"type\":\"path\"},\"type\":\"exists\"},\"else\":{\"type\":\"focus\"},\"then\":{\"args\":[{\"type\":\"literal\",\"value\":\"data:\"},{\"args\":[{\"predicate\":\"file_storage://file_type\",\"type\":\"path\"},{\"type\":\"literal\",\"value\":\"image/png\"}],\"type\":\"coalesce\"},{\"type\":\"literal\",\"value\":\";base64,\"},{\"predicate\":\"file_storage://data_base64\",\"type\":\"path\"}],\"type\":\"concat\"},\"type\":\"if\"}"
+    },
+    {
+      "source": "we://shape/test/Sighting.photo",
+      "predicate": "ad4m://writable",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.photo",
+      "predicate": "http://datashapes.org/dash#propertyRole",
+      "target": "http://datashapes.org/dash#DepictionRole"
+    },
+    {
+      "source": "we://shape/test/Sighting.photo",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.photo",
+      "predicate": "http://www.w3.org/ns/shacl#defaultValue",
+      "target": "literal:string:null"
+    },
+    {
+      "source": "we://shape/test/Sighting.photo",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.photo",
+      "predicate": "http://www.w3.org/ns/shacl#order",
+      "target": "literal:string:5"
+    },
+    {
+      "source": "we://shape/test/Sighting.photo",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://module/shape/x/photo"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://module/shape/x/place\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "ad4m://conformanceConditions",
+      "target": "literal:string:[{\"predicate\":\"we://flag\",\"type\":\"flag\",\"value\":\"we://location_block\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "ad4m://getter",
+      "target": "literal:string:SELECT ?target WHERE { <Base> <we://module/shape/x/place> ?target . ?target <we://flag> <we://location_block> . }"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:hasOne"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://module/shape/x/place\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "ad4m://targetClassName",
+      "target": "literal:string:LocationBlock"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "http://www.w3.org/ns/shacl#class",
+      "target": "we://LocationBlockShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "http://www.w3.org/ns/shacl#order",
+      "target": "literal:string:6"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://module/shape/x/place"
+    },
+    {
+      "source": "we://shape/test/Sighting.place",
+      "predicate": "we://target",
+      "target": "literal:string:%22LocationBlock%22"
+    },
+    {
+      "source": "we://shape/test/Sighting.respondsTo",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://response\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.respondsTo",
+      "predicate": "ad4m://polymorphic",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.respondsTo",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:belongsToOne"
+    },
+    {
+      "source": "we://shape/test/Sighting.respondsTo",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://response\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.respondsTo",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.respondsTo",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.respondsTo",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.respondsTo",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://response"
+    },
+    {
+      "source": "we://shape/test/Sighting.responses",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://response\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.responses",
+      "predicate": "ad4m://polymorphic",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.responses",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:hasMany"
+    },
+    {
+      "source": "we://shape/test/Sighting.responses",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://response\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.responses",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "ad4m://CollectionShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.responses",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.responses",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://response"
+    },
+    {
+      "source": "we://shape/test/Sighting.runs",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://model_run\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.runs",
+      "predicate": "ad4m://conformanceConditions",
+      "target": "literal:string:[{\"predicate\":\"we://flag\",\"type\":\"flag\",\"value\":\"we://model_run\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.runs",
+      "predicate": "ad4m://getter",
+      "target": "literal:string:SELECT ?target WHERE { <Base> <we://model_run> ?target . ?target <we://flag> <we://model_run> . }"
+    },
+    {
+      "source": "we://shape/test/Sighting.runs",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:hasMany"
+    },
+    {
+      "source": "we://shape/test/Sighting.runs",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://model_run\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.runs",
+      "predicate": "ad4m://targetClassName",
+      "target": "literal:string:ModelRun"
+    },
+    {
+      "source": "we://shape/test/Sighting.runs",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "ad4m://CollectionShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.runs",
+      "predicate": "http://www.w3.org/ns/shacl#class",
+      "target": "we://ModelRunShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.runs",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.runs",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://model_run"
+    },
+    {
+      "source": "we://shape/test/Sighting.seenAt",
+      "predicate": "ad4m://setter",
+      "target": "literal:string:[{\"action\":\"setSingleTarget\",\"predicate\":\"we://module/shape/x/seen_at\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.seenAt",
+      "predicate": "ad4m://writable",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.seenAt",
+      "predicate": "http://datashapes.org/dash#editor",
+      "target": "http://datashapes.org/dash#DateTimePickerEditor"
+    },
+    {
+      "source": "we://shape/test/Sighting.seenAt",
+      "predicate": "http://datashapes.org/dash#propertyRole",
+      "target": "http://datashapes.org/dash#KeyInfoRole"
+    },
+    {
+      "source": "we://shape/test/Sighting.seenAt",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.seenAt",
+      "predicate": "http://www.w3.org/ns/shacl#datatype",
+      "target": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "source": "we://shape/test/Sighting.seenAt",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.seenAt",
+      "predicate": "http://www.w3.org/ns/shacl#order",
+      "target": "literal:string:3"
+    },
+    {
+      "source": "we://shape/test/Sighting.seenAt",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://module/shape/x/seen_at"
+    },
+    {
+      "source": "we://shape/test/Sighting.seenAt",
+      "predicate": "we://display_order",
+      "target": "literal:string:1"
+    },
+    {
+      "source": "we://shape/test/Sighting.seenAt",
+      "predicate": "we://type",
+      "target": "literal:string:%22datetime%22"
+    },
+    {
+      "source": "we://shape/test/Sighting.signals",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://signal\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.signals",
+      "predicate": "ad4m://conformanceConditions",
+      "target": "literal:string:[{\"predicate\":\"we://flag\",\"type\":\"flag\",\"value\":\"we://signal\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.signals",
+      "predicate": "ad4m://getter",
+      "target": "literal:string:SELECT ?target WHERE { <Base> <we://signal> ?target . ?target <we://flag> <we://signal> . }"
+    },
+    {
+      "source": "we://shape/test/Sighting.signals",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:hasMany"
+    },
+    {
+      "source": "we://shape/test/Sighting.signals",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://signal\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.signals",
+      "predicate": "ad4m://targetClassName",
+      "target": "literal:string:Signal"
+    },
+    {
+      "source": "we://shape/test/Sighting.signals",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "ad4m://CollectionShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.signals",
+      "predicate": "http://www.w3.org/ns/shacl#class",
+      "target": "we://SignalShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.signals",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.signals",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://signal"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "ad4m://identity",
+      "target": "literal:string:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "ad4m://interpretation_hint",
+      "target": "literal:string:Which bird"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "ad4m://setter",
+      "target": "literal:string:[{\"action\":\"setSingleTarget\",\"predicate\":\"we://module/shape/x/species\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "ad4m://writable",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "http://datashapes.org/dash#propertyRole",
+      "target": "http://datashapes.org/dash#LabelRole"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#PropertyShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "http://www.w3.org/ns/shacl#datatype",
+      "target": "http://www.w3.org/2001/XMLSchema#string"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "http://www.w3.org/ns/shacl#defaultValue",
+      "target": "literal:string:%22%22"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "http://www.w3.org/ns/shacl#maxCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "http://www.w3.org/ns/shacl#minCount",
+      "target": "literal:1^^xsd:integer"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "http://www.w3.org/ns/shacl#order",
+      "target": "literal:string:0"
+    },
+    {
+      "source": "we://shape/test/Sighting.species",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://module/shape/x/species"
+    },
+    {
+      "source": "we://shape/test/Sighting.thread",
+      "predicate": "ad4m://adder",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://thread\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.thread",
+      "predicate": "ad4m://polymorphic",
+      "target": "literal:true"
+    },
+    {
+      "source": "we://shape/test/Sighting.thread",
+      "predicate": "ad4m://relationKind",
+      "target": "literal:string:hasMany"
+    },
+    {
+      "source": "we://shape/test/Sighting.thread",
+      "predicate": "ad4m://remover",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://thread\",\"source\":\"this\",\"target\":\"value\"}]"
+    },
+    {
+      "source": "we://shape/test/Sighting.thread",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "ad4m://CollectionShape"
+    },
+    {
+      "source": "we://shape/test/Sighting.thread",
+      "predicate": "http://www.w3.org/ns/shacl#nodeKind",
+      "target": "http://www.w3.org/ns/shacl#IRI"
+    },
+    {
+      "source": "we://shape/test/Sighting.thread",
+      "predicate": "http://www.w3.org/ns/shacl#path",
+      "target": "we://thread"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "ad4m://constructor",
+      "target": "literal:string:[{\"action\":\"addLink\",\"predicate\":\"we://flag\",\"source\":\"this\",\"target\":\"we://module/shape/x/sighting\"},{\"action\":\"addLink\",\"predicate\":\"we://module/shape/x/species\",\"source\":\"this\",\"target\":\"literal:string:uninitialized\"}]"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "ad4m://destructor",
+      "target": "literal:string:[{\"action\":\"removeLink\",\"predicate\":\"we://flag\",\"source\":\"this\",\"target\":\"*\"},{\"action\":\"removeLink\",\"predicate\":\"we://module/shape/x/species\",\"source\":\"this\",\"target\":\"*\"}]"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "ad4m://interpretation_hint",
+      "target": "literal:string:Somebody saying they saw a bird"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://purl.org/dc/terms/description",
+      "target": "literal:string:%22A%20model%20a%20community%20made%22"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://purl.org/dc/terms/identifier",
+      "target": "literal:string:%22we%3A%2F%2Fshapes%2Ftest%22"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/1999/02/22-rdf-syntax-ns#type",
+      "target": "http://www.w3.org/ns/shacl#NodeShape"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/2000/01/rdf-schema#comment",
+      "target": "literal:string:%22A%20bird%20somebody%20saw%22"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/2000/01/rdf-schema#subClassOf",
+      "target": "literal:string:%22WeNode%22"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/2002/07/owl#versionInfo",
+      "target": "literal:string:3"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/prov#wasDerivedFrom",
+      "target": "literal:string:%22we%3A%2F%2Fshapes%2Fupstream%402%22"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#node",
+      "target": "we://WeNodeShape"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting._collectionOrder"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.certainty"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.count"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.extractedFrom"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.flag"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.generatedBy"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.inThread"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.mentions"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.notes"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.participants"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.partOf"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.parts"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.photo"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.place"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.respondsTo"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.responses"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.runs"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.seenAt"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.signals"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.species"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#property",
+      "target": "we://shape/test/Sighting.thread"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "http://www.w3.org/ns/shacl#targetClass",
+      "target": "we://shape/test/Sighting"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "we://authoring",
+      "target": "literal:string:%7B%22fields%22%3A%5B%22species%22%2C%22count%22%2C%22notes%22%5D%7D"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "we://extractable",
+      "target": "literal:string:true"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "we://icon",
+      "target": "literal:string:%22bird%22"
+    },
+    {
+      "source": "we://shape/test/SightingShape",
+      "predicate": "we://manifest_version",
+      "target": "literal:string:%221%22"
+    }
+  ]
+}
