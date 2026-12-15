@@ -121,13 +121,15 @@ export async function openOnCanvas(page, title, { carrying, type, timeout = SLOW
       cause: error,
     });
   }
-  // Forced: the canvas's surface lies over its cards and finds the card under the pointer itself, so
-  // the press lands on the surface at the card's place — as a person's does.
-  await card.click({ force: true });
+  // The canvas's surface lies over its cards and finds the card under the pointer itself, so the press
+  // lands on the surface at the card's place, as a person's does. At a point the floating call window
+  // does not cover: the window stays up over a canvas in a call, and a person presses what they see.
+  const { x, y } = await pointOnCard(page, card, title);
+  await page.mouse.click(x, y);
 }
 
 /**
- * A point on `card` where a press starts a drag of that card.
+ * A point on `card` where a press reaches that card: a click that opens it, or the start of a drag.
  *
  * The graph handles the gesture on `.we-graph__surface`, which is what a press on a card reaches:
  * the node layer sets `pointer-events: none` and the card inherits it. A descendant that turns the
@@ -148,7 +150,7 @@ export async function pointOnCard(page, card, title = 'the card') {
     );
   }
   const covered = read.point.name === 'centre' ? '' : `; the centre is under ${read.centreCover}`;
-  console.log(`[coasys-spaces] drag "${title}" from its ${read.point.name}${covered}`);
+  console.log(`[coasys-spaces] press "${title}" at its ${read.point.name}${covered}`);
   return read.point;
 }
 
