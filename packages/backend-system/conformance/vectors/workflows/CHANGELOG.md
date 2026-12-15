@@ -4,6 +4,20 @@ An implementation states the version of this set it passes. The version is in ev
 (`version`). A major version changes the file's shape or an answer a step expects; a minor one adds
 cases; a patch changes wording only.
 
+## 1.2.0
+
+Adds a kind of file, with its schema and its function in the runner's contract, pinning what the
+workflows spec 0.1 now says about runs opened apart from records, and what the operations spec 1.5
+says about an operation needing agreement. Every file of the set is now at this version; no answer of
+an earlier case changed.
+
+- `agreement.json`: 7 cases of an operation declaring `agreement`, over an `Errand` type the file
+  declares. Invoking it writes nothing and answers pending with the run it opened; the agreement runs it
+  with the args that run kept; two invocations on one record are two runs, each completing once with
+  its own args; an agreement the invoker alone meets runs it at once; a vote against holds back a rule
+  with no veto; an operation on no record keeps its args too; a withdrawn ask starts the count again;
+  args the operation would refuse open nothing. An implementation answers `invoke(file, case)`.
+
 ## 1.1.0
 
 Adds a step and two cases, and two kinds of file, each with its schema and its function in the

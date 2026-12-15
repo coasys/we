@@ -265,7 +265,7 @@ export const boardsView: TemplateSchema = {
         identity: '^0.5',
         'space-settings': '^0.6',
         vocabulary: '^0.2',
-        workflows: '^0.5',
+        workflows: '^0.6',
       },
       functions: { boards: '^0.1' },
       modules: { transcribe: '*' },

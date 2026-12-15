@@ -5,6 +5,18 @@ An implementation states the version of this set it passes. The version is in ev
 WE's core operations under `we-core/`. A major version changes a file's shape or an answer a case
 expects; a minor one adds cases; a patch changes wording only.
 
+## 1.2.0
+
+Pins the operations spec 1.5: an operation needing agreement. No case's answer changed.
+
+- `operations.json`: four cases. An operation declaring `agreement`, run straight rather than as the
+  completion of its agreement, fails `needsAgreement` with nothing written (a new static code); run as
+  that completion, it runs with the args its run kept (`receipt.params`). A completion may now be about
+  no record, and carry the `params` an opened run was asked with: a record they name by id is on the
+  closed list, and one they do not name is not (`closedRead`). The schema's `completion` makes `record`
+  and `entity` optional and adds `params`. The file's operations add `renameOnceAgreed`.
+- Every file of the set is at this version and pins spec 1.5.
+
 ## 1.1.0
 
 Pins the operations spec 1.4: an operation run as a workflow's completion. No case's answer changed.

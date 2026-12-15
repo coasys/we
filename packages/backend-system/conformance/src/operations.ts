@@ -226,10 +226,13 @@ export interface OperationCase {
 
 /** A run as a workflow's completion, as a vector states it. */
 export interface VectorCompletion {
-  record: string;
-  entity: string;
+  /** The record the run is on, and its entity; both absent for a run about no record. */
+  record?: string;
+  entity?: string;
   args?: Record<string, unknown>;
   receipt?: Record<string, unknown>;
+  /** What an opened run was asked with: every id they name is on the closed list. */
+  params?: Record<string, unknown>;
 }
 
 /** A property as a vector states it: only what changes what an operation reads or writes. */
@@ -874,6 +877,13 @@ const OPERATIONS: Record<string, OperationDefinition> = {
         },
       },
     ],
+  },
+  renameOnceAgreed: {
+    description: 'Titles an item once two agree to it: run only as the completion of its agreement.',
+    params: { item: { type: 'string', required: true }, title: { type: 'string', required: true } },
+    steps: [{ update: { entity: 'Item', id: { $: 'item' }, fields: { title: { $: 'title' } } } }],
+    returns: { $: 'title' },
+    agreement: { count: 2, on: { param: 'item', entity: 'Item' } },
   },
   stampById: {
     description: 'Titles one item found by its id.',
@@ -2146,6 +2156,78 @@ const CASES: OperationCase[] = [
     args: {},
     completion: { record: 'urn:example:b', entity: 'Item', args: { item: 'urn:example:a', by: 'nobody' } },
     invocationId: '00000000-0000-4000-8000-0000000000e4',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'needs-agreement',
+    note: 'an operation needing agreement, run straight rather than as the completion of its agreement, fails as needsAgreement, and nothing lands',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:task', fields: { kind: 'task', title: 'Ship it' } }],
+    operation: 'renameOnceAgreed',
+    args: { item: 'urn:example:task', title: 'Renamed' },
+    invocationId: '00000000-0000-4000-8000-0000000000e5',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-agreed',
+    note: 'run as the completion of its agreement, an operation needing agreement runs with the args its run kept (receipt.params)',
+    operations: OPERATIONS,
+    dataset: [{ entity: 'Item', id: 'urn:example:task', fields: { kind: 'task', title: 'Ship it' } }],
+    operation: 'renameOnceAgreed',
+    args: {},
+    completion: {
+      record: 'urn:example:task',
+      entity: 'Item',
+      args: { item: { $: 'receipt.params.item' }, title: { $: 'receipt.params.title' } },
+      params: { item: 'urn:example:task', title: 'Renamed' },
+      receipt: {
+        workflow: 'vectorsRenameOnceAgreed',
+        record: 'urn:example:task',
+        run: 'run:1',
+        params: { item: 'urn:example:task', title: 'Renamed' },
+        from: 'proposed',
+        to: 'agreed',
+        by: VECTOR_INVOKER,
+        approvers: ['did:example:other', VECTOR_INVOKER],
+        evidence: [],
+        at: AT,
+      },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000e6',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-params-reach',
+    note: 'a completion about no record reaches a record its run’s params name by id',
+    operations: OPERATIONS,
+    dataset: TREE,
+    operation: 'stampById',
+    args: {},
+    completion: {
+      args: { other: { $: 'receipt.params.other' } },
+      params: { other: 'urn:example:a' },
+      receipt: { workflow: 'vectorsStampById', run: 'run:2', params: { other: 'urn:example:a' } },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000e7',
+    invokedAt: AT,
+    observe: [ITEMS],
+  },
+  {
+    id: 'completion-params-only',
+    note: 'a completion about no record reaches nothing its params do not name: a find by another id fails as closedRead',
+    operations: OPERATIONS,
+    dataset: TREE,
+    operation: 'stampById',
+    args: {},
+    completion: {
+      args: { other: 'urn:example:b' },
+      params: { other: 'urn:example:a' },
+      receipt: { workflow: 'vectorsStampById', run: 'run:3', params: { other: 'urn:example:a' } },
+    },
+    invocationId: '00000000-0000-4000-8000-0000000000e8',
     invokedAt: AT,
     observe: [ITEMS],
   },

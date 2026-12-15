@@ -287,13 +287,17 @@ suite:
 
 **Run as a workflow's completion**, each case a `completion` ([Run as a workflow's completion](execution.md#run-as-a-workflows-completion)):
 
-| Case                         | What it shows                                                                                 |
-| ---------------------------- | --------------------------------------------------------------------------------------------- |
-| `completion-args`            | The args are read from `this` and `receipt`, and the run writes as the completer.             |
-| `completion-reads-relations` | A find scoped under the record reaches what its relations hold.                               |
-| `completion-by-id-in-list`   | A find by an id the record's relations hold reaches it.                                       |
-| `completion-closed-read`     | A find by an id off the closed list fails as `closedRead` before it reads, and nothing lands. |
-| `completion-closed-write`    | A write to a record off the closed list fails as `closedRead`, and nothing lands.             |
+| Case                         | What it shows                                                                                  |
+| ---------------------------- | ---------------------------------------------------------------------------------------------- |
+| `completion-args`            | The args are read from `this` and `receipt`, and the run writes as the completer.              |
+| `completion-reads-relations` | A find scoped under the record reaches what its relations hold.                                |
+| `completion-by-id-in-list`   | A find by an id the record's relations hold reaches it.                                        |
+| `completion-closed-read`     | A find by an id off the closed list fails as `closedRead` before it reads, and nothing lands.  |
+| `completion-closed-write`    | A write to a record off the closed list fails as `closedRead`, and nothing lands.              |
+| `needs-agreement`            | An operation with `agreement`, run straight, fails as `needsAgreement`, and nothing lands.     |
+| `completion-agreed`          | Run as the completion of its agreement, it runs with the args its run kept (`receipt.params`). |
+| `completion-params-reach`    | A completion about no record reaches a record its run's params name by id.                     |
+| `completion-params-only`     | It reaches nothing else: a find by another id fails as `closedRead`.                           |
 
 ### WE's core operations
 

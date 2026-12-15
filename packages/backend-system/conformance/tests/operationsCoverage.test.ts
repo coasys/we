@@ -34,6 +34,7 @@ const STATIC_CODES: Record<StaticErrorCode, true> = {
   notAList: true,
   callDepth: true,
   closedRead: true,
+  needsAgreement: true,
 };
 const PRECONDITION_CODES: Record<PreconditionErrorCode, true> = {
   notFound: true,

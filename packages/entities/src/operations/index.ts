@@ -47,6 +47,7 @@ export {
 } from './inverse';
 export { revertInverse, type RevertOptions, type RevertResult } from './revert';
 export {
+  checkArgs,
   COMPLETION_NAMES,
   epochMillis,
   type RunCompletion,
@@ -73,3 +74,10 @@ export {
   type ValidateOperationsOptions,
 } from './validate';
 export { PROTECTED_ENTITIES } from './values';
+export {
+  type AgreementAnswer,
+  type AgreementInvocation,
+  answerOf,
+  invokeWithAgreement,
+  needsAgreement,
+} from './agreement';

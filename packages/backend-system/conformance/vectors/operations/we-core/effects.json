@@ -1,8 +1,8 @@
 {
   "$schema": "../effects.schema.json",
   "family": "operations",
-  "version": "1.1.0",
-  "spec": { "name": "operations", "version": "1.4" },
+  "version": "1.2.0",
+  "spec": { "name": "operations", "version": "1.5" },
   "about": "WE’s core operations and what they may write, one case each, read through WE’s permission table: summarise each, resolving every call from the case’s calls, compare with summary, and read permission through groups.",
   "compare": { "ignore": [], "unordered": [] },
   "groups": {

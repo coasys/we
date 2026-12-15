@@ -301,9 +301,8 @@
         },
         "args": {},
         "completion": {
-          "description": "Run as a workflow’s completion: the record that completed and its entity, the call’s args (read from this and receipt, in place of args) and the receipt of the move. The run then reads and writes only within the closed list: the record, what its relations hold, what a find scoped under them reaches, and what the run makes.",
+          "description": "Run as a workflow’s completion: the record that completed and its entity (both absent for a run about no record), the call’s args (read from this and receipt, in place of args), the receipt of the move, and an opened run’s params. The run then reads and writes only within the closed list: the record, what its relations hold, what a find scoped under them reaches, and what the run makes.",
           "type": "object",
-          "required": ["record", "entity"],
           "additionalProperties": false,
           "properties": {
             "record": {
@@ -316,6 +315,10 @@
               "type": "object"
             },
             "receipt": {
+              "type": "object"
+            },
+            "params": {
+              "description": "What an opened run was asked with (an operation needing agreement): every id it names, at its top or in a list, is on the closed list.",
               "type": "object"
             }
           }

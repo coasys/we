@@ -29,7 +29,8 @@ export type StaticErrorCode =
   | 'notAList'
   | 'callDepth'
   | 'notLeaf'
-  | 'closedRead';
+  | 'closedRead'
+  | 'needsAgreement';
 
 export type PreconditionErrorCode =
   | 'notFound'

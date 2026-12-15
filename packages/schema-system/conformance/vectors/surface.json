@@ -1317,6 +1317,9 @@
       "group": "navigation",
       "kind": "state"
     },
+    "policyStore.administersCurrentSpace": {
+      "wiring": true
+    },
     "policyStore.governance": {
       "wiring": true
     },

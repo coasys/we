@@ -118,6 +118,16 @@ before its record can be read.
 
 ## Where it is enforced
 
+**Only where the backend enforces it.** A backend says it does with `BackendPorts.enforcesSpaceRules`.
+Where that is absent, as it is on AD4M today, the policy and the roles are kept, shown and editable,
+and nobody is refused by them: the write check judges no write, `can()` and `canAt()` answer yes, the
+policy view says `enforced: false`, an operation's own `notAdmin` checks are waived, and the newest
+version of the rules is in force whoever wrote it. Once the backend enforces them, the versions are
+judged in full again, so one written by somebody who could not write it stops counting. The rest of
+this page describes a backend that enforces them, as the in-memory one does. What moving work needs
+agreement on, and append-only records, apply on every backend. `rulesHeld` in
+`stores/policy/context.ts` is the one place that reads the flag.
+
 `@we/entities` holds one **write check**, which the host registers (`registerEntityWriteCheck`). Every
 backend asks it from its own write path before a create, an edit, a delete, or a relation add or
 remove. A refused write rejects with a `PolicyRefusal` and writes nothing. Registering returns the
@@ -161,7 +171,11 @@ through the record, which is an edit.) For the same reason, setting a relation's
   operation writes anything. Refused, the move waits with the ask recorded (`held`), and the next ask
   from somebody the policy lets complete it moves the record; the operation's own writes are then
   judged as that person's, each by the write check. Under the presets every member may complete, as
-  every member may ask.
+  every member may ask. An operation that needs agreement is judged the same way under the workflow it is short for
+  (its qualified name camel-cased, `polls.close` → `pollsClose`): invoking it is
+  `<workflow>.start` then `<workflow>.agreed.propose`, agreeing `<workflow>.agreed.vote`, and the
+  agreement that completes it `<workflow>.complete`. The operation's own writes are judged only then,
+  as the completer's; invoking it writes nothing.
 - **Setting a space up for an app.** `Bundle.install` is judged by the bundle store when a set-up
   starts (`policyStore.may`), for each space ticked, and the set-up list offers only the spaces whose
   rules allow it (`policyStore.mayOffer`, from the rules as last read). A set-up is many writes of

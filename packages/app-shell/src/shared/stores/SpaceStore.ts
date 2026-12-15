@@ -639,6 +639,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
   */
   const canAdministerSpace = (datasetId: string) => deps.administration()?.canAdministerSpace(datasetId) ?? null;
   const canAdministerCurrentSpace = () => deps.administration()?.canAdministerCurrentSpace() ?? false;
+  const administersCurrentSpace = () => deps.administration()?.administersCurrentSpace() ?? false;
 
   /*
     The person's list of spaces: a row per joined dataset in their order, its columns answered by each
@@ -708,7 +709,7 @@ export function createSpaceStore(deps: SpaceStoreDeps): SpaceStoreWithLends {
     taskStates: vocabulary.taskStates,
     taskStatesRead: vocabulary.taskStatesRead,
     shapes: shapeStore.spaceDefined,
-    canAdministerCurrentSpace,
+    administersCurrentSpace,
     watches: deps.workflowWatches,
   });
 

@@ -10,6 +10,7 @@
 //   workflows.json    open(file, case) → { step(step) → answer, close?() }
 //   consensus.json    holds(rule, grants, votes) → boolean
 //   completion.json   complete(file, case) → { asks, titles, state } | { refusedAtInstall: true }
+//   agreement.json    invoke(file, case) → { steps, titles }
 //
 // Any of them may answer with a promise. A kind whose function the implementation does not export is
 // skipped, and says so: a rule library with no engine has only `holds`.
@@ -46,6 +47,9 @@ export const CONSENSUS_VECTORS = new URL('consensus.json', WORKFLOWS_FOLDER);
 /** Completions calling an operation: `../vectors/workflows/completion.json`. */
 export const COMPLETION_VECTORS = new URL('completion.json', WORKFLOWS_FOLDER);
 
+/** Operations needing agreement: `../vectors/workflows/agreement.json`. */
+export const AGREEMENT_VECTORS = new URL('agreement.json', WORKFLOWS_FOLDER);
+
 /** Every vector file of the set, by path, in code-point order. */
 export function workflowsFiles(folder = fileURLToPath(WORKFLOWS_FOLDER)) {
   return readdirSync(folder)
@@ -54,13 +58,13 @@ export function workflowsFiles(folder = fileURLToPath(WORKFLOWS_FOLDER)) {
     .map((name) => join(folder, name));
 }
 
-/** What kind of file it is, from the schema it names: `workflows`, `consensus` or `completion`. */
+/** What kind of file it is, from the schema it names: `workflows`, `consensus`, `completion` or `agreement`. */
 export function kindOf(file) {
   return basename(String(file.$schema)).replace(/\.schema\.json$/, '');
 }
 
 /** The function each kind asks of an implementation. */
-export const CONTRACT = { workflows: 'open', consensus: 'holds', completion: 'complete' };
+export const CONTRACT = { workflows: 'open', consensus: 'holds', completion: 'complete', agreement: 'invoke' };
 
 /** The steps that only read, and so may be repeated. */
 export const READS = ['read', 'list', 'view', 'history'];
@@ -173,6 +177,18 @@ export async function runCompletionCase(file, c, impl) {
   return { id: c.id, expected, actual, difference: difference(expected, actual, file.compare) };
 }
 
+/** What an agreement case expects, as `invoke` answers it. */
+export function agreementExpected(c) {
+  return { invoke: { steps: c.steps.map((step) => step.answer), titles: c.titles } };
+}
+
+/** One agreement case, run: `{ id, expected, actual, difference }`, each answer under `invoke`. */
+export async function runAgreementCase(file, c, impl) {
+  const expected = agreementExpected(c);
+  const actual = { invoke: (await impl.invoke(structuredClone(file), structuredClone(c))) ?? null };
+  return { id: c.id, expected, actual, difference: difference(expected, actual, file.compare) };
+}
+
 /**
  * Every case of a file of any kind, in order. A kind whose function `impl` does not export answers
  * `{ skipped }` instead.
@@ -183,7 +199,7 @@ export async function runWorkflowsFile(file, impl, opts) {
   if (!wanted) throw new Error(`no runner for a file of kind ${kind}`);
   if (typeof impl[wanted] !== 'function') return { skipped: `the implementation exports no ${wanted}` };
   if (kind === 'workflows') return { results: await runWorkflowVectors(file, impl, opts) };
-  const run = kind === 'consensus' ? runConsensusCase : runCompletionCase;
+  const run = kind === 'consensus' ? runConsensusCase : kind === 'agreement' ? runAgreementCase : runCompletionCase;
   const results = [];
   for (const c of file.cases) results.push(await run(file, c, impl));
   return { results };

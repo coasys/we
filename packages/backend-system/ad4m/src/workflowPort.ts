@@ -103,6 +103,10 @@ export const FLOW_NAMESPACE = 'we://flow/';
  * replica derives it, as votes arrive, so no one ask is the one that completes a move, and nothing can
  * hold the move back until a completion's writes have landed. A definition whose final state calls an
  * operation is refused on install.
+ *
+ * No `runs` either: the flow engine keeps one run per expression per flow, so it has nowhere to keep a
+ * second run on the same record, nor the params an invocation was asked with. An operation needing
+ * agreement is refused when its workflow is installed, and `open` rejects.
  */
 export const AD4M_WORKFLOW_CAPABILITIES: WorkflowCapabilities = {
   requirements: ['approvals', 'evidence'],
@@ -1066,6 +1070,11 @@ export function createAd4mWorkflowPort(selfId: () => string | undefined = () => 
         recordMissingMethod(error);
         throw asError(error);
       }
+    },
+
+    // eslint-disable-next-line @typescript-eslint/require-await -- Rejects as the port promises, never throws.
+    async open() {
+      throw new Error('workflows: this backend cannot open a run apart from a record (the "runs" level)');
     },
 
     async withdraw(dataset, flowName, record) {

@@ -4430,6 +4430,24 @@ describe('what a collection interprets', () => {
     expect(stores.shapes.shapesLoaded()).toBe(true);
   }, 15000);
 
+  it('lets any member change what only an administrator may, where the backend does not enforce it', async () => {
+    onPorts = (ports) => {
+      ports.enforcesSpaceRules = undefined;
+    };
+    const stores = mountShell();
+    await ready(stores);
+    const handle = await enterSpace(stores, 'Everybodys', 'shared');
+    const root = rootOnScreen(stores);
+    await vi.waitFor(() => expect(stores.policy.myRoles()).toEqual(['admin']));
+    await stores.policy.grantRole('admin', 'did:test:somebody-else');
+    await stores.policy.revokeRole('admin', stores.session.me()?.did ?? '');
+    await vi.waitFor(() => expect(stores.policy.administersCurrentSpace()).toBe(false));
+
+    // The operation's own check on who administers is passed over, and its write lands.
+    await stores.spaces.setAutoInterpretFor(root, false);
+    expect((await stored(handle, root)).autoExtract).toBe(false);
+  });
+
   it('refuses the space collection to a member who does not administer the space, but not a call', async () => {
     const stores = mountShell();
     await ready(stores);
