@@ -18,6 +18,8 @@ import {
   openCall,
   parkCallStage,
   pointOnCard,
+  showCanvas,
+  showFeed,
 } from './canvas.mjs';
 import { SLOW, STUB, until, vertical, world } from './context.mjs';
 import { DNA, installDnaThroughUi, linked, spacePerspective } from './dna.mjs';
@@ -106,13 +108,12 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
 
   v.step("the found records show on the canvas, in the view of the call's one node", async () => {
     const titles = STUB ? expectedRecords().map((r) => r.title) : [[...found.values()].flat()[0].title];
-    await alice.page.getByRole('button', { name: 'Canvas', exact: true }).click();
+    await showCanvas(alice.page);
     const feed = alice.page.locator('.we-graph').first();
     await feed.locator(CALL_NODE).first().waitFor({ timeout: SLOW });
     assert.equal(await feed.locator(CALL_NODE).count(), 1, 'one node for the one call');
-    // This is the call's own page, so its view is open without a press.
     // In the view's own element: the Interpretation panel lists the same titles.
-    const view = callView(alice.page);
+    const view = await openCall(alice.page);
     for (const title of titles) await view.getByText(title).first().waitFor({ timeout: SLOW });
     // The call's stage floats over the lower part of the canvas, where a card may sit: park it.
     await parkCallStage(alice.page);
@@ -153,10 +154,10 @@ vertical('V2 call: transcript, interpretation, accept, leave', (v) => {
       assert.equal(await naming(), await onCall(), 'the move wrote no placement outside the call');
       assert.deepEqual(await feedPositions(alice.page), feed, 'the move in the call view moved nothing on the Feed');
 
-      // Opened again: the page and back, which keeps the call going, so the canvas reads its placements anew.
-      await alice.page.getByRole('button', { name: 'Page', exact: true }).click();
+      // Opened again: the Feed and back, which keeps the call going, so the canvas reads its placements anew.
+      await showFeed(alice.page);
       await alice.page.locator('.we-graph').first().waitFor({ state: 'detached', timeout: 30_000 });
-      await alice.page.getByRole('button', { name: 'Canvas', exact: true }).click();
+      await showCanvas(alice.page);
       await openCall(alice.page);
       await card().waitFor({ timeout: SLOW });
       // The read that failed refused with a warning, and every placement went with it: give it its time.

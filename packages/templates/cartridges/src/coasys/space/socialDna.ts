@@ -1,6 +1,7 @@
 import type { RouteSchema, SchemaNode } from '@we/schema-shared';
-import { emptyNote, FLOWS_LOCALS, viewSwitcher, workflowModals } from '@we/template-kit';
+import { emptyNote, FLOWS_LOCALS, workflowModals } from '@we/template-kit';
 
+import { ADD_LOCALS, addButton, addForm } from '../../parts.ts';
 import { viewBar } from './bar.ts';
 import {
   CLASS_DISPLAY,
@@ -26,8 +27,8 @@ import { detail, glyph, grid, tile } from './groups.ts';
 import { dnaPage, inspect, SPACE_SUBJECT, viewSlot } from './paths.ts';
 
 /**
- * Social DNA as a page — what the tree's Social DNA rows open in Page mode, as every other group row
- * opens its page. Canvas mode draws the same classes as the vocabulary map, trees that open one at a
+ * Social DNA as a page — what the tree's Social DNA rows open, as every other group row
+ * opens its page. On the canvas the same classes are the vocabulary map, trees that open one at a
  * time.
  *
  * The page itself is the graph of the space's flows, models and templates, edited from the graph (see
@@ -51,6 +52,7 @@ const heading = (label: SchemaNode['children'], icon: string | { $: string }, co
  * The class in focus: its records, from the store's list where it keeps one and from a query of the
  * class otherwise (see `CLASS_ROWS`), each drawn as the class's display says and opened beside the page.
  */
+const CAN_MAKE = `${DNA_ID} in recordTypes.creatable.map(k, k.value)`;
 const ROW_TITLE = `row[${CLASS_DISPLAY}.title] ?? row.name ?? row.id`;
 const classPage: SchemaNode = {
   type: '$if',
@@ -60,7 +62,22 @@ const classPage: SchemaNode = {
       type: 'Column',
       props: { gap: '300' },
       children: [
-        heading([{ $: CLASS_LABEL }], { $: CLASS_ICON }, CLASS_ROWS_COUNT),
+        {
+          type: 'Row',
+          props: { gap: '300', ay: 'center', wrap: true },
+          children: [
+            heading([{ $: CLASS_LABEL }], { $: CLASS_ICON }, CLASS_ROWS_COUNT),
+            // A record of this shape, made in the form the app draws from the shape — only for a
+            // shape the space can make records of.
+            {
+              type: '$if',
+              props: {
+                condition: { $: CAN_MAKE },
+                then: addButton({ $: `'New ' + (${CLASS_LABEL})` }, { $: DNA_ID }, 'plus'),
+              },
+            },
+          ],
+        },
         {
           type: '$if',
           props: {
@@ -135,9 +152,9 @@ export const dnaRoute: RouteSchema = {
   // At the route, so the bar's crumbs can name the record chosen.
   $queries: CLASS_QUERIES,
   // `picked` is the node of the graph being edited, as `<node type>|<name>`.
-  $localState: { ...FLOWS_LOCALS, picked: { type: 'string', initial: '' } },
+  $localState: { ...FLOWS_LOCALS, ...ADD_LOCALS, picked: { type: 'string', initial: '' } },
   children: [
-    viewBar(dnaCrumbs(), 'dna', [editDna, viewSwitcher('dna')]),
+    viewBar(dnaCrumbs(), 'dna', [editDna]),
     // The graph and the class pages are the slot's default; another view of the space can take it.
     viewSlot('dna', 'Social DNA', { subject: 'space' }, SPACE_SUBJECT, {
       type: '$if',
@@ -151,6 +168,7 @@ export const dnaRoute: RouteSchema = {
         },
       },
     }),
+    addForm,
     ...workflowModals,
   ],
 };

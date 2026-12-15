@@ -388,7 +388,7 @@ export const fieldNotesSpace: TemplateSchema & { id: string } = {
     name: 'Field Notes',
     description: 'A community journal laid out like a printed one: an issue of slots, an archive, a reader',
     icon: 'newspaper',
-    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.2' } },
+    requires: { catalogs: { core: '^1' }, contracts: { navigation: '^0.5', 'view-state': '^0.3' } },
   },
   type: 'Column',
   props: { bg: 'page', minHeight: '100%', width: '100%' },

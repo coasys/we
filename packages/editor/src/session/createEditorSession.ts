@@ -30,7 +30,7 @@ import {
   type ViewDraws,
 } from '@we/schema-shared';
 
-import type { ChatMessage, ChatSummary, EditorSession, EditorSessionHost } from '../hostTypes';
+import type { ChatMessage, ChatSummary, EditorSession, EditorSessionHost, TemplateVersionEntry } from '../hostTypes';
 import { deepClone } from '../utils';
 import { agentTurns, framedRequest } from './agentTurns';
 import { isEditorChord, pressEditorChord } from './editorChord';
@@ -283,6 +283,22 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
   async function commitEdit() {
     if (isReadOnly()) return;
     await edit.persist();
+  }
+
+  const isEditingView = () => edit.template().meta?.role === 'view';
+
+  async function viewVersions(): Promise<TemplateVersionEntry[]> {
+    return isEditingView() ? templates.versionsOf(untrack(edit.template)) : [];
+  }
+
+  /** The undo step is taken before the swap, so it puts back what was there; the save logs a version. */
+  async function restoreVersion(version: TemplateVersionEntry): Promise<void> {
+    if (isReadOnly() || !isEditingView()) return;
+    pushSnapshot();
+    // It stays the same record: the version brings back what it held, not whose it is.
+    const { id, _fromSpace } = untrack(edit.template);
+    edit.update({ ...deepClone(version.schema), id, _fromSpace });
+    await commitEdit();
   }
 
   /** One press: whichever of the keys holds the latest act in that direction. */
@@ -696,14 +712,22 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
   }
 
   /**
-   * Go into a stored view where it is drawn, and open the session on it — the way back to a view made
-   * for a slot, as a template's own row offers its edit. The host shows the view in its slot first;
-   * this edits whatever draws it. A view that is not a stored copy is not edited in place.
+   * Go into a view where it is drawn, and open the session on it — the way back to a view made for a
+   * slot, as a template's own row offers its edit. The host shows the view in its slot first; this
+   * edits whatever draws it. A view that is not a stored copy (a built-in page, a module's) is copied
+   * into the space first, so the copy is what is edited.
    */
-  function editView(id: string): boolean {
-    const saved = templates.allTemplates().find((t) => t.id === id && t.meta?.role === 'view');
-    if (!saved || templates.isBuiltInTemplateId(id) || saved.source) return false;
-    edit.enterView(id, saved);
+  async function editView(id: string): Promise<boolean> {
+    const stored = (viewId: string) => templates.allTemplates().find((t) => t.id === viewId && t.meta?.role === 'view');
+    let target = id;
+    let saved = stored(id);
+    if (!saved || templates.isBuiltInTemplateId(id) || saved.source) {
+      const copyId = await host.forkView?.(id);
+      saved = copyId ? stored(copyId) : undefined;
+      if (!copyId || !saved) return false;
+      target = copyId;
+    }
+    edit.enterView(target, saved);
     if (!isEditingTemplate()) enterTemplateEditing('edit');
     return true;
   }
@@ -1269,6 +1293,9 @@ export function createEditorSession(host: EditorSessionHost, reactivity: Reactiv
     redo,
     pushSnapshot,
     commitEdit,
+    isEditingView,
+    viewVersions,
+    restoreVersion,
 
     // Template actions
     startFork,
