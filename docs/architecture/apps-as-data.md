@@ -61,8 +61,8 @@ piece }`; and references to the bundle's own pieces (`meta.themeId`, `display.te
 writes them into the build. Their app, templates, sections and theme join the built-in registries —
 read-only, forkable, updated by every deploy, nobody asked. The first one bringing an app is the
 deployment's app unless `host.ui.app` names another. Its sections are available but not defaults.
-A bundle needs no app: `project-management` is DNA only (shapes, the Work flow and four views of the
-`plan` slot), so listing it beside `coasys` adds planning to a space and leaves the app as it was.
+A bundle needs no app: `project-management` is DNA only (shapes, the Work flow and five views of the
+`plan` slot, two of them item views inside the lists), so listing it beside `coasys` adds planning to a space and leaves the app as it was.
 
 **Installed, from a file.** Settings → Apps & templates. `weApp.bundles.installFromFile` reads and
 judges the file and raises the host's prompt (`core:bundlePrompt`, a protected slot): provenance,

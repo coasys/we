@@ -170,9 +170,9 @@ community's (`Space.slotViews`, chosen under Settings → a space → Views → 
 **Where they are listed.** The Coasys sidebar lists every view under Social DNA. A view a bundle brings
 sits under that bundle's row, in its Views list (`InstalledBundleView.views`, the ids as they land,
 `<bundle>--<piece>`); every other view sits under "This space", after its Shapes and Flows. Only the
-views of the `plan` slot are listed under a bundle: the project-management bundle brings four. A view
-that draws the space fits every slot that shows the space, so the four say `{ subject: 'space', slot: 'plan' }`
-in `draws` and are offered in the switcher of the `plan` slot alone. Pressing one shows it
+views of the `plan` slot are listed under a bundle: the project-management bundle brings five. A view
+that draws the space fits every slot that shows the space, so each says `{ subject: 'space', slot: 'plan' }`
+in `draws` and is offered in the switcher of the `plan` slot alone. Pressing one shows it
 in its part, and its pencil edits it. An admin drags a row from there into the Space list under the
 Feed and Calls, which is the space's own, ordered list of placed views: `Space.placedViews`, a list of
 `<slot id>|<view id>` pairs written by `core.placeView` and `core.removePlacedView`. It is not
@@ -198,6 +198,45 @@ them, and every `view-<slot>` choice, on each navigation inside the space. No li
 `expandViewSlots` (`packages/schema-system/shared/src/viewSlots.ts`) turns each slot into ordinary
 `$if` and `$each` nodes, at the three places a host expands a template: its routes, its root node and
 its panels. The host's record page is a slot too (`registries/recordSlot.ts`).
+
+## Views inside views: an item view within a list view
+
+Some views are lists of one kind of record — Goals, the Backlog, the Board — and each record in
+them deserves a page of its own: a goal, a work item. That page is a **sub-view**, and nothing about
+it is a new mechanism: it is a view that draws a record, plus one line saying where it sits.
+
+```ts
+// The Work item view, inside the Backlog and the Board:
+meta: {
+  role: 'view',
+  draws: [
+    { subject: 'record', entity: 'WorkItem' },   // the record page and the inspector hand it a record
+    { subject: 'space', slot: 'plan' },          // and its parents' part shows it when one is opened
+  ],
+  within: ['project-management--backlog', 'project-management--board'],
+}
+```
+
+- **Declared by the child.** `meta.within` lists the views a view is a sub-view of, by id (as they
+  land; a bundle's are `<bundle>--<piece>`). A parent names nothing: a view can gain a sub-view without
+  being edited, and a view with several parents (a work item in both the Backlog and the Board) is
+  written once. What it draws is `meta.draws`, as for any view: the shape is the one thing that
+  finds it.
+- **Found by shape.** Wherever a record is shown in a slot that takes any record, the sub-view that
+  draws its entity (and kind) is the default for it: the record page, which already looked for any
+  view that draws the type, and the inspector, whose slot says `byShape` (a `$viewSlot` prop). The
+  order in a `byShape` slot is the reader's choice in the address, the community's per-type choice,
+  the sub-view of the shape, then the slot's own default. Only a view with `within` is picked this
+  way: a view that merely draws a type (a call's page) is still chosen explicitly in the inspector.
+- **Opened from its parent** by showing it in the parent's slot (`?view-plan=<id>`) with the record in
+  the address (`?item=<id>`). The slot there hands the space as the subject, so a sub-view reads its
+  record as `subject.id` when it was handed one and from the address otherwise: one body, three
+  places. It says what it is to do with no record chosen.
+- **In the tree.** The sidebar's list of a bundle's views draws a sub-view as a row under each of its
+  parents, nested one level in the same `children` slot a bundle row uses, and not among the
+  top-level rows unless its parents are not listed. The row for a sub-view is the view's own: pressing it
+  shows the view, and its pencil edits it. `ViewSlotRow.options[].within` carries the declaration to
+  the sidebar.
 
 ## Where to look
 

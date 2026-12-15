@@ -509,6 +509,7 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
             icon: view.schema.meta?.icon || 'square',
             ...(draws?.entity ? { entity: draws.entity } : {}),
             ...(draws?.kind ? { kind: draws.kind } : {}),
+            within: view.schema.meta?.within ?? [],
             /*
               Whether it can be edited where it is drawn: a stored copy, not a built-in, a module's or
               one an installed app brought. One of the space's own also needs whoever runs the space,

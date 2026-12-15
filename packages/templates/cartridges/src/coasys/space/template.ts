@@ -112,6 +112,8 @@ export const coasysSpace: TemplateSchema & { id: string } = {
             // only the canvas pane bound them, and from here the key read as `canvas:` with no canvas.
             return { ...panel, $queries: { ...panel.$queries, ...landmarksQuery() } };
           })(),
+          // A record whose shape has a sub-view (a work item) is looked into with that page.
+          { byShape: true },
         ),
         title: 'Inspector',
         home: 'inspector',

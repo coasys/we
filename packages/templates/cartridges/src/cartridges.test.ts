@@ -1289,7 +1289,7 @@ describe('the Coasys cartridge', () => {
         ...inBundle,
         ...(thisSpace.children as Node[]).map((c) => (c.type === '$if' ? (c.props?.then as Node) : c)),
       ].filter((c) => c.type === 'we-tree-item' && c.props?.heading === true);
-      // A bundle's row has the Views it brings, since the project-management bundle brings four.
+      // A bundle's row has the Views it brings, since the project-management bundle brings five.
       expect(headings.map(labelOf)).toEqual(['Shapes', 'Flows', 'Views', 'Shapes', 'Flows', 'Views']);
       for (const heading of headings) {
         expect(heading.slot).toBe('children');
@@ -1361,6 +1361,45 @@ describe('the Coasys cartridge', () => {
       expect(pairs(inBundle)).toEqual(['plan|project-management--board', 'plan|project-management--goals']);
       // Under "This space": the space's own view in each slot, and none the bundle brought.
       expect(pairs(inSpace)).toEqual(['canvas|my-map', 'plan|my-map']);
+    });
+
+    it("draws a sub-view as a row under each of its parents, and not among the bundle's top rows", () => {
+      const evaluate = (source: string, roots: Record<string, unknown>) =>
+        evaluateExpression(parseExpression(source), {
+          root: (name) => ({ bound: name in roots, value: roots[name] }),
+          call: (name, args) =>
+            listFunctions()
+              .find((f) => f.name === name)
+              ?.impl(args, { context: {}, stores: {} }),
+        });
+      const brought = ['pm--goals', 'pm--goal', 'pm--backlog', 'pm--board', 'pm--item'];
+      const within: Record<string, string[]> = {
+        'pm--goal': ['pm--goals'],
+        'pm--item': ['pm--backlog', 'pm--board'],
+      };
+      const option = (id: string) => ({ id, name: id, within: within[id] });
+      const roots = {
+        spaceSettings: { viewSlots: [{ id: 'plan', options: brought.map(option) }] },
+        weApp: { bundles: { installed: [{ id: 'pm', views: brought }] } },
+        bundle: { id: 'pm', views: brought },
+      };
+      const ids = (node: Node, extra: Record<string, unknown> = {}) =>
+        (
+          evaluate((node.props!.items as { $: string }).$, { ...roots, ...extra }) as Array<{ option: { id: string } }>
+        ).map((e) => e.option.id);
+      const [bundleEach] = sections()[2].tree.children as Node[];
+      const top = look(bundleEach, (n) => n.type === '$each' && n.props?.as === 'entry')!;
+      const subs = look(bundleEach, (n) => n.type === '$each' && n.props?.as === 'sub')!;
+      expect(ids(top)).toEqual(['pm--goals', 'pm--backlog', 'pm--board']);
+      const under = (parent: string) => ids(subs, { entry: { option: { id: parent } } });
+      expect(under('pm--goals')).toEqual(['pm--goal']);
+      expect(under('pm--backlog')).toEqual(['pm--item']);
+      expect(under('pm--board')).toEqual(['pm--item']);
+      // The same view is one row under each parent, so the row's value says which.
+      expect(JSON.stringify(subs)).toContain("'|' + entry.option.id");
+      // A sub-view has nothing within it, so its row has no children of its own.
+      expect(under('pm--goal')).toEqual([]);
+      expect(under('pm--item')).toEqual([]);
     });
 
     it("names a bundle's views plainly, and the space's own by their part", () => {
@@ -2120,6 +2159,15 @@ describe('the Coasys cartridge', () => {
       The lane on the right holds the inspector and the space's settings in one place, as tabs, both
       closed until opened, and folds while neither is.
     */
+    it("finds the inspector's view by the shape of the record, among the views that sit within another", () => {
+      const panels = (coasys.spaceTemplate.meta as { panels: { id: string; node?: Node }[] }).panels;
+      const slots = panels.flatMap((panel) =>
+        panel.node ? [findNode(panel.node, (n) => n.type === '$viewSlot')].filter((n): n is Node => !!n) : [],
+      );
+      const byShape = slots.filter((n) => (n.props as { byShape?: boolean }).byShape);
+      expect(byShape.map((n) => (n.props as { id: string }).id)).toEqual(['inspector']);
+    });
+
     it('shares the right lane between the inspector and the space settings, folded while neither is open', () => {
       const lane = findNode(
         coasys.spaceTemplate,

@@ -550,6 +550,8 @@ export const zTemplateMeta: z.ZodType<TemplateMeta> = z
           .strict(),
       )
       .optional(),
+    /** The views this one is a sub-view of. See `TemplateMeta.within`. */
+    within: z.array(z.string()).optional(),
     /** How this template draws one record, by type. See `TemplateMeta.recordViews`. */
     recordViews: z.record(z.string(), z.union([z.string(), lazySchemaNode])).optional(),
     /** A space template, a view inside one, the app around them, an app's page, a part kept to use again, or the app before a session. See `TemplateMeta.role`. Absent means a space template. */

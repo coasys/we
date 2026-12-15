@@ -124,6 +124,29 @@ describe('expanding a slot', () => {
     expect(steps[2][0]).toContain("slotViews['record:' + subject.entity + (subject.kind ? ':' + subject.kind : '')]");
   });
 
+  it('shows the sub-view of the subject’s shape after the choices, in a slot that says byShape', () => {
+    const sub = (id: string, within?: string[]): SlotView => {
+      const made = view(id, [{ subject: 'record', entity: 'WorkItem' }]);
+      return within ? { ...made, schema: { ...made.schema, meta: { ...made.schema.meta, within } } } : made;
+    };
+    const inspector = slot({ id: 'inspector', accepts: { subject: 'record' }, byShape: true });
+    const steps = chain(expandViewSlots(inspector, [sub('work-item', ['backlog']), sub('plain')]));
+    const conditions = steps.map(([condition]) => condition);
+    // After the reader's and the community's choices, before the template's own page; only for a sub-view.
+    expect(conditions.slice(-2)).toEqual(["subject.entity == 'WorkItem'", null]);
+    expect(conditions.filter((condition) => condition && !condition.includes('navigation.params'))).toContain(
+      "subject.entity == 'WorkItem'",
+    );
+    expect(steps[steps.length - 2][1]).toMatchObject({ props: { 'data-we-view': 'work-item' } });
+    // Only the sub-view is asked by shape: the plain view for the same type is left to the explicit choices.
+    expect(conditions.filter((condition) => condition === "subject.entity == 'WorkItem'")).toHaveLength(1);
+    // A slot that does not say byShape draws its default, whatever sub-views there are.
+    const plain = chain(
+      expandViewSlots(slot({ id: 'inspector', accepts: { subject: 'record' } }), [sub('work-item', ['backlog'])]),
+    );
+    expect(plain.map(([condition]) => condition)).not.toContain("subject.entity == 'WorkItem'");
+  });
+
   it('takes a default named by view id', () => {
     const steps = chain(expandViewSlots(slot({ default: 'flowchart' }), views));
     expect(steps[steps.length - 1][1]).toMatchObject({ props: { 'data-we-view': 'flowchart' } });

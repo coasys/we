@@ -259,6 +259,16 @@ export type TemplateMeta = {
    * travel inside a model every other reader of the space carries.
    */
   draws?: ViewDraws[];
+
+  /**
+   * The views this one is a sub-view of, by id: a page for one record (a goal, a work item) inside the
+   * list views that open it. Declared by the child, so a view gains a sub-view without being edited.
+   * A sub-view that draws a record is the default for that shape in a slot that says `byShape` (the
+   * inspector), is listed under each of its parents in the sidebar, and is opened from them in their
+   * slot. See `viewSlots.ts` and docs/architecture/views.md.
+   */
+  within?: string[];
+
   /**
    * How this template draws one record, by type: `'Entity'` or `'Entity:kind'` to a view node, or to
    * the id of a view available here. The record page asks this first, before any view that says it
