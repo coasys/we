@@ -100,6 +100,8 @@ export interface Scenario {
    * the app does, for a tree that places one of WE's own parts (`HostPartBody`).
    */
   registry?: 'chrome';
+  /** Lends the page's bag over the scenario's stores, for a tree that draws a template small (`TemplatePreview`). */
+  pageBag?: boolean;
   /**
    * The app's own stores, for a component that reads them through `useStore` rather than the template
    * bag: the graph view, which reaches for datasets, layout and records as the app composes them.
@@ -3074,6 +3076,55 @@ const hoverKeepsTier = (): Scenario => ({
 });
 
 /** Two grid cells of different heights: one asked to sit at the top of its row, one left to stretch. */
+/** Parts as the library draws them, each in a 300px box: cut to what they draw, and pressable or not. */
+const partPreviews = (): Scenario => {
+  const box = (width: string, props: Record<string, unknown> = {}, words = 'Words') => ({
+    type: 'Column',
+    props: { width: '100%' },
+    children: [
+      {
+        type: 'Column',
+        props: { width, height: '60px', bg: 'accent', class: 'drawn', ...props },
+        children: words ? [words] : [],
+      },
+    ],
+  });
+  const press = { onClick: { $invoke: 'navigation.navigate', args: ['~/'] } };
+  const parts: Record<string, SchemaNode> = {
+    narrow: box('200px'),
+    wide: box('900px'),
+    bare: box('100%', { bg: 'transparent', border: '1px solid border' }, ''),
+    looks: box('100%'),
+    acts: box('100%', press),
+  } as Record<string, SchemaNode>;
+  return {
+    node: {
+      type: 'Column',
+      // Read as data, as the library reads them: written in place, their handlers would be wired here.
+      $localState: { parts: { type: 'object', initial: parts } },
+      props: { gap: '300', ax: 'start' },
+      children: Object.keys(parts).map((id) => ({
+        type: 'Column',
+        props: { id: `part-${id}`, width: '300px' },
+        children: [
+          {
+            type: 'TemplateRecordPreview',
+            props: {
+              schema: { $: `local.parts.${id}` },
+              fitContent: true,
+              samplesOnly: true,
+              interactive: true,
+              empty: 'Nothing of its own',
+            },
+          },
+        ],
+      })),
+    },
+    pageBag: true,
+    tables: {},
+  };
+};
+
 const gridAlign = (): Scenario => ({
   node: {
     type: 'Grid',
@@ -4472,6 +4523,7 @@ export const scenarios: Record<string, (scale?: number) => Scenario> = {
   'viewSlot:unfit': () => viewSlotScenario('unfit'),
   'border:with-hover': borderWithHover,
   'grid:align': gridAlign,
+  'library:part-previews': partPreviews,
   'hover:keeps-tier': hoverKeepsTier,
   'coasys:lockup': coasysLockup,
   'signIn:coasys': coasysSignIn,

@@ -11,11 +11,14 @@
  * - **Inert.** Nothing in it can be pressed, focused or read out (`inert`): it is a picture of the
  *   part, and the card around it is what is pressed. A press inside one would act on the space for
  *   something nobody has picked yet.
+ *   `interactive` lifts that for a part that only draws: a chart can be hovered and a graph dragged,
+ *   while a part that does anything (`$invoke`) stays a picture, since its press would act on the space.
  * - **Reading the space, writing nothing.** Its queries run against the space on screen through the
  *   template's root scope, as the page's do. Where the template it draws asks for something the page
  *   does not — a query a layout card adds at the root — that is asked for on the part itself, so a
  *   change that brings its own data is drawn with it.
  */
+import { type DrawnBox, drawnBox } from '@shared/drawnBox';
 import { previewPart } from '@shared/previewPart';
 import { resolveParts } from '@shared/registries/moduleParts';
 import { templateBag } from '@shared/registries/templateBag';
@@ -23,12 +26,14 @@ import { componentRegistry } from '@solid/registries/componentRegistry';
 import { templateScope } from '@solid/registries/templateScope';
 import { expandViewSlots, type SchemaNode } from '@we/schema-shared';
 import { RenderSchema } from '@we/schema-solid';
-import { createMemo, createSignal, onCleanup, onMount, useContext } from 'solid-js';
+import { createMemo, createSignal, onCleanup, onMount, Show, useContext } from 'solid-js';
 
 import { StoreRegistryContext } from '../stores/useStore';
 
 /** How wide the part is laid out before it is scaled: about the width of a page's content. */
 const LAYOUT_WIDTH = 720;
+/** How long a drawing is given before one that shows nothing is called empty: its components load as they are drawn. */
+const SETTLES_MS = 800;
 
 export interface TemplatePreviewProps {
   /** The whole template the part is in, as it would be. */
@@ -37,31 +42,55 @@ export interface TemplatePreviewProps {
   node?: string;
   /** The tallest the drawing may be, in pixels of the card. Taller parts are cut off at the bottom. */
   maxHeight?: number;
-  /** How wide the part is laid out before scaling. */
+  /** How wide the part is laid out before scaling. 0: as wide as the room it is given, so not scaled. */
   layoutWidth?: number;
+  /** Cut to what is drawn, in the middle, rather than showing the page's empty side. */
+  fitContent?: boolean;
+  /** Let a part that only draws be hovered and scrolled. One that does anything stays a picture. */
+  interactive?: boolean;
+  /** Said in place of a drawing that shows nothing. */
+  empty?: string;
   /** A theme to draw it in, by id, rather than the one on screen. */
   theme?: string;
 }
 
 export function TemplatePreview(props: TemplatePreviewProps) {
   const stores = useContext(StoreRegistryContext);
-  const layoutWidth = () => props.layoutWidth ?? LAYOUT_WIDTH;
   const [width, setWidth] = createSignal(0);
+  const [drawn, setDrawn] = createSignal<DrawnBox | null>(null);
+  const [settled, setSettled] = createSignal(false);
+  const layoutWidth = () => props.layoutWidth || (props.layoutWidth === 0 ? width() : LAYOUT_WIDTH);
   const [height, setHeight] = createSignal(0);
   let outer: HTMLDivElement | undefined;
   let inner: HTMLDivElement | undefined;
 
   onMount(() => {
-    const observer = new ResizeObserver(() => {
+    const measure = () => {
       if (outer) setWidth(outer.clientWidth);
-      if (inner) setHeight(inner.offsetHeight);
-    });
+      if (!inner) return;
+      setHeight(inner.offsetHeight);
+      if (props.fitContent || props.empty) setDrawn(drawnBox(inner));
+    };
+    const observer = new ResizeObserver(measure);
     if (outer) observer.observe(outer);
     if (inner) observer.observe(inner);
-    onCleanup(() => observer.disconnect());
+    // What is drawn can change without the size changing: a chart arriving in the box kept for it.
+    const settling = setTimeout(() => {
+      measure();
+      setSettled(true);
+    }, SETTLES_MS);
+    onCleanup(() => {
+      observer.disconnect();
+      clearTimeout(settling);
+    });
   });
 
-  const scale = () => (width() ? Math.min(1, width() / layoutWidth()) : 0);
+  const box = () => (props.fitContent && drawn()) || { left: 0, right: layoutWidth() };
+  const scale = () => (width() && layoutWidth() ? Math.min(1, width() / (box().right - box().left)) : 0);
+  // Narrower than its room once cut, the drawing stands in the middle of it.
+  const shift = () => (width() - (box().right - box().left) * scale()) / 2 - box().left * scale();
+  const isEmpty = () => Boolean(props.empty) && settled() && (!drawn()?.marked || height() === 0);
+  const pressable = () => Boolean(props.interactive) && !JSON.stringify(props.template).includes('"$invoke"');
 
   const body = createMemo(() => {
     const bag = templateBag();
@@ -87,27 +116,33 @@ export function TemplatePreview(props: TemplatePreviewProps) {
     <div
       ref={outer}
       data-testid="template-preview"
-      aria-hidden="true"
+      aria-hidden={pressable() || isEmpty() ? undefined : 'true'}
       style={{
         position: 'relative',
         width: '100%',
-        height: `${Math.min(height() * scale(), props.maxHeight ?? 220)}px`,
+        height: isEmpty() ? 'auto' : `${Math.min(height() * scale(), props.maxHeight ?? 220)}px`,
         overflow: 'hidden',
-        'pointer-events': 'none',
+        'pointer-events': pressable() ? 'auto' : 'none',
       }}
     >
+      <Show when={isEmpty()}>
+        <we-text variant="footnote" color="text-muted" textAlign="center" p="400" tag="p">
+          {props.empty}
+        </we-text>
+      </Show>
       <div
         ref={inner}
         // Nothing in it is pressed, focused or read: the card around it is the control.
-        {...{ inert: true }}
+        {...{ inert: !pressable() }}
         style={{
           position: 'absolute',
           top: '0',
-          left: '0',
+          left: `${props.fitContent ? shift() : 0}px`,
           width: `${layoutWidth()}px`,
-          transform: `scale(${scale()})`,
+          // Left out at full size, where a chart reads the pointer against its own unscaled box.
+          transform: scale() === 1 ? undefined : `scale(${scale()})`,
           'transform-origin': 'top left',
-          visibility: scale() ? 'visible' : 'hidden',
+          visibility: scale() && !isEmpty() ? 'visible' : 'hidden',
         }}
       >
         {body()}

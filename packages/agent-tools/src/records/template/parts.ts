@@ -205,3 +205,30 @@ export function partWithSamples(part: TemplateSchema): SchemaNode {
     },
   };
 }
+
+/**
+ * A part with every query left in it answered by no rows, so it is drawn without asking the space on
+ * screen for anything. What the part's own examples answer (`partWithSamples`) is already not a query.
+ */
+export function onlySamples(part: SchemaNode): SchemaNode {
+  // Rebuilt rather than cloned: a part read from a store is a proxy, which `structuredClone` refuses.
+  const rebuild = (value: unknown): unknown => {
+    if (Array.isArray(value)) return value.map(rebuild);
+    if (!value || typeof value !== 'object') return value;
+    const copy = Object.fromEntries(Object.entries(value).map(([key, inner]) => [key, rebuild(inner)])) as Node;
+    const names = Object.keys(copy.$queries ?? {});
+    delete copy.$queries;
+    if (!names.length) return copy;
+    copy.$localState = {
+      ...copy.$localState,
+      ...Object.fromEntries(
+        names.flatMap((name): [string, LocalStateField][] => [
+          [name, { type: 'array', initial: [] }],
+          [`${name}Loaded`, { type: 'boolean', initial: true }],
+        ]),
+      ),
+    };
+    return copy;
+  };
+  return rebuild(part) as SchemaNode;
+}

@@ -208,11 +208,14 @@ let mountedActions: Scenario['actions'];
 
 /** The chrome bag lent for the mounted scenario, when it draws WE's own parts — see `Scenario.registry`. */
 let releaseChromeBag: (() => void) | undefined;
+let releasePageBag: (() => void) | undefined;
 
 function mount(name: string, width: number, scale?: number): void {
   disposeMount?.();
   releaseChromeBag?.();
   releaseChromeBag = undefined;
+  releasePageBag?.();
+  releasePageBag = undefined;
   const make = scenarios[name];
   if (!make) throw new Error(`unknown scenario "${name}" — have: ${Object.keys(scenarios).join(', ')}`);
   // A scenario that takes a scale seeds that many rows; one that does not ignores it, so every
@@ -275,6 +278,8 @@ function mount(name: string, width: number, scale?: number): void {
   // A placed part of WE's own (`HostPartBody`) draws with the chrome bag, as the app lends it.
   const chrome = scenario.registry === 'chrome';
   if (chrome) releaseChromeBag = provideChromeBag(buildTemplateBag(stores, { grants: CHROME_TIER }) as never);
+  // A part drawn small (`TemplatePreview`) reads the page's bag, as the app provides it.
+  if (scenario.pageBag) releasePageBag = provideTemplateBag(buildTemplateBag(stores, { grants: SPACE_TIER }) as never);
   const registry = chrome ? chromeComponentRegistry : componentRegistry;
   /*
     What the app's layer has (`TemplateProvider`): an element that covers the window — a phone's
