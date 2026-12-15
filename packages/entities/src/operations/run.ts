@@ -135,12 +135,18 @@ export interface RunOperationOptions {
  * A workflow's completion, as the runner runs it: the record, its entity, and the call's `args`, whose
  * expressions read `this` (the record as it stands when the run begins) and `receipt` (the move).
  * Given args, they replace the run's own.
+ *
+ * A run opened apart from records (an operation needing agreement) may be about no record: then there
+ * is no `this`, and the closed list starts empty. Its `params`, what the run was opened with, add every
+ * id they name to the closed list: the people who agreed saw those ids, so a record named in them is
+ * one they agreed to the operation reaching.
  */
 export interface RunCompletion {
-  record: string;
-  entity: string;
+  record?: string;
+  entity?: string;
   args?: Record<string, unknown>;
   receipt?: Record<string, unknown>;
+  params?: Record<string, unknown>;
 }
 
 /** The names a completion's args may read. */
@@ -298,7 +304,7 @@ export async function runOperation(
         run.closed = reached;
         if (options.completion.args) {
           const scope = new Map<string, unknown>([
-            ['this', record],
+            ...(record === undefined ? [] : [['this', record] as const]),
             ['receipt', options.completion.receipt ?? {}],
           ]);
           given = resolve(options.completion.args, scope, 'completion.args') as Record<string, unknown>;
@@ -769,14 +775,29 @@ async function checkExpectations(run: Run): Promise<void> {
  * What a completion may reach before any step runs: the record that completed and every record its
  * relations hold, as the entity declares them (its own and those of what it extends).
  */
-async function closedListOf(run: Run, completion: RunCompletion): Promise<{ reached: Set<string>; record: Bound }> {
+async function closedListOf(
+  run: Run,
+  completion: RunCompletion,
+): Promise<{ reached: Set<string>; record: Bound | undefined }> {
   const step = 'completion';
+  const reached = new Set<string>(idsInParams(completion.params));
+  if (completion.record === undefined || completion.entity === undefined) return { reached, record: undefined };
   const found = await statics(run, completion.entity, step).findOne(run.dataset, { where: { id: completion.record } });
   if (!found) throw preconditionError('notFound', `No ${completion.entity} ${completion.record}`, step);
   run.instances.set(found.id, found);
-  const reached = new Set([found.id]);
+  reached.add(found.id);
   for (const relation of relationsOf(completion.entity)) for (const id of idsOf(found[relation]) ?? []) reached.add(id);
   return { reached, record: snapshot(found) };
+}
+
+/** Every string an opened run's params hold, at the top or in a list: the ids they may name. */
+function idsInParams(params: Record<string, unknown> | undefined): string[] {
+  const out: string[] = [];
+  for (const value of Object.values(params ?? {})) {
+    if (typeof value === 'string') out.push(value);
+    else if (Array.isArray(value)) for (const one of value) if (typeof one === 'string') out.push(one);
+  }
+  return out;
 }
 
 /** The relations an entity declares, its own and those of every entity it extends. */

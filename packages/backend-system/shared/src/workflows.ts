@@ -174,10 +174,12 @@ export type Requirement = ApprovalsRequirement | EvidenceRequirement;
 
 /**
  * The levels of requirement there are — what {@link WorkflowCapabilities.requirements} lists: the kinds
- * of requirement; `consensus`, for an approvals rule beyond a count and for votes against a move; and
- * `completion`, for a final state that calls an operation when a record enters it.
+ * of requirement; `consensus`, for an approvals rule beyond a count and for votes against a move;
+ * `completion`, for a final state that calls an operation when a record enters it; and `runs`, for runs
+ * opened apart from any record's own ({@link WorkflowPort.open}) — what an operation needing agreement
+ * is ({@link WorkflowDefinition.operation}).
  */
-export type RequirementKind = Requirement['kind'] | 'consensus' | 'completion';
+export type RequirementKind = Requirement['kind'] | 'consensus' | 'completion' | 'runs';
 
 /**
  * What a record entering a final state does: a declared operation, called with `args`. Each arg is a
@@ -199,8 +201,8 @@ export interface CompletionCall {
 /** The move a completion is for, as its args read it (`receipt`). */
 export interface CompletionReceipt {
   workflow: string;
-  /** The record's id. */
-  record: string;
+  /** The record's id. Absent for an opened run about no record. */
+  record?: string;
   /** The state it left and the final state it entered. */
   from: string;
   to: string;
@@ -214,6 +216,10 @@ export interface CompletionReceipt {
   at: string;
   /** What the first asker said about the move, or absent. */
   note?: string;
+  /** For a run opened apart from a record ({@link WorkflowPort.open}): its address. */
+  run?: string;
+  /** For an opened run: what its opener asked with, kept with the run until now. */
+  params?: Record<string, unknown>;
 }
 
 export interface WorkflowState {
@@ -257,6 +263,13 @@ export interface WorkflowDefinition {
   transitions: WorkflowTransition[];
   /** One sentence on what the workflow is about. */
   hint?: string;
+  /**
+   * The declared operation this workflow is short for, `<namespace>.<name>`: an operation needing
+   * agreement runs as a one-step workflow whose final state calls it. Its runs are opened, one per
+   * invocation ({@link WorkflowPort.open}), never a record's own, so a move addressed to a record that
+   * is not one of its runs is refused `not-allowed`. The `runs` level.
+   */
+  operation?: string;
 }
 
 /** A workflow as a list shows it. */
@@ -289,10 +302,31 @@ export interface Proposal {
   note?: string;
 }
 
-/** One record going through a workflow. */
+/**
+ * A run opened apart from any record's own ({@link WorkflowPort.open}): one invocation of an operation
+ * needing agreement, waiting for it. Several may be open on one record at once, and each completes once.
+ */
+export interface OpenedRun {
+  /** The record the run is about, when it is about one — the record an operation is invoked on. */
+  record?: string;
+  /** What its opener asked with, kept with the run until it completes: the invocation's args. */
+  params?: Record<string, unknown>;
+  /** Who opened it. */
+  by: string;
+}
+
+/**
+ * One run of a workflow: a record going through it, or a run opened apart from records
+ * ({@link opened}).
+ */
 export interface WorkflowItem {
-  /** The record. */
+  /**
+   * The run's address, which `move`, `vote`, `withdraw` and `history` take: the record, for a record's
+   * own run; the id `open` answered, for an opened run.
+   */
   record: string;
+  /** Present for a run opened apart from records: what it is about and what it was asked with. */
+  opened?: OpenedRun;
   /**
    * Where it stands. `null` when this backend cannot say yet — a peer-to-peer backend that has not
    * derived it here, or a record the workflow has not placed — and a reader falls back to what the
@@ -389,6 +423,26 @@ export type MoveResult =
   /** Asked, and the backend has not answered in time. Not a failure: what happened arrives through {@link WorkflowPort.watch}. */
   | { outcome: 'pending' };
 
+/** What an opened run is about and asked with — see {@link WorkflowPort.open}. */
+export interface OpenOptions {
+  /** The state the opener asks it into, as the first ask. */
+  to: string;
+  /** The record the run is about, if any: whose involvements a part counts, and what a completion's `this` is. */
+  record?: string;
+  /** Kept with the run, and handed to its completion as `receipt.params`. */
+  params?: Record<string, unknown>;
+  note?: string;
+}
+
+/**
+ * What opening a run came to: its address, and what the opener's ask came to. A refused ask opens
+ * nothing (`run` null); any other outcome leaves the run open, or completed.
+ */
+export interface OpenResult {
+  run: string | null;
+  result: MoveResult;
+}
+
 export interface MoveOptions {
   /**
    * Where the caller believes the record already stands. Used only when the workflow has no place for
@@ -459,6 +513,15 @@ export interface WorkflowPort {
    */
   move(dataset: DatasetHandle, workflow: string, record: string, to: string, opts?: MoveOptions): Promise<MoveResult>;
   /**
+   * Open a run apart from any record's own, in the workflow's first state, and ask it into `opts.to` as
+   * the opener — one call, judged as a start (`<workflow>.start`) and a first ask (`propose`). Each call
+   * opens a new run with an address of its own, so one record can have many at once, and each moves and
+   * completes once. `params` stay with the run until it completes. An ask refused for any reason opens
+   * nothing. Later asks, votes against, withdrawals and history address the run by its id as `record`.
+   * The `runs` level: a backend without it rejects.
+   */
+  open(dataset: DatasetHandle, workflow: string, opts: OpenOptions): Promise<OpenResult>;
+  /**
    * Vote against a waiting move (`reject`), or abstain on it: the caller's last vote on the move,
    * replacing an ask they made for it. Refused `not-asked` when nobody has asked for the move. Judged
    * by the policy as `<workflow>.<to>.vote`, as agreeing is. A vote against never moves a record, so
@@ -508,6 +571,18 @@ export function validateWorkflowDefinition(
   const problems: string[] = [];
   if (!WORKFLOW_NAME.test(definition.name))
     problems.push(`"${definition.name}" is not a workflow name: letters and digits only.`);
+  if (definition.operation !== undefined) {
+    if (typeof definition.operation !== 'string' || !OPERATION_NAME.test(definition.operation))
+      problems.push(
+        `"${definition.name}" is short for "${String(definition.operation)}", which is not an operation's name.`,
+      );
+    else if (!definition.states.some((state) => state.onComplete?.call === definition.operation))
+      problems.push(`"${definition.name}" is short for ${definition.operation}, and no final state calls it.`);
+    if (capabilities && !capabilities.requirements.includes('runs'))
+      problems.push(
+        `"${definition.name}" opens a run for each invocation of an operation needing agreement, which this backend cannot do.`,
+      );
+  }
   if (!definition.states.length) problems.push('A workflow needs at least one state.');
   const names = new Set<string>();
   for (const state of definition.states) {

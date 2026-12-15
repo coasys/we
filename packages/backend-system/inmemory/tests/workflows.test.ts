@@ -6,7 +6,7 @@
  * two people agreeing on one move needs two identities sharing one dataset.
  */
 import type { DatasetHandle, WorkflowDefinition, WorkflowPort, WorkflowView } from '@we/backend-shared';
-import { itemFor, PolicyRefusal } from '@we/backend-shared';
+import { itemFor, PolicyRefusal, validateWorkflowDefinition } from '@we/backend-shared';
 import {
   type FlowAction,
   getEntity,
@@ -366,5 +366,132 @@ describe('in-memory workflows: completing a run', () => {
     } finally {
       unregisterOperations('wf-test');
     }
+  });
+});
+
+describe('in-memory workflows: runs opened apart from records', () => {
+  /** A one-step workflow over tasks whose final state retitles the task with what its run was opened with. */
+  const RETITLE: WorkflowDefinition = {
+    name: 'Retitle',
+    entities: ['TaskBlock'],
+    operation: 'wf-open.retitle',
+    states: [
+      { name: 'proposed' },
+      {
+        name: 'agreed',
+        requires: [{ kind: 'approvals', count: 2 }],
+        onComplete: {
+          call: 'wf-open.retitle',
+          args: { task: { $: 'receipt.params.task' }, title: { $: 'receipt.params.title' } },
+        },
+      },
+    ],
+    transitions: [{ from: 'proposed', to: 'agreed' }],
+  };
+  const title = async () =>
+    (
+      await (
+        getEntity('TaskBlock') as unknown as { findAll(d: unknown): Promise<{ id: string; title?: string }[]> }
+      ).findAll(dataset)
+    ).find((row) => row.id === task)?.title;
+
+  beforeEach(async () => {
+    registerOperations('wf-open', {
+      retitle: {
+        description: 'Give a task a new title.',
+        params: { task: { type: 'string', required: true }, title: { type: 'string', required: true } },
+        steps: [{ update: { entity: 'TaskBlock', id: { $: 'task' }, fields: { title: { $: 'title' } } } }],
+        returns: { $: 'title' },
+      },
+      note: {
+        description: 'Leave a note.',
+        params: { text: { type: 'string', required: true } },
+        steps: [{ create: { entity: 'TextBlock', fields: { text: { $: 'text' } } } }],
+      },
+    });
+    await workflows.install(dataset, RETITLE);
+  });
+  afterEach(() => unregisterOperations('wf-open'));
+
+  it('keeps many runs on one record, each with its own params, and completes each once', async () => {
+    const first = await workflows.open(dataset, 'Retitle', {
+      to: 'agreed',
+      record: task,
+      params: { task, title: 'First' },
+    });
+    const second = await as(BOB, () =>
+      workflows.open(dataset, 'Retitle', { to: 'agreed', record: task, params: { task, title: 'Second' } }),
+    );
+    expect(first.result).toMatchObject({ outcome: 'waiting', approvers: [ALICE] });
+    expect(second.result).toMatchObject({ outcome: 'waiting', approvers: [BOB] });
+    expect(first.run).not.toEqual(second.run);
+    expect(await title()).toBe('Ship it');
+
+    const view = await new Promise<WorkflowView>((resolve) => {
+      void workflows.watch(dataset, 'Retitle', resolve);
+    });
+    expect(view.items.map((item) => item.opened)).toEqual([
+      { record: task, params: { task, title: 'First' }, by: ALICE },
+      { record: task, params: { task, title: 'Second' }, by: BOB },
+    ]);
+
+    // The second run is agreed first: its params are what the operation is called with.
+    expect(await as(CAROL, () => workflows.move(dataset, 'Retitle', second.run!, 'agreed'))).toMatchObject({
+      outcome: 'moved',
+      completed: { call: 'wf-open.retitle', result: 'Second' },
+    });
+    expect(await title()).toBe('Second');
+    expect(await as(CAROL, () => workflows.move(dataset, 'Retitle', first.run!, 'agreed'))).toMatchObject({
+      outcome: 'moved',
+      completed: { result: 'First' },
+    });
+    expect(await title()).toBe('First');
+    // Each completed once: asking again moves nothing.
+    expect(await as(BOB, () => workflows.move(dataset, 'Retitle', first.run!, 'agreed'))).toEqual({
+      outcome: 'moved',
+      state: 'agreed',
+      moves: [],
+    });
+    expect(await workflows.history(dataset, 'Retitle', first.run!)).toHaveLength(1);
+  });
+
+  it('opens nothing when the ask is refused, and a record has no run of its own in such a workflow', async () => {
+    expect(await workflows.open(dataset, 'Retitle', { to: 'nowhere', record: task })).toEqual({
+      run: null,
+      result: { outcome: 'refused', reason: 'not-allowed', state: null },
+    });
+    expect((await workflows.list(dataset)).find((w) => w.name === 'Retitle')?.records).toBe(0);
+    expect(await workflows.move(dataset, 'Retitle', task, 'agreed')).toEqual({
+      outcome: 'refused',
+      reason: 'not-allowed',
+      state: null,
+    });
+  });
+
+  it('completes a run about no record with the params alone', async () => {
+    await workflows.install(dataset, {
+      name: 'Notes',
+      entities: [],
+      operation: 'wf-open.note',
+      states: [
+        { name: 'proposed' },
+        { name: 'agreed', onComplete: { call: 'wf-open.note', args: { text: { $: 'receipt.params.text' } } } },
+      ],
+      transitions: [{ from: 'proposed', to: 'agreed' }],
+    });
+    const opened = await workflows.open(dataset, 'Notes', { to: 'agreed', params: { text: 'agreed note' } });
+    expect(opened.result).toMatchObject({ outcome: 'moved', state: 'agreed' });
+    const notes = await (
+      getEntity('TextBlock') as unknown as { findAll(d: unknown): Promise<{ text?: string }[]> }
+    ).findAll(dataset);
+    expect(notes.filter((n) => n.text === 'agreed note')).toHaveLength(1);
+  });
+
+  it('a backend without the runs level refuses the workflow an operation is short for', () => {
+    expect(
+      validateWorkflowDefinition(RETITLE, { ...workflows.capabilities, requirements: ['approvals', 'completion'] }),
+    ).toContain(
+      '"Retitle" opens a run for each invocation of an operation needing agreement, which this backend cannot do.',
+    );
   });
 });
