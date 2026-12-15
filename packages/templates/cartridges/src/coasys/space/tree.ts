@@ -1,5 +1,6 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 import {
+  type Choice,
   chooseTemplate,
   chooseTheme,
   closeWhenCompact,
@@ -13,7 +14,11 @@ import {
   peopleRow,
   peopleTooltip,
   type RowAction,
+  SPACE_TEMPLATE_CHOICES,
+  SPACE_THEME_CHOICES,
   spaceFace,
+  templateChoice,
+  themeChoice,
   TREE_LEAD,
   treeRow,
 } from '@we/template-kit';
@@ -164,12 +169,18 @@ const KNOWLEDGE_QUERIES = {
 };
 
 /**
- * Placements whose card loaded. A call, a channel or a canvas is a place rather than a card: one that
- * holds a placement from before (a call card dragged on the canvas) is left out, else it reads as
- * the kind's bare name, "Collection".
+ * Placements whose card loaded, one for each card. A call, a channel or a canvas is a place rather than a
+ * card: one that holds a placement from before (a call card dragged on the canvas) is left out, else it
+ * reads as the kind's bare name, "Collection".
+ *
+ * A card can hold more than one placement on a canvas — two people placing it before either synced, or
+ * one for another breakpoint — and each would be a row of its own, the same record twice in the same
+ * place. The first placement of each card is the one that stands, as `drawnAmong` picks one to draw.
  */
-const PLACED =
-  "local.knowledgePlacements.filter(p, p.node && p.node.id && !(p.node.kind in ['call', 'channel', 'board', 'canvas']))";
+const PLACED = [
+  "local.knowledgePlacements.filter(p, p.node && p.node.id && !(p.node.kind in ['call', 'channel', 'board', 'canvas']))",
+  '.filter(p, indexOf(local.knowledgePlacements.map(q, q.node.id), p.node.id) == indexOf(local.knowledgePlacements, p))',
+].join('');
 
 /** Truthy when `id` has a connection to another card on the canvas, so it sits under that card. */
 const POINTS_ON = (id: string) =>
@@ -223,6 +234,7 @@ const knowledgeRoot = treeRow({
   open: { $: `!('${KNOWLEDGE_ROOT}' in local.closedRows)` },
   onOpenChange: { $toggleLocalIn: 'closedRows', value: KNOWLEDGE_ROOT },
   expandable: true,
+  badge: { type: 'we-badge', props: { tone: 'success', size: 'xs' }, children: ['root'] },
   children: [knowledgeItems],
 });
 
@@ -420,8 +432,8 @@ const viewRow = (opts: { placed?: boolean; nested?: boolean; grab?: boolean; bar
     actions: opts.placed
       ? [
           {
-            icon: 'x',
-            tooltip: 'Remove from Space',
+            icon: 'push-pin-slash',
+            tooltip: 'Unpin from space',
             when: { $: 'spaceSettings.canAdministerCurrentSpace' },
             onClick: {
               $invoke: 'ops.core.removePlacedView',
@@ -1113,6 +1125,46 @@ export const CALLS = {
  */
 export const LATEST_CALLS = { ...CALLS, limit: 12, when: { $: 'weApp.spaces.firstScreenOpen' } };
 
+/*
+  Look: how the space is dressed — the templates and the themes somebody would switch between here.
+  What a row is (the one in use, the space's default, what pressing and its actions do) is the template
+  kit's `templateChoice` and `themeChoice`, shared with the rail's pickers; this draws it as a tree row.
+  Pressing a row wears it (see `onSelect`); its pencil opens the same editor the pickers open.
+*/
+
+/** A template or theme as a row of the tree: the one in use is ticked, and its actions are the pickers'. */
+const lookRow = (kind: 'template' | 'theme', choice: Choice): SchemaNode =>
+  treeRow({
+    value: { $: `'${kind}|' + ${kind}.id` },
+    label: choice.label,
+    icon: choice.icon,
+    isDefault: choice.isDefault,
+    badge: {
+      type: '$if',
+      props: { condition: choice.selected, then: { type: 'we-icon', props: { name: 'check', color: 'accent-text' } } },
+    },
+    actions: choice.actions,
+  });
+
+/** A quiet heading over the rows that follow. */
+const lookHeading = (value: string, label: string): SchemaNode =>
+  treeRow({ value: `lookpart|${value}`, label, heading: true });
+
+const lookRows: SchemaNode[] = [
+  lookHeading('templates', 'Templates'),
+  {
+    type: '$each',
+    props: { items: { $: SPACE_TEMPLATE_CHOICES }, as: 'template' },
+    children: [lookRow('template', templateChoice())],
+  },
+  lookHeading('themes', 'Themes'),
+  {
+    type: '$each',
+    props: { items: { $: SPACE_THEME_CHOICES }, as: 'theme' },
+    children: [lookRow('theme', themeChoice())],
+  },
+];
+
 /**
  * One section of the sidebar: a quiet heading, with an action at its end where it has one, over a tree
  * of its rows. Every tree shares one choice (`SELECTED_EXPR`) and one way of pressing and dragging a row.
@@ -1154,12 +1206,12 @@ const section = (title: string, icon: string, label: string, rows: SchemaNode[],
 
 /**
  * The tree section, as the space template's left lane holds it — the lane paints the chrome behind it.
- * `zoom` draws the whole lane at 70%: its text, glyphs, padding and gaps shrink together, so the
- * lane holds more rows and keeps its proportions.
+ * `zoom` draws the whole lane at 77%: its text, glyphs, padding and gaps shrink together, so the
+ * lane holds more rows and keeps its proportions. It is the one control of the lane's size.
  */
 export const treeSection: SchemaNode = {
   type: 'Column',
-  props: { width: '100%', height: '100%', zoom: '0.7' },
+  props: { width: '100%', height: '100%', zoom: '0.77' },
   $localState: {
     openRows: {
       type: 'array',
@@ -1182,6 +1234,7 @@ export const treeSection: SchemaNode = {
         section('Knowledge', 'graph', 'Knowledge', [knowledgeRoot, canvasRows], newCanvas),
         section('Space', 'squares-four', 'This space', [feedRow, calls, placedViewList]),
         section('Social DNA', 'dna', 'Social DNA', socialDnaRows, addBundle),
+        section('Look', 'paint-brush', 'Look', lookRows),
       ],
     },
     callButton,
