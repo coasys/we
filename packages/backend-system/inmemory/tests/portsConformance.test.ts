@@ -11,18 +11,29 @@ import { createInMemoryBackendPorts } from '../src/lifecycle';
 
 const AGENT = 'did:test:me';
 
-function makePorts() {
+function makePorts(self: () => string = () => AGENT) {
   return createInMemoryBackendPorts(
-    { selfId: () => AGENT },
+    { selfId: self },
     { agent: { id: AGENT, unlocked: true }, datasets: [{ id: 'ds-main', name: 'Main' }] },
   );
 }
 
 describeBackendConformance('in-memory', {
   async setup() {
-    const ports = makePorts();
+    let self = AGENT;
+    const ports = makePorts(() => self);
     const dataset = (await ports.lifecycle.get('ds-main'))!.handle;
-    return { ports, dataset, agent: AGENT };
+    // Another agent on the same backend: who the ports speak as, for as long as the work runs.
+    const as = async <T>(agent: string, work: () => Promise<T>): Promise<T> => {
+      const before = self;
+      self = agent;
+      try {
+        return await work();
+      } finally {
+        self = before;
+      }
+    };
+    return { ports, dataset, agent: AGENT, as };
   },
   timing: { settle: 200, quiet: 10 },
 });

@@ -141,7 +141,7 @@ one guess; the message after setting up names the slots left waiting. A set-up b
 not take `Wiring.edit` writes nothing, and leaves the slots as the space had them.
 
 The workflows a space holds are the app's with each wired slot replaced by who it is wired to — the
-people holding the role (`RoleGrant` by `role`), or the people holding the part in the record
+people holding the role (`RoleGrant` by `role`, less the grants a `RoleRevocation` names), or the people holding the part in the record
 (`Involvement` by `kind`, on the record) — so no engine needs to know what a slot is. A slot left
 unwired stays `{ "slot" }`, which every engine reads as nobody: an ask into its state is refused as
 `unwired` ([Moves](../spec/workflows/moves.md#refusals)), and `canAt()` closes it the same way. The

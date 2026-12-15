@@ -141,4 +141,15 @@ and the suite disagree, and a disagreement is a bug in one of them, to be fixed 
 wrong rather than lived with. An implementation conforms when it passes every vector of the suite
 for the spec version it claims, and does what the prose requires where no vector reaches.
 
+**Vector sets.** A suite's files are a versioned set. Each file names the JSON Schema it is valid
+against, beside it (`$schema`), and carries the set's version as semver (`version`), the spec version
+it pins (`spec`), and how an answer is compared with what the file expects (`compare`: the JSON
+Pointers left out of the comparison, and the lists compared as sets). Everything a case needs is in
+the file or in a file beside it, never in an implementation's source. A major version changes a file's
+shape or an answer a case expects, a minor one adds cases, a patch changes only wording, and the set's
+`CHANGELOG.md` says what each version changed. **An implementation states the version of each set it
+passes**, as in "policy vectors 1.1.0". A suite's conformance page names the one function an
+implementation writes to run it. So far the policy, operations and workflow suites are sets in this
+sense.
+
 **Terms.** The words in [Terms](#terms) mean the same in every spec.

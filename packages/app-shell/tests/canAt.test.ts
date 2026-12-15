@@ -4,7 +4,7 @@
  * worth of records at once, a workflow entered by its first move, who counts toward a move, evidence
  * that cannot be told, and `can`/`why` reading one action of it.
  */
-import type { WorkflowDefinition } from '@we/backend-shared';
+import { roleHolders, type WorkflowDefinition } from '@we/backend-shared';
 import { describe, expect, it } from 'vitest';
 
 import type { CanAnswer } from '../src/shared/canAt';
@@ -58,6 +58,28 @@ describe('canAt', () => {
       params: [{ name: 'fields', type: 'object', rules: [{ only: ['status'] }] }],
     });
     expect(answer.closed.find((a) => a.name === 'TaskBlock.delete')).toMatchObject({ why: 'not-permitted' });
+  });
+
+  it('opens every write, and any field of one, where nobody is held to the rules, read or not', () => {
+    for (const loaded of [true, false]) {
+      const free = { ...host(), policy: () => ({ ...view(loaded), enforced: false }) };
+      const answer = canAt({ record: theirs, entity: 'TaskBlock' }, free) as CanAnswer;
+      expect(answer.status).toEqual({ state: 'ready' });
+      expect(answer.closed).toEqual([]);
+      expect(answer.pending).toEqual([]);
+      expect(answer.actions.find((a) => a.name === 'TaskBlock.edit')?.send?.params).toEqual([
+        { name: 'fields', type: 'object', rules: [] },
+      ]);
+      expect(can({ action: 'Policy.edit' }, free)).toBe(true);
+      expect(why({ action: 'TaskBlock.delete', record: theirs }, free)).toBeNull();
+    }
+    // What a kind of record is, is not a rule of the space's: an append-only one stays closed.
+    const ledger = { ...host(standing({ recordType: () => ({ relations: [], appendOnly: true }) })) };
+    const free = { ...ledger, policy: () => ({ ...view(), enforced: false }) };
+    expect((canAt({ record: theirs, entity: 'Entry' }, free) as CanAnswer).closed.map((c) => c.why)).toEqual([
+      'append-only',
+      'append-only',
+    ]);
   });
 
   it('says pending, and refuses nothing, before the rules arrive', () => {
@@ -144,6 +166,43 @@ describe('canAt', () => {
     expect((nothingThere as CanAnswer).closed.find((a) => a.to === 'done')).toMatchObject({ why: 'unmet' });
   });
 
+  it('counts the holders of a role, less the grants a revocation names', () => {
+    const SIGN: WorkflowDefinition = {
+      name: 'sign',
+      entities: ['TaskBlock'],
+      states: [
+        { name: 'draft' },
+        { name: 'signed', requires: [{ kind: 'approvals', count: 1, from: roleHolders('lead') }] },
+      ],
+      transitions: [{ from: 'draft', to: 'signed' }],
+    };
+    const item = {
+      record: 't1',
+      state: 'draft',
+      waiting: [{ to: 'signed', approvers: ['did:other'] }],
+      stalled: false,
+    };
+    const s = standing({ workflowsOn: () => [{ definition: SIGN, startable: true, item }] });
+    const RoleGrant = [
+      { id: 'g-me', role: 'lead', agent: ME },
+      { id: 'g-other', role: 'lead', agent: 'did:other' },
+    ];
+    const signed = (related: Record<string, Record<string, unknown>[]>) =>
+      (canAt({ record: mine, entity: 'TaskBlock', related }, host(s)) as CanAnswer).actions.find(
+        (a) => a.to === 'signed',
+      );
+
+    // Without the revocations, nobody can tell who still holds the role.
+    expect(signed({ RoleGrant })).toMatchObject({ counts: { yes: null, agreed: null, need: 1 } });
+    expect(signed({ RoleGrant, RoleRevocation: [] })).toMatchObject({ counts: { yes: true, agreed: 1, need: 1 } });
+    expect(signed({ RoleGrant, RoleRevocation: [{ id: 'r1', grant: 'g-other' }] })).toMatchObject({
+      counts: { yes: true, agreed: 0, need: 1 },
+    });
+    expect(signed({ RoleGrant, RoleRevocation: [{ id: 'r1', grant: 'g-me' }] })).toMatchObject({
+      counts: { yes: false, agreed: 1, need: 1 },
+    });
+  });
+
   it('answers nothing for input it cannot read', () => {
     expect(canAt(undefined)).toMatchObject({ at: null, actions: [], closed: [], pending: [] });
     expect(canAt({ entity: 'TaskBlock' }, host())).toMatchObject({ at: null, actions: [] });
@@ -183,6 +242,7 @@ describe('can and why, as one action of canAt', () => {
     const admin = { ...host(s), policy: () => ({ ...view(), roles: ['admin'] }) };
     expect(can({ action: 'Wiring.edit' }, admin)).toBe(true);
     expect(why({ action: 'Wiring.edit' }, host(s))?.why).toBe('not-permitted');
+    expect(can({ action: 'Wiring.edit' }, { ...host(s), policy: () => ({ ...view(), enforced: false }) })).toBe(true);
     // The record itself is still kept as it was written.
     const answer = canAt({ record: mine, entity: 'Wiring' }, admin) as CanAnswer;
     expect(answer.closed.map((a) => a.why)).toContain('append-only');

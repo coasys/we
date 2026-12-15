@@ -393,7 +393,7 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
 
   moveCard: {
     description:
-      'Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one.',
+      'Move a card from one column to another, in one transaction: it leaves the first, joins the second (where it was dropped, or at the end), and takes the second’s state when that column is bound to one, unless keepState says the space’s workflow moved it there already.',
     params: {
       to: { type: 'string', required: true, description: 'The column it joins.' },
       from: { type: 'string', description: 'The column it leaves.' },
@@ -401,6 +401,11 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
       ids: {
         type: 'list',
         description: 'The joined column’s order with the card where it was dropped. Omit to append.',
+      },
+      keepState: {
+        type: 'boolean',
+        description:
+          'Leave the card’s state alone: a move through the space’s workflow has already put it there, and a task a workflow governs has its state from its run, never written to it.',
       },
     },
     // A card dragged on before its last move has landed moves from where that one put it.
@@ -410,7 +415,7 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
       // A lane writes no state: dropping a card under "Thursday" says nothing about whether it is done.
       {
         find: { as: 'task', entity: 'TaskBlock', where: { id: { $: 'card' } } },
-        when: { $: 'target.slug' },
+        when: { $: 'target.slug && !keepState' },
       },
       {
         setRelation: {
@@ -449,7 +454,7 @@ export const BOARDS_OPERATIONS: Record<string, OperationDefinition> = {
 
   setTaskState: {
     description:
-      'Write the state a task is in, as a move through the space’s workflow left it — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together.',
+      'Write the state of a task no workflow governs — where there is no board to arrange it on. A board’s move is core.moveCard, which writes the state and the arrangement together. A task the space’s workflow governs has its state from its run, and is moved by asking the workflow.',
     params: {
       task: { type: 'string', required: true, description: 'The task.' },
       state: { type: 'string', required: true, description: 'The state’s slug.' },

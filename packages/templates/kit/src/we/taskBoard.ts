@@ -158,8 +158,8 @@ function dropOrder(to: string, card: string, shown: string): string {
  * **Where the space's states ask for agreement, a column bound to a state asks the task workflow**
  * (`workflows.move` through `vocabulary.taskFlow`), the one way a task's state changes then: where the
  * state asks for agreement the drop asks, nothing moves, and the card says it is waiting; once the
- * move has happened the host writes the state, and `core.moveCard`, chained on it, puts the card where
- * it was dropped. **Otherwise** — a lane, or a space whose states ask for nothing — the drop is
+ * move has happened the card's state is its run's, and `core.moveCard`, chained on it with `keepState`,
+ * puts the card where it was dropped without writing a state. **Otherwise** — a lane, or a space whose states ask for nothing — the drop is
  * `core.moveCard` alone, which writes a bound column's state and the card's place together, takes the
  * card out of the column it leaves as a move, so it is never asked about, and from Unplaced or a
  * picker (`from` `''`) only places it.
@@ -170,6 +170,11 @@ function moveIntoColumn(m: { from: string; to: string; card: string; ids?: strin
     $invoke: 'ops.core.moveCard',
     args: [{ $: `{ to: ${m.to}, from: ${m.from}, card: ${m.card}${ids} }` }],
   };
+  // After a move through the workflow the card's state is its run's: the place is written, not the state.
+  const placeOnly = {
+    $invoke: 'ops.core.moveCard',
+    args: [{ $: `{ to: ${m.to}, from: ${m.from}, card: ${m.card}${ids}, keepState: true }` }],
+  };
   return {
     $if: {
       condition: { $: `${slugOf(m.to)} && vocabulary.taskFlow` },
@@ -177,7 +182,7 @@ function moveIntoColumn(m: { from: string; to: string; card: string; ids?: strin
         $invoke: 'workflows.move',
         args: [{ $: 'vocabulary.taskFlow' }, { $: m.card }, { $: slugOf(m.to) }],
         // Placed once it has moved: a move waiting for agreement or refused ends pending or refused.
-        onSuccess: [place],
+        onSuccess: [placeOnly],
       },
       else: place,
     },

@@ -21,8 +21,16 @@ import {
   type WorkflowItem,
   type WorkflowPort,
 } from '@we/backend-shared';
-import { getEntity, isAppendOnlyEntity, registerEntityWriteCheck, registerFlowActionCheck } from '@we/entities';
-import { describe, expect, it } from 'vitest';
+import {
+  getEntity,
+  invokeWithAgreement,
+  isAppendOnlyEntity,
+  registerEntityWriteCheck,
+  registerFlowActionCheck,
+  registerOperations,
+  unregisterOperations,
+} from '@we/entities';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import type { CanAnswer, CanEntry } from '../src/shared/canAt';
 import { createCanStanding } from '../src/shared/canStanding';
@@ -38,6 +46,7 @@ import {
   type SpaceStanding,
 } from '../src/shared/spacePolicy';
 import type { RoleView } from '../src/shared/spaceRoles';
+import type { WorkflowStanding } from '../src/shared/stores/WorkflowStore';
 
 const ANN = 'did:test:ann';
 const BOB = 'did:test:bob';
@@ -51,8 +60,9 @@ const STANDING: SpaceStanding = {
 };
 
 /**
- * Moves into `done` need two; into `archived`, a topic somewhere — and there is none; into `signed`,
- * whoever fills an app's `signer` slot, which this space has not wired.
+ * Moves into `done` need two, and complete the run by calling an operation that reads the task; into
+ * `archived`, a topic somewhere — and there is none; into `signed`, whoever fills an app's `signer`
+ * slot, which this space has not wired.
  */
 const REVIEW: WorkflowDefinition = {
   name: 'review',
@@ -60,7 +70,11 @@ const REVIEW: WorkflowDefinition = {
   states: [
     { name: 'draft' },
     { name: 'inReview' },
-    { name: 'done', requires: [{ kind: 'approvals', count: 2 }] },
+    {
+      name: 'done',
+      requires: [{ kind: 'approvals', count: 2 }],
+      onComplete: { call: 'can-agrees.finish', args: { task: { $: 'this.id' } } },
+    },
     { name: 'archived', requires: [{ kind: 'evidence', entity: 'Topic', min: 1 }] },
     { name: 'signed', requires: [{ kind: 'approvals', count: 1, from: { slot: 'signer' } }] },
   ],
@@ -101,12 +115,39 @@ const MODERATED: Policy = {
     { action: 'review.start', by: ['author'] },
     { action: 'review.done.propose', by: [moderator] },
     { action: 'review.done.vote', by: ['member'], except: [muted] },
+    // Renaming a task is asked by anybody, and only moderators' agreement is taken; nobody completes it.
+    { action: 'canAgreesRetitle.start', by: ['member'] },
+    { action: 'canAgreesRetitle.agreed.vote', by: [moderator] },
     { action: '*.*.propose', by: ['member'] },
     { action: POLICY_EDIT, by: [admin] },
   ],
 };
 
 const POLICIES: Record<string, Policy> = { community: COMMUNITY_POLICY, moderated: MODERATED };
+
+/**
+ * What completing `done` calls: a read of the task, so only `<workflow>.complete` decides whether it
+ * lands. And an operation needing two to agree, on a task: invoked, it waits as a run of its own
+ * (`canAgreesRetitle`), whose agreeing and completing `canAt()` lists on the task. It only reads, so
+ * here too only the policy decides whether completing lands.
+ */
+beforeAll(() =>
+  registerOperations('can-agrees', {
+    finish: {
+      description: 'Read the task that completed.',
+      params: { task: { type: 'string', required: true } },
+      steps: [{ find: { as: 'task', entity: 'TaskBlock', where: { id: { $: 'task' } }, one: true } }],
+    },
+    retitle: {
+      description: 'Propose a new title for a task, once two agree.',
+      params: { task: { type: 'string', required: true }, title: { type: 'string', required: true } },
+      steps: [{ find: { as: 'task', entity: 'TaskBlock', where: { id: { $: 'task' } }, one: true } }],
+      returns: { $: 'title' },
+      agreement: { count: 2, on: { param: 'task', entity: 'TaskBlock' } },
+    },
+  }),
+);
+afterAll(() => unregisterOperations('can-agrees'));
 
 type Row = Record<string, unknown> & { id: string };
 type Model = {
@@ -149,6 +190,14 @@ async function world(policy: Policy, viewer: string) {
   await workflows.start(dataset, 'review', 'b-task');
   await workflows.move(dataset, 'review', 'b-task', 'inReview');
   await workflows.move(dataset, 'review', 'b-task', 'done');
+  // Bob asks for Ann's task to be renamed: a run of its own on her task, waiting for one more.
+  const asked = await invokeWithAgreement({
+    port: workflows,
+    dataset,
+    name: 'can-agrees.retitle',
+    args: { task: 'a-task', title: 'Renamed' },
+  });
+  if (asked.status !== 'pending') throw new Error(`the rename was not left waiting: ${JSON.stringify(asked)}`);
   self = viewer;
 
   const space: GovernedSpace = { ...STANDING, policy };
@@ -188,10 +237,23 @@ async function answers(
 ): Promise<{ subject: (typeof SUBJECTS)[number]; answer: CanAnswer }[]> {
   const { dataset, workflows, release } = await world(policy, viewer);
   try {
-    const definition = (await workflows.read(dataset, 'review'))!;
-    const items = await new Promise<WorkflowItem[]>((resolve) => {
-      void workflows.watch(dataset, 'review', (view) => resolve(view.items)).then((stop) => setTimeout(stop));
-    });
+    const listed: WorkflowStanding['workflows'] = [];
+    for (const name of ['review', RETITLE_WORKFLOW]) {
+      const definition = (await workflows.read(dataset, name))!;
+      const items = await runsOf(workflows, dataset, name);
+      const opened = new Map<string, WorkflowItem[]>();
+      for (const item of items.filter((one) => one.opened?.record))
+        opened.set(item.opened!.record!, [...(opened.get(item.opened!.record!) ?? []), item]);
+      listed.push({
+        name,
+        label: name,
+        definition,
+        startable: !definition.operation,
+        items: new Map(items.filter((item) => !item.opened).map((item) => [item.record, item])),
+        opened,
+        stateLabel: (s: string) => s,
+      });
+    }
     const declared = (name: string, relations: string[]) =>
       ({
         name,
@@ -201,19 +263,7 @@ async function answers(
       memo: (compute) => compute,
       declared: () => [declared('TaskBlock', ['mentions']), declared('RoleGrant', [])],
       appendOnly: (entity) => isAppendOnlyEntity(entity, dataset),
-      workflows: () => ({
-        listed: true,
-        workflows: [
-          {
-            name: 'review',
-            label: 'Review',
-            definition,
-            startable: true,
-            items: new Map(items.map((item) => [item.record, item])),
-            stateLabel: (s) => s,
-          },
-        ],
-      }),
+      workflows: () => ({ listed: true, workflows: listed }),
       agreement: (entity) => (entity === 'TaskBlock' ? { field: 'status', workflow: TASK_STATES } : undefined),
       dids: () => [viewer],
     });
@@ -234,12 +284,32 @@ async function answers(
   }
 }
 
+/** The workflow the rename is short for. */
+const RETITLE_WORKFLOW = 'canAgreesRetitle';
+
+/** Every run of a workflow, as a watch first answers. */
+const runsOf = (workflows: WorkflowPort, dataset: unknown, name: string) =>
+  new Promise<WorkflowItem[]>((resolve) => {
+    void workflows.watch(dataset, name, (view) => resolve(view.items)).then((stop) => setTimeout(stop));
+  });
+
 /** Why a write was refused, or null when it went ahead. */
-async function refusalOf(work: () => Promise<unknown>): Promise<string | null> {
+async function refusalOf(work: () => Promise<unknown>, completing = false): Promise<string | null> {
   try {
     const result = await work();
     const moved = result as MoveResult | undefined;
     if (moved && typeof moved === 'object' && 'outcome' in moved && moved.outcome === 'refused') return moved.reason;
+    // Completing, sent as the ask that agrees the move: refused when the move waits held back. The ask
+    // itself was recorded, so as an ask it was accepted.
+    if (
+      completing &&
+      moved &&
+      typeof moved === 'object' &&
+      'outcome' in moved &&
+      moved.outcome === 'waiting' &&
+      moved.held
+    )
+      return moved.held.by === 'policy' ? moved.held.refusal.reason : moved.held.error.code;
     return null;
   } catch (error) {
     if (isPolicyRefusal(error)) return error.refusal.reason;
@@ -258,6 +328,10 @@ async function send(
   const { dataset, workflows, release } = await world(policy, viewer);
   try {
     const Model = model(subject.entity);
+    // A run opened apart from the record is this world's own: the same invocation, under its own address.
+    const address = entry.run
+      ? (await runsOf(workflows, dataset, entry.workflow!)).find((run) => run.opened?.record === subject.id)!.record
+      : subject.id;
     switch (entry.kind) {
       case 'edit': {
         const rule = entry.send?.params[0]?.rules?.[0];
@@ -275,7 +349,14 @@ async function send(
         return await refusalOf(() => workflows.start(dataset, entry.workflow!, subject.id));
       case 'propose':
       case 'vote':
-        return await refusalOf(() => workflows.move(dataset, entry.workflow!, subject.id, entry.to!));
+        if (entry.send) expect(entry.send.args[1]).toBe(entry.run ?? subject.id);
+        return await refusalOf(() => workflows.move(dataset, entry.workflow!, address, entry.to!));
+      case 'complete':
+        // Completing rides on the ask that agrees the move.
+        return await refusalOf(() => workflows.move(dataset, entry.workflow!, address, entry.to!), true);
+      case 'reject':
+        if (entry.send) expect(entry.send.args[1]).toBe(entry.run ?? subject.id);
+        return await refusalOf(() => workflows.vote(dataset, entry.workflow!, address, entry.to!, 'reject'));
       default:
         throw new Error(`no write for ${entry.kind}`);
     }
@@ -331,7 +412,17 @@ describe('canAt agrees with the writes', () => {
   }
 
   it('reached every kind of action and every reason between them', () => {
-    expect([...seen.kinds].sort()).toEqual(['add', 'delete', 'edit', 'propose', 'remove', 'start', 'vote']);
+    expect([...seen.kinds].sort()).toEqual([
+      'add',
+      'complete',
+      'delete',
+      'edit',
+      'propose',
+      'reject',
+      'remove',
+      'start',
+      'vote',
+    ]);
     expect([...seen.reasons].sort()).toEqual([
       'append-only',
       'condition',
@@ -340,6 +431,27 @@ describe('canAt agrees with the writes', () => {
       'unmet',
       'unwired',
     ]);
+  });
+
+  it('lists a pending invocation on the record it is on: agreeing, voting against and completing it', async () => {
+    const onAnns = (await answers(COMMUNITY_POLICY, ANN)).find(({ subject }) => subject.id === 'a-task')!.answer;
+    const onRun = onAnns.actions.filter((entry) => entry.workflow === RETITLE_WORKFLOW);
+    expect(onRun.map(({ name, kind }) => ({ name, kind }))).toEqual([
+      { name: 'canAgreesRetitle.agreed.vote', kind: 'vote' },
+      { name: 'canAgreesRetitle.complete', kind: 'complete' },
+      { name: 'canAgreesRetitle.agreed.vote', kind: 'reject' },
+    ]);
+    expect(onRun.every((entry) => entry.run?.startsWith('run:'))).toBe(true);
+    expect(onRun[0]).toMatchObject({ counts: { yes: true, agreed: 1, need: 2 } });
+    // Nothing else of the workflow is offered on the task: it has no run of its own there.
+    expect(onAnns.closed.filter((entry) => entry.workflow === RETITLE_WORKFLOW && !entry.run)).toEqual([]);
+    // Under the moderated rules only a moderator's agreement is taken, and nobody completes it.
+    const forMo = (await answers(MODERATED, MO)).find(({ subject }) => subject.id === 'a-task')!.answer;
+    expect(forMo.closed.find((entry) => entry.kind === 'complete' && entry.run)).toMatchObject({
+      why: 'not-permitted',
+    });
+    const forMu = (await answers(MODERATED, MU)).find(({ subject }) => subject.id === 'a-task')!.answer;
+    expect(forMu.closed.find((entry) => entry.kind === 'vote' && entry.run)).toMatchObject({ why: 'not-permitted' });
   });
 
   it('names an ask as the engine does: a vote once somebody else has asked, a proposal from the one who asked', async () => {

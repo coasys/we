@@ -711,6 +711,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     archivedWorkflows: WIRING,
     // What `canAt()` is lent through the host, never a template's to read.
     taskAgreement: WIRING,
+    // Laid over every read a template makes by the host (`runStates.ts`); a template reads the result.
+    runStates: WIRING,
     /*
       The vocabularies a community names — its states, its kinds of involvement, its reactions — and
       the space's settings are written by their operations (`ops.core.createTaskState`,
@@ -905,6 +907,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Asked for a space by its id, which a template could aim anywhere: the host's own read.
     canAdministerSpace: WIRING,
     canAdministerCurrentSpace: state('navigation'),
+    // Whose app does the space's shared work, not what anybody may do.
+    administersCurrentSpace: WIRING,
     governance: WIRING,
     // Asked for a space by its id, which a template could aim anywhere; templates have `can()`.
     may: WIRING,
@@ -1863,6 +1867,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     loadMoves: ambient('content'),
     start: action('content'),
     move: action('content'),
+    reject: action('content'),
+    abstain: action('content'),
     withdraw: action('content'),
     save: action('space-settings'),
     remove: destructive('space-settings'),
@@ -2138,6 +2144,8 @@ export const CONTRACT_HOMES: Readonly<Record<string, Readonly<Record<string, rea
       'moves',
       'start',
       'move',
+      'reject',
+      'abstain',
       'withdraw',
       'loadMoves',
       'save',

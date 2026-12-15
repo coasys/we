@@ -87,6 +87,8 @@ describe('an app’s slots', () => {
       entity: 'RoleGrant',
       agentField: 'agent',
       where: { role: 'editor' },
+      // A revoked grant does not hold the role: grants a revocation names are not counted.
+      revokedBy: { entity: 'RoleRevocation', field: 'grant' },
     });
     expect(fromAt(wiredWorkflow(rewiredHeld, rewired(entries, 'reviewing', null)), 'checked')).toEqual({
       slot: 'reviewing',

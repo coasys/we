@@ -928,6 +928,9 @@ importers:
       '@we/expressions':
         specifier: workspace:*
         version: link:../../schema-system/expressions
+      ajv:
+        specifier: ^8.20.0
+        version: 8.20.0
       jsonld:
         specifier: ^8.3.3
         version: 8.3.3(web-streams-polyfill@3.3.3)

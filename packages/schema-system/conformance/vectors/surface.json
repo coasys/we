@@ -1051,6 +1051,9 @@
     "spaceStore.taskAgreement": {
       "wiring": true
     },
+    "spaceStore.runStates": {
+      "wiring": true
+    },
     "spaceStore.spaces": {
       "group": "spaces",
       "kind": "state"
@@ -1313,6 +1316,9 @@
     "policyStore.canAdministerCurrentSpace": {
       "group": "navigation",
       "kind": "state"
+    },
+    "policyStore.administersCurrentSpace": {
+      "wiring": true
     },
     "policyStore.governance": {
       "wiring": true
@@ -3389,6 +3395,14 @@
       "group": "content",
       "kind": "action"
     },
+    "workflowStore.reject": {
+      "group": "content",
+      "kind": "action"
+    },
+    "workflowStore.abstain": {
+      "group": "content",
+      "kind": "action"
+    },
     "workflowStore.withdraw": {
       "group": "content",
       "kind": "action"
@@ -3789,6 +3803,8 @@
         "moves",
         "start",
         "move",
+        "reject",
+        "abstain",
         "withdraw",
         "loadMoves",
         "save",

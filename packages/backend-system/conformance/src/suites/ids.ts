@@ -8,6 +8,8 @@
  */
 import { deriveIdentityId, deriveRecordId } from '@we/entities';
 
+import { operationsHeader } from '../vectorSets';
+
 export type IdCase =
   | { id: string; note: string; kind: 'invocation'; invocationId: string; path: string[] }
   | {
@@ -181,5 +183,11 @@ export async function derivedId(c: IdCase): Promise<string> {
 export async function recordIds() {
   const cases = [];
   for (const c of ID_CASES) cases.push({ ...c, framed: frame(segmentsOf(c)), result: await derivedId(c) });
-  return { version: 1, cases };
+  return {
+    ...operationsHeader(
+      './ids.schema.json',
+      'The id derivation on its own: derive each case’s id and compare with result. framed is the text hashed, as UTF-8, to show whether a disagreement is in the framing or after it.',
+    ),
+    cases,
+  };
 }

@@ -1,0 +1,155 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Operations id vectors",
+  "description": "The id derivation on its own. The answer a runner produces is deriveId(case) -> id, compared with result; framed is the text hashed, for finding where a disagreement starts.",
+  "type": "object",
+  "required": ["$schema", "family", "version", "spec", "about", "compare", "cases"],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "enum": ["./ids.schema.json"]
+    },
+    "family": {
+      "const": "operations"
+    },
+    "version": {
+      "$ref": "#/$defs/semver"
+    },
+    "spec": {
+      "description": "The spec, and its version, these cases pin.",
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "operations"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "about": {
+      "type": "string"
+    },
+    "compare": {
+      "$ref": "#/$defs/compare"
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "oneOf": [
+          {
+            "type": "object",
+            "required": ["id", "note", "kind", "invocationId", "path", "framed", "result"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "invocation"
+              },
+              "invocationId": {
+                "type": "string"
+              },
+              "path": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                }
+              },
+              "framed": {
+                "type": "string"
+              },
+              "result": {
+                "type": "string"
+              }
+            }
+          },
+          {
+            "type": "object",
+            "required": ["id", "note", "kind", "entity", "identity", "framed", "result"],
+            "additionalProperties": false,
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1
+              },
+              "note": {
+                "type": "string"
+              },
+              "kind": {
+                "const": "identity"
+              },
+              "entity": {
+                "type": "string"
+              },
+              "identity": {
+                "type": "array",
+                "items": {
+                  "type": "array",
+                  "prefixItems": [
+                    {
+                      "type": "string"
+                    },
+                    {
+                      "type": "string"
+                    }
+                  ],
+                  "items": false,
+                  "minItems": 2
+                }
+              },
+              "domain": {
+                "type": "string"
+              },
+              "framed": {
+                "type": "string"
+              },
+              "result": {
+                "type": "string"
+              }
+            }
+          }
+        ]
+      }
+    }
+  },
+  "$defs": {
+    "semver": {
+      "description": "The vector set's version: major for a change to the file's shape or to an answer, minor for cases added, patch for wording.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "compare": {
+      "description": "How an answer is compared with expected. Both are read as JSON values (an object's keys in any order, a list in order). Each JSON Pointer in ignore is removed from both first; each list at a JSON Pointer in unordered is compared as a set. A pointer segment * stands for every key or index.",
+      "type": "object",
+      "required": ["ignore", "unordered"],
+      "additionalProperties": false,
+      "properties": {
+        "ignore": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        },
+        "unordered": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        }
+      }
+    },
+    "pointer": {
+      "type": "string",
+      "pattern": "^(/[^/]*)*$"
+    }
+  }
+}

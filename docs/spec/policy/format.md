@@ -58,12 +58,12 @@ both actions where it does both. A to-one relation is written by an edit.
 A [workflow](../workflows/definition.md) has actions too, named by the workflow's `name` and, for a
 move, the name of the state the move asks for:
 
-| Action        | Is                                                                                                    |
-| ------------- | ----------------------------------------------------------------------------------------------------- |
-| `F.start`     | putting a record into workflow `F` ([Entering a workflow](../workflows/moves.md#entering-a-workflow)) |
-| `F.s.propose` | the first ask for a record in `F` to move into state `s`                                              |
-| `F.s.vote`    | a later ask for that move, by somebody other than those who asked already: agreeing with it           |
-| `F.complete`  | completing a record's run through `F`                                                                 |
+| Action        | Is                                                                                                                                                                      |
+| ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `F.start`     | putting a record into workflow `F` ([Entering a workflow](../workflows/moves.md#entering-a-workflow))                                                                   |
+| `F.s.propose` | the first ask for a record in `F` to move into state `s`                                                                                                                |
+| `F.s.vote`    | a later ask for that move, by somebody other than those who asked already: agreeing with it                                                                             |
+| `F.complete`  | completing a record's run through `F`: the ask that agrees a move into a final state calling an operation ([Moves: completing](../workflows/moves.md#completing-a-run)) |
 
 A move is named by the state it enters, not by the state it leaves: what a move takes belongs to the
 state entered ([Definition](../workflows/definition.md#states)), so a rule about who may ask a record

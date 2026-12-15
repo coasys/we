@@ -18,7 +18,10 @@
 import {
   type AgentQuery,
   isSlotRef,
+  mapWho,
+  roleHolders,
   type SlotRef,
+  whosOf,
   type WorkflowDefinition,
   type WorkflowState,
 } from '@we/backend-shared';
@@ -64,14 +67,22 @@ export function slotNeedsOf(app: SlotDeclarations): SlotNeed[] {
 
 const approvalsOf = (state: WorkflowState) => state.requires?.find((r) => r.kind === 'approvals');
 
+/** The slots a state's approvals count: in `from`, or anywhere in its rule. */
+function slotsAt(state: WorkflowState): string[] {
+  const approvals = approvalsOf(state);
+  if (!approvals) return [];
+  if (approvals.rule)
+    return whosOf(approvals.rule).flatMap((who) => (typeof who === 'object' && 'slot' in who ? [who.slot] : []));
+  return isSlotRef(approvals.from) ? [approvals.from.slot] : [];
+}
+
 /** Where each slot is counted in an app's workflows, by slot. */
 export function slotUsesOf(workflows: readonly WorkflowDefinition[]): Map<string, SlotUse[]> {
   const uses = new Map<string, SlotUse[]>();
   for (const workflow of workflows) {
     for (const state of workflow.states) {
-      const from = approvalsOf(state)?.from;
-      if (!isSlotRef(from)) continue;
-      uses.set(from.slot, [...(uses.get(from.slot) ?? []), { workflow: workflow.name, state: state.name }]);
+      for (const slot of new Set(slotsAt(state)))
+        uses.set(slot, [...(uses.get(slot) ?? []), { workflow: workflow.name, state: state.name }]);
     }
   }
   return uses;
@@ -109,12 +120,13 @@ export function wiringFor(
   });
 }
 
-/** Who counts for one slot as wired: the people holding the role, or holding the part in the record moved. */
+/**
+ * Who counts for one slot as wired: the people holding the role — every grant of it that no revocation
+ * names — or holding the part in the record moved.
+ */
 export function whoCounts(entry: Pick<WiringEntry, 'slot' | 'kind' | 'to'>): AgentQuery | SlotRef {
   if (!entry.to) return { slot: entry.slot };
-  return entry.kind === 'role'
-    ? { entity: 'RoleGrant', agentField: 'agent', where: { role: entry.to } }
-    : involvementRole(entry.to);
+  return entry.kind === 'role' ? roleHolders(entry.to) : involvementRole(entry.to);
 }
 
 /**
@@ -133,8 +145,19 @@ export function wiredWorkflow(definition: WorkflowDefinition, entries: readonly 
   return {
     ...definition,
     states: definition.states.map((state) => {
+      const approvals = approvalsOf(state);
+      if (!approvals) return state;
+      // A rule names its slots where they are; each is filled in place, or stays a slot while unwired.
+      if (approvals.rule) {
+        const rule = mapWho(approvals.rule, (who) => {
+          if (typeof who !== 'object' || !('slot' in who)) return who;
+          const entry = entries.find((e) => e.slot === who.slot);
+          return entry ? whoCounts(entry) : who;
+        });
+        return { ...state, requires: state.requires!.map((r) => (r.kind === 'approvals' ? { ...r, rule } : r)) };
+      }
       const entry = entryAt(state);
-      if (!entry || !approvalsOf(state)) return state;
+      if (!entry) return state;
       return {
         ...state,
         requires: state.requires!.map((r) => (r.kind === 'approvals' ? { ...r, from: whoCounts(entry) } : r)),

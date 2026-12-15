@@ -28,7 +28,9 @@ export type StaticErrorCode =
   | 'forEachKey'
   | 'notAList'
   | 'callDepth'
-  | 'notLeaf';
+  | 'notLeaf'
+  | 'closedRead'
+  | 'needsAgreement';
 
 export type PreconditionErrorCode =
   | 'notFound'

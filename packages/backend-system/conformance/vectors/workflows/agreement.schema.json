@@ -1,0 +1,397 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Operation agreement vectors",
+  "description": "An operation needing agreement, run as the one-step workflow it is short for, as cases. An implementation answers invoke(file, case): it makes the case's records, declares the file's operations under namespace, and takes each step in order as its agent: invoking an operation (which opens a run and writes nothing until the agreement holds), agreeing to a run, voting against it, or withdrawing from it. The answer is compared with the case's, under invoke, after applying the file's compare rule. Nothing outside this file is needed to run it.",
+  "type": "object",
+  "required": [
+    "$schema",
+    "family",
+    "version",
+    "spec",
+    "about",
+    "compare",
+    "entities",
+    "namespace",
+    "operations",
+    "cases"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "$schema": {
+      "const": "./agreement.schema.json"
+    },
+    "family": {
+      "const": "workflows"
+    },
+    "version": {
+      "$ref": "#/$defs/semver"
+    },
+    "spec": {
+      "description": "The spec, and its version, these cases pin.",
+      "type": "object",
+      "required": ["name", "version"],
+      "additionalProperties": false,
+      "properties": {
+        "name": {
+          "const": "workflows"
+        },
+        "version": {
+          "type": "string"
+        }
+      }
+    },
+    "about": {
+      "type": "string"
+    },
+    "compare": {
+      "$ref": "#/$defs/compare"
+    },
+    "entities": {
+      "description": "The record types the cases make, in the data model.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "$ref": "#/$defs/entity"
+      }
+    },
+    "namespace": {
+      "description": "The namespace the operations are declared under.",
+      "type": "string",
+      "minLength": 1
+    },
+    "operations": {
+      "description": "Declared operations by name, in the operations format (docs/spec/operations/format.md); each needing agreement declares agreement.",
+      "type": "object",
+      "minProperties": 1,
+      "additionalProperties": {
+        "type": "object",
+        "required": ["steps", "agreement"],
+        "properties": {
+          "steps": {
+            "type": "array"
+          },
+          "agreement": {
+            "type": "object"
+          }
+        }
+      }
+    },
+    "cases": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "$ref": "#/$defs/case"
+      }
+    }
+  },
+  "$defs": {
+    "semver": {
+      "description": "The vector set's version: major for a change to the file's shape or to an answer, minor for cases added, patch for wording.",
+      "type": "string",
+      "pattern": "^(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)\\.(0|[1-9][0-9]*)$"
+    },
+    "compare": {
+      "description": "How an answer is compared with expected. Both are read as JSON values (an object's keys in any order, a list in order). Each JSON Pointer in ignore is removed from both first; each list at a JSON Pointer in unordered is compared as a set. A pointer segment * stands for every key or index.",
+      "type": "object",
+      "required": ["ignore", "unordered"],
+      "additionalProperties": false,
+      "properties": {
+        "ignore": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        },
+        "unordered": {
+          "type": "array",
+          "items": {
+            "$ref": "#/$defs/pointer"
+          }
+        }
+      }
+    },
+    "pointer": {
+      "type": "string",
+      "pattern": "^(/[^/]*)*$"
+    },
+    "entity": {
+      "description": "An entity schema in the data model, inheritance applied.",
+      "type": "object",
+      "required": ["properties", "relations"],
+      "additionalProperties": false,
+      "properties": {
+        "properties": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["type"],
+            "additionalProperties": false,
+            "properties": {
+              "type": {
+                "type": "string"
+              },
+              "required": {
+                "type": "boolean"
+              },
+              "default": {}
+            }
+          }
+        },
+        "relations": {
+          "type": "object",
+          "additionalProperties": {
+            "type": "object",
+            "required": ["target", "cardinality"],
+            "additionalProperties": false,
+            "properties": {
+              "target": {
+                "type": "string"
+              },
+              "cardinality": {
+                "enum": ["one", "many"]
+              },
+              "ordered": {
+                "type": "boolean"
+              },
+              "reverseOf": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "abstract": {
+          "type": "boolean"
+        },
+        "blockable": {
+          "type": "boolean"
+        },
+        "appendOnly": {
+          "type": "boolean"
+        }
+      }
+    },
+    "case": {
+      "type": "object",
+      "required": ["id", "about", "records", "steps", "titles"],
+      "additionalProperties": false,
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1
+        },
+        "about": {
+          "type": "string"
+        },
+        "records": {
+          "description": "Errands made in order, by key.",
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": ["key", "title"],
+            "additionalProperties": false,
+            "properties": {
+              "key": {
+                "type": "string",
+                "minLength": 1
+              },
+              "title": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        "steps": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "$ref": "#/$defs/step"
+          }
+        },
+        "titles": {
+          "description": "The title of every Errand after the steps, as a set.",
+          "type": "array",
+          "items": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "step": {
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["by", "invoke", "args", "answer"],
+          "additionalProperties": false,
+          "properties": {
+            "by": {
+              "description": "Who acts.",
+              "type": "string",
+              "minLength": 1
+            },
+            "invoke": {
+              "description": "The operation, by its name in the file.",
+              "type": "string",
+              "minLength": 1
+            },
+            "args": {
+              "description": "Its args; a string @key names the record made under that key.",
+              "type": "object"
+            },
+            "answer": {
+              "$ref": "#/$defs/invokeAnswer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["by", "agree", "answer"],
+          "additionalProperties": false,
+          "properties": {
+            "by": {
+              "description": "Who acts.",
+              "type": "string",
+              "minLength": 1
+            },
+            "agree": {
+              "description": "The run, by number: the nth run the case's invocations opened, from 0.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "answer": {
+              "$ref": "#/$defs/moveAnswer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["by", "reject", "answer"],
+          "additionalProperties": false,
+          "properties": {
+            "by": {
+              "description": "Who acts.",
+              "type": "string",
+              "minLength": 1
+            },
+            "reject": {
+              "description": "The run, by number: the nth run the case's invocations opened, from 0.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "answer": {
+              "$ref": "#/$defs/moveAnswer"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["by", "withdraw", "answer"],
+          "additionalProperties": false,
+          "properties": {
+            "by": {
+              "description": "Who acts.",
+              "type": "string",
+              "minLength": 1
+            },
+            "withdraw": {
+              "description": "The run, by number: the nth run the case's invocations opened, from 0.",
+              "type": "integer",
+              "minimum": 0
+            },
+            "answer": {
+              "$ref": "#/$defs/moveAnswer"
+            }
+          }
+        }
+      ]
+    },
+    "invokeAnswer": {
+      "description": "What an invocation came to: pending, with the run it opened (numbered from 0 in the order the case's invocations opened runs) and who has agreed; done, with what the operation returned; or refused, with why (the policy's reason, the workflow's, or the operation's static error code).",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["status", "why", "run", "approvers"],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "pending"
+            },
+            "why": {
+              "enum": ["approvals", "held"]
+            },
+            "run": {
+              "type": "integer",
+              "minimum": 0
+            },
+            "approvers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["status", "value"],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "done"
+            },
+            "value": {}
+          }
+        },
+        {
+          "type": "object",
+          "required": ["status", "why"],
+          "additionalProperties": false,
+          "properties": {
+            "status": {
+              "const": "refused"
+            },
+            "why": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
+        }
+      ]
+    },
+    "moveAnswer": {
+      "description": "What an ask, a vote against or a withdrawal on a run came to: the move's outcome, who has agreed while it waits, and, when this ask completed the run, what the operation returned (null for nothing); or how many votes a withdrawal took back.",
+      "oneOf": [
+        {
+          "type": "object",
+          "required": ["outcome"],
+          "additionalProperties": false,
+          "properties": {
+            "outcome": {
+              "enum": ["moved", "waiting", "refused", "stalled", "pending"]
+            },
+            "approvers": {
+              "type": "array",
+              "items": {
+                "type": "string"
+              }
+            },
+            "completed": {},
+            "why": {
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "required": ["withdrawn"],
+          "additionalProperties": false,
+          "properties": {
+            "withdrawn": {
+              "type": "integer",
+              "minimum": 0
+            }
+          }
+        }
+      ]
+    }
+  }
+}
