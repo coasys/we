@@ -1372,3 +1372,56 @@ describe('a contain deferred behind a seed refresh', () => {
     expect(layouts.filter((t) => t.fit === 'contain')).toHaveLength(0);
   });
 });
+
+/*
+  A `when` clause can ask for the shape the node was *drawn* as — `{ shape: 'card' }` — which is the
+  only question a card's own controls want answered. On a dot `nodeVisual` never reads `cardShape`
+  or `contentScale`, so a Shape or Content-size control offered there writes a field nothing shows.
+*/
+describe('an action that asks for a card', () => {
+  async function until(check: () => boolean, tries = 50): Promise<void> {
+    for (let i = 0; i < tries && !check(); i++) await new Promise((r) => setTimeout(r, 10));
+  }
+
+  const propOf = (host: HTMLElement, selector: string, name: string) =>
+    (host.querySelector(selector) as unknown as Record<string, unknown> | null)?.[name];
+
+  const task = (id: string, data: Record<string, string | number>) => ({
+    id: entityAddress('ds', 'TaskBlock', id),
+    kind: 'entity' as const,
+    type: 'TaskBlock',
+    label: id,
+    data: { x: 0, y: 0, ...data },
+  });
+  // The canvas's own pair of rules in miniature: a card base, then the leaf drawn as a dot.
+  const nodeStyle: Parameters<typeof GraphView>[0]['nodeStyle'] = [
+    { style: { shape: 'card', width: 160, height: 80 } },
+    { when: { 'data.sizeForm': 'dot' }, style: { shape: 'circle', size: 12 } },
+  ];
+  const shapeAction = { id: 'cardShape', icon: 'shapes', title: 'Shape', when: { shape: 'card' } };
+
+  const drawn = (nodes: ReturnType<typeof task>[], focus: string) =>
+    mount({
+      seeds: { literal: true, nodes, edges: [] },
+      layout: { type: 'manual' },
+      nodeStyle,
+      nodeActions: [shapeAction],
+      focus,
+    });
+
+  it('is not offered on a node drawn as a dot', async () => {
+    const host = drawn([task('empty', { sizeForm: 'dot' })], 'empty');
+    await until(() => host.querySelectorAll('.we-graph__node--selected').length > 0);
+    // The bar is drawn from the same tick the ring is; a beat lets it appear if it is going to.
+    await until(() => false, 2);
+
+    expect(host.querySelector('.we-graph__actions')).toBeNull();
+  });
+
+  it('is offered on the card it belongs to', async () => {
+    const host = drawn([task('full', {})], 'full');
+    await until(() => propOf(host, '.we-graph__actions we-button', 'label') === 'Shape');
+
+    expect(propOf(host, '.we-graph__actions we-button', 'label')).toBe('Shape');
+  });
+});

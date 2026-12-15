@@ -5,10 +5,11 @@
  * is one `local` read in four places; a spelling error in any one of them is a toggle that looks
  * wired and does nothing.
  */
-import { nodeVisual, resolveStyle } from '@we/graph-core';
+import { matches, nodeVisual, resolveStyle } from '@we/graph-core';
 import { evaluateExpression, listFunctions, parseExpression } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
+import { canvasEditing } from './canvas.ts';
 import {
   SIZE_CARD_RULES,
   TREE_CARD_STYLE,
@@ -119,6 +120,48 @@ describe('the card rules', () => {
     const visual = visualOf(node('a', {}), true) as { width?: number };
     expect(visual.width).toBe(160);
     expect(run(SIZE_CARD_RULES, { local: { sizeByContents: false } })).toEqual([]);
+  });
+
+  /*
+    The bar a selected card carries offers Shape and Content size — `cardShape` and `contentScale`,
+    which `nodeVisual` reads only on a card. Offered on a dot they write a field nobody reads, so
+    `canvasEditing` gates both on `shape: 'card'` — the resolved shape the toolbar matches a `when`
+    against, not a field in `data` (which is exactly what cannot spell the condition out: the tree's
+    dot keeps its `canvasWidth`).
+  */
+  describe('the card-only controls', () => {
+    const actions = canvasEditing({ canvas: 'c1', onReview: {} }).nodeActions as unknown as {
+      id: string;
+      when?: Parameters<typeof matches>[1];
+    }[];
+    /** Whether the toolbar offers `id`, matched as the toolbar matches — node plus resolved shape. */
+    const offered = (id: string, card: GraphNode, on = true, treeMode = false) =>
+      matches(
+        { ...card, shape: (visualOf(card, on, treeMode) as { shape?: string }).shape } as GraphNode,
+        actions.find((action) => action.id === id)!.when,
+      );
+
+    it('offers both while a card is a card — unstamped, stamped, or sized by hand', () => {
+      for (const card of [
+        node('a', {}),
+        node('a', sized),
+        node('a', { ...dotted, canvasWidth: 360, canvasHeight: 240 }),
+      ]) {
+        expect(offered('cardShape', card)).toBe(true);
+        expect(offered('contentScale', card)).toBe(true);
+      }
+    });
+
+    it('offers neither on a dot, whichever mode drew it', () => {
+      // Freeform's dot — a leaf nobody sized — and the tree's, which a chosen size does not lift.
+      for (const [card, treeMode] of [
+        [node('a', dotted), false],
+        [node('a', { ...dotted, canvasWidth: 360, canvasHeight: 240 }), true],
+      ] as const) {
+        expect(offered('cardShape', card, true, treeMode)).toBe(false);
+        expect(offered('contentScale', card, true, treeMode)).toBe(false);
+      }
+    });
   });
 
   it('gives a node the seed did not stamp the uniform box in the tree, not its canvas size', () => {

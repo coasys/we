@@ -505,14 +505,20 @@ export function canvasEditing({
         control: 'shape',
         title: 'Shape',
         value: { from: 'data.canvasCardShape' },
-        when: { 'data.pending': { exists: false } },
+        /*
+          `shape: 'card'` is the resolved shape, not a stored field — the clause's answer to "a dot's
+          shape control writes a name nobody reads". It holds through every mode switch for free,
+          where the two fields that spell a dot (`sizeForm`, `canvasWidth`) would each need the
+          mode's own combination of them.
+        */
+        when: { 'data.pending': { exists: false }, shape: 'card' },
       },
       {
         id: 'contentScale',
         control: 'scale',
         title: 'Content size',
         value: { from: 'data.canvasContentScale' },
-        when: { 'data.pending': { exists: false }, kind: { not: 'cluster' } },
+        when: { 'data.pending': { exists: false }, kind: { not: 'cluster' }, shape: 'card' },
       },
       {
         id: 'delete',

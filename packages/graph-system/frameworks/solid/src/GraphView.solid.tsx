@@ -1725,6 +1725,19 @@ export function GraphView(props: GraphViewProps) {
   const multiSelected = createMemo(() => selectedRows().length > 1);
 
   /**
+   * The subject a `when` clause is matched against: the node, plus `shape` — what its style rules
+   * resolved to. That is the one question a card's own controls cannot ask of the node's fields,
+   * because "drawn as a dot" is the rules' answer, not a fact in `data`: the freeform dot needs
+   * `sizeForm` *and* no chosen box, the tree's dot ignores the box, and a clause has no OR. A control
+   * that edits what only a card carries — its shape, its content's scale — says `{ shape: 'card' }`,
+   * which holds exactly while the node is drawn as one.
+   *
+   * `selectionActions` reads it above and a memo's body runs eagerly, so it is declared here rather
+   * than beside `offeredTo` — a `const` further down is a `ReferenceError` the day the memo is read.
+   */
+  const actionSubject = (entry: NodeEntry) => ({ ...entry.node, shape: entry.visual.shape }) as GraphNode;
+
+  /**
    * Which selection-wide controls are offered.
    *
    * `when` has to hold for **every** selected node rather than for any of them: "accept" over a
@@ -1736,7 +1749,7 @@ export function GraphView(props: GraphViewProps) {
     const rows = selectedRows();
     if (rows.length < 2) return [];
     return (props.selectionActions ?? []).filter((action) =>
-      rows.every(({ entry }) => matches(entry.node, action.when)),
+      rows.every(({ entry }) => matches(actionSubject(entry), action.when)),
     );
   });
 
@@ -2397,12 +2410,13 @@ export function GraphView(props: GraphViewProps) {
    * this costs less than the map that would key it — and it is only ever called for the selection,
    * which is one node.
    */
-  const offeredTo = (node: GraphNode) => (props.nodeActions ?? []).filter((action) => matches(node, action.when));
+  const offeredTo = (entry: NodeEntry) =>
+    (props.nodeActions ?? []).filter((action) => matches(actionSubject(entry), action.when));
   /** Whether an action sits in the card's corner rather than in its bar — see `NodeAction.corner`. */
   const inCorner = (entry: NodeEntry, action: NodeAction) =>
     Boolean(action.corner) && !action.control && entry.visual.shape === 'card';
-  const cornerActions = (entry: NodeEntry) => offeredTo(entry.node).filter((action) => inCorner(entry, action));
-  const actionsFor = (entry: NodeEntry) => offeredTo(entry.node).filter((action) => !inCorner(entry, action));
+  const cornerActions = (entry: NodeEntry) => offeredTo(entry).filter((action) => inCorner(entry, action));
+  const actionsFor = (entry: NodeEntry) => offeredTo(entry).filter((action) => !inCorner(entry, action));
   const reportAction = (entry: NodeEntry, action: NodeAction, extra: { value?: unknown; preview?: boolean } = {}) => {
     const at = parseAddress(entry.node.id);
     props.onNodeAction?.({
