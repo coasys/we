@@ -7,12 +7,25 @@
  * `administers` in `shared/spaceRoles.ts`: whoever holds `admin`, or whoever made the space while
  * nobody does — applied only to roles that have been read. A space whose rules have not been read
  * this session has no answer yet, rather than a guess.
+ *
+ * All of it holds people only where the backend says so (`rulesHeld`). Where it does not, every answer
+ * here is yes and no write is judged; `administersCurrentSpace` alone still says who the roles name,
+ * for the work one person's app does for everybody.
  */
 import { isPolicyRefusal } from '@we/backend-shared';
-import { type DatasetProxy, type EntityWriteCheck, Role, RoleGrant, RoleRevocation, Space } from '@we/entities';
+import {
+  type DatasetProxy,
+  type EntityWriteCheck,
+  type FlowActionCheck,
+  Role,
+  RoleGrant,
+  RoleRevocation,
+  Space,
+} from '@we/entities';
 
 import { datasetOfHandle } from '../../datasetIdentity';
 import {
+  createFlowCheck,
   createPolicyCheck,
   type GovernedSpace,
   mayIn,
@@ -23,7 +36,7 @@ import {
 import { administers, rolesView } from '../../spaceRoles';
 import { isSpaceAwaitingRecord, isSpaceSelf, spaceSelfWhere, withSpaceAddress } from '../../spaceSync';
 import { isSystemDataset } from '../../systemDatasets';
-import type { PolicyContext } from './context';
+import { type PolicyContext, rulesHeld } from './context';
 import { readPolicyVersions, type SpacePolicy } from './policy';
 import { grantRowsOf, myPerson, type PolicyRoles } from './roles';
 
@@ -46,6 +59,24 @@ export function composeWriteCheck(
       for (const rule of rules) await rule(write);
     } catch (error) {
       if (isPolicyRefusal(error) && !write.speculative) toasts.error(error.message);
+      throw error;
+    }
+  };
+}
+
+/**
+ * The flow check as the host registers it: a refusal is said here, as a refused write's is, so a
+ * workflow surface that only reads the outcome still tells the person why nothing happened.
+ */
+export function sayingFlowRefusals(
+  toasts: { error: (message: string) => void },
+  check: FlowActionCheck,
+): FlowActionCheck {
+  return async (action) => {
+    try {
+      await check(action);
+    } catch (error) {
+      if (isPolicyRefusal(error)) toasts.error(error.message);
       throw error;
     }
   };
@@ -182,6 +213,8 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     answer lasts no longer than one visit.
   */
   const [administeredElsewhere, setAdministeredElsewhere] = reactivity.signal<Record<string, boolean>>({});
+  /** The latest read of each space read this session that is not on screen, by dataset id: what `mayOffer` judges by. */
+  const [readElsewhere, setReadElsewhere] = reactivity.signal<Record<string, GovernedSpace>>({});
 
   /**
    * Read a space's rules — the space on screen from its live reads, any other through the write
@@ -195,6 +228,8 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
       const answer = administers(space.roles, myPerson(session), space.creator);
       const was = untrack(administeredElsewhere);
       if (was[datasetId] !== answer) setAdministeredElsewhere({ ...was, [datasetId]: answer });
+      const read = untrack(readElsewhere);
+      if (read[datasetId] !== space) setReadElsewhere({ ...read, [datasetId]: space });
     }
     return space;
   }
@@ -211,11 +246,16 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
    * paint. Any other space answers from its latest read (`governance`), and `null` before one.
    */
   function canAdministerSpace(datasetId: string): boolean | null {
+    return administersSpace(datasetId, rulesHeld(session));
+  }
+
+  /** The answer above, with the roles held to or not. */
+  function administersSpace(datasetId: string, held: boolean): boolean | null {
     // Found through the dataset: a record's own `uuid` is the creator's id for it — see `isSpaceSelf`.
     const ds = datasetStore.datasets().find((d) => d.id === datasetId);
     const space = ds ? mySpaces().find((s) => isSpaceSelf(s, ds)) : undefined;
     if (!space) return false;
-    if (!space.url) return true;
+    if (!space.url || !held) return true;
     if (datasetId === datasetStore.currentDataset()?.id) {
       if (roles.rolesLoaded())
         return administers(roles.roleViews(), myPerson(session), roles.authorPerson() ?? space.author ?? null);
@@ -237,6 +277,37 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   };
 
   /**
+   * Whether the space's roles name this agent as who administers the space on screen, whether or not
+   * people are held to them. Not for what to offer or allow: for a write that one person's app makes on
+   * everybody's behalf, which every member's app would otherwise make at once.
+   */
+  const administersCurrentSpace = (): boolean => {
+    const datasetId = datasetStore.currentDataset()?.id;
+    return datasetId && currentSpace() ? administersSpace(datasetId, true) === true : false;
+  };
+
+  /**
+   * Whether this agent may take `action` in a space, by its dataset id, as a value something drawn can
+   * read: from the live reads for the space on screen, from its latest read (`governance`) for any
+   * other, and `null` before one — the same answers as `canAdministerSpace`, for any action. A
+   * personal space has nobody else to answer to.
+   *
+   * **Deciding what to offer, not enforcement**: whatever takes the action asks {@link may}, or the
+   * write check judges its writes.
+   */
+  function mayOffer(datasetId: string, action: string): boolean | null {
+    const ds = datasetStore.datasets().find((d) => d.id === datasetId);
+    const space = ds ? mySpaces().find((s) => isSpaceSelf(s, ds)) : undefined;
+    if (!space) return false;
+    if (!space.url || !rulesHeld(session)) return true;
+    const me = myPerson(session);
+    if (datasetId === datasetStore.currentDataset()?.id && policy.policyLoaded() && roles.rolesLoaded())
+      return mayIn({ ...policy.currentStanding(), policy: policy.currentPolicy() }, me, action);
+    const read = readElsewhere()[datasetId];
+    return read ? mayIn(read, me, action) : null;
+  }
+
+  /**
    * Whether this agent may take `action` in a space, by its dataset id — what something asks before
    * it offers a change rather than after the write is refused. `record` is the record the action is
    * on, as read (its `author` a signing key); absent for a create. A dataset that is not a space is
@@ -247,6 +318,7 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
   async function may(datasetId: string, action: string, record?: Record<string, unknown> | null): Promise<boolean> {
     const ds = untrack(datasetStore.datasets).find((d) => d.id === datasetId);
     if (!ds?.handle) return false;
+    if (!rulesHeld(session)) return true;
     const space = await governedSpace(ds.handle).catch(() => undefined);
     if (space === undefined) return false;
     if (space === null) return true;
@@ -254,13 +326,27 @@ export function createSpaceGovernance(deps: SpaceGovernanceDeps) {
     return mayIn(space, myPerson(session), action, record ? { ...record, author } : null);
   }
 
-  const policyCheck = createPolicyCheck({
-    me: () => Promise.resolve(myPerson(session)),
-    personOf,
-    space: governedSpace,
-  });
+  const checkDeps = { me: () => Promise.resolve(myPerson(session)), personOf, space: governedSpace };
+  const judgeWrite = createPolicyCheck(checkDeps);
+  const judgeFlow = createFlowCheck(checkDeps);
+  // Where nobody is held to the rules they are not read either: a rule that cannot be read refuses.
+  const policyCheck: EntityWriteCheck = async (write) => {
+    if (rulesHeld(session)) await judgeWrite(write);
+  };
+  const flowCheck: FlowActionCheck = async (flow) => {
+    if (rulesHeld(session)) await judgeFlow(flow);
+  };
 
-  return { governance, canAdministerSpace, canAdministerCurrentSpace, may, policyCheck };
+  return {
+    governance,
+    canAdministerSpace,
+    canAdministerCurrentSpace,
+    administersCurrentSpace,
+    may,
+    mayOffer,
+    policyCheck,
+    flowCheck,
+  };
 }
 
 export type SpaceGovernance = ReturnType<typeof createSpaceGovernance>;

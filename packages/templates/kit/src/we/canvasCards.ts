@@ -20,6 +20,13 @@ import { typePicker } from './typePicker.ts';
 export const CARD_LOCALS: Record<string, LocalStateField> = {
   /** Where a double-click landed, in world units — where whatever is made next goes. */
   newAt: { type: 'object', initial: null },
+  /**
+   * The card a dragged line came from, when the line was let go on empty canvas: `{ id, type, title }`.
+   * What is made next is connected to it. Null after a double-click.
+   */
+  newFrom: { type: 'object', initial: null },
+  /** The kind picked in the chooser: the connection's target type, which the form forgets on save. */
+  newKind: { type: 'string', initial: '' },
   chooserOpen: { type: 'boolean', initial: false },
   newNoteOpen: { type: 'boolean', initial: false },
   /** The composer over the selected note. Reads the selection rather than copying an id. */
@@ -29,22 +36,54 @@ export const CARD_LOCALS: Record<string, LocalStateField> = {
 };
 
 /**
- * What a double-click on empty canvas does: remember the point, and ask what goes there.
+ * What a double-click on empty canvas does, and a line dragged out of a card and let go there
+ * (`onEdgeDrop`): remember the point, remember the card the line came from (none for a double-click),
+ * and ask what goes there. What is made is connected to that card (`connectNew`).
  *
  * Only when there is a canvas to put it on. Every choice writes against the canvas — a placement on
  * it, a card in it — so with none the chooser opened onto a list of things that could only fail.
- * Asked when the double-click lands rather than gated on the canvas, which is drawn either way.
+ * Asked when the gesture lands rather than gated on the canvas, which is drawn either way.
  */
 export function askWhatGoesHere(canvas: { $: string }): SchemaProp {
   return {
     $if: {
       condition: canvas,
       then: [
-        { $setLocal: 'newAt', value: { $: 'event' } },
+        { $setLocal: 'newAt', value: { $: '{ x: event.x, y: event.y }' } },
+        {
+          $setLocal: 'newFrom',
+          value: {
+            $: 'event.sourceId ? { id: event.sourceId, type: event.sourceType, title: event.sourceLabel } : null',
+          },
+        },
         { $setLocal: 'chooserOpen', value: true },
       ],
     },
   };
+}
+
+/**
+ * After something is made from the chooser: connect it to the card the line came from, if a line
+ * brought the chooser up. `id` is an expression for the new record's id, `type` for its kind. The
+ * connection runs from the card the line was dragged out of, as a line drawn between two cards does.
+ */
+export function connectNew(id: string, type: string): SchemaProp[] {
+  return [
+    {
+      $if: {
+        condition: { $: `local.newFrom && ${id}` },
+        then: {
+          $invoke: 'ops.core.connectRecords',
+          args: [
+            {
+              $: `{ source: local.newFrom.id, sourceType: local.newFrom.type, sourceTitle: local.newFrom.title, target: ${id}, targetType: ${type} }`,
+            },
+          ],
+        },
+      },
+    },
+    { $setLocal: 'newFrom', value: null },
+  ];
 }
 
 /**
@@ -103,6 +142,7 @@ export function newThingChooser(canvas: SchemaProp): SchemaNode {
             disc: (kind: string) => kindDisc(`${kind}.value`),
             pick: (kind) => [
               close,
+              { $setLocal: 'newKind', value: { $: `${kind}.value` } },
               {
                 $if: {
                   condition: { $: `${kind}.via == 'composer'` },
@@ -135,7 +175,8 @@ export function newNoteModal(canvas: SchemaProp): SchemaNode {
       // `arg` first: the serialized tree, then where it goes.
       args: [{ $: 'arg' }, { canvas, at: { $: 'local.newAt' } }],
     },
-    onSaved: [{ $setLocal: 'newAt', value: null }],
+    // `result` is the new card's id.
+    onSaved: [...connectNew('result', "'CollectionBlock'"), { $setLocal: 'newAt', value: null }],
     back: BACK_TO_CHOOSER,
     // The disc the chooser drew a note with — its glyph, in the note's colour.
     icon: { name: 'note', color: { $: kindGlyph("'CollectionBlock'") } },

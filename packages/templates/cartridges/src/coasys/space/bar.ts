@@ -1,7 +1,5 @@
 import type { SchemaNode, SchemaProp } from '@we/schema-shared';
 
-import { DNA_FOCUS, dnaPage, IN_CANVAS, ON_DNA_PAGE, VIEW_PARAM } from './paths.ts';
-
 /**
  * The bar across the top of every view beside the tree: the way back to a folded sidebar, what the
  * view is, and whatever it offers. Shared by the channel views and the pages a tree group opens.
@@ -62,43 +60,12 @@ const backToTree: SchemaNode = {
   ],
 };
 
-/**
- * Page or Canvas, at the end of every bar, in the same place whatever is chosen — see `canvas.ts`. Into
- * the address, which every navigation then carries. A Social DNA focus is kept either way: from the
- * canvas, Page goes to the Social DNA page with it; from that page, Canvas draws it over the canvas.
- */
-const modeSwitch: SchemaNode = {
-  type: 'Row',
-  props: { gap: '100', p: '100', r: 'control', bg: 'surface-sunken', flexShrink: 0, ml: 'auto' },
-  children: [
-    { icon: 'file-text', label: 'Page', canvas: false },
-    { icon: 'squares-four', label: 'Canvas', canvas: true },
-  ].map(({ icon, label, canvas }) => ({
-    type: 'we-button',
-    props: {
-      size: 'sm',
-      variant: { $: `${canvas ? '' : '!'}(${IN_CANVAS}) ? 'soft' : 'ghost'` },
-      onClick: canvas
-        ? { $invoke: 'navigation.setParam', args: [VIEW_PARAM, 'canvas'] }
-        : {
-            // Decided before anything moves: the page's address carries no `view`, so it is Page mode too.
-            $if: {
-              condition: { $: `${DNA_FOCUS} && !(${ON_DNA_PAGE})` },
-              then: dnaPage(DNA_FOCUS),
-              else: { $invoke: 'navigation.setParam', args: [VIEW_PARAM, null] },
-            },
-          },
-    },
-    children: [{ type: 'we-icon', props: { name: icon } }, label],
-  })),
-};
-
 /** What a node's children hold: text, a node, or an expression. */
 type Child = NonNullable<SchemaNode['children']>[number];
 
 /**
  * One step of where a view is: Calls, then the call. `when` is an expression for a step that is only
- * sometimes there — the definition under a kind of Social DNA, the workflow open on the flows page.
+ * sometimes there — the definition under a kind of Social DNA, the flow open on the flows page.
  * `onClick` goes there; the last step shown is where somebody already is, and is not a button.
  */
 export interface Crumb {
@@ -183,7 +150,7 @@ export const viewBar = (
   covering?: SchemaProp,
 ): SchemaNode => ({
   type: 'Row',
-  // Wraps: when the title keeps its minimum and the switch no longer fits beside it, the switch drops to a line of its own.
+  // Wraps: when the title keeps its minimum and what the view offers no longer fits beside it, that drops to a line of its own.
   props: {
     gap: '300',
     ay: 'center',
@@ -207,6 +174,5 @@ export const viewBar = (
       children: [...trail(crumbs), ...beside],
     },
     ...aside,
-    modeSwitch,
   ],
 });

@@ -21,10 +21,8 @@ export async function wayIn({ evaluate, screenshot }, shot, label, want) {
   );
   const at = order.indexOf(label);
   if (at < 0) return [`no ${label} in the bar (found ${JSON.stringify(order)})`];
-  // Up to the Page / Canvas switch, which ends every view's bar.
-  const end = order.indexOf('Page');
   const after = order
-    .slice(at + 1, end < 0 ? undefined : end)
+    .slice(at + 1)
     .map((text) => (text.includes('Live') ? 'Live' : text.startsWith('Interpretation') ? 'Interpretation' : 'export'));
   return JSON.stringify(after) === JSON.stringify(want)
     ? []

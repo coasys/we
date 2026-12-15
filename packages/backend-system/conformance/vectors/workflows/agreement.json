@@ -1,0 +1,443 @@
+{
+  "$schema": "./agreement.schema.json",
+  "family": "workflows",
+  "version": "1.2.0",
+  "spec": {
+    "name": "workflows",
+    "version": "0.1"
+  },
+  "about": "An operation needing agreement, run as the one-step workflow it is short for. Each case: the records made first (by key, of the file's Errand type), with the file's operations declared under namespace. Then each step in order, as its agent: invoke calls an operation by name with args (a string @key names the record made under that key) and answers { status: pending, why, run, approvers } (run counts the runs the case's invocations opened, from 0), { status: done, value } or { status: refused, why }; agree, reject and withdraw act on the run with that number, and answer a move's outcome (with approvers when it waits, and completed, what the operation returned or null, when this ask completed the run) or { withdrawn: n }. invoke(file, case) answers { steps, titles }: each step's answer, and the title of every Errand after the steps. Compare under invoke by compare. Written by hand.",
+  "compare": {
+    "ignore": [],
+    "unordered": ["/invoke/titles"]
+  },
+  "entities": {
+    "Errand": {
+      "properties": {
+        "title": {
+          "type": "string"
+        }
+      },
+      "relations": {}
+    }
+  },
+  "namespace": "agreement-vectors",
+  "operations": {
+    "retitle": {
+      "description": "Rename an errand once two agree.",
+      "params": {
+        "errand": {
+          "type": "string",
+          "required": true
+        },
+        "title": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "steps": [
+        {
+          "update": {
+            "entity": "Errand",
+            "id": {
+              "$": "errand"
+            },
+            "fields": {
+              "title": {
+                "$": "title"
+              }
+            }
+          }
+        }
+      ],
+      "returns": {
+        "$": "title"
+      },
+      "agreement": {
+        "count": 2,
+        "on": {
+          "param": "errand",
+          "entity": "Errand"
+        }
+      }
+    },
+    "retitleAtOnce": {
+      "description": "Rename an errand: the invoker's own agreement is enough.",
+      "params": {
+        "errand": {
+          "type": "string",
+          "required": true
+        },
+        "title": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "steps": [
+        {
+          "update": {
+            "entity": "Errand",
+            "id": {
+              "$": "errand"
+            },
+            "fields": {
+              "title": {
+                "$": "title"
+              }
+            }
+          }
+        }
+      ],
+      "returns": {
+        "$": "title"
+      },
+      "agreement": {
+        "count": 1,
+        "on": {
+          "param": "errand",
+          "entity": "Errand"
+        }
+      }
+    },
+    "retitleUnlessVetoed": {
+      "description": "Rename an errand once two agree and nobody objects.",
+      "params": {
+        "errand": {
+          "type": "string",
+          "required": true
+        },
+        "title": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "steps": [
+        {
+          "update": {
+            "entity": "Errand",
+            "id": {
+              "$": "errand"
+            },
+            "fields": {
+              "title": {
+                "$": "title"
+              }
+            }
+          }
+        }
+      ],
+      "returns": {
+        "$": "title"
+      },
+      "agreement": {
+        "rule": {
+          "allOf": [
+            {
+              "atLeast": 2
+            },
+            {
+              "noVeto": true
+            }
+          ]
+        },
+        "on": {
+          "param": "errand",
+          "entity": "Errand"
+        }
+      }
+    },
+    "add": {
+      "description": "Make an errand once two agree: an operation on no record.",
+      "params": {
+        "title": {
+          "type": "string",
+          "required": true
+        }
+      },
+      "steps": [
+        {
+          "create": {
+            "entity": "Errand",
+            "fields": {
+              "title": {
+                "$": "title"
+              }
+            }
+          }
+        }
+      ],
+      "agreement": {
+        "count": 2
+      }
+    }
+  },
+  "cases": [
+    {
+      "id": "pending-then-agreed",
+      "about": "invoking writes nothing and answers pending with the run; the second person's agreement runs the operation with the args the run kept",
+      "records": [
+        {
+          "key": "task",
+          "title": "Ship it"
+        }
+      ],
+      "steps": [
+        {
+          "by": "did:example:ann",
+          "invoke": "retitle",
+          "args": {
+            "errand": "@task",
+            "title": "Shipped"
+          },
+          "answer": {
+            "status": "pending",
+            "why": "approvals",
+            "run": 0,
+            "approvers": ["did:example:ann"]
+          }
+        },
+        {
+          "by": "did:example:bob",
+          "agree": 0,
+          "answer": {
+            "outcome": "moved",
+            "completed": "Shipped"
+          }
+        }
+      ],
+      "titles": ["Shipped"]
+    },
+    {
+      "id": "a-run-per-invocation",
+      "about": "two invocations on one record are two runs, each with its own args; each completes once, in the order agreed, and agreeing a completed run again does nothing",
+      "records": [
+        {
+          "key": "task",
+          "title": "Ship it"
+        }
+      ],
+      "steps": [
+        {
+          "by": "did:example:ann",
+          "invoke": "retitle",
+          "args": {
+            "errand": "@task",
+            "title": "First"
+          },
+          "answer": {
+            "status": "pending",
+            "why": "approvals",
+            "run": 0,
+            "approvers": ["did:example:ann"]
+          }
+        },
+        {
+          "by": "did:example:bob",
+          "invoke": "retitle",
+          "args": {
+            "errand": "@task",
+            "title": "Second"
+          },
+          "answer": {
+            "status": "pending",
+            "why": "approvals",
+            "run": 1,
+            "approvers": ["did:example:bob"]
+          }
+        },
+        {
+          "by": "did:example:carol",
+          "agree": 1,
+          "answer": {
+            "outcome": "moved",
+            "completed": "Second"
+          }
+        },
+        {
+          "by": "did:example:carol",
+          "agree": 0,
+          "answer": {
+            "outcome": "moved",
+            "completed": "First"
+          }
+        },
+        {
+          "by": "did:example:bob",
+          "agree": 0,
+          "answer": {
+            "outcome": "moved"
+          }
+        }
+      ],
+      "titles": ["First"]
+    },
+    {
+      "id": "agreed-at-once",
+      "about": "an agreement the invoker's own call meets runs the operation at once, and the invocation answers what it returned",
+      "records": [
+        {
+          "key": "task",
+          "title": "Ship it"
+        }
+      ],
+      "steps": [
+        {
+          "by": "did:example:ann",
+          "invoke": "retitleAtOnce",
+          "args": {
+            "errand": "@task",
+            "title": "Now"
+          },
+          "answer": {
+            "status": "done",
+            "value": "Now"
+          }
+        }
+      ],
+      "titles": ["Now"]
+    },
+    {
+      "id": "vetoed",
+      "about": "under a rule with no veto, a vote against holds the run back however many agree",
+      "records": [
+        {
+          "key": "task",
+          "title": "Ship it"
+        }
+      ],
+      "steps": [
+        {
+          "by": "did:example:ann",
+          "invoke": "retitleUnlessVetoed",
+          "args": {
+            "errand": "@task",
+            "title": "Shipped"
+          },
+          "answer": {
+            "status": "pending",
+            "why": "approvals",
+            "run": 0,
+            "approvers": ["did:example:ann"]
+          }
+        },
+        {
+          "by": "did:example:bob",
+          "reject": 0,
+          "answer": {
+            "outcome": "waiting",
+            "approvers": ["did:example:ann"]
+          }
+        },
+        {
+          "by": "did:example:carol",
+          "agree": 0,
+          "answer": {
+            "outcome": "waiting",
+            "approvers": ["did:example:ann", "did:example:carol"]
+          }
+        }
+      ],
+      "titles": ["Ship it"]
+    },
+    {
+      "id": "on-no-record",
+      "about": "an operation on no record keeps its args with the run too, and makes what they say once agreed",
+      "records": [
+        {
+          "key": "task",
+          "title": "Ship it"
+        }
+      ],
+      "steps": [
+        {
+          "by": "did:example:ann",
+          "invoke": "add",
+          "args": {
+            "title": "Made"
+          },
+          "answer": {
+            "status": "pending",
+            "why": "approvals",
+            "run": 0,
+            "approvers": ["did:example:ann"]
+          }
+        },
+        {
+          "by": "did:example:bob",
+          "agree": 0,
+          "answer": {
+            "outcome": "moved",
+            "completed": null
+          }
+        }
+      ],
+      "titles": ["Made", "Ship it"]
+    },
+    {
+      "id": "withdrawn",
+      "about": "the invoker withdrawing takes their ask back; the next ask on the run starts the count again",
+      "records": [
+        {
+          "key": "task",
+          "title": "Ship it"
+        }
+      ],
+      "steps": [
+        {
+          "by": "did:example:ann",
+          "invoke": "retitle",
+          "args": {
+            "errand": "@task",
+            "title": "Shipped"
+          },
+          "answer": {
+            "status": "pending",
+            "why": "approvals",
+            "run": 0,
+            "approvers": ["did:example:ann"]
+          }
+        },
+        {
+          "by": "did:example:ann",
+          "withdraw": 0,
+          "answer": {
+            "withdrawn": 1
+          }
+        },
+        {
+          "by": "did:example:bob",
+          "agree": 0,
+          "answer": {
+            "outcome": "waiting",
+            "approvers": ["did:example:bob"]
+          }
+        }
+      ],
+      "titles": ["Ship it"]
+    },
+    {
+      "id": "bad-args",
+      "about": "args the operation would refuse open nothing: the invocation is refused badArgs",
+      "records": [
+        {
+          "key": "task",
+          "title": "Ship it"
+        }
+      ],
+      "steps": [
+        {
+          "by": "did:example:ann",
+          "invoke": "retitle",
+          "args": {
+            "errand": "@task"
+          },
+          "answer": {
+            "status": "refused",
+            "why": "badArgs"
+          }
+        }
+      ],
+      "titles": ["Ship it"]
+    }
+  ]
+}

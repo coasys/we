@@ -18,6 +18,10 @@ export type {
   ContractMember,
 } from './types';
 export {
+  mergeNameSources,
+  NAME_KINDS,
+  type NameKind,
+  type NameSources,
   type RecordTypeNeed,
   recordTypeNeeds,
   type RecordTypeSources,
@@ -25,6 +29,9 @@ export {
   type NamedRecordTypes,
   requiredNames,
   type RequiredNames,
+  type UnlistedNames,
+  unlistedNames,
+  withRequiredNames,
 } from './recordTypes';
 export {
   WE_APP_CONTRACT_OF,

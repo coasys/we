@@ -46,7 +46,6 @@ import type { CoreEntityDef } from './defs';
 export const TypeStyle: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://type_style' },
     properties: {
       /** Entity name this styles — `TaskBlock`, `CollectionBlock`, a shape the community defined. */
       nodeType: { type: 'string', predicate: 'we://node_type', default: '' },

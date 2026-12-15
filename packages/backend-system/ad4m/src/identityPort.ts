@@ -115,6 +115,8 @@ export interface Ad4mCustodyState {
   /** The revoked keys the key log says may still hold a valid master key. */
   endedHolders?: string[];
   masterWaiting?: boolean;
+  /** The device list (the private record's mark for this device) is still owed; no master key waits. */
+  recordOwed?: boolean;
   /** Another device proves it holds the current master key. Absent from a custody service that predates it. */
   anotherCopy?: boolean;
   /**
@@ -248,6 +250,7 @@ export function readCustody(value: Ad4mCustodyState): IdentityCustodyView {
     endedHolders: Array.isArray(value.endedHolders) ? value.endedHolders.map(String) : [],
     requests,
     masterWaiting: value.masterWaiting === true,
+    recordOwed: value.recordOwed === true,
     thisDevice: readCustodyDevice(value.thisDevice),
     anotherCopy: value.anotherCopy === true,
     encMismatch: value.encMismatch === true,

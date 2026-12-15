@@ -5,7 +5,6 @@ export const AgentSettings: CoreEntityDef = {
   methodRelations: ['hiddenTemplates', 'installedThemes', 'spaceTemplatePreferences'],
   typedArrays: ['hiddenTemplates', 'installedThemes', 'spaceTemplatePreferences'],
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://root' },
     properties: {
       currentTemplateId: { type: 'string', predicate: 'we://current_template', default: 'default' },
       defaultTemplateId: { type: 'string', predicate: 'we://default_template', default: 'default' },

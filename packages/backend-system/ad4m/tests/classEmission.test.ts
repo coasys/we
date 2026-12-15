@@ -12,7 +12,7 @@ import { renderEntity } from '../scripts/generateClasses.mjs';
 describe('class emission of abstract and extends', () => {
   it('keeps a core class on its base, and does not mark that base abstract', () => {
     const muted = renderEntity('MutedAgent', CORE_DEFS.MutedAgent);
-    expect(muted).toContain("@Model({ name: 'MutedAgent' })");
+    expect(muted).toContain("@Model({ name: 'MutedAgent', namespace: 'we://' })");
     expect(muted).toContain('export class MutedAgent extends WeNode {');
     expect(muted).toContain("import { WeNode } from './WeNode';");
     expect(muted).not.toContain('abstract:');
@@ -32,7 +32,7 @@ describe('class emission of abstract and extends', () => {
         relations: {},
       },
     });
-    expect(source).toContain("@Model({ name: 'Chick', abstract: true })");
+    expect(source).toContain("@Model({ name: 'Chick', namespace: 'we://', abstract: true })");
     expect(source).toContain("import { BirdBase } from './BirdBase';");
     expect(source).toContain('export class Chick extends BirdBase {');
     expect(source).not.toContain('WeNode');

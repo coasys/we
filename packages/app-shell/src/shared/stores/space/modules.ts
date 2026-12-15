@@ -7,7 +7,14 @@
  */
 import { FOLLOW_SPACE, SpacePreference } from '@we/entities';
 import type { ResolvedView, SlotView, TemplateSchema } from '@we/schema-shared';
-import { collectViewSlots, drawsOf, hasViewsMarker, slotCandidates } from '@we/schema-shared';
+import {
+  collectViewSlots,
+  drawsOf,
+  hasViewsMarker,
+  slotCandidates,
+  slotOfViewId,
+  slotOwnViews,
+} from '@we/schema-shared';
 
 import { followLive } from '../../followLive';
 import type { HostSteps } from '../../invokeOperation';
@@ -461,13 +468,16 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
    *
    * The available views, less those whose module the community has off: a slot offering a view whose
    * module is not running would draw nothing. Only views that say what they draw can fit a slot, so
-   * the rest are left out here rather than filtered on every expansion.
+   * the rest are left out here rather than filtered on every expansion. And each slot's own page,
+   * when the template writes it as a node (`slotOwnViews`): a view built into the template, so that
+   * it can be named, drawn and copied like any other.
    */
   const slotViewPool = memo<SlotView[]>(() => {
     const off = viewsOffFor(enabledModules());
-    return [...availableViews()]
+    const pool = [...availableViews()]
       .filter(([id, schema]) => !off.has(id) && drawsOf(schema).length > 0)
       .map(([id, schema]) => ({ id, schema }));
+    return [...pool, ...slotOwnViews(templateStore.currentTemplate)];
   });
 
   /**
@@ -487,8 +497,9 @@ export function createSpaceModules(deps: SpaceModulesDeps) {
         channel, in a slot for any record — answers there when a channel is shown, but listed it read
         as a view for the slot itself, and every view for any record was listed under the inspector.
       */
+      // Not the slot's own page: that is what is shown with no choice, so it is no choice to list.
       options: slotCandidates(slot.accepts, slotViewPool())
-        .filter(({ when }) => when === '')
+        .filter(({ view, when }) => when === '' && !slotOfViewId(view.id))
         .map(({ view }) => {
           const stored = templateStore.allTemplates().find((t) => t.id === view.id);
           const draws = drawsOf(view.schema).find((entry) => entry.subject === slot.accepts.subject);

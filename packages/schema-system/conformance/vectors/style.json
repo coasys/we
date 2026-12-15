@@ -16243,6 +16243,27 @@
       "id": "raw.073",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
+        "zoom": "0.7"
+      },
+      "theme": "dark",
+      "direction": "row",
+      "style": {
+        "display": "flex",
+        "flex-direction": "row",
+        "flex-wrap": "nowrap",
+        "zoom": "0.7"
+      },
+      "resolved": {
+        "zoom": {
+          "raw": "0.7",
+          "computed": "0.7"
+        }
+      }
+    },
+    {
+      "id": "raw.074",
+      "note": "a raw CSS value; var()s substituted from the dark token table",
+      "props": {
         "scrollbarGutter": "stable"
       },
       "theme": "dark",
@@ -16261,7 +16282,7 @@
       }
     },
     {
-      "id": "raw.074",
+      "id": "raw.075",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "direction": "vertical"
@@ -16281,7 +16302,7 @@
       }
     },
     {
-      "id": "raw.075",
+      "id": "raw.076",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "ax": "between",
@@ -16307,7 +16328,7 @@
       }
     },
     {
-      "id": "raw.076",
+      "id": "raw.077",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "ax": "center",
@@ -16339,7 +16360,7 @@
       }
     },
     {
-      "id": "raw.077",
+      "id": "raw.078",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "ay": "stretch",
@@ -16365,7 +16386,7 @@
       }
     },
     {
-      "id": "raw.078",
+      "id": "raw.079",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "ax": "start",
@@ -16391,7 +16412,7 @@
       }
     },
     {
-      "id": "raw.079",
+      "id": "raw.080",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "wrap": true
@@ -16411,7 +16432,7 @@
       }
     },
     {
-      "id": "raw.080",
+      "id": "raw.081",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "reverse": true,
@@ -16436,7 +16457,7 @@
       }
     },
     {
-      "id": "raw.081",
+      "id": "raw.082",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "direction": "column"
@@ -16456,7 +16477,7 @@
       }
     },
     {
-      "id": "raw.082",
+      "id": "raw.083",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "bgImage": "linear-gradient(180deg, rgba(13,15,38,0), rgba(13,15,38,.75))"
@@ -16480,7 +16501,7 @@
       }
     },
     {
-      "id": "raw.083",
+      "id": "raw.084",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "bgImage": "none"
@@ -16504,7 +16525,7 @@
       }
     },
     {
-      "id": "raw.084",
+      "id": "raw.085",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "bgImage": "url(x.png)",
@@ -16530,7 +16551,7 @@
       }
     },
     {
-      "id": "raw.085",
+      "id": "raw.086",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "bg": "gradient-hero"
@@ -16552,7 +16573,7 @@
       }
     },
     {
-      "id": "raw.086",
+      "id": "raw.087",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "styles": {
@@ -16572,7 +16593,7 @@
       "resolved": {}
     },
     {
-      "id": "raw.087",
+      "id": "raw.088",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "hoverProps": {
@@ -16589,7 +16610,7 @@
       "resolved": {}
     },
     {
-      "id": "raw.088",
+      "id": "raw.089",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "smUpProps": {
@@ -16606,7 +16627,7 @@
       "resolved": {}
     },
     {
-      "id": "raw.089",
+      "id": "raw.090",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "mdUpProps": {
@@ -16623,7 +16644,7 @@
       "resolved": {}
     },
     {
-      "id": "raw.090",
+      "id": "raw.091",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "activeProps": {
@@ -16640,7 +16661,7 @@
       "resolved": {}
     },
     {
-      "id": "raw.091",
+      "id": "raw.092",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "focusProps": {
@@ -16657,7 +16678,7 @@
       "resolved": {}
     },
     {
-      "id": "raw.092",
+      "id": "raw.093",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "borderRight": "2px solid border"
@@ -16678,7 +16699,7 @@
       }
     },
     {
-      "id": "raw.093",
+      "id": "raw.094",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "overflowY": "scroll"
@@ -16699,7 +16720,7 @@
       }
     },
     {
-      "id": "raw.094",
+      "id": "raw.095",
       "note": "a raw CSS value; var()s substituted from the dark token table",
       "props": {
         "maxHeight": "80vh"

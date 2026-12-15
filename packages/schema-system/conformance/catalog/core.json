@@ -1085,6 +1085,8 @@
       "props": {
         "caretAt": { "type": "string", "values": ["start", "end"] },
         "expandable": { "type": "boolean" },
+        "heading": { "type": "boolean" },
+        "label": { "type": "string" },
         "level": { "type": "number" },
         "open": { "type": "boolean" },
         "scope": { "type": "boolean" },
@@ -1183,7 +1185,8 @@
       "scrollbarWidth": "string",
       "top": "string",
       "width": "string",
-      "zIndex": "string|number"
+      "zIndex": "string|number",
+      "zoom": "string"
     },
     "state": { "activeProps": "string", "disabledProps": "string", "focusProps": "string", "hoverProps": "string" },
     "typography": {

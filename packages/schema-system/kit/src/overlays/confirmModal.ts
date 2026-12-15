@@ -92,9 +92,9 @@ export interface ConfirmModalOptions {
  * ## Why it grew
  *
  * Because the version that took an `openLocal` string and a single action could express three of
- * the codebase's seven confirmations, and the other four were written by hand: the model wizard's
- * "Discard this model?" and "Replace the fields below?" are gated on store flags, its "Remove this
- * model?" on a string, and account removal on a pending record. Two of those needed a cancel button
+ * the codebase's seven confirmations, and the other four were written by hand: the shape wizard's
+ * "Discard this shape?" and "Replace the fields below?" are gated on store flags, its "Remove this
+ * shape?" on a string, and account removal on a pending record. Two of those needed a cancel button
  * that does something other than close. So the dialog a person is most likely to meet — the one
  * guarding work they have half-finished — was the one with no shared design, and it showed: no
  * icon, a semibold line where every other heading is a heading, and a width left to however long
