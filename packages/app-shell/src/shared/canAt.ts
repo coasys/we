@@ -58,6 +58,7 @@ import {
 import { taskStatusRefusal, type TaskStatusWorkflow } from './kernels/taskStatusWrite';
 import {
   AGREEMENT_FIELDS,
+  judgeable,
   PENDING_WHY,
   policyOfView,
   refusalFrom,
@@ -250,7 +251,7 @@ export function canAtFrom(facts: CanFacts): CanAnswer {
   const { view, record } = facts;
   const id = record && typeof record.id === 'string' ? record.id : null;
   const answer: CanAnswer = { at: id, status: { state: 'ready' }, states: [], actions: [], closed: [], pending: [] };
-  const loaded = Boolean(view?.loaded);
+  const loaded = judgeable(view);
   if (!loaded) answer.status = { state: 'loading', why: PENDING_WHY.message };
 
   const put = (entry: { open?: CanEntry; closed?: CanEntry; pending?: CanEntry }) => {
@@ -310,7 +311,7 @@ function judgeNamed(facts: CanFacts, name: string): { open?: CanEntry; closed?: 
   }
   const kind: CanKind = name.endsWith('.install') ? 'install' : name.endsWith('.uninstall') ? 'uninstall' : 'other';
   const entry: CanEntry = { name, kind };
-  if (!facts.view?.loaded) return { pending: { ...entry, ...PENDING_WHY } };
+  if (!judgeable(facts.view)) return { pending: { ...entry, ...PENDING_WHY } };
   const refusal = refusalFrom(facts.view, name, facts.record, facts.personOf);
   return refusal ? { closed: closedBy(entry, refusal) } : { open: entry };
 }
@@ -331,7 +332,7 @@ function judgeWrite(
   if (kind !== 'create' && type?.appendOnly && named !== WIRING_EDIT)
     return { closed: closedBy(entry, { reason: 'append-only', action: name }) };
   const view = facts.view;
-  if (!view?.loaded) return { pending: { ...entry, ...PENDING_WHY } };
+  if (!judgeable(view)) return { pending: { ...entry, ...PENDING_WHY } };
   const refusal = refusalFrom(view, name, facts.record, facts.personOf, type?.classIri);
   if (refusal) return { closed: closedBy(entry, refusal) };
   // The rules and the wiring change by a new version, through the host's own action, not by a record
@@ -365,23 +366,25 @@ function sendOf(
 
 /** What an edit may change: the field rules of the permissions allowing it, and the changes refused whatever the rules say. */
 function editFields(facts: CanFacts, view: SpacePolicyView, entity: string, name: string): CanParam {
+  const held = view.enforced !== false;
   const allowing = allowedBy(
     policyOfView(view),
     requestFrom(view, name, facts.record, facts.personOf, facts.typeOf?.(entity)?.classIri),
     viewerFacts(view),
   );
-  const rules = allowing.some((permission) => !permission.when?.change)
-    ? []
-    : allowing.map(({ when }) => ({
-        ...(when?.change?.only ? { only: [...when.change.only] } : {}),
-        ...(when?.change?.not ? { not: [...when.change.not] } : {}),
-      }));
+  const rules =
+    !held || allowing.some((permission) => !permission.when?.change)
+      ? []
+      : allowing.map(({ when }) => ({
+          ...(when?.change?.only ? { only: [...when.change.only] } : {}),
+          ...(when?.change?.not ? { not: [...when.change.not] } : {}),
+        }));
   // Said only of a field the rules let the edit change: one they do not is refused by them first.
   const changeable = (field: string) =>
     !rules.length || rules.some(({ only, not }) => (!only || only.includes(field)) && !not?.includes(field));
   const refused: NonNullable<CanParam['refused']> = [];
   // What moving work into a state asks for is changed only by whoever administers the space.
-  if (!view.roles.includes(ADMIN_ROLE)) {
+  if (held && !view.roles.includes(ADMIN_ROLE)) {
     for (const field of (AGREEMENT_FIELDS[entity] ?? []).filter(changeable)) {
       const refusal: Refusal = { reason: 'not-permitted', action: name };
       refused.push({ field, why: refusal.reason, message: describeRefusal(refusal) });

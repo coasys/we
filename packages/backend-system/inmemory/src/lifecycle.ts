@@ -638,6 +638,7 @@ export function createInMemoryBackendPorts(
     schemas,
     profiles: createInMemoryProfileDirectory(ctx, opts.profiles),
     workflows: createInMemoryWorkflowPort(ctx.selfId),
+    enforcesSpaceRules: true,
     /*
       A key made for the session and kept in memory with everything else here: what this backend
       exports is signed, so an install elsewhere reads it as signed by this key. A real backend keeps

@@ -317,6 +317,8 @@ export function createOperations(
   adapter: InvocationAdapter = {},
   self: () => OperationsSelf = () => NOBODY,
   agreements: AgreementHost = { port: () => null },
+  /** The errors whose checks are passed over, asked at each run — see `RunOperationOptions.waive`. */
+  waived: () => readonly string[] = () => [],
 ): Operations {
   /** The tail of each queue, by dataset and key. */
   const queues = new Map<string, Promise<unknown>>();
@@ -373,6 +375,7 @@ export function createOperations(
       invokerDids,
       invocationId: options.invocationId ?? crypto.randomUUID(),
       invokedAt: new Date().toISOString(),
+      waive: waived(),
       ...(admitChosen ? { admitChosen } : {}),
     };
     const recordUndo = options.recordUndo;
@@ -536,6 +539,7 @@ export function createOperations(
       invokerDids,
       invocationId: crypto.randomUUID(),
       invokedAt: new Date().toISOString(),
+      waive: waived(),
       ...(admitChosen ? { admitChosen } : {}),
     };
     try {

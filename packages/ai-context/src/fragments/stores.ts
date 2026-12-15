@@ -520,7 +520,7 @@ export const storeEntries: StoreEntry[] = [
       canAdministerCurrentSpace: { type: 'boolean' },
       policy: {
         type: 'object',
-        properties: ['loaded', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
+        properties: ['loaded', 'enforced', 'preset', 'permissions', 'frozen', 'me', 'roles', 'sentences', 'rules'],
       },
       wirings: { type: 'array' },
     },
@@ -1750,7 +1750,7 @@ const descriptions: Record<string, { state: Record<string, string>; actions: Rec
       wirings:
         "[{ bundle, slots: [{ slot, kind, hint, to, uses }] }] — which of the space's roles and kinds of involvement fill each installed app's slots, one entry per app that declares any. kind is 'role' (filled by a role's slug) or 'part' (by a kind of involvement's slug, the people holding that part in the record moved); to is absent while the slot is unwired, and a workflow step counting an unwired slot refuses every ask as 'unwired'; uses lists the { workflow, state } steps that count it. Change one with rewire",
       policy:
-        "{ loaded, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. To decide whether to offer a control, ask can() — or canAt({ record, entity }) for every action a record has, each open or closed with why — which judge under this policy without being passed it: { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; why() answers the reason it would be refused, or null. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onRefused receives the refusal as result, with result.why and result.message",
+        "{ loaded, enforced, preset, permissions, frozen, me, roles, sentences, rules } — the space's policy in force: who may do what to its records. To decide whether to offer a control, ask can() — or canAt({ record, entity }) for every action a record has, each open or closed with why — which judge under this policy without being passed it: { $: \"can({ action: 'CollectionBlock.delete', record: post })\" }; why() answers the reason it would be refused, or null. `preset` is 'open', 'community', or null for rules the community wrote itself; `sentences` is each permission in words, for a page that explains the rules; `enforced` is false where the backend does not hold people to them yet, when can() and canAt() allow everything; `rules` is each permission as { index, says, action }, for a page listing one rule per row; `roles` are the viewer's, admin included while they administer the space. A write the policy does not allow is refused when it is made whatever a template offered — its handler's onRefused receives the refusal as result, with result.why and result.message",
     },
     actions: {
       createRole:

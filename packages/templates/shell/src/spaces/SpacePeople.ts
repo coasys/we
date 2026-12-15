@@ -303,11 +303,25 @@ const ruleSetter: SchemaNode = {
   ],
 };
 
+/** Said first where nobody is held to the rules: they can be written and read, and refuse nothing yet. */
+const notEnforced: SchemaNode = {
+  type: '$if',
+  props: {
+    condition: { $: 'spaceSettings.policy.enforced == false' },
+    then: {
+      type: 'we-text',
+      props: { variant: 'footnote', color: 'warning-text' },
+      children: ['Not enforced yet. Everybody in this space can do anything, whatever these rules and the roles say.'],
+    },
+  },
+};
+
 const policySection: SchemaNode = sectionCard({
   title: 'Rules',
   description:
     'What people may do here. Every change anybody makes in this space is checked against them, and one they do not allow is refused with the reason.',
   children: [
+    notEnforced,
     presetOption(
       'community',
       'Community',

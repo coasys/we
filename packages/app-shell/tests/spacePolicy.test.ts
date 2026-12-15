@@ -182,6 +182,17 @@ describe('policyInForce', () => {
     expect(policyInForce(late, history)).toEqual(COMMUNITY_POLICY);
   });
 
+  it('takes the newest version that parses, whoever wrote it, where nobody is held to the rules', () => {
+    const versions = [
+      { id: 'v1', author: 'did:admin', createdAt: 1, document: doc(OPEN_POLICY) },
+      { id: 'v2', author: 'did:ann', createdAt: 2, document: doc(COMMUNITY_POLICY) },
+      { id: 'v3', author: 'did:ann', createdAt: 3, document: 'not a policy' },
+    ];
+    expect(policyInForce(versions, standing, false)).toEqual(COMMUNITY_POLICY);
+    // Judged in full again once they are enforced.
+    expect(policyInForce(versions, standing, true)).toEqual(OPEN_POLICY);
+  });
+
   it('judges a version by the one before it, so no version can approve itself', () => {
     const anyoneEdits: Policy = { format: 1, permissions: [{ action: 'Policy.edit', by: ['member'] }] };
     const versions = [{ id: 'v1', author: 'did:ann', createdAt: 1, document: doc(anyoneEdits) }];

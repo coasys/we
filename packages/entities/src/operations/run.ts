@@ -129,6 +129,12 @@ export interface RunOperationOptions {
    * reading the move can say what it wrote. Absent, the steps read anything their invoker may.
    */
   completion?: RunCompletion;
+  /**
+   * Errors whose checks are passed over: a `check` step naming one is taken as holding. For a host that
+   * does not hold people to the rule such a check restates, as WE's do not hold people to who administers
+   * a space where its backend does not enforce that (`notAdmin`). Absent, every check is judged.
+   */
+  waive?: readonly string[];
 }
 
 /**
@@ -212,6 +218,8 @@ interface Run {
   invokerDids: readonly string[];
   invokedAt: string;
   admitChosen?: (entity: string) => boolean;
+  /** The errors whose checks are passed over — see {@link RunOperationOptions.waive}. */
+  waive?: readonly string[];
   /**
    * The dataset's identity domain, null when it has none, or arriving: what identity ids derive within. Asked
    * of the host on the first identity-keyed create, since most operations make none.
@@ -289,6 +297,7 @@ export async function runOperation(
       options.domain !== undefined ? Promise.resolve(options.domain || null) : identityDomainOf(options.dataset),
     ),
     ...(options.admitChosen ? { admitChosen: options.admitChosen } : {}),
+    ...(options.waive?.length ? { waive: options.waive } : {}),
     ...(options.view ? { view: options.view } : {}),
     instances: new Map(),
     membership: new Map(),
@@ -598,8 +607,8 @@ async function runStep(
     }
 
     case 'check': {
-      if (value('condition')) return undefined;
       const code = body.error as string;
+      if (run.waive?.includes(code) || value('condition')) return undefined;
       const message = op.errors?.[code];
       if (message === undefined)
         throw staticError('malformed', `"${code}" is not one of this operation's errors`, step);

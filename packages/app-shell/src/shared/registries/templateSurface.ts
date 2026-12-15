@@ -907,6 +907,8 @@ export const TEMPLATE_SURFACE: Record<string, Record<string, Classification>> = 
     // Asked for a space by its id, which a template could aim anywhere: the host's own read.
     canAdministerSpace: WIRING,
     canAdministerCurrentSpace: state('navigation'),
+    // Whose app does the space's shared work, not what anybody may do.
+    administersCurrentSpace: WIRING,
     governance: WIRING,
     // Asked for a space by its id, which a template could aim anywhere; templates have `can()`.
     may: WIRING,
