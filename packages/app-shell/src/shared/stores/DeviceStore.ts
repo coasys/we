@@ -130,6 +130,12 @@ export interface DeviceStore {
    */
   masterWaiting: Accessor<boolean>;
   /**
+   * This device keeps the master key but the device list was not saved: "Finish setting up this
+   * computer" ("this phone" on a phone; the take makes the mark). Never while `masterWaiting`,
+   * whose card shows first and whose take makes the mark too.
+   */
+  recordOwed: Accessor<boolean>;
+  /**
    * This computer lost the key that opens what is sent to it: no master key and no device names reach
    * it until it is revoked from a device that holds the master key and linked again.
    */
@@ -332,6 +338,7 @@ export function createDeviceStore({
   const linking = () => session.identityCapabilities().linkDevice && identity.canChange();
   const canManage = () => linking() && !!identity.did() && !!identity.custody()?.holdsMaster;
   const masterWaiting = () => !!identity.custody()?.masterWaiting && !encMismatch();
+  const recordOwed = () => !!identity.custody()?.recordOwed && !masterWaiting() && !encMismatch();
   // This computer keeps the master key and no other active device does, so once it leaves, nothing
   // that is still linked could use that key. Not read from the rows: their `holdsMaster` is any linked
   // device's to write, so a device in the wrong hands could say it keeps the key and hide that this
@@ -536,6 +543,7 @@ export function createDeviceStore({
     canRestore: () => words() && identity.statusLoaded() && !identity.did() && !identity.custody()?.holdsMaster,
     canRemoveMaster: () => linking() && !!identity.did() && !!identity.custody()?.holdsMaster && anotherKeepsMaster(),
     masterWaiting,
+    recordOwed,
     encMismatch,
     requests: memo(() =>
       canManage()

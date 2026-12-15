@@ -7,8 +7,10 @@
  *   refused, and nothing of it is drawn.
  * - While the space's states have not been read, a write changing a task's state is refused as
  *   unreadable, and a move waits for them, then asks.
- * - `move` asks, and writes only a move that happened, in the order the moves were asked for; a
- *   board's `core.moveCard` chained on it places the card and passes the check.
+ * - `move` asks, in the order the moves were asked for, and writes nothing to the task: its state is
+ *   its run's, which every read a template makes fills in; a board's `core.moveCard` chained on it
+ *   places the card and passes the check.
+ * - Turning agreement off hands each governed task's state back to its field.
  * - What the check believes of an agreed move gives way to the watch once it reports on the task.
  * - Keeping a suggestion that would put a task into such a state asks for the move instead.
  * - Every write of a task's state settles a staged suggestion for it first, whoever makes it.
@@ -28,6 +30,7 @@ import {
 import type { ReactivityPort } from '@we/reactivity';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
+import { withRunStates } from '../src/shared/runStates';
 import { createSpaceStore, type SpaceStore, type SpaceStoreLends } from '../src/shared/stores/SpaceStore';
 import { createWorkflowWatches } from '../src/shared/stores/workflow/watches';
 import { createWorkflowStore, type WorkflowStore } from '../src/shared/stores/WorkflowStore';
@@ -185,8 +188,16 @@ const installed = async (built: Built) => {
   await flush();
 };
 
-const statusOf = async (built: Built) =>
-  ((await TaskBlock.findOne(built.handle, { where: { id: 't1' } })) as TaskBlock).status;
+/** What the task's field holds. */
+const statusOf = async (built: Built, id = 't1') =>
+  ((await TaskBlock.findOne(built.handle, { where: { id } })) as TaskBlock).status;
+/** The task's state, as every read a template makes has it: its run's where it has one, else its field's. */
+const stateOf = async (built: Built, id = 't1') =>
+  (
+    (await withRunStates(built.store.runStates, TaskBlock, ['TaskBlock']).findOne(built.handle, {
+      where: { id },
+    })) as TaskBlock
+  ).status;
 const arranged = async (built: Built, column: string) =>
   ((await CollectionBlock.findOne(built.handle, { where: { id: column } })) as CollectionBlock).arranges ?? [];
 
@@ -274,16 +285,18 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
   });
 
   describe('move, for a task', () => {
-    it('writes a move that happened, and a board placing the card after it passes the check', async () => {
+    it('moves a task without writing its state, and a board placing the card after it passes the check', async () => {
       const built = await build();
       await installed(built);
       await peerAsks(built, 'review');
       const invoked = vi.spyOn(testOperations, 'invoke');
       const outcome = await built.workflows.move(TASK_WORKFLOW, 't1', 'review');
       expect(outcome).toMatchObject({ status: 'done', value: { outcome: 'moved' } });
-      expect(invoked.mock.calls.map(([name]) => name)).toEqual(['core.setTaskState']);
-      expect(await statusOf(built)).toBe('review');
-      // What a board chains on `moved`: the card's place, in the state the move agreed.
+      // Nothing is written to the task: its state is its run's, and every read has it at once.
+      expect(invoked).not.toHaveBeenCalled();
+      expect(await statusOf(built)).toBe('todo');
+      expect(await stateOf(built)).toBe('review');
+      // What a board chains on `moved`: the card's place, leaving its state to the run.
       let transactions = 0;
       registerTransactionRunner((dataset, fn) => {
         transactions += 1;
@@ -291,13 +304,36 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       });
       await testOperations.invoke(
         'core.moveCard',
-        { to: 'col-review', from: 'col-todo', card: 't1', ids: ['t1'] },
+        { to: 'col-review', from: 'col-todo', card: 't1', ids: ['t1'], keepState: true },
         { dataset: built.handle, invoker: ME },
       );
       expect(transactions).toBe(1);
-      expect(await statusOf(built)).toBe('review');
+      expect(await statusOf(built)).toBe('todo');
+      expect(await stateOf(built)).toBe('review');
       expect(await arranged(built, 'col-review')).toEqual(['t1']);
       expect(await arranged(built, 'col-todo')).toEqual([]);
+      // A template written before, chaining the move without `keepState`, writes the agreed state and passes.
+      await testOperations.invoke(
+        'core.moveCard',
+        { to: 'col-review', from: 'col-review', card: 't1', ids: ['t1'] },
+        { dataset: built.handle, invoker: ME },
+      );
+      expect(await statusOf(built)).toBe('review');
+    });
+
+    it('fills the state from the run in a read that filters on it', async () => {
+      const built = await build();
+      await installed(built);
+      await TaskBlock.create(built.handle, { title: 'Other', status: 'todo' }, { id: 't2' });
+      await peerAsks(built, 'review');
+      await built.workflows.move(TASK_WORKFLOW, 't1', 'review');
+      const Read = withRunStates(built.store.runStates, TaskBlock, ['TaskBlock']);
+      const ids = async (where: Record<string, unknown>, limit?: number) =>
+        ((await Read.findAll(built.handle, { where, ...(limit ? { limit } : {}) })) as TaskBlock[]).map((t) => t.id);
+      expect(await ids({ status: 'review' })).toEqual(['t1']);
+      expect((await ids({ status: 'todo' })).sort()).toEqual(['t2']);
+      expect(await ids({ status: { not: 'todo' } })).toEqual(['t1']);
+      expect(await ids({ status: 'todo', title: 'Other' }, 1)).toEqual(['t2']);
     });
 
     it('writes nothing while the move is waiting, and draws nothing ahead of it', async () => {
@@ -312,7 +348,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
       expect(await arranged(built, 'col-review')).toEqual([]);
     });
 
-    it('writes the state alone where there is no board, as core.setTaskState', async () => {
+    it('moves a task into a state that asks for nothing through the workflow too, writing nothing', async () => {
       const built = await build();
       await installed(built);
       const invoked = vi.spyOn(testOperations, 'invoke');
@@ -320,8 +356,22 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         status: 'done',
         value: { outcome: 'moved' },
       });
-      expect(invoked.mock.calls.map(([name]) => name)).toEqual(['core.setTaskState']);
-      expect(await statusOf(built)).toBe('doing');
+      expect(invoked).not.toHaveBeenCalled();
+      expect(await stateOf(built)).toBe('doing');
+    });
+
+    it('hands each task’s state back to its field when agreement is turned off', async () => {
+      const built = await build();
+      await installed(built);
+      await built.workflows.move(TASK_WORKFLOW, 't1', 'doing');
+      await flush();
+      expect(await statusOf(built)).toBe('todo');
+      // The last state that asked for agreement stops asking.
+      const review = (await TaskState.findAll(built.handle)).find((s) => s.slug === 'review')!;
+      await TaskState.update(built.handle, review.id, { approvals: 1 });
+      await vi.waitFor(() => expect(built.store.taskFlow()).toBeUndefined());
+      await vi.waitFor(async () => expect(await statusOf(built)).toBe('doing'));
+      expect(await stateOf(built)).toBe('doing');
     });
 
     it('resolves two quick moves of one card in the order they were asked for', async () => {
@@ -354,14 +404,15 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         status: 'done',
         value: { outcome: 'moved' },
       });
-      expect(await statusOf(built)).toBe('review');
-      // Somebody moves it on, and writes the state their move left it in.
-      await built.h.as(PEER, () => built.h.ports.workflows!.move(built.handle, TASK_WORKFLOW, 't1', 'todo'));
-      await writeStatus(built, 'todo');
+      expect(await stateOf(built)).toBe('review');
       await flush();
+      // Somebody moves it on.
+      await built.h.as(PEER, () => built.h.ports.workflows!.move(built.handle, TASK_WORKFLOW, 't1', 'todo'));
+      await flush();
+      expect(await stateOf(built)).toBe('todo');
       // Writing it back past the workflow is refused: the agreed move is not believed any more.
       await expect(writeStatus(built, 'review')).rejects.toThrow(NEEDS_AGREEMENT);
-      expect(await statusOf(built)).toBe('todo');
+      expect(await stateOf(built)).toBe('todo');
     });
   });
 
@@ -439,7 +490,7 @@ describe.each(reactivityPorts)('under %s', (_name, makePort) => {
         status: 'done',
         value: { outcome: 'moved' },
       });
-      expect(((await TaskBlock.findOne(built.handle, { where: { id } })) as TaskBlock).status).toBe('review');
+      expect(await stateOf(built, id)).toBe('review');
       expect(await arranged(built, 'col-review')).toEqual([id]);
     });
   });

@@ -338,6 +338,45 @@ export interface BackendPorts {
    * {@link SignerPort}.
    */
   signer?: SignerPort;
+  /**
+   * Whether WE holds people to a space's rules here: who may write what, and who administers the
+   * space. Absent, they are not held to: the rules and roles are kept and shown, and nobody is
+   * refused by them. Governance belongs to the backend, so a backend says so once it enforces the
+   * rules itself; until then WE refusing some people's writes would only be a rule in one app.
+   *
+   * What moving work needs agreement on, and records that are only ever added, are not among these.
+   */
+  enforcesSpaceRules?: true;
+  /**
+   * Bringing what an earlier version stored up to date. Optional: absent, the backend has nothing
+   * stored in a form it no longer reads. See {@link RecordUpgradePort}.
+   */
+  recordUpgrade?: RecordUpgradePort;
+}
+
+/** What a dataset holds in an earlier form: what an upgrade would change, or did. */
+export interface RecordUpgrade {
+  /** Records not found by their type until they are upgraded. */
+  records: number;
+  /** The space's own models kept in the earlier form. */
+  types: number;
+  /** Models in the earlier form that other software has changed since, which are left as they are. */
+  changedElsewhere: number;
+  /** Records marked with a type nothing in the dataset declares, which are left as they are. */
+  unknown: number;
+  /** Of `records`, those that will answer with a later time, or another author, than they did. */
+  misdated: number;
+}
+
+/**
+ * Upgrades one dataset's stored records, for all who share it: what it writes syncs like any other
+ * write. Safe to run again, when it finds only what is still in the earlier form.
+ */
+export interface RecordUpgradePort {
+  /** What there is to upgrade. Writes nothing. */
+  check(dataset: DatasetHandle): Promise<RecordUpgrade>;
+  /** Upgrade it, answering what was changed. */
+  run(dataset: DatasetHandle): Promise<RecordUpgrade>;
 }
 
 /**

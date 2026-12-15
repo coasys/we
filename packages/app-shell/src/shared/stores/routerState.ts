@@ -33,7 +33,7 @@ export type NavigateOptions = {
   /**
    * `false` leaves behind the parameters the space keeps across navigation (`meta.keepParams`, a
    * reader's view choices) — for a link that means to change how the space is looked at, such as one
-   * out of a canvas mode onto a record's own page. See `withKeptParams`.
+   * out of a canvas onto a record's own page. See `withKeptParams`.
    */
   keep?: boolean;
 } & Record<string, unknown>;
@@ -149,7 +149,7 @@ export function createRouterState(
  * A navigation inside one space, carrying the address parameters that space keeps.
  *
  * A space template names parameters that describe how its reader is looking rather than what at —
- * Coasys's Page or Canvas (`view`) — in `meta.keepParams`, and every reader's choice of a view for a
+ * a reading mode, say — in `meta.keepParams`, and every reader's choice of a view for a
  * view slot (`view-<slot>`) is kept as well. Each was carried by hand before, on every link the
  * template wrote, and a link written without it — a navigation from outside the template — dropped
  * the reader back to the default.

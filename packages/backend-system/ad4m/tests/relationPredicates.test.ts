@@ -50,6 +50,7 @@ describe('a relation by name', () => {
     ]);
     expect(predicateOfRelation('pages', 'Notebook')).toBe('we://module/test/pages');
     expect(predicateOfRelation('pages')).toBe('we://module/test/pages');
+    expect(relationOfPredicate('we://module/test/pages', ['Notebook'])).toBe('pages');
   });
 
   it('refuses a name two entities store differently, unless the entity is named', () => {

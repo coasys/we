@@ -27,7 +27,6 @@
  */
 import type { ModelDefinition } from '@we/agent-tools';
 import {
-  CORE_RECORD_NAMESPACE,
   type DatasetHandle,
   type EntityManifest,
   ModuleSchemasRefused,
@@ -38,12 +37,12 @@ import {
   validateManifest,
 } from '@we/backend-shared';
 import { createJsonShapeStore, getRegisteredEntityNames, Shape } from '@we/entities';
-import { CORE_MANIFEST } from '@we/entities/manifest';
 import { latest } from '@we/module-shared';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
 import type { BundleRecordType } from '@we/schema-shared';
 
 import { generateShapeDraft as runShapeGeneration, type ShapeGenerationTransport } from '../ai/shapeGeneration';
+import { liveHostNames } from '../bundles/hostNames';
 import { bundleTypeIri, requiredRecordTypeProblems, storedTypeIri } from '../bundles/requiredRecordTypes';
 import { distinctSignal } from '../distinctSignal';
 import { hostSlot } from '../hostSlot';
@@ -633,7 +632,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     const view = untrack(spaceDefined).find((s) => s.id === recordId);
     if (!view?.manifest) {
       resetGenerationState();
-      toasts.error('This model has no readable definition to edit.');
+      toasts.error('This shape has no readable definition to edit.');
       return;
     }
     const draft = manifestToDraft(view.name, view.manifest, { description: view.description, icon: view.icon });
@@ -919,10 +918,10 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     if (!lowered.ok) return { ok: false, errors: lowered.errors, rows: lowered.rows };
     const entityName = Object.keys(lowered.manifest.entities)[0];
     if (!existing && known.includes(entityName)) {
-      return { ok: false, errors: [`"${entityName}" already names a model here — pick another name.`] };
+      return { ok: false, errors: [`"${entityName}" already names a shape here — pick another name.`] };
     }
     if (existing && entityName !== existing.name) {
-      return { ok: false, errors: ['Renaming a model is not supported yet — its name is how existing data is found.'] };
+      return { ok: false, errors: ['Renaming a shape is not supported yet — its name is how existing data is found.'] };
     }
     const gate = validateManifest(lowered.manifest, { externalEntities: known });
     if (!gate.valid) return { ok: false, errors: gate.errors.map((e) => `${e.path}: ${e.message}`) };
@@ -990,7 +989,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
         return;
       }
       cancelWizard();
-      toasts.success(existing ? `Model "${saved.name}" updated` : `Model "${saved.name}" created`);
+      toasts.success(existing ? `Shape "${saved.name}" updated` : `Shape "${saved.name}" created`);
     } catch (err) {
       console.error('ShapeStore: saving shape failed', err);
       setDraftErrors([err instanceof Error ? err.message : String(err)]);
@@ -1054,7 +1053,8 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       before anything is adopted, so a space that cannot hold the app is left exactly as it was.
     */
     const missing = requiredRecordTypeProblems(required, {
-      core: new Map(Object.keys(CORE_MANIFEST.entities).map((name) => [name, `${CORE_RECORD_NAMESPACE}${name}`])),
+      // What this host brings: WE's own types and its modules', each under its declarer's namespace.
+      core: new Map(Object.entries(liveHostNames(() => false).recordTypes)),
       space: new Map([...present.values()].map((shape) => [shape.name, storedTypeIri(shape)])),
       bundle: new Map(types.map((type) => [type.name, bundleTypeIri(bundleId, type)])),
     });
@@ -1119,11 +1119,11 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
     if (!dataset) return;
     try {
       await storage().remove(dataset, shapeRecordId);
-      toasts.success('Model removed. Existing entries keep their data.');
+      toasts.success('Shape removed. Existing entries keep their data.');
       await loadShapes();
     } catch (err) {
       console.error('ShapeStore: deleting shape failed', err);
-      toasts.error('Removing the model failed.');
+      toasts.error('Removing the shape failed.');
     }
   }
 
@@ -1142,7 +1142,7 @@ export function createShapeStore(deps: ShapeStoreDeps): ShapeStore {
       setHintEditor(editor);
     } catch (err) {
       console.error('ShapeStore: reading hints failed', err);
-      toasts.error('Could not read this model’s hints.');
+      toasts.error('Could not read this shape’s hints.');
     } finally {
       setHintBusy(false);
     }

@@ -50,8 +50,8 @@ for (const id of ids) {
     console.error(`${seedFile.seedLabel()} names the bundle "${id}", and ${file} could not be read: ${error.message}`);
     process.exit(1);
   }
-  // The formats this build reads: 2 is 1 plus declared operations, 3 adds files. See `BUNDLE_FORMAT_VERSIONS`.
-  if (bundle.format !== 'we-bundle' || ![1, 2, 3].includes(bundle.formatVersion)) {
+  // The formats this build reads: 2 is 1 plus declared operations, 3 adds slots, 4 adds files. See `BUNDLE_FORMAT_VERSIONS`.
+  if (bundle.format !== 'we-bundle' || ![1, 2, 3, 4].includes(bundle.formatVersion)) {
     console.error(`bundles/${id}.bundle.json is not a bundle of format we-bundle 1, 2 or 3`);
     process.exit(1);
   }

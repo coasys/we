@@ -36,7 +36,6 @@ import type { CoreEntityDef } from './defs';
 export const RoleGrant: CoreEntityDef = {
   base: 'Ad4mModel',
   entity: {
-    flag: { predicate: 'we://flag', value: 'we://role_grant' },
     appendOnly: true,
     properties: {
       /** The {@link Role.slug} granted. An unknown slug is a grant of a role the space does not describe, shown by its slug. */
