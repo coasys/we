@@ -326,13 +326,14 @@
   Marks something outside the graph put on the canvas — see `GraphDecoration`.
 
   The same zero-size anchoring the nodes use, so a mark's own origin lands exactly on its world
-  coordinates whatever it draws. Its own stacking context for the reason the nodes have one: a
-  cursor lifts itself above the cards deliberately, and without a context here it could rise past
-  the selection chrome as well.
+  coordinates whatever it draws. Above the cards and their chrome: a mark is somebody's pointer, and
+  a pointer hidden under the card it points at says nothing. It takes no pointer events, so it
+  covers nothing it is drawn over.
 */
 .we-graph__decorations {
   position: absolute;
   inset: 0;
+  z-index: 1;
   isolation: isolate;
   pointer-events: none;
 }
