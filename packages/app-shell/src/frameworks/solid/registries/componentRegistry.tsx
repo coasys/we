@@ -47,10 +47,10 @@ import {
   ToastContainer,
 } from '@we/components/solid';
 import type { ComponentRegistry } from '@we/schema-solid';
-import { lazy } from 'solid-js';
 
 import CredentialField from '../components/CredentialField';
 import WhileDrawn from '../components/WhileDrawn';
+import { onDemand } from './onDemand';
 
 /**
  * Components fetched when something first renders them, rather than before anything renders at all.
@@ -74,51 +74,51 @@ import WhileDrawn from '../components/WhileDrawn';
   needs: `RenderSchema` takes a bag per call site, and a component is the only thing that can make a
   second call from inside one tree. See `shared/registries/templateBag.ts`.
 */
-const TemplatePanelBodyOnDemand = lazy(() => import('../components/TemplatePanelBody'));
+const TemplatePanelBodyOnDemand = onDemand(() => import('../components/TemplatePanelBody'));
 // Where a place shows a panel the panel host draws once — see `PanelHost`.
-const PanelSlotOnDemand = lazy(() => import('../components/PanelHost'));
+const PanelSlotOnDemand = onDemand(() => import('../components/PanelHost'));
 
 /*
   A `$panels` outlet — a lane in the template's own flow. The marker is rewritten to this name by
   `resolveParts` before the renderer sees it, the way `$part` is expanded, because it has to read the
   shell's placements and render sections with the template's bag, which only a host component can.
 */
-const PanelLaneOnDemand = lazy(() => import('../components/PanelLane'));
+const PanelLaneOnDemand = onDemand(() => import('../components/PanelLane'));
 
 /*
   A `$page` — a page of the template drawn at an address of its own, in a panel. Rewritten to this name
   by `resolveParts`, as `$panels` is, because it reads the template's routes and bag, which a host
   component reaches and the renderer does not. See `PageOutlet.tsx`.
 */
-const PageOutletOnDemand = lazy(() => import('../components/PageOutlet'));
+const PageOutletOnDemand = onDemand(() => import('../components/PageOutlet'));
 
 /*
   Where a module's part is placed — the part, or what stands in for it when its module is not here.
   `resolveParts` wraps every `$part` in one; see `PartFrame.tsx`.
 */
-const PartFrameOnDemand = lazy(() => import('../components/PartFrame'));
+const PartFrameOnDemand = onDemand(() => import('../components/PartFrame'));
 
 /*
   WE's own part placed by an app, drawn with WE's own grants; and an installed app's sign-in screen,
   drawn with the pre-sign-in bag. Both switch bags inside one tree, so both are components. See
   `HostPartBody.tsx` and `AppSignInScreen.tsx`.
 */
-const HostPartBodyOnDemand = lazy(() => import('../components/HostPartBody'));
-const AppSignInScreenOnDemand = lazy(() => import('../components/AppSignInScreen'));
+const HostPartBodyOnDemand = onDemand(() => import('../components/HostPartBody'));
+const AppSignInScreenOnDemand = onDemand(() => import('../components/AppSignInScreen'));
 /*
   A built-in section that holds more than the space tier, drawn with what it holds — Cards and the
   Globe. The host puts it in a route in place of the section; see `GrantedView.tsx`.
 */
-const GrantedViewOnDemand = lazy(() => import('../components/GrantedView'));
+const GrantedViewOnDemand = onDemand(() => import('../components/GrantedView'));
 
 /** One decorative component, and `three` behind it. */
-const WeCubeOnDemand = lazy(() => import('../components/3d/WeCube'));
+const WeCubeOnDemand = onDemand(() => import('../components/3d/WeCube'));
 
 /** The editing surface — CodeMirror and Prism arrive with it, once a template is being edited. */
-const EditingBar = lazy(() => import('@we/editor').then((m) => ({ default: m.EditingBar })));
-const TemplateCard = lazy(() => import('@we/editor').then((m) => ({ default: m.TemplateCard })));
-const TemplateRecordPreviewOnDemand = lazy(() => import('../components/TemplateRecordPreview'));
-const AiPanel = lazy(() => import('@we/editor/ai').then((m) => ({ default: m.AiPanel })));
+const EditingBar = onDemand(() => import('@we/editor').then((m) => ({ default: m.EditingBar })));
+const TemplateCard = onDemand(() => import('@we/editor').then((m) => ({ default: m.TemplateCard })));
+const TemplateRecordPreviewOnDemand = onDemand(() => import('../components/TemplateRecordPreview'));
+const AiPanel = onDemand(() => import('@we/editor/ai').then((m) => ({ default: m.AiPanel })));
 
 /*
   The AI chat, and the sheet it becomes on a phone. One body (`AgentChat`) behind the global panel,
@@ -126,17 +126,17 @@ const AiPanel = lazy(() => import('@we/editor/ai').then((m) => ({ default: m.AiP
   asks. Host-only: a template declares the panels (`chat-global`/`chat-space`), it does not name
   the body.
 */
-const AgentChatOnDemand = lazy(() => import('../components/chat/AgentChat'));
-const AgentChatSheetOnDemand = lazy(() => import('../components/chat/AgentChatSheet'));
+const AgentChatOnDemand = onDemand(() => import('../components/chat/AgentChat'));
+const AgentChatSheetOnDemand = onDemand(() => import('../components/chat/AgentChatSheet'));
 /*
   The space's assistant: its dock's body, and the card it is in the middle of a new space. Chrome
   only, for `AgentChat`'s reason — it sends real requests as the person.
 */
-const AssistantPanelOnDemand = lazy(() => import('../components/assistant/AssistantPanel'));
-const AssistantCentredOnDemand = lazy(() =>
+const AssistantPanelOnDemand = onDemand(() => import('../components/assistant/AssistantPanel'));
+const AssistantCentredOnDemand = onDemand(() =>
   import('../components/assistant/AssistantPanel').then((m) => ({ default: m.AssistantCentred })),
 );
-const AssistantSpotlightOnDemand = lazy(() => import('../components/assistant/AssistantSpotlight'));
+const AssistantSpotlightOnDemand = onDemand(() => import('../components/assistant/AssistantSpotlight'));
 /*
   One entry per editor panel, because each is its own dock now.
 
@@ -145,9 +145,9 @@ const AssistantSpotlightOnDemand = lazy(() => import('../components/assistant/As
   maximise every other panel has — so what it needs from this package is the contents of each, named
   separately so a dock's node can say which one it holds.
 */
-const EditorCodePanel = lazy(() => import('@we/editor').then((m) => ({ default: m.CodePanel })));
-const EditorInspectorPanel = lazy(() => import('@we/editor').then((m) => ({ default: m.InspectorPanel })));
-const EditorThemePanel = lazy(() => import('@we/editor').then((m) => ({ default: m.ThemePanel })));
+const EditorCodePanel = onDemand(() => import('@we/editor').then((m) => ({ default: m.CodePanel })));
+const EditorInspectorPanel = onDemand(() => import('@we/editor').then((m) => ({ default: m.InspectorPanel })));
+const EditorThemePanel = onDemand(() => import('@we/editor').then((m) => ({ default: m.ThemePanel })));
 
 export const componentRegistry: ComponentRegistry = {
   GrantedView: GrantedViewOnDemand,
