@@ -565,14 +565,31 @@ export function manualLayout(rawOptions?: Record<string, unknown>): Layout {
         const columns = Math.max(1, Math.floor(options.unplacedColumns ?? 4));
         const gutter = Math.max(margin, 24) * 3;
         const inset = Math.max(margin, 16);
-        // The box goes round each card at its own size: one larger than a slot spills past the slot's edges.
+        /*
+          The box goes round each card at its own size: one larger than a slot spills past the slot's edges.
+          And the pitch is per column and per row rather than one slot for all, for the same reason — a
+          wide card widens its whole column and a tall one deepens its whole row. Dealt on the one
+          pitch, two sized-up cards overlapped while their cells stayed separate on the page.
+        */
         const slots = (origin: Point) => {
+          const colWidth: number[] = [];
+          const rowHeight: number[] = [];
+          toPark.forEach((node, index) => {
+            const own = sizeOf(node);
+            const column = index % columns;
+            const row = Math.floor(index / columns);
+            colWidth[column] = Math.max(colWidth[column] ?? 0, own.width);
+            rowHeight[row] = Math.max(rowHeight[row] ?? 0, own.height);
+          });
+          const colLeft = colWidth.map((_, column) => colWidth.slice(0, column).reduce((x, w) => x + w + margin, 0));
+          const rowTop = rowHeight.map((_, row) => rowHeight.slice(0, row).reduce((y, h) => y + h + margin, 0));
           const edges = { minX: origin.x, minY: origin.y, maxX: origin.x, maxY: origin.y };
           const at = toPark.map((node, index) => {
             const own = sizeOf(node);
+            // A card smaller than its column or row centres in the cell it was dealt.
             const point = {
-              x: origin.x + (index % columns) * pitch.x + size.width / 2,
-              y: origin.y + Math.floor(index / columns) * pitch.y + size.height / 2,
+              x: origin.x + colLeft[index % columns] + colWidth[index % columns] / 2,
+              y: origin.y + rowTop[Math.floor(index / columns)] + rowHeight[Math.floor(index / columns)] / 2,
             };
             edges.minX = Math.min(edges.minX, point.x - own.width / 2);
             edges.minY = Math.min(edges.minY, point.y - own.height / 2);

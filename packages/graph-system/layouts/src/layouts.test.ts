@@ -489,6 +489,20 @@ describe('manual layout with a box for unplaced cards', () => {
     expect(after.positions.get('a')!.x).toBeGreaterThan(a.x);
   });
 
+  it('deals a sized-up card a slot of its own size, so two wide cards do not overlap', () => {
+    /*
+      The slot pitch was one fixed step — 200 wide where `size` is 180 — so two cards sized up to 270
+      had their centres dealt 200 apart and each reached 135 from centre, 70 into the other. The
+      pitch is per column and row now: a wide card widens its whole column.
+    */
+    const wide = { width: 270, height: 203 };
+    const result = boxed({ widthField: 'width', heightField: 'height' }).init(input([node('a', wide), node('b', wide)]));
+    const a = result.positions.get('a')!;
+    const b = result.positions.get('b')!;
+
+    expect(Math.abs(b.x - a.x) >= wide.width || Math.abs(b.y - a.y) >= wide.height).toBe(true);
+  });
+
   it('moves clear when a card is placed on it, so the card does not land in it', () => {
     const layout = boxed();
     const before = layout.init(input([node('placed', { x: 0, y: 0 }), node('a')]));
