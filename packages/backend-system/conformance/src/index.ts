@@ -52,6 +52,11 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { describeEmptyValues, EMPTY_VALUE_CASES, type EmptyValueCase } from './emptyValues';
 import { describeJsonValues, JSON_VALUE_CASES, type JsonValueCase } from './jsonValues';
 import {
+  describeOperationAtomicity,
+  OPERATION_ATOMICITY_CASES,
+  type OperationAtomicityCase,
+} from './operationAtomicity';
+import {
   CORE_OPERATION_CASES,
   CORE_VECTOR_SUITE,
   describeOperations,
@@ -97,6 +102,8 @@ export {
   type EmptyValueCase,
   JSON_VALUE_CASES,
   type JsonValueCase,
+  OPERATION_ATOMICITY_CASES,
+  type OperationAtomicityCase,
   OPERATION_CASES,
   OPERATION_CONFORMANCE_CASES,
   type OperationCase,
@@ -308,8 +315,8 @@ export const CONFORMANCE_CASES = [
 /**
  * Every case a harness can name in `knownGaps` — the per-case ones above, empty values, json
  * values, grouped and named writes, relation writes in the batch that created the record, write
- * checks that see the transaction's own writes, the template queries, the operations vectors and the
- * query vectors. A vector case is named by its id, which the type cannot list; the operations suite
+ * checks that see the transaction's own writes, an operation landing whole, the template queries,
+ * the operations vectors and the query vectors. A vector case is named by its id, which the type cannot list; the operations suite
  * refuses an `operations.*` name that is not one of its cases.
  */
 export type ConformanceCase =
@@ -319,6 +326,7 @@ export type ConformanceCase =
   | WriteCase
   | SameBatchCase
   | StagedCheckCase
+  | OperationAtomicityCase
   | TemplateQueryCase
   | OperationConformanceCase
   | QueryVectorCase;
@@ -1532,6 +1540,7 @@ export function describeBackendConformance(name: string, harness: ConformanceHar
   describeWriteCases(name, harness, timeout);
   describeSameBatch(name, harness, timeout);
   describeStagedChecks(name, harness, timeout);
+  describeOperationAtomicity(name, harness, timeout, { settle, quiet });
   describeTemplateQueries(name, harness, timeout);
   describeOperations(name, harness, timeout);
   describeQueryVectors(name, harness, timeout, settle);
