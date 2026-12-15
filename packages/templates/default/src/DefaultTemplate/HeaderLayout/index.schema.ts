@@ -11,6 +11,7 @@ export const headerLayout: TemplateSchema = {
     description: 'Welcome screen with datasets and spaces overview',
     icon: 'layout',
     requires: {
+      operations: { 'core.setSpaceImage': 'we://operations/setSpaceImage' },
       catalogs: { core: '^1' },
       contracts: { navigation: '^0.5', presence: '^0.1', identity: '^0.5', 'space-settings': '^0.6' },
       optionalContracts: { shell: '^0.7' },

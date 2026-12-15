@@ -259,6 +259,23 @@ export const boardsView: TemplateSchema = {
     // The task board's suggestion controls name `modules.transcribe.*` — see `taskBoard`. Declared so
     // a deployment without extraction sees the dependency rather than a board with dead buttons.
     requires: {
+      recordTypes: {
+        CollectionBlock: 'we://CollectionBlock',
+        Involvement: 'we://Involvement',
+        SpaceLandmark: 'we://SpaceLandmark',
+        TaskBlock: 'we://TaskBlock',
+      },
+      operations: {
+        'core.addBoardColumn': 'we://operations/addBoardColumn',
+        'core.addTaskToColumn': 'we://operations/addTaskToColumn',
+        'core.arrangeColumn': 'we://operations/arrangeColumn',
+        'core.createBoard': 'we://operations/createBoard',
+        'core.makeSpaceBoard': 'we://operations/makeSpaceBoard',
+        'core.moveCard': 'we://operations/moveCard',
+        'core.removeBoardColumn': 'we://operations/removeBoardColumn',
+        'core.renameBoardColumn': 'we://operations/renameBoardColumn',
+        'core.reorderBoardColumns': 'we://operations/reorderBoardColumns',
+      },
       catalogs: { core: '^1' },
       contracts: {
         navigation: '^0.5',

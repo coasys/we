@@ -1,7 +1,7 @@
 import type { NewRecord } from '@we/backend-shared';
 import type { Template } from '@we/entities';
 import type { Accessor, ReactivityPort } from '@we/reactivity';
-import type { SchemaNode, TemplateSchema } from '@we/schema-shared';
+import type { NameSources, SchemaNode, TemplateSchema } from '@we/schema-shared';
 
 import type { LiveTemplates } from '../liveTemplate';
 import type { CapabilityGroup } from '../registries/templateSurface';
@@ -389,6 +389,8 @@ export interface TemplateStoreDeps {
   safe: SafeModeState;
   /** The host's safety prompts, where a marketplace install waits for a person's answer. */
   prompts: Pick<HostPrompts, 'cell'>;
+  /** What names mean here, which every save fills a template's `meta.requires` lists from. See `TemplateWritesDeps.names`. */
+  names?: () => Partial<NameSources>;
 }
 
 /**
@@ -432,7 +434,15 @@ export function createTemplateStore(deps: TemplateStoreDeps): TemplateStoreWithR
   const sync = createTemplateSync({ ...ctx, library, screen });
 
   // Every write of a template record.
-  const writes = createTemplateWrites({ ...ctx, routeStore, library, screen, app, prompts: deps.prompts });
+  const writes = createTemplateWrites({
+    ...ctx,
+    routeStore,
+    library,
+    screen,
+    app,
+    prompts: deps.prompts,
+    ...(deps.names ? { names: deps.names } : {}),
+  });
 
   const store: TemplateStore = {
     ...library.members,

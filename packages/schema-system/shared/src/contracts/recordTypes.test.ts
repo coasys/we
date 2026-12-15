@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { contextData as CONTEXT_DATA } from '../generated/contextData';
-import { buildValidationContext, validateSemantic } from '../semanticValidation';
-import { recordTypeNeeds, recordTypesNamedBy } from './recordTypes';
+import { buildValidationContext, hostNames, validateSemantic, withBundle } from '../semanticValidation';
+import { mergeNameSources, recordTypeNeeds, recordTypesNamedBy, unlistedNames, withRequiredNames } from './recordTypes';
 
 const template = (requires: Record<string, unknown>, body: unknown) => ({
   type: 'Column',
@@ -54,9 +54,9 @@ describe('recordTypesNamedBy', () => {
 describe('recordTypeNeeds', () => {
   const core = { TaskBlock: { iri: 'we://TaskBlock', fields: { status: 'we://status' } } };
 
-  it('resolves a built-in, a listed type and its fields; leaves an unknown one unresolved', () => {
+  it('resolves a listed built-in, a listed type and their fields; leaves an unlisted one unresolved', () => {
     const t = template(
-      { recordTypes: { Sighting: 'https://birds.example/#Sighting' } },
+      { recordTypes: { Sighting: 'https://birds.example/#Sighting', TaskBlock: 'we://TaskBlock' } },
       { $queries: { tasks: { entity: 'TaskBlock', where: { status: 'done' } }, other: { entity: 'Nope' } } },
     );
     const { needs, unresolved } = recordTypeNeeds(t, { core });
@@ -69,16 +69,104 @@ describe('recordTypeNeeds', () => {
     expect(unresolved.map((u) => u.name)).toEqual(['Nope']);
   });
 
-  it("prefers what the template's own bundle declares", () => {
-    const t = template({}, {});
+  it("takes field IRIs from the template's own bundle where the listed IRI is the bundle's", () => {
+    const t = template({ recordTypes: { Sighting: 'we://bundle/birds/Sighting' } }, {});
     const own = { Sighting: { iri: 'we://bundle/birds/Sighting', fields: { species: 'https://schema.org/name' } } };
     expect(recordTypeNeeds(t, { core, own }).needs.Sighting!.fields.species!.iri).toBe('https://schema.org/name');
+  });
+
+  it("leaves a bundle's own type unresolved where the template does not list it", () => {
+    const own = { Sighting: { iri: 'we://bundle/birds/Sighting', fields: {} } };
+    expect(recordTypeNeeds(template({}, {}), { core, own }).unresolved.map((u) => u.name)).toEqual(['Sighting']);
+  });
+});
+
+describe('unlistedNames and withRequiredNames', () => {
+  const body = {
+    $queries: { tasks: { entity: 'TaskBlock' } },
+    children: [
+      { type: 'we-button', props: { onClick: { $invoke: 'ops.birds.logSighting' } } },
+      { type: 'we-button', props: { onClick: { $invoke: 'ops.core.createRecord' } } },
+      { type: 'we-button', props: { onClick: { $invoke: 'workflows.start', args: ['review', 'x'] } } },
+      { type: 'we-button', props: { onClick: { $setLocal: 'making', value: { entity: '' } } } },
+    ],
+  };
+  const own = {
+    recordTypes: { Sighting: 'we://bundle/birds/Sighting' },
+    workflows: { review: 'we://bundle/birds/workflows/review' },
+    operations: { 'birds.logSighting': 'we://bundle/birds/operations/logSighting' },
+  };
+  const sources = mergeNameSources(own, hostNames(CONTEXT_DATA));
+
+  it('finds every name the body uses that the lists lack, whoever provides it, and no empty name', () => {
+    const unlisted = unlistedNames(template({}, body));
+    expect(unlisted.recordTypes.map((u) => u.name).sort()).toEqual(['Sighting', 'TaskBlock']);
+    expect(unlisted.workflows.map((u) => u.name)).toEqual(['review']);
+    expect(unlisted.operations.map((u) => u.name).sort()).toEqual(['birds.logSighting', 'core.createRecord']);
+  });
+
+  it("fills the lists from the bundle's names and WE's, keeping what is written", () => {
+    const filled = withRequiredNames(template({ recordTypes: { Other: 'https://x.example/Other' } }, body), sources);
+    expect(filled.meta.requires).toMatchObject({
+      recordTypes: {
+        Other: 'https://x.example/Other',
+        Sighting: 'we://bundle/birds/Sighting',
+        TaskBlock: 'we://TaskBlock',
+      },
+      workflows: { review: 'we://bundle/birds/workflows/review' },
+      operations: {
+        'birds.logSighting': 'we://bundle/birds/operations/logSighting',
+        'core.createRecord': 'we://operations/createRecord',
+      },
+    });
+    expect(unlistedNames(filled)).toEqual({ recordTypes: [], workflows: [], operations: [] });
+  });
+
+  it('leaves a name no source knows out, and a template without requires as it is', () => {
+    const filled = withRequiredNames(template({}, { $queries: { x: { entity: 'Nope' } } }), sources);
+    expect(unlistedNames(filled).recordTypes.map((u) => u.name)).toEqual(['Nope']);
+    const bare = { type: 'Column', meta: { name: 't' }, $queries: { x: { entity: 'TaskBlock' } } };
+    expect(withRequiredNames(bare, sources)).toBe(bare);
   });
 });
 
 describe('meta.requires alias lists in the validator', () => {
   const context = buildValidationContext(CONTEXT_DATA);
   const messages = (schema: unknown) => validateSemantic(schema, context).errors.map((e) => `${e.path}: ${e.message}`);
+
+  it('refuses a built-in type the template names and does not list, saying what to add', () => {
+    const errs = messages(
+      template(
+        { recordTypes: { Sighting: 'https://birds.example/#Sighting' } },
+        {
+          $queries: { tasks: { entity: 'TaskBlock' } },
+        },
+      ),
+    );
+    expect(errs.some((e) => e.includes('"TaskBlock"') && e.includes('"TaskBlock": "we://TaskBlock"'))).toBe(true);
+  });
+
+  it("refuses a bundle's own type, workflow and operation unlisted, and one listed under another IRI", () => {
+    const own = {
+      recordTypes: { Sighting: 'we://bundle/birds/Sighting' },
+      workflows: {},
+      operations: { 'birds.logSighting': 'we://bundle/birds/operations/logSighting' },
+    };
+    const judged = withBundle(context, own);
+    const unlisted = validateSemantic(
+      template({}, { type: 'we-button', props: { onClick: { $invoke: 'ops.birds.logSighting' } } }),
+      judged,
+    ).errors.map((e) => e.message);
+    expect(unlisted.some((m) => m.includes('"Sighting": "we://bundle/birds/Sighting"'))).toBe(true);
+    expect(unlisted.some((m) => m.includes('"birds.logSighting": "we://bundle/birds/operations/logSighting"'))).toBe(
+      true,
+    );
+    const listed = validateSemantic(
+      template({ recordTypes: { Sighting: 'https://elsewhere.example/Sighting' } }, { type: 'Row' }),
+      judged,
+    ).errors;
+    expect(listed.some((e) => e.path === 'meta.requires.recordTypes.Sighting' && e.message.includes('own'))).toBe(true);
+  });
 
   it('lets a template name a type it lists', () => {
     const errs = messages(template({ recordTypes: { Sighting: 'https://birds.example/#Sighting' } }, { type: 'Row' }));

@@ -55,6 +55,33 @@ export const cardsView: TemplateSchema = {
       them off.
     */
     requires: {
+      recordTypes: {
+        AudioBlock: 'we://AudioBlock',
+        CalloutBlock: 'we://CalloutBlock',
+        CodeBlock: 'we://CodeBlock',
+        CollectionBlock: 'we://CollectionBlock',
+        EmbedBlock: 'we://EmbedBlock',
+        EventBlock: 'we://EventBlock',
+        FileBlock: 'we://FileBlock',
+        ImageBlock: 'we://ImageBlock',
+        LinkBlock: 'we://LinkBlock',
+        LocationBlock: 'we://LocationBlock',
+        SignalType: 'we://SignalType',
+        Space: 'we://Space',
+        TagBlock: 'we://TagBlock',
+        TaskBlock: 'we://TaskBlock',
+        Template: 'we://Template',
+        TextBlock: 'we://TextBlock',
+        Theme: 'we://Theme',
+        VideoBlock: 'we://VideoBlock',
+      },
+      operations: {
+        'core.createSignalType': 'we://operations/createSignalType',
+        'core.deletePost': 'we://operations/deletePost',
+        'core.deleteRecords': 'we://operations/deleteRecords',
+        'core.upsertSignal': 'we://operations/upsertSignal',
+        'core.withdrawSignal': 'we://operations/withdrawSignal',
+      },
       catalogs: { core: '^1' },
       contracts: {
         navigation: '^0.5',

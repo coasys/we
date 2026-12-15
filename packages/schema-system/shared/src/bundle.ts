@@ -29,18 +29,23 @@
  * build reads all three.
  */
 import {
+  bundleNamespace,
+  classIri,
   type EntityManifest,
   isSlotRef,
   type OperationDefinition,
+  operationIri,
   operationsSchema,
   type Policy,
   SLOT_NAME,
   validatePolicy,
   validateWorkflowDefinition,
   type WorkflowDefinition,
+  workflowIri,
 } from '@we/backend-shared';
 
 import type { Authorship } from './authorship';
+import type { NameSources } from './contracts/recordTypes';
 import { type SpaceStarter, STARTER_KEYS } from './spaceStarter';
 import type { SchemaNode, TemplateSchema } from './types';
 
@@ -120,6 +125,31 @@ export interface BundleRecordType {
  * its own role or kind of involvement when it is set up for the app.
  */
 export type BundleWorkflow = WorkflowDefinition;
+
+/** The IRI a bundle's record type is installed under: its manifest's namespace, else the bundle's. */
+export function bundleTypeIri(bundleId: string, type: Pick<BundleRecordType, 'name' | 'manifest'>): string {
+  return classIri(type.manifest, type.name, { fallback: bundleNamespace(bundleId) });
+}
+
+/**
+ * What the names a bundle declares mean: each record type at {@link bundleTypeIri}, each workflow and
+ * operation under the bundle's namespace. An operation is keyed as its templates call it, by the
+ * bundle's id (`<id>.<name>`). These are what the bundle satisfies in its templates' `meta.requires`.
+ */
+export function bundleNameSources(
+  bundle: Pick<Bundle, 'id' | 'recordTypes' | 'workflows' | 'operations'>,
+): NameSources {
+  const namespace = bundleNamespace(bundle.id);
+  return {
+    recordTypes: Object.fromEntries(
+      (bundle.recordTypes ?? []).map((type) => [type.name, bundleTypeIri(bundle.id, type)]),
+    ),
+    workflows: Object.fromEntries((bundle.workflows ?? []).map((w) => [w.name, workflowIri(namespace, w.name)])),
+    operations: Object.fromEntries(
+      Object.keys(bundle.operations ?? {}).map((name) => [`${bundle.id}.${name}`, operationIri(namespace, name)]),
+    ),
+  };
+}
 
 /**
  * A slot the app's workflows count, which each space fills with something of its own: a role (for

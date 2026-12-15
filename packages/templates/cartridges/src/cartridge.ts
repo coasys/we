@@ -20,13 +20,18 @@ import {
   BUNDLE_FORMAT,
   type BundleBrand,
   bundleFormatVersionFor,
+  bundleNameSources,
   type BundleRecordType,
   type BundleTheme,
   type BundleWorkflow,
+  contextData,
+  hostNames,
+  mergeNameSources,
   type SchemaNode,
   type SpaceStarter,
   type TemplateMeta,
   type TemplateSchema,
+  withRequiredNames,
   withRequirement,
 } from '@we/schema-shared';
 import type {
@@ -163,6 +168,28 @@ export function shape(
  * bundle installs an app, not somebody else's records.
  */
 export function toBundle(cartridge: Cartridge, version = '1.0.0'): Bundle {
+  return withNamesListed(bundleOf(cartridge, version));
+}
+
+/**
+ * The bundle with every template's `meta.requires.recordTypes`, `workflows` and `operations` filled in
+ * from its body: the bundle's own names at the IRIs it gives them, and WE's and the modules' at theirs.
+ * A template lists everything it names, wherever it comes from, so a section that leaves the app still
+ * says what it needs; the cartridge never writes the lists by hand.
+ */
+function withNamesListed(bundle: Bundle): Bundle {
+  const sources = mergeNameSources(bundleNameSources(bundle), hostNames(contextData));
+  const fill = <T>(template: T): T => withRequiredNames(template, sources);
+  return {
+    ...bundle,
+    ...(bundle.app ? { app: fill(bundle.app) } : {}),
+    ...(bundle.templates ? { templates: bundle.templates.map(fill) } : {}),
+    ...(bundle.pages ? { pages: bundle.pages.map(fill) } : {}),
+    ...(bundle.base ? { base: fill(bundle.base) } : {}),
+  };
+}
+
+function bundleOf(cartridge: Cartridge, version: string): Bundle {
   const piece = (id: string) => (id.startsWith(`${cartridge.id}-`) ? id.slice(cartridge.id.length + 1) : id);
   const shellId = piece(cartridge.spaceTemplate.id) === cartridge.id ? 'shell' : piece(cartridge.spaceTemplate.id);
   const shell = {
