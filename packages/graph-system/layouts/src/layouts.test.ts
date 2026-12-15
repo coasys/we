@@ -496,7 +496,9 @@ describe('manual layout with a box for unplaced cards', () => {
       pitch is per column and row now: a wide card widens its whole column.
     */
     const wide = { width: 270, height: 203 };
-    const result = boxed({ widthField: 'width', heightField: 'height' }).init(input([node('a', wide), node('b', wide)]));
+    const result = boxed({ widthField: 'width', heightField: 'height' }).init(
+      input([node('a', wide), node('b', wide)]),
+    );
     const a = result.positions.get('a')!;
     const b = result.positions.get('b')!;
 

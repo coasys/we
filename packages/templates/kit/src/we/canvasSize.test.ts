@@ -9,7 +9,15 @@ import { nodeVisual, resolveStyle } from '@we/graph-core';
 import { evaluateExpression, listFunctions, parseExpression } from '@we/schema-shared';
 import { describe, expect, it } from 'vitest';
 
-import { SIZE_CARD_RULES, TREE_CARD_STYLE, TREE_LOCALS, TREE_REFRAME, TREE_SIZE_BY, TREE_UNSTAMPED_RULE, treeLayout } from './canvasTree.ts';
+import {
+  SIZE_CARD_RULES,
+  TREE_CARD_STYLE,
+  TREE_LOCALS,
+  TREE_REFRAME,
+  TREE_SIZE_BY,
+  TREE_UNSTAMPED_RULE,
+  treeLayout,
+} from './canvasTree.ts';
 
 /** A graph's node, as the style resolver reads one. */
 type GraphNode = Extract<Parameters<typeof resolveStyle>[0], { kind: string }>;
@@ -121,7 +129,14 @@ describe('the card rules', () => {
       canvas orders it: the seed's rules, the card's own, the tree's, the unstamped fall.
     */
     const card = node('a', { canvasWidth: 360, canvasHeight: 240, canvasContentScale: 2 });
-    const local = { sizeByContents: true, treeMode: true, cardSize: 'md', order: 'manual', signalType: '', treeSignalTypes: [] };
+    const local = {
+      sizeByContents: true,
+      treeMode: true,
+      cardSize: 'md',
+      order: 'manual',
+      signalType: '',
+      treeSignalTypes: [],
+    };
     const treeStyle = Object.fromEntries(Object.entries(TREE_CARD_STYLE).map(([k, v]) => [k, run(v, { local })]));
     const rules = [
       { style: { shape: 'card' } },

@@ -552,7 +552,7 @@ describe('refreshing keeps the graph the user is looking at', () => {
     const engine = engineWith({ seeds: { source: 'test' }, layout: { type: 'grid' } }, registry);
     await engine.start();
 
-    const first = engine.refresh();
+    void engine.refresh();
     const folded = engine.refresh();
     let landed = false;
     void folded.then(() => {
